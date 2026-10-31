@@ -1,0 +1,295 @@
+# Passes, Memberships and Vouchers Implementation Plan — LOCKED
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** A centre defines passes, memberships, gift vouchers and discount codes. A customer buys one online or at the desk and uses it at checkout. What is left shows in the account and on the customer card, and every use and every crown of value is an entry, never an overwritten number.
+
+**Architecture:** see the design. In short:
+- `src/products/` owns products, holdings, discount codes and the code gate. Booking calls it and keeps every booking write. It reaches sales through the public surface, and never imports booking or payments.
+- Sale routes that join a holding and money live in `src/payments/products/`, because domain modules may not import payments.
+- `pass` and `gift_voucher` are owner ledger accounts, never past zero. A pass-covered booking settles in full and earns the use's value.
+- One tender order, agreed with credit: discount, cover, voucher, credit, remainder. A voucher redemption is a `Payment` with `Tender.voucher`, like credit. Nothing is posted until the money arrives; a live gateway payment reserves voucher value and uses by columns, like credit.
+- A voucher's code is born with its PDF and persists only as a hash.
+
+**Tech Stack:** NestJS 11, Prisma 7, PostgreSQL 17 / PGlite, Keycloak 26, React 19, MUI 9 (cssVariables), TanStack Query, Orval, pdfkit (from Payments T7), Playwright.
+
+**Spec:** `docs/superpowers/specs/2026-10-31-passes-memberships-vouchers-design.md`. It is binding and cited as §N. This plan orders it and resolves the mismatches below.
+- Spec IDs: PAS-1–3, MEM-1, MEM-2, VOU-1–3, BKG-3, XC-10, XC-25, XC-26, XC-27, PRC-3, CUS-2, CUS-3.
+- Mockups: `screen-account-passes`, `screen-admin-products`, `screen-booking-checkout`, `screen-reception-customer-card`, `screen-reception-payment`, plus G-V1–G-V14 (§13.4), **none drawn yet**.
+- Out of scope: as §1.
+
+**Risk level: high** for every api task that touches money, permissions, personal data or migrations (V0, V1, V3–V12, V14); medium for V2 and the web tasks. An independent review runs before the card closes.
+
+## Global Constraints
+
+- **Git and parallel agents:** as `ui-batch-common-brief.md` and the Payments plan. Own worktree of origin/main, `node_modules` junctions removed before `git worktree remove`, commits on top of origin/main, `git update-ref refs/heads/main NEW OLD`, push. Never `--no-verify`, never `git stash`, never a `test-*` user reset. CI is disabled. **At most 3 tasks of this card at once.**
+- **Fidelity and copy:**
+  - Effective fidelity: strict. Each deviation D1–D7 gets one line in the running notes from the task that ships it. D1–D7 are the design's deviations; DV1–DV4 below are drawing tasks.
+  - A screen or a state not in `mockups.html` is drawn first (DV tasks), by patching that file directly; the `mock/` fragments have diverged.
+  - All copy through `t()`, cs + en, gender-neutral. §13.3 is binding. Copy promises only what the system does: no claim on refundability or on what happens at expiry.
+  - Number fields per `web/src/utils/numberInput.ts`. Open-ended lists are `AppSelect` dropdowns, chips only for short fixed sets. Settings autosave per field. No KPI or explainer cards. Tokens only. Floating panels on the raised surface. Touch targets at least 44 px. Several courts per booking are the normal case in every flow and test.
+- **Data and audit:**
+  - Never edit an applied migration. Timestamps are hand-set after the latest on main at landing, and the drift check reruns after the last rebase. Credit lands migrations too: rebase, re-time, re-check.
+  - `docs/erd.md` changes in the same commit as the schema. **Line 3 is never touched** and nobody re-asks for approval. Choices land with the next free numbers (97 is last today; credit may take some).
+  - Every new staff write route gets its `AUDITED_WRITES` line in the task that adds it (table below). A new audited entity extends `AuditedEntity`, `AUDIT_CATEGORIES`, `AuditActionEnum` and `auditLog.action.*` in cs and en.
+  - Money is integer minor units; the client computes nothing that counts (XC-8). **No voucher code, code hash, name or free text in a log, audit value, snapshot or append-only row.**
+  - PGlite swallows a failed COMMIT (Payments T0's note). Deferred guards are tested with `SET CONSTRAINTS ALL IMMEDIATE` or the pg suite; `expectRefusedAtCommit` in `test/sales/ledger-guards.e2e-spec.ts` is the pattern.
+  - The test owner bypasses RLS: `inCentre` helpers filter by `centreId`.
+- **Contract:** a task that changes a route or DTO re-dumps `api/openapi.json` in its commit. A required DTO field updates the typed web fixtures in the same commit (table below); find them with `npm run generate-api && npm run ts:check` in `web/`.
+- **Gates (owner):**
+  - Per task: focused only. `ts:check`, `lint:check`, `knip`, `depcruise` in the touched workspace, plus only the touched suites (`npm run test:e2e -- --testPathPatterns=<yours>`, `npm run test:e2e:pg -- --testPathPatterns=<yours>`, `npx vitest run <paths>`).
+  - The full `node scripts/verify.mjs`, `npm run test:e2e:pg` and the Playwright suite run **once, at card end** (QE). Reviews never block the next task.
+  - Every task needs the real-runtime evidence named below, as the named `test-*` users with TOTP, against the agent's own api and Vite on free ports, never 4173 or 8113–8115. Web evidence is Playwright with Chrome (`E2E_BROWSER_CHANNEL=chrome`, own `127.0.0.x:5173`). Screenshots are read by the agent, not sent to the owner.
+- **Throwaway databases:** anything that runs `products-work`, `payments-work` or `notifications-send`, or that takes money through the fake, uses a throwaway database, migrated, seeded, then dropped. Set `COMGATE_API_URL` and `COMGATE_NOTIFY_IPS` per the payments brief: **unset, the api uses the real Comgate URL.**
+- **Docs:** each web task keeps `docs/testing-guide.md` current for what it ships.
+- **Running notes:** every task appends decisions, deviations, tradeoffs and open questions below as it works.
+
+## Owner questions
+
+None. The architect's calls are §17; the accountant's and the lawyer's list is §19 and blocks only going live.
+
+## Mismatches found on main, and how they are resolved
+
+Checked against origin/main at `10559780`, which holds the credit and data-migration plans.
+
+| # | Design or card says | Main says | Resolution |
+|---|---|---|---|
+| M1 | pricing §6.5: discount is a line in the total | `TOTAL_LINE_KINDS` and `PRICE_LINE_KINDS` (`sales/orders/order-lines.ts`) don't include `discount`; `linesFromQuote` has no case; `pricing.engine.ts` throws on a discount | V3 |
+| M2 | `horizonDays` limits how far ahead a customer books | `horizonDays` is read only as `lastDate` in `booking-availability.service.ts`; `hold` doesn't check it | V4 adds the check to `assertBookable`. A test that held beyond the horizon changes with a reason in the notes |
+| M3 | ERD: `CodeAttempt.kind`, `.succeeded`; `Product.validityDays`; `ProductStatus.draft`; `PassUse.actorAccountId`; `GiftVoucher.codeHash` always set | §6.3 replaces them | V0 |
+| M4 | Card: `JARO20`; mock placeholder `JARO10` | VOU-3: long, random | §2.5, D3. Seed `JARO20-…` |
+| M5 | Card's API list (`/me/entitlements`, `/vouchers/redeem`, `/admin/*`) | §7 replaces it | Card update |
+| M6 | `BookingPaymentService.confirmPaid`, `PaymentConfirmer`, `RefundsService`, `syncPaid`, `allocation.ts`, `documentLines`, `TakePaymentDialog`, `PaymentMethods` gateway tiles | Not on main yet (Payments T2, T3, T5a, T7, W1, W2) | Wait list below. Read them when they land; a shape that differs is a running note, not a redesign |
+| M7 | `Payment.checkoutSnapshot` "Cards as allocated" | The comment is narrow | V9 widens the comment and the type; ids and amounts only |
+| M14 | Credit §2.4: draw = "remainder after cards" | Steps 2–3 of §4.1 come first | §16. Whichever of V5 and C5 lands second makes the input "after steps 2–3" |
+| M15 | Credit D-K3, CP7: "Passes add the tabs", `features/wallet` has no segment control | No shells exist | W1, W2 add `components/product-tabs/`, `components/wallet-tabs/` |
+| M8 | Card: "Eva holds one" | `Eva Svobodová` has no sign-in | §12: `test-customer` |
+| M9 | §3: `DocumentService` stores a PDF | It has `storeImage`; T7 adds the binary path | V6 waits for T7 |
+| M10 | `pdfkit-only-in-billing-pdf` | Rule lands with T7 | V6 extends it |
+| M11 | `AutosaveCell` in `components/form/` | Today in `features/booking-rules/`; P2-T3 moves it | If P2-T3 isn't on main, W1 does the same move |
+| M12 | Migration's step framework | `src/import/` isn't on main; its plan is | V12 waits for that plan's I9 and I10; V4 writes the importers as functions |
+| M13 | §2.2 `minMinutes` per use | `Activity.minMinutes` exists, `bookable` doesn't | V0 adds `bookable` |
+
+## Plan decisions (beyond the design)
+
+- **PV1 — V0 owns the schema.** One task lands all tables, enums, guards and the whole ERD delta, so later tasks don't collide on `schema.prisma`. Unused models don't trip knip.
+- **PV2 — Run what doesn't need money first.** Payments T2, T3, T5a, T7 are in progress. Catalogue, code gate, discounts, holdings and fulfilment, reminder and data steps don't need them, so phases A–D run now, tested through `postFixtureLedger` and `fulfil` directly. Tender and sale tasks wait.
+- **PV3 — Seams with credit are read at the time.** Before V5, V7, V8, V9 and V14, `git fetch` and read what credit has landed: `Tender.credit`, `CreditSpendService`, `tenderPosting`, `refund-split`, `creditAvailable`, `RemainderMethodEnum.CREDIT`. `voucher` is one more case in each, never a second path. Credit's plan is not edited by this card: V5's first note there says what §16 asks, and a disagreement is raised in both running notes, never settled by a silent reorder.
+- **PV4 — Fulfilment runs inside the money's transaction,** on both paths. `fulfil` before `record` at the desk, `fulfil` before allocation in `applyState`.
+- **PV5 — V9 and T5a order.** If T5a isn't on main when V9 is next, V9 waits; `applyState` is T5a's. V9 adds one call and one branch.
+- **PV6 — `/codes/check` and the gate land before tenders,** so V5 only calls `CodeGate.resolve`.
+- **PV7 — Web tasks follow the seed.** W2, W3, W4 read seeded holdings; W1 needs only V2's routes and its own data.
+- **PV8 — The live copy** is refreshed by the orchestrator at card end with its own fake; no task touches it before.
+
+### `AUDITED_WRITES` lines
+
+| Route | Decision | Task |
+|---|---|---|
+| `POST /products`, `PATCH /products/:id`, `PUT /products/:id/items`, `POST /products/:id/archive`, `POST /products/:id/restore` | `audit` | V2 |
+| `POST /discount-codes`, `PATCH /discount-codes/:id`, `POST /discount-codes/:id/archive` | `audit` | V2 |
+| `POST /reception/codes/check` | `read` | V3 |
+| `POST /reception/product-sales` | `audit` | V7 |
+| `POST /reception/bookings/:id/pass`, `DELETE /reception/bookings/:id/pass` | `audit` | V7 |
+| `POST /reception/passes/:id/draw`, `POST /reception/passes/:id/adjust` | `audit` | V7 |
+| `POST /reception/passes/:id/void`, `POST /reception/vouchers/:id/void`, `POST /reception/memberships/:id/void` | `audit` | V10 |
+
+`/me/*`, `/codes/check`, `/booking/price` and the checkout's routes aren't staff routes. Add `Product.created|changed`, `DiscountCode.created|changed`, `ProductSale.created`, `Pass.changed`, `GiftVoucher.changed`, `Membership.changed`; categories per §10.
+
+### Required DTO fields and the fixtures they break
+
+| Field | Task | Fixtures to update |
+|---|---|---|
+| `ActivityDto.bookable`, `CustomerGroupDto.joinRule` value | V2 | catalogue and group mocks |
+| `BookingPriceDto.discount`, `.pass`, `.voucher`, `.remainderMinor`; `checkout.passOffers`, `.voucherAccepted` | V3 (`discount`, `remainderMinor`), V5 (rest) | `checkout.mock.ts`, `booking.mock.ts`, `checkoutCards.mock.ts` |
+| `*PreviewDto.passUsesReturned`, `.passUsesKept`; `refundSplit.voucherMinor`; `MovePreviewDto.passAfterMove` | V8 | reception-calendar fixtures, `BookingPanel.test.tsx`, my-bookings fixtures |
+| `ReceptionBookingDto.passUse`, `BookingHoverDto.passUse`, `MyBookingDto.passUse`, `.voucherMinor`, `MyBookingSummaryDto.passUse`, `CheckInViewDto.passUse` | V5 | calendar, my-bookings and check-in fixtures |
+| `MyPaymentDto.productName` | V9 | payment mocks |
+
+## Phases
+
+"[x]" = depends on. At most 3 of this card at once; a free slot takes the next ready task. **T2, T3, T5a, T5c, T7, T9, W1, W2 are Payments tasks. C3, C5 are Credit tasks. "Mig" is the data-migration plan.**
+
+**Can start now**
+- **A:** V0 ∥ DV1 ∥ DV2.
+- **B:** V1 [V0] ∥ V2 [V0] ∥ DV3.
+- **C:** V3 [V2] ∥ V4 [V1, V2] ∥ DV4.
+- **D:** W1 [V2, DV2] ∥ V11 [V4].
+
+**Wait for Payments (any time their dependency lands, in this order)**
+- **E:** V5 [V3, V4, **T3**] ∥ V7 [V4, **T3**] ∥ V6 [V4, DV1, **T7**].
+- **F:** V8 [V5, **T2**] ∥ V10 [V7, **T2**].
+- **G:** V9 [V5, **T5a**, **T5c**] ∥ V14 [V7, V9, **C3**, **C5**].
+- **H:** V13 [V8, V9, V10, V11, **T9**].
+- **I:** W2 [V6, V9, V14, V13, DV3, **W1**] ∥ W3 [V5, V8, V9, V13, DV3, **W1**] ∥ W4 [V7, V8, V10, V13, DV4, **W2**].
+
+**Waits for data migration**
+- **J:** V12 [V4, V6, **Mig I9, I10**]. Takes a free slot any time. If Mig lands after this card's QE, V12 still blocks migration's T12 rehearsal (migration §7.7).
+
+**End**
+- **K:** QE [all but V12 if Mig isn't there], the independent review, `/wiki-sync`, the live-copy refresh.
+
+**Seams with credit:** V5, V7, V8, V9, V14, W3, W4 and the two tab shells (W1, W2), per §16. **Asks of Payments:** none beyond what credit §8.1 already asks (a part with `bookingId` null, `tenderPosting`, an exhaustive `refund-split`, named points in `confirmPaid` and `applyState`, `startForOrder` with a label). T2, T3, T5a and T5c should be told those lines apply to this card as well. **If V14 can't run yet,** a sale simply offers no credit.
+
+Tokens as calendar §12 (`tok`, `$ADMIN`, `$REC`, `$SREC`, `J`, `S`), plus `$REF` for `test-reception-refund`, `$CUST` for `test-customer`.
+
+## Tasks
+
+### DV1 (orchestrator or web-dev): G-V13, G-V14
+- **Files:** `docs/html/files/mockups.html` only, patched directly, with `data-gap` ids.
+- **Content:** G-V13 voucher PDF (§13.3 copy, centre's look, test watermark, no name); G-V14 `membership_expiry` mail.
+- **Accept:** every state has a labelled frame; light and dark where mail drawings have them; screenshots read by the drawer.
+
+### DV2 (orchestrator or web-dev): G-V1–G-V4, G-V12
+- **Content:** `screen-admin-products` per tab: pass editor without "Uložit", autosave states, validity with a date, archived tail, creation dialog; membership editor; voucher editor; discount-code list, creation dialog, generated code with copy, used count. Activity switches, "Rezervuje se" off for Sauna; group join rule "Členstvím". Desktop and 375 px. No tiles.
+- **Accept:** as DV1.
+
+### DV3 (orchestrator or web-dev): G-V5–G-V8
+- **Content:** Account vouchers, expired pass, empty, no-renewal; product checkout for three kinds, phone and desktop, blocked, nothing to buy, with credit's tile; return page for a product and a product paid by credit alone; checkout: pass tile covering all, one of two courts, add-on left; code field's applied rows and refusals; nothing left to pay; `sever` with only a code field.
+- **Accept:** as DV1.
+
+### DV4 (orchestrator or web-dev): G-V9–G-V11
+- **Content:** `SellProductDialog` for each kind with saved state; card rows with "Odečíst vstup"; void and adjust dialogs; `TakePaymentDialog` with pass tile and voucher field; cancel, no-show, move lines for uses kept, uses returned, voucher split; the panel's pass row.
+- **Accept:** as DV1.
+
+### V0 (api-dev): schema, guards, ERD
+- **Files:** `api/prisma/schema.prisma`; `*_products` migration (generated, plus §6.2's hand-SQL, hand-timed); `docs/erd.md`; `api/src/customer-data/personal-data-map.ts`; `IMPORT_COVERAGE` if Mig I0 is on main (this migration forces the card's rows there: replace their `until: 'passes-memberships-vouchers'`, and classify the new columns); `src/sales/ledger/posting.ts` only if a type needs the new enum.
+- **Content:** §6.1, §6.2, incl. `Tender.voucher` and `Payment`'s five columns. `Activity.paymentMethods` backfill and new default. `ledger_account_owner` widened; `ledger_credit_not_negative_guard` replaced; `product_pass_allowance_not_overdrawn`; `product_gift_voucher_code_once`, both respecting `app.platform_restore`.
+- **ERD:** the whole §6.3 delta in this commit; line 3 untouched; `Last updated`.
+- **Tests:** `tenancy-invariants` (RLS on all 11). `test/products/product-guards.e2e-spec.ts` as `bts_app`: a `pass` account without `pass_id` refused; a `gift_voucher` account with `order_id` refused; past zero refused at commit on both kinds; UPDATE and DELETE on `product_pass_use` refused; overdraw refused at commit; `code_hash` set once, change refused; each kind CHECK by one violating row; a voucher tender without `gift_voucher_id`, a reservation on a cash payment refused. `personal-data-map`, `snapshots` green.
+- **Evidence:** migrate a throwaway DB from empty; `prisma migrate diff` no drift; `npm run seed`; api boots; psql `\d ledger_account` shows the owner check and `select relforcerowsecurity` is true on all 11.
+
+### V1 (api-dev; after V0): ledger postings
+- **Files:** `src/sales/ledger/{posting.ts, balances.ts, product-postings.ts, ledger.service.ts}`; `api/.dependency-cruiser.cjs` (`ledger-private`, `sales-public-surface`); `api/test/utils/ledger.utils.ts`.
+- **Interfaces:** `AccountRef` + `{ kind: 'pass', passId }`, `{ kind: 'gift_voucher', voucherId }`, into `accountColumns`, `keyOf`, the read's select, `VERSIONED`. Pure builders: `saleEntries`, `passSettlementEntries({ orderId, duePart, passId, coveredMinor, valueMinor })`, `voucherRedeemEntries`, `deskDrawEntries`, `voidEntries`. `balances.ts`: `passBalances(tx, ids)`, `voucherBalances(tx, ids)`, `tenderEntriesOf(tx, bookingId): { passTransactionIds, passMinor, voucherMinor, entries }`. `LedgerService` gains the three reads.
+- **Tests:** `test/products/product-postings.e2e-spec.ts`: **E1–E4, E6, E10–E12, E15, E16, E18** entry by entry; `Σ ledger_entry = 0`; a stale `version` gives 409; two parallel draws on `revenue` pass, on one `pass` account one loses (pg); a first posting creates one account under the partial unique, two racing both resolve (pg).
+- **Evidence:** a throwaway script posting E1, E2 through `LedgerService` on a throwaway DB; psql: balances as in the table.
+
+### V2 (api-dev; after V0): catalogue and discount-code admin
+- **Files:** `src/products/products.module.ts`, `config.ts`; `src/products/catalogue/*`; `src/products/discounts/*` (admin only, generator); `src/catalogue/activities/*` (`bookable`, `paymentMethods`); public activity reads and pickers filter `bookable`; `src/pricing/customer-groups/*` (`joinRule membership`, the `document` and `automatic` rules untouched); `src/app.module.ts`; `src/audit/*`; `src/common/dto/error.dto.ts`; `api/.dependency-cruiser.cjs` (`products-public-surface`, `products-not-to-domain`, `payments-not-from-domain`); `AUDITED_WRITES`; fixtures.
+- **Tests:** `test/products/products.e2e-spec.ts`: each kind created, wrong combination 400 `PRODUCT_INVALID`; autosave per field, audit old and new; items replaced; `minutesPerUse` from `minMinutes`; `grantsGroupId` of a non-membership group 400; archive and restore; VAT from the curated list only (400 `INVALID_VAT_RATE`). `test/products/discount-code-admin.e2e-spec.ts`: the generated code matches prefix + 12, is never settable, unique, shown back; `expectStaffProtected` and reception 403 everywhere; a non-bookable activity is absent from public lists and availability. `citext` present on PGlite (§15 case 15).
+- **Evidence** (`$J`, `$ADMIN`): `POST /products` Mix 8 → 201; `PATCH` price → 200; psql: one audit row with old and new; `POST /discount-codes {"prefix":"JARO20","kind":"percent","value":2000}` → a 19-character code.
+
+### V3 (api-dev; after V2): discount stage and code gate
+- **Files:** `src/pricing/engine/{pricing.engine.ts, pricing.types.ts}`; `src/pricing/quotes/*`; `src/sales/orders/{order-lines.ts, orders.service.ts}` (M1); `src/products/codes/{code-gate.service.ts, code-attempts.service.ts, code-attempts.ts}`; `src/products/discounts/{discount-inputs.ts, discount-limits.ts}`; `src/products/vouchers/voucher-code.ts`; `src/booking/availability/*` (price route, `discountCode`); `src/booking/bookings/{bookings.service.ts, bookings.dto.ts}` (`discountCode` on `confirm`, redemption row, `version`); `src/booking/desk/booking-move.service.ts` (keep the rule); `@NoBodyLog()` on the routes (from Payments if landed, else the same decorator here); `/codes/check`, `/reception/codes/check`; `AUDITED_WRITES`; fixtures.
+- **Interfaces:** `CodeGate.resolve(tx, code, actor): { kind: 'discount', code } | { kind: 'voucher', voucher } | refusal`; `CodeAttemptsService.fail(centreId, actor)`, **own `TenantDb.run`**; pure `voucherCodeHash(code)`, `discountInputsFor(rule, courts)`.
+- **Tests:** `test/products/discount-codes.e2e-spec.ts` per §14, multi-court amount across two courts, fingerprint changes, the total holds, fee on net, `reversalOf` on a move, rule expired then moved keeps it. `test/products/code-attempts.e2e-spec.ts`: **10 failures block with each of `/codes/check`, `/booking/price`, `confirm`; the rows survive the refusal's rollback**; 30 by address; lifted after 15 min with a frozen clock; a right code during a block refused. `test/products/code-secrecy.e2e-spec.ts`: canary with `LOG_BODY_ENABLED=true`. `linesFromQuote` exhaustive.
+- **Evidence** (`$J`, `$CUST`): seed a code by the admin route; `POST /booking/price` with it → `discount.amountMinor` and a lower total; hold and confirm → psql one `discount` line, one redemption, `order_charge` equal to the net; ten wrong codes → 429.
+
+### V4 (api-dev; after V1, V2): holdings and fulfilment
+- **Files:** `src/products/sales/product-sales.service.ts`; `src/products/passes/{pass-coverage.ts, pass-issue.ts}`; `src/products/memberships/{membership-issue.ts, membership-dates.ts}`; `src/products/vouchers/voucher-issue.ts` (row only); `src/products/holdings/*` (service, mapper, DTOs; `/me/products`, `/me/holdings`, `/reception/products`, `/reception/customers/:customerId/holdings`); `src/pricing/customer-groups/group-memberships.service.ts` (grant by sale); `src/booking/availability/booking-horizon.ts`, `booking-availability.service.ts`, `src/booking/bookings/bookings.service.ts` (M2), `src/booking/watches/watches.service.ts`; `src/sales/orders/orders.service.ts` (a product order); readers that assume bookings (§15 case 8).
+- **Interfaces:** §8.2. `ProductSalesService.createOrder`, `.fulfil`.
+- **Tests:** `test/products/fulfilment.e2e-spec.ts`: each kind; `fulfil` twice → one holding, one charge; a product edited or archived after the order; order unpaid and unfulfilled → no debt, not on the card, not in `/me` bookings. `test/products/memberships.e2e-spec.ts` per §14. `test/products/pass-coverage.e2e-spec.ts` (pure). `test/booking/horizon.e2e-spec.ts`: beyond the activity's horizon refused on hold for everyone; with a membership allowed to `min(today + H, endsOn)`; desk still free. XC-3 on every route.
+- **Evidence** (`$J`, `$CUST`, a small script calling `fulfil` until V7 and V9 give routes): `GET /me/holdings` → Mix 8 with 5, 1, 2; a membership sold → member price in `POST /booking/price` and a later `lastDate`.
+
+### V5 (api-dev; after V3, V4, Payments T3): checkout tenders on `confirm`
+- **Files:** `src/booking/bookings/{checkout-tenders.service.ts, tender-allocation.ts, checkout.service.ts, bookings.service.ts, bookings.dto.ts, booking-payment.service.ts if landed}`; `src/booking/availability/{booking-availability.dto.ts, .enum.ts, .mapper.ts, .service.ts}`; `src/products/tenders/products-tenders.service.ts`, `src/products/vouchers/voucher-spend.ts`; T3's `tenderPosting` (`voucher`); the live-payment predicate; DTO mappers for `passUse`; `src/payments/mail/*` (`receiptMailWanted`); fixtures. PV3 first.
+- **Interfaces:** §4.1; `ProductsTenders.offers`, `.coverage`, `.apply(tx, plan, actor, now)`, `.heldByBooking`; `voucherAvailable`, `allowanceAvailable`, both less live reservations.
+- **Tests:** `test/booking/checkout-tenders.e2e-spec.ts` per §14, **E2, E4, E5, E6, E11** through the route (E12 with V9), a voucher `Payment` with a receipt and no mail, on "Moje platby"; `test/pg/pass-concurrency.e2e-spec.ts`; `syncPaid` → `confirmed_paid`, check-in shows no `unpaid` reason, `when_needed` skips; a remainder for the desk shows `unpaid` with the right amount; two courts with 1 use; merged holder; expired on the date of play, valid today → not offered; the reverse → offered.
+- **Evidence** (`$J`, `$CUST`): a Squash 90 min hold; `POST /booking/price` with `passId` → `usesNeeded 2`, remainder 0; `confirm` with `remainder: none` → 200; `GET /me/holdings` two fewer; psql one `pass_settlement`, order balance 0, `confirmed_paid`. A voucher at 600 left on a 370 booking → 230 left.
+
+### V6 (api-dev; after V4, DV1, Payments T7): voucher PDF, issuer, worker
+- **Files:** `src/products/vouchers/{voucher-issuer.service.ts, voucher-pdf.ts}`; `src/products/cron/{products-work.task.ts, products-cron.module.ts}`, `src/cron/products-work.ts`; `/me/vouchers/:id/pdf`, `/reception/vouchers/:id/pdf`; `api/.dependency-cruiser.cjs` (`pdfkit`, `product-rules-pure`); `knip.json` if the cron entry needs it; `package.json` script.
+- **Tests:** `test/products/voucher-issue.e2e-spec.ts`: not redeemable before `prepare`; PDF extractable with diacritics; the code in the PDF resolves in the gate; a crash between store and commit, then a retry, gives a new code and only that one is valid; hash never changes after; the worker prepares at most 50; another customer's PDF 404; a staff download logged; failing centre skipped, non-zero exit. Secrecy canary over DB columns, logs and audit.
+- **Evidence** (own DB): `npm run products-work`; `GET /me/vouchers/<id>/pdf`; `pdftotext` shows the value and a code; `POST /codes/check` with it → `voucher`; psql: only the hash.
+
+### V7 (api-dev; after V4, Payments T3): desk sale and desk use
+- **Files:** `src/payments/products/{product-sales.controller.ts, product-sales.service.ts, product-sales.dto.ts}`; `src/payments/desk/*` (tender `voucher` on `RecordPaymentsDto` and `preview`); `src/payments/daily/*` (method `voucher`, outside the drawer, if T8 is on main; else T8's seam); `src/products/tenders/*`; `src/booking/desk/*` (pass routes, `pass-options`); `src/products/holdings/*` (`draw`, `adjust`); `AUDITED_WRITES`; fixtures.
+- **Tests:** `test/payments/product-sale.e2e-spec.ts`: E1 with a receipt and a product line in `documentLines`; replay same ids; split tenders; cash rounding; company gate; sever's own; item label on the daily row; a voucher sale then `prepare` after commit. `test/payments/desk-tenders.e2e-spec.ts`: voucher capped at what is available; `Σ` mismatch; a debt paid by voucher; its `Payment`, receipt and daily row outside the drawer; anonymised booking with a voucher works, pass refused; pass applied then returned; with a benefit use refused; `draw` on a non-bookable; on a bookable 409; `adjust` admin only, reason required, 403 for reception.
+- **Evidence** (`$J`, `$REC`, `$ADMIN`): `POST /reception/product-sales` cash → 201, panel refreshes, psql E1; repeat → same; a voucher code in `POST /reception/payments` → remaining falls; sauna `draw` → 0 of 1.
+
+### V8 (api-dev; after V5, Payments T2): cancel, no-show, move
+- **Files:** `src/booking/cancellation/{ended-tenders.ts, cancellation.service.ts}`; `src/booking/desk/{staff-fee-preview.ts, booking-fees.service.ts, booking-fees.dto.ts, booking-move.service.ts, booking-move.dto.ts}`; `src/products/tenders/*` (`returnOnEnd`, `reapply`); `src/sales/refunds/refund-split.ts` (the `voucher` row, expired to credit); `src/booking/notifications/*`, `src/payments/mail/*` (true line for a voucher or uses); DTOs; fixtures.
+- **Tests:** `test/booking/tender-cancellation.e2e-spec.ts` and `tender-move.e2e-spec.ts` per §14: **E7, E8, E9, E13, E14 with balances**; one court of two; a booking paid by voucher and card: the card first, the fee stays on the voucher; expired voucher goes to credit; voucher money never as cash, whatever the target; `refund` receives only `walkRefund`; preview equals what happens; revenue `v` after a kept use; move re-draws and can reopen.
+- **Evidence** (`$J`, `$CUST`, `$REF`): a pass-covered booking cancelled free → uses back, psql E7; one at a fee → uses stay, panel line, order 0; a paid-by-voucher one → voucher back; a move to a date past validity → `passAfterMove null`, `confirmed_unpaid`.
+
+### V9 (api-dev; after V5, Payments T5a): online sale and tenders on `/pay`
+- **Files:** `src/payments/products/*` (`POST /me/product-orders`, through T5c's `startForOrder`); `src/payments/payment-confirmer.ts` (`fulfilOrders` at the named point); `src/booking/bookings/booking-payment.service.ts` (the reservation columns and snapshot in `prepare`, the plan in `confirmPaid`); `src/payments/payments.dto.ts`, `payment.mapper.ts` (`productName`); fixtures.
+- **Tests:** `test/payments/product-order.e2e-spec.ts`, `online-tenders.e2e-spec.ts` per §14: **the same notification twice → one holding, one charge, one receipt; parallel on pg**; `onlineBlocked`; terms; `soldOnline` off; no gateway → not offered; `sever`; nothing posted before `PAID`; expired hold posts nothing; a live reservation lowers availability for another order and stops at cancel, failure and after 8 days; a planted shortfall → `too_late`, whole refund; snapshot has no code; **E12**; discount at `PAID` with `maxUses` reached still confirms.
+- **Evidence** (own DB, `npm run fake:comgate`, `$J`, `$CUST`): `POST /me/product-orders` Mix 8 → 201 fake URL; pay; `refresh` → paid; `GET /me/holdings` shows it; psql charge + payment, zero-sum; deliver the notification twice → still one. A booking with voucher + gateway → both settle on `PAID`.
+
+### V10 (api-dev; after V7, Payments T2): void
+- **Files:** `src/payments/products/void-holding.{controller,service,dto}.ts`; `src/payments/refunds/*` (the manual route's refusal); `src/products/holdings/*`; `AUDITED_WRITES`.
+- **Tests:** `test/payments/void-holding.e2e-spec.ts` per §14: E17; membership with an amount, group row revoked, member price gone; free pass with it; a free pass alone refused; imported refused; used-up voucher refused; replay; a void voucher reads `HOLDING_VOID` in the gate; manual refund refused on such a payment; permission 403.
+- **Evidence** (`$J`, `$REF`, `$REC`): void a pass with one use drawn → `RefundDto` of the rest; psql E17; as `$REC` → 403.
+
+### V11 (api-dev; after V4): reminder, merge, erasure, copy, restore
+- **Files:** `src/products/cron/*` (`membership_expiry`; creates the task if V6 hasn't); `src/products/mail/membership-mail.source.ts`, `src/notifications/cron/notifications-cron.module.ts`; `src/products/merge/products-profile-merge.ts`, `src/customer-desk/merge/profile-merge.module.ts`; `src/products/data/products-personal-data.ts`, `src/customer-data/*` (blocker `PASS`, `acceptPass`, map, export); `api/.dependency-cruiser.cjs`; restore's flag list.
+- **Tests:** reminder once, 7 days, catch-up, none after renewal, preference off, re-check at send; `test/customer-data/products-data.e2e-spec.ts`: §9.1 row by row; blocker self-service and admin; job proceeds; voucher valid after its buyer erased; export without code, `export-canary`, `erasure-canary`, `personal-data-map`. `products-merge`: preview equals merge; pass usable by the survivor. `snapshots`: round trip.
+- **Evidence** (own DB, `$J`): a membership ending in 7 days; `npm run products-work`, then `notifications-send`; Mailpit holds the mail. `GET /me/data-export` holds `passes`, no code. Erase a customer with a voucher purchase; `POST /codes/check` with its code still reads `voucher`.
+
+### V14 (api-dev; after V7, V9, Credit C3, C5): credit pays a pass or a membership
+- **Files:** `src/payments/products/*`; `RecordProductSaleDto.tenders`; `POST /me/product-orders`' `credit`; `ProductOrderStartDto`; fixtures.
+- **Interfaces:** `CreditSpendService.spend` over the product order's due part (credit §8.6); `creditReservedMinor` on a partly credit purchase; in full by credit, `fulfil` and the spend in one transaction, no gateway.
+- **Tests:** `test/payments/product-credit.e2e-spec.ts`: desk and online; whole and partial; `CREDIT_CHANGED`; deposit rule; refused for a voucher product; a void returns credit money to credit (E17 with credit); a wallet row reads "Permanentka …".
+- **Evidence** (own DB, `$J`, `$CUST`, `$REC`): buy Squash 10× by credit alone → `redirectUrl` null, holding shown, wallet down; psql zero-sum; desk sale, half credit, half cash.
+
+### V12 (api-dev; after V4, V6, Mig I9, I10): import steps (the data-migration plan's I16)
+- **Files:** `src/import/steps/*` (`products`, `discount_codes`, `passes`, `memberships`, `gift_vouchers`); `src/import/format/*` off `pending`; `src/import/verify` (§9.5's assertion); `IMPORT_COVERAGE`; fixture rows.
+- **Tests:** beside `money.e2e-spec`: pass with value and without; `Σ migration_equity` to the crown; re-run writes nothing; delta only while nothing else posts; legacy lower-case voucher code matches; short discount code warned; a void and a return on an imported one behave per §8.4; a used imported pass with value posts as a sold one.
+- **Evidence:** per Mig I10's commit flow on a throwaway DB, with a fixture holding each.
+
+### V13 (api-dev; after V8, V9, V10, V11, Payments T9): seed
+- **Files:** `api/prisma/seed/{products.seed.ts, index.ts, people.ids.ts}`; `.wiki` lines via the report; `test/tenancy/tenancy-invariants.e2e-spec.ts` as needed.
+- **Accept:** §12. Seed twice → identical counts; every transaction zero-sum; a rerun after QE restores uses and value.
+- **Evidence:** psql per §12; `GET /me/holdings` as `$CUST`.
+
+### W1 (web-dev; after V2, DV2): admin products, activity and group forms
+- **Files:** `features/products/*` (`ProductsView`, tabs by route, editors, `NewProductDialog`, `DiscountCodesPanel`); `components/product-tabs/*`, with credit's tab once CW4 is on main; routes, `StaffLayout.tsx` nav; `features/catalogue/*`; `features/customer-groups/*`; `components/form/AutosaveCell` (M11); i18n; `docs/testing-guide.md`; tests.
+- **Tests:** Vitest + RTL + MSW: autosave per field with check and X tooltip; uses and price per `numberInput`; dropdowns; code shown once created and copyable; archived tail; `soldCount`; no save button.
+- **Evidence** (Playwright with Chrome, test-centre-admin + TOTP; phone and desktop in both themes): create Mix 8 through the dialog; edit its price; create a code; `--mui-*` on the tab and the badge; ≥ 44 px; Sauna "Rezervuje se" off; absent from the customer's picker.
+
+### W2 (web-dev; after V6, V9, V13, DV3, Payments W1): account and product checkout
+- **Files:** `features/passes/*` (`PassesView`, `ProductCheckoutView`, holdings rows); `components/wallet-tabs/*`, joined to credit's `features/wallet` once CW1 is on main; `features/payment-return/*`; i18n; testing guide; tests.
+- **Evidence** (test-customer): the seeded pass and voucher; buy Mix 8 through the fake; return page; PDF opens after the worker; renew a membership as test-customer-trusted; phone and desktop, both themes.
+
+### W3 (web-dev; after V5, V8, V9, V13, DV3, Payments W1): booking checkout and cancel lines
+- **Files:** `features/checkout/*` (pass tile, code field, summary lines), `features/my-bookings/*` (`passUse`, `voucherMinor`, the cancel dialog's lines); i18n; tests. Nothing depends on the customer picker's "Časy" markup.
+- **Tests:** every refusal `reason`; `TENDERS_CHANGED` refresh; pass and MultiSport exclude each other; "Potvrdit rezervaci" with nothing left; two-court coverage text from the DTO; the voucher code never in a URL or storage.
+- **Evidence** (test-customer, `http://jih.localhost`-style host on own ports): a 90 min Squash by pass, uses fall by 2; a code and a card; a wrong code ten times → blocked copy; a cancel shows "Vstupy … se vrátí"; 375 px.
+
+### W4 (web-dev; after V7, V8, V10, V13, DV4, Payments W2): desk
+- **Files:** `components/product-sale/SellProductDialog.tsx`; `components/payment/*` (pass tile, voucher field); `features/customers/card/*` (`cardActions.ts`, section, draw, adjust, void); `features/reception-calendar/detail/*` (row, "Vrátit vstupy", dialogs' lines, hover); `features/audit-log` keys; i18n; testing guide; tests.
+- **Evidence** (test-reception + TOTP; test-reception-refund): sell Mix 8 for cash with change, block neutral; print a voucher PDF; apply a pass in the dialog; sauna "Odečíst vstup"; void as refund staff, refused as reception.
+
+### QE (phase end, quality-engineer)
+`npm run test:e2e`, `npm run test:e2e:pg`, `node scripts/verify.mjs`, then the real stack per the doctrine with `fake:comgate`. Authors and commits `e2e/web/specs/passes-memberships-vouchers.spec.ts`; reruns the seed in `afterAll`. Flows: PAS-1 (define Mix 8, sold pass keeps terms after an edit); PAS-2 (online and desk sale, 90 min draws 2, two courts with too few uses); PAS-3 (card and account figures, expired not offered); MEM-1 (member price, horizon on hold, free hours); MEM-2 (reminder in Mailpit, manual renewal contiguous); VOU-1 (online and desk, PDF, partial redemption, remaining shown, returned on cancel, receipt on redemption); VOU-2 (each limit, last use); VOU-3 (block by account and address, code absent from logs); CRD-2 (a pass by credit); cancel with each fee; move; void; XC-3; combinations with MultiSport, credit and gateway; the 8-item checklist at 375, 768, 1024, 1440 px. **Handoff:** no real gateway, as Payments.
+
+### Independent review (high risk, before the card closes)
+Fresh `code-quality-engineer` or `/code-review` over the whole card, given the Review Focus below and not this plan's conclusions.
+
+## Owner handoffs (nothing here blocks the build)
+
+- **Accountant:** §19.1, A1–A9. **Lawyer:** §19.2, L1–L7. Each names a safe default and the file the answer changes.
+- **Hosting:** the `products-work` deployment entry; a decision on encrypting voucher PDFs at rest (§19).
+- **XC-23's review** gains: voucher codes, the gate and the void routes.
+
+## Review Focus
+
+§15 applies in full. These failure modes get a test in the named task:
+
+1. **Attempts rolled back with the refusal (V3).** A gate that writes in the request's transaction passes every response assertion and never blocks. The test re-reads the rows after a refused `confirm`.
+2. **An oracle that skips the gate (V3, V5, V7).** A route taking a code without `resolve`. The inventory test lists every DTO field named `*Code` and asserts each route goes through it.
+3. **A posted tender on an expired hold, and a reservation that sticks (V9).** The test holds, prepares with a pass and a voucher, expires the hold, and asserts no `pass_settlement`, `voucher_redeem` or `PassUse`, and availability back once the payment stops being live. A read that forgets the reservation (`passOffers`, the desk's cap, `/codes/check`) gets its own assertion.
+4. **The total passed to `refund`, not `walkRefund` (V8).** A pass's value would go out as money. Asserted by E9 with balances and `Refund` row count.
+5. **A kept use read as a refund (V8).** `settled − fee` left somewhere in a preview (`staff-fee-preview.ts` is a second copy). Preview equals outcome on both paths.
+6. **Discount dropped on a move (V3).** A `reversalOf` or `currentPriceLines` missing the kind makes the customer pay more silently. Assert the post-move total.
+7. **`discount` in `TOTAL_LINE_KINDS` moving the fee base (V3).** Fee on net. A test with a discount and a percent tier.
+8. **A second fulfilment (V4, V9).** Refresh and notification racing on pg; the unique line must turn the loser into `already`, not an error that rolls back the money.
+9. **`NOTHING_DUE` from the wrong order at the desk (V7).** `record` before `fulfil`.
+10. **A merged customer's pass (V5, V11).** Holder match through `mergedProfileIds`.
+11. **Voucher money past its date, and as cash (V8).** To credit, not a dead voucher; never to a tender, whatever the target.
+12. **Reversal of a residual draw (V1, V8).** E18 cancelled and redrawn, with the pass reaching zero exactly.
+13. **`withCards` semantics (V5).** Cards with nothing left stay `pay_later`, `benefit_card`; the benefit attention stays on the calendar.
+14. **An erased buyer's voucher (V11).** Still spendable, PDF still there, no name anywhere.
+15. **A code in `Payment.checkoutSnapshot` or `/booking/price`'s body log (V3, V9).** Canary with `LOG_BODY_ENABLED=true`.
+16. **A horizon check that breaks `watches` or a desk path (V4).** Only customer holds refuse.
+
+## Implementation notes (running)
+
+### Design decisions
+
+### Deviations
+
+### Tradeoffs
+
+### Open questions
