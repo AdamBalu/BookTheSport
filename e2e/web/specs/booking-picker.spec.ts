@@ -44,7 +44,10 @@ test.describe('Prices per caller', () => {
 
     const url = bookUrl(SQUASH, date, 'time_slots', '&minutes=60')
     await page.goto(url)
-    await page.getByRole('button', { name: /^Kurt 1, 18:00/ }).click()
+    await page
+      .getByRole('button', { name: /^Kurt 1, 18:00/ })
+      .first()
+      .click()
     const summary = page.getByRole('region', { name: 'Vaše rezervace' })
     await expect(summary).toContainText('18:00–19:00')
     await expect(summary).toContainText('Kurt 1')
@@ -52,7 +55,10 @@ test.describe('Prices per caller', () => {
     await expect(page.getByRole('button', { name: 'Přihlásit se a pokračovat' })).toBeVisible()
 
     await signInCustomerAt(page, CUSTOMER, url)
-    await page.getByRole('button', { name: /^Kurt 1, 18:00/ }).click()
+    await page
+      .getByRole('button', { name: /^Kurt 1, 18:00/ })
+      .first()
+      .click()
     await expect(summary).toContainText(money(memberPrice))
     const proceed = page.getByRole('button', { name: 'Pokračovat' })
     await expect(proceed).toBeVisible()
@@ -65,8 +71,8 @@ test.describe('Prices per caller', () => {
     await expect(page.getByRole('group', { name: 'Volné časy kurtů' })).toBeVisible()
     await expectNoHorizontalScroll(page)
     await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
-    await expect(page.getByRole('heading', { name: 'Kurt 6' })).toBeVisible()
-    await expectMinTarget(page.getByRole('button', { name: /^Kurt 1, / }).first())
+    await expect(page.getByRole('button', { name: /^Kurt 6, / }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
     await expectNoHorizontalScroll(page)
     await page.setViewportSize({ width: 360, height: 800 })
     await expectNoHorizontalScroll(page)
@@ -76,6 +82,7 @@ test.describe('Prices per caller', () => {
 test.describe('A sold-out day', () => {
   for (const mode of ['time_slots', 'calendar'] as const) {
     test(`offers the nearest free times and another sport (${mode}, BKG-15)`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 }) // time slots: one column, the sold-out day alone
       await page.goto(bookUrl(SQUASH, day(2), mode))
       await expect(page.getByText('Nejbližší volné termíny')).toBeVisible()
       await expect(page.getByText('Badminton').first()).toBeVisible()
@@ -83,9 +90,123 @@ test.describe('A sold-out day', () => {
   }
 })
 
+test.describe('Day columns in the time slots', () => {
+  const dayName = (date: string) => {
+    const [year = 0, month = 1, dayOfMonth = 1] = date.split('-').map(Number)
+    const noon = new Date(Date.UTC(year, month - 1, dayOfMonth, 12))
+    const weekday = new Intl.DateTimeFormat('cs', { weekday: 'short', timeZone: 'UTC' }).format(noon)
+    return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${String(dayOfMonth)}. ${String(month)}.`
+  }
+  const column = (page: Page, date: string) => page.getByRole('region', { name: dayName(date) })
+  const courtAt = (page: Page, date: string, kurt: number, time: string) =>
+    column(page, date).getByRole('button', { name: new RegExp(`^Kurt ${String(kurt)}, ${time} `) })
+
+  test('as many days as fit, the sold-out one a muted line beside usable ones (BKG-15)', async ({ page }) => {
+    for (const [width, count] of [
+      [1280, 3],
+      [1440, 4],
+      [2000, 5],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(bookUrl(SQUASH, day(2), 'time_slots'))
+      await expect(column(page, day(2)).getByText('Plno', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(count)
+      await expect(column(page, day(3)).getByRole('button').first()).toBeVisible()
+      await expectNoHorizontalScroll(page)
+    }
+  })
+
+  test('Kurt 2 and Kurt 3 at 18:00 on a later column send the exact request', async ({ page, request }) => {
+    const first = day(8)
+    const date = day(9)
+    const customer = await centreClient(request, CUSTOMER, 'jih', options)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, first, 'time_slots', '&minutes=60'))
+    await courtAt(page, date, 2, '18:00').click()
+    await courtAt(page, date, 3, '18:00').click()
+    await expect(courtAt(page, date, 3, '18:00')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(dayName(first))
+
+    const hold = page.waitForRequest(
+      (sent) => sent.method() === 'POST' && new URL(sent.url()).pathname.endsWith('/bookings'),
+    )
+    await page.getByRole('button', { name: 'Pokračovat' }).click()
+    const sent = (await hold).postDataJSON() as unknown
+    await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
+    const orderId = page.url().split('/').pop() ?? ''
+    expect((await customer.send('DELETE', `/bookings/orders/${orderId}/hold`)).status()).toBe(204)
+    expect(sent).toEqual({
+      activityId: SQUASH,
+      startsAt: centreInstant(date, H(18)),
+      minutes: 60,
+      resourceIds: [squashKurt(2), squashKurt(3)],
+    })
+  })
+
+  test('a chip on another day replaces the selection, and the limit leaves other days open (§18.2)', async ({
+    page,
+  }) => {
+    const first = day(8)
+    const second = day(9)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, first, 'time_slots', '&minutes=60'))
+    await courtAt(page, first, 1, '14:00').click()
+    await courtAt(page, first, 2, '15:00').click()
+    await expect(courtAt(page, first, 4, '16:00')).toBeDisabled()
+    const other = courtAt(page, second, 4, '16:00')
+    await expect(other).toBeEnabled()
+    await other.click()
+    await expect(other).toHaveAttribute('aria-pressed', 'true')
+    await expect(courtAt(page, first, 1, '14:00')).toHaveAttribute('aria-pressed', 'false')
+    await expect(courtAt(page, first, 4, '16:00')).toBeEnabled()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('[data-resource-id][aria-pressed="true"]')).toHaveCount(1)
+    await expect(page).toHaveURL(new RegExp(`blocksDate=${second}`))
+  })
+
+  test('a phone gets 44 px chips in one column', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    await page.goto(bookUrl(SQUASH, day(8), 'time_slots'))
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
+    await expectMinTarget(page.getByRole('button', { name: /^Kurt 1, / }).first())
+    await expectNoHorizontalScroll(page)
+    await context.close()
+  })
+})
+
+test.describe('Switching days', () => {
+  for (const mode of ['time_slots', 'calendar'] as const) {
+    test(`shows no skeleton for a fast answer (${mode})`, async ({ page }) => {
+      await page.goto(bookUrl(SQUASH, day(7), mode))
+      await expect(page.getByRole('group', { name: 'Den' }).getByRole('button').first()).toBeVisible()
+      await page.waitForTimeout(800)
+      await page.evaluate(() => {
+        const state = { busy: 0 }
+        Object.assign(window, { skeletonFrames: state })
+        const tick = () => {
+          const shown = [...document.querySelectorAll('[role="status"][aria-busy="true"]')].some(
+            (element) => getComputedStyle(element).visibility === 'visible',
+          )
+          if (shown) state.busy += 1
+          requestAnimationFrame(tick)
+        }
+        tick()
+      })
+      await page.getByRole('group', { name: 'Den' }).getByRole('button').nth(1).click()
+      await page.waitForTimeout(600)
+      const frames = await page.evaluate(
+        () => (window as unknown as { skeletonFrames: { busy: number } }).skeletonFrames.busy,
+      )
+      expect(frames).toBe(0)
+    })
+  }
+})
+
 test.describe('Free blocks on several courts', () => {
+  // The first column is the linked day.
   const kurtAt = (page: Page, kurt: number, time: string) =>
-    page.getByRole('button', { name: new RegExp(`^Kurt ${String(kurt)}, ${time} `) })
+    page.getByRole('button', { name: new RegExp(`^Kurt ${String(kurt)}, ${time} `) }).first()
 
   test('Kurt 2 and Kurt 3 at 18:00 from the time slots make one order, and a time moves within its court', async ({
     page,
@@ -258,7 +379,10 @@ test.describe('Who cannot book online', () => {
     await restoringSquash(request, async (admin, provider) => {
       await setEnabled(admin, provider.id, false)
       await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
-      await page.getByRole('button', { name: /^Kurt 1, 9:00/ }).click()
+      await page
+        .getByRole('button', { name: /^Kurt 1, 9:00/ })
+        .first()
+        .click()
       await expect(page.getByText(/potřeba zaplatit předem/)).toBeVisible()
       await blocked(request, NO_GROUP, 409, 'ONLINE_PAYMENT_UNAVAILABLE')
     })

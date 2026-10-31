@@ -66,3 +66,8 @@ export const PanelCard = styled(Card)(({ theme }) => ({
   padding: theme.spacing(layout.section),
   minWidth: 0,
 })) as typeof Card
+
+// A skeleton's room before it may show (motion.loaderDelay): the page keeps its size, and a quick answer never flashes.
+export const Reserved = styled('div', { shouldForwardProp: (prop) => prop !== 'shown' })<{ shown: boolean }>(
+  ({ shown }) => ({ minWidth: 0, visibility: shown ? 'visible' : 'hidden' }),
+)

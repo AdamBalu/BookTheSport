@@ -242,6 +242,7 @@
 - T7 (strict, undrawn): surfaces without an own icon reuse the drawn ones (concrete, wood, other → hard; artificial grass → carpet; sand → clay). Time slots' court picker shows surface and indoor/outdoor only: `SlotResourceDto` has no floodlights.
 - T7 (strict, D1/D7 recorded): date chips count free starts for the shortest offered length in both modes; the hover title reads "<price> / <slot> min".
 - T7 calendar redesign (strict, undrawn): from 1800 px with nothing chosen the side card is the empty "Zatím nemáte vybraný termín / Vyberte volný čas."; another day than today opens at the opening hour (the drawing's C3 scroll to the afternoon is not reproduced).
+- Deviation (owner 2026-10-31, drawn as T1–T10): "Časy" is day columns of free courts per time instead of one section per court. Chips carry the court's name only (a map of courts will explain surfaces); a selection on another column's day is `blocksDate` in the link, so a tap never moves the columns. A sold-out day beside usable ones is one muted line, so its watch and alternatives show only when the whole range has nothing, on a phone, or in Kalendář. A date chip still clears the selection, as before.
 
 ### Tradeoffs
 

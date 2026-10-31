@@ -8,6 +8,7 @@ import { AvailabilityDatePicker } from 'src/components/date/AvailabilityDatePick
 import { isoDate } from 'src/components/date/dateFormat'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
 import { CalendarIcon } from 'src/components/icons/icons'
+import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { formatChipDay } from 'src/utils/bookingFormat'
 import { addDays, daysBetween } from 'src/utils/localTime'
 
@@ -34,6 +35,7 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
   const { timezone } = useCentre()
   const from = weekStart(date, today)
   const week = useBookingAvailabilityGetDays({ activityId: activity.id, from, to: addDays(from, WEEK - 1) })
+  const { showLoader } = useLoaderVisibility(week.isPending)
   const [month, setMonth] = useState<string | null>(null)
   const monthFrom = month !== null && month > today ? month : today
   const monthDays = useBookingAvailabilityGetDays(
@@ -59,7 +61,8 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
   return (
     <ChipsBlock>
       <ChipRow role="group" aria-label={t('booking.dates.label')}>
-        {week.isPending && Array.from({ length: WEEK }, (_, index) => <ChipSkeleton key={index} variant="rounded" />)}
+        {week.isPending &&
+          Array.from({ length: WEEK }, (_, index) => <ChipSkeleton key={index} variant="rounded" shown={showLoader} />)}
         {week.data?.days.map((day) => {
           const { weekday, day: number } = formatChipDay(day.date, i18n.language)
           const label = stateLabel(day)

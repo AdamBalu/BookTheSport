@@ -75,8 +75,11 @@ export const OtherChip = styled(DateChip)(({ theme }) => ({
   '& small': { color: theme.vars.palette.accentStrong },
 }))
 
-export const ChipSkeleton = styled(Skeleton)({
-  flex: `0 0 ${String(space.dateChipWidth)}px`,
-  height: booking.skeletonDateChip,
-  borderRadius: tokens.space.radius,
-})
+export const ChipSkeleton = styled(Skeleton, { shouldForwardProp: (prop) => prop !== 'shown' })<{ shown: boolean }>(
+  ({ shown }) => ({
+    flex: `0 0 ${String(space.dateChipWidth)}px`,
+    height: booking.skeletonDateChip,
+    borderRadius: tokens.space.radius,
+    visibility: shown ? 'visible' : 'hidden',
+  }),
+)

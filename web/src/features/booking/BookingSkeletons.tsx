@@ -5,10 +5,12 @@ import { styled } from '@mui/material/styles'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 import { PanelCard } from './BookingView.styles'
-import { CourtHead, CourtList, CourtSection, TimesGrid } from './CourtTimes.styles'
+import { DayChips, DayRow } from './DayColumn.styles'
 
 const { booking } = mockupTokens
 const COURT_ROWS = 6
+const DAY_ROWS = 7
+const DAY_ROW_CHIPS = 3
 
 // Mockup .bk-sk-tl: a label and a band per court.
 const TimelineRows = styled('div')(({ theme }) => ({
@@ -39,23 +41,27 @@ export const TimelineSkeleton = () => {
   )
 }
 
-// G9: the courts' shape while their times load: a name and a row of chips each.
-export const CourtTimesSkeleton = ({ courts, beside }: { courts: number; beside: boolean }) => {
+const ChipBone = styled(Skeleton)({
+  height: tokens.space.minTarget,
+  borderRadius: booking.dayChipRadius,
+  '@media (pointer: fine)': { height: booking.dayChipHeight },
+})
+
+// G9: a day column's shape while it loads: a time and its courts per row.
+export const DayRowsSkeleton = () => {
   const { t } = useTranslation()
   return (
-    <CourtList beside={beside} role="status" aria-busy="true" aria-label={t('common.loading')}>
-      {Array.from({ length: courts }, (_, court) => (
-        <CourtSection key={court} as="div" beside={beside} full={false} step={null}>
-          <CourtHead beside={beside}>
-            <Skeleton variant="rounded" width={booking.skeletonLabel} height={booking.skeletonLine} />
-          </CourtHead>
-          <TimesGrid beside={beside}>
-            {Array.from({ length: booking.timeColumns }, (_, chip) => (
-              <Skeleton key={chip} variant="rounded" height={tokens.space.minTarget} />
+    <div role="status" aria-busy="true" aria-label={t('common.loading')}>
+      {Array.from({ length: DAY_ROWS }, (_, row) => (
+        <DayRow key={row}>
+          <ChipBone variant="rounded" />
+          <DayChips>
+            {Array.from({ length: DAY_ROW_CHIPS }, (_, chip) => (
+              <ChipBone key={chip} variant="rounded" width={booking.dayChipSkeleton} />
             ))}
-          </TimesGrid>
-        </CourtSection>
+          </DayChips>
+        </DayRow>
       ))}
-    </CourtList>
+    </div>
   )
 }

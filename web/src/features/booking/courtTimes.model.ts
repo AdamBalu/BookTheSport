@@ -49,5 +49,35 @@ export const tapTime = (
   return others.length >= courtLimit ? [...blocks] : [...others, block]
 }
 
+export type FreeRow = { start: number; end: number; courts: SlotResourceDto[] }
+
+// A day's start times with at least one free court, in time order, each with those courts in display order. Taken times
+// and courts are simply absent.
+export const freeRowsOf = (rows: readonly SlotRowDto[], resources: readonly SlotResourceDto[]): FreeRow[] =>
+  rows
+    .flatMap((row) => row.chips)
+    .flatMap(({ state, startsAt, startMinute, endMinute, resourceIds }) => {
+      const courts = resources.filter(({ id }) => resourceIds.includes(id))
+      return state === 'free' && startsAt !== null && courts.length > 0
+        ? [{ start: startMinute, end: endMinute, courts }]
+        : []
+    })
+    .sort((a, b) => a.start - b.start)
+
+export type DaySelection = { day: string; blocks: readonly Block[] }
+
+// An order is one day: a tap on another day starts a new selection there; on the same day it is tapTime.
+export const tapDayChip = (
+  selection: DaySelection,
+  day: string,
+  resourceId: string,
+  start: number,
+  minutes: number,
+  courtLimit: number,
+): { day: string; blocks: Block[] } => ({
+  day,
+  blocks: tapTime(selection.day === day ? selection.blocks : [], resourceId, start, minutes, courtLimit),
+})
+
 // The other courts are disabled at the limit; a limit of one swaps instead.
 export const atCourtLimit = (chosen: number, courtLimit: number) => courtLimit > 1 && chosen >= courtLimit

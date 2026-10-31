@@ -1945,7 +1945,8 @@
       "surface": "Povrch",
       "surfaceAll": "Všechny povrchy",
       "full": "Plno",
-      "courtTime": "{{court}}, {{time}} až {{end}}"
+      "closed": "Zavřeno",
+      "courtTime": "{{court}}, {{time}} až {{end}}, {{day}}"
     },
     "summary": {
       "title": "Vaše rezervace",

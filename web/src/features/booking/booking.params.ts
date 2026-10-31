@@ -4,17 +4,21 @@ import type { Block } from './timeline.model'
 
 // The picker's state lives in the URL, so a reload, a shared link and the sign-in round trip (G1) all come back to the
 // same selection: per-court `blocks`. Links from before the per-court time slots keep working: `start`, `minutes` and
-// `resources` read as one block per court; `courts` is ignored and dropped with the next change.
+// `resources` read as one block per court; `courts` is ignored and dropped with the next change. `blocksDate` is the
+// selection's day when it is not `date`: time slots show several days, and a tap must not move the columns.
 export type BookingParams = {
   date: string | null
   mode: BookingPickMode | null
   minutes: number | null
   surface: CourtSurface | null
   blocks: Block[]
+  blocksDate: string | null
   restored: boolean
 }
 
-export type ParamChange = Partial<Record<'date' | 'mode' | 'minutes' | 'surface' | 'restored', string | null>> & {
+export type ParamChange = Partial<
+  Record<'date' | 'blocksDate' | 'mode' | 'minutes' | 'surface' | 'restored', string | null>
+> & {
   blocks?: readonly Block[]
 }
 
@@ -53,8 +57,10 @@ export const readParams = (search: URLSearchParams): BookingParams => {
   const minutes = positiveInt(search.get('minutes'))
   const blocks = readBlocks(search.get('blocks'))
   const date = search.get('date')
+  const blocksDate = search.get('blocksDate')
   return {
     date: date !== null && DATE.test(date) ? date : null,
+    blocksDate: blocksDate !== null && DATE.test(blocksDate) ? blocksDate : null,
     mode: oneOf(BookingPickMode, search.get('mode')),
     minutes,
     surface: oneOf(CourtSurface, search.get('surface')),
@@ -76,6 +82,7 @@ export const applyChange = (current: URLSearchParams, { blocks, ...rest }: Param
   if (blocks) {
     next.delete('start')
     next.delete('resources')
+    if (rest.blocksDate === undefined) next.delete('blocksDate')
   }
   if (blocks?.length === 0) next.delete('blocks')
   else if (blocks)

@@ -11,13 +11,14 @@ import { ErrorView } from 'src/components/ErrorView'
 import { PhoneIcon } from 'src/components/icons/icons'
 import { PaperButton } from 'src/components/PaperButton'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
+import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { pickerPath } from 'src/utils/bookingPaths'
 import { telHref } from 'src/utils/contactLinks'
 
 import { lastActivity } from './booking.storage'
 import { BookingPicker } from './BookingPicker'
 import { TimelineSkeleton } from './BookingSkeletons'
-import { BarSignIn, PanelCard } from './BookingView.styles'
+import { BarSignIn, PanelCard, Reserved } from './BookingView.styles'
 
 // BOOK_ROUTE: /book opens the last activity of this device, else the first; /book/:activityId the picker. A centre
 // with nothing bookable online shows G10's empty state with the way to the front desk.
@@ -27,6 +28,7 @@ export const BookingView = () => {
   const { activityId } = useParams()
   const activities = useBookingAvailabilityGetActivities()
   const site = usePublicSiteGet()
+  const { showLoader } = useLoaderVisibility(activities.isPending)
   const guest = !auth.isLoading && !auth.isAuthenticated
   const bar = (
     <PhoneAppBar>
@@ -40,7 +42,9 @@ export const BookingView = () => {
     return (
       <>
         {bar}
-        <TimelineSkeleton />
+        <Reserved shown={showLoader}>
+          <TimelineSkeleton />
+        </Reserved>
       </>
     )
   const list = activities.data

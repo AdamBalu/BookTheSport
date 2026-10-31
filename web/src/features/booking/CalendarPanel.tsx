@@ -1,14 +1,21 @@
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { Typography } from '@mui/material'
+import { keepPreviousData, useQueries } from '@tanstack/react-query'
 
-import { useBookingAvailabilityGetDay } from 'src/api/endpoints/booking-availability/booking-availability'
+import {
+  getBookingAvailabilityGetDayQueryOptions,
+  useBookingAvailabilityGetDay,
+} from 'src/api/endpoints/booking-availability/booking-availability'
+import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { formatLongDay, formatWindow } from 'src/utils/bookingFormat'
-import { formatMinute } from 'src/utils/localTime'
+import { addDays, formatMinute } from 'src/utils/localTime'
 
 import { useHolding } from './booking.queries'
 import { TimelineSkeleton } from './BookingSkeletons'
-import { Between, Column, Controls, Page } from './BookingView.styles'
+import { Between, Column, Controls, Page, Reserved } from './BookingView.styles'
+import { StaleBody } from './DayColumn.styles'
+import { neighbourDays } from './dayColumns.model'
 import { BlockedCard, DayErrorCard } from './DayNotices'
 import { FloatingSummary } from './FloatingSummary'
 import { PickedSummary } from './PickedSummary'
@@ -26,13 +33,25 @@ const MINUTES_PER_HOUR = 60
 
 // Calendar mode (screen-booking-calendar, 55af0ab): the day's calendar, one block per court, and the selection's dock
 // (from 1280 px the floating bar); a sold-out or closed day shows its card instead (both modes alike). Today
-// starts at the full hour before now, never before opening, and the heading names that range.
-export const CalendarPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
+// starts at the full hour before now, never before opening, and the heading names that range. The neighbouring days are
+// fetched ahead; a day not there yet keeps the previous one on screen, a skeleton only after motion.loaderDelay.
+export const CalendarPanel = ({ activity, date, today, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const { vertical, wide } = useCalendarLayout()
-  const day = useBookingAvailabilityGetDay({ activityId: activity.id, date })
+  const day = useBookingAvailabilityGetDay(
+    { activityId: activity.id, date },
+    { query: { placeholderData: keepPreviousData } },
+  )
+  useQueries({
+    queries: neighbourDays(date, today, addDays(today, activity.horizonDays)).map((neighbour) =>
+      getBookingAvailabilityGetDayQueryOptions({ activityId: activity.id, date: neighbour }),
+    ),
+    combine: () => null,
+  })
   const data = day.data
+  const stale = day.isPlaceholderData
+  const { showLoader } = useLoaderVisibility(!day.isError && (!data || stale))
   const holding = useHolding()
   const page = (body: ReactNode, float?: ReactNode) => (
     <Page>
@@ -44,7 +63,9 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
             {toggle}
           </Between>
         </Controls>
-        {body}
+        <StaleBody stale={stale} inert={stale}>
+          {body}
+        </StaleBody>
         {float}
       </Column>
     </Page>
@@ -57,13 +78,19 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
         {content}
       </FloatingSummary>
     )
-  if (!data) return page(<TimelineSkeleton />, float(0))
+  if (showLoader || !data)
+    return page(
+      <Reserved shown={showLoader}>
+        <TimelineSkeleton />
+      </Reserved>,
+      float(0),
+    )
   const blocked = data.me?.blocked ?? null
   const span = data.span
   if (data.state !== 'free' || span === null) return page(<UnbookableDay {...data} linkTo={linkTo} />)
 
   const rules = { resources: data.resources, slotMinutes: data.slotMinutes, courtLimit: data.courtLimit }
-  const blocks = liveBlocks(rules, params.blocks)
+  const blocks = stale ? [] : liveBlocks(rules, params.blocks)
   const from =
     data.nowMinute === null
       ? span.startMinute
@@ -92,7 +119,7 @@ export const CalendarPanel = ({ activity, date, title, chips, toggle, params, up
         { variant: 'warning' },
       )
   }
-  const longDay = formatLongDay(date, i18n.language)
+  const longDay = formatLongDay(data.date, i18n.language)
   const heading = t('booking.timeline.heading', {
     day:
       data.nowMinute === null

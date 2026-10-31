@@ -16,8 +16,10 @@ import { storeLastActivity } from './booking.storage'
 import { Between, ToggleBox } from './BookingView.styles'
 import { CalendarPanel } from './CalendarPanel'
 import { DateChips } from './DateChips'
+import { firstColumn } from './dayColumns.model'
 import { TimeSlotsPanel } from './TimeSlotsPanel'
 import { useBookingParams } from './useBookingParams'
+import { useDayColumnCount } from './useDayColumnCount'
 import { usePickMode } from './usePickMode'
 
 import type { BookingActivityDto, BookingPickMode, NearestTimeDto } from 'src/api/model'
@@ -31,13 +33,24 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   const navigate = useNavigate()
   const { timezone } = useCentre()
   const { enqueueSnackbar } = useSnackbar()
-  const { params, search, update } = useBookingParams()
-  const { mode, modes, remember } = usePickMode(activity, params.mode)
+  const { params: linkedParams, search, update: updateLink } = useBookingParams()
+  const { mode, modes, remember } = usePickMode(activity, linkedParams.mode)
   const today = centreToday(timezone)
   // L2: a linked day before today or past the horizon opens the nearest bookable one.
   const lastDay = addDays(today, activity.horizonDays)
-  const linked = params.date ?? today
-  const date = linked < today ? today : linked > lastDay ? lastDay : linked
+  const linked = linkedParams.date ?? today
+  const chosen = linked < today ? today : linked > lastDay ? lastDay : linked
+  const columns = useDayColumnCount()
+  // A selection on a day out of range is gone; the calendar shows one day, so the selection's day is that day. When the
+  // shown day differs from the link's, the next change writes it, so nothing jumps back.
+  const { blocksDate } = linkedParams
+  const selectionOff = blocksDate !== null && (blocksDate < today || blocksDate > lastDay)
+  const blocksDay = selectionOff ? null : blocksDate
+  const date = mode === 'calendar' ? (blocksDay ?? chosen) : firstColumn(chosen, blocksDay, columns)
+  const params = selectionOff ? { ...linkedParams, blocks: [] } : linkedParams
+  const update: typeof updateLink = (change) => {
+    updateLink(date === chosen ? change : { date, ...change })
+  }
 
   // The device remembers the activity it last showed (`/book` opens it next time); storage is outside React.
   useEffect(() => {
@@ -48,8 +61,8 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   useEffect(() => {
     if (!params.restored) return
     enqueueSnackbar(t('booking.summary.restored'), { variant: 'info', preventDuplicate: true })
-    update({ restored: null })
-  }, [params.restored, enqueueSnackbar, t, update])
+    updateLink({ restored: null })
+  }, [params.restored, enqueueSnackbar, t, updateLink])
 
   const title = (
     <Between>
@@ -99,7 +112,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
       ...(mode === 'time_slots' && { minutes: String(nearest.minutes) }),
       blocks: [{ resourceId: nearest.resourceId, start: nearest.startMinute, minutes: nearest.minutes }],
     }).toString()}`
-  const panel = { activity, date, title, chips, toggle, params, update, linkTo }
+  const panel = { activity, date, today, selectionDay: blocksDay ?? date, title, chips, toggle, params, update, linkTo }
 
   return mode === 'calendar' ? <CalendarPanel {...panel} /> : <TimeSlotsPanel {...panel} />
 }

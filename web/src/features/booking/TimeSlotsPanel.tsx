@@ -1,53 +1,71 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
+import { useQueries } from '@tanstack/react-query'
 
-import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
+import { getBookingAvailabilityGetSlotsQueryOptions } from 'src/api/endpoints/booking-availability/booking-availability'
 import { useSettled } from 'src/components/motion/useSettled'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { formatWindow } from 'src/utils/bookingFormat'
 import { capitalize } from 'src/utils/capitalize'
+import { addDays } from 'src/utils/localTime'
 
 import { useHolding } from './booking.queries'
-import { CourtTimesSkeleton } from './BookingSkeletons'
 import { Between, Column, Controls, LengthBox, Page } from './BookingView.styles'
-import { CourtTimes } from './CourtTimes'
-import { atCourtLimit, courtTimesOf, pickedTimes, tapTime } from './courtTimes.model'
-import { CourtList } from './CourtTimes.styles'
-import { BlockedCard, DayErrorCard } from './DayNotices'
+import { atCourtLimit, type DaySelection, pickedTimes, tapDayChip } from './courtTimes.model'
+import { DayColumn } from './DayColumn'
+import { DayGrid } from './DayColumn.styles'
+import { columnDays, prefetchDays } from './dayColumns.model'
+import { BlockedCard } from './DayNotices'
 import { FloatingSummary } from './FloatingSummary'
 import { PickedSummary } from './PickedSummary'
 import { Announcement } from './Timeline.styles'
 import { UnbookableDay } from './UnbookableDay'
 import { useCalendarLayout } from './useCalendarLayout'
+import { useDayColumnCount } from './useDayColumnCount'
 
 import type { PanelProps } from './panelProps'
-import type { Block } from './timeline.model'
 import type { ReactNode } from 'react'
 import type { CourtSurface } from 'src/api/model'
 
 const ALL_SURFACES = 'all'
 
-// Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then a
-// section per court with its own free starts, so a time is never picked only to find it full. Each court may have its
-// own time; the summary is the phone's dock or, from 1280 px, the floating bar as in the calendar (owner 2026-10-31). A
-// sold-out or closed day shows its card.
-export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, update, linkTo }: PanelProps) => {
+// Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then
+// day columns from the chosen date, as many as fit, each listing the times with a free court. One order is one day, so
+// a tap on another day starts over there. The summary is the phone's dock or, from 1280 px, the floating bar. When
+// nothing in the whole range can be booked, the first day's sold-out or closed card stands instead.
+export const TimeSlotsPanel = ({
+  activity,
+  date,
+  today,
+  selectionDay,
+  title,
+  chips,
+  toggle,
+  params,
+  update,
+  linkTo,
+}: PanelProps) => {
   const { t, i18n } = useTranslation()
   const beside = !useCalendarLayout().vertical
   const settled = useSettled()
+  const count = useDayColumnCount()
   const minutes =
     params.minutes !== null && activity.offeredMinutes.includes(params.minutes)
       ? params.minutes
       : activity.defaultMinutes
   const surface = params.surface !== null && activity.surfaces.includes(params.surface) ? params.surface : undefined
-  const slots = useBookingAvailabilityGetSlots({ activityId: activity.id, date, minutes, surface })
-  const data = slots.data
+  const lastDay = addDays(today, activity.horizonDays)
+  const days = columnDays(date, count, lastDay)
+  const slotsOf = (day: string) =>
+    getBookingAvailabilityGetSlotsQueryOptions({ activityId: activity.id, date: day, minutes, surface })
+  const columns = useQueries({ queries: days.map(slotsOf) })
+  useQueries({ queries: prefetchDays(date, count, today, lastDay).map(slotsOf), combine: () => null })
   // The router commits a tap in a transition, about 100 ms on a full day: a second quick tap must build on the first,
   // not on the blocks of the render it was drawn in. Cleared when the link catches up.
-  const untilCommitted = useRef<Block[] | null>(null)
-  const blocksKey = JSON.stringify(params.blocks)
+  const untilCommitted = useRef<DaySelection | null>(null)
+  const blocksKey = `${selectionDay} ${JSON.stringify(params.blocks)}`
   useEffect(() => {
     untilCommitted.current = null
   }, [blocksKey])
@@ -109,24 +127,20 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
     </Page>
   )
 
-  if (slots.isError) return page(<DayErrorCard onRetry={() => void slots.refetch()} />)
-  const float = (count: number, content?: ReactNode) =>
-    beside && (
-      <FloatingSummary count={count} selectionKey={blocksKey}>
-        {content}
-      </FloatingSummary>
-    )
-  if (!data) return page(<CourtTimesSkeleton courts={activity.resourceCount} beside={beside} />, float(0))
-  const blocked = data.me?.blocked ?? null
-  if (data.state !== 'free') return page(<UnbookableDay {...data} linkTo={linkTo} />)
+  const first = columns[0]?.data
+  if (first && columns.every(({ data }) => data && data.state !== 'free'))
+    return page(<UnbookableDay {...first} linkTo={linkTo} />)
 
-  const { courtLimit } = data
-  const picked = pickedTimes(data.rows, data.resources, params.blocks, minutes, courtLimit)
+  const selected = columns[days.indexOf(selectionDay)]?.data
+  const courtLimit = selected?.courtLimit ?? 1
+  const picked = selected ? pickedTimes(selected.rows, selected.resources, params.blocks, minutes, courtLimit) : []
   const blocks = picked.map(({ id, start }) => ({ resourceId: id, start, minutes }))
   const limited = atCourtLimit(picked.length, courtLimit)
+  const blocked = columns.find(({ data }) => data?.me?.blocked)?.data?.me?.blocked ?? null
+  const blocksDateOf = (day: string, courts: number) => (courts > 0 && day !== date ? day : null)
   const summary = picked.length > 0 && (
     <PickedSummary
-      picked={{ activity, date, blocks: picked }}
+      picked={{ activity, date: selectionDay, blocks: picked }}
       place={beside ? 'dock' : 'phone'}
       blocked={blocked !== null}
       limitNote={limited ? t('booking.toast.limit', { count: courtLimit }) : null}
@@ -134,33 +148,36 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
         update({ blocks: [] })
       }}
       onRemove={(id) => {
-        update({ blocks: blocks.filter((block) => block.resourceId !== id) })
+        const rest = blocks.filter((block) => block.resourceId !== id)
+        update({ blocks: rest, blocksDate: blocksDateOf(selectionDay, rest.length) })
       }}
     />
   )
+  const tap = (day: string, resourceId: string, start: number, dayLimit: number) => {
+    const current = untilCommitted.current ?? { day: selectionDay, blocks }
+    const next = tapDayChip(current, day, resourceId, start, minutes, dayLimit)
+    untilCommitted.current = next
+    update({ blocks: next.blocks, blocksDate: blocksDateOf(day, next.blocks.length) })
+  }
 
   return page(
     <>
       {blocked && <BlockedCard blocked={blocked} />}
-      <CourtList beside={beside}>
-        {data.resources.map((court, index) => (
-          <CourtTimes
-            key={court.id}
-            court={court}
-            times={courtTimesOf(data.rows, court.id)}
-            chosen={blocks.find((block) => block.resourceId === court.id)?.start ?? null}
-            showSurface={activity.surfaces.length > 1}
-            limited={limited}
-            beside={beside}
+      <DayGrid style={{ gridTemplateColumns: `repeat(${String(count)}, minmax(0, 1fr))` }}>
+        {days.map((day, index) => (
+          <DayColumn
+            key={index}
+            activityId={activity.id}
+            day={day}
+            minutes={minutes}
+            surface={surface}
+            chosen={day === selectionDay ? blocks : []}
+            limited={limited && day === selectionDay}
             step={settled ? null : index}
-            onTap={(start) => {
-              const next = tapTime(untilCommitted.current ?? blocks, court.id, start, minutes, courtLimit)
-              untilCommitted.current = next
-              update({ blocks: next })
-            }}
+            onTap={tap}
           />
         ))}
-      </CourtList>
+      </DayGrid>
       <Announcement aria-live="polite">
         {picked
           .map(({ name, start }) =>
@@ -170,6 +187,10 @@ export const TimeSlotsPanel = ({ activity, date, title, chips, toggle, params, u
       </Announcement>
       {!beside && summary}
     </>,
-    float(picked.length, summary),
+    beside && (
+      <FloatingSummary count={picked.length} selectionKey={blocksKey}>
+        {summary}
+      </FloatingSummary>
+    ),
   )
 }

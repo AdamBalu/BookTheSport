@@ -161,9 +161,10 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
 
 - [ ] Home: the sport cards show courts and today's free times ("dnes zavřeno" when closed).
 - [ ] "Rezervace" opens a sport in the calendar. Tomorrow's squash has one free 30-minute slot on Kurt 6. Hover it to see the price: guests pay more than `test-customer` (Členové).
-- [ ] "Časy" lists each court with only its free start times; a court with nothing free is one line, "Plno". Your choice of view is remembered.
-- [ ] The day after tomorrow is sold out. You get alternatives (other sports, nearest times) and "Hlídat uvolnění".
-- [ ] **Several courts:** in "Časy" tap 18:00 on Kurt 2 and 18:00 on Kurt 3, then "Pokračovat". Each court can also have its own time. Another time on the same court moves its selection, and a tap on the chosen time removes it. At the limit the other courts' times are disabled and the summary says why. In the calendar, tap a second court the same way.
+- [ ] "Časy" shows several days side by side from the chosen date: two on a tablet, three at 1280 px, four at 1440 px, five on a wide screen, and one on a phone. Each day lists only the times with a free court, with those courts as small chips. A closed or sold-out day is one muted line, "Zavřeno" or "Plno", beside days you can still use. Your choice of view is remembered.
+- [ ] Switching days doesn't flash skeletons: on a normal connection the rows just change. On a slow one the last rows stay faintly dimmed, then a skeleton shows after about a third of a second.
+- [ ] The day after tomorrow is sold out. In the calendar, or in "Časy" on a phone, you get alternatives (other sports, nearest times) and "Hlídat uvolnění".
+- [ ] **Several courts:** in "Časy" tap Kurt 2 and Kurt 3 in the 18:00 row, then "Pokračovat". Each court can also have its own time. Another time on the same court moves its selection, and a tap on the chosen chip removes it. At the limit the day's other courts are disabled and the summary says why. A tap on another day starts a new selection there, because one order is one day. In the calendar, tap a second court the same way.
   - `test-customer-trusted` is capped at 2 courts. `test-customer` (Členové) can take up to 4.
 - [ ] **Checkout:**
   - a countdown for how long the courts are held; reloading the page keeps the courts and the countdown; the back button in the app gives the courts back at once, closing the tab or going to another site within half a minute;

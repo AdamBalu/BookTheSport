@@ -156,7 +156,7 @@ test('the copy that now promises an e-mail says so where it is true (design §10
   const reception = await receptionClient(request)
   const { date } = await soldOutEvening(reception, { wholeDay: true })
   const customer = await newCustomer(request, { label: 'watchnote' })
-  const pickerUrl = centreUrl('jih', `/book/${NOHEJBAL}?date=${date}&mode=time_slots`)
+  const pickerUrl = centreUrl('jih', `/book/${NOHEJBAL}?date=${date}&mode=calendar`)
 
   const guest = await browser.newPage()
   await guest.goto(pickerUrl)

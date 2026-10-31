@@ -17,7 +17,7 @@ import type {
 } from 'src/api/model'
 
 const API = 'http://localhost/api'
-const BOOKING_URLS = {
+export const BOOKING_URLS = {
   activities: `${API}/booking/activities`,
   days: `${API}/booking/days`,
   day: `${API}/booking/day`,
