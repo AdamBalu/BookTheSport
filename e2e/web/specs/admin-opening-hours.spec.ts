@@ -328,8 +328,6 @@ test.describe('Otevírací doba as the centre admin', () => {
       200,
     )
     expect(impact.affectedBookingCount).toBe(0)
-    // Nothing to cancel: there is no booking table until customer-booking (RES-7 flag and e-mail pending there).
-    expect(psql(`SELECT coalesce(to_regclass('public.booking')::text, 'none')`)).toBe('none')
     expect(
       psql(
         `SELECT count(*) FROM audit_log_entry WHERE entity_type = 'ResourceClosure' AND entity_id = '${stored?.id ?? ''}'`,

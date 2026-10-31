@@ -295,9 +295,11 @@ test.describe('shared date picker open states (ARC-6, screen-component-date-pick
       await expect(page.getByRole('button', { name: 'Předchozí měsíc' })).toBeDisabled()
     }
 
+    // Every fifth day and Sunday are sold out (showcase.data.ts), so late in a month none may be left to show.
     const free = grid.locator('[data-availability="free"] .dot').first()
     const soldOut = grid.locator('[data-availability="soldOut"] .dot').first()
     await expect(free).toHaveCSS('background-color', 'rgb(15, 124, 110)')
+    if ((await soldOut.count()) === 0) await page.getByRole('button', { name: 'Další měsíc' }).click()
     await expect(soldOut).toHaveCSS('background-color', 'rgb(227, 232, 237)')
     await expect(popover.getByText('Volno', { exact: true })).toBeVisible()
     await expect(popover.getByText('Plno', { exact: true })).toBeVisible()
