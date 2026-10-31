@@ -23,6 +23,10 @@ import {
 } from '../support/reception.ts'
 import { centreUrl, signInStaff } from '../support/stack.ts'
 
+// A desk booking opens the payment right after it is created (payments design §2.11); these specs leave it for later.
+const skipPayment = (page: Page) =>
+  page.getByRole('dialog', { name: 'Přijmout platbu' }).getByRole('button', { name: 'Zrušit' }).click()
+
 // A booking at the desk (spec §4.6 CAL-3, BKG-5, BKG-8, AUTH-5, XC-7; design §2.3, §8.2, §18; mockups
 // screen-reception-new-booking, G-R12 to G-R18), as the real desk user. Every booking sits on a quiet weekday well
 // ahead and is cancelled after its test; a QE walk-in is merged into the lasting "QE Odložený" profile.
@@ -91,6 +95,7 @@ test.describe('walk-in (CAL-3, AUTH-5, G-R14)', () => {
 
     await dialog.getByRole('button', { name: 'Vytvořit rezervaci' }).click()
     await expect(page.getByText(/^Rezervace je vytvořená: Kurt 2/)).toBeVisible()
+    await skipPayment(page)
     const name = `QE ${lastName}`
     const shown = block(dayGrid(page), name)
     await expect(shown).toBeVisible()
@@ -133,6 +138,7 @@ test.describe('walk-in (CAL-3, AUTH-5, G-R14)', () => {
     await expect(dialog.getByText('Petr Novák', { exact: true })).toBeVisible()
 
     await dialog.getByRole('button', { name: 'Vytvořit rezervaci' }).click()
+    await skipPayment(page)
     await expect(block(dayGrid(page), 'Petr Novák')).toBeVisible()
     const booking = await createdBooking(client, quiet.date, 'Petr Novák')
     try {
@@ -201,6 +207,7 @@ test.describe('an existing customer (BKG-5, CUS-7, G-R15, G-R17)', () => {
     await expect(blocked.getByText('Online rezervace zablokované')).toBeVisible()
     await expect(blocked.getByText('Rezervaci na recepci to nebrání.')).toBeVisible()
     await blocked.getByRole('button', { name: 'Vytvořit rezervaci' }).click()
+    await skipPayment(page)
     await expect(block(dayGrid(page), 'Petr Dvořák')).toBeVisible()
     const first = await createdBooking(client, quiet.date, 'Petr Dvořák')
     expect(first.customer.id).toBe(PEOPLE.petrDvorak)
@@ -220,6 +227,7 @@ test.describe('an existing customer (BKG-5, CUS-7, G-R15, G-R17)', () => {
     await expect(dialog.getByRole('radio', { name: '90 min' })).toBeChecked()
     await expect(dialog.getByText('Squash · Kurt 5')).toBeVisible()
     await dialog.getByRole('button', { name: 'Vytvořit rezervaci' }).click()
+    await skipPayment(page)
     await expect(block(dayGrid(page), `QE ${survivorName}`)).toBeVisible()
 
     const second = await createdBooking(client, quiet.date, `QE ${survivorName}`)
@@ -291,6 +299,7 @@ test.describe('several courts and courts taken meanwhile (G-R12, XC-7, multi-cou
     await fillWalkIn(dialog, lastName, qePhone())
     await dialog.getByRole('button', { name: 'Vytvořit 2 rezervace' }).click()
     await expect(page.getByText(/^Rezervace jsou vytvořené: Kurt 1, Kurt 3/)).toBeVisible()
+    await skipPayment(page)
     const name = `QE ${lastName}`
     await expect(block(dayGrid(page), name)).toHaveCount(2)
 
@@ -395,6 +404,7 @@ test.describe('several courts and courts taken meanwhile (G-R12, XC-7, multi-cou
     await page.unroute(/\/reception\/bookings$/)
 
     await dialog.getByRole('button', { name: 'Vytvořit rezervaci' }).click()
+    await skipPayment(page)
     const name = `QE ${lastName}`
     await expect(block(dayGrid(page), name)).toBeVisible()
     const booking = await createdBooking(client, quiet.date, name)
