@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -7,7 +7,7 @@ import { useCentre } from 'src/centre/useCentre'
 import { AvailabilityDatePicker } from 'src/components/date/AvailabilityDatePicker'
 import { isoDate } from 'src/components/date/dateFormat'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
-import { CalendarIcon } from 'src/components/icons/icons'
+import { CalendarIcon, CalendarTodayIcon } from 'src/components/icons/icons'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { formatChipDay } from 'src/utils/bookingFormat'
 import { addDays, daysBetween } from 'src/utils/localTime'
@@ -29,12 +29,13 @@ const weekStart = (date: string, today: string) =>
   addDays(today, Math.max(0, Math.floor(daysBetween(today, date) / WEEK)) * WEEK)
 
 // Seven date chips with their free counts (D1: free start times for the shortest offered length), then "Jiné datum"
-// for the month picker and, away from today, "Dnes" after it, so the chips never move; days beyond the horizon are
-// disabled with the caption that says why (G5).
+// for the month picker and, when today's chip is not in this block, "Dnes" after it, so the chips never move; days
+// beyond the horizon are disabled with the caption that says why (G5).
 export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => {
   const { t, i18n } = useTranslation()
   const { timezone } = useCentre()
   const from = weekStart(date, today)
+  const otherDate = useRef<HTMLButtonElement>(null)
   const week = useBookingAvailabilityGetDays({ activityId: activity.id, from, to: addDays(from, WEEK - 1) })
   const { showLoader } = useLoaderVisibility(week.isPending)
   const [month, setMonth] = useState<string | null>(null)
@@ -103,6 +104,7 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
           }}
           trigger={({ onClick, expanded }) => (
             <OtherChip
+              ref={otherDate}
               aria-haspopup="dialog"
               aria-expanded={expanded}
               onClick={(event) => {
@@ -115,12 +117,15 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
             </OtherChip>
           )}
         />
-        {date !== today && (
+        {from !== today && (
           <OtherChip
             onClick={() => {
               onPick(today)
+              // This chip goes away with its week, so the keyboard stays on the row.
+              otherDate.current?.focus()
             }}
           >
+            <CalendarTodayIcon />
             <small>{t('booking.dates.today')}</small>
           </OtherChip>
         )}

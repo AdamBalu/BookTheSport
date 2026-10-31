@@ -28,6 +28,14 @@ export const CalendarIcon = createOutlineIcon(
   </>,
   'CalendarIcon',
 )
+export const CalendarTodayIcon = createOutlineIcon(
+  <>
+    <rect x="4" y="5" width="16" height="16" rx="3" />
+    <path d="M8 3v4M16 3v4M4 10h16" />
+    <circle cx="12" cy="15.5" r="2" fill="currentColor" />
+  </>,
+  'CalendarTodayIcon',
+)
 export const AlertIcon = createOutlineIcon(
   <>
     <path d="M12 4l9 16H3z" />

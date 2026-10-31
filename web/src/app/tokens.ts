@@ -130,6 +130,7 @@ export const mockupTokens = {
     previewPhoneRadius: 30,
     previewStatusBar: 34,
     dateChipWidth: 68,
+    dateChipHeight: 73,
     uploadBorder: 1.5,
     suggestionSwatch: 28,
     suggestionSwatchRadius: 9,
@@ -299,7 +300,6 @@ export const mockupTokens = {
     // What stays on screen while the next day loads: untouched for a quick answer, a faint dim after this long.
     staleOpacity: 0.6,
     staleDimAfter: 120,
-    skeletonDateChip: 64,
     skeletonLine: 13,
     skeletonLineRadius: 7,
     skeletonLabel: 44,

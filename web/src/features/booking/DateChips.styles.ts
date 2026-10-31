@@ -5,7 +5,7 @@ import { pressable } from 'src/app/motion'
 import { focusRing, layout } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-const { booking, space, type } = mockupTokens
+const { space, type } = mockupTokens
 
 export const ChipsBlock = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -30,7 +30,7 @@ export const ChipRow = styled('div')(({ theme }) => ({
 export const DateChip = styled(ButtonBase, { shouldForwardProp: (prop) => prop !== 'full' })<{ full?: boolean }>(
   ({ theme, full = false }) => ({
     flex: `0 0 ${String(space.dateChipWidth)}px`,
-    minHeight: tokens.space.minTarget,
+    minHeight: space.dateChipHeight,
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -66,19 +66,16 @@ export const DateChip = styled(ButtonBase, { shouldForwardProp: (prop) => prop !
   }),
 )
 
-// Mockup .chip.bk-other: the calendar icon over "Jiné datum".
+// Mockup .chip.bk-other: a day chip with an icon over its label; the label sits on the day chips' count line.
 export const OtherChip = styled(DateChip)(({ theme }) => ({
-  flex: '0 0 auto',
-  gap: theme.spacing(2),
-  padding: theme.spacing(5, 6),
   color: theme.vars.palette.accentInk,
-  '& small': { color: theme.vars.palette.accentStrong },
+  '& svg': { marginBlock: 'auto' },
 }))
 
 export const ChipSkeleton = styled(Skeleton, { shouldForwardProp: (prop) => prop !== 'shown' })<{ shown: boolean }>(
   ({ shown }) => ({
     flex: `0 0 ${String(space.dateChipWidth)}px`,
-    height: booking.skeletonDateChip,
+    height: space.dateChipHeight,
     borderRadius: tokens.space.radius,
     visibility: shown ? 'visible' : 'hidden',
   }),
