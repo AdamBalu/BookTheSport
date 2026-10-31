@@ -23,6 +23,7 @@ const SENIORS_ID = '9c1c0000-0000-4000-8000-000000010004'
 // Členové for good, the 150 Kč late-cancel fee, two upcoming bookings, BKG-7 limited (2 of 2), one staff note.
 export const evaCard = (role: StaffRole = 'reception', fields: Partial<CustomerCardDto> = {}): CustomerCardDto => ({
   id: EVA_ID,
+  anonymisedAt: null,
   customerNumber: '100172',
   customerSince: '2025-05-14',
   firstName: 'Eva',
