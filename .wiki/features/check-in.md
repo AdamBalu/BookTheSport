@@ -2,9 +2,12 @@
 
 **Slug:** `check-in`
 **Release:** R1 (P1)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
+**LOCKED plan:** [2026-10-31-check-in.md](../../docs/superpowers/plans/2026-10-31-check-in.md)
+**Design:** [2026-10-30-check-in-design.md](../../docs/superpowers/specs/2026-10-30-check-in-design.md) (API §4, seed §9, deviations D1–D7 and gap drawings G-K1–G-K21 §10)
+**Testing guide:** [docs/testing-guide.md](../../docs/testing-guide.md)
 
 ## Spec refs
 
@@ -16,49 +19,54 @@
 ## Mockup anchors
 
 - [`screen-reception-check-in`](../../docs/html/files/mockups.html#screen-reception-check-in) — camera QR scan, one-action check-in with what needs attention
+- [`screen-kiosk-self-check-in`](../../docs/html/files/mockups.html#screen-kiosk-self-check-in) — the entrance tablet
 - [`screen-admin-booking-rules`](../../docs/html/files/mockups.html#screen-admin-booking-rules) — check-in setting (only when needed / off / everyone, self check-in)
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
-## API surface
+## Binding invariants
 
-_Indicative, the architect's plan decides._
+- One reasons evaluation (`CheckInReasonsService`) for the scanner, the arrivals list, the kiosk and the completion sweep; money only through `SETTLEMENT`.
+- `completed` only by the sweep or `completeIfDone`; `checked_in` is final; a no-show may follow `completed`; nothing becomes a no-show automatically.
+- Every check-in writes one live `Attendance` per participant under the profile share lock; undo soft-deletes it the same day.
+- Every write is version-checked and races answer 409, never 404. `checkInCore` writes its rows in id order, so a desk and a kiosk taking one order's courts the other way round cannot deadlock.
+- The kiosk token is hashed at rest, redacted in logs, accepted only by `POST /self-check-in`; the kiosk shows a first name only. The web sends no bearer on a request that carries `X-Kiosk-Token`, so a revoked tablet can sign nobody out.
+- No QR or kiosk token in URLs, logs or events.
+- Siblings stay same-start: only same-start courts are offered in one action; the others check in on their own, each with its own QR (plan P6).
+- A re-verified student keeps the confirmed price, and the result says so (owner).
+- A desk scanner reads from a capture-phase window listener (`useDeskScanner`), so its Enter can never press a stale row or confirm an open dialog; a pasted or wedge token calls the lookup directly and never goes through the customer search.
 
-- `POST /reception/check-ins` `{ qr }` — resolve the code, check in, return unpaid / to-verify items (CHK-2)
-- `POST /reception/bookings/:id/check-in` — from the card or calendar, no code (CHK-3)
-- `GET /me/bookings/:id/qr` — the booking's QR payload (CHK-1)
-- `PUT /admin/settings/check-in` — mode and self check-in (CHK-0)
-- `POST /self-check-in` `{ qr }` — entrance tablet (CHK-0)
+## Device handoffs (not verified by any agent)
 
-## Domain rules
-
-- CHK-0 — default "only when needed": unpaid, MultiSport to verify, unverified or expired student claim; others complete by themselves at end
-- CHK-0 — "off" means no-shows are marked by hand; "everyone" records attendance for every booking
-- CHK-1 — QR identifies the booking without exposing personal data; a code from another centre answers 404 (XC-3)
-- XC-25 — check-in writes an attendance record per person per day
+- Real tablet and phone camera at a desk (only Chromium's fake camera and the real `qr-scanner` worker ran). Needs https on the centre's network.
+- USB or wedge scanner on a Czech Windows layout: `useDeskScanner` reads a burst by key and by physical code; it was tested with key events through Chrome's input layer only.
+- A tablet left on the kiosk screen for a whole day.
 
 ## Dependencies
 
-- [[customer-booking]] — bookings, QR codes, statuses
-- [[customers]] — check-in from the customer card
-- [[platform-foundation]] — tenancy
+- [[customer-booking]], [[customers]], [[platform-foundation]]
 
 ## Open questions
 
-- None open.
+- See "Closing notes for the P1 cards (2026-10-31)" in [open-questions.md](../open-questions.md).
 
 ## ADRs affecting this feature
 
-- None.
+- ADR-0072, ADR-0073, ADR-0074; also ADR-0016, ADR-0038, ADR-0041, ADR-0042, ADR-0066, ADR-0067.
+
+## Regression specs
+
+- `e2e/web/specs/check-in-desk.spec.ts`, `e2e/web/specs/check-in-entries.spec.ts`, `e2e/web/specs/check-in-fidelity.spec.ts`, `e2e/web/specs/check-in-modes.spec.ts`, `e2e/web/specs/check-in-panel.spec.ts`, `e2e/web/specs/check-in-rules.spec.ts`, `e2e/web/specs/check-in-security.spec.ts`, `e2e/web/specs/self-check-in.spec.ts`; helpers `e2e/web/support/check-in.ts`, `e2e/web/support/qrVideo.ts`.
 
 ## Seed data requirements
 
-- Jih in mode "only when needed"; today: 1 paid booking (no desk action, completes by itself at end), 1 unpaid 400 CZK, 1 MultiSport booking with 2 cards, 1 customer claiming student without verification, 1 student with expired status (CHK-0)
-- "Sever" in mode "everyone" with 3 bookings today → all three need check-in (CHK-0)
-- A centre setting "off" plus a booking past its end with nobody marked → stays confirmed until reception marks no-show (CHK-0)
-- A QR code of a Sever booking scanned at Jih → 404 (CHK-1, XC-3)
-- Self check-in enabled at Jih; a paid booking self-checked-in via the entrance tablet (CHK-0)
-- Seed users: `reception` at Jih with a phone/tablet camera, `customer` with today's booking QR; role model from [[accounts-sign-in]]
+- `api/prisma/seed/check-in.seed.ts`, design §9, with plan P1 and P2. Ids in `CHECK_IN_IDS`. Reseed between 8:00 and 20:00 so the scenarios fall today with check-in open.
 
 ## Notes
+
+- The calendar's binding note on no-shows after the end is answered by design §2.5: no-show from `completed`.
+- Closed 2026-10-31 on QE's judgement after the Playwright pass. Caveat: `check-in-modes.spec.ts` once failed on `booking_no_overlap`, not reproduced.
+- Copy (owner): document groups are generic, so check-in and the customer card both read "Ověřit: {group}", "Doklad platí do", "Uložit ověření"; `VerifyDocumentDialog` has one copy, and the student-cap icon stays on document groups. Gender-neutral labels: "Check-in už proběhl", "Status už neplatí", "Nedostavení".
+- The result column is sticky from two columns up (not drawn), because with a long arrivals list a scan's result was off screen.
+- "Vypnuto" saves `selfCheckIn: false` (the api refuses the pair), so an admin leaving "Vypnuto" turns the toggle back on; the tablets stay paired. G-K20's caption says otherwise.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

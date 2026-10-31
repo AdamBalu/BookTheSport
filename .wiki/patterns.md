@@ -81,3 +81,27 @@ Helpers imported at a spec's top (`api/test/utils/*`, `api/test/test-db.ts`) nev
 ## Migrations are never edited once applied
 
 A change to an applied migration, comments included, is a new migration; never patch a database's checksum to make an edited one pass.
+
+## Deferred guards on PGlite
+
+`pglite-prisma-adapter` drops a failed COMMIT's error: the promise resolves while the transaction rolls back, so a test that breaks a deferred guard sees missing rows, not a throw. Test those guards with `SET CONSTRAINTS ALL IMMEDIATE` or on the pg suite; `expectRefusedAtCommit` in `api/test/sales/ledger-guards.e2e-spec.ts` is the pattern.
+
+## A restore's trigger bypass
+
+A guard that a restore must pass tests `current_user = 'bts_platform'` **and** `app.platform_restore = on`, never the role alone, as `booking_imported_history_guard` does. No other platform path can then rewrite the row.
+
+## The test owner bypasses RLS
+
+The test and seed owner is a superuser in dev, so RLS does not filter it: a helper or a seed reader states `centreId` itself. Sever's quote once saw other centres' default groups this way, and `postLedger` found another centre's system account.
+
+## A new audited route declares itself
+
+A staff or kiosk write adds its one line to `AUDITED_WRITES` in `api/test/audit/audit-coverage.e2e-spec.ts` in the task that adds the route. A new audited entity extends `AuditedEntity`, `AUDIT_CATEGORIES`, `AuditActionEnum` and `auditLog.action.*` in cs and en. See ADR-0079.
+
+## Migration timestamps
+
+The machine clock trails landed migrations, so a migration's timestamp is hand-set after the latest on main at landing, and the drift check reruns after the last rebase. `prisma migrate diff --from-config-datasource --to-schema --script` generates SQL without touching a shared database.
+
+## Workers and erasures on a throwaway database
+
+Anything that runs `notifications-send`, `payments-work`, `products-work`, `customer-anonymise` or `account-erasure-finish`, or that shifts a process clock, uses a database migrated and seeded for the purpose and dropped afterwards. These walk every centre, and what they do to other agents' rows does not come back.

@@ -1,0 +1,283 @@
+# Decisions archive 2
+
+ADR-0037–ADR-0071, moved 2026-10-31 (closing sync of check-in, notifications, centre administration, benefit cards and customer data), verbatim from [decisions.md](decisions.md), because [decisions-archive.md](decisions-archive.md) is full. They are **in force** unless a later ADR supersedes them by id. Append-only like `decisions.md`; entries land only via `/wiki-sync`.
+
+## ADR-0037 — Centre-local configuration, instant events
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Configuration is centre-local: days as `YYYY-MM-DD` (`@db.Date`), times of day as minutes 0–1440 (1440 = 24:00; no overnight range, past midnight is two days' ranges), seasons as MMDD (a start after the end wraps the year; start equal to end is refused, 400 `INVALID_SEASON`; 0229 reads as 0228 in a non-leap year). Events (closures now, bookings later) are `timestamptz` instants. Only `api/src/catalogue/availability/local-time.ts` converts, on `@date-fns/tz` (depcruise `local-time-only-in-catalogue`): a day is as long as it is, a spring-forward gap resolves to the transition instant, a fall-back time to the earlier offset, an unknown zone throws. The calendar-date check lives once in `api/src/common/validation/local-date.ts`; `IsLocalDate` adds the wire bound of years 2000–2100, an instant query parameter must name its offset, and date windows are bounded arithmetically before any list of days is built. The web sends and receives local dates and minutes and never builds an instant; it reads the centre's day and clock only through `Intl` in the centre timezone (`web/src/utils/localTime.ts`).
+- **Implements:** NFR-8; ERD Choice 32.
+- **Why:** "7:00" means local time whatever the offset, a closure crosses midnight and DST as entered, and one conversion point keeps DST bugs testable in one place.
+
+## ADR-0038 — Closures never cancel; impact through the `CLOSURE_IMPACT` port (RES-7)
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Every closure create, update and delete calls `CLOSURE_IMPACT` (`api/src/catalogue/closures/closure-impact.port.ts`) in the closure's own transaction after the write; a port that throws rolls back the closure and its audit entry. `closureSaved(tx, closure, previous)` returns the total of affected bookings under the saved window (the answer's `affectedBookingCount`); an unchanged `PATCH` calls `countAffected` instead; `GET /resource-closures/impact` and the list (`countAffectedMany`, one call per page) are read-only totals, the edited closure's own bookings included. `ClosureImpactModule` (global) binds `NoBookingsClosureImpact` (zeros) until customer-booking swaps `useClass` in `closure-impact.module.ts` for its implementation, which injects only global providers and is imported there as its class file only. That implementation writes one `NotificationOutbox` row per newly affected booking (kind `resource_closure`, `dedupeKey` `resource_closure:<closureId>:<bookingId>`, ids-only payload) and never cancels, moves or re-statuses a booking. "Affected" is defined in the port file. The reception flag is derived from the overlap, never stored. The web shows the impact banner only when the count is above 0.
+- **Implements:** RES-7; ERD Choice 35.
+- **Why:** the closure ships before bookings exist without claiming flags or e-mails it cannot deliver, and the booking side binds later with no catalogue or web change and no module cycle.
+
+## ADR-0039 — One availability resolver
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `AvailabilityService.resolve` is the only computation of open and bookable resource time. In the caller's tenant transaction it loads the resources, the schedule version in force on `from` per scope plus those starting inside the window, the exceptions and the closures, and hands them to the pure `resolveAvailability` (`availability.resolver.ts`: no Nest, Prisma or generated imports, depcruise `catalogue-resolver-pure`). Precedence per resource and day: outside the season nothing is open; then the resource's exception, the centre's exception, the resource's version (unless it follows the centre), the centre's version, else closed. Ranges become instants; closures overlapping the day are clipped to it and subtracted into `bookable`. Only a live resource serving a live activity takes part. For `audience=customer` (needs `activityId`) `bookable` starts at now, and days after today + `horizonDays` keep `open` and `inSeason` with an empty `bookable`; staff are never limited. A window is at most 31 days. Consumers subtract bookings themselves. Outside `src/catalogue` only `catalogue.module`, `availability.service`, `availability.types` and the closure-impact port and module are importable (depcruise `catalogue-public-surface`). Staff read it at `GET /catalogue/availability`; the public card uses `centreHours`, pricing `publicHolidays`.
+- **Implements:** RES-2, RES-3, RES-4; XC-25 (camp sessions consume the same windows).
+- **Why:** booking, the reception calendar and pricing must agree on when a court is open, and a pure function tests precedence and DST without a database.
+
+## ADR-0040 — Per-centre catalogue write lock
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Every activity, resource, add-on, schedule, exception and closure write (archive, restore and delete included) first takes `CatalogueScope.lock()` (`api/src/catalogue/catalogue-scope.ts`), a transaction-scoped `pg_advisory_xact_lock` on `catalogue:<centreId>`. Reads take none. It replaces the design's `FOR UPDATE` on the involved activity rows.
+- **Why:** the per-centre limits, the resource name rule (no other live resource sharing an activity may carry the name, case-insensitively, which no index can express), the archived-parent rules and a closure racing its court's archive are checked with no concurrent write in between; catalogue writes are rare admin actions, so one lock per centre costs nothing. The lock per activity, resource and add-on write path is asserted in `api/test/catalogue/catalogue-write-lock.e2e-spec.ts`; concurrency itself cannot be tested on PGlite (ADR-0010).
+
+## ADR-0041 — Soft-deleted models are queried explicitly
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `SOFT_DELETE_MODELS` (`api/src/prisma/soft-delete.extension.ts`) is `OpeningException` and `ResourceClosure` for now (ERD Choice 7). Their rows are always queried directly with an explicit `deletedAt: null`, never through a relation `include`. A by-id write reads the active row first (404 otherwise), repeats `deletedAt: null` in its `update` / `softDelete` `where`, so the loser of a write/delete race gets P2025 → 404, and from then on uses the row's id rather than the path parameter (audit `entityId`, filters, port arguments). Configuration (activities, resources, add-ons) is archived, not soft-deleted.
+- **Why:** the extension filters only top-level reads (`findMany`, `findFirst`, `findUnique`, `count`), never a nested `include` or an `update`, so an implicit read would resurrect deleted rows; an upper-case path UUID would otherwise audit a second spelling of the id.
+
+## ADR-0042 — Constraint violations are mapped by the model written
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** A P2002 from a create, rename or restore of a model whose only other unique is `(centre_id, id)` is mapped by that model (`withNameRule` in `api/src/catalogue/catalogue-scope.ts` → `ACTIVITY_NAME_TAKEN` / `ADD_ON_NAME_TAKEN`), never by the column list: a `lower(name)` partial unique reports `["centre_id", "lower(name"]` on PGlite and `["centre_id"]` under `@prisma/adapter-pg`. A 23P01 arrives on both adapters as P2039 with the SQLSTATE in `meta.driverAdapterError.cause.originalCode` and the constraint only in the message; `rethrowOverlap` (`api/src/catalogue/opening-hours/overlap.ts`) maps it by the model written to `OPENING_EXCEPTION_OVERLAP` / `RESOURCE_CLOSURE_OVERLAP`, with the constraint name (`exclusionViolation`) only as a cross-check, so an empty name under a localised `lc_messages` still maps. Services pre-check in the same transaction; the constraint is the race backstop. Each mapping is proven on real PostgreSQL as well as PGlite.
+- **Clarifies:** ADR-0014 and the "Unique violations" pattern.
+- **Why:** an unmapped race answered 500, and a mapping that holds on one adapter only passes the PGlite suite and fails in production.
+
+## ADR-0043 — One pure pricing engine
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `quote(config, request, now)` (`api/src/pricing/engine/pricing.engine.ts`) is the only price computation; `PricingConfigLoader` reads its input and `PricingQuoteService` is the module's public entry. Per slot (cut by real minutes from `startsAt`, localised through `local-time.ts`): the most specific published list of the booked activity, its holiday rows on a public holiday when it has them, the band of the slot's start, and the lowest price over the default group and the groups valid on the date of play (an empty cell = the default price; a tie goes to the default; no default price → unpriced). Equal consecutive slots form a line; then surcharges, add-ons, the reserved discount stage (refuses input until VOU-2), totals, VAT and trace. Tenders never change a price. The result is the PRC-7 snapshot: lines → `OrderLine`, trace → `Booking.pricingTrace`, a sha256 fingerprint of the canonical lines and total. At confirmation the server re-quotes and compares with the fingerprint it stored itself; a client-sent price or fingerprint is never trusted, and the resource and times are checked separately (the fingerprint does not cover them). Depcruise `pricing-engine-pure` and `pricing-public-surface`.
+- **Implements:** XC-8, ARC-1, PRC-4, PRC-5, PRC-7; reserves XC-25's discount stage.
+- **Why:** booking, the desk, the preview and later payments must show one price, and a pure function tests bands, groups, holidays and DST without a database.
+
+## ADR-0044 — Price lists are drafts, then immutable; a successor covers the rest
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** A draft is edited, previewed and deleted; publish freezes it. A change to a published list is a superseding draft published from `validFrom ≥ today`. The successor keeps the predecessor's surface and indoor filters and ends no earlier than it (an open end counts as infinity), else 409 `PRICE_LIST_SUPERSEDED` with the reason in `details[0]` (`filter_changed`, `ends_early`); a temporary price is a separate list. At publish, in one transaction, the predecessor is closed to `validFrom − 1`, or archived when it had not started by then, only when the two overlap. Published lists of one activity and filter never overlap (`pricing_price_list_no_overlap`, the race mapped by the model written per ADR-0042). Lists are archived, never deleted; a published list with an open draft cannot be archived (409 `PRICE_LIST_DRAFT_EXISTS`); imports land as drafts. The web shows an archived, ended or superseded published list read-only, with a link to its successor or draft.
+- **Implements:** ADR-0006 and XC-26 for PRC-1; ERD Choices 6, 18, 39. The rule is pure in `api/src/pricing/price-lists/price-list.rules.ts` (`supersedeProblem`).
+- **Why:** a quoted or booked price must stay explainable from an unchanged list, and a successor that left a gap or narrowed the courts would silently leave days or courts without a price.
+
+## ADR-0045 — Customer groups: one way in, a validity rule, copied validity
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Join rule `automatic` (the default group: locked, created with every centre, re-created by a safety net under the config lock), `manual` or `desk_verified` (`membership` with P3). A membership copies `validUntil` at grant through `defaultValidUntil` (`api/src/pricing/customer-groups/group-validity.ts`, the one implementation every granting card calls) and counts on the date of play. `months` ends on the target month's last day when the grant day is clamped to it (31 Jan + 1 → 28 or 29 Feb), otherwise on grant + N months − 1 day (15 Jan + 1 → 14 Feb). Rule changes apply to new members at once; existing ones change only by the explicit recompute after `/impact`, applied today. A revoke is written as now, never a future instant.
+- **Implements:** PRC-3, XC-26; ERD Choices 36, 37.
+- **Why:** a membership's end must not move under a booked price, and one validity function keeps customers, student status, passes and the importer agreeing.
+
+## ADR-0046 — Rounding and VAT
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Integer minor units, one half-up rounding per line, no whole-crown rounding (cash rounding belongs to payments). Prices include VAT; VAT per rate comes from the summed gross, and net = gross − VAT of the `vatBreakdown` row, never rounded on its own (shared with receipts). Curated rates per currency in `api/src/pricing/vat-rates.ts` (CZK 21/12/0 %, EUR 23/19/5/0 %), chosen per list, none preselected; an add-on takes its list's rate until payments adds `AddOn.vatRateBp`. A centre's currency never changes.
+- **Implements:** PRC-8, NFR-9.
+- **Why:** gross = net + VAT must hold to the minor unit on every receipt, and which rate applies is the centre's (accountant's) choice.
+
+## ADR-0047 — One configuration write lock; local time on the catalogue surface
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Catalogue and pricing writes share `ConfigScope.lock()` (`api/src/tenancy/config-scope.ts`, `pg_advisory_xact_lock` on `config:<centreId>`), taken before the first lookup; `CatalogueScope` and `PricingScope` delegate to it. `api/src/catalogue/availability/local-time.ts` joins the `catalogue-public-surface` allowlist, so other modules convert through that one file (ADR-0037) instead of copying it.
+- **Supersedes:** ADR-0040's lock key `catalogue:<centreId>`; its lock rule stands. Old and new instances do not serialise against each other during a rolling deploy that crosses the change.
+- **Why:** a price list's activity checks and a catalogue archive must not interleave, and one lock per centre costs nothing for rare admin writes.
+
+## ADR-0048 — A surcharge's holiday flag adds, it never excludes
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `Surcharge.publicHoliday` (default false). A surcharge applies when the slot's weekday is listed OR (the date is a public holiday AND the flag is set), and its window and resource conditions match. Weekdays may be empty only with the flag (else 400 `INVALID_TIME_WINDOW`). Price rows replace on a holiday; surcharges only add, so an unticked "Svátky" does not mean "not on holidays", and the web never writes "bez svátků". Surcharge windows are whole quarter-hours like the bands.
+- **Supersedes:** the pricing design's §2.4, §3 and §6.2 "surcharge weekdays are non-empty"; recorded as ERD Choice 42.
+- **Why:** the drawn G5 "Svátky" chip needed a meaning, and an additive one never removes a charge a centre set for a weekday. A surcharge cannot express "weekdays but not holidays" (open question).
+
+## ADR-0049 — A stale mirror held by a deleted Keycloak user is tombstoned
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** When the holder's Keycloak user answers 404 with Keycloak's own `{"error":"User not found"}` body, the repair re-syncs the holder with the tombstone e-mail `deleted+<userAccountId>@invalid` (unique per account; `.invalid` is reserved, RFC 2606) and retries the caller's sync once; the old mirror keeps its names, profiles and memberships. Any other 404 → 503 `IDENTITY_UNAVAILABLE` and nothing changes. One repair per request, logged `ACCOUNT_MIRROR_RELEASED` with the account id only (`api/src/identity/user-account.service.ts`). `app_sync_user_account` is PL/pgSQL: on an e-mail-index 23505 for its own row it re-reads with a fresh snapshot and retries once, which requires READ COMMITTED.
+- **Extends:** ADR-0035 and ADR-0018.
+- **Why:** a deleted user's mirror would otherwise block the e-mail forever, a looser 404 check would tombstone live holders, and two concurrent first sign-ins answered 500.
+
+## ADR-0050 — Platform routes have their own rate limit
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `Access.platformAdmin()` routes count against a third limiter, `platform`, per client IP (`TRUST_PROXY` applies), and against no other: `RATE_LIMIT_PLATFORM_PER_MINUTE` (default 120 per 60 s), checked before authentication, 429 `RATE_LIMITED` with `Retry-After`. Health stays unlimited; the centre limits are unchanged; in memory, one replica.
+- **Extends:** ADR-0012.
+- **Why:** platform routes have no centre scope, so the per-centre limiters never counted them.
+
+## ADR-0051 — The Keycloak theme relies on Keycloak's redirect check
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** The realm's CSP is `script-src 'self'`; the theme's script lives in `keycloak/themes/bookthesport/login/resources/js/page.js` and `centre-look.js`, with no inline handlers (one expected `script-src-elem` report after form POSTs, from Keycloak's injected `history.replaceState`, which `page.js` replaces). The centre is taken from `redirect_uri` only on `/protocol/openid-connect/auth` for `bookthesport-web`, so the allow-list of centre hosts is Keycloak's own redirect-URI check (ADR-0032). The Keycloak account console is not used.
+- **Supplements:** ADR-0027.
+- **Why:** a second host list in the theme would drift from the client's redirect URIs, and a strict script CSP needs no inline script.
+
+## ADR-0052 — Bookings: one constraint, lazy and swept hold expiry, a court limit
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** The XC-7 exclusion `booking_no_overlap` over `tstzrange(starts_at, ends_at, '[)')` (rows not cancelled or expired, not `imported_history`, not deleted) is the only overlap guarantee; services pre-check as a courtesy and map 23P01 by the model written to 409 `SLOT_TAKEN` (ADR-0042). A held row past `holdExpiresAt` is expired for every reader; every insert path expires the overlapping stale holds in its own transaction; `BookingHoldsExpireTask` (every minute) writes the statuses, events and outbox rows. A customer may hold several courts at once up to the effective court limit (`effectiveCourtLimit` in `api/src/booking/bookings/court-limit.ts`): `CentreSettings.maxCourtsAtOnce` (default 4, range 1–8) raised by the most permissive `CustomerGroup.maxCourtsAtOnce` of the memberships valid on the date of play; above it 409 `HOLD_LIMIT_REACHED`; a new hold never releases another. Each court of an order may have its own start and length on one day (`items`). Lines and due parts are a draft while held and immutable from confirmation, which re-quotes and compares the fingerprint (409 `PRICE_CHANGED`).
+- **Implements:** XC-7, XC-12, BKG-4, PRC-7; ERD Choices 43, 44. Design §5, §18 (owner 2026-10-30: groups book several courts; the limit is an abuse cap, never one per customer).
+- **Why:** a constraint cannot be bypassed by a forgotten code path; lazy expiry keeps reads correct between sweeps; one number bounds both the selection and the live holds, because a selection becomes N holds.
+
+## ADR-0053 — Settlement behind a port until the ledger
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** Orders, lines and due parts live in `src/sales/`; whether money was settled, owed, held as credit or refunded is answered only by `SETTLEMENT` (`api/src/sales/settlement/settlement.port.ts`). The interim binding settles only bookings that reached `confirmed_paid`, counts only fee parts as debt, reports credit 0 and refuses refunds. The ledger core (ADR-0005) lands with the first card that posts money and swaps the binding, honouring the posting contract in the customer-booking design §7.1.
+- **Supersedes:** the platform-foundation assignment of the ledger core to "the first card that creates `Order`".
+- **Why:** no money moves before P2, and a ledger with only charge postings would be built twice.
+
+## ADR-0054 — Optional sign-in on public reads
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `Access.optionalSignIn()`: no `Authorization` header → a guest; a valid token → the actor; an invalid or expired one → 401, never a silent downgrade. Used by the public booking reads, which price for the caller's groups (BKG-1). The route inventory knows the kind.
+- **Extends:** ADR-0016.
+- **Why:** guests must see prices, members must see theirs, and a broken token must not quietly show the guest price.
+
+## ADR-0055 — Cancellation policies are versions; fees are fixed when shown
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** One current policy per centre; any change inserts a superseding version and archives the previous one; a booking keeps the version it was held under. Tiers take any unit and a percent or fixed fee (XC-25); the applicable tier is the smallest threshold above the time left; the fee base is the booking's lines; the customer's cancel must quote the previewed fee (409 `FEE_CHANGED`). A late cancellation or no-show is a limit strike on its event, counted by BKG-7. The refund target lives on the policy; `original_method` waits for Payments.
+- **Implements:** ADR-0006 for BKG-6/7; ERD Choices 46, 47, 50.
+- **Why:** a fee must never change between the preview and the charge, and history must stay explainable after the rules change.
+
+## ADR-0056 — One definition of free time
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `api/src/booking/availability/free-time.ts` (pure, depcruise `booking-free-time-pure`) turns the availability resolver's bookable time minus active bookings into slot states, free start times per length, the day's free count (shortest offered length) and the day state. The calendar, the time-slot grid, the sold-out alternatives, the public home's sport tiles and the watch rule all use it.
+- **Extends:** ADR-0039.
+- **Why:** two screens disagreeing about whether a court is free is the bug customers notice first.
+
+## ADR-0057 — Tenant cron tasks in their domain
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** A scheduled task over tenant data lives in `src/<domain>/cron/`, boots its own root module (never `AppModule`), lists centres, skips suspended ones and does each step in `TenantDb.run(centreId, …)`; `BookingHoldsExpireTask`, run by `api/src/cron/booking-holds-expire.ts`, is the first.
+- **Extends:** ADR-0031 (whose platform tasks use `PlatformDb`).
+- **Why:** RLS stays the guard for cron work too, and a task never boots the whole HTTP app.
+
+## ADR-0058 — Dev realm: four booking test customers
+
+- **Date:** 2026-10-30
+- **Status:** Accepted
+- **Decision:** `test-customer-trusted`, `test-customer-limited`, `test-customer-debt`, `test-customer-watch` (password = username, fixed subjects …103–…106) with seeded jih profiles; `.wiki/dev-environment.md` lists them.
+- **Extends:** ADR-0020.
+- **Why:** each blocking rule (pay later, late-cancel limit, debt, watch) needs a real identity for real-runtime checks.
+
+## ADR-0059 — Customer search through a tenant-scoped definer function
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** names, phones and e-mails are matched in tenant-scoped GIN trigram indexes. Forced RLS keeps non-leakproof `LIKE` out of index conditions, so the match and ranking run in `app_customer_search`, `SECURITY DEFINER`, owned by the NOLOGIN BYPASSRLS `bts_customer_search` with column-level SELECT only. It filters by the transaction's `app.centre_id` (none → nothing) and returns ids, which the api re-reads under RLS. Search and list are POST, so no query reaches a URL. Ranking: exact identifier, booking today, visit in 90 days, name. Folded names are stored and kept by a trigger.
+- **Extends:** ADR-0010, ADR-0018.
+- **Why:** CUS-1, CUS-6, NFR-1 (p95 < 300 ms at 50 000 profiles), proven by `api/test/pg/customer-search-performance.e2e-spec.ts`. Production must provision the role and extensions before the migration deploys.
+
+## ADR-0060 — Profile merge: ownership moves, evidence stays
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** a merge points the duplicate at a live survivor (chains flattened), never merges an account profile away, fills the survivor's missing contacts, carries a block, and resolves overlapping memberships by the longer validity. Ownership moves through `PROFILE_MERGE_STEPS` (`api/src/customer-desk/merge/profile-merge.module.ts`, one fixed list later cards extend). Append-only rows stay on the duplicate and are reached through `mergedIntoId`. E-mail is unique among unmerged profiles. Merges take exclusive per-profile advisory locks; every desk write takes the shared lock (`CustomerProfileLock`) and re-reads the profile (409 `CUSTOMER_MERGED`).
+- **Implements:** CUS-4, ADR-0008's desk-confirmed claim.
+- **Why:** a merge must not rewrite history, and a desk write must not land on a profile merged away underneath it.
+
+## ADR-0061 — Personal-data views
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `PersonalDataAccess` is append-only for the runtime role. A staff card open writes one `card_view` per actor and profile per 5 minutes; every support read writes one `support_view` with its grant; staff search and lists are not logged (owner's decision); the web never prefetches a card.
+- **Implements:** XC-16, CUS-5.
+- **Why:** the log must say who opened whose data without drowning in reloads.
+
+## ADR-0062 — Support access
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** a platform admin requests access to one centre from the platform console (own account, a reason, lapses after 24 h); the centre admin approves for 24, 48 or 72 h, declines or revokes. `Access.staff(minRole, { support: true })` admits a `platform_admin` with 2FA and an active grant at the resolved centre on four pinned read routes only; the route inventory enforces the list, and everything else answers the unknown-route 404.
+- **Extends:** ADR-0016, ADR-0030. **Implements:** XC-20.
+- **Why:** support sees customer data only with the centre's consent, read-only and logged.
+
+## ADR-0063 — Customer audit entries hold no personal values
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** audit entries about customers (contact edits, blocks, notes, memberships, merges) carry ids, dates, enums, booleans and changed field names, never names, contacts, note text or block reasons.
+- **Clarifies:** ADR-0028, for customer entities only.
+- **Why:** GDPR anonymisation cannot update the append-only log, so it must hold nothing to anonymise.
+
+## ADR-0064 — The staff block is checked once, for every online path
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `OnlineStandingService.onlineBlocked` (`api/src/customer/online-standing.ts`) is the one check. Booking eligibility calls it first (409 `BOOKING_BLOCKED`), every later online sale path must call it, and no desk path does. Per centre.
+- **Implements:** CUS-7.
+- **Why:** a block stops online self-service, not the desk, and one check can't drift between sale paths.
+
+## ADR-0065 — Dev realm: customer block and duplicate test users
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `test-customer-blocked` (Petr Dvořák, subject …107, profiles at jih and sever) and `test-customer-dup` (Tomas Cerny, subject …108), password = username; `.wiki/dev-environment.md` lists them and the `bts_customer_search` role.
+- **Extends:** ADR-0020.
+- **Why:** the block and merge flows need real identities for real-runtime checks.
+
+## ADR-0066 — Reception writes live in the booking module; desk bookings confirm at once
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Desk create, move, no-show and staff cancellation are in `api/src/booking/desk`, calendar reads in `api/src/booking/calendar`, so one module writes every booking under XC-7 with the same stale-hold expiry, overlap mapping (ADR-0042) and version checks (409, never 404). A desk booking is `confirmed_unpaid` at once for a picked live profile under the shared profile lock, or a walk-in created in the same transaction. It ignores online eligibility, the staff block and the customer's court limit. Several courts share one start and length, in one order with one booking per court (owner, 2026-10-30); any taken court rolls back the whole create. Staff and customer cancellations share one core.
+- **Implements:** BKG-8, BKG-9, CAL-3; ERD Choice 65.
+- **Why:** one writer keeps the overlap and version rules from drifting, and a staff member at the desk has no need for a hold.
+
+## ADR-0067 — Live calendar by a polled change stamp
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Day and week views have a stamp, a hash of the window's booking and closure counts and latest updates plus holds gone stale. The web polls it every 4 s while visible and refetches on change, with a full refetch every 60 s and on focus. A write that changes a booking's look without touching its row calls `BookingTouch.touch`, which leaves `version` alone.
+- **Implements:** CAL-4, NFR-2.
+- **Why:** no long-lived connections, nothing to fan out across replicas, works through any ingress with bearer tokens, and meets the 5 s limit. Server-sent events stay the upgrade path if hosting measures the polling load.
+
+## ADR-0068 — A move re-prices by appending a revision
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** From confirmation, order lines are append-only: a move appends `reversal` lines negating the current revision and the new quote's lines at the next revision (`OrderLine.revision`); the current price is the highest revision. The one charge due part is re-planned in place by a move, over the order's live courts, so a court whose sibling was cancelled or marked a no-show can still move and ended siblings' lines and fee parts stay as they are. A price below what was settled is a refund through `SETTLEMENT` (Refund permission; unavailable until credit or payments). `SETTLEMENT` gains `bookingMoved` and `bookingNoShow`, no-ops in the interim binding.
+- **Extends:** ADR-0053, ADR-0043; ERD Choices 63, 64.
+- **Why:** due parts stay non-negative, history stays readable, and the ledger can post from the same contract.
+
+## ADR-0069 — Staff fee rules
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** No-show from the start on, always a strike, the policy's no-show fee. Staff cancellation before the start with the tier fee. A booking under a closure or outside shortened hours is cancelled free of fee and strike (RES-7). Only the centre admin waives a fee. A refund needs the Refund permission. The fee shown is the fee charged: panel and actions read `noShowPreview` and `staffCancelPreview` from one place. Flags (closure, outside hours) are derived, never stored, and a booking left outside the hours stays visible on the grid.
+- **Implements:** BKG-9, BKG-6 at the desk, RES-7.
+- **Extends:** ADR-0038; ERD Choice 62.
+- **Why:** reception must see what it is about to charge, and a closure is not the customer's fault.
+
+## ADR-0070 — Personal-data views in the calendar
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** The day and week grids show the booker's name without logging. The hover card (`hover_view`) and booking panel (`booking_view`) are logged, coalesced per actor, profile and kind per 5 minutes. The web asks for a hover card only after 400 ms and never prefetches it or the panel, so a sweep across the grid writes nothing.
+- **Implements:** XC-16 for CAL-2.
+- **Extends:** ADR-0061.
+- **Why:** a name on the grid is the job; opening a person's debt and notes is a view of their data.
+
+## ADR-0071 — Dev realm: a sever reception user
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `test-sever-reception` (password = username, subject …206), reception at sever only, for the cross-centre checks. Subjects 1xx are customers and 2xx staff, so the design's …109 did not land.
+- **Extends:** ADR-0020.
+- **Why:** tenant isolation at the desk needs a real staff identity at another centre.

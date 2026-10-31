@@ -2,63 +2,68 @@
 
 **Slug:** `credit`
 **Release:** R1 (P2)
-**Status:** Discovery
+**Status:** Implementation
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
+**LOCKED plan:** [2026-10-31-credit.md](../../docs/superpowers/plans/2026-10-31-credit.md)
+**Design:** [2026-10-31-credit-design.md](../../docs/superpowers/specs/2026-10-31-credit-design.md) (API §4, seed §10, deviations and gap drawings §11, accountant and lawyer §16)
+**Risk:** high
 
 ## Spec refs
 
 - §4.10 — Credit and deposits (CRD)
 - Requirement IDs: `CRD-1`–`CRD-3`, `CRD-5`, `CRD-6`
 - Out of scope for R1: `CRD-4` (P8, top-up bonus credit)
-- Related: `XC-10` (ledger), `BKG-6` (refunds to credit), `BKG-7` (deposit rule), `BKG-13` (credit never negative)
+- Related: `XC-10`, `BKG-6`, `BKG-7`, `BKG-13`
 
 ## Mockup anchors
 
-- [`screen-account-wallet`](../../docs/html/files/mockups.html#screen-account-wallet) — balance, ledger entries, online top-up (CRD-1, CRD-6)
-- [`screen-reception-payment`](../../docs/html/files/mockups.html#screen-reception-payment) — top-up state at the desk (CRD-1)
+- [`screen-account-wallet`](../../docs/html/files/mockups.html#screen-account-wallet) — balance, entries, online top-up (CRD-1, CRD-6)
+- [`screen-reception-payment`](../../docs/html/files/mockups.html#screen-reception-payment) — top-up at the desk (CRD-1)
+- [`screen-admin-products`](../../docs/html/files/mockups.html#screen-admin-products) — credit settings
+- [`screen-reception-customer-card`](../../docs/html/files/mockups.html#screen-reception-customer-card), [`screen-booking-checkout`](../../docs/html/files/mockups.html#screen-booking-checkout), [`screen-reception-daily-payments`](../../docs/html/files/mockups.html#screen-reception-daily-payments), [`screen-billing-documents`](../../docs/html/files/mockups.html#screen-billing-documents), [`screen-email-payments`](../../docs/html/files/mockups.html#screen-email-payments)
+- Gap frames carry `data-gap` ids `G-KC1`–`G-KC10` (the design's G-K1–G-K10), because check-in already holds G-K1–G-K21.
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
-## API surface
+## Binding invariants
 
-_Indicative, the architect's plan decides._
+- A balance is a query; nothing edits it; no staff action creates credit without money, except the restore of an expiry.
+- Credit is per profile, per centre.
+- Everything that takes credit down locks the account first and reads `available`.
+- Nothing is posted for a gateway top-up or credit draw before `PAID`.
+- Credit money returns to credit, never to a tender.
+- No expiry without a sent warning for the current date.
+- An erasure moves no credit.
+- Test credit does not survive going live.
+- Copy states only what the centre's settings make true.
+- Import step required (data-migration design §7.7): the `credit_balances` step posts `occurredAt = as_of` (credit design §8.5).
 
-- `GET /me/wallet` — balance and ledger entries (CRD-6)
-- `POST /me/wallet/top-ups` — online top-up through the gateway (CRD-1)
-- `POST /reception/customers/:id/top-ups` — cash or terminal top-up (CRD-1)
-- `PUT /admin/settings/credit` — expiry rule, payout allowed (CRD-5)
+## Owner decisions
 
-## Domain rules
+- The architect's calls in design §15.1 were delegated by the owner on 2026-10-31. The owner may overrule D-K1, D-K4 and D-K6 (the Kredit figure returns to the card and list).
 
-- XC-10 / CRD-6 — balance is the sum of ledger entries; never an editable number
-- CRD-3 — credit belongs to the centre that received the money
-- CRD-2 — credit pays bookings, add-ons, passes and fees, fully or partly
-- BKG-13 — credit never goes negative; fees nobody prepaid are a separate receivable
-- CRD-5 — expiry by the centre's rule with an e-mail 30 days before; payout is a centre setting
+## Handoffs (nothing blocks the build)
+
+- Accountant and lawyer §16: Q3 before a centre turns expiry on, Q1 and Q2 before real top-ups, Q14 for a Slovak centre. Hosting: `credit-expiry` entry. A centre's terms (Q15).
 
 ## Dependencies
 
-- [[payments]] — gateway top-ups and desk payments
-- [[platform-foundation]] — ledger
+- [[payments]], [[platform-foundation]]
 
 ## Open questions
 
-- **VAT:**
+- Design §16 and §18. Running items: "Money cards in progress (2026-10-31)" in [open-questions.md](../open-questions.md).
 
 ## ADRs affecting this feature
 
-- None.
+- ADR-0099, ADR-0100, ADR-0101, ADR-0102, ADR-0103, ADR-0104; also ADR-0005, ADR-0046, ADR-0053, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094, ADR-0097.
 
 ## Seed data requirements
 
-- Eva Svobodová at Jih: ledger +1 000 (top-up online), −250 (booking), −120 (add-ons and booking part) = 630 CZK; she has 0 CZK credit at Sever (CRD-3, CRD-6)
-- A booking of 400 CZK paid 300 from credit + 100 by card (CRD-2)
-- Expiry rule "1 year after last visit": a customer with 500 CZK and last visit 11 months ago → warning e-mail due; one with last visit 13 months ago → expired via a ledger entry (CRD-5)
-- A customer with 100 CZK credit attempting to pay a 400 CZK fee from credit → only 100 drawn, 300 remains a receivable (BKG-13)
-- Desk top-up of 1 000 CZK cash by `reception` (CRD-1)
-- Jih top-up settings: presets 500 / 1 000 / 2 000 / 5 000 CZK, custom amount allowed 100–20 000 CZK → a customer tops up 750 CZK online; at Sever custom amounts are off → only presets are offered (CRD-1)
-- Seed users: `customer` (Eva), `reception`, `centre-admin`; role model from [[accounts-sign-in]]
+- With task C8, design §10. The Eva "0 CZK at Sever" line moves to `test-customer`.
 
 ## Notes
+
+- ERD Choices 98–102.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

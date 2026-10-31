@@ -2,83 +2,7 @@
 
 Unresolved questions for BookTheSport. A question is a top-level bullet under a `##` / `###` section; its answer is recorded in place as a `- Resolved …` sub-bullet. Landed only via `/wiki-sync`.
 
-## Setup (2026-10-29)
-
-- **`HOSTNAME` config variable collides with the shell.**  Git Bash and Linux shells export `HOSTNAME=<machine name>`, which overrides the api's `.env` value, so the api binds to the machine's IPv6 address and `localhost` is refused. Workaround: `HOSTNAME=0.0.0.0 npm run start:dev`. Renaming the variable (e.g. `HOST`) deviates from the backend reference and needs an ADR.
-  - Resolved 2026-10-29: renamed to `HOST` (ADR-0013).
-- **Stack-lock ADR not yet landed.** The scaffolds follow the default stacks, overriding the handoff's Spring Boot 3 + Next.js (owner decision 2026-10-29). Deviations reported by the scaffolds: api sample renamed `demo`; Expo SDK 58 instead of 57 (Jest 30, expo-router `root: './app'`, MMKV v4 API, async query persister); mobile knip `ignoreBinaries: ["maestro"]`. Land via `/wiki-sync` or the first `software-architect` run.
-  - Resolved 2026-10-29: landed as ADR-0001 (and ADR-0002 for the design decision).
-
-## Spec generation (2026-10-29)
-
-Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` §11.
-
-- **First payment gateway.** Recommendation: Comgate (centres already have contracts, lower fees on small CZK payments, bank buttons, Google Pay and Apple Pay); Stripe with Connect second. Confirm current Comgate fees, test mode and recurring-payment approval; lock in an ADR (spec PAY-1).
-  - Resolved 2026-10-29: Comgate first, verified from its public 2026 Start price list and API docs (owner will not contact Comgate). Details in spec PAY-1 and XC-9; the ADR is software-architect's.
-- **Keycloak tenant model.** Recommendation: one realm; staff centre memberships and roles as token claims; one customer identity across centres with a profile per centre (spec §6).
-  - Resolved 2026-10-29: one realm and one customer identity with a profile per centre; staff memberships and roles live in the api database, not in token claims (ADR-0003).
-- **Custom-domain TLS and address-to-centre mapping** (spec XC-4, §6).
-  - Partly resolved 2026-10-29: address-to-centre mapping by ADR-0009; TLS for custom domains stays open until the first custom-domain centre.
-- **Hosting and the secret store per environment** (spec XC-18, §6).
-- **MultiSport partner API access** for software vendors, and how Centrum Viktoria records MultiSport visits today (spec BEN-6).
-- **GTS Alive (ISIC) verification API terms** for a software vendor (spec STU-3).
-- **Centrum Viktoria padel price tables:** are the two tables summer and winter seasons? (spec §11).
-- **"Student confirmations" at Centrum Viktoria:** what are they, and do other centres use similar schemes? Modelled as a benefit card provider meanwhile (spec BEN-1).
-- **VAT:** are typical centres VAT payers, and which rates apply to court hire versus passes and vouchers? Needs an accountant before P2 (spec PRC-8, PAY-4).
-  - Partly resolved 2026-10-30: each price list picks one of its currency's curated rates, none preselected (ADR-0046). Whether typical centres are VAT payers, and the rates for passes and vouchers, still need an accountant before P2.
-- **GDPR processing contract template** between the operator and each centre; legal input before the first paying centre (spec XC-17).
-
-## Data model (2026-10-29)
-
-- **Import tooling has no feature card.** Spec XC-27 puts the import tooling (canonical format, dry-run report, first adapter) in P3, but no `.wiki/features/` card owns it. Create one with `/change-request` before P3 starts; the data model side is ADR-0007.
-
-## Platform foundation (2026-10-29)
-
-- **Production redirect URIs per centre host.** Keycloak has no wildcard hosts; PLT-1 must register each centre host (admin API or deploy step), in tension with ADR-0003's "no admin-API sync". Owner: platform-administration.
-- **Custom domains on the platform's own domain.** A `custom_domain` must never equal or sit under a `CENTRE_BASE_DOMAINS` entry; the write path must reject it. Owner: platform-administration.
-- **Suspended centre in the web.** A `suspended` centre currently boots like an active one; what guests and staff see is platform-administration's call.
-- **Rate-limit store and budget split.** In-memory limits hold for one replica only; a few client IPs at the per-client limit can exhaust a centre's total budget (ADR-0012). Revisit with hosting.
-- **Production `/api` routing.** `web/nginx.conf` has no `/api` location; the ingress must route `/api` to the api same-origin (ADR-0009). Hosting decides.
-- **Brand colours as non-text marks.** Only text on the accent is guaranteed 4.5:1; the availability dot, selection ring and focus outline are not checked for 3:1 (WCAG 1.4.11). Owner: centre-look (TEN-3).
-  - Resolved 2026-10-30: marks and accent text use the derived `accentInk` (ADR-0024).
-- **Saving the customer's language choice.** The web reads a stored `bts-language` override but nothing writes it yet (NFR-7 "a customer can switch"). Owner: accounts-sign-in or the customer profile.
-  - Resolved 2026-10-29: the profile stores the language (`PATCH /me/profile`), and it wins over the stored device choice.
-- **Court popover width.** The mockup's court popover is 320 px wide, the shared dropdown sizes to content (≥ 260 px); the consuming card decides.
-
-## Accounts and sign-in (2026-10-29)
-
-- **Production blocker: the api's Keycloak client is platform-admin-equivalent.** `manage-users` can grant `platform_admin` and reset any credentials. Scope it with fine-grained admin permissions v2 (map only role `staff`), secret from the secret store. Owner: hosting / platform-administration.
-- **Production realm checklist.** Reusable OTP off, direct grants off on web and mobile clients, `sslRequired` external, real SMTP, per-host redirect URIs, generated client secret, `bts_identity_writer` provisioned and granted to the migration role before the first deploy. `default.reference.maxAge` must stay ≥ the SSO session max lifespan.
-- **Lost authenticator.** A staff member who loses the phone cannot recover by e-mail; an admin-triggered OTP reset is needed before the first live centre. Owner: centre-administration or platform-administration.
-- **The `staff` realm role is never revoked.** Not on deactivation and not after a failed invite; a centre admin can thereby make a customer answer OTP prompts at every centre. Revoke through a cross-centre view when no active membership remains, and decide whether inviting an existing customer needs their consent. Owner: platform-administration.
-- **Stale e-mail mirror conflict.** If a user changes their Keycloak e-mail and has not signed in since, a new user registering with the old e-mail gets 409 ACCOUNT_CONFLICT. Resolution: on conflict, re-read the holder from Keycloak outside the request transaction and re-sync. Owner: platform-administration.
-- **Customer numbers vs imported numbers.** `customer_number_seq` can collide with imported numeric customer numbers. Owner: the import card (XC-27).
-- **GDPR delete vs staff memberships.** `StaffMember → UserAccount` is Restrict while GDPR-4 deletes the account. Owner: customer-data-gdpr.
-- **Centre branding on Keycloak pages; terms text at onboarding** (`termsVersion` 1 has no text yet). Owner: centre-look.
-  - Resolved 2026-10-30: Keycloak pages carry the centre look (ADR-0027); terms text is edited in the details editor and shown at onboarding.
-- **Sign-out across centre hosts.** Signing out at one centre host leaves another host's tab signed in until its tokens expire. Hosting decides on front- or back-channel logout.
-- **Themed toasts.** Notifications still use the toast library's own colours instead of the design tokens.
-  - Resolved 2026-10-30: toasts use the design tokens and follow `screen-component-toast` (roles, a close button on persistent toasts and Esc, placed above sheet footers and the tab bar through `toastFloor`), portalled to the body so toasts over dialogs are announced.
-- **Invitation e-mails.** Keycloak's default copy reads oddly for an empty action list; an earlier invitation link stays valid after a resend. Branded e-mails come later.
-- **Dev data from e2e runs.** Staff rows cannot be deleted, so each staff spec run leaves `e2e-*` members in the dev database.
-
-## Centre look (2026-10-30)
-
-- **Map renders per centre.** Each save with a moved point fetches 6 OSM tiles; an import or bulk path needs a cap or queue. The production tile source and a User-Agent with a real contact belong to hosting.
-- **Audit values and personal data.** The audit log stores changed values verbatim with no per-entity field allowlist, and GDPR anonymisation cannot update it (append-only). Owner: architect, with customer-data-gdpr.
-- **Orphan files.** Files left after a crash between storing and the row step have no sweeper yet. Owner: hosting, with the object-storage driver.
-- **Keycloak hardening.** An allow-list of centre hosts in the theme, and removing the inline `onsubmit` in `register.ftl` so a strict script CSP is possible.
-  - Resolved 2026-10-30: strict `script-src 'self'`, theme script in `page.js` and `centre-look.js`, the host allow-list is Keycloak's own redirect-URI check (ADR-0051).
-- **Centre name length.** The api has no maximum; the Keycloak theme caps it at 120. Owner: platform-administration (centre create/edit).
-- **Public text pages on desktop** keep the top-bar nav, which `screen-public-text` does not draw. Owner: design.
-- **Dark-mode cards.** A MUI `Card` reads lighter than a list next to it (Paper elevation overlay); a `MuiCard` `backgroundImage: 'none'` override would align them app-wide.
-  - Resolved 2026-10-30: `MuiPaper` `backgroundImage: 'none'` in `web/src/app/theme.ts`.
-- **Photo deletion has no undo.** The api deletes the file at once; an undo needs a soft delete in the contract.
-- **Preview day chips** in the look editor are drawn as bordered tiles; the mockup draws them plain.
-- **English labels** in the details editor ("Terms and cancellation rules", "House rules") differ from the public page titles.
-- **Concurrent `GET /me` after a sign-up** can answer one 500 (`PrismaClientValidationError`). Owner: accounts-sign-in.
-  - Resolved 2026-10-30: `app_sync_user_account` retries once on its own e-mail-index conflict (ADR-0049).
-- **Platform admins and the api's Keycloak client.** The deny on platform admins lists users one by one; each new platform admin must be added to it (a group-based deny is the alternative). Owner: platform-administration.
+Sections older than "Platform administration (2026-10-30)" are in [open-questions-archive.md](open-questions-archive.md); their open items still stand.
 
 ## Platform administration (2026-10-30)
 
@@ -87,10 +11,12 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **A Keycloak user deleted while its mirror keeps the e-mail** makes `/me` answer 409 for a new account with that e-mail. Owner: accounts-sign-in.
   - Resolved 2026-10-30: the holder is tombstoned on Keycloak's own user-not-found answer (ADR-0049).
 - **Restore and GDPR.** Erasures made after a snapshot are not re-applied on restore; consent records are re-keyed and later ones carried over by timestamp. Owner: customer-data-gdpr.
+  - Resolved 2026-10-31: erasures are re-applied after pass 2 (ADR-0089); a restore into an absent centre remains the stated limit.
 - **Snapshot hosting.** Object storage for the snapshot store, the key in the secret store, and a keyring so rotating the key keeps old archives restorable. Owner: hosting.
 - **Single-replica job runner.** Interrupted jobs are marked at api boot, so deploys must stop the old api before starting the new one. Owner: hosting.
 - **Cron schedules** for `staff-role-reconcile` and `web-hosts-ensure` have no deployment entry yet. Owner: hosting.
 - **Large centres.** A restore holds the centre in memory and runs in one transaction; chunking belongs to XC-27 tooling.
+  - Partly resolved 2026-10-31: snapshots stream, restore stays one transaction (ADR-0117).
 - **Platform routes have no throttle** (scope none). Owner: architect.
   - Resolved 2026-10-30: a third limiter `platform` (ADR-0050).
 - **Slug or domain change after creation** is not supported. Owner: platform-administration follow-up.
@@ -98,6 +24,7 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
   - Resolved 2026-10-30: `npm run test:e2e:pg` runs curated suites on the dev PostgreSQL (dev-environment.md, "Real-PostgreSQL smoke run"); not part of `verify`.
 - **Platform console details.** No phone mockup; suspend acts without a confirmation; the list loads 100 centres without paging; centre contexts reach the console bundle through `web/src/app/providers.tsx` (never mounted there).
 - **Lost authenticator reset** moves to centre-administration.
+  - Resolved 2026-10-31: ADR-0080.
 - Resolved: **centre name length** is 1–120 on create (PLT-1).
 
 ## Resources and opening hours (2026-10-30)
@@ -158,16 +85,20 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 
 - **Deployment entry for `booking-holds-expire`** (every minute), with the other cron jobs. Owner: hosting.
 - **Notifications must ship before the first live centre:** confirmation, expiry, watch and closure outbox rows are written but not sent. Owner: notifications.
+  - Resolved 2026-10-31: shipped (ADR-0075); only the deployment entries remain, in the first-live list.
 - **Per-activity cancellation policies** (not drawn; `Activity.cancellationPolicyId` pending). Owner: design, when a centre asks.
 - **Holds while a gateway payment is pending:** extend `holdExpiresAt`? Owner: payments.
+  - Decided 2026-10-31: ADR-0094.
 - **A played, unpaid pay-later booking becomes debt** once the ledger binding lands (ERD Choice 5); the interim `settledByBooking` counts a booking's lines once `confirmed_paid`, and the per-booking allocation is the ledger binding's job (ADR-0053). Owner: payments / ledger card.
 - **A released hold writes no `watch_slot_free` rows** (only expiries and cancellations do), so watchers aren't told about an abandoned checkout. Owner: design.
 - **VAT on a cancellation fee line** copies the booking's first price line's rate; whether that is right is undecided. Owner: owner / accountant.
+  - Moved 2026-10-31: payments design §17 item 7.
 - **v1 copy that reads oddly without credit or online payment:** "Pak rezervuje jen se zálohou", "Ve výchozím stavu se platí předem", "Kredit nikdy nejde do minusu", "Na kredit · Výchozí". Waits for the owner's decision on moving Credit earlier. Owner: owner.
 - **`DayMeDto.blocked` has no period**, so the limit notice can't say "za 90 dní"; proposed additive `blocked.periodDays`. Owner: api.
 - **G4 draws nearest free times on a closed day** but §2.11 gives alternatives only for sold-out days. Owner: design.
 - **QE pg flake watch:** "ten parallel holds of one slot by ten customers" failed once before the assertion fixes, not reproduced since. Owner: QE at phase-end `test:e2e:pg`.
 - **QE hygiene:** `accounts-sign-in.spec.ts` leaves "Petra Telefonní" account profiles (17 on the dev DB) sharing phones; the spec must clean up or use QE-prefixed data. Owner: QE (accounts-sign-in).
+  - Resolved in practice 2026-10-31: leftover dev and test data may be deleted without asking; `test-*` users and the seed stay.
 - **Floating summary on short viewports:** it now reserves space and folds on calendar taps below 820 px high; confirm the behaviour feels right. Owner: owner.
 - Resolved: **design-language drift** — `docs/design-language.md` §6 now records the light-mode container ring, per-field autosave and the no-explainer/KPI-card rule.
 - Resolved: **re-consent after a terms bump** is asked at checkout; **court popover width** uses the shared dropdown; **resolver load** bounded to sold-out days (design §16).
@@ -194,15 +125,19 @@ Open:
 - **Online sale paths must call `OnlineStandingService.onlineBlocked`** (credit top-up, passes, vouchers, payments). Owner: credit, passes-memberships-vouchers, payments.
 - **Merge steps for later data** (credit `profile_merge` ledger transaction, passes, membership products, benefit-card uses, attendance, `ExternalRef`). Owner: each card.
 - **GDPR over merges:** export and anonymisation over merged profiles; `anonymisedAt` in the live predicate, the search function and the e-mail unique. Owner: customer-data-gdpr.
+  - Resolved 2026-10-31: ADR-0084.
 - **Production provisioning** of `bts_customer_search` (BYPASSRLS) and `pg_trgm`, `unaccent`, `btree_gin` before the customers migration deploys. Owner: hosting.
 - **`SETTLEMENT.owedPastDueOf`** must be implemented by the ledger binding (ADR-0005). Owner: credit/payments.
 - **The personal-data log has no reader yet.** Owner: centre-administration.
+  - Resolved 2026-10-31: ADR-0079.
 - **Support requests notify nobody;** the centre admin learns of one only on the screen or by phone. Owner: notifications.
+  - Unchanged 2026-10-31: it needs a staff recipient, which NOT-1 does not ask for. Owner moves to platform-administration.
 - **`SupportGrantDto` lacks `approvedAt`, `endedAt`, `endedByName`,** so G-S1's captions aren't complete. Owner: customers api.
 - **Support has no group filter:** `GET /customer-groups` isn't a support read; adding it to the support routes (it holds no personal data) would bring G-S3's filter back. Owner: customers api. Related low finding: a support viewer's Studenti badge has no student icon, because `grantableGroups` is empty for support.
 - **`PlatformSupportRequestDto` has no centre time zone,** so console times show on the operator's clock. Owner: customers api.
 - **Student card type, card number and expiry e-mail** on "Ověřit studenta". Owner: student-status.
 - **Benefit card numbers as a search identifier,** if centres want it. Owner: benefit-cards.
+  - Resolved 2026-10-31: not stored (XC-14).
 - **Czech collation in the list order** ("ch" after "h") isn't applied to the folded names. Owner: design, if a centre notices.
 - **`StaffQueryDto` and `CentreSnapshotQueryDto` override `pageSize` with `@IsNumber()`,** so those two lists still accept 1.5. Owner: staff, platform-administration.
 - **The request `reason` of a support request is logged with `LOG_BODY_ENABLED=true`** (test env only; support may paste a name into it). Owner: logging.
@@ -218,9 +153,12 @@ Answered by this card:
 Open:
 - **Staff booking rows on the customer card** still aren't clickable, though the card's "Nová rezervace" now opens the calendar with the customer picked. Owner: web.
 - **Full gate honesty.** A full Playwright run across all specs has not been done since many cards landed; the e2e workspace's `verify` only lists specs. Owner: orchestrator, before a release.
+  - Partly resolved 2026-10-31: a Playwright pass ran; a full parallel run is still owed. See "Test coverage gaps from the Playwright pass (2026-10-31)".
 - **First-paint budget test** ("the staff home is the calendar…") is red on the dev server at about 1200 ms against 1000 ms, with or without the fixes. Owner: QE.
+  - Resolved 2026-10-31: the test skips on a dev server, by the owner's decision; a dev run adds a production-build stack for it (`e2e/README.md`).
 - **Device handoff:** the 250 ms long press to drag a booking is unverified on a real tablet; only touch emulation ran. Owner: owner.
 - **Dev DB leftovers wait on the owner:** 18 QE no-show rows on jih Squash weekdays 1–24 December 2026, and the "Petra Telefonní" profiles behind about 259 duplicates. A bulk cleanup was refused by the permission check and not retried. Owner: owner.
+  - Resolved 2026-10-31: the owner allows deleting leftover dev and test data without asking; 18 test centres went.
 - **Charge part after a sibling cancel** stays at the full order amount until a move re-plans it; debt counts fee parts only, so nothing is wrong today. Owner: the ledger binding.
 - **Words dropped from the panel** (G-R19, G-R21): `holdExpiresAt`, the current tier's percent, the price group per line, the strike window. Owner: api, if the owner wants them back.
 - **Q1:** no recording of desk payments until Payments; a paid booking stays "Nezaplaceno". **Q2:** rows are 28 px with a mouse, 44 px on touch. Both proceed on the design's recommendation and await the owner.
@@ -234,12 +172,93 @@ Open:
 These cards are in progress; their status is unchanged.
 
 - **Deployment entries** for `booking-complete` (every 5 minutes), `booking-reminders` (every 5 minutes), `notifications-send` (every minute) and `student-status-expiry` (daily), with the other cron jobs. Owner: hosting.
+  - Moved 2026-10-31: the first-live list.
 - **Sender domain, DNS records and production SMTP;** asynchronous bounces stay invisible until a provider exists. Owner: hosting.
+  - Moved 2026-10-31: the first-live list.
 - **Production realm:** `emailTheme: bookthesport`, and deploy `keycloak/themes/bookthesport` including `email/`. Owner: hosting.
 - **Which language should a reset e-mail use?** It follows the locale stored at sign-up, not the customer's current one, because a stored locale beats `ui_locales`; the api may not write Keycloak users. Owner: NOT-3 / identity.
 - **Raw queries passing a bare `Date`** rely on the session being UTC; the send worker's pg test found it and passes ISO text. Owner: api.
 - **`openRange` callers with no `centreId`** read across centres under the dev superuser. Owner: seed.
 - **The importer must write `BookingParticipant`:** a booking without one checks in with no attendance row. Owner: data migration (XC-27).
+  - Answered 2026-10-31: data-migration design §8.1, closed when its task lands.
 - **Benefit provider limit of 20** counts disabled providers, and providers are never deleted, so a centre at 20 can't free a place. Owner: benefit-cards.
 - **Benefit card drawing calls to confirm:** "Použito karet: 2" above the declared count; "Odeberte doplněk, nebo rezervujte přímo na recepci" for a must-prepay customer at the maximum; "Zaplaceno" on the hover card excludes coverage; past waiting blocks stay unfaded. Owner: owner.
 - **Watch e-mail limit:** at most one e-mail per 15 minutes per watch departs from BKG-16's one per freed booking; removing it is one condition. Owner: owner.
+  - Resolved 2026-10-31: kept, and an e-mail inside the limit is deferred, not dropped (ADR-0075).
+
+## Closing notes for the P1 cards (2026-10-31)
+
+Check-in, notifications, centre administration, benefit cards and customer data are Done. These stay open from their plans' running notes. Each is low unless it says otherwise.
+
+- **A released-after-delay hold tells no watchers** (ADR-0122; one line in LEFT in `api/src/booking/bookings/hold-expiry.service.ts`). A closed tab blocks the slot up to 30 s, also for the same customer; a second idle tab loses the hold after 30 s. Owner: design.
+- **Check-in siblings and hover card have no checked-in time** (G-K9, G-K14 draw one; `CheckInSiblingDto` and `BookingHoverDto` carry none). Cosmetic. Owner: owner.
+- **Wrong-layout scanner:** a token with no digit, `-` or `_` but with y or z (about 1 in 7,600) reads as unknown on a US-set scanner. If real hardware shows it: on `NOT_FOUND`, retry with the other candidate. Owner: first desk with a scanner.
+- **Re-pricing after a desk re-verification:** the owner keeps the confirmed price; a later wish to re-price goes to payments. **Per-kiosk rate limit** goes to XC-23's review. **Attendance statistics** on "Všichni": design, when a centre asks. **`customer_claimed`** has no producer, so `document_unverified` waits for one (student-status or STU-3).
+- **The status e-mail always says "Studentský status",** though the sweep covers any desk-verified document group. Naming the group puts centre-written text in a subject. Owner: owner.
+- **Nothing on the rules page says that 0 turns reminders off,** because G-N1's caption dropped it (the mockup's frames still carry it). Owner: owner.
+- **`notifications-send` "stops taking turns":** QE saw 1 failure in 6 pg runs, not reproduced in 12 runs and 40 repetitions. The next failure's `NOTIFICATION_FAILED` reason should settle it. Owner: QE.
+- **Watch deferral:** n times freed on one day reach the watcher as n e-mails 15 minutes apart, where the first rule sent one. Owner: owner, if it annoys anyone.
+- **A stolen-phone reset ends Keycloak's sessions, but an issued access token keeps working until it expires** (`accessTokenLifespan` is 1800 s in the dev realm). Production realm should use a shorter lifespan, or check not-before. Owner: hosting, with XC-23's review.
+- **Audit log details:** a row shows its first change and "a další N"; the rest is only in the CSV. The file says nothing itself when cut at 50 000 rows (the screen warns). Field labels fall back to English until labelled. Owner: design.
+- **One cancel style:** the owner keeps the paper "Zrušit" in every dialog; the mockups still draw 24 dialogs with `btn text`. Owner: design, on the next mockup pass.
+- **Benefit report's month list** always offers 24 months (no DTO carries a centre's start). **A refused "Vypnuto"** shows its message twice (toast and X). Owner: web.
+- **For a no-show the panel's `benefit` reads `coveredMinor` and `remainderMinor` at the declared cards,** though nothing was covered. Show only the provider and count? Owner: web.
+- **At 360 px** the provider dialog's "Název" cuts long names, and the monthly report table scrolls sideways. Owner: web.
+- **Unpaid booking with no cards closes the phone sheet after "Odbavit",** as `check-in-fidelity.spec.ts` requires. Should "Nezaplaceno" keep it open? Owner: owner.
+- **A person who is also staff at the same centre** keeps their account id on `audit_personal_data_access` and on staff work; the canary has no such person. **A restore into an absent centre** cannot re-apply later erasures (ADR-0089). Both for the lawyer's list and the runbook.
+- **`SupportGrant.reason` may name a person** and no erasure reaches it; it is also logged with `LOG_BODY_ENABLED=true`. **A blocked customer can delete and return clean.** Owner: design, owner if a centre complains.
+- **`LOG_BODY_ENABLED` must stay off in production:** `POST /me/profile` logs the name with it on. Owner: hosting.
+- **Seed gap:** no login account has an expired student status. Owner: seed.
+- **Card and design drift to tidy:** G-B2's and G-B9's literal figures differ from the seed; `docs/design-language.md` §5 needs the row height animation as a noted exception; the customer-booking design §18.7 stays superseded by the per-court lists. Owner: design.
+
+## UI left over from this session (2026-10-31)
+
+- **Calendar:** native context menu on unchosen cells can make the next click only close it (owner kept the menu 2026-10-30). Owner: owner.
+- **Customer search:** the phone calendar header squeezes search to 180 px; in the new-booking dialog results start below the fold with a keyboard up, so scroll the panel into view on open. Owner: web.
+- **Court map:** the desktop panel does not scroll to an off-screen court; a sold-out day beside usable days loses watch and alternatives in Časy on desktop (recorded deviation). Not exercised: reduced motion, 768 px touch. Owner: web, QE.
+- **Home:** not checked in the light theme; the biggest case to check is 2 tiles of 343×241 at 1280 with no description. Owner: QE.
+- **Contrast:** `primary.dark` hover on a yellow accent has 3.68 (Pokračovat and others). Check the buttons. Owner: web.
+- **Autosave check at the left edge of price cells:** the owner may want to look. **Desktop dialog panel** still overflows, left as is. Owner: owner.
+- **`.cd-top` in the drawing** may still show a Profil link, though the desktop nav shows the avatar only. **The sport button** is 60 px against 73 px chips; the orchestrator kept 60. Owner: design.
+- **Months paste** knows one word form. Owner: web.
+
+## Test coverage gaps from the Playwright pass (2026-10-31)
+
+Run 2 of the pass: 483 passed, 21 failed; 18 passed alone, 2 were stale and fixed, 1 was the dev-server paint budget. QE judged all five cards ready once ADM-5 and BEN-4 flows landed. Worth adding, none blocking:
+
+- **Check-in:** a merge re-pointing attendance; the kiosk sibling reason; G-K17 camera failure.
+- **Notifications:** design §9's table in Mailpit.
+- **Centre administration:** a merged customer through both profiles; walk-in and dismissal rows; filters on Back.
+- **Benefit cards:** a new activity row; a late cancel on a pending use; off on a disabled provider; a coverage change after declaration; 768 and 1024 px.
+- **Customer data:** desk confirm on an anonymised profile; `no_address` outbox; a platform admin's Keycloak login kept; a person also staff at the same centre; 768 and 1024 px. The canary scan does not cover files on disk or Mailpit.
+- **The tooling:** a full parallel run has not been done (owed at the end of this batch); 4 workers in api e2e took 14.6 min, 2 unmeasured; `reception-calendar.spec.ts:64` and `:131` failed in dev shards too; `customer-search.spec.ts:71` fails on preview (timing); the spec map needs a review.
+- **Flakes to name if they recur:** `booking-picker.spec.ts` on full runs; "coverage changed during the hold" once in a group run; the customers, account and form vitest group (2 unnamed failures under load); `ClosureDialog`'s timeout under load.
+- **Process kills:** "exit 127" on api and Vite. It is likely how any killed process shows here; the owner was updating the agent stack that day. Investigate only if kills continue after the evening of 2026-10-31. `scripts/stack-exit-log.mjs` now tells a stack's own exit from an outside stop.
+
+## Money cards in progress (2026-10-31)
+
+- **Payments T1 → T9:** the seed must keep `test-customer` free of debt on a copy not reseeded for six days (the Tennis six days out becomes a debt). **G-P5's "Poznámka"** is dropped in W3 (owner delegated). **Number series backfill** under FORCE RLS for a non-superuser owner is unproven: the dev owner is a superuser. Owner: payments QE.
+- **Comgate simulator assumptions:** nine in the payments plan's T4 note extend the first-contact checklist, design §16.
+- **Credit:** a `CREDIT_TOP_UP_OFF` refusal reaches the dialog only from a stale screen. Owner: CW2.
+- **Passes:** G-V14's "Prodloužit ho můžete v účtu nebo na recepci" is untrue for a product off sale (proposed: leave the sentence out, or name only the place it is sold in). G-V12: no error is named for turning "Rezervuje se" off on an activity with courts (proposed: 409 with the field's X, "Nejdřív odeberte kurty."). `TOTAL_LINE_KINDS` lacks `discount` (V3 fixes it). Owner: V2, V11, W1.
+- **Answered by the data-migration design, closed when its tasks land:** customer numbers vs imported numbers (§10.2), review of imported archived catalogue items (§3.4), `CustomerCardDto` profile origin (§10.3), the importer writing `BookingParticipant` (§8.1), imported attendance `CheckInMethod`, `ExternalRef` re-pointing and erasure (§10). Payments' amendments §2.1, §2.2, §2.7, §7.8: check them against the plan before T5a.
+- **Process wording:** CLAUDE.md's QA doctrine point 5 should reflect ADR-0121. Owner: owner.
+
+### wiki-staleness 2026-10-31
+
+- `.wiki/features/customers.md` and `.wiki/features/platform-foundation.md`, not touched by this sync, still link their ADRs as `decisions.md#adr-…`; the ADRs live in the archive files. The ids resolve; the anchors do not. Repair on each card's next touch. The `/wiki-sync` staleness gate names only `decisions-archive.md`: read it as `decisions-archive*.md`.
+
+## Before the first live centre (2026-10-31)
+
+Nothing here blocks building. Pointers, not copies: the answer's place in the code is named in each design.
+
+- **Accountant:** payments design §17 (items 1–12; item 4 holds a Slovak centre back from desk payments); credit design §16 (Q1, Q2, Q10–Q13, Q14); passes design §19.1 (A1–A9); customer-data design §2.7 (retention periods). Replaces the "VAT" line in [open-questions-archive.md](open-questions-archive.md) and "VAT on a cancellation fee line" below.
+- **Lawyer:** credit design §16 (Q3–Q9, Q14, Q15); passes design §19.2 (L1–L7); customer-data design §2.7; data-migration design §16 item 2 (keyed hashes of erased people, dated marketing consents); payments design §17 item 13 (privacy notice); the GDPR processing contract (spec §11 item 10), which also blocks the first migration.
+- **Lawyer, this session:** does delivering phones and notes to the browser in the hover prefetch count as a view under XC-16 (ADR-0123)?
+- **Comgate account:** the first-contact checklist in payments design §16 plus the plan's T4 additions; the switch per environment in the plan's "Owner handoffs"; real Apple Pay and Google Pay.
+- **Security review (XC-23, plan task S1):** notify, credentials, refund permission, tenant isolation, voucher codes, the gate and void routes; only then `PAYMENTS_LIVE_ALLOWED=true`. Includes the production Keycloak items in "Accounts and sign-in (2026-10-29)" in [open-questions-archive.md](open-questions-archive.md).
+- **Sender domain:** `MAIL_FROM_ADDRESS`, SPF, DKIM, DMARC, the SMTP secret per environment, Keycloak's `smtpServer` and `emailTheme: bookthesport` (notifications design §16).
+- **Devices:** tablet camera and https on the centre's network, USB scanner on a Czech Windows layout, a tablet on the kiosk screen all day ([check-in card](features/check-in.md)); the 250 ms long press on a real tablet; the search panel with a real phone keyboard; the length toggle's hover on a real phone; `screen-sign-in`'s six cells on a phone.
+- **Hosting, deployment entries:** `booking-holds-expire`, `booking-complete`, `booking-reminders`, `notifications-send`, `student-status-expiry`, `customer-anonymise` (daily), `account-erasure-finish` (hourly), `staff-role-reconcile`, `web-hosts-ensure`, and with their cards `payments-work`, `comgate-ips-check`, `credit-expiry`, `products-work`, `import-purge`.
+- **Hosting, secrets and roles:** `bts_customer_search`, `bts_customer_erasure`, `bts_import` provisioned before their migrations; `PAYMENT_SECRET_KEYS`, `IMPORT_TOMBSTONE_KEY`, `PAYMENT_EGRESS_IPS`; voucher PDFs encrypted at rest (passes design §19); backup retention.
+- **Data:** the first real export file and the channel for receiving it (data-migration design §22); a centre's terms on credit (credit design Q15).

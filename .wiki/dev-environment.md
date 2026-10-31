@@ -15,18 +15,22 @@ cd web && npm run dev                   # Vite on :5173; open http://jih.localho
 cd mobile && npm run web                # RN Web on :8081
 # realm re-import or new roles init script: docker compose down -v && docker compose up -d (wipes the dev DB)
 cd e2e && npm run test:web              # Playwright regression specs against the running stack (1 worker; env E2E_WEB_PORT, E2E_BROWSER_CHANNEL, E2E_KEYCLOAK_URL, E2E_MAILPIT_URL)
+node scripts/test-stack.mjs up 7         # repo root: an isolated stack per agent or shard; see "Test stacks" and e2e/README.md
 ```
 
 ## Ports
 
 | Service | Port |
 |---|---|
-| PostgreSQL: db `bookthesport`; owner `bookthesport` (migrations, seed); runtime role `bts_app`; platform role `bts_platform` (BYPASSRLS); `bts_identity_writer` (NOLOGIN, owns `app_sync_user_account` — dropping it needs `REASSIGN OWNED` first); created by `docker/postgres/init/01-roles.sql` on a new volume (on an older volume: `CREATE ROLE bts_identity_writer NOLOGIN;`) | 5432 |
+| PostgreSQL: db `bookthesport`; owner `bookthesport` (migrations, seed); runtime role `bts_app`; platform role `bts_platform` (BYPASSRLS); `bts_identity_writer` (NOLOGIN, owns `app_sync_user_account` — dropping it needs `REASSIGN OWNED` first); `bts_customer_search` and `bts_customer_erasure` (NOLOGIN BYPASSRLS); created by `docker/postgres/init/01-roles.sql` on a new volume (on an older volume: `CREATE ROLE bts_identity_writer NOLOGIN;`, and see "Customers and reception in dev") | 5432 |
 | Keycloak (admin console admin/admin, dev only) | 8180, health 9180 |
 | api (`/health`, `/swagger`) | 8080 |
 | web (Vite; `/api` proxied to `API_PROXY_TARGET`, default `http://localhost:8080`, Host kept) | 5173 |
 | mobile (RN Web; the only port in the mobile client's redirect URIs) | 8081 |
 | Mailpit (SMTP / UI) | 1025 / 8025 on 127.0.0.1 |
+| Comgate simulator (`npm run fake:comgate`, `FAKE_COMGATE_PORT`) | 8091 |
+| A test stack `n`: api / web | 127.0.0.1:`8300+n` / 127.77.0.`n`:5173 |
+| The owner's live copy: never bind, never stop | 4173, 8113–8115 |
 
 ## Test users
 
@@ -44,9 +48,11 @@ Realm `bookthesport`; clients `bookthesport-web` and `bookthesport-mobile` (publ
 | test-customer-trusted, test-customer-limited, test-customer-debt, test-customer-watch | — | jih booking customers (profiles 103–106: pay-later trusted, at the limit, in debt, with a watch) |
 | test-customer-blocked | — | Petr Dvořák, blocked at jih, profile at sever not blocked (subject …107) |
 | test-customer-dup | — | Tomas Cerny, the account side of the Černý duplicate pair (subject …108) |
+| test-customer-erase | — | Erika Mazalová, profiles at jih and sever (subject …109; ADR-0090). "Delete everywhere" runs on a fresh user, never this one |
+| test-sever-admin | staff | sever centre admin |
 | test-sever-reception | staff | sever reception (subject …206) |
 
-The booking seed's filler bookings belong to the desk profile Martin Krátký (jih, no account). Adding realm users without downtime: Keycloak admin API `partialImport` with users only and `ifResourceExists: SKIP`. The Keycloak container bind-mounts `keycloak/realm-export.json` and the theme from the main checkout; never recreate it from a worktree. A realm re-import drops runtime-added centre hosts; `web-hosts-ensure` restores them.
+The booking seed's filler bookings belong to the desk profile Martin Krátký (jih, no account). Adding realm users without downtime: Keycloak admin API `partialImport` with users only and `ifResourceExists: SKIP`. The Keycloak container bind-mounts `keycloak/realm-export.json` and the theme from the main checkout; never recreate it from a worktree. A theme change reaches the shared Keycloak only when the main checkout's folder is refreshed, since agents work in worktrees: from a checkout of the commit, `git archive HEAD keycloak/themes/bookthesport | tar -x -C <main checkout>`. A realm re-import drops runtime-added centre hosts; `web-hosts-ensure` restores them.
 
 Dev token for curl (staff):
 
@@ -57,7 +63,7 @@ curl -s -X POST http://localhost:8180/realms/bookthesport/protocol/openid-connec
   -d username=test-reception -d password=test-reception -d totp=$CODE
 ```
 
-Mail from Keycloak lands in Mailpit (http://127.0.0.1:8025). The api's admin client is `bookthesport-api-admin` (dev secret in `api/.example.env`). Two failed sign-ins within 100 ms lock an account for 5 s; ten failures lock it.
+Mail from Keycloak lands in Mailpit (http://127.0.0.1:8025). The api's admin client is `bookthesport-api-admin` (dev secret in `api/.example.env`). Overlapping sign-in attempts of one account within about 150 ms get 401 ("Neplatný kód ověřování" on the code page), then Keycloak's quick-login lock of 5 s (`quickLoginCheckMilliSeconds` 100, measured on the dev realm); sequential attempts are fine. Ten failures lock it. OTP codes are reusable on this realm.
 
 ## Centres in dev
 
@@ -66,7 +72,10 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 ## Caveats
 
 - Agents cannot stop processes (the permission classifier blocks it): start dev servers bounded, e.g. `timeout 900 node dist/main` or `timeout 900 npx vite`.
-- agent-browser has hung after the Keycloak redirect; the built-in browser pane or Playwright (`E2E_BROWSER_CHANNEL=chrome`) are the fallbacks for real-login checks.
+- agent-browser has hung after the Keycloak redirect; Playwright with `E2E_BROWSER_CHANNEL=chrome` or the built-in browser pane are the ways to do real-login checks, and every plan since notifications uses Playwright.
+- A process killed from outside reports exit 127 here, so 127 is not a failure of its own. A stack's process logs `[test-stack] … exits with code` when it ends by itself (`scripts/stack-exit-log.mjs`); a log with no such line means something outside stopped it.
+- Agents with a harness worktree can't use scratchpad worktrees; use the harness one. Leftovers under `.claude/worktrees` and `bookthesport_smoke_*` databases can be cleaned when idle.
+- The "Jak testovat" button of a `VITE_TEST_GUIDE=true` build covers a list's last row controls on a phone.
 - Playwright's bundled Chromium is not installed: run `npm run test:web` with `E2E_BROWSER_CHANNEL=chrome`.
 - If an old Vite holds `[::1]:5173`, bind a new one to `127.0.0.1` and use `E2E_HOST_RESOLVER_RULES='MAP *localhost 127.0.0.1'`.
 
@@ -88,7 +97,7 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - After every commit, check that `git rev-parse HEAD^` is the `HEAD` the private index was built from. If not, the tree may have dropped another task's work: fix forward with a commit that puts it back (the catalogue web commit once dropped the public hours card this way), never a reset.
 - Read a shared document before writing it and change it with an edit of what you read; never open it for writing first or rewrite it wholesale. The LOCKED plan of resources-opening-hours was emptied twice by scripts that truncated it before reading.
 - Keycloak's web redirect URIs allow only port 5173 (and 4173). Several agents each bind Vite to their own loopback address (`npx vite --host 127.0.0.<n> --port 5173`) and run Chrome / Playwright with `--host-resolver-rules="MAP *localhost 127.0.0.<n>"` (`E2E_HOST_RESOLVER_RULES`, plus `E2E_WEB_ADDRESS=127.0.0.<n>`), so every agent keeps the allowed port.
-- Ports 4173 and 8113 run the owner's live copy: never bind them and never stop those processes.
+- Ports 4173 and 8113–8115 run the owner's live copy: never bind them and never stop those processes. Refresh its api and web together, with `COMGATE_*` set (web from main needs the matching api), and add any new cluster role first.
 - In a shared file, stage HEAD's version plus your own hunk (built as a blob), never the working copy: a whole-file stage once swept another agent's uncommitted hunk into a commit.
 - Commits made from worktrees and moved onto `main` with `git update-ref` leave the main checkout's files stale; the permission classifier blocks an agent's `git checkout HEAD -- <path>` there, so ask the owner before restoring it.
 - The main checkout's `api/.env` may lack newer keys (e.g. `SNAPSHOT_*`); in a worktree, copy the `.example.env` values into its own `.env`.
@@ -98,8 +107,8 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - Open `http://platform.localhost:5173` (Keycloak also allows `:4173`) and sign in as `test-platform-admin` with its code.
 - The api needs `PLATFORM_HOST`, `PLATFORM_DATABASE_URL` and the `SNAPSHOT_*` keys; copy them from `api/.example.env` into an existing `api/.env`, or the api does not boot. Stage and production refuse the placeholder key.
 - Snapshots are written to `api/.data/snapshots` (`SNAPSHOT_STORE_DIR`), readable only with the key id they were made with.
-- The seed has `zapad` suspended. Earlier runs left suspended test centres (`testovaci`, `ostrov`, `qe-*`).
-- Cron tasks: `node dist/cron/<name>.js`; in dev `node -r ts-node/register -r dotenv/config src/cron/<name>.ts` (`staff-role-reconcile`, `web-hosts-ensure`).
+- The seed has `zapad` suspended.
+- Cron tasks: `node dist/cron/<name>.js`; in dev `node -r ts-node/register -r dotenv/config src/cron/<name>.ts` (`staff-role-reconcile`, `web-hosts-ensure`; tenant tasks are under "Customers and reception in dev").
 - e2e: `hostApi` reaches centre hosts through the Vite proxy with a `Host` header; `platform-snapshots.spec.ts` needs docker CLI access to the PostgreSQL container (`E2E_PG_CONTAINER`, default `bookthesport-postgres-1`).
 - A web run from a git worktree needs `npm run generate-api` first (`web/src/api` is gitignored).
 - After another agent commits from a private index, the shared index looks stale (phantom deletions); `git reset -q` refreshes the index without touching files.
@@ -121,24 +130,49 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 ## api e2e memory
 
-- The suites run `--runInBand`, one vm context per spec. Two leaks are fixed and must stay fixed: MSW frees but never closes HTTP parsers, so `api/test/config/msw.setup.ts` closes them (keep it while `@mswjs/interceptors` only calls `parser.free()`); the V8 compilation cache retains `eval` / `new Function` contexts, so `test:e2e` and `test:e2e:pg` run `node --no-compilation-cache`. A larger `--max-old-space-size` is not a fix, and `workerIdleMemoryLimit` has no effect under `--runInBand`.
-- Check: run jest through `node --expose-gc … jest.js --logHeapUsage`; the heap stays flat at about 0.7–0.9 GB after about 10 suites.
+- `test:e2e` runs 2 workers (`maxWorkers`, `api/test/config/jest-e2e.json`), each restarting above 2 GB of heap (`workerIdleMemoryLimit`), with ts-jest in transpile-only mode. 4 workers took 14.6 min; 2 is unmeasured. `test:e2e:pg` still runs `--runInBand`.
+- Two leaks are fixed and must stay fixed: MSW frees but never closes HTTP parsers, so `api/test/config/msw.setup.ts` closes them (keep it while `@mswjs/interceptors` only calls `parser.free()`); the V8 compilation cache retains `eval` / `new Function` contexts, so `test:e2e` and `test:e2e:pg` run `node --no-compilation-cache`. A larger `--max-old-space-size` is not a fix.
+- Some spec files still retain a context (about 105 MB each), cause unknown; the worker restart contains it.
+- Check: run jest with an explicit `--runInBand` through `node --expose-gc … jest.js --logHeapUsage`.
 - A spec that fires parallel supertest requests calls `app.listen(0, '127.0.0.1')` first, or supertest starts the server per request and piles up listeners.
+- Web vitest runs at `maxWorkers` 50% with a global `testTimeout` raised for load.
 
 ## Pricing in dev
 
-- The seed (`api/prisma/seed/pricing.seed.ts`, design §8) publishes jih's Squash, Tenis (winter indoor, summer antuka with the Osvětlení surcharge, Hřiště) and Nohejbal lists and sever's Tennis in EUR; each centre's default group is found by `joinRule = automatic`, never by id.
-- Rows a QE spec creates carry the "QE " prefix (`QE_PREFIX`); price-list specs write only on Badminton, which has no seeded list, so the Badminton lifecycle spec collides with any non-QE Badminton list covering today.
+- The seed (`api/prisma/seed/pricing.seed.ts`, design §8) publishes jih's Squash, Tenis (winter indoor, summer antuka with the Osvětlení surcharge, Kurt 5) and Nohejbal lists and sever's Tennis in EUR; `npm run seed` alone adds Padel and Badminton through `seedCoveredSportsPricing`; each centre's default group is found by `joinRule = automatic`, never by id.
+- Rows a QE spec creates carry the "QE " prefix (`QE_PREFIX`); price-list specs write only on Beach volejbal, which has no seeded list, so a lifecycle spec collides with any non-QE Beach volejbal list covering today. Bookings open 14 days ahead.
+- A re-seed fails with 23P01 when someone published a list overlapping a seeded Squash, Tenis or Nohejbal list (a real replacement did this on 2026-10-31). Archive that list first; it is dev data.
 
 ## Customers and reception in dev
 
-- Search runs as the role `bts_customer_search` (NOLOGIN BYPASSRLS), provisioned outside migrations (ADR-0010, ADR-0059). On a cluster older than the card, create it once as the cluster owner: `CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS; GRANT bts_customer_search TO bookthesport;`.
+- Search runs as the role `bts_customer_search` (NOLOGIN BYPASSRLS), provisioned outside migrations (ADR-0010, ADR-0059). On a cluster older than the card, create it once as the cluster owner: `CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS; GRANT bts_customer_search TO bookthesport;`. The same for `bts_customer_erasure` (ADR-0087): `CREATE ROLE bts_customer_erasure NOLOGIN BYPASSRLS; GRANT bts_customer_erasure TO bookthesport;`; its migration's preflight refuses a cluster without it.
+- `bts_import` (ADR-0113): not on main yet at this sync. When data-migration I1 lands, `docker/postgres/init/01-roles.sql` has it for a new volume; an existing volume runs the three statements of `docs/superpowers/plans/2026-10-31-data-migration.md`, P3, by hand as the owner, before I1's migration (the live copy too).
 - `npm run seed` after 12:00 gives the reception day's morning check-ins and no-show; before that those bookings show as paid or unpaid. The seeded live hold lasts 14 minutes, so reseed before checking it.
 - QE walk-ins are merged into the sink profile "QE Odložený" (`sweepWalkIns` in `e2e/web/support/customers.ts`), so nothing is hard-deleted and later runs reuse it.
-- **Leftovers:** `e2e/web/specs/accounts-sign-in.spec.ts` leaves "Petra Telefonní" account profiles sharing `+420 777 123 456` and `+420 603 111 222`. They inflate phone search and make the duplicates banner read about 259. Deleting them is waiting on the owner's decision; don't assert on those counts.
+- **Leftovers:** `e2e/web/specs/accounts-sign-in.spec.ts` leaves "Petra Telefonní" account profiles sharing `+420 777 123 456` and `+420 603 111 222`. They inflate phone search and the duplicates banner, so don't assert on those counts. Leftover dev and test data may be deleted without asking (owner); `test-*` users and the seed stay. Keycloak also holds leftover `e2e-*` users.
 - The main checkout's `api/.env` lacks keys that `api/.example.env` has (`SNAPSHOT_*`, `DOCUMENT_STORE_DIR`, `KEYCLOAK_PUBLIC_ORIGIN`, `MAP_TILE_*`, `RATE_LIMIT_PLATFORM_PER_MINUTE`), so the api won't boot from it. Copy them across, or copy them into a worktree's `.env`.
 - `npm run seed` between 8:00 and 20:00 puts check-in's scenarios on the current day with check-in open. The seeded kiosk has no usable token, so pair your own. Its prices follow the live lists, so read amounts from the api.
-- Further cron tasks: `booking-complete`, `booking-reminders`, `notifications-send`, `student-status-expiry`. **Don't run `notifications-send` on the shared database or the live copy until the notifications card's mail sources land:** rows of a kind with no source end `failed` / `no_source`, and that is final.
+- Further cron tasks: `booking-holds-expire`, `booking-complete`, `booking-reminders`, `notifications-send`, `student-status-expiry`, `customer-anonymise`, `account-erasure-finish`. `cd api && npm run notifications:loop` (`-- --built` for `dist/cron`) runs what hosting's cron will, on Mailpit only: holds 60 s, reminders 30 s, complete 5 min, student daily, send 30 s. Seed first, then loop. `customer-anonymise` and `account-erasure-finish` stay out of it and off the shared database: an erasure is final.
+- A row of a kind with no source still ends `failed` / `no_source`, and that is final: `payment_receipt`, `refund_issued`, `credit_expiry_warning` and `membership_expiry` until their tasks land. Don't write them by hand on the shared database.
+- Specs on the shared stack: check-in and customer-data specs need `E2E_PG_DATABASE` pointing at a throwaway database; `E2E_API_LOG` for the log checks; `E2E_REAUTH_WAIT=1` for the real 15 minutes; `E2E_CLOCK_SHIFT_MS` is optional (`e2e/scripts/shifted-clock.ts`, `e2e/web/support/check-in.ts`).
+- `CustomerErasure` entries outlive a reseed, so a restore on that database erases the same seeded people again.
 - `SMTP_*` and `MAIL_FROM_ADDRESS` configure mail; Mailpit is `http://127.0.0.1:8025` (SMTP 1025). The shared Keycloak mounts its theme from the main checkout, so a theme change needs that folder synced first; a realm setting goes through the admin api, not a re-import, which would drop runtime-added centre hosts.
 - A commit adding an api dependency breaks every worktree that junctions the main checkout's `node_modules`, until it's installed there (`npm install --ignore-scripts` in `api/`). A new required api field breaks typed web fixtures the same way; fix them in the same batch.
 - A full `node scripts/verify.mjs` from a worktree needs `npx prisma generate` in `api/` first, as well as a `node_modules` junction per workspace.
+
+## Test stacks
+
+`e2e/README.md` is the reference. `node scripts/test-stack.mjs template | up <n> [--preview] | down <n> | status | unlink`, `node scripts/e2e-affected.mjs [--base origin/main] [--run]`, `node scripts/e2e-parallel.mjs --shards 4 [--preview]`.
+
+- State is under `~/.bts-test-stack/`. A stack `n` (1–199) has the database `bts_stack_<n>`, copied from a seeded template (`bts_template_<hash>`), api `127.0.0.1:<8300+n>` and web `127.77.0.<n>:5173`; source `~/.bts-test-stack/stacks/<n>/env.sh` (PowerShell: `env.ps1`).
+- `E2E_API_ENV_FILE` and `DOTENV_CONFIG_PATH` send a spec's seed and cron runs to the stack, so sourcing `env.sh` also points `npm run seed` in that shell at it.
+- Run `test-stack.mjs unlink` before `git worktree remove`.
+- A selection is a task's check; the full run is per batch (ADR-0121). `--preview` is faster but not equal to dev: `customer-search.spec.ts:71` fails there.
+- When numbers 41–44 are taken, `e2e-parallel.mjs` takes `--first-n`.
+
+## Payments in dev
+
+- `cd api && npm run fake:comgate` runs the simulator of Comgate's documented API (`api/test/mocks/fake-comgate/`; ADR-0098). `.example.env` points `COMGATE_API_URL` at it and `COMGATE_NOTIFY_IPS` at loopback. **An api on an older `.env` calls the real Comgate:** set both. Parallel runs set `FAKE_COMGATE_PORT` and `FAKE_COMGATE_NOTIFY_URL`.
+- Its control routes: `POST /__control/next-push?drop|times|delayMs|format`, `notify/:transId`, `next-refund?mode=unknown|1402`, `next-create?mode=500`, `pay/:transId`, `expire/:transId`, `accounts`, `reset`; `GET /__control/payments`.
+- `PAYMENT_SECRET_KEYS`, `PAYMENT_SECRET_KEY_ID`, `PAYMENT_EGRESS_IPS` default to dev placeholders; stage and production refuse those. `PAYMENTS_LIVE_ALLOWED` stays false until XC-23's review (ADR-0097).
+- `payments-work` and anything taking money through the fake run on a throwaway database: the workers walk every centre, and another agent's payment would be polled against the wrong fake.

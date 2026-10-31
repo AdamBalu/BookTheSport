@@ -48,17 +48,17 @@ _Indicative, the architect's plan decides._
 
 ## ADRs affecting this feature
 
-- [ADR-0001 — Stack lock: agent-stack default stacks](../decisions.md#adr-0001--stack-lock-agent-stack-default-stacks) — Keycloak; placeholder roles `USER`, `TECH_ADMIN`, `PRODUCTS_ADMIN` are replaced here
-- [ADR-0003 — Staff authorisation lives in the api database](../decisions.md#adr-0003--staff-authorisation-lives-in-the-api-database)
-- [ADR-0008 — Profiles are claimed automatically only by a verified e-mail](../decisions.md#adr-0008--profiles-are-claimed-automatically-only-by-a-verified-e-mail) — AUTH-5
-- [ADR-0016 — Declarative access with one global AccessGuard](../decisions.md#adr-0016--declarative-access-with-one-global-accessguard)
-- [ADR-0017 — Staff two-factor sign-in and invitations through Keycloak](../decisions.md#adr-0017--staff-two-factor-sign-in-and-invitations-through-keycloak)
-- [ADR-0018 — Platform identity rows written through a SECURITY DEFINER function](../decisions.md#adr-0018--platform-identity-rows-written-through-a-security-definer-function)
-- [ADR-0019 — Sign-up in two steps; Keycloak sign-in pages in the base design](../decisions.md#adr-0019--sign-up-in-two-steps-keycloak-sign-in-pages-in-the-base-design)
-- [ADR-0020 — Dev stack for sign-in](../decisions.md#adr-0020--dev-stack-for-sign-in)
-- [ADR-0021 — Routes with manual tenant transactions](../decisions.md#adr-0021--routes-with-manual-tenant-transactions)
-- [ADR-0022 — Paginated responses are named per resource](../decisions.md#adr-0022--paginated-responses-are-named-per-resource)
-- [ADR-0023 — Staff invitations reveal nothing across centres](../decisions.md#adr-0023--staff-invitations-reveal-nothing-across-centres)
+- [ADR-0001 — Stack lock: agent-stack default stacks](../decisions-archive.md#adr-0001--stack-lock-agent-stack-default-stacks) — Keycloak; placeholder roles `USER`, `TECH_ADMIN`, `PRODUCTS_ADMIN` are replaced here
+- [ADR-0003 — Staff authorisation lives in the api database](../decisions-archive.md#adr-0003--staff-authorisation-lives-in-the-api-database)
+- [ADR-0008 — Profiles are claimed automatically only by a verified e-mail](../decisions-archive.md#adr-0008--profiles-are-claimed-automatically-only-by-a-verified-e-mail) — AUTH-5
+- [ADR-0016 — Declarative access with one global AccessGuard](../decisions-archive.md#adr-0016--declarative-access-with-one-global-accessguard)
+- [ADR-0017 — Staff two-factor sign-in and invitations through Keycloak](../decisions-archive.md#adr-0017--staff-two-factor-sign-in-and-invitations-through-keycloak)
+- [ADR-0018 — Platform identity rows written through a SECURITY DEFINER function](../decisions-archive.md#adr-0018--platform-identity-rows-written-through-a-security-definer-function)
+- [ADR-0019 — Sign-up in two steps; Keycloak sign-in pages in the base design](../decisions-archive.md#adr-0019--sign-up-in-two-steps-keycloak-sign-in-pages-in-the-base-design)
+- [ADR-0020 — Dev stack for sign-in](../decisions-archive.md#adr-0020--dev-stack-for-sign-in)
+- [ADR-0021 — Routes with manual tenant transactions](../decisions-archive.md#adr-0021--routes-with-manual-tenant-transactions)
+- [ADR-0022 — Paginated responses are named per resource](../decisions-archive.md#adr-0022--paginated-responses-are-named-per-resource)
+- [ADR-0023 — Staff invitations reveal nothing across centres](../decisions-archive.md#adr-0023--staff-invitations-reveal-nothing-across-centres)
 
 ## Seed data requirements
 
@@ -70,6 +70,7 @@ _Indicative, the architect's plan decides._
 
 ## Notes
 
+- Binding (owner, 2026-10-31): the authenticator code is six painted cells, 3-3, over one real input (`screen-sign-in`, block `sign-in-code`). `login-otp` focuses on load and submits on the sixth digit, and shows its button only when a submit hangs about 2 s or the field was filled without an input event. `login-config-totp` keeps its button and takes focus only after a wrong code, because the device name follows the code and the QR comes before it.
 - Done 2026-10-29. [plan](../../docs/superpowers/plans/2026-10-29-accounts-sign-in.md); [design](../../docs/superpowers/specs/2026-10-29-accounts-sign-in-design.md). Regression specs `e2e/web/specs/accounts-sign-in.spec.ts` and `e2e/web/specs/staff.spec.ts` (AUTH-1, AUTH-2, AUTH-4, AUTH-5, ADM-2, XC-3, XC-15, GDPR-3, NFR-7, §2.2), green on the real stack.
 - Binding: every route declares access (ADR-0016); staff never need a customer profile (reception lands on `/admin`); claims only by verified e-mail; Keycloak pages carry no centre branding until centre-look.
 - From platform-foundation: remove the sample `demo` module and the placeholder roles here; the staff guard (ADR-0003) reads `StaffMember` through `TenantDb.run` (ADR-0010). A customer's language choice should be stored (the web reads `bts-language`).

@@ -19,7 +19,7 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 
 - [`screen-booking-calendar`](../../docs/html/files/mockups.html#screen-booking-calendar) — calendar mode (BKG-1, BKG-17)
 - [`screen-booking-full-day`](../../docs/html/files/mockups.html#screen-booking-full-day) — sold-out day with alternatives (BKG-15, BKG-16)
-- [`screen-booking-timeslots`](../../docs/html/files/mockups.html#screen-booking-timeslots) — time slots mode chip grid (BKG-14)
+- [`screen-booking-timeslots`](../../docs/html/files/mockups.html#screen-booking-timeslots) — Časy: count-button rows and the court map, frames T1–T29 (BKG-14)
 - [`screen-booking-checkout`](../../docs/html/files/mockups.html#screen-booking-checkout) — summary, add-ons, pay at reception (BKG-2, BKG-3)
 - [`screen-booking-confirmed`](../../docs/html/files/mockups.html#screen-booking-confirmed) — confirmation with QR and `.ics`
 - [`screen-account-bookings`](../../docs/html/files/mockups.html#screen-account-bookings) — upcoming / past bookings (BKG-11)
@@ -30,7 +30,7 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 
 ## ADRs affecting this feature
 
-- ADR-0052 (constraint, hold expiry, court limit), ADR-0053 (settlement port), ADR-0054 (optional sign-in), ADR-0055 (policy versions, fixed fees), ADR-0056 (free time), ADR-0057 (tenant cron), ADR-0058 (test customers); ADR-0038 (closure impact binding), ADR-0039 (resolver), ADR-0042 (constraint mapping).
+- ADR-0052 (constraint, hold expiry, court limit), ADR-0053 (settlement port), ADR-0054 (optional sign-in), ADR-0055 (policy versions, fixed fees), ADR-0056 (free time), ADR-0057 (tenant cron), ADR-0058 (test customers), ADR-0122 (hold grace), ADR-0094 (money in flight); ADR-0038 (closure impact binding), ADR-0039 (resolver), ADR-0042 (constraint mapping).
 
 ## Binding invariants
 
@@ -43,11 +43,16 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 - Fees come from the booking's own policy version; the previewed fee is the charged fee.
 - One definition of free time (`free-time.ts`) feeds every customer screen and the home tiles.
 - Closures never cancel, move or re-status a booking; they write one outbox row per newly affected booking (`BookingClosureImpact`).
-- Customer copy promises only what v1 does: pay at reception, no online payment, credit or refunds; e-mails are written to the outbox, not sent.
+- Customer copy promises only what the system does at that moment; online payment, credit and refunds join it as their cards ship.
+- A hold survives a reload: `pagehide` shortens it to 30 s, a read of the order restores it, and a confirmation in flight still wins (ADR-0122).
+- **Časy:** each time is one row with one count button; a tap swaps it for that time's court chips in place. One row open per picker, except that a row holding a chosen court stays open; one free court shows the chip directly; a full time reads "Plno". The selection rules and the hold request are unchanged.
+- **Court map:** always on in Časy, for any activity with two or more courts. From 1000 px one floating window (open by default in Časy, a 64 px minimised button in Kalendář, remembered per device per mode); below that the map above the rows, then one sticky strip of the same toggles. Picks narrow every row, several at once, and are kept in the link as `pick`; Kalendář shares them.
+- **Sport:** one big dropdown inside the h1 at the top left; a centre with one sport keeps a plain h1. Open-ended lists are dropdowns, never chips.
+- **Home:** the public home fits any number of activities: from 1280 px one or two fill the height beside the photo, an odd count's last tile takes the whole row, and from about nine the photo stops at 660 px; 4 and 6 keep their geometry.
 
 ## Open questions
 
-- See "Customer booking follow-ups (2026-10-30)" in [open-questions.md](../open-questions.md).
+- See "Customer booking follow-ups (2026-10-30)" and "UI left over from this session (2026-10-31)" in [open-questions.md](../open-questions.md).
 
 ## Dependencies
 
@@ -68,5 +73,8 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 ## Notes
 
 - The calendar is the product's most important screen (owner): vertical below 1280 px or on coarse pointers, horizontal above; drag to select, right-click to remove; the summary floats bottom-right from 1280 px and folds on short viewports.
+- Design §18.7 and G7, G32, G33, G36 are superseded by the Časy rows above; the plan's running notes record it, the design was not edited. The row height animation is a noted exception to design-language §5.
+- "Dnes" in the picker is not in the mockup: owner's request, 2026-10-31.
+- Passes will enforce the horizon on a hold, for every customer (passes design §15 case 1).
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

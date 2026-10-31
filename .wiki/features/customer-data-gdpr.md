@@ -2,15 +2,17 @@
 
 **Slug:** `customer-data-gdpr`
 **Release:** R1 (P1)
-**Status:** Discovery
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
+**LOCKED plan:** [2026-10-31-customer-data-gdpr.md](../../docs/superpowers/plans/2026-10-31-customer-data-gdpr.md)
+**Design:** [2026-10-31-customer-data-gdpr-design.md](../../docs/superpowers/specs/2026-10-31-customer-data-gdpr-design.md) (API §4.1, legal checks §2.7, seed §9, deviations D1–D5 and gap drawings G-D1–G-D5 §10)
 
 ## Spec refs
 
 - §4.15 — Customer data (GDPR)
 - Requirement IDs: `GDPR-1`–`GDPR-4`
-- Cross-cutting: `XC-14` (keep only what is needed), `XC-16` (staff views and exports logged), `XC-17` (deletion on time, processing contract)
+- Cross-cutting: `XC-14`, `XC-16`, `XC-17`
 - Related: §2.2 Export permission, `NFR-11`
 
 ## Mockup anchors
@@ -19,47 +21,49 @@
 - [`screen-admin-customers`](../../docs/html/files/mockups.html#screen-admin-customers) — staff export with the Export permission
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
-## API surface
+## Binding invariants
 
-_Indicative, the architect's plan decides._
+- An erasure changes no money row, booking status or `version`.
+- `anonymisedAt` and `deletedAt` move together, and contacts are null under a CHECK.
+- Every table holding or naming personal data is in `PERSONAL_DATA_MAP`; a catalog spec and a canary scan fail otherwise.
+- Keycloak users are deleted only by `KeycloakUserEraser`; a platform admin never.
+- A subject in erasure cannot sync.
+- No customer's account id remains on a row of an anonymised profile.
+- A centre is never reactivated with resurrected people: `assertErasuresReapplied` refuses until the restore's re-apply has completed (ADR-0089).
+- Nothing tells centre staff about another centre: the staff preview and answer carry no login outcome.
+- `customer-anonymise` and `account-erasure-finish` never run on the shared database or the live copy; both stay out of the dev loop.
+- Copy promises only what the system does, gender-neutral. The earlier "no online payment, no credit" wording falls as payments and credit land.
+- A re-import must respect erasures (data-migration design §15.3, ADR-0118).
 
-- `POST /me/data-export` — the customer's copy (GDPR-1)
-- `DELETE /me/profile` — delete this centre's profile; `DELETE /me/account?everywhere=true` (GDPR-1, GDPR-4)
-- `POST /admin/customers/export` — requires Export; logged (XC-16)
-- `PUT /admin/settings/retention` — inactivity period (default 3 years) (GDPR-2)
-- Scheduled anonymisation job (GDPR-2)
+## Device handoffs
 
-## Domain rules
-
-- GDPR-1 — deletion keeps what the law requires (accounting records), anonymises the rest
-- GDPR-4 — deletion per centre; shared login removed when no profile is left or on "delete everywhere"
-- GDPR-3 — terms and privacy notice at sign-up; marketing consent separate and optional
-- XC-16 — every staff view and export of personal data logged
-- XC-3 — exports never include another centre's data
+- None native. QE did not run this card at 768 and 1024 px.
 
 ## Dependencies
 
-- [[customers]] — customer profiles, view logging
-- [[accounts-sign-in]] — shared login vs centre profile
-- [[platform-foundation]] — tenancy, audit
+- [[customers]], [[accounts-sign-in]], [[platform-foundation]]
 
 ## Open questions
 
-- **GDPR processing contract template**
+- See "Closing notes for the P1 cards (2026-10-31)" and the first-live list in [open-questions.md](../open-questions.md): legal checks §2.7, processing contract.
 
 ## ADRs affecting this feature
 
-- None.
+- ADR-0084, ADR-0085, ADR-0086, ADR-0087, ADR-0088, ADR-0089, ADR-0090; also ADR-0010, ADR-0018, ADR-0034, ADR-0049, ADR-0059, ADR-0060, ADR-0061, ADR-0063.
+
+## Regression specs
+
+- `e2e/web/specs/customer-data.spec.ts`; helper `e2e/web/support/customer-data.ts`. Needs a throwaway database (`E2E_PG_DATABASE`); `E2E_REAUTH_WAIT=1` waits the real 15 minutes.
 
 ## Seed data requirements
 
-- `test-customer` with profiles at Jih and Sever: deleting the Jih profile keeps the login and the Sever profile; Jih receipts kept with anonymised name (GDPR-1, GDPR-4)
-- A customer with only a Jih profile choosing "delete everywhere" → login removed (GDPR-4)
-- "Karel Starý" last active 3 years 1 month ago → anonymised by the job; one active 2 years 11 months ago → untouched (GDPR-2)
-- A customer with marketing consent off and one with it on (GDPR-3)
-- Customer export by `reception` without Export → refused; by `reception-refund` (Export granted) → logged (XC-16)
-- Seed users: `customer`, `reception`, `reception-refund`, `centre-admin`; role model from [[accounts-sign-in]]
+- `api/prisma/seed/customer-data.seed.ts`, design §9, with `test-customer-erase` (Erika Mazalová). A rerun restores erased seeded people (`restoreErasedProfile`), so nothing else seeded may be backdated: only Karel and Marie are. "Delete everywhere" runs on a fresh user, never a `test-*` one.
 
 ## Notes
+
+- `POST /customers/export` holds one 30 s tenant transaction, because the file and its log stay one transaction; 50 000 profiles took about 16 s.
+- `CustomerErasure` entries outlive a reseed by design: a restore on that database erases the same seeded people again.
+- A debt on an anonymised card is read-only; settling by order must still work on an anonymised profile (now payments' rule).
+- Restore asks Keycloak about the archive's missing accounts before pass 2, so a person who came back with the same e-mail cannot block the restore.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

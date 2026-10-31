@@ -50,13 +50,13 @@ _Indicative, the architect's plan decides._
 
 ## ADRs affecting this feature
 
-- [ADR-0024 — The centre palette is derived on the api](../decisions.md#adr-0024--the-centre-palette-is-derived-on-the-api)
-- [ADR-0025 — Documents and image uploads](../decisions.md#adr-0025--documents-and-image-uploads)
-- [ADR-0026 — Curated font pairs](../decisions.md#adr-0026--curated-font-pairs)
-- [ADR-0027 — The centre look on the Keycloak pages](../decisions.md#adr-0027--the-centre-look-on-the-keycloak-pages)
-- [ADR-0028 — Audit log](../decisions.md#adr-0028--audit-log)
-- [ADR-0029 — Maps without third-party embeds](../decisions.md#adr-0029--maps-without-third-party-embeds)
-- [ADR-0002 — One base design, no skin families in version 1](../decisions.md#adr-0002--one-base-design-no-skin-families-in-version-1)
+- [ADR-0024 — The centre palette is derived on the api](../decisions-archive.md#adr-0024--the-centre-palette-is-derived-on-the-api)
+- [ADR-0025 — Documents and image uploads](../decisions-archive.md#adr-0025--documents-and-image-uploads)
+- [ADR-0026 — Curated font pairs](../decisions-archive.md#adr-0026--curated-font-pairs)
+- [ADR-0027 — The centre look on the Keycloak pages](../decisions-archive.md#adr-0027--the-centre-look-on-the-keycloak-pages)
+- [ADR-0028 — Audit log](../decisions-archive.md#adr-0028--audit-log)
+- [ADR-0029 — Maps without third-party embeds](../decisions-archive.md#adr-0029--maps-without-third-party-embeds)
+- [ADR-0002 — One base design, no skin families in version 1](../decisions-archive.md#adr-0002--one-base-design-no-skin-families-in-version-1)
 
 ## Seed data requirements
 
@@ -71,5 +71,7 @@ _Indicative, the architect's plan decides._
 
 - Done 2026-10-30. [plan](../../docs/superpowers/plans/2026-10-29-centre-look.md); [design](../../docs/superpowers/specs/2026-10-29-centre-look-design.md). Regression spec `e2e/web/specs/centre-look.spec.ts` (TEN-1, TEN-2, TEN-3, TEN-4, TEN-6, ADM-3, XC-19, XC-24, Keycloak branding), green on the real stack.
 - Binding: the api is the only colour-contrast implementation (ADR-0024); centre text is data (patterns.md); every config write is audited (ADR-0028). The public home's activity cards and opening-hours card arrive with [[resources-opening-hours]] and [[customer-booking]]; until then its details row has two columns.
+- The public home fits any number of activities; the rule is on [[customer-booking]] and in the plan's notes (owner, 2026-10-31).
+- The Keycloak code pages (six cells, `screen-sign-in`) carry the look through `centre-look.js`; the rule is on [[accounts-sign-in]].
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

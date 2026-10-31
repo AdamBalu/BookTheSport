@@ -1,0 +1,86 @@
+# Open questions archive
+
+The oldest sections of [open-questions.md](open-questions.md), moved verbatim on 2026-10-31 to keep it under 300 lines; only `- Resolved …` sub-bullets are added. A top-level bullet without one is **still open**. Landed only via `/wiki-sync`.
+
+## Setup (2026-10-29)
+
+- **`HOSTNAME` config variable collides with the shell.**  Git Bash and Linux shells export `HOSTNAME=<machine name>`, which overrides the api's `.env` value, so the api binds to the machine's IPv6 address and `localhost` is refused. Workaround: `HOSTNAME=0.0.0.0 npm run start:dev`. Renaming the variable (e.g. `HOST`) deviates from the backend reference and needs an ADR.
+  - Resolved 2026-10-29: renamed to `HOST` (ADR-0013).
+- **Stack-lock ADR not yet landed.** The scaffolds follow the default stacks, overriding the handoff's Spring Boot 3 + Next.js (owner decision 2026-10-29). Deviations reported by the scaffolds: api sample renamed `demo`; Expo SDK 58 instead of 57 (Jest 30, expo-router `root: './app'`, MMKV v4 API, async query persister); mobile knip `ignoreBinaries: ["maestro"]`. Land via `/wiki-sync` or the first `software-architect` run.
+  - Resolved 2026-10-29: landed as ADR-0001 (and ADR-0002 for the design decision).
+
+## Spec generation (2026-10-29)
+
+Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` §11.
+
+- **First payment gateway.** Recommendation: Comgate (centres already have contracts, lower fees on small CZK payments, bank buttons, Google Pay and Apple Pay); Stripe with Connect second. Confirm current Comgate fees, test mode and recurring-payment approval; lock in an ADR (spec PAY-1).
+  - Resolved 2026-10-29: Comgate first, verified from its public 2026 Start price list and API docs (owner will not contact Comgate). Details in spec PAY-1 and XC-9; the ADR is software-architect's.
+  - Recorded 2026-10-31: ADR-0092.
+- **Keycloak tenant model.** Recommendation: one realm; staff centre memberships and roles as token claims; one customer identity across centres with a profile per centre (spec §6).
+  - Resolved 2026-10-29: one realm and one customer identity with a profile per centre; staff memberships and roles live in the api database, not in token claims (ADR-0003).
+- **Custom-domain TLS and address-to-centre mapping** (spec XC-4, §6).
+  - Partly resolved 2026-10-29: address-to-centre mapping by ADR-0009; TLS for custom domains stays open until the first custom-domain centre.
+- **Hosting and the secret store per environment** (spec XC-18, §6).
+- **MultiSport partner API access** for software vendors, and how Centrum Viktoria records MultiSport visits today (spec BEN-6).
+- **GTS Alive (ISIC) verification API terms** for a software vendor (spec STU-3).
+- **Centrum Viktoria padel price tables:** are the two tables summer and winter seasons? (spec §11).
+- **"Student confirmations" at Centrum Viktoria:** what are they, and do other centres use similar schemes? Modelled as a benefit card provider meanwhile (spec BEN-1).
+- **VAT:** are typical centres VAT payers, and which rates apply to court hire versus passes and vouchers? Needs an accountant before P2 (spec PRC-8, PAY-4).
+  - Partly resolved 2026-10-30: each price list picks one of its currency's curated rates, none preselected (ADR-0046). Whether typical centres are VAT payers, and the rates for passes and vouchers, still need an accountant before P2.
+  - Moved 2026-10-31: the accountant's list, "Before the first live centre (2026-10-31)" in [open-questions.md](open-questions.md).
+- **GDPR processing contract template** between the operator and each centre; legal input before the first paying centre (spec XC-17).
+
+## Data model (2026-10-29)
+
+- **Import tooling has no feature card.** Spec XC-27 puts the import tooling (canonical format, dry-run report, first adapter) in P3, but no `.wiki/features/` card owns it. Create one with `/change-request` before P3 starts; the data model side is ADR-0007.
+  - Resolved 2026-10-31: `.wiki/features/data-migration.md` (ADR-0112).
+
+## Platform foundation (2026-10-29)
+
+- **Production redirect URIs per centre host.** Keycloak has no wildcard hosts; PLT-1 must register each centre host (admin API or deploy step), in tension with ADR-0003's "no admin-API sync". Owner: platform-administration.
+- **Custom domains on the platform's own domain.** A `custom_domain` must never equal or sit under a `CENTRE_BASE_DOMAINS` entry; the write path must reject it. Owner: platform-administration.
+- **Suspended centre in the web.** A `suspended` centre currently boots like an active one; what guests and staff see is platform-administration's call.
+- **Rate-limit store and budget split.** In-memory limits hold for one replica only; a few client IPs at the per-client limit can exhaust a centre's total budget (ADR-0012). Revisit with hosting.
+- **Production `/api` routing.** `web/nginx.conf` has no `/api` location; the ingress must route `/api` to the api same-origin (ADR-0009). Hosting decides.
+- **Brand colours as non-text marks.** Only text on the accent is guaranteed 4.5:1; the availability dot, selection ring and focus outline are not checked for 3:1 (WCAG 1.4.11). Owner: centre-look (TEN-3).
+  - Resolved 2026-10-30: marks and accent text use the derived `accentInk` (ADR-0024).
+- **Saving the customer's language choice.** The web reads a stored `bts-language` override but nothing writes it yet (NFR-7 "a customer can switch"). Owner: accounts-sign-in or the customer profile.
+  - Resolved 2026-10-29: the profile stores the language (`PATCH /me/profile`), and it wins over the stored device choice.
+- **Court popover width.** The mockup's court popover is 320 px wide, the shared dropdown sizes to content (≥ 260 px); the consuming card decides.
+
+## Accounts and sign-in (2026-10-29)
+
+- **Production blocker: the api's Keycloak client is platform-admin-equivalent.** `manage-users` can grant `platform_admin` and reset any credentials. Scope it with fine-grained admin permissions v2 (map only role `staff`), secret from the secret store. Owner: hosting / platform-administration.
+- **Production realm checklist.** Reusable OTP off, direct grants off on web and mobile clients, `sslRequired` external, real SMTP, per-host redirect URIs, generated client secret, `bts_identity_writer` provisioned and granted to the migration role before the first deploy. `default.reference.maxAge` must stay ≥ the SSO session max lifespan.
+- **Lost authenticator.** A staff member who loses the phone cannot recover by e-mail; an admin-triggered OTP reset is needed before the first live centre. Owner: centre-administration or platform-administration.
+  - Resolved 2026-10-31: the centre admin, or the platform for a sole admin, resets the OTP (ADR-0080).
+- **The `staff` realm role is never revoked.** Not on deactivation and not after a failed invite; a centre admin can thereby make a customer answer OTP prompts at every centre. Revoke through a cross-centre view when no active membership remains, and decide whether inviting an existing customer needs their consent. Owner: platform-administration.
+- **Stale e-mail mirror conflict.** If a user changes their Keycloak e-mail and has not signed in since, a new user registering with the old e-mail gets 409 ACCOUNT_CONFLICT. Resolution: on conflict, re-read the holder from Keycloak outside the request transaction and re-sync. Owner: platform-administration.
+- **Customer numbers vs imported numbers.** `customer_number_seq` can collide with imported numeric customer numbers. Owner: the import card (XC-27).
+- **GDPR delete vs staff memberships.** `StaffMember → UserAccount` is Restrict while GDPR-4 deletes the account. Owner: customer-data-gdpr.
+  - Resolved 2026-10-31: a deactivated membership keeps the account as a nameless anchor (ADR-0086).
+- **Centre branding on Keycloak pages; terms text at onboarding** (`termsVersion` 1 has no text yet). Owner: centre-look.
+  - Resolved 2026-10-30: Keycloak pages carry the centre look (ADR-0027); terms text is edited in the details editor and shown at onboarding.
+- **Sign-out across centre hosts.** Signing out at one centre host leaves another host's tab signed in until its tokens expire. Hosting decides on front- or back-channel logout.
+- **Themed toasts.** Notifications still use the toast library's own colours instead of the design tokens.
+  - Resolved 2026-10-30: toasts use the design tokens and follow `screen-component-toast` (roles, a close button on persistent toasts and Esc, placed above sheet footers and the tab bar through `toastFloor`), portalled to the body so toasts over dialogs are announced.
+- **Invitation e-mails.** Keycloak's default copy reads oddly for an empty action list; an earlier invitation link stays valid after a resend. Branded e-mails come later.
+- **Dev data from e2e runs.** Staff rows cannot be deleted, so each staff spec run leaves `e2e-*` members in the dev database.
+
+## Centre look (2026-10-30)
+
+- **Map renders per centre.** Each save with a moved point fetches 6 OSM tiles; an import or bulk path needs a cap or queue. The production tile source and a User-Agent with a real contact belong to hosting.
+- **Audit values and personal data.** The audit log stores changed values verbatim with no per-entity field allowlist, and GDPR anonymisation cannot update it (append-only). Owner: architect, with customer-data-gdpr.
+- **Orphan files.** Files left after a crash between storing and the row step have no sweeper yet. Owner: hosting, with the object-storage driver.
+- **Keycloak hardening.** An allow-list of centre hosts in the theme, and removing the inline `onsubmit` in `register.ftl` so a strict script CSP is possible.
+  - Resolved 2026-10-30: strict `script-src 'self'`, theme script in `page.js` and `centre-look.js`, the host allow-list is Keycloak's own redirect-URI check (ADR-0051).
+- **Centre name length.** The api has no maximum; the Keycloak theme caps it at 120. Owner: platform-administration (centre create/edit).
+- **Public text pages on desktop** keep the top-bar nav, which `screen-public-text` does not draw. Owner: design.
+- **Dark-mode cards.** A MUI `Card` reads lighter than a list next to it (Paper elevation overlay); a `MuiCard` `backgroundImage: 'none'` override would align them app-wide.
+  - Resolved 2026-10-30: `MuiPaper` `backgroundImage: 'none'` in `web/src/app/theme.ts`.
+- **Photo deletion has no undo.** The api deletes the file at once; an undo needs a soft delete in the contract.
+- **Preview day chips** in the look editor are drawn as bordered tiles; the mockup draws them plain.
+- **English labels** in the details editor ("Terms and cancellation rules", "House rules") differ from the public page titles.
+- **Concurrent `GET /me` after a sign-up** can answer one 500 (`PrismaClientValidationError`). Owner: accounts-sign-in.
+  - Resolved 2026-10-30: `app_sync_user_account` retries once on its own e-mail-index conflict (ADR-0049).
+- **Platform admins and the api's Keycloak client.** The deny on platform admins lists users one by one; each new platform admin must be added to it (a group-based deny is the alternative). Owner: platform-administration.

@@ -32,6 +32,7 @@
 - Desk paths never apply online eligibility, the staff block or the court limit; they take the profile share lock.
 - A booking outside the day's hours stays on the grid, so reception can act on it (plan P1).
 - Hover card and panel are logged views (coalesced); the grids are not; no personal data in URLs, events, outbox payloads, stamps or logs.
+- The hover card opens after 150 ms. The blocks on screen are prefetched while idle through `POST /reception/bookings/summaries`, which writes no `hover_view`; the card a person sees still reads the logged `GET …/summary`, so a row means "shown". The panel is never prefetched (ADR-0123).
 - Live updates through the stamp; every write that changes a booking's look touches the booking row. Grid rows key by `startsAt`, never by minute, because DST days repeat or skip minutes.
 - Paid is neutral; colour only for unpaid, no-show and other action needed (CAL-7). The unpaid mark is the centre's own currency sign.
 
@@ -43,11 +44,11 @@
 
 ## Open questions
 
-- Tracked in `.wiki/open-questions.md`, "Reception calendar follow-ups (2026-10-31)".
+- Tracked in `.wiki/open-questions.md`, "Reception calendar follow-ups (2026-10-31)". Hover prefetch and XC-16 are on the lawyer's list there.
 
 ## ADRs affecting this feature
 
-- ADR-0066, ADR-0067, ADR-0068, ADR-0069, ADR-0070, ADR-0071; also ADR-0037, ADR-0038, ADR-0039, ADR-0042, ADR-0043, ADR-0053, ADR-0061.
+- ADR-0066, ADR-0067, ADR-0068, ADR-0069, ADR-0070, ADR-0071, ADR-0123 (supersedes ADR-0070's prefetch line); also ADR-0037, ADR-0038, ADR-0039, ADR-0042, ADR-0043, ADR-0053, ADR-0061.
 
 ## Regression specs
 

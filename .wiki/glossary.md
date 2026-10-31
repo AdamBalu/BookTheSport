@@ -20,3 +20,12 @@ Domain terms of BookTheSport as the spec, the code and the UI use them. Landed o
 - **Default group (Všichni)** — the `automatic` customer group every customer belongs to; its price is the fallback for an empty cell (ADR-0045).
 - **Surcharge (příplatek)** — an amount added for a time window, day set and court condition, such as floodlights; it never replaces a price (ADR-0048).
 - **Quote** — the server's priced answer for a booking request; its lines, trace and fingerprint become the booking's price snapshot (ADR-0043).
+- **Desk reason** — why a booking needs the desk at check-in: unpaid, a document to verify, a benefit card to confirm. One evaluation serves the scanner, the arrivals list, the kiosk and the sweep (ADR-0072).
+- **Kiosk** — an entrance tablet paired with a token for self check-in; it holds no staff session (ADR-0073).
+- **Benefit use** — one booking's record of cards declared and confirmed, with the coverage per card frozen at declaration (ADR-0081).
+- **Anonymised profile** — a profile whose person is a fixed label, with contacts and links gone and money rows untouched (ADR-0084).
+- **Deferred release** — the 30 s a hold keeps after its page goes away, restored by the next read of the order (ADR-0122).
+- **Tender** — how a sum was paid: card through the gateway, cash, the desk's terminal, credit, voucher. One `Payment` is one sum by one tender (ADR-0099).
+- **The fake** — the local simulator of Comgate's documented API, `npm run fake:comgate`; `COMGATE_API_URL` is the only difference from the real gateway (ADR-0092, ADR-0098).
+- **Prelive** — a centre status for a migrated centre: its staff can sign in and check, customers cannot, and every job skips it (ADR-0116).
+- **Tombstone** — keyed hashes of an erased person's source id and e-mail, so a re-import does not bring them back (ADR-0118).
