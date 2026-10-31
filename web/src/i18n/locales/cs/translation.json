@@ -1915,6 +1915,7 @@
       "soldOut": "plno",
       "closed": "zavřeno",
       "other": "Jiné datum",
+      "today": "Dnes",
       "chip": "{{day}}, {{state}}",
       "horizon_one": "Rezervace jsou otevřené {{count}} den dopředu",
       "horizon_few": "Rezervace jsou otevřené {{count}} dny dopředu",

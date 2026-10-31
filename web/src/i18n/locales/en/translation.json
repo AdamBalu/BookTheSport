@@ -1868,6 +1868,7 @@
       "soldOut": "full",
       "closed": "closed",
       "other": "Other date",
+      "today": "Today",
       "chip": "{{day}}, {{state}}",
       "horizon_one": "Booking is open {{count}} day ahead",
       "horizon_other": "Booking is open {{count}} days ahead"

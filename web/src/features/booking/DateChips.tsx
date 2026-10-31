@@ -29,7 +29,8 @@ const weekStart = (date: string, today: string) =>
   addDays(today, Math.max(0, Math.floor(daysBetween(today, date) / WEEK)) * WEEK)
 
 // Seven date chips with their free counts (D1: free start times for the shortest offered length), then "Jiné datum"
-// for the month picker; days beyond the horizon are disabled with the caption that says why (G5).
+// for the month picker and, away from today, "Dnes" after it, so the chips never move; days beyond the horizon are
+// disabled with the caption that says why (G5).
 export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => {
   const { t, i18n } = useTranslation()
   const { timezone } = useCentre()
@@ -114,6 +115,15 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
             </OtherChip>
           )}
         />
+        {date !== today && (
+          <OtherChip
+            onClick={() => {
+              onPick(today)
+            }}
+          >
+            <small>{t('booking.dates.today')}</small>
+          </OtherChip>
+        )}
       </ChipRow>
       {week.data?.days.some((day) => day.state === 'beyond_horizon') && (
         <Typography id={horizonId} variant="caption" component="p">
