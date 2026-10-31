@@ -19,7 +19,7 @@ export const NotesList = ({ card }: { card: CustomerCardDto }) => {
   const staff = !isReadOnlyCard(card)
   return (
     <Block>
-      <BlockHead>
+      <BlockHead bare={!staff}>
         <Typography variant="subtitle1" component="h2">
           {t('customerCard.notes.title')}
         </Typography>
@@ -47,7 +47,7 @@ export const NotesList = ({ card }: { card: CustomerCardDto }) => {
       {card.notes.length === 0 && !composing && (
         <Card>
           <Typography variant="caption" component="p">
-            {t('customerCard.notes.none')}
+            {t(card.anonymisedAt === null ? 'customerCard.notes.none' : 'customerCard.notes.noneAnonymised')}
           </Typography>
         </Card>
       )}

@@ -162,6 +162,7 @@ describe('anonymising and downloading from the card', () => {
       const dialog = await openDialog(user)
 
       const keep = await within(dialog).findByRole('checkbox', { name: /Keep the debt without a name/ })
+      expect(keep.closest('label')).toHaveStyle({ backgroundColor: 'var(--mui-palette-background-default)' })
       expect(within(dialog).getByRole('button', { name: 'Anonymise' })).toBeDisabled()
 
       await user.click(keep)
@@ -219,6 +220,21 @@ describe('anonymising and downloading from the card', () => {
       expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Edit contact' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
+    })
+
+    it('says nothing of "yet" when it holds no group or note', async () => {
+      renderCard(() => anonymisedCard({ groups: [], notes: [] }))
+
+      expect(await screen.findByText('Not in any group')).toBeInTheDocument()
+      expect(screen.getByText('No notes')).toBeInTheDocument()
+      expect(screen.queryByText(/yet$/)).not.toBeInTheDocument()
+    })
+
+    it('keeps "yet" on a live card with no group or note', async () => {
+      renderCard(() => ({ ...evaCard('centre_admin'), groups: [], notes: [] }))
+
+      expect(await screen.findByText('Not in any group yet')).toBeInTheDocument()
+      expect(screen.getByText('No notes yet')).toBeInTheDocument()
     })
 
     it('keeps a debt as a figure, without the booking caption', async () => {

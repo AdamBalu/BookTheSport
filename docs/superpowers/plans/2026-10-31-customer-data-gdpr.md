@@ -199,6 +199,7 @@ Dependency summary: T1 → {T2, T3}; T2 → {T4, T5}; T2 + T4 → T6; T4 + T5 �
 - T8: `reauthRequired` loses to a blocker: a refused dialog shows the blockers and a disabled "Smazat", as a re-sign-in could not help yet.
 - T8: evidence: v1 has no route that settles a fee (T7), so `test-customer-erase`'s fee part was deleted with SQL on the throwaway database, in place of §11's "have the admin waive". It ran on Playwright with Chrome rather than agent-browser, for the download and the colour schemes. `pending`, the 503, the slow and failed reads and the stale preview's first read were stubbed at the network; the rest ran against the real api and Keycloak.
 - T8: the testing guide also gets the desk's lines T9 left open (orchestrator's request): export, retention and anonymise. That closes T9's open question on them.
+- QE fixes: G-D3 and G-D4 draw "Zrušit" as the text button, but the owner keeps it as the app's shared paper button in every dialog, so `AnonymiseCustomerDialog` and `ShortenRetentionDialog` keep `SecondaryButton`.
 
 ### Tradeoffs
 

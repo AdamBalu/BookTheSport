@@ -24,7 +24,7 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
   const canGrant = !isReadOnlyCard(card) && card.grantableGroups.length > 0
   return (
     <Block>
-      <BlockHead>
+      <BlockHead bare={!canGrant}>
         <Typography variant="subtitle1" component="h2">
           {t('customerCard.groups.title')}
         </Typography>
@@ -58,7 +58,7 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
       ) : (
         <Card>
           <Typography variant="caption" component="p">
-            {t('customerCard.groups.none')}
+            {t(card.anonymisedAt === null ? 'customerCard.groups.none' : 'customerCard.groups.noneAnonymised')}
           </Typography>
         </Card>
       )}

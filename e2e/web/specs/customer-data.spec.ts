@@ -1222,27 +1222,52 @@ test.describe('Fidelity, strict: 390 and 1440 px, light and dark (G-D1 to G-D5)'
   test.beforeAll(reseed)
   test.afterAll(reseed)
 
-  // BUG (low, strict fidelity): G-D3 and G-D4 draw "Zrušit" as the teal text button, as the delete dialog has it
-  // (AppDialog plainActions). AnonymiseCustomerDialog and ShortenRetentionDialog leave the neutral small chip.
-  test('the anonymise dialog cancels with the drawn text button (G-D3)', async ({ page }) => {
-    test.fail()
+  // Owner's decision: "Zrušit" is the app's shared paper button in every form dialog, not the text button G-D3 draws.
+  test('the anonymise dialog cancels with the shared paper button', async ({ page }) => {
     await page.goto(centreUrl('jih', `/customers/${DESK.alena}`))
     await signInStaff(page, ADMIN)
     await expect(page.getByText(CARD_READY)).toBeVisible()
     const dialog = await openAnonymise(page)
-    await expectThemeColour(dialog.getByRole('button', { name: 'Zrušit' }), 'color', 'palette-primary-main')
+    const cancel = dialog.getByRole('button', { name: 'Zrušit' })
+    await expectThemeColour(cancel, 'color', 'palette-text-primary')
+    await expectThemeColour(cancel, 'backgroundColor', 'palette-background-default')
   })
 
-  // BUG (low, strict fidelity): G-D3 draws "Skupiny" level with "Rezervace". The right column's BlockHead keeps its
-  // 44 px minHeight for an action a read-only card never shows, so its head and cards sit about 12 px lower.
-  test('the read-only card keeps its two columns level (G-D3)', async ({ page }) => {
-    test.fail()
+  test('the debt is left on the flat card with the round check, under the warning tint (G-D3, dark)', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.goto(centreUrl('jih', `/customers/${DESK.alena}`))
+    await signInStaff(page, ADMIN)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.getByText(CARD_READY)).toBeVisible()
+    const dialog = await openAnonymise(page)
+    await expectThemeColour(
+      dialog.locator('.MuiCard-root').filter({ hasText: 'Nezaplaceno' }),
+      'backgroundColor',
+      'palette-warningTint',
+    )
+    const choice = dialog.locator('label').filter({ hasText: 'Ponechat dluh bez jména' })
+    await expectThemeColour(choice, 'backgroundColor', 'palette-background-default')
+    const check = choice.locator(':scope > span[aria-hidden="true"]')
+    await expect(check).toHaveCSS('border-radius', '50%')
+    const [text, mark] = await Promise.all([
+      dialog.getByText('Ponechat dluh bez jména').boundingBox(),
+      check.boundingBox(),
+    ])
+    expect(mark?.x ?? 0).toBeGreaterThan(text?.x ?? 0)
+  })
+
+  test('the read-only card keeps its two columns level and says nothing of "yet" (G-D3)', async ({ page }) => {
     await page.goto(centreUrl('jih', `/customers/${DESK.anonymised}`))
     await signInStaff(page, ADMIN)
     await expect(page.getByRole('heading', { level: 1, name: 'Anonymizovaný profil' })).toBeVisible()
     const left = await page.getByText('Rezervace', { exact: true }).first().boundingBox()
     const right = await page.getByText('Skupiny', { exact: true }).last().boundingBox()
     expect(Math.abs((left?.y ?? 0) - (right?.y ?? 0))).toBeLessThanOrEqual(1)
+    await expect(page.getByText('V žádné skupině', { exact: true })).toBeVisible()
+    await expect(page.getByText('Žádné poznámky', { exact: true })).toBeVisible()
+    await expect(page.getByText(/Zatím/)).toHaveCount(0)
   })
 
   for (const [width, height] of [

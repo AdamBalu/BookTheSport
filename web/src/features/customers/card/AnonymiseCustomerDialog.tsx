@@ -143,7 +143,7 @@ export const AnonymiseCustomerDialog = ({ card, open, onClose }: AnonymiseCustom
                   </Typography>
                 </IconRow>
               </DebtSurface>
-              <SelectableCard control={control} name="keepDebt">
+              <SelectableCard control={control} name="keepDebt" flat>
                 <Typography variant="subtitle1">{t('customers.anonymise.keepDebt')}</Typography>
                 <Typography variant="caption" component="p">
                   {t('customers.anonymise.keepDebtCaption')}

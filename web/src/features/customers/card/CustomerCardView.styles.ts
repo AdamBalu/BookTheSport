@@ -85,13 +85,16 @@ export const Block = styled('section')(({ theme }) => ({
   minWidth: 0,
 }))
 
-export const BlockHead = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: theme.spacing(layout.gap),
-  minHeight: tokens.space.minTarget,
-}))
+// `bare`: a head that can never show its action (mockup .stack > .lbl) reserves no target height for it.
+export const BlockHead = styled('div', { shouldForwardProp: (prop) => prop !== 'bare' })<{ bare?: boolean }>(
+  ({ theme, bare = false }) => ({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(layout.gap),
+    minHeight: bare ? undefined : tokens.space.minTarget,
+  }),
+)
 
 // Mockup .btn.text.sm aligned to the block's start (Historie rezervací, Zobrazit …).
 export const StartTextButton = styled(Button)({ alignSelf: 'flex-start' })
