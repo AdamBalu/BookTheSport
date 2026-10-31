@@ -115,19 +115,20 @@ export class ManualRefundsService {
       updatedBy: staff.userAccountId,
       now: new Date(),
     }
-    const facts = {
-      amountMinor: refund.amountMinor,
-      target: refund.target,
-      tender: refund.tender,
-      reason: refund.reason,
-      hasNote: refund.note !== null,
-    }
     await this.audit.record(tx, {
       entityType: 'Refund',
       entityId: refundId,
-      oldValues: { status: refund.status, ...facts },
-      newValues: { status: outcome, ...facts },
-      anchors: { customerProfileId: refund.order.customerProfileId },
+      oldValues: { status: refund.status },
+      newValues: { status: outcome },
+      // On both sides: a system refund has no entry of its own, so this is the log's only record of how much and why.
+      anchors: {
+        customerProfileId: refund.order.customerProfileId,
+        amountMinor: refund.amountMinor,
+        target: refund.target,
+        tender: refund.tender,
+        reason: refund.reason,
+        hasNote: refund.note !== null,
+      },
     })
     const resolved =
       refund.tender === Tender.gateway &&
