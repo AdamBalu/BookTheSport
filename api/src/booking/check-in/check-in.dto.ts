@@ -135,6 +135,10 @@ export class CheckInReasonDto {
   /** `document_expired`: the expiry; `document_unverified`: the validity's end. */
   @ApiProperty({ type: String, format: 'date', nullable: true })
   date: string | null
+
+  /** A document reason: the membership "Status už neplatí" revokes; null when a membership product manages it. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  membershipId: number | null
 }
 
 /** Shown on the result, needs nothing (STU-1 "no card needed"). */

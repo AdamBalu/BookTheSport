@@ -28,6 +28,8 @@ export interface CheckInReason {
   groupId: string | null
   groupName: string | null
   date: LocalDate | null
+  /** A document reason: the membership the desk can revoke; null when it is managed elsewhere. */
+  membershipId: number | null
 }
 
 /** Shown on the result, needs nothing (STU-1 "no card needed"). */

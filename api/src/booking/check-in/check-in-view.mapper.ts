@@ -171,6 +171,7 @@ const mapReasonToDto = (reason: CheckInReason): CheckInReasonDto => ({
   groupId: reason.groupId,
   groupName: reason.groupName,
   date: reason.date,
+  membershipId: reason.membershipId,
 })
 
 const mapConfirmationToDto = (confirmation: CheckInConfirmation): CheckInConfirmationDto => ({

@@ -36,6 +36,7 @@ export class DocumentReasonSource implements CheckInReasonSource {
         ],
       },
       select: {
+        id: true,
         customerProfileId: true,
         groupId: true,
         source: true,
@@ -48,6 +49,7 @@ export class DocumentReasonSource implements CheckInReasonSource {
     const byProfile = new Map<string, DocumentMembership[]>()
     for (const row of rows) {
       const membership: DocumentMembership = {
+        id: row.id,
         groupId: row.groupId,
         groupName: row.group.name,
         source: row.source,

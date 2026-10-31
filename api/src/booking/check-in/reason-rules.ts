@@ -10,6 +10,7 @@ const DOCUMENT_EXPIRED_DAYS = 365
 
 /** A membership of a desk-verified document group; the source reads non-revoked ones only. */
 export interface DocumentMembership {
+  id: number
   groupId: string
   groupName: string
   source: 'manual' | 'desk_verified' | 'customer_claimed' | 'membership' | 'imported'
@@ -26,6 +27,7 @@ const reasonOf = (kind: CheckInReason['kind'], fields: Partial<CheckInReason>): 
   groupId: null,
   groupName: null,
   date: null,
+  membershipId: null,
   ...fields,
 })
 
@@ -53,6 +55,12 @@ function latestEnd(ends: readonly (LocalDate | null)[]): LocalDate | null {
   return latest
 }
 
+/** The membership a document reason's end comes from, unless a membership product manages it (it ends with the product). */
+function revocableWith(memberships: readonly DocumentMembership[], end: LocalDate | null): number | null {
+  const found = memberships.find((m) => m.validUntil === end)
+  return found && found.source !== 'membership' ? found.id : null
+}
+
 /** One group's memberships on `date`: valid and verified, valid but only claimed, recently expired, or nothing. */
 function groupFindings(memberships: readonly DocumentMembership[], date: LocalDate): CheckInFindings {
   const [first] = memberships
@@ -66,12 +74,20 @@ function groupFindings(memberships: readonly DocumentMembership[], date: LocalDa
   }
   if (valid.length > 0) {
     const end = latestEnd(valid.map((m) => m.validUntil))
-    return { reasons: [reasonOf('document_unverified', { groupId, groupName, date: end })], confirmations: [] }
+    const membershipId = revocableWith(valid, end)
+    return {
+      reasons: [reasonOf('document_unverified', { groupId, groupName, date: end, membershipId })],
+      confirmations: [],
+    }
   }
   const ended = memberships.flatMap((m) => (m.validUntil !== null && m.validUntil < date ? [m.validUntil] : []))
   const expiry = latestEnd(ended)
   if (ended.length === 0 || expiry === null || daysBetween(expiry, date) > DOCUMENT_EXPIRED_DAYS) return NOTHING
-  return { reasons: [reasonOf('document_expired', { groupId, groupName, date: expiry })], confirmations: [] }
+  const membershipId = revocableWith(memberships, expiry)
+  return {
+    reasons: [reasonOf('document_expired', { groupId, groupName, date: expiry, membershipId })],
+    confirmations: [],
+  }
 }
 
 /** Per group, in the order of `memberships` (the groups' display order): a booker's document findings on `date`. */

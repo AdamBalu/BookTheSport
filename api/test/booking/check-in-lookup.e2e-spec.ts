@@ -35,7 +35,7 @@ const LOOKUP = jihUrl(`${CHECK_INS}/${LOOKUP_PATH}`)
 const TODAY = '2026-11-10'
 const AT_11 = jihAt(TODAY, '11:00')
 const QR_SHAPE = 'x'.repeat(43)
-const GROUP_REASON = { amountMinor: null, payLater: null }
+const GROUP_REASON = { amountMinor: null, payLater: null, membershipId: expect.any(Number) as number }
 
 /** A 400 of the validation pipe: its code and exact messages. */
 const invalid = (details: string[]) => ({ status: 400, code: 'VALIDATION_FAILED', details })
@@ -136,7 +136,17 @@ describe('CheckInController', () => {
         participants: [{ firstName: expect.any(String), lastName: expect.stringContaining('Svobodov') }],
         needsCheckIn: true,
         state: { allowed: true, reason: null, opensAt: null },
-        reasons: [{ kind: 'unpaid', amountMinor: 30_000, payLater: true, groupId: null, groupName: null, date: null }],
+        reasons: [
+          {
+            kind: 'unpaid',
+            amountMinor: 30_000,
+            payLater: true,
+            groupId: null,
+            groupName: null,
+            date: null,
+            membershipId: null,
+          },
+        ],
         confirmations: [
           { kind: 'document_valid', groupId: G.studenti, groupName: 'Studenti', validUntil: '2026-12-31' },
         ],
@@ -256,6 +266,17 @@ describe('CheckInController', () => {
         ).toEqual(NOTHING)
       })
 
+      it('an expired row names its membership, and revoking that one clears the reason', async () => {
+        const { bookingId, profileId } = await paidBooking()
+        const { id } = await onJih((tx) => membership(tx, { profileId, ...studenti, validUntil: '2026-11-09' }))
+        expect((await reasonsOf(bookingId)).reasons).toMatchObject([{ kind: 'document_expired', membershipId: id }])
+        await request(app.getHttpServer())
+          .post(jihUrl(`/customers/${profileId}/group-memberships/${id.toString()}/revoke`))
+          .set(getAuthHeader('test-reception'))
+          .expect(200)
+        expect(await reasonsOf(bookingId)).toEqual(NOTHING)
+      })
+
       it('a revoked valid membership confirms nothing', async () => {
         expect(
           await withMembership({ ...studenti, validUntil: '2026-12-31', revokedAt: new Date('2026-11-09T12:00:00Z') }),
@@ -326,7 +347,15 @@ describe('CheckInController', () => {
         )
         expect((await reasonsOf(paid)).reasons).toEqual([])
         expect((await reasonsOf(unpaid)).reasons).toEqual([
-          { kind: 'unpaid', amountMinor: 20_000, payLater: true, groupId: null, groupName: null, date: null },
+          {
+            kind: 'unpaid',
+            amountMinor: 20_000,
+            payLater: true,
+            groupId: null,
+            groupName: null,
+            date: null,
+            membershipId: null,
+          },
         ])
       })
 
@@ -336,8 +365,24 @@ describe('CheckInController', () => {
           cardBooking(tx, { profileId: EVA, startsAt: jihAt(TODAY, '08:00'), status: 'confirmed_unpaid' }),
         )
         expect((await reasonsOf(bookingId)).reasons).toEqual([
-          { kind: 'unpaid', amountMinor: 30_000, payLater: false, groupId: null, groupName: null, date: null },
-          { kind: 'debt', amountMinor: 15_000, payLater: null, groupId: null, groupName: null, date: null },
+          {
+            kind: 'unpaid',
+            amountMinor: 30_000,
+            payLater: false,
+            groupId: null,
+            groupName: null,
+            date: null,
+            membershipId: null,
+          },
+          {
+            kind: 'debt',
+            amountMinor: 15_000,
+            payLater: null,
+            groupId: null,
+            groupName: null,
+            date: null,
+            membershipId: null,
+          },
         ])
       })
 

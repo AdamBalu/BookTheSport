@@ -78,14 +78,23 @@ class CheckInRulesProbeModule {}
 
 const STUDENTI = { groupId: 'g-studenti', groupName: 'Studenti' }
 const SENIORI = { groupId: 'g-seniori', groupName: 'Senioři' }
-const EMPTY_REASON = { amountMinor: null, payLater: null, groupId: null, groupName: null, date: null }
+const EMPTY_REASON = {
+  amountMinor: null,
+  payLater: null,
+  groupId: null,
+  groupName: null,
+  date: null,
+  membershipId: null,
+}
 const NOTHING = { reasons: [], confirmations: [] }
+const MEMBERSHIP_ID = 41
 const membership = (
   source: DocumentMembership['source'],
   validFrom: string,
   validUntil: string | null,
   group = STUDENTI,
-): DocumentMembership => ({ ...group, source, validFrom, validUntil })
+  id = MEMBERSHIP_ID,
+): DocumentMembership => ({ id, ...group, source, validFrom, validUntil })
 
 /** Check-in design §2.2, §2.3, §2.6: pure, no database. */
 describe('check-in rules (check-in T2)', () => {
@@ -213,7 +222,7 @@ describe('check-in rules (check-in T2)', () => {
 
   describe('documentFindings', () => {
     const expired = (date: string) => ({
-      reasons: [{ kind: 'document_expired', ...EMPTY_REASON, ...STUDENTI, date }],
+      reasons: [{ kind: 'document_expired', ...EMPTY_REASON, ...STUDENTI, date, membershipId: MEMBERSHIP_ID }],
       confirmations: [],
     })
     const valid = (validUntil: string | null, group = STUDENTI) => ({
@@ -252,10 +261,23 @@ describe('check-in rules (check-in T2)', () => {
         ]),
       ).toEqual([
         {
-          reasons: [{ kind: 'document_unverified', ...EMPTY_REASON, ...STUDENTI, date: '2026-12-31' }],
+          reasons: [
+            {
+              kind: 'document_unverified',
+              ...EMPTY_REASON,
+              ...STUDENTI,
+              date: '2026-12-31',
+              membershipId: MEMBERSHIP_ID,
+            },
+          ],
           confirmations: [],
         },
-        { reasons: [{ kind: 'document_unverified', ...EMPTY_REASON, ...STUDENTI, date: null }], confirmations: [] },
+        {
+          reasons: [
+            { kind: 'document_unverified', ...EMPTY_REASON, ...STUDENTI, date: null, membershipId: MEMBERSHIP_ID },
+          ],
+          confirmations: [],
+        },
       ])
     })
 
@@ -272,6 +294,22 @@ describe('check-in rules (check-in T2)', () => {
       ).toEqual([expired('2026-11-09'), expired('2025-11-10'), NOTHING, expired('2026-06-30'), NOTHING, NOTHING])
     })
 
+    it('names the membership the end comes from, and none that a membership product manages', async () => {
+      const older = membership('desk_verified', '2024-01-01', '2024-12-31', STUDENTI, 7)
+      const latest = membership('imported', '2025-01-01', '2026-06-30', STUDENTI, 8)
+      const claims = [
+        membership('customer_claimed', '2026-09-01', '2026-12-31', STUDENTI, 9),
+        membership('customer_claimed', '2026-09-01', '2027-06-30', STUDENTI, 10),
+      ]
+      const managed = membership('membership', '2025-01-01', '2026-06-30', STUDENTI, 11)
+      const findings = await probe<{ reasons: CheckInReason[] }>('document', [[older, latest], claims, [managed]])
+      expect(findings.map(({ reasons }) => reasons.map(({ kind, membershipId }) => ({ kind, membershipId })))).toEqual([
+        [{ kind: 'document_expired', membershipId: 8 }],
+        [{ kind: 'document_unverified', membershipId: 10 }],
+        [{ kind: 'document_expired', membershipId: null }],
+      ])
+    })
+
     it('answers per group, in the given order', async () => {
       expect(
         await probe('document', [
@@ -282,7 +320,9 @@ describe('check-in rules (check-in T2)', () => {
         ]),
       ).toEqual([
         {
-          reasons: [{ kind: 'document_expired', ...EMPTY_REASON, ...STUDENTI, date: '2026-10-01' }],
+          reasons: [
+            { kind: 'document_expired', ...EMPTY_REASON, ...STUDENTI, date: '2026-10-01', membershipId: MEMBERSHIP_ID },
+          ],
           confirmations: [{ kind: 'document_valid', ...SENIORI, validUntil: null }],
         },
       ])

@@ -14332,6 +14332,10 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "membershipId": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [
@@ -14340,7 +14344,8 @@
           "payLater",
           "groupId",
           "groupName",
-          "date"
+          "date",
+          "membershipId"
         ]
       },
       "CheckInConfirmationKind": {
