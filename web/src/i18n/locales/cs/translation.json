@@ -3993,21 +3993,5 @@
     "submitPlain": "Vrátit",
     "done": "Zapsáno",
     "loadFailed": "Platbu se nepodařilo načíst. Zkuste to prosím znovu."
-  },
-  "invoiceDialog": {
-    "title": "Vystavit fakturu",
-    "about": "K dokladu {{number}} · {{amount}}. Fakturu lze k platbě vystavit jen jednou.",
-    "companyName": "Název firmy",
-    "ico": "IČO",
-    "dic": "DIČ, je-li",
-    "street": "Ulice a číslo",
-    "city": "PSČ a město",
-    "required": "Vyplňte prosím.",
-    "tooLong": "Tohle je moc dlouhé.",
-    "icoShape": "IČO má 8 číslic.",
-    "dicShape": "DIČ začíná kódem země, například CZ12345678.",
-    "submit": "Vystavit fakturu",
-    "done": "Vystaveno",
-    "exists": "K této platbě už faktura je."
   }
 }

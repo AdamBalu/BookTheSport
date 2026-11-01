@@ -62,10 +62,3 @@ export const TextAction = styled(ButtonBase)(({ theme }) => ({
   borderRadius: tokens.space.radius,
   '&:hover': { textDecoration: 'underline' },
 }))
-
-export const ExistsNote = styled('div')(({ theme }) => ({
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
-}))

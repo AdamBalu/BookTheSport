@@ -14,7 +14,7 @@ import { CardPaperButton } from 'src/components/PaperButton'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
-import { InvoiceDialog } from './InvoiceDialog'
+import { MyInvoiceDialog } from './MyInvoiceDialog'
 import { MyPaymentRow } from './MyPaymentRow'
 import { useMyPaymentPages } from './myPayments.queries'
 import { MyPaymentsSkeleton } from './MyPaymentsSkeleton'
@@ -95,7 +95,7 @@ export const MyPaymentsView = () => {
         {list()}
       </Narrow>
       {invoicing && invoiced && (
-        <InvoiceDialog
+        <MyInvoiceDialog
           key={invoicing.id}
           payment={invoiced}
           open={invoicing.open}

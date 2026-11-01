@@ -46,6 +46,14 @@ export const DocumentLink = styled(ButtonBase)(({ theme }) => ({
   '&:hover': { textDecoration: 'underline' },
 }))
 
+// "K této platbě už faktura je." and the invoice's link, in the note.
+export const ExistsNote = styled('div')(({ theme }) => ({
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+}))
+
 // Mockup: "Není co přijmout." in the middle of the dialog.
 export const EmptyLine = styled('p')(({ theme }) => ({
   margin: 0,

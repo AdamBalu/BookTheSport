@@ -4,107 +4,137 @@ import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Typography } from '@mui/material'
-import { useQueryClient } from '@tanstack/react-query'
 
-import {
-  getDailyPaymentsGetQueryKey,
-  getDeskPaymentsGetQueryKey,
-  useDeskPaymentsIssueInvoice,
-} from 'src/api/endpoints/payments/payments'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormTextField } from 'src/components/form/FormTextField'
+import { Grid2 } from 'src/components/Grid2'
+import { AlertIcon } from 'src/components/icons/icons'
+import { Notice } from 'src/components/Notice'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
-import { useLastNonNull } from 'src/components/useLastNonNull'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
-import { DocumentDownload } from './DocumentDownload'
-import { invoiceSchema, type InvoiceValues, invoiceValuesToBody } from './invoice.schema'
+import { INVOICE_DEFAULTS, invoiceBody, invoiceSchema, type InvoiceValues } from './invoice.schema'
+import { ExistsNote } from './TakePayment.styles'
 
-import type { DeskPaymentDto } from 'src/api/model'
+import type { UseMutationResult } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import type { BillingDocumentDto, ErrorDto, InvoiceRequestDto } from 'src/api/model'
 
-type InvoiceDialogProps = { payment: DeskPaymentDto | null; onClose: () => void }
+type InvoiceDialogProps = {
+  payment: { id: string; amountMinor: number; documents: BillingDocumentDto[] }
+  open: boolean
+  onClose: () => void
+  // The customer's route or the desk's: the same body and the same answers.
+  issue: UseMutationResult<BillingDocumentDto, ErrorDto, { paymentId: string; data: InvoiceRequestDto }>
+  reread: () => void
+  documentLink: (document: BillingDocumentDto) => ReactNode
+}
 
-const EMPTY: InvoiceValues = { companyName: '', ico: '', dic: '', street: '', city: '' }
-
-// G-P6 at the desk: company fields, digits and shape only, no register lookup. A second invoice is refused, and the
-// existing one is linked instead.
-export const InvoiceDialog = ({ payment, onClose }: InvoiceDialogProps) => {
+// G-P6: company fields for one invoice per payment. `payment` follows the list, so a refusal INVOICE_EXISTS re-reads it
+// and links the invoice that is already there.
+export const InvoiceDialog = ({ payment, open, onClose, issue, reread, documentLink }: InvoiceDialogProps) => {
   const { t } = useTranslation()
-  const { enqueueSnackbar } = useSnackbar()
   const money = useMoney()
-  const queryClient = useQueryClient()
+  const { enqueueSnackbar } = useSnackbar()
   const beat = useConfirmBeat()
-  const shown = useLastNonNull(payment)
-  const issue = useDeskPaymentsIssueInvoice()
   const [exists, setExists] = useState(false)
-  const { control, handleSubmit, reset } = useForm<InvoiceValues>({
+  const { control, handleSubmit } = useForm<InvoiceValues>({
     resolver: zodResolver(invoiceSchema),
-    defaultValues: EMPTY,
+    defaultValues: INVOICE_DEFAULTS,
   })
-  if (!shown) return null
-  const invoice = shown.documents.find((document) => document.kind === 'invoice')
-  const receipt = shown.documents.find((document) => document.kind === 'receipt')
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: getDeskPaymentsGetQueryKey(shown.id) })
-    void queryClient.invalidateQueries({ queryKey: getDailyPaymentsGetQueryKey() })
-  }
-  const leave = () => {
-    reset(EMPTY)
-    setExists(false)
-    onClose()
-  }
+  const receipt = payment.documents.find(({ kind }) => kind === 'receipt')
+  const invoice = payment.documents.find(({ kind }) => kind === 'invoice')
+  const amount = money(payment.amountMinor)
+
+  const onSubmit = handleSubmit((values) => {
+    issue.mutate(
+      { paymentId: payment.id, data: invoiceBody(values) },
+      {
+        onSuccess: () => {
+          reread()
+          beat.play(onClose)
+        },
+        onError: (error) => {
+          if (apiErrorCode(error) === 'INVOICE_EXISTS') {
+            setExists(true)
+            reread()
+            return
+          }
+          enqueueSnackbar(t(errorMessageKey(error, 'common.error.retryLater')), { variant: 'error' })
+        },
+      },
+    )
+  })
+
+  if (exists)
+    return (
+      <AppDialog
+        open={open}
+        onClose={onClose}
+        title={t('account.invoice.title')}
+        onSubmit={(event) => {
+          event.preventDefault()
+        }}
+        submitLabel=""
+        noSubmit
+        submitting={false}
+        cancelLabel={t('common.action.close')}
+        sheetOnPhone
+      >
+        <Notice tone="caution" role="status">
+          <AlertIcon />
+          <ExistsNote>
+            <span>{t('account.invoice.exists')}</span>
+            {invoice?.ready && documentLink(invoice)}
+          </ExistsNote>
+        </Notice>
+      </AppDialog>
+    )
+
   return (
     <AppDialog
-      open={payment !== null}
-      onClose={leave}
-      title={t('invoiceDialog.title')}
-      sheetOnPhone
-      noSubmit={exists}
-      cancelLabel={exists ? t('common.action.close') : undefined}
-      onSubmit={(event) => {
-        void handleSubmit((values) => {
-          issue.mutate(
-            { paymentId: shown.id, data: invoiceValuesToBody(values) },
-            {
-              onSuccess: () => {
-                refresh()
-                beat.play(leave)
-              },
-              onError: (error) => {
-                if (apiErrorCode(error) === 'INVOICE_EXISTS') {
-                  refresh()
-                  setExists(true)
-                  return
-                }
-                enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
-              },
-            },
-          )
-        })(event)
-      }}
-      submitLabel={t('invoiceDialog.submit')}
+      open={open}
+      onClose={onClose}
+      title={t('account.invoice.title')}
+      onSubmit={(event) => void onSubmit(event)}
+      submitLabel={t('account.invoice.title')}
       submitting={issue.isPending}
-      doneLabel={t('invoiceDialog.done')}
+      doneLabel={t('account.invoice.done')}
       done={beat.done}
+      closeDisabled={issue.isPending}
+      sheetOnPhone
     >
-      {exists ? (
-        <>
-          <Typography variant="body1">{t('invoiceDialog.exists')}</Typography>
-          {invoice && <DocumentDownload document={invoice} />}
-        </>
-      ) : (
-        <>
-          <Typography variant="caption" component="p" className="tnum">
-            {t('invoiceDialog.about', { number: receipt?.number ?? '', amount: money(shown.amountMinor) })}
-          </Typography>
-          <FormTextField control={control} name="companyName" label={t('invoiceDialog.companyName')} onSurface />
-          <FormTextField control={control} name="ico" label={t('invoiceDialog.ico')} inputMode="numeric" onSurface />
-          <FormTextField control={control} name="dic" label={t('invoiceDialog.dic')} onSurface />
-          <FormTextField control={control} name="street" label={t('invoiceDialog.street')} onSurface />
-          <FormTextField control={control} name="city" label={t('invoiceDialog.city')} onSurface />
-        </>
-      )}
+      <Typography variant="caption" component="p" className="tnum">
+        {receipt
+          ? t('account.invoice.forReceipt', { number: receipt.number, amount })
+          : t('account.invoice.forPayment', { amount })}
+      </Typography>
+      <FormTextField
+        control={control}
+        name="companyName"
+        label={t('account.invoice.companyName')}
+        autoComplete="organization"
+        onSurface
+      />
+      <Grid2>
+        <FormTextField control={control} name="ico" label={t('account.invoice.ico')} inputMode="numeric" onSurface />
+        <FormTextField control={control} name="dic" label={t('account.invoice.dic')} onSurface />
+      </Grid2>
+      <FormTextField
+        control={control}
+        name="street"
+        label={t('account.invoice.street')}
+        autoComplete="address-line1"
+        onSurface
+      />
+      <FormTextField
+        control={control}
+        name="city"
+        label={t('account.invoice.city')}
+        autoComplete="address-line2"
+        onSurface
+      />
     </AppDialog>
   )
 }

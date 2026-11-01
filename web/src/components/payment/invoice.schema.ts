@@ -1,23 +1,32 @@
 import { z } from 'zod'
 
-import type { InvoiceRequestDto } from 'src/api/model'
+import {
+  myPaymentsIssueInvoiceBodyCompanyNameMax,
+  myPaymentsIssueInvoiceBodyDicRegExp,
+  myPaymentsIssueInvoiceBodyIcoRegExp,
+} from 'src/api/zod/payments/payments.zod'
 
-const FIELD_MAX = 200
+const required = z.string().trim().min(1, 'validation.required')
 
-// Digits and shape only, no register lookup (payments design §2.13); the api checks the same.
+// The generated request's shapes, with the messages G-P6 draws: digits and shape only, no register lookup.
 export const invoiceSchema = z.object({
-  companyName: z.string().trim().min(1, 'invoiceDialog.required').max(FIELD_MAX, 'invoiceDialog.tooLong'),
-  ico: z.string().regex(/^\d{8}$/u, 'invoiceDialog.icoShape'),
-  dic: z.string().regex(/^([A-Z]{2}\d{8,12})?$/u, 'invoiceDialog.dicShape'),
-  street: z.string().trim().min(1, 'invoiceDialog.required').max(FIELD_MAX, 'invoiceDialog.tooLong'),
-  city: z.string().trim().min(1, 'invoiceDialog.required').max(FIELD_MAX, 'invoiceDialog.tooLong'),
+  companyName: required.max(myPaymentsIssueInvoiceBodyCompanyNameMax, 'validation.tooLong'),
+  ico: z.string().trim().regex(myPaymentsIssueInvoiceBodyIcoRegExp, 'account.invoice.icoInvalid'),
+  dic: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((value) => value === '' || myPaymentsIssueInvoiceBodyDicRegExp.test(value), 'account.invoice.dicInvalid'),
+  street: required,
+  city: required,
 })
-
 export type InvoiceValues = z.infer<typeof invoiceSchema>
 
-export const invoiceValuesToBody = ({ companyName, ico, dic, street, city }: InvoiceValues): InvoiceRequestDto => ({
+export const INVOICE_DEFAULTS: InvoiceValues = { companyName: '', ico: '', dic: '', street: '', city: '' }
+
+export const invoiceBody = ({ companyName, ico, dic, street, city }: InvoiceValues) => ({
   companyName,
   ico,
-  ...(dic !== '' && { dic }),
+  ...(dic === '' ? {} : { dic }),
   addressLines: [street, city],
 })

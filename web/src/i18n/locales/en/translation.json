@@ -3877,21 +3877,5 @@
     "submitPlain": "Refund",
     "done": "Recorded",
     "loadFailed": "The payment could not be loaded. Please try again."
-  },
-  "invoiceDialog": {
-    "title": "Issue an invoice",
-    "about": "For document {{number}} · {{amount}}. A payment can have one invoice only.",
-    "companyName": "Company name",
-    "ico": "Company ID",
-    "dic": "VAT ID, if any",
-    "street": "Street and number",
-    "city": "Postcode and city",
-    "required": "Please fill this in.",
-    "tooLong": "This is too long.",
-    "icoShape": "A company ID has 8 digits.",
-    "dicShape": "A VAT ID starts with a country code, for example CZ12345678.",
-    "submit": "Issue an invoice",
-    "done": "Issued",
-    "exists": "This payment already has an invoice."
   }
 }

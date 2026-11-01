@@ -14,7 +14,6 @@ import { dayjs } from 'src/components/date/dayjs'
 import { CloseIcon } from 'src/components/icons/icons'
 import { CreateRefundDialog } from 'src/components/payment/CreateRefundDialog'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
-import { InvoiceDialog } from 'src/components/payment/InvoiceDialog'
 import { mayRefund } from 'src/components/payment/mayRefund'
 import { Grabber, Sheet } from 'src/components/surface/ResponsiveSurface.styles'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
@@ -23,6 +22,7 @@ import { useLastNonNull } from 'src/components/useLastNonNull'
 import { formatMinute, wallClock } from 'src/utils/localTime'
 
 import { Block, Lines, PanelActions, PanelHead, PaymentPanel } from './DailyPayments.styles'
+import { DeskInvoiceDialog } from './DeskInvoiceDialog'
 import { useDailyRowText } from './useDailyRowText'
 
 import type { ReactNode } from 'react'
@@ -146,7 +146,7 @@ export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
   const paymentId = shown?.paymentId ?? null
   const reading = useDeskPaymentsGet(paymentId ?? '', { query: { enabled: row !== null && paymentId !== null } })
   const [refundOf, setRefundOf] = useState<string | null>(null)
-  const [invoiceOf, setInvoiceOf] = useState<string | null>(null)
+  const [invoice, setInvoice] = useState({ open: false, opens: 0 })
   if (!shown || paymentId === null) return null
   const payment = reading.data?.id === paymentId ? reading.data : undefined
   const customer = shown.customer.anonymised ? t('takePayment.anonymised') : shown.customer.name
@@ -174,7 +174,7 @@ export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
               setRefundOf(paymentId)
             }}
             onInvoice={() => {
-              setInvoiceOf(paymentId)
+              setInvoice(({ opens }) => ({ open: true, opens: opens + 1 }))
             }}
           />
         ) : (
@@ -187,12 +187,16 @@ export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
           setRefundOf(null)
         }}
       />
-      <InvoiceDialog
-        payment={invoiceOf === null ? null : (payment ?? null)}
-        onClose={() => {
-          setInvoiceOf(null)
-        }}
-      />
+      {payment && (
+        <DeskInvoiceDialog
+          key={invoice.opens}
+          payment={payment}
+          open={invoice.open}
+          onClose={() => {
+            setInvoice(({ opens }) => ({ open: false, opens }))
+          }}
+        />
+      )}
     </>
   )
 }
