@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, NotFoundException, StreamableFile } from '@nestjs/common'
 
 import { Prisma } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
 import { AuthenticatedUser } from '../../auth/authentication/jwt.types'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -27,6 +28,7 @@ export class VoucherFilesService {
     private readonly bytes: DocumentBytes,
     private readonly centres: CentreContextStore,
     private readonly dataAccess: PersonalDataAccessService,
+    private readonly audit: AuditService,
   ) {}
 
   async downloadOwn(user: AuthenticatedUser, id: string): Promise<StreamableFile> {
@@ -40,12 +42,22 @@ export class VoucherFilesService {
     return this.fileOf(stored)
   }
 
-  /** XC-16: a printed code is spendable money, so the desk's download leaves a line, under the buyer it was sold to. */
+  /**
+   * XC-16: a printed code is spendable money, so the desk's download leaves a line, under the buyer it was sold to. The
+   * audit log says which voucher and which staff member on every download, an erased buyer's too, and never the code.
+   */
   async downloadForStaff(id: string): Promise<StreamableFile> {
     const stored = await this.tenantDb.run(this.centreId(), async (tx) => {
       const row = await this.readStored(tx, { id })
       // An erased buyer's link is gone (§9.1), and the log's rows name a customer: nobody is left to name.
       if (row.purchaserProfileId !== null) await this.dataAccess.recordDocumentDownload(tx, row.purchaserProfileId)
+      await this.audit.record(tx, {
+        entityType: 'GiftVoucher',
+        entityId: id,
+        oldValues: { pdfDownloaded: null },
+        newValues: { pdfDownloaded: true },
+        ...(row.purchaserProfileId === null ? {} : { anchors: { customerProfileId: row.purchaserProfileId } }),
+      })
       return row
     })
     return this.fileOf(stored)

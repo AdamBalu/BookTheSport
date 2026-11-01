@@ -4,6 +4,7 @@ import request from 'supertest'
 
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
+import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -337,7 +338,20 @@ describe('Code attempts', () => {
   })
 
   describe('30 failures from one address', () => {
-    it('block staff at the desk, who count by address only', async () => {
+    it('block customers behind it, but not the desk on the same network, which counts per staff account', async () => {
+      const wrong = (identity: TestUsername) =>
+        request(app.getHttpServer())
+          .post(CHECK)
+          .set(getAuthHeader(identity))
+          .send({ code: WRONG_CODE, activityId: SQUASH })
+      for (const identity of ['test-customer', 'test-customer-watch', 'test-customer-trusted'] as const)
+        for (let i = 0; i < 10; i += 1) await wrong(identity).expect(200)
+      const behind = await wrong('test-customer-limited')
+      expect({ status: behind.status, body: behind.body }).toEqual({ status: 429, body: BLOCKED })
+      expect((await deskCheck(WRONG_CODE).expect(200)).body.reason).toBe('not_valid')
+    })
+
+    it('30 wrong codes from a staff account block that account, and not its colleague or the customers', async () => {
       for (let i = 0; i < 30; i += 1) {
         const res = await deskCheck(WRONG_CODE).expect(200)
         expect(res.body.reason).toBe('not_valid')
@@ -345,8 +359,12 @@ describe('Code attempts', () => {
       expect(await onJih((tx) => tx.codeAttempt.count({ where: { centreId: JIH, customerProfileId: null } }))).toBe(30)
       const res = await deskCheck(WRONG_CODE)
       expect({ status: res.status, body: res.body }).toEqual({ status: 429, body: BLOCKED })
-      // And everyone behind that address.
-      await check(WRONG_CODE).expect(429)
+      await check(WRONG_CODE).expect(200)
+      const colleague = await request(app.getHttpServer())
+        .post(DESK_CHECK)
+        .set(getAuthHeader('test-reception-refund'))
+        .send({ code: WRONG_CODE })
+      expect(colleague.status).toBe(200)
     })
   })
 

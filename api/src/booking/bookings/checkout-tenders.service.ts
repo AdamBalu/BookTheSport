@@ -120,11 +120,17 @@ export class CheckoutTendersService {
     return (await this.offersOf(tx, ctx, courts)).length > 0
   }
 
-  /** Steps 2 and 3. A pass goes with neither a discount (§2.5) nor cards (§4.1); a voucher needs the activity's switch. */
+  /**
+   * Steps 2 and 3. A pass goes with neither a discount (§2.5) nor cards (§4.1); a voucher needs the activity's switch.
+   * `reserving`: a gateway payment is about to reserve these in columns, read by the next start, so the read and that write
+   * happen under the pass's and the voucher's locks. Otherwise two starts both reserve the last use and one customer pays
+   * for nothing, to get the money back at `PAID`.
+   */
   async plan(
     tx: TenantTx,
     ctx: PassContext & {
       ip: string | null
+      reserving?: boolean
       voucherAccepted: boolean
       courts: readonly TenderQuote[]
       discounted: boolean
@@ -133,13 +139,18 @@ export class CheckoutTendersService {
       voucherCode: string | undefined
     },
   ): Promise<CheckoutTenders> {
+    if (ctx.reserving === true && ctx.passId !== undefined) await this.products.lockPass(tx, ctx.passId)
     const pass = ctx.passId === undefined ? null : await this.passOf(tx, { ...ctx, passId: ctx.passId })
-    const voucher =
+    const gated =
       ctx.voucherCode === undefined || ctx.ip === null
         ? null
         : await this.codes.voucherFor(tx, ctx.voucherCode, { customerProfileId: ctx.profileId, ip: ctx.ip }, ctx.now)
-    if (voucher !== null && !ctx.voucherAccepted)
+    if (gated !== null && !ctx.voucherAccepted)
       throw refused(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'A voucher cannot pay for this booking.')
+    const voucher =
+      gated !== null && ctx.reserving === true
+        ? { ...gated, remainingMinor: await this.vouchers.available(tx, gated.id, ctx.now) }
+        : gated
     const { voucherMinor, remainderMinor } = allocateTenders(
       tenderCourtsOf(ctx.courts, pass),
       voucher?.remainingMinor ?? 0,

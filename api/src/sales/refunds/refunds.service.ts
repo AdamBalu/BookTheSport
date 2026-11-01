@@ -20,6 +20,7 @@ import { LocalDate, localPartsOf, toLocalDate } from '../../catalogue/availabili
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { BillingService } from '../billing/billing.service'
+import { CreditService } from '../credit/credit.service'
 import { addSpent, CreditTopUpsService, TestDrawsSpent } from '../credit/credit-top-ups.service'
 import { roundCash } from '../ledger/cash-rounding'
 import { LedgerService } from '../ledger/ledger.service'
@@ -198,6 +199,7 @@ export class RefundsService {
     private readonly billing: BillingService,
     private readonly topUps: CreditTopUpsService,
     private readonly writer: RefundWriter,
+    private readonly credit: CreditService,
   ) {}
 
   /**
@@ -229,6 +231,7 @@ export class RefundsService {
     actor: LedgerActor,
   ): Promise<'done' | 'unsupported'> {
     if (req.amountMinor === 0) return 'done'
+    await this.lockVoucherMoney(tx, { orderId: req.orderId })
     const plan = await this.plan(tx, req)
     if (plan === null) return 'unsupported'
     const context = { ...req, actor, now: new Date() }
@@ -264,6 +267,7 @@ export class RefundsService {
     tx: TenantTx,
     req: ManualRefundRequest,
   ): Promise<{ refunds: Refund[]; reopenedBookingIds: string[] }> {
+    await this.lockVoucherMoney(tx, { paymentId: req.paymentId })
     const { slices } = walkParts(await this.refundableParts(tx, req), req.amountMinor)
     const realMinor = await this.realLeftOfTestCredit(tx, slices)
     if (realMinor !== null)
@@ -756,6 +760,34 @@ export class RefundsService {
       occurredAt: posting.now,
       entries,
     })
+  }
+
+  /**
+   * The vouchers this money would go back on, locked before it is read whether they can still spend, so a void waits or
+   * has already landed: it never leaves money on a voucher it has just emptied. Credit first, the one lock order everywhere,
+   * as voucher money goes back after the rest. Nothing to lock for money with no voucher in it.
+   */
+  private async lockVoucherMoney(
+    tx: TenantTx,
+    where: Pick<Prisma.PaymentPartWhereInput, 'orderId' | 'paymentId'>,
+  ): Promise<void> {
+    const parts = await tx.paymentPart.findMany({
+      where: { ...where, payment: { giftVoucherId: { not: null } } },
+      select: {
+        order: { select: { customerProfile: { select: { id: true, mergedIntoId: true } } } },
+        payment: { select: { giftVoucherId: true } },
+      },
+    })
+    const voucherIds = [...new Set(parts.flatMap(({ payment }) => payment.giftVoucherId ?? []))].sort()
+    const [first] = parts
+    if (first === undefined) return
+    const { id, mergedIntoId } = first.order.customerProfile
+    await this.credit.lock(tx, mergedIntoId ?? id)
+    for (const voucherId of voucherIds)
+      await tx.$queryRaw`
+        SELECT v.id FROM product_gift_voucher v
+        WHERE v.centre_id = app_current_centre_id() AND v.id = ${voucherId}::uuid
+        FOR NO KEY UPDATE`
   }
 
   /** The walk and where it goes; null when `canRefund` says no. */

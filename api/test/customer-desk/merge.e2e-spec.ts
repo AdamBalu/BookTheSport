@@ -532,6 +532,7 @@ describe('MergeController', () => {
             mergedProfileId: null,
             moved: null,
             revokedMembershipIds: null,
+            cutMembershipIds: null,
             filledFields: null,
             blockCarried: null,
           },
@@ -539,6 +540,7 @@ describe('MergeController', () => {
             mergedProfileId: fx.duplicate,
             moved: moves,
             revokedMembershipIds: [],
+            cutMembershipIds: [],
             filledFields: ['phone'],
             blockCarried: false,
           },
@@ -568,7 +570,7 @@ describe('MergeController', () => {
             select: { id: true },
           })
         return {
-          // Studenti: the duplicate's lasts longer, so the survivor's goes.
+          // Studenti: the duplicate's lasts longer, so the survivor's keeps only the days before it starts.
           sStudenti: (await row(survivor, G.studenti, -30, 30)).id,
           dStudenti: (await row(duplicate, G.studenti, -10, 100)).id,
           // Seniori: the survivor's is permanent, so the duplicate's goes.
@@ -584,7 +586,7 @@ describe('MergeController', () => {
       })
       const shown = await preview(survivor, duplicate).expect(200)
       expect({ revoked: shown.body.revokedMemberships, moves: shown.body.moves.memberships }).toEqual({
-        revoked: 3,
+        revoked: 2,
         moves: 4,
       })
       const res = await merge(survivor, duplicate).expect(200)
@@ -604,7 +606,7 @@ describe('MergeController', () => {
       const live = { onSurvivor: true, revoked: false }
       const gone = { onSurvivor: true, revoked: true }
       expect(Object.fromEntries(Object.entries(ids).map(([name, id]) => [name, state.get(id)]))).toEqual({
-        sStudenti: gone,
+        sStudenti: live,
         dStudenti: live,
         sSeniori: live,
         dSeniori: gone,
@@ -620,8 +622,46 @@ describe('MergeController', () => {
         }),
       )
       expect((audit.newValues as { revokedMembershipIds: number[] }).revokedMembershipIds).toEqual(
-        [ids.sStudenti, ids.dSeniori, ids.dClenove].sort((a, b) => a - b),
+        [ids.dSeniori, ids.dClenove].sort((a, b) => a - b),
       )
+      expect((audit.newValues as { cutMembershipIds: number[] }).cutMembershipIds).toEqual([ids.sStudenti])
+      const cut = await onJih((tx) =>
+        tx.customerGroupMembership.findUniqueOrThrow({ where: { id: ids.sStudenti }, select: { validUntil: true } }),
+      )
+      expect(cut.validUntil?.getTime()).toBe(date(-11).getTime())
+    })
+
+    it('a paid period that loses keeps the days before its winner starts: every day stays at the group’s price', async () => {
+      const { survivor, duplicate } = await deskPair()
+      const date = (days: number) => new Date(Date.UTC(2026, 9, 26 + days))
+      const row = (customerProfileId: string, from: number, until: number) =>
+        onJih((tx) =>
+          tx.customerGroupMembership.create({
+            data: {
+              centreId: JIH,
+              customerProfileId,
+              groupId: G.seniori,
+              source: GroupMembershipSource.desk_verified,
+              validFrom: date(from),
+              validUntil: date(until),
+            },
+            select: { id: true },
+          }),
+        )
+      const paid = await row(duplicate, -30, 10)
+      const later = await row(survivor, 0, 100)
+      await merge(survivor, duplicate).expect(200)
+      const rows = await onJih((tx) =>
+        tx.customerGroupMembership.findMany({
+          where: { id: { in: [paid.id, later.id] } },
+          orderBy: { validFrom: 'asc' },
+          select: { id: true, customerProfileId: true, revokedAt: true, validFrom: true, validUntil: true },
+        }),
+      )
+      expect(rows).toEqual([
+        { id: paid.id, customerProfileId: survivor, revokedAt: null, validFrom: date(-30), validUntil: date(-1) },
+        { id: later.id, customerProfileId: survivor, revokedAt: null, validFrom: date(0), validUntil: date(100) },
+      ])
     })
 
     it('fills the missing e-mail, carries a block, and flattens profiles merged into the duplicate', async () => {

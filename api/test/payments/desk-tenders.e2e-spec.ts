@@ -9,6 +9,7 @@ import { BOOKINGS_PATH, PASS_OPTIONS_PATH, PASS_PATH, RECEPTION_PATH } from '../
 import { todayIn } from '../../src/catalogue/availability/local-time'
 import { PAYMENT_PREVIEW_PATH } from '../../src/payments/config'
 import { ADJUST_PATH, DRAW_PATH, RECEPTION_PASSES_PATH } from '../../src/products/config'
+import { plantCredit } from '../sales/credit-fixtures'
 import { anonymiseProfile } from '../utils/anonymised.utils'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
@@ -117,6 +118,33 @@ describe('Desk tenders', () => {
 
   afterAll(async () => {
     await f.close()
+  })
+
+  describe('what each tender may not buy (§17 call 8)', () => {
+    /** A sale's charge with no money behind it: how a product's due part can stand open at the desk. */
+    const owed = async (product: Awaited<ReturnType<typeof f.mix8>>) => {
+      const sold = await f.sellUnpaid(product, CUSTOMER)
+      const part = await f.onJih((tx) =>
+        tx.orderDuePart.findFirstOrThrow({ where: { orderId: sold.orderId }, select: { id: true } }),
+      )
+      return { duePartId: part.id, bookingId: null, amountMinor: product.priceMinor }
+    }
+
+    it('a voucher does not pay for a product', async () => {
+      const code = 'AAAA-BBBB-CCCC-7001'
+      await f.usableVoucher(code, { priceMinor: 400_000, voucherValueMinor: 400_000 })
+      const item_ = await owed(await f.mix8({ validityMonths: null, name: 'Mix na dluh' }))
+      const refused = await pay([item_], [voucherTender(code, item_.amountMinor)]).expect(409)
+      expect(refused.body.code).toBe('PAYMENT_METHOD_UNAVAILABLE')
+      await pay([item_], [{ tender: 'cash', amountMinor: item_.amountMinor }]).expect(201)
+    })
+
+    it('credit does not pay for a voucher', async () => {
+      const item_ = await owed(await f.voucher({ name: 'Poukaz na dluh' }))
+      await f.onJih((tx) => plantCredit(tx, CUSTOMER, item_.amountMinor, new Date()))
+      const refused = await pay([item_], [{ tender: 'credit', amountMinor: item_.amountMinor }]).expect(409)
+      expect(refused.body.code).toBe('PAYMENT_METHOD_UNAVAILABLE')
+    })
   })
 
   describe('a voucher in the payment dialog', () => {

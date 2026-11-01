@@ -466,6 +466,44 @@ describe('Issuing a voucher', () => {
       expect(res.status).toBe(200)
     })
 
+    it('every staff download names the voucher and the staff member, and never the code', async () => {
+      const id = await sold()
+      await issuer.prepare(JIH, id)
+      const entries = () =>
+        fixtures.onJih((tx) =>
+          tx.auditLogEntry.findMany({
+            where: { entityType: 'GiftVoucher', entityId: id },
+            select: { actorAccountId: true, actorKind: true, newValues: true },
+          }),
+        )
+      const before = (await entries()).length
+      expect((await api().get(deskUrl(id)).set(getAuthHeader('test-reception')).buffer().parse(binary)).status).toBe(
+        200,
+      )
+      const after = await entries()
+      expect(after).toHaveLength(before + 1)
+      const entry = after[after.length - 1]
+      expect(entry).toMatchObject({ actorKind: 'staff', actorAccountId: expect.any(String) as string })
+      expect(entry?.newValues).toMatchObject({ pdfDownloaded: true })
+      const { codeHash } = await fixtures.onJih((tx) =>
+        tx.giftVoucher.findUniqueOrThrow({ where: { id }, select: { codeHash: true } }),
+      )
+      expect(JSON.stringify(after)).not.toContain(codeHash ?? 'no hash')
+    })
+
+    it('a voucher whose buyer was erased still leaves that line', async () => {
+      const id = await sold()
+      await issuer.prepare(JIH, id)
+      await fixtures.onJih((tx) => tx.giftVoucher.update({ where: { id }, data: { purchaserProfileId: null } }))
+      expect((await api().get(deskUrl(id)).set(getAuthHeader('test-reception')).buffer().parse(binary)).status).toBe(
+        200,
+      )
+      const count = await fixtures.onJih((tx) =>
+        tx.auditLogEntry.count({ where: { entityType: 'GiftVoucher', entityId: id } }),
+      )
+      expect(count).toBe(1)
+    })
+
     it('sever cannot read a voucher of jih', async () => {
       const res = await api()
         .get(centreUrl('sever', `/reception/vouchers/${id}/pdf`))

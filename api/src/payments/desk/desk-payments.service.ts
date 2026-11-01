@@ -2,7 +2,15 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, DuePartPurpose, Payment, Prisma, Tender } from '../../../generated/prisma'
+import {
+  ActorKind,
+  DuePartPurpose,
+  OrderLineKind,
+  Payment,
+  Prisma,
+  ProductKind,
+  Tender,
+} from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
@@ -215,7 +223,12 @@ export class DeskPaymentsService {
     if (replay) return replay
     await this.assertCompanyComplete(tx)
     const payerId = await this.onePayer(tx, orderIds)
-    if (tenders.some((tender) => tender.tender === Tender.credit)) await this.assertCreditUsable(tx, payerId)
+    if (tenders.some((tender) => tender.tender === Tender.credit)) {
+      await this.assertCreditUsable(tx, payerId)
+      // Credit before the voucher, whatever order the tenders came in, as every path that takes both.
+      await this.credit.lock(tx, payerId)
+    }
+    await this.assertTendersBuyThis(tx, orderIds, tenders)
     const voucherId = await this.voucherOf(tx, body, ip)
     const allocated = allocateItems(body.items, await this.sharesInDisplayOrder(tx, orderIds))
     if (!allocated) throw nothingDue()
@@ -332,6 +345,35 @@ export class DeskPaymentsService {
     return this.mapper.mapDocumentToDto(document)
   }
 
+  /**
+   * Passes design §17 call 8: a voucher buys no product and no credit, and credit buys no voucher, each of which would turn
+   * a value with its own rules into a bearer one. Reachable when a product's charge stands open at the desk.
+   */
+  private async assertTendersBuyThis(
+    tx: TenantTx,
+    orderIds: readonly string[],
+    tenders: readonly RoundedTender[],
+  ): Promise<void> {
+    const paidWith = (tender: Tender) => tenders.some((row) => row.tender === tender)
+    if (!paidWith(Tender.voucher) && !paidWith(Tender.credit)) return
+    const lines = await tx.orderLine.findMany({
+      where: {
+        orderId: { in: [...orderIds] },
+        kind: { in: [OrderLineKind.product, OrderLineKind.credit_top_up] },
+      },
+      select: { kind: true, product: { select: { kind: true } } },
+    })
+    const refused =
+      (paidWith(Tender.voucher) && lines.length > 0) ||
+      (paidWith(Tender.credit) && lines.some((line) => line.product?.kind === ProductKind.gift_voucher))
+    if (refused)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE,
+        'This tender cannot pay for this.',
+      )
+  }
+
   /** The voucher a payment names, through the gate; a code on any other tender, or none on a voucher, is 400. */
   private async voucherOf(tx: TenantTx, body: RecordPaymentsDto, ip: string): Promise<string | null> {
     if (body.tenders.some((tender) => tender.tender !== DeskTenderEnum.VOUCHER && tender.code !== undefined))
@@ -340,7 +382,8 @@ export class DeskPaymentsService {
     if (!tender) return null
     if (tender.code === undefined)
       throw new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.VALIDATION_FAILED, 'A voucher needs its code.')
-    return (await this.codes.voucherFor(tx, tender.code, { customerProfileId: null, ip })).id
+    const staffId = this.staff().staffMemberId
+    return (await this.codes.voucherFor(tx, tender.code, { customerProfileId: null, ip, staffId })).id
   }
 
   private async take(

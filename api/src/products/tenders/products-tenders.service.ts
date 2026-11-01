@@ -289,6 +289,11 @@ export class ProductsTenders {
     return (await this.passDead(tx, held.passId, now)) ? null : this.returnUses(tx, plan, actor, now)
   }
 
+  /** The pass's lock until the transaction ends, for a caller about to reserve on it. No such pass locks nothing. */
+  lockPass(tx: TenantTx, passId: string): Promise<void> {
+    return this.uses.lockRow(tx, passId)
+  }
+
   /** Whether `apply` would go through now, with the pass locked until the transaction ends. It writes nothing. */
   async applies(tx: TenantTx, plan: PassDraw, now: Date): Promise<boolean> {
     try {

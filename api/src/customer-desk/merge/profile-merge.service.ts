@@ -131,7 +131,7 @@ export class ProfileMergeService {
       await tx.customerProfile.update({ where: { id: survivor.id }, data: { ...survivorData, updatedBy } })
 
     // 5. The core moves.
-    const moved: Record<string, number> = { memberships: await mergeMemberships(tx, input, memberships.revokeIds) }
+    const moved: Record<string, number> = { memberships: await mergeMemberships(tx, input, memberships) }
     moved.notes = (
       await tx.customerNote.updateMany({
         where: { customerProfileId: duplicateId, deletedAt: null },
@@ -154,6 +154,7 @@ export class ProfileMergeService {
         mergedProfileId: duplicateId,
         moved,
         revokedMembershipIds: memberships.revokeIds,
+        cutMembershipIds: memberships.trims.map(({ id }) => id),
         filledFields: fills,
         blockCarried,
       },

@@ -67,11 +67,16 @@ export class PassUsesService {
 
   /** The pass as it is now, locked until the transaction ends. Gone or foreign is a 404 (P2025 through the filter). */
   async lock(tx: TenantTx, passId: string): Promise<LockedPass> {
+    await this.lockRow(tx, passId)
+    return this.read(tx, passId)
+  }
+
+  /** The row's lock alone, for a caller that reads on its own. */
+  async lockRow(tx: TenantTx, passId: string): Promise<void> {
     await tx.$queryRaw`
       SELECT p.id FROM product_pass p
       WHERE p.centre_id = app_current_centre_id() AND p.id = ${passId}::uuid
       FOR NO KEY UPDATE`
-    return this.read(tx, passId)
   }
 
   /** The pass as it is now, unlocked: what a preview reads. */

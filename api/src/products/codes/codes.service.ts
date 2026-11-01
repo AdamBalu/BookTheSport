@@ -45,9 +45,17 @@ export class CodesService {
     )
   }
 
-  /** The desk's check: staff count by address only, and a usable voucher answers its figures. */
+  /** The desk's check: staff count per account, and a usable voucher answers its figures. */
   checkAtDesk(body: DeskCodeCheckReqDto, ip: string): Promise<CodeCheckDto> {
-    return this.checked(this.centre(), () => Promise.resolve({ customerProfileId: null, ip }), body.code, null, true)
+    const staffId = this.actors.get().staff?.staffMemberId
+    if (staffId === undefined) throw new Error('The desk checks a code as a staff actor (Access.staff).')
+    return this.checked(
+      this.centre(),
+      () => Promise.resolve({ customerProfileId: null, ip, staffId }),
+      body.code,
+      null,
+      true,
+    )
   }
 
   private async checked(

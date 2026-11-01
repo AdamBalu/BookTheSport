@@ -651,6 +651,7 @@ export class BookingsService {
             activityId: first.activityId,
             actor: { customerProfileId: caller.profile.id, ip },
             now,
+            spending: true,
           })
     await this.consents.acceptTerms(
       { centreId: caller.profile.centreId, customerProfileId: caller.profile.id },
@@ -674,9 +675,12 @@ export class BookingsService {
       quote,
       cardsMinor: coverage?.courts.find((court) => court.bookingId === row.id)?.coveredMinor ?? 0,
     }))
+    // One lock order everywhere: credit, the pass, the voucher (`plan` takes the other two when a payment reserves them).
+    if (body.credit !== undefined) await this.credit.lock(tx, caller.profile.id)
     const tenders = await this.tenders.plan(tx, {
       ...this.passContextOf(caller.profile, first.activityId, first.startsAt, now),
       ip,
+      reserving: remainder === RemainderMethodEnum.GATEWAY,
       voucherAccepted: checkout.voucherAccepted,
       courts: tenderQuotes,
       discounted: discount !== null,

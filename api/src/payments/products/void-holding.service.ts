@@ -10,6 +10,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { HoldingRef, HoldingVoids } from '../../products/holdings/holding-voids.service'
+import { CreditService } from '../../sales/credit/credit.service'
 import { OrdersService } from '../../sales/orders/orders.service'
 import { RefundsService } from '../../sales/refunds/refunds.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
@@ -39,6 +40,7 @@ export class VoidHoldingService {
     private readonly orders: OrdersService,
     private readonly voids: HoldingVoids,
     private readonly refunds: RefundsService,
+    private readonly credit: CreditService,
     private readonly mapper: RefundMapper,
   ) {}
 
@@ -87,6 +89,12 @@ export class VoidHoldingService {
       if (amountMinor > refundableMinor) throw tooLarge(refundableMinor)
     }
     const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
+    // Credit before the holding, as every path that takes both: the refund below may land on credit.
+    const holder = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: sale.customerProfileId },
+      select: { mergedIntoId: true },
+    })
+    await this.credit.lock(tx, holder.mergedIntoId ?? sale.customerProfileId)
     const refundMinor = await this.voids.void(tx, ref, sale, {
       amountMinor,
       actor,

@@ -343,6 +343,41 @@ describe('Tenders on a gateway payment', () => {
     })
   })
 
+  describe('a code limited per customer (review M2)', () => {
+    const limited = () => createCode(app, { kind: 'percent', value: 2000, maxUsesPerCustomer: 1 })
+
+    it('a live payment holds the use: a second order is refused until the first is given up', async () => {
+      const { code } = await limited()
+      const choice = { discountCode: code }
+      const first = await start([1], choice)
+      const priced = await customer.price(courts([2]), choice)
+      expect({ status: priced.status, code: (priced.body as { code?: string }).code }).toEqual({
+        status: 409,
+        code: 'CODE_USED_UP',
+      })
+      await cancel(first.paymentId)
+      const second = await start([2], choice)
+      expect(second.payment.status).toBe('pending')
+    })
+
+    it('once paid the redemption counts, and the payment no longer counts twice', async () => {
+      const { code, id } = await limited()
+      const first = await start([1], { discountCode: code })
+      await paid(first)
+      const redemptions = await f.onJih((tx) => tx.discountCodeRedemption.count({ where: { discountCodeId: id } }))
+      expect(redemptions).toBe(1)
+      const priced = await customer.price(courts([2]), { discountCode: code })
+      expect((priced.body as { code?: string }).code).toBe('CODE_USED_UP')
+    })
+
+    it('another customer is not stopped by this one’s live payment', async () => {
+      const { code } = await limited()
+      await start([1], { discountCode: code })
+      const other = await f.as('test-customer-watch').price(courts([2]), { discountCode: code })
+      expect(other.status).toBe(200)
+    })
+  })
+
   describe('before the money', () => {
     it('posts nothing, draws nothing and reserves by columns', async () => {
       const { code, id } = await voucherWith()

@@ -25,7 +25,7 @@ export class CodeAttemptsService {
           data: {
             centreId,
             customerProfileId: actor.customerProfileId,
-            ipHash: ipHashOf(centreId, actor.ip),
+            ipHash: ipHashOf(centreId, actor),
             // From the app's clock, as the block is read: a database default could not be compared with it in a test.
             createdAt: new Date(),
           },
@@ -39,7 +39,7 @@ export class CodeAttemptsService {
 
   /** Whether this actor is blocked now, by profile or by address. */
   async blocked(tx: TenantTx, centreId: string, actor: CodeActor, now: Date): Promise<boolean> {
-    const ipHash = ipHashOf(centreId, actor.ip)
+    const ipHash = ipHashOf(centreId, actor)
     const { customerProfileId } = actor
     const rows = await tx.codeAttempt.findMany({
       where: {

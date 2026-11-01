@@ -108,5 +108,5 @@ export async function productDeskFixtures(options: TestAppOptions = {}) {
 
   const close = () => app.close()
 
-  return { ...products, app: app, db, sell, usableVoucher, booking, balanceOf, close }
+  return { ...products, sellUnpaid: products.sell, app: app, db, sell, usableVoucher, booking, balanceOf, close }
 }

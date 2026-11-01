@@ -4,7 +4,9 @@ import { Prisma } from '../../../generated/prisma'
 import { LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { mergedProfileIds } from '../../customer/merged-profiles'
 import { LedgerService } from '../../sales/ledger/ledger.service'
+import { protectingPaymentWhere } from '../../sales/orders/orders.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { DiscountRuleFacts } from '../discounts/discount-inputs'
@@ -122,7 +124,11 @@ export class CodeGate {
     return { kind: 'voucher', voucher: { id: voucher.id, last4: voucher.codeLast4, remainingMinor, validUntil } }
   }
 
-  /** Why this discount code can't be used by this actor now, or null. `activityId` null: the desk names none. */
+  /**
+   * Why this discount code can't be used by this actor now, or null. `activityId` null: the desk names none. A customer's
+   * own uses count their live gateway payments too: a use is spent only at `PAID`, so several orders could each start with
+   * a code limited to one per customer. `maxUses` stays as design §4.1 has it: in flight it may overrun.
+   */
   async discountRefusal(
     tx: TenantTx,
     code: DiscountRow,
@@ -142,24 +148,40 @@ export class CodeGate {
         usesByCustomer:
           code.maxUsesPerCustomer === null || ctx.customerProfileId === null
             ? 0
-            : await usesOf({ customerProfileId: ctx.customerProfileId }),
+            : (await usesOf({ customerProfileId: ctx.customerProfileId })) +
+              (await this.liveUsesOf(tx, code.id, ctx.customerProfileId, ctx.now)),
       },
       { today: todayIn(this.centre().timezone, ctx.now), activityId: ctx.activityId },
     )
   }
 
+  /** This customer's live gateway payments started on this code, a merged duplicate's among them. */
+  private async liveUsesOf(tx: TenantTx, codeId: string, profileId: string, now: Date): Promise<number> {
+    return tx.payment.count({
+      where: {
+        ...protectingPaymentWhere(now),
+        customerProfileId: { in: [profileId, ...(await mergedProfileIds(tx, profileId))] },
+        checkoutSnapshot: { path: ['discountCodeId'], equals: codeId },
+      },
+    })
+  }
+
   /**
    * The discount code of a price check or a confirmation, usable now, or the refusal. A voucher's code in the discount
-   * field is no guess, so it is refused without being counted.
+   * field is no guess, so it is refused without being counted. `spending` is a confirmation or a payment start: under a
+   * limit per customer, one customer's parallel orders take this code's use one at a time, until the transaction ends.
    */
   async discountFor(
     tx: TenantTx,
     code: string,
-    ctx: { activityId: string; actor: CodeActor; now: Date },
+    ctx: { activityId: string; actor: CodeActor; now: Date; spending?: boolean },
   ): Promise<GatedDiscount> {
     const resolved = await this.resolve(tx, code, ctx.actor, ctx.now)
     if (resolved.kind === 'refused' && resolved.of === null) throw new WrongCodeException(ctx.actor)
     if (resolved.kind !== 'discount') throw refusal(resolved)
+    const { customerProfileId } = ctx.actor
+    if (ctx.spending === true && resolved.code.maxUsesPerCustomer !== null && customerProfileId !== null)
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`code-use:${resolved.code.id}:${customerProfileId}`}, 0))`
     const reason = await this.discountRefusal(tx, resolved.code, {
       activityId: ctx.activityId,
       customerProfileId: ctx.actor.customerProfileId,

@@ -18,6 +18,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { outboxRow } from '../../notifications/outbox'
 import { ProductsTenders } from '../../products/tenders/products-tenders.service'
+import { CreditService } from '../../sales/credit/credit.service'
 import { OrdersService, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import {
   RefundChoice,
@@ -151,6 +152,7 @@ export class CancellationService {
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly tenders: ProductsTenders,
     private readonly audit: AuditService,
+    private readonly credit: CreditService,
   ) {}
 
   /** The preview for a booking that is not cancelled or expired; null for those. */
@@ -357,15 +359,15 @@ export class CancellationService {
   ): Promise<{ passUsesReturned?: number; passUsesKept?: number }> {
     const held = await this.tenders.heldByBooking(tx, row.id)
     if (held === null) return {}
-    const returned =
-      feeMinor === 0
-        ? await this.tenders.returnUnlessDead(
-            tx,
-            { bookingId: row.id, centreId: row.centreId },
-            { kind: actor.kind, staffId: actor.staffId },
-            now,
-          )
-        : null
+    if (feeMinor > 0) return { passUsesKept: held.uses }
+    // Credit before the pass, as every path that takes both: the refund after this may land on credit.
+    await this.credit.lock(tx, row.bookerProfileId)
+    const returned = await this.tenders.returnUnlessDead(
+      tx,
+      { bookingId: row.id, centreId: row.centreId },
+      { kind: actor.kind, staffId: actor.staffId },
+      now,
+    )
     if (returned === null) return { passUsesKept: held.uses }
     if (actor.kind === ActorKind.staff)
       await this.audit.record(tx, {

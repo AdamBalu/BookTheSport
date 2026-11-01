@@ -11,15 +11,21 @@ const BLOCK_MS = 15 * MINUTE_MS
 /** How far back a failure can still matter: the start of a window whose last failure still blocks. */
 export const LOOKBACK_MS = WINDOW_MS + BLOCK_MS
 
-/** Who tried a code: staff at the desk have no profile, so they count by address only. */
+/**
+ * Who tried a code. Staff at the desk count per staff account, never by address: 30 wrong codes from the Wi-Fi the
+ * reception shares with its customers must not lock the desk out, and the desk's must not lock them out.
+ */
 export interface CodeActor {
   customerProfileId: string | null
   ip: string
+  staffId?: string
 }
 
-/** sha256 of centre and address: the row never holds an address. */
-export const ipHashOf = (centreId: string, ip: string): string =>
-  createHash('sha256').update(`${centreId}:${ip}`).digest('hex')
+/** sha256 of centre and address, or of the staff account at the desk: the row never holds an address. */
+export const ipHashOf = (centreId: string, { ip, staffId }: Pick<CodeActor, 'ip' | 'staffId'>): string =>
+  createHash('sha256')
+    .update(`${centreId}:${staffId === undefined ? ip : `staff:${staffId}`}`)
+    .digest('hex')
 
 /**
  * Whether these failures (oldest first) block now: `limit` of them within the window, and the block of 15 minutes from
