@@ -4,15 +4,17 @@ import { useMatch, useNavigate } from 'react-router'
 import { useMe } from 'src/auth/useMe'
 import { focusCustomerSearch } from 'src/components/customer-search/customerSearchShortcut'
 import { ShellOutlet } from 'src/components/ShellOutlet'
-import { Main, Shell, Sidebar, SideLinks } from 'src/components/SidebarShell.styles'
+import { Main, Sidebar } from 'src/components/SidebarShell.styles'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 
 import { CUSTOMERS_ROUTE, RECEPTION_CALENDAR_ROUTE } from './routes'
-import { SidebarLogo } from './StaffLayout.styles'
+import { SidebarLogo, StaffShell, StaffSideLinks } from './StaffLayout.styles'
 import { StaffNav } from './StaffNav'
+import { StaffNavToggle } from './StaffNavToggle'
 import { StaffPhoneBar } from './StaffPhoneBar'
 import { StaffWho } from './StaffWho'
+import { useStaffRail } from './useStaffRail'
 
 // Staff shell (screen-admin-staff): sidebar with the sections the role may open, who is signed in, sign-out; on a phone
 // the same behind a menu button, since the phone frames draw no navigation above the page.
@@ -20,6 +22,7 @@ export const StaffLayout = () => {
   const me = useMe().data
   useApplyProfileLanguage(me?.profile?.language)
   const phone = useSheetLayout()
+  const { desktop, rail, toggle } = useStaffRail()
   const navigate = useNavigate()
   // The calendar has more to show than any wide window holds, so it alone goes past the pages' width cap.
   const calendar = useMatch(RECEPTION_CALENDAR_ROUTE) !== null
@@ -34,21 +37,22 @@ export const StaffLayout = () => {
     }
   }, [navigate])
   return (
-    <Shell>
+    <StaffShell rail={rail}>
       {phone ? (
         <StaffPhoneBar />
       ) : (
         <Sidebar>
-          <SidebarLogo />
-          <SideLinks>
-            <StaffNav />
-          </SideLinks>
-          <StaffWho />
+          <SidebarLogo rail={rail} />
+          <StaffSideLinks rail={rail}>
+            <StaffNav rail={rail} />
+          </StaffSideLinks>
+          <StaffWho compact={rail} />
+          {desktop && <StaffNavToggle rail={rail} onToggle={toggle} />}
         </Sidebar>
       )}
       <Main uncapped={calendar}>
         <ShellOutlet />
       </Main>
-    </Shell>
+    </StaffShell>
   )
 }

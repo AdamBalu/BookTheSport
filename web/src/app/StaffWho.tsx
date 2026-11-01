@@ -6,7 +6,7 @@ import { SidebarWho } from 'src/components/SidebarWho'
 import { initials } from 'src/utils/initials'
 import { shortName } from 'src/utils/shortName'
 
-export const StaffWho = ({ className }: { className?: string }) => {
+export const StaffWho = ({ className, compact }: { className?: string; compact?: boolean }) => {
   const { t } = useTranslation()
   const { signOut } = useAuthActions()
   const me = useMe().data
@@ -14,6 +14,7 @@ export const StaffWho = ({ className }: { className?: string }) => {
   return (
     <SidebarWho
       className={className}
+      compact={compact}
       initials={initials(me.account.firstName, me.account.lastName)}
       name={shortName(me.account.firstName, me.account.lastName, me.account.email)}
       role={

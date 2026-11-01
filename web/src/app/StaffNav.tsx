@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Tooltip } from '@mui/material'
 
 import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
 import { hasStaffRole } from 'src/auth/staffRole'
@@ -43,7 +44,9 @@ import {
   RECEPTION_PAYMENTS_ROUTE,
   REFUNDS_ROUTE,
 } from './routes'
-import { NavCaption } from './StaffLayout.styles'
+import { NavCaption, NavLabel } from './StaffLayout.styles'
+
+import type { ComponentType } from 'react'
 
 const ADMIN_LINKS = [
   { to: ADMIN_RESOURCES_ROUTE, Icon: CourtIcon, label: 'nav.resources' },
@@ -60,48 +63,43 @@ const ADMIN_LINKS = [
   { to: ADMIN_AUDIT_LOG_ROUTE, Icon: HistoryIcon, label: 'nav.auditLog' },
 ] as const
 
+type StaffNavLinkProps = { to: string; Icon: ComponentType; label: string; rail: boolean; onNavigate?: () => void }
+
+// On the rail only the icon shows: its name is in the tooltip, on hover and on keyboard focus, and in the link's name.
+const StaffNavLink = ({ to, Icon, label, rail, onNavigate }: StaffNavLinkProps) => (
+  <Tooltip title={rail ? label : ''} placement="right">
+    <SideNavLink to={to} onClick={onNavigate}>
+      <Icon />
+      <NavLabel rail={rail}>{label}</NavLabel>
+    </SideNavLink>
+  </Tooltip>
+)
+
 // The sections the role may open, in the sidebar and in the phone menu.
-export const StaffNav = ({ onNavigate }: { onNavigate?: () => void }) => {
+export const StaffNav = ({ onNavigate, rail = false }: { onNavigate?: () => void; rail?: boolean }) => {
   const { t } = useTranslation()
   const staff = useMe().data?.staff ?? null
   // Gone under "Vypnuto" (G-K11); while the rules load it stays, as most centres have check-in on.
   const checkInOff = useBookingRulesGet({ query: { retry: false } }).data?.checkIn.mode === 'off'
+  const shared = { rail, onNavigate }
   return (
     <>
       <SideNav aria-label={t('nav.desk')}>
-        <SideNavLink to={RECEPTION_CALENDAR_ROUTE} onClick={onNavigate}>
-          <CalendarIcon />
-          {t('nav.calendar')}
-        </SideNavLink>
-        <SideNavLink to={CUSTOMERS_ROUTE} onClick={onNavigate}>
-          <UsersIcon />
-          {t('nav.customers')}
-        </SideNavLink>
-        {!checkInOff && (
-          <SideNavLink to={CHECK_IN_ROUTE} onClick={onNavigate}>
-            <ScanIcon />
-            {t('nav.checkIn')}
-          </SideNavLink>
-        )}
-        <SideNavLink to={RECEPTION_PAYMENTS_ROUTE} onClick={onNavigate}>
-          <CashIcon />
-          {t('nav.dailyPayments')}
-        </SideNavLink>
+        <StaffNavLink to={RECEPTION_CALENDAR_ROUTE} Icon={CalendarIcon} label={t('nav.calendar')} {...shared} />
+        <StaffNavLink to={CUSTOMERS_ROUTE} Icon={UsersIcon} label={t('nav.customers')} {...shared} />
+        {!checkInOff && <StaffNavLink to={CHECK_IN_ROUTE} Icon={ScanIcon} label={t('nav.checkIn')} {...shared} />}
+        <StaffNavLink to={RECEPTION_PAYMENTS_ROUTE} Icon={CashIcon} label={t('nav.dailyPayments')} {...shared} />
         {mayRefund(staff) && (
-          <SideNavLink to={REFUNDS_ROUTE} onClick={onNavigate}>
-            <HistoryIcon />
-            {t('nav.refunds')}
-          </SideNavLink>
+          <StaffNavLink to={REFUNDS_ROUTE} Icon={HistoryIcon} label={t('nav.refunds')} {...shared} />
         )}
       </SideNav>
       {staff && hasStaffRole(staff.role, 'centre_admin') && (
         <SideNav aria-label={t('nav.label')}>
-          <NavCaption>{t('nav.settings')}</NavCaption>
+          <NavCaption rail={rail}>
+            <NavLabel rail={rail}>{t('nav.settings')}</NavLabel>
+          </NavCaption>
           {ADMIN_LINKS.map(({ to, Icon, label }) => (
-            <SideNavLink key={to} to={to} onClick={onNavigate}>
-              <Icon />
-              {t(label)}
-            </SideNavLink>
+            <StaffNavLink key={to} to={to} Icon={Icon} label={t(label)} {...shared} />
           ))}
         </SideNav>
       )}

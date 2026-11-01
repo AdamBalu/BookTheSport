@@ -1,22 +1,119 @@
+import { ButtonBase } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { CentreHomeLink } from 'src/components/CentreHomeLink'
-import { Sidebar } from 'src/components/SidebarShell.styles'
+import { Shell, Sidebar, SideLinks } from 'src/components/SidebarShell.styles'
 
+import { motion, ms, reducedMotionQuery } from './motion'
+import { navItem } from './navItem'
 import { StaffWho } from './StaffWho'
-import { layout } from './theme'
+import { focusRing, layout, px } from './theme'
+import { mockupTokens } from './tokens'
 
-export const SidebarLogo = styled(CentreHomeLink)(({ theme }) => ({
-  [theme.breakpoints.up('md')]: { margin: theme.spacing(0, 3, 9) },
+const { space } = mockupTokens
+
+type Rail = { rail?: boolean }
+
+const railProp = { shouldForwardProp: (prop: PropertyKey) => prop !== 'rail' }
+const reducedMotion = `@media ${reducedMotionQuery}`
+
+const railFade = {
+  transition: `opacity ${ms(motion.state)} ${motion.ease}`,
+  [reducedMotion]: { transition: 'none' },
+}
+
+// The sidebar's column takes the new width in the same move as the page beside it, so the page never runs under it.
+export const StaffShell = styled(
+  Shell,
+  railProp,
+)<Rail>(({ theme, rail = false }) => ({
+  [theme.breakpoints.up('md')]: {
+    gridTemplateColumns: `${px(rail ? space.sidebarRailWidth : space.sidebarWidth)} minmax(0, 1fr)`,
+    transition: `grid-template-columns ${ms(motion.state)} ${motion.ease}`,
+    [reducedMotion]: { transition: 'none' },
+  },
+}))
+
+// A scrollbar would take the room of the rail's 44 px targets; a short window still scrolls.
+export const StaffSideLinks = styled(
+  SideLinks,
+  railProp,
+)<Rail>(({ theme, rail = false }) => ({
+  [theme.breakpoints.up('md')]: rail ? { scrollbarWidth: 'none' } : {},
+}))
+
+// On the rail the mark stays where it was and the whole 44 px is the target; a wide uploaded logo fits inside it.
+export const SidebarLogo = styled(
+  CentreHomeLink,
+  railProp,
+)<Rail>(({ theme, rail = false }) => ({
+  [theme.breakpoints.up('md')]: {
+    margin: theme.spacing(0, rail ? 0 : 3, 9),
+    padding: theme.spacing(0, rail ? 3 : 0),
+    '& .logo-name': { opacity: rail ? 0 : 1, ...railFade },
+    ...(rail && {
+      '& > span': { gap: 0 },
+      '& .logo-name': { width: 0, opacity: 0 },
+      '& img': { maxWidth: space.logoMark },
+    }),
+  },
+}))
+
+// A link's or caption's words: they stay in the accessibility tree on the rail, where they fade and take no room.
+export const NavLabel = styled(
+  'span',
+  railProp,
+)<Rail>(({ rail = false }) => ({
+  display: 'block',
+  minWidth: 0,
+  overflow: 'hidden',
+  whiteSpace: 'nowrap',
+  opacity: rail ? 0 : 1,
+  ...railFade,
 }))
 
 // Mockup .ad-navcap: the "Nastavení" group label, in the desktop sidebar and the phone menu, not in the wrapping bar.
-export const NavCaption = styled('p')(({ theme }) => ({
+// On the rail a hairline holds its place, so the links under it do not move.
+export const NavCaption = styled(
+  'p',
+  railProp,
+)<Rail>(({ theme, rail = false }) => ({
+  position: 'relative',
   margin: 0,
   ...theme.typography.groupLabel,
   color: theme.vars.palette.text.secondary,
   padding: theme.spacing(0, 6, 2),
   [theme.breakpoints.between('sm', 'md')]: { display: 'none' },
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    insetInline: theme.spacing(3),
+    top: '50%',
+    height: space.hairline,
+    backgroundColor: theme.vars.palette.divider,
+    opacity: rail ? 1 : 0,
+    ...railFade,
+  },
+}))
+
+// The sidebar's own control: a row like a link's, quieter, its arrow pointing where the sidebar will go.
+export const NavToggle = styled(
+  ButtonBase,
+  railProp,
+)<Rail>(({ theme, rail = false }) => ({
+  ...navItem(theme),
+  flex: '0 0 auto',
+  justifyContent: 'flex-start',
+  gap: theme.spacing(6),
+  padding: theme.spacing(0, 6),
+  color: theme.vars.palette.text.secondary,
+  ...focusRing(theme),
+  '& > svg': {
+    flexShrink: 0,
+    transform: rail ? 'rotate(180deg)' : 'none',
+    transition: `transform ${ms(motion.state)} ${motion.ease}`,
+    [reducedMotion]: { transition: 'none' },
+  },
 }))
 
 // One row on a phone: only the centre's name gives way, so the menu button stays on screen with any name.

@@ -1,12 +1,15 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { expectThemeColour } from '../support/catalogue.ts'
-import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+import { expectMinTarget, expectNoHorizontalScroll, pageSettled } from '../support/page.ts'
 import { centreUrl, signInStaff } from '../support/stack.ts'
 
 // The staff navigation on a phone: a menu button in the top bar, the same links in a bottom sheet (the phone frames,
 // e.g. G-A1-phone, draw no navigation above the page). Read-only on the seed.
 
+const EXPANDED_SIDEBAR = 232
+const RAIL = 72
+const LOGO_MARK = 32
 const RECEPTION = 'test-reception'
 const ADMIN = 'test-centre-admin'
 const DESK_LINKS = ['Kalendář', 'Zákazníci', 'Check-in', 'Platby dne']
@@ -110,6 +113,49 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: 'Odhlásit se' })).toBeVisible()
   })
 }
+
+test('1280 px: the sidebar collapses to a rail, the page takes the room, and the choice survives a reload', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await openAs(page, ADMIN, '/calendar')
+  const sidebar = page.locator('aside').first()
+  const main = page.getByRole('main')
+  const nav = page.getByRole('navigation', { name: 'Hlavní navigace' })
+  const widthOf = async (locator: Locator) => Math.round((await locator.boundingBox())?.width ?? 0)
+  await pageSettled(page)
+  const fullMain = await widthOf(main)
+  expect(await widthOf(sidebar)).toBe(EXPANDED_SIDEBAR)
+
+  await page.getByRole('button', { name: 'Sbalit menu' }).click()
+  await expect.poll(() => widthOf(sidebar)).toBe(RAIL)
+  await expect.poll(() => widthOf(main)).toBe(fullMain + EXPANDED_SIDEBAR - RAIL)
+  await expectNoHorizontalScroll(page)
+
+  await expect(nav.getByRole('link')).toHaveCount(ADMIN_LINKS.length)
+  const audit = nav.getByRole('link', { name: 'Audit log' })
+  await expectMinTarget(audit)
+  await audit.hover()
+  await expect(page.getByRole('tooltip', { name: 'Audit log' })).toBeVisible()
+  await expectMinTarget(page.getByRole('button', { name: 'Odhlásit se' }))
+  await expectMinTarget(page.getByRole('button', { name: 'Rozbalit menu' }))
+  const home = page.getByRole('link', { name: /úvodní stránka/ })
+  await expectMinTarget(home)
+  expect(await widthOf(home.locator('img, span > span').first())).toBe(LOGO_MARK)
+  const calendar = page.getByRole('navigation', { name: 'Recepce' }).getByRole('link', { name: 'Kalendář' })
+  await expect(calendar).toHaveAttribute('aria-current', 'page')
+  await expect(calendar).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Rozbalit menu' })).toBeVisible()
+  expect(await widthOf(sidebar)).toBe(RAIL)
+
+  await page.getByRole('button', { name: 'Rozbalit menu' }).click()
+  await expect.poll(() => widthOf(sidebar)).toBe(EXPANDED_SIDEBAR)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sbalit menu' })).toBeVisible()
+  expect(await widthOf(sidebar)).toBe(EXPANDED_SIDEBAR)
+})
 
 test('768 px: the wrapping bar stays, no menu button', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })

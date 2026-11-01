@@ -29,7 +29,11 @@ export const CentreLogo = ({ className, withName = true }: CentreLogoProps) => {
       ) : (
         <Mark aria-hidden>{initials(centre.name)}</Mark>
       )}
-      {withName && <Name title={centre.name}>{centre.name}</Name>}
+      {withName && (
+        <Name className="logo-name" title={centre.name}>
+          {centre.name}
+        </Name>
+      )}
     </Logo>
   )
 }

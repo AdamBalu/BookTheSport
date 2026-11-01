@@ -27,6 +27,7 @@ import {
   STAFF_HOME_ROUTE,
 } from './routes'
 import { StaffLayout } from './StaffLayout'
+import { STAFF_RAIL_KEY } from './useStaffRail'
 
 describe('StaffLayout', () => {
   beforeEach(() => {
@@ -50,6 +51,53 @@ describe('StaffLayout', () => {
     expect(screen.getByRole('link', { name: 'Benefit cards' })).toHaveAttribute('href', ADMIN_BENEFIT_CARDS_ROUTE)
     expect(screen.getByRole('link', { name: 'Company and payments' })).toHaveAttribute('href', ADMIN_COMPANY_ROUTE)
     await signOutAndExpectCleared(user, auth, queryClient)
+  })
+
+  describe('the collapsed sidebar', () => {
+    afterEach(() => {
+      window.localStorage.removeItem(STAFF_RAIL_KEY)
+    })
+
+    it('starts expanded, and remembers the choice on this device across a new visit', async () => {
+      server.use(meHandler(() => staffMe('centre_admin')))
+      const user = userEvent.setup()
+      const first = renderWithProviders(<StaffLayout />)
+
+      expect(await screen.findByText('Martin S.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Collapse menu' }))
+      expect(screen.getByRole('button', { name: 'Expand menu' })).toBeInTheDocument()
+      first.unmount()
+
+      renderWithProviders(<StaffLayout />)
+      expect(await screen.findByRole('button', { name: 'Expand menu' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Collapse menu' })).not.toBeInTheDocument()
+    })
+
+    it('keeps every name for assistive technology and shows it in a tooltip on focus', async () => {
+      window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
+      server.use(meHandler(() => staffMe('centre_admin')))
+      const user = userEvent.setup()
+      renderWithProviders(<StaffLayout />)
+
+      expect(await screen.findByRole('link', { name: 'Audit log' })).toHaveAttribute('href', ADMIN_AUDIT_LOG_ROUTE)
+      expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+      expect(screen.getByText('Martin S.')).toBeInTheDocument()
+
+      await user.tab()
+      await user.tab()
+      expect(await screen.findByRole('tooltip', { name: 'Calendar' })).toBeInTheDocument()
+    })
+
+    it('expands again and remembers that too', async () => {
+      window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
+      server.use(meHandler(() => staffMe('reception')))
+      const user = userEvent.setup()
+      renderWithProviders(<StaffLayout />)
+
+      await user.click(await screen.findByRole('button', { name: 'Expand menu' }))
+      expect(screen.getByRole('button', { name: 'Collapse menu' })).toBeInTheDocument()
+      expect(window.localStorage.getItem(STAFF_RAIL_KEY)).toBe('expanded')
+    })
   })
 
   it('shows reception no staff-administration link', async () => {
@@ -130,6 +178,16 @@ describe('StaffLayout', () => {
 describe('StaffLayout on a phone', () => {
   beforeEach(() => {
     mockViewport('phone')
+  })
+
+  it('offers no toggle, whatever this device remembers', async () => {
+    window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
+    server.use(meHandler(() => staffMe('reception')))
+    renderWithProviders(<StaffLayout />)
+
+    expect(await screen.findByRole('button', { name: 'Menu' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /(Expand|Collapse) menu/ })).not.toBeInTheDocument()
+    window.localStorage.removeItem(STAFF_RAIL_KEY)
   })
 
   const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
