@@ -99,15 +99,15 @@ test.describe('Online checkout', () => {
   })
 
   test('going back to a paid checkout says it is paid, not that time ran out', async ({ page }) => {
-    // Known bug, reported by Payments QE: the page reads "Čas na dokončení vypršel". This turns red when it is fixed.
-    test.fail()
     await signInCustomerAt(page, WATCH, centreUrl('jih', '/bookings'))
     const orderId = await openCheckout(page, 3, day(11))
     await startCardPayment(page)
     await payOnGateway(page)
     await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible({ timeout: 30_000 })
     await page.goto(centreUrl('jih', `/book/checkout/${orderId}`))
-    await page.getByRole('heading', { level: 2 }).first().waitFor()
+    await expect(page.getByRole('heading', { name: 'Rezervováno' })).toBeVisible()
+    await expect(page.getByText(/^Zaplaceno /)).toBeVisible()
+    await expect(page.getByRole('main').getByRole('link', { name: 'Moje rezervace' })).toBeVisible()
     await expect(page.getByText('Čas na dokončení vypršel')).toHaveCount(0)
   })
 

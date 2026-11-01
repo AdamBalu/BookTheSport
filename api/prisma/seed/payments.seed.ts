@@ -224,7 +224,15 @@ async function seedJihGateway(tx: Tx, centreId: string, now: Date): Promise<stri
     },
   } as unknown as AppConfigService
   const { ciphertext, keyRef } = new GatewaySecretCipher(config).encrypt({ centreId, provider, merchantId }, secret)
-  const values = { provider, merchantId, secretCiphertext: ciphertext, keyRef, testMode: true, archivedAt: null }
+  const values = {
+    provider,
+    merchantId,
+    secretCiphertext: ciphertext,
+    keyRef,
+    testMode: true,
+    wentLiveAt: null,
+    archivedAt: null,
+  }
   await tx.paymentGatewayAccount.upsert({ where: { id }, create: { id, centreId, ...values }, update: values })
   return id
 }

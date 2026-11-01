@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { day, signInCustomerAt } from '../support/booking.ts'
 import { centreClient, expectApiError } from '../support/catalogue.ts'
 import { reseed } from '../support/customers.ts'
-import { psql, psqlOwner } from '../support/db.ts'
+import { psql } from '../support/db.ts'
 import { payAtDesk, payCourtOnline, paymentsWork, withLiveAllowedApi } from '../support/payments.ts'
 import { deskBook, H, quietWeekday, REFUND_RECEPTION, SEVER_RECEPTION, squash } from '../support/reception.ts'
 import { centreUrl, signInStaff } from '../support/stack.ts'
@@ -133,8 +133,6 @@ test('XC-23: going live reads what it takes back at each opening, and takes the 
     )
   })
   await context.close()
-  // The seed writes test mode over the account, which the check refuses on a centre that went live.
-  psqlOwner(`UPDATE payment_gateway_account SET went_live_at = NULL WHERE merchant_id = 'fake-merchant-1'`)
 })
 
 test("XC-3: another centre's ids answer 404, in the api and on the screen", async ({ page, request }) => {

@@ -139,8 +139,6 @@ test('PAY-4, NOT-2: a receipt, a refund and late money each reach the mailbox, w
 })
 
 test('§11.1: a billing PDF carries nosniff', async ({ request }) => {
-  // Known bug, reported by Payments QE: the two billing PDF routes send no X-Content-Type-Options. Red when it is fixed.
-  test.fail()
   const reception = await centreClient(request, RECEPTION)
   const documentId = psql(`SELECT id FROM billing_document WHERE rendered_at IS NOT NULL LIMIT 1`)
   paymentsWork()

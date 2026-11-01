@@ -340,6 +340,25 @@ describe('Payments seed', () => {
       expect(await numberOf(firstCash, 'receipt')).toBe(`JIH-${year}-000123`)
     }, 120_000)
 
+    it('puts an account that went live back on test mode, which only the seed may (one way in the product)', async () => {
+      await onJih((tx) =>
+        tx.paymentGatewayAccount.update({
+          where: { id: I.gatewayAccount },
+          data: { testMode: false, wentLiveAt: new Date() },
+        }),
+      )
+
+      await seedPayments(db)
+
+      const account = await onJih((tx) =>
+        tx.paymentGatewayAccount.findUniqueOrThrow({
+          where: { id: I.gatewayAccount },
+          select: { testMode: true, wentLiveAt: true },
+        }),
+      )
+      expect(account).toEqual({ testMode: true, wentLiveAt: null })
+    }, 120_000)
+
     it('takes back an account a person connected, and frees a seeded profile from what they left behind', async () => {
       await onJih(async (tx) => {
         await tx.paymentGatewayAccount.updateMany({ where: { centreId: JIH }, data: { archivedAt: new Date() } })
