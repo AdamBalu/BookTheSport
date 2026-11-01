@@ -10,6 +10,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { createCardTestApp } from '../customer-desk/card-fixtures'
 import { customerUrl, jihStaffId } from '../customer-desk/desk-fixtures'
+import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
 import { AFTER_THEM, inTenant, JIH, RichProfile, richProfile, SURVIVOR } from './erasure-fixtures'
@@ -69,6 +70,7 @@ describe('Figures across an erasure', () => {
       settledByBooking: [...(await port.settledByBooking(tx, bookingIds)).entries()],
       owedPastDue: await port.owedPastDue(tx, SURVIVOR, new Date(AFTER_THEM)),
       outstanding: await port.outstandingPastDue(tx, SURVIVOR, new Date(AFTER_THEM)),
+      credit: [...(await port.creditBalancesOf(tx, [SURVIVOR])).entries()],
     }))
   }
 
@@ -125,12 +127,13 @@ describe('Figures across an erasure', () => {
           confirmedByStaffId: staffId,
         },
       })
+      await plantCredit(tx, SURVIVOR, 25_000, new Date(AFTER_THEM))
     })
     before = { settlement: await settlement(), views: await views(), raw: await rawRows() }
     const res = await request(app.getHttpServer())
       .post(customerUrl(ANONYMISE_PATH, SURVIVOR))
       .set(getAuthHeader('test-centre-admin'))
-      .send({ acceptDebt: true })
+      .send({ acceptDebt: true, acceptCredit: true })
     expect(res.status).toBe(200)
   })
 
@@ -139,6 +142,7 @@ describe('Figures across an erasure', () => {
   })
 
   it('compares real figures: a debt, a confirmed benefit visit, bookings in every view', () => {
+    expect(before.settlement.credit).toEqual([[SURVIVOR, 25_000]])
     // A played unpaid charge is debt too since the ledger (payments design §2.2): the erased figures stay equal all the same.
     expect(before.settlement.owedPastDue).toBe(15_000 + 66_000)
     expect(before.settlement.outstanding.length).toBeGreaterThan(1)

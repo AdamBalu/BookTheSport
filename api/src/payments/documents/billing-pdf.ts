@@ -90,6 +90,7 @@ const lineText = (line: Line, timezone: string, language: Language): string => {
   if (FEE_KINDS.includes(line.kind)) return [line.label ?? copy.fee[line.kind] ?? '', ...court].join(DOT)
   if (line.kind === 'court_time' && court.length > 0) return court.join(DOT)
   if (line.kind === 'credit_payout') return copy.creditPayoutLine
+  if (line.kind === 'credit_top_up') return copy.creditTopUpLine
   return line.label ?? copy.fallbackLine
 }
 

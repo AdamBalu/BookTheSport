@@ -53,7 +53,7 @@ export interface DocumentHarness extends OrderFixtures {
   /** A confirmed booking of this customer, paid at the desk through the route: its receipt is issued, not yet rendered. */
   paidBooking: (options?: {
     totalMinor?: number
-    tender?: 'cash' | 'card_terminal'
+    tender?: 'cash' | 'card_terminal' | 'credit'
     profileId?: string
   }) => Promise<PaidBooking>
   invoice: (paymentId: string, identity?: TestUsername) => Promise<string>

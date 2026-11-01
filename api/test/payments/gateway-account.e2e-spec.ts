@@ -405,7 +405,10 @@ describe('PaymentGatewayController', () => {
       await patchMode(true).expect(200)
       const entries = await auditEntries()
       expect(entries.map(({ oldValues, newValues }) => [oldValues, newValues]).slice(1)).toEqual([
-        [{ testMode: true }, { testMode: false }],
+        [
+          { testMode: true, testCreditVoidedMinor: null, testCreditVoidedCount: null },
+          { testMode: false, testCreditVoidedMinor: 0, testCreditVoidedCount: 0 },
+        ],
         [{ testMode: false }, { testMode: true }],
       ])
     })

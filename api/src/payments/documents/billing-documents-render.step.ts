@@ -168,7 +168,12 @@ export class BillingDocumentsRenderStep {
     if (row.kind === BillingDocumentKind.receipt && row.paymentId !== null) {
       const payment = await tx.payment.findUniqueOrThrow({
         where: { id: row.paymentId },
-        select: { customerProfileId: true, tender: true, refunds: { select: { reason: true } } },
+        select: {
+          customerProfileId: true,
+          tender: true,
+          testCreditVoidedAt: true,
+          refunds: { select: { reason: true } },
+        },
       })
       return receiptMailWanted(payment)
         ? { recipientProfileId: payment.customerProfileId, kind: NotificationKind.payment_receipt }

@@ -80,6 +80,7 @@ describe('Products in erasure and copy', () => {
         creditMinor: 0,
         passMinor: 180_000,
         currency: 'CZK',
+        payoutAllowed: false,
         blockers: ['pass'],
         mergedProfiles: 0,
         hasLogin: false,

@@ -23,6 +23,7 @@ export const erasurePreview = (fields: Partial<CustomerErasurePreviewDto> = {}):
   creditMinor: 0,
   passMinor: 0,
   currency: 'CZK',
+  payoutAllowed: false,
   blockers: [],
   mergedProfiles: 0,
   hasLogin: false,

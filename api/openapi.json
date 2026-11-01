@@ -26033,7 +26033,8 @@
           "cash",
           "card_terminal",
           "online",
-          "voucher"
+          "voucher",
+          "credit"
         ]
       },
       "DailyRowDto": {
@@ -27660,6 +27661,9 @@
               }
             ]
           },
+          "payoutAllowed": {
+            "type": "boolean"
+          },
           "blockers": {
             "type": "array",
             "items": {
@@ -27679,6 +27683,7 @@
           "creditMinor",
           "passMinor",
           "currency",
+          "payoutAllowed",
           "blockers",
           "centreName",
           "current"
@@ -27781,6 +27786,9 @@
               }
             ]
           },
+          "payoutAllowed": {
+            "type": "boolean"
+          },
           "blockers": {
             "type": "array",
             "items": {
@@ -27800,6 +27808,7 @@
           "creditMinor",
           "passMinor",
           "currency",
+          "payoutAllowed",
           "blockers",
           "mergedProfiles",
           "hasLogin"

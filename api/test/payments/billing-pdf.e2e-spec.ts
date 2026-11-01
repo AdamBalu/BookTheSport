@@ -286,6 +286,30 @@ describe('renderBillingPdf', () => {
     expect(text).toContain('Firma Žluťoučká s.r.o.')
   })
 
+  it('a top-up line and a payout line say what they are, in both languages', async () => {
+    const lineOf = (kind: 'credit_top_up' | 'credit_payout') =>
+      line({
+        kind,
+        bookingId: null,
+        activityName: null,
+        resourceName: null,
+        startsAt: null,
+        endsAt: null,
+        vatRateBp: 0,
+      })
+    const printed = async (kind: 'credit_top_up' | 'credit_payout', language: 'cs' | 'en') =>
+      pdfText(
+        await renderBillingPdf(
+          input({ language, snapshot: snapshot({ lines: [lineOf(kind)], vatBreakdown: [] }) }),
+          null,
+        ),
+      )
+    expect(await printed('credit_top_up', 'cs')).toContain('Dobití kreditu')
+    expect(await printed('credit_top_up', 'en')).toContain('Credit top-up')
+    expect(await printed('credit_payout', 'cs')).toContain('Výplata kreditu')
+    expect(await printed('credit_payout', 'en')).toContain('Credit payout')
+  })
+
   it('a long document runs on over pages, each with its footer', async () => {
     const pdf = await renderBillingPdf(
       input({ snapshot: snapshot({ lines: Array.from({ length: 80 }, () => line()) }) }),

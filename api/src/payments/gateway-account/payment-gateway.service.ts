@@ -2,8 +2,9 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { PaymentProvider } from '../../../generated/prisma'
+import { ActorKind, PaymentProvider } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
+import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -11,6 +12,7 @@ import { AppConfigService } from '../../config/app-config.service'
 import { BROWSER_API_PREFIX } from '../../files/config'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CreditTopUpsService } from '../../sales/credit/credit-top-ups.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
 import { TenantDb } from '../../tenancy/tenant-db.service'
@@ -50,6 +52,8 @@ export class PaymentGatewayService {
     private readonly audit: AuditService,
     private readonly mapper: PaymentGatewayMapper,
     private readonly logger: CustomLogger,
+    private readonly actors: ActorContextStore,
+    private readonly topUps: CreditTopUpsService,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
 
@@ -95,13 +99,28 @@ export class PaymentGatewayService {
       data: { testMode: dto.testMode, updatedBy: this.scope.updatedBy() },
       select: ACCOUNT_SELECT,
     })
+    const voided = dto.testMode ? null : await this.voidTestMoney()
     await this.audit.record(this.txHost.tx, {
       entityType: 'PaymentGatewayAccount',
       entityId: saved.id,
       oldValues: this.mapper.auditedFields(current),
-      newValues: this.mapper.auditedFields(saved),
+      newValues: {
+        ...this.mapper.auditedFields(saved),
+        ...(voided && { testCreditVoidedMinor: voided.voidedMinor, testCreditVoidedCount: voided.voidedCount }),
+      },
     })
     return this.toDto(saved)
+  }
+
+  /** Same transaction as the switch (credit design §2.9), after the row: a test payment landing now then voids itself. */
+  private voidTestMoney(): Promise<{ voidedMinor: number; voidedCount: number }> {
+    const { staff } = this.actors.get()
+    if (!staff) throw new Error('A configuration route needs a staff actor (Access.staff).')
+    return this.topUps.voidTestMoney(
+      this.txHost.tx,
+      { kind: ActorKind.staff, staffId: staff.staffMemberId },
+      new Date(),
+    )
   }
 
   /** Archives: not offered from then on, while in-flight payments and refunds keep reading the row. */

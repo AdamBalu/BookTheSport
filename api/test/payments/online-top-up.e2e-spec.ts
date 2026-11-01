@@ -6,6 +6,7 @@ import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
+import { AppConfigService } from '../../src/config/app-config.service'
 import {
   COMGATE_NOTIFY_PATH,
   MY_PAYMENTS_PATH,
@@ -24,11 +25,13 @@ import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module
 import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
 import { RefundSender } from '../../src/payments/refunds/refund-sender'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { creditBalance } from '../../src/sales/ledger/balances'
+import { creditAvailable, creditBalance } from '../../src/sales/ledger/balances'
+import { creditMoveEntries, postLedger } from '../../src/sales/ledger/posting'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { createTestApp } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
+import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
@@ -708,6 +711,288 @@ describe('Topping up credit online', () => {
       expect(await creditOf(JANA)).toBe(accepting.before)
       expect(await orderBalance(accepting.orderId)).toBe(0)
       expect(await ledgerSum()).toBe(0)
+    })
+  })
+
+  /** §2.9: what a test-mode top-up left must not pay for a real court, or leave the drawer, once the centre is live. */
+  describe('test money at the switch to live (worked example H, Review Focus 4)', () => {
+    const GATEWAY_URL = centreUrl('jih', `/${PAYMENT_GATEWAY_PATH}`)
+    const switchMode = (testMode: boolean) =>
+      request(server()).patch(`${GATEWAY_URL}/mode`).set(getAuthHeader('test-centre-admin')).send({ testMode })
+    const allowLive = () => {
+      const config = app.get(AppConfigService)
+      const { payments } = config
+      jest.spyOn(config, 'payments', 'get').mockReturnValue({ ...payments, liveAllowed: true })
+    }
+    const voidedAtOf = async (paymentId: string) =>
+      (await onJih((tx) => tx.payment.findUniqueOrThrow({ where: { id: paymentId } }))).testCreditVoidedAt
+    /** The gateway's audit values written since this case began: the frozen clock gives them no usable order. */
+    let auditSeen: bigint[] = []
+    const auditIds = () =>
+      onJih(async (tx) =>
+        (
+          await tx.auditLogEntry.findMany({
+            where: { centreId: JIH, entityType: 'PaymentGatewayAccount' },
+            select: { id: true },
+          })
+        ).map(({ id }) => id),
+      )
+    const newAudits = () =>
+      onJih(async (tx) =>
+        (
+          await tx.auditLogEntry.findMany({
+            where: { centreId: JIH, entityType: 'PaymentGatewayAccount', id: { notIn: auditSeen } },
+            select: { newValues: true },
+          })
+        ).map(({ newValues }) => newValues),
+      )
+    const debt = (amountMinor: number) =>
+      onJih(async (tx) => {
+        const { id: orderId } = await tx.order.create({
+          data: { centreId: JIH, customerProfileId: JANA, currency: 'CZK' },
+        })
+        const part = await tx.orderDuePart.create({
+          data: {
+            centreId: JIH,
+            orderId,
+            seq: 1,
+            purpose: 'fee',
+            amountMinor,
+            dueAt: new Date(Date.parse(NOW) - 86_400_000),
+          },
+        })
+        await postFixtureDebt(tx, part)
+      })
+    const spendOnDebt = (expectedMinor: number) =>
+      request(server())
+        .post(centreUrl('jih', '/me/debts/credit-spend'))
+        .set(getAuthHeader('test-customer'))
+        .send({ expectedMinor })
+    const available = () => onJih((tx) => creditAvailable(tx, JANA, new Date(Date.now())))
+
+    beforeEach(async () => {
+      auditSeen = await auditIds()
+      // Each case starts on a centre in test mode with no test money from another case.
+      const { centreId } = await onJih((tx) =>
+        tx.paymentGatewayAccount.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } }),
+      )
+      await onJih((tx) =>
+        tx.paymentGatewayAccount.updateMany({ where: { centreId, archivedAt: null }, data: { testMode: true } }),
+      )
+      await onJih((tx) =>
+        tx.payment.updateMany({
+          where: { centreId: JIH, testMode: true },
+          data: { testCreditVoidedAt: new Date(NOW) },
+        }),
+      )
+      await onJih(async (tx) => {
+        for (const profileId of [JANA, TRUSTED])
+          await plantCredit(tx, profileId, 0 - (await creditBalance(tx, profileId)), new Date(NOW))
+      })
+    })
+
+    it('example H: 500 topped up, 200 spent: reverses 300, the balance 0, the order nets 0, and it stamps', async () => {
+      const { paymentId, orderId } = await paid(50000)
+      await debt(20000)
+      await spendOnDebt(20000).expect(201)
+      expect(await creditOf(JANA)).toBe(30000)
+
+      allowLive()
+      const res = await switchMode(false).expect(200)
+      expect(res.body).toMatchObject({ account: { testMode: false } })
+
+      expect(await creditOf(JANA)).toBe(0)
+      expect(await voidedAtOf(paymentId)).not.toBeNull()
+      expect(await postingsOf(orderId)).toEqual([
+        {
+          kind: 'credit_top_up',
+          entries: [
+            ['customer_credit', -50000],
+            ['order', 50000],
+          ],
+        },
+        {
+          kind: 'credit_top_up',
+          entries: [
+            ['customer_credit', 30000],
+            ['order', -30000],
+          ],
+        },
+        {
+          kind: 'payment',
+          entries: [
+            ['gateway_clearing', -30000],
+            ['order', 30000],
+          ],
+        },
+        {
+          kind: 'payment',
+          entries: [
+            ['gateway_clearing', 50000],
+            ['order', -50000],
+          ],
+        },
+      ])
+      expect(await orderBalance(orderId)).toBe(0)
+      expect(await ledgerSum()).toBe(0)
+      expect(await newAudits()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ testMode: false, testCreditVoidedMinor: 30000, testCreditVoidedCount: 1 }),
+        ]),
+      )
+      // The test receipt stays as it is, with its TEST number and no series.
+      const documents = await onJih((tx) => tx.billingDocument.findMany({ where: { paymentId } }))
+      expect(documents).toEqual([expect.objectContaining({ testMode: true, numberSeriesId: null })])
+
+      // A real booking cannot draw it.
+      await debt(10000)
+      const refused = await spendOnDebt(10000).expect(409)
+      expect(refused.body).toMatchObject({ code: 'CREDIT_CHANGED', details: ['0'] })
+    })
+
+    it('is idempotent: saving live again writes nothing, and test and live again voids nothing more', async () => {
+      const { paymentId } = await paid(50000)
+      allowLive()
+      await switchMode(false).expect(200)
+      const voidedAt = await voidedAtOf(paymentId)
+      expect(await creditOf(JANA)).toBe(0)
+      const entries = () => onJih((tx) => tx.ledgerEntry.count({ where: { centreId: JIH } }))
+      const before = await entries()
+      await switchMode(false).expect(200)
+      await switchMode(true).expect(200)
+      await switchMode(false).expect(200)
+      expect(await entries()).toBe(before)
+      expect(await voidedAtOf(paymentId)).toEqual(voidedAt)
+      expect(await newAudits()).toEqual(
+        expect.arrayContaining([expect.objectContaining({ testCreditVoidedMinor: 0, testCreditVoidedCount: 0 })]),
+      )
+    })
+
+    it('live, test, live: voids only the new, newest first, and real money stays', async () => {
+      const first = await paid(50000)
+      allowLive()
+      await switchMode(false).expect(200)
+      const voidedAt = await voidedAtOf(first.paymentId)
+      await switchMode(true).expect(200)
+      await onJih((tx) => plantCredit(tx, JANA, 100000, new Date(NOW)))
+      const older = await paid(75000)
+      const newer = await paid(10000)
+      await switchMode(false).expect(200)
+      expect(await creditOf(JANA)).toBe(100000)
+      expect(await voidedAtOf(first.paymentId)).toEqual(voidedAt)
+      expect(await voidedAtOf(older.paymentId)).not.toBeNull()
+      expect(await voidedAtOf(newer.paymentId)).not.toBeNull()
+      expect(await newAudits()).toEqual(
+        expect.arrayContaining([expect.objectContaining({ testCreditVoidedMinor: 85000, testCreditVoidedCount: 2 })]),
+      )
+      expect(await ledgerSum()).toBe(0)
+    })
+
+    it('on a merged profile: the money moved to the survivor, and it is taken from there', async () => {
+      const { id: survivor } = await onJih((tx) =>
+        tx.customerProfile.create({ data: { centreId: JIH, language: 'cs' }, select: { id: true } }),
+      )
+      const { paymentId, orderId } = await paid(75000, 'test-customer-trusted')
+      const { userAccountId } = await onJih((tx) => tx.customerProfile.findUniqueOrThrow({ where: { id: TRUSTED } }))
+      await onJih(async (tx) => {
+        await postLedger(tx, {
+          kind: 'profile_merge',
+          actor: { kind: 'system', staffId: null },
+          occurredAt: new Date(NOW),
+          entries: creditMoveEntries(TRUSTED, survivor, 75000),
+        })
+        await tx.customerProfile.update({
+          where: { id: TRUSTED },
+          data: { userAccountId: null, mergedIntoId: survivor, mergedAt: new Date(NOW) },
+        })
+      })
+      allowLive()
+      await switchMode(false).expect(200)
+      await onJih((tx) =>
+        tx.customerProfile.update({
+          where: { id: TRUSTED },
+          data: { userAccountId, mergedIntoId: null, mergedAt: null },
+        }),
+      )
+      expect({ duplicate: await creditOf(TRUSTED), survivor: await creditOf(survivor) }).toEqual({
+        duplicate: 0,
+        survivor: 0,
+      })
+      expect(await voidedAtOf(paymentId)).not.toBeNull()
+      expect(await orderBalance(orderId)).toBe(0)
+      expect(await ledgerSum()).toBe(0)
+    })
+
+    it('reads `available`: what a live payment reserves stays, and the rest goes', async () => {
+      const { paymentId } = await paid(50000)
+      const { id: accountId } = await onJih((tx) =>
+        tx.paymentGatewayAccount.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } }),
+      )
+      await onJih((tx) =>
+        tx.payment.create({
+          data: {
+            centreId: JIH,
+            customerProfileId: JANA,
+            gatewayAccountId: accountId,
+            provider: 'comgate',
+            tender: 'gateway',
+            status: 'pending',
+            amountMinor: 100,
+            currency: 'CZK',
+            testMode: true,
+            creditReservedMinor: 20000,
+          },
+        }),
+      )
+      allowLive()
+      await switchMode(false).expect(200)
+      expect(await creditOf(JANA)).toBe(20000)
+      expect(await available()).toBe(0)
+      expect(await voidedAtOf(paymentId)).not.toBeNull()
+    })
+
+    it('a refunded share is not voided twice: real money beside it stays', async () => {
+      const { paymentId, orderId } = await paid(75000)
+      const askRefund = await request(server())
+        .post(centreUrl('jih', `/${PAYMENTS_PATH}/${paymentId}/${PAYMENT_REFUNDS_PATH}`))
+        .set(getAuthHeader('test-reception-refund'))
+        .send({
+          clientRequestId: randomUUID(),
+          amountMinor: 25000,
+          target: 'original_method',
+          reason: 'customer_request',
+        })
+        .expect(201)
+      expect(askRefund.body).toHaveLength(1)
+      await onJih((tx) => plantCredit(tx, JANA, 100000, new Date(NOW)))
+      expect(await creditOf(JANA)).toBe(150000)
+      allowLive()
+      await switchMode(false).expect(200)
+      expect(await creditOf(JANA)).toBe(100000)
+      expect(await orderBalance(orderId)).toBe(0)
+      expect(await newAudits()).toEqual(
+        expect.arrayContaining([expect.objectContaining({ testCreditVoidedMinor: 50000 })]),
+      )
+    })
+
+    it('a test payment that lands after the switch is voided as it lands: no credit, no surplus refund', async () => {
+      const { paymentId, transId, orderId } = await started(75000)
+      allowLive()
+      await switchMode(false).expect(200)
+      expect(await voidedAtOf(paymentId)).toBeNull()
+      comgateFake.pay(transId)
+      await app.get(PaymentConfirmer, { strict: false }).sync(JIH, paymentId, 'reconcile')
+      expect(await creditOf(JANA)).toBe(0)
+      expect(await voidedAtOf(paymentId)).not.toBeNull()
+      expect(await refundsOf(paymentId)).toEqual([])
+      expect(await orderBalance(orderId)).toBe(0)
+      expect(await ledgerSum()).toBe(0)
+    })
+
+    it('a test top-up paid while still on test stays credit, and nothing is stamped', async () => {
+      const { paymentId } = await paid(50000)
+      expect(await creditOf(JANA)).toBe(50000)
+      expect(await voidedAtOf(paymentId)).toBeNull()
     })
   })
 })

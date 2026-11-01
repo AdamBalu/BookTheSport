@@ -1,4 +1,5 @@
 import { INestApplicationContext } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
@@ -10,9 +11,11 @@ import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module
 import { PaymentsWorkTask } from '../../src/payments/cron/payments-work.task'
 import { receiptMailWanted } from '../../src/payments/mail/payment-mail.source'
 import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
+import { creditBalance } from '../../src/sales/ledger/balances'
 import { createTestTaskContext } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
+import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
 import { pdfText } from '../utils/pdf-text'
@@ -107,7 +110,11 @@ describe('Payment e-mails', () => {
     const receipt = await h.receiptOf(paymentId)
     const mail = await one()
     expect(nbsp(mail.subject)).toBe(`Doklad o platbě ${receipt.number}`)
-    expect(textOf(mail)).toContain('Platbu 750 Kč jsme přijali.')
+    expect(textOf(mail)).toContain('Kredit dobitý')
+    expect(textOf(mail)).toContain('Kredit u Sportcentrum Jih jsme dobili o 750 Kč. Doklad je v příloze.')
+    expect(textOf(mail)).not.toContain('jsme přijali')
+    expect(pdfText(mail.attachments[0]?.content as Buffer)).toContain('Dobití kreditu')
+    expect(pdfText(mail.attachments[0]?.content as Buffer)).not.toContain('Položka 750')
     expect(mail.to).toBe('test-customer@example.com')
     expect(await deliver()).toEqual([])
   })
@@ -276,6 +283,9 @@ describe('Payment e-mails', () => {
     it('receiptMailWanted is the one predicate', () => {
       expect(receiptMailWanted({ tender: 'cash', refunds: [] })).toBe(true)
       expect(receiptMailWanted({ tender: 'voucher', refunds: [] })).toBe(false)
+      expect(receiptMailWanted({ tender: 'credit', refunds: [] })).toBe(false)
+      expect(receiptMailWanted({ tender: 'gateway', refunds: [], testCreditVoidedAt: new Date() })).toBe(false)
+      expect(receiptMailWanted({ tender: 'gateway', refunds: [], testCreditVoidedAt: null })).toBe(true)
       expect(receiptMailWanted({ tender: 'cash', refunds: [{ reason: 'surplus' }] })).toBe(true)
       expect(receiptMailWanted({ tender: 'cash', refunds: [{ reason: 'payment_too_late' }] })).toBe(false)
     })
@@ -312,6 +322,57 @@ describe('Payment e-mails', () => {
       await h.send.run()
       expect(h.sender.sent).toHaveLength(1)
       expect(h.sender.sent[0]?.attachments).toHaveLength(2)
+    })
+  })
+
+  describe('credit (credit design §2.4, §2.7)', () => {
+    const balance = () => h.onJih((tx) => creditBalance(tx, JANA))
+    const setBalance = async (amountMinor: number) => {
+      const current = await balance()
+      await h.onJih((tx) => plantCredit(tx, JANA, amountMinor - current, new Date()))
+    }
+
+    it('a draw at the desk has its receipt and no mail, so nothing claims money arrived', async () => {
+      await setBalance(20000)
+      await deliver()
+      const paid = await h.paidBooking({ totalMinor: 20000, tender: 'credit' })
+      const receipt = await h.receiptOf(paid.paymentId)
+      expect(await deliver()).toEqual([])
+      expect(await outboxOf(receipt.id)).toEqual([])
+      expect((await h.documentOf(receipt.id)).documentId).not.toBeNull()
+    })
+
+    it('a credit and a cash payment of one booking: two receipts, one mail, for the cash', async () => {
+      await setBalance(10000)
+      await deliver()
+      const { orderId, bookingId, paymentId } = await h.paidBooking({ totalMinor: 30000 })
+      expect({ orderId, bookingId }).toEqual({ orderId: expect.any(String), bookingId: expect.any(String) })
+      const second = await h.paidBooking({ totalMinor: 10000, tender: 'credit' })
+      const sent = await deliver()
+      expect(sent).toHaveLength(1)
+      expect(nbsp(sent[0]?.subject ?? '')).toBe(`Doklad o platbě ${(await h.receiptOf(paymentId)).number}`)
+      expect(await outboxOf((await h.receiptOf(second.paymentId)).id)).toEqual([])
+    })
+
+    it('a payout: the `refund_issued` mail goes out with its credit note, saying where the money went', async () => {
+      await h.onJih((tx) => tx.centreSettings.update({ where: { centreId: JIH }, data: { creditPayoutAllowed: true } }))
+      await setBalance(50000)
+      await deliver()
+      const res = await request(h.app.getHttpServer())
+        .post(centreUrl('jih', `/reception/customers/${JANA}/credit/payouts`))
+        .set(getAuthHeader('test-reception-refund'))
+        .send({ clientRequestId: randomUUID(), expectedMinor: 50000, tender: 'cash' })
+        .expect(201)
+      const refundId = (res.body as { id: string }).id
+      const note = await h.onJih((tx) => tx.billingDocument.findFirstOrThrow({ where: { centreId: JIH, refundId } }))
+      const mail = await one()
+      expect(nbsp(mail.subject)).toBe('Vrácení 500 Kč')
+      expect(textOf(mail)).toContain('500 Kč vám bylo vráceno hotově na recepci.')
+      expect(mail.attachments.map(({ filename }) => filename)).toEqual([`${note.number}.pdf`])
+      expect(pdfText(mail.attachments[0]?.content as Buffer)).toContain('Výplata kreditu')
+      expect(await outboxOf(note.id)).toEqual([
+        expect.objectContaining({ kind: 'refund_issued', recipientProfileId: JANA }),
+      ])
     })
   })
 

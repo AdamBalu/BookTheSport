@@ -14,6 +14,8 @@ import { BOOKING_COVERAGE_SELECT, coverageCourtOf } from '../../src/booking/book
 import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
 import { BOOKING_PATH, BOOKINGS_PATH, CONFIRM_PATH, ORDERS_PATH, PRICE_PATH } from '../../src/booking/config'
 import { ACTIVITIES_PATH, CATALOGUE_TAG } from '../../src/catalogue/config'
+import { DocumentService } from '../../src/documents/document.service'
+import { DocumentBytes } from '../../src/documents/document-bytes.service'
 import { CustomLogger } from '../../src/logging/logger.service'
 import {
   CREDIT_PAYOUTS_PATH,
@@ -29,6 +31,7 @@ import {
   RECEPTION_PAYMENTS_PATH,
   WALLET_PATH,
 } from '../../src/payments/config'
+import { BillingDocumentsRenderStep } from '../../src/payments/documents/billing-documents-render.step'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { creditBalance, outstandingRows, settledByBooking } from '../../src/sales/ledger/balances'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
@@ -691,6 +694,21 @@ describe('Online credit', () => {
       expect(documents.map((document) => document.kind)).toEqual(['receipt', 'receipt'])
       expect(await mails(held.orderId)).toBe(1)
       expect(await ledgerSum()).toBe(sumBefore)
+      // Review Focus 11: two receipts, one confirmation, and one receipt mail: the gateway's, the money that arrived.
+      await new BillingDocumentsRenderStep(
+        app.get(TenantDb),
+        app.get(DocumentService, { strict: false }),
+        app.get(DocumentBytes, { strict: false }),
+        app.get(CustomLogger),
+      ).run(JIH)
+      const receiptMails = await onJih((tx) =>
+        tx.notificationOutbox.findMany({
+          where: { kind: 'payment_receipt', dedupeKey: { in: documents.map((one) => `payment_receipt:${one.id}`) } },
+          select: { dedupeKey: true },
+        }),
+      )
+      const gatewayReceipt = documents.find((document) => document.paymentId === paymentId)
+      expect(receiptMails).toEqual([{ dedupeKey: `payment_receipt:${gatewayReceipt?.id ?? ''}` }])
     })
 
     it('a second refresh posts nothing more', async () => {

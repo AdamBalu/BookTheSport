@@ -353,6 +353,7 @@ describe('Desk tenders', () => {
         'card_terminal',
         'online',
         'voucher',
+        'credit',
       ])
       expect(sumOf(after, 'voucher')).toBe((sumOf(before, 'voucher') ?? 0) + 11100)
       expect(sumOf(after, 'online')).toBe(sumOf(before, 'online'))

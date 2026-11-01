@@ -12,6 +12,7 @@ import { CUSTOMER_LIST_EXPORT_PATH } from '../../src/customer-data/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createCardTestApp, JIH } from '../customer-desk/card-fixtures'
 import { deskProfile } from '../customer-desk/customer-fixtures'
+import { plantCredit } from '../sales/credit-fixtures'
 import { anonymiseProfile } from '../utils/anonymised.utils'
 import { accountIdOf, getAuthHeader, platformAdminToken } from '../utils/auth.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
@@ -21,7 +22,7 @@ import { createSupportGrant, deleteSupportGrants } from '../utils/support.utils'
 const URL = centreUrl('jih', `/${CUSTOMERS_TAG}/${CUSTOMER_LIST_EXPORT_PATH}`)
 const BOM = '﻿'
 const CRLF = '\r\n'
-const HEADER = 'Číslo zákazníka;Jméno;Příjmení;E-mail;Telefon;Jazyk;Skupiny;Marketingový souhlas;Vytvořeno'
+const HEADER = 'Číslo zákazníka;Jméno;Příjmení;E-mail;Telefon;Jazyk;Skupiny;Marketingový souhlas;Vytvořeno;Kredit'
 const G = PRICING_IDS.groups
 const GROUP = randomUUID()
 const CREATED = new Date('2026-03-10T22:30:00.000Z')
@@ -104,6 +105,7 @@ describe('CustomerExportController', () => {
     })
     formulaNumber = await numberOf(formula)
     memberNumber = await numberOf(member)
+    await inCentre(db, JIH, (tx) => plantCredit(tx, member, 123_450, CREATED))
   })
 
   afterEach(() => {
@@ -146,8 +148,8 @@ describe('CustomerExportController', () => {
         [
           `${BOM}${HEADER}`,
           // Folded last name: "-Útok" before "Řádná" after the fold; the semicolon quoted, the formula an apostrophe.
-          `${formulaNumber};"'=SUM(A1)";"'-Útok;Dvojí";"'=cmd@example.cz";+420731000551;cs;Exportní;ne;2026-03-10`,
-          `${memberNumber};Běla;Řádná;bela.radna@example.cz;+420731000552;cs;Exportní, Senioři 65+;ano;2026-03-10`,
+          `${formulaNumber};"'=SUM(A1)";"'-Útok;Dvojí";"'=cmd@example.cz";+420731000551;cs;Exportní;ne;2026-03-10;0,00`,
+          `${memberNumber};Běla;Řádná;bela.radna@example.cz;+420731000552;cs;Exportní, Senioři 65+;ano;2026-03-10;1234,50`,
           '',
         ].join(CRLF),
       )

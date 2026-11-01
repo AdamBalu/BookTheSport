@@ -1,4 +1,5 @@
 import { LedgerAccountKind, PaymentStatus } from '../../../generated/prisma'
+import { expiryDateOf } from '../../sales/credit/credit-anchor'
 import { ErasureBlockerEnum } from '../erasure/erasure.enum'
 import { PersonalDataInput, PersonalDataStep, StepBlocker, TenantTx } from '../personal-data.port'
 
@@ -100,6 +101,7 @@ export class PaymentsPersonalData implements PersonalDataStep {
     const creditAccounts = await tx.ledgerAccount.findMany({
       where: { kind: 'customer_credit', customerProfileId: profileIds },
       select: {
+        centreId: true,
         customerProfileId: true,
         currency: true,
         entries: {
@@ -109,21 +111,39 @@ export class PaymentsPersonalData implements PersonalDataStep {
       },
       orderBy: { id: 'asc' },
     })
-    return {
-      payments,
-      refunds,
-      billingDocuments,
-      credit: creditAccounts.map((account) => ({
+    const credit = []
+    for (const account of creditAccounts) {
+      // As the customer reads it: what the centre owes them is positive here, not debit positive.
+      const entries = account.entries.map((entry) => ({
+        amountMinor: Number(-entry.amountMinor),
+        kind: entry.transaction.kind,
+        occurredAt: entry.transaction.occurredAt,
+      }))
+      const balanceMinor = entries.reduce((sum, entry) => sum + entry.amountMinor, 0)
+      credit.push({
         customerProfileId: account.customerProfileId,
         currency: account.currency,
-        entries: account.entries.map((entry) => ({
-          // As the customer reads it: what the centre owes them is positive here, not debit positive.
-          amountMinor: Number(-entry.amountMinor),
-          kind: entry.transaction.kind,
-          occurredAt: entry.transaction.occurredAt,
-        })),
-      })),
+        balanceMinor,
+        expiresOn: balanceMinor > 0 ? await this.expiresOn(tx, account, input.timezone) : null,
+        entries,
+      })
     }
+    return { payments, refunds, billingDocuments, credit }
+  }
+
+  /** So the copy states what the customer has and until when (credit design §8.3): null with no rule. */
+  private async expiresOn(
+    tx: TenantTx,
+    account: { centreId: string; customerProfileId: string | null },
+    timezone: string,
+  ): Promise<string | null> {
+    if (account.customerProfileId === null) return null
+    const settings = await tx.centreSettings.findUnique({
+      where: { centreId: account.centreId },
+      select: { creditExpiryMonths: true },
+    })
+    const months = settings?.creditExpiryMonths ?? null
+    return expiryDateOf(tx, account.customerProfileId, { months, timezone })
   }
 
   async erase(tx: TenantTx, input: PersonalDataInput): Promise<Record<string, number>> {

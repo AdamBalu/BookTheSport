@@ -1,4 +1,4 @@
-import { Injectable, StreamableFile } from '@nestjs/common'
+import { Inject, Injectable, StreamableFile } from '@nestjs/common'
 
 import { ConsentKind, GroupJoinRule, PersonRelation } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
@@ -8,6 +8,7 @@ import { assertMayExport } from '../../auth/authorization/staff-permissions'
 import { fromLocalDate, todayIn } from '../../catalogue/availability/local-time'
 import { csvFile } from '../../common/csv/csv-cell'
 import { LIVE_PROFILE } from '../../customer/live-profile'
+import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { TenantTx } from '../personal-data.port'
@@ -45,6 +46,7 @@ export class CustomerListExportService {
     private readonly dataAccess: PersonalDataAccessService,
     private readonly audit: AuditService,
     private readonly mapper: CustomerCsvMapper,
+    @Inject(SETTLEMENT) private readonly settlement: Settlement,
   ) {}
 
   async export(requestedGroupId: string | undefined): Promise<StreamableFile> {
@@ -121,6 +123,7 @@ export class CustomerListExportService {
     const cells = this.mapper.toRows(profiles, {
       groups,
       marketing: new Map(consents.map((consent) => [consent.customerProfileId, consent.granted])),
+      credit: await this.settlement.creditBalancesOf(tx, ids),
       timezone: centre.timezone,
       language: defaultLanguage,
     })

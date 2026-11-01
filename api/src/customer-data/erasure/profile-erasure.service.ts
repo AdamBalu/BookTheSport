@@ -39,6 +39,7 @@ export interface ErasurePreview {
   creditMinor: number
   passMinor: number
   currency: Currency
+  payoutAllowed: boolean
   blockers: ErasureBlockerEnum[]
   mergedProfiles: number
   hasLogin: boolean
@@ -139,6 +140,10 @@ export class ProfileErasureService {
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CUSTOMER_ANONYMISED, 'This customer was anonymised.')
     const subject = await this.subjectOf(tx, profile, now)
     const { upcomingBookings, debtMinor, creditMinor, passMinor, blockers } = await this.blockersOf(tx, subject)
+    const settings = await tx.centreSettings.findUnique({
+      where: { centreId: profile.centreId },
+      select: { creditPayoutAllowed: true },
+    })
     return {
       centreName: subject.centre.name,
       upcomingBookings,
@@ -146,6 +151,7 @@ export class ProfileErasureService {
       creditMinor,
       passMinor,
       currency: subject.centre.currency,
+      payoutAllowed: settings?.creditPayoutAllowed ?? false,
       blockers,
       mergedProfiles: subject.input.profileIds.length - 1,
       hasLogin: subject.input.accountId !== null,

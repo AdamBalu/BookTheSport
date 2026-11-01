@@ -181,6 +181,8 @@ export class PaymentConfirmer {
     // Read before the posting, after the named point: what was settled meanwhile, at the desk, is surplus here.
     const surplus = payment.heldOrderId === null ? await this.surplusOf(tx, payment) : []
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
+    if (payment.heldOrderId === null && payment.testMode)
+      await this.topUps.voidIfAccountWentLive(tx, payment, SYSTEM, now)
     const confirmed = held?.outcome === 'confirmed' ? held : null
     if (surplus.length > 0)
       await this.refunds.requestSystemForPayment(

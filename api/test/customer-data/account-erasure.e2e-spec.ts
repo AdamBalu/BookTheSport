@@ -276,6 +276,7 @@ describe('Account erasure', () => {
             creditMinor: 0,
             passMinor: 0,
             currency: 'EUR',
+            payoutAllowed: false,
             blockers: [],
           },
           {
@@ -286,6 +287,7 @@ describe('Account erasure', () => {
             creditMinor: 0,
             passMinor: 0,
             currency: 'CZK',
+            payoutAllowed: false,
             blockers: ['upcoming_booking'],
           },
         ],
@@ -803,6 +805,7 @@ describe('Account erasure', () => {
           'hasLogin',
           'mergedProfiles',
           'passMinor',
+          'payoutAllowed',
           'upcomingBookings',
         ].sort(),
       )

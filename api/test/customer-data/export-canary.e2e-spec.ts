@@ -14,6 +14,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { participate } from '../booking/check-in-fixtures'
 import { cardBooking, createCardTestApp, deskProfile, JIH } from '../customer-desk/card-fixtures'
 import { jihStaffId } from '../customer-desk/desk-fixtures'
+import { plantCredit } from '../sales/credit-fixtures'
 import { anonymiseProfile } from '../utils/anonymised.utils'
 import { accountIdOf, getAuthHeader, platformAdminToken } from '../utils/auth.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
@@ -456,6 +457,73 @@ describe('Personal data export', () => {
           expect(section(copyOf(await exportOwn().expect(200))).length).toBeGreaterThan(0)
         },
       )
+    })
+
+    it('states the balance and its expiry, with a credit payment and a payout (credit design §8.3)', async () => {
+      const settings = (creditExpiryMonths: number | null) =>
+        inCentre(db, JIH, (tx) => tx.centreSettings.update({ where: { centreId: JIH }, data: { creditExpiryMonths } }))
+      const expectedBefore = copyOf(await exportOwn().expect(200)).credit
+      const payments = { payment: randomUUID(), refund: randomUUID() }
+      await inCentre(db, JIH, async (tx) => {
+        await plantCredit(tx, CUSTOMER, 50_000, AT)
+        const { id: orderId } = await tx.order.findFirstOrThrow({ where: { customerProfileId: CUSTOMER } })
+        const { id: ledgerTransactionId } = await tx.ledgerTransaction.create({
+          data: { centreId: JIH, kind: 'refund', actorKind: 'staff', currency: 'CZK', occurredAt: AT },
+        })
+        await tx.payment.create({
+          data: {
+            id: payments.payment,
+            centreId: JIH,
+            customerProfileId: CUSTOMER,
+            tender: 'credit',
+            status: 'paid',
+            amountMinor: 12_300,
+            currency: 'CZK',
+            paidAt: AT,
+          },
+        })
+        await tx.refund.create({
+          data: {
+            id: payments.refund,
+            centreId: JIH,
+            orderId,
+            ledgerTransactionId,
+            actorKind: 'staff',
+            target: 'original_method',
+            tender: 'cash',
+            status: 'accepted',
+            reason: 'credit_payout',
+            amountMinor: 4_500,
+            acceptedAt: AT,
+          },
+        })
+      })
+      await settings(12)
+      const file = copyOf(await exportOwn().expect(200))
+      await settings(null)
+      const ownAccount = file.credit.find((account) => account.customerProfileId === CUSTOMER)
+      const balanceBefore = expectedBefore.find((account) => account.customerProfileId === CUSTOMER)?.balanceMinor
+      expect(ownAccount).toEqual(
+        expect.objectContaining({
+          balanceMinor: Number(balanceBefore ?? 0) + 50_000,
+          expiresOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        }),
+      )
+      expect(ownAccount?.entries).toEqual(
+        expect.arrayContaining([expect.objectContaining({ amountMinor: 50_000, kind: 'opening_balance' })]),
+      )
+      expect(file.payments).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: payments.payment, tender: 'credit' })]),
+      )
+      expect(file.refunds).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: payments.refund, reason: 'credit_payout', paymentId: null, tender: 'cash' }),
+        ]),
+      )
+      const noRule = copyOf(await exportOwn().expect(200)).credit.find(
+        (account) => account.customerProfileId === CUSTOMER,
+      )
+      expect(noRule?.expiresOn).toBeNull()
     })
 
     it('has soft-deleted rows, with when they were deleted', async () => {

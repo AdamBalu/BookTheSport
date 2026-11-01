@@ -44,6 +44,10 @@ class ErasureCountsDto {
   @ApiProperty({ enum: Currency, enumName: 'Currency' })
   currency: Currency
 
+  /** The centre pays credit out at the desk, so the dialog may offer that first (credit design §8.3). */
+  @ApiProperty()
+  payoutAllowed: boolean
+
   @ApiProperty({ enum: ErasureBlockerEnum, enumName: 'ErasureBlocker', isArray: true })
   blockers: ErasureBlockerEnum[]
 }

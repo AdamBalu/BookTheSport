@@ -14,6 +14,7 @@ export class ErasureMapper {
       creditMinor: preview.creditMinor,
       passMinor: preview.passMinor,
       currency: preview.currency,
+      payoutAllowed: preview.payoutAllowed,
       blockers: preview.blockers,
       mergedProfiles: preview.mergedProfiles,
       hasLogin: preview.hasLogin,
@@ -29,6 +30,7 @@ export class ErasureMapper {
       creditMinor: preview.creditMinor,
       passMinor: preview.passMinor,
       currency: preview.currency,
+      payoutAllowed: preview.payoutAllowed,
       blockers: preview.blockers,
     }
   }

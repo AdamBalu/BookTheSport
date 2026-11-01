@@ -2,8 +2,11 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 
 import {
   DuePartPurpose,
+  LedgerAccountKind,
   LedgerTransactionKind,
   OrderLineKind,
+  PaymentStatus,
+  Prisma,
   Refund,
   RefundReason,
   RefundTarget,
@@ -12,7 +15,7 @@ import {
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { LedgerService } from '../ledger/ledger.service'
-import { creditPayoutEntries, creditTopUpEntries, currentCentre, LedgerActor } from '../ledger/posting'
+import { creditPayoutEntries, creditTopUpEntries, currentCentre, LedgerActor, paymentEntries } from '../ledger/posting'
 import { RefundWriter } from '../refunds/refund-writer.service'
 import type { TenantTx } from '../settlement/settlement.port'
 import { CreditService } from './credit.service'
@@ -22,6 +25,23 @@ interface TopUpOrder {
   orderId: string
   duePartId: string
 }
+
+/** A paid top-up in test money nothing has voided yet (credit design §2.9). */
+const UNVOIDED_TEST_TOP_UP = {
+  status: PaymentStatus.paid,
+  testMode: true,
+  testCreditVoidedAt: null,
+  parts: { some: { order: { lines: { some: { kind: OrderLineKind.credit_top_up } } } } },
+} satisfies Prisma.PaymentWhereInput
+
+const TEST_TOP_UP_SELECT = {
+  id: true,
+  tender: true,
+  customerProfile: { select: { id: true, mergedIntoId: true } },
+  parts: { select: { orderId: true, orderDuePartId: true } },
+} satisfies Prisma.PaymentSelect
+
+type TestTopUp = Prisma.PaymentGetPayload<{ select: typeof TEST_TOP_UP_SELECT }>
 
 /**
  * A top-up is an order with no booking (credit design §2.1, §2.3): one `credit_top_up` line at VAT 0, so no booking total
@@ -173,6 +193,91 @@ export class CreditTopUpsService {
       },
       input.clientRequestId,
     )
+  }
+
+  /**
+   * Going live (credit design §2.9, worked example H): test money must not pay for a real court or leave the drawer as real
+   * cash. Newest first, each reverses what is still available of it, so what was spent stays spent. Order locks first, all
+   * of them, then each account. In the caller's transaction, the one that switches the mode. Answers what it took.
+   */
+  async voidTestMoney(
+    tx: TenantTx,
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<{ voidedMinor: number; voidedCount: number }> {
+    const topUps = await tx.payment.findMany({
+      where: UNVOIDED_TEST_TOP_UP,
+      select: TEST_TOP_UP_SELECT,
+      orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+    })
+    const orderIds = topUps.flatMap((topUp) => topUp.parts.map((part) => part.orderId))
+    for (const orderId of [...new Set(orderIds)].sort())
+      await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+    let voidedMinor = 0
+    for (const topUp of topUps) voidedMinor += await this.voidTopUp(tx, topUp, actor, now)
+    return { voidedMinor, voidedCount: topUps.length }
+  }
+
+  /**
+   * Test money that arrives after the switch was in no walk: a payment keeps the mode it started in (payments design §3).
+   * It is voided as it lands, so the pinned account going live cannot leave a hole. `FOR SHARE` makes a switch running now
+   * either see this payment as paid, or be seen as live here. The caller locked the order and posted the money.
+   */
+  async voidIfAccountWentLive(
+    tx: TenantTx,
+    payment: { id: string; gatewayAccountId: string | null },
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<void> {
+    if (payment.gatewayAccountId === null) return
+    const [account] = await tx.$queryRaw<{ test_mode: boolean }[]>`
+      SELECT test_mode FROM payment_gateway_account WHERE id = ${payment.gatewayAccountId}::uuid FOR SHARE`
+    if (account?.test_mode !== false) return
+    const topUp = await tx.payment.findFirst({
+      where: { id: payment.id, ...UNVOIDED_TEST_TOP_UP },
+      select: TEST_TOP_UP_SELECT,
+    })
+    if (topUp !== null) await this.voidTopUp(tx, topUp, actor, now)
+  }
+
+  /**
+   * `credit_top_up` and `payment` with opposite signs on the order's part, so it still nets 0, then the stamp that keeps a
+   * later switch off it. The charge's net, not the payment's sum: a refund has already taken its share back. On the
+   * survivor, where a merge moved the money.
+   */
+  private async voidTopUp(tx: TenantTx, topUp: TestTopUp, actor: LedgerActor, now: Date): Promise<number> {
+    const [part] = topUp.parts
+    if (part === undefined) throw new Error('A paid top-up has its part.')
+    const profileId = topUp.customerProfile.mergedIntoId ?? topUp.customerProfile.id
+    await this.credit.lock(tx, profileId)
+    const charged = await tx.ledgerEntry.aggregate({
+      where: {
+        orderDuePartId: part.orderDuePartId,
+        account: { kind: LedgerAccountKind.order },
+        transaction: { kind: LedgerTransactionKind.credit_top_up },
+      },
+      _sum: { amountMinor: true },
+    })
+    const amountMinor = Math.min(await this.credit.available(tx, profileId, now), Number(charged._sum.amountMinor ?? 0))
+    if (amountMinor > 0) {
+      const { orderId, orderDuePartId } = part
+      await this.ledger.post(tx, {
+        kind: LedgerTransactionKind.credit_top_up,
+        actor,
+        occurredAt: now,
+        entries: creditTopUpEntries(orderId, orderDuePartId, profileId, 0 - amountMinor),
+      })
+      await this.ledger.post(tx, {
+        kind: LedgerTransactionKind.payment,
+        actor,
+        occurredAt: now,
+        entries: paymentEntries({ tender: topUp.tender, amountMinor: 0 - amountMinor, roundingMinor: 0 }, [
+          { orderId, orderDuePartId, bookingId: null, amountMinor: 0 - amountMinor },
+        ]),
+      })
+    }
+    await tx.payment.update({ where: { id: topUp.id }, data: { testCreditVoidedAt: now } })
+    return amountMinor
   }
 
   /** An order with no booking: one line at VAT 0, so no booking total or price reader sees it, and one part due now. */

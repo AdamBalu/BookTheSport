@@ -18,6 +18,7 @@ export const jihErasureCentre: ErasureCentreDto = {
   creditMinor: 0,
   passMinor: 0,
   currency: 'CZK',
+  payoutAllowed: false,
   blockers: [],
 }
 
@@ -29,6 +30,7 @@ export const severErasureCentre: ErasureCentreDto = {
   creditMinor: 0,
   passMinor: 0,
   currency: 'EUR',
+  payoutAllowed: false,
   blockers: [],
 }
 

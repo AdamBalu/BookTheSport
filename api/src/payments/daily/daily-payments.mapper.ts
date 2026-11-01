@@ -15,8 +15,8 @@ import {
 import { DailyItemKindEnum, DailyMethodEnum, DailyRowKindEnum } from './daily-payments.enum'
 
 /**
- * The method is a function of the tender alone (credit design §8.1). Null means no outside money moved, so the row is
- * not on this list and in no sum: a draw on credit, and a refund to credit, whose `tender` is null.
+ * The method is a function of the tender alone (credit design §8.1). Null means nothing was tendered, so the row is not on
+ * this list and in no sum: a refund to credit, whose `tender` is null. A draw on credit is its own method, "not income".
  */
 export function methodOf(tender: Tender | null): DailyMethodEnum | null {
   switch (tender) {
@@ -29,6 +29,7 @@ export function methodOf(tender: Tender | null): DailyMethodEnum | null {
     case Tender.voucher:
       return DailyMethodEnum.VOUCHER
     case Tender.credit:
+      return DailyMethodEnum.CREDIT
     case null:
       return null
   }
@@ -42,6 +43,7 @@ const METHODS: readonly DailyMethodEnum[] = [
   DailyMethodEnum.CARD_TERMINAL,
   DailyMethodEnum.ONLINE,
   DailyMethodEnum.VOUCHER,
+  DailyMethodEnum.CREDIT,
 ]
 
 export const DAILY_CUSTOMER_SELECT = {
@@ -195,13 +197,15 @@ export class DailyPaymentsMapper {
     })
   }
 
+  /** What each took in. A draw on credit is not income, so it has its method row and no share here (G-KC8). */
   toByStaff(groups: readonly DailyGroup[], names: ReadonlyMap<string, string | null>): DailyStaffSumDto[] {
-    const staffIds = unique(groups.flatMap((group) => (group.staffMemberId === null ? [] : [group.staffMemberId])))
+    const income = groups.filter((group) => group.tender !== Tender.credit)
+    const staffIds = unique(income.flatMap((group) => (group.staffMemberId === null ? [] : [group.staffMemberId])))
     return staffIds
       .map((staffMemberId) => ({
         staffMemberId,
         name: names.get(staffMemberId) ?? null,
-        ...this.figuresOf(groups.filter((group) => group.staffMemberId === staffMemberId)),
+        ...this.figuresOf(income.filter((group) => group.staffMemberId === staffMemberId)),
       }))
       .filter((row) => row.count + row.refundCount > 0)
       .sort((a, b) => b.sumMinor - a.sumMinor || a.staffMemberId.localeCompare(b.staffMemberId))

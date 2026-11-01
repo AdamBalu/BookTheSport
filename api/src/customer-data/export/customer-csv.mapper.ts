@@ -20,6 +20,8 @@ export interface CustomerCsvExtra {
   groups: ReadonlyMap<string, readonly string[]>
   /** The current marketing consent, per profile; none recorded reads as no. */
   marketing: ReadonlyMap<string, boolean>
+  /** The credit balance in minor units, per profile; none reads as 0. */
+  credit: ReadonlyMap<string, number>
   timezone: string
   language: Language
 }
@@ -35,8 +37,20 @@ const HEADERS: Record<Language, readonly string[]> = {
     'Skupiny',
     'Marketingový souhlas',
     'Vytvořeno',
+    'Kredit',
   ],
-  en: ['Customer number', 'First name', 'Last name', 'E-mail', 'Phone', 'Language', 'Groups', 'Marketing', 'Created'],
+  en: [
+    'Customer number',
+    'First name',
+    'Last name',
+    'E-mail',
+    'Phone',
+    'Language',
+    'Groups',
+    'Marketing',
+    'Created',
+    'Credit',
+  ],
 }
 
 const YES_NO: Record<Language, Record<'yes' | 'no', string>> = {
@@ -45,6 +59,9 @@ const YES_NO: Record<Language, Record<'yes' | 'no', string>> = {
 }
 
 const PHONE_E164 = /^\+\d+$/
+
+/** A number Excel in Czech reads: a decimal comma, never a text cell. */
+const money = (minor: number): string => (minor / 100).toFixed(2).replace('.', ',')
 
 /** A stored E.164 number is digits behind a plus and cannot run as a formula, so it keeps its plus without the guard. */
 const phoneCell = (value: string | null): string => {
@@ -71,6 +88,7 @@ export class CustomerCsvMapper {
           textCell((extra.groups.get(profile.id) ?? []).join(', ')),
           extra.marketing.get(profile.id) === true ? yesNo.yes : yesNo.no,
           todayIn(extra.timezone, profile.createdAt),
+          money(extra.credit.get(profile.id) ?? 0),
         ]
       }),
     ]

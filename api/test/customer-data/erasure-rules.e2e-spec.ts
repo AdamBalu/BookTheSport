@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
 import { ClsService } from 'nestjs-cls'
 import { randomUUID } from 'node:crypto'
 import request from 'supertest'
@@ -15,10 +16,16 @@ import { ErasureReapplyService } from '../../src/customer-data/erasure/erasure-r
 import { ProfileErasureService } from '../../src/customer-data/erasure/profile-erasure.service'
 import { CARD_PATH, MERGE_PATH, NOTES_PATH, SEARCH_PATH } from '../../src/customer-desk/config'
 import { DocumentStore } from '../../src/documents/store/document-store'
+import { CustomLogger } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { CreditService } from '../../src/sales/credit/credit.service'
+import { CreditExpiryTask } from '../../src/sales/credit/cron/credit-expiry.task'
+import { creditBalance } from '../../src/sales/ledger/balances'
+import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { RECEPTION_BOOKINGS } from '../booking/reception-fixtures'
 import { cardBooking, createCardTestApp, deskProfile, plusHours } from '../customer-desk/card-fixtures'
 import { customerUrl } from '../customer-desk/desk-fixtures'
+import { anchorFor, plantCredit, plantWarning, RULE_MONTHS } from '../sales/credit-fixtures'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { ownerBooking } from '../utils/booking.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
@@ -193,6 +200,140 @@ describe('Erasure rules', () => {
     })
   })
 
+  describe('a credit balance (credit design §8.3)', () => {
+    const withCredit = async (amountMinor: number, occurredAt: Date = now) => {
+      const profileId = await freshProfile()
+      await onJih((tx) => plantCredit(tx, profileId, amountMinor, occurredAt))
+      return profileId
+    }
+    const balanceOf = (profileId: string) => onJih((tx) => creditBalance(tx, profileId))
+    const transactionCount = () => onJih((tx) => tx.ledgerTransaction.count({ where: { centreId: JIH } }))
+    const accepting = { acceptDebt: false, acceptCredit: true, acceptPass: false }
+    /** A gateway payment in flight, reserving credit with nothing posted (§2.4). */
+    const reserve = (profileId: string, creditReservedMinor: number) =>
+      onJih(async (tx) => {
+        const account = await tx.paymentGatewayAccount.create({
+          data: {
+            centreId: JIH,
+            provider: 'comgate',
+            merchantId: `merchant-${randomUUID()}`,
+            secretCiphertext: Buffer.from('not-a-secret'),
+            keyRef: 'erasure-rules-key',
+            archivedAt: new Date(),
+          },
+        })
+        await tx.payment.create({
+          data: {
+            centreId: JIH,
+            customerProfileId: profileId,
+            gatewayAccountId: account.id,
+            provider: 'comgate',
+            tender: 'gateway',
+            status: 'pending',
+            amountMinor: 100,
+            currency: 'CZK',
+            creditReservedMinor,
+          },
+        })
+      })
+
+    it('each mode: the customer and staff without the tick refuse; staff with it, a resume and the rest go', async () => {
+      const customer = await withCredit(40_000)
+      expect(await refusalOf(eraseAs(customer, { kind: 'customer' }))).toEqual(blocked(['credit']))
+      const refused = { kind: 'staff' as const, acceptDebt: true, acceptCredit: false, acceptPass: true }
+      expect(await refusalOf(eraseAs(customer, refused))).toEqual(blocked(['credit']))
+      expect((await stateOf(customer)).anonymisedAt).toBeNull()
+
+      const viaStaff = await withCredit(40_000)
+      const res = await api()
+        .post(customerUrl(ANONYMISE_PATH, viaStaff))
+        .set(admin())
+        .send({ acceptDebt: false, acceptCredit: true })
+      expect(res.status).toBe(200)
+      for (const mode of [{ kind: 'everywhere' }, { kind: 'inactivity' }, { kind: 'resume' }] as const) {
+        const profileId = await withCredit(40_000)
+        await eraseAs(profileId, mode)
+        expect({ mode: mode.kind, erased: (await stateOf(profileId)).anonymisedAt !== null }).toEqual({
+          mode: mode.kind,
+          erased: true,
+        })
+        expect(await balanceOf(profileId)).toBe(40_000)
+      }
+      expect(await balanceOf(viaStaff)).toBe(40_000)
+    })
+
+    it('`acceptCredit` posts nothing: the same balance, no new transaction, no expiry', async () => {
+      const profileId = await withCredit(25_000)
+      const before = await transactionCount()
+      const res = await api()
+        .post(customerUrl(ANONYMISE_PATH, profileId))
+        .set(admin())
+        .send({ acceptDebt: false, acceptCredit: true })
+      expect(res.status).toBe(200)
+      expect(await transactionCount()).toBe(before)
+      expect(await balanceOf(profileId)).toBe(25_000)
+    })
+
+    it('a balance alone is `credit`, a reservation alone is `pending_payment`, each by its own figure', async () => {
+      const alone = await withCredit(15_000)
+      expect((await preview(alone)).body).toMatchObject({ creditMinor: 15_000, blockers: ['credit'] })
+
+      const reservedAll = await withCredit(15_000)
+      await reserve(reservedAll, 15_000)
+      // The blocker reads the balance, not what is available: the money is still theirs, and a payment may yet arrive.
+      expect((await preview(reservedAll)).body).toMatchObject({
+        creditMinor: 15_000,
+        blockers: ['credit', 'pending_payment'],
+      })
+      const accepted = await refusalOf(eraseAs(reservedAll, { kind: 'staff', ...accepting }))
+      expect(accepted).toEqual(blocked(['pending_payment']))
+
+      const empty = await freshProfile()
+      await reserve(empty, 5_000)
+      expect((await preview(empty)).body).toMatchObject({ creditMinor: 0, blockers: ['pending_payment'] })
+    })
+
+    it('the preview says whether the centre pays out, as the setting does', async () => {
+      const setPayout = (creditPayoutAllowed: boolean) =>
+        onJih((tx) => tx.centreSettings.update({ where: { centreId: JIH }, data: { creditPayoutAllowed } }))
+      const profileId = await withCredit(1_000)
+      expect((await preview(profileId)).body.payoutAllowed).toBe(false)
+      await setPayout(true)
+      expect((await preview(profileId)).body.payoutAllowed).toBe(true)
+      await setPayout(false)
+    })
+
+    it('the expiry task skips the result, and takes the same balance from one left named', async () => {
+      const lastDay = '2026-10-01'
+      const anchor = anchorFor(lastDay)
+      const task = new CreditExpiryTask(
+        app.get(TransactionHost),
+        app.get(TenantDb),
+        app.get(CreditService, { strict: false }),
+        app.get(CustomLogger, { strict: false }),
+      )
+      await onJih((tx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data: { creditExpiryMonths: RULE_MONTHS } }),
+      )
+      const erased = await withCredit(30_000, anchor)
+      const named = await withCredit(30_000, anchor)
+      for (const profileId of [erased, named]) {
+        await onJih((tx) =>
+          tx.customerProfile.update({ where: { id: profileId }, data: { emailNormalized: `${profileId}@example.cz` } }),
+        )
+        await plantWarning(db, JIH, profileId, lastDay, { status: 'sent', sentAt: plusHours(now, -24 * 60) })
+      }
+      await api()
+        .post(customerUrl(ANONYMISE_PATH, erased))
+        .set(admin())
+        .send({ acceptDebt: false, acceptCredit: true })
+        .expect(200)
+      await app.get(ClsService).run(() => task.run(now))
+      await onJih((tx) => tx.centreSettings.update({ where: { centreId: JIH }, data: { creditExpiryMonths: null } }))
+      expect({ erased: await balanceOf(erased), named: await balanceOf(named) }).toEqual({ erased: 30_000, named: 0 })
+    })
+  })
+
   describe(`[GET] ${ERASURE_PREVIEW_PATH}`, () => {
     it('has the staff security matrix, no foreign id, no support access, and no-store', async () => {
       const profileId = await freshProfile()
@@ -221,6 +362,7 @@ describe('Erasure rules', () => {
           creditMinor: 0,
           passMinor: 0,
           currency: 'CZK',
+          payoutAllowed: false,
           blockers: [],
           mergedProfiles: 0,
           hasLogin: true,
@@ -241,6 +383,7 @@ describe('Erasure rules', () => {
         creditMinor: 0,
         passMinor: 0,
         currency: 'CZK',
+        payoutAllowed: false,
         blockers: ['upcoming_booking', 'debt'],
         mergedProfiles: 1,
         hasLogin: false,

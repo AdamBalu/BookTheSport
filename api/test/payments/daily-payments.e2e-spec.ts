@@ -14,6 +14,7 @@ import {
 import { DailyPaymentsDto } from '../../src/payments/daily/daily-payments.dto'
 import { DailyMethodEnum } from '../../src/payments/daily/daily-payments.enum'
 import { methodOf } from '../../src/payments/daily/daily-payments.mapper'
+import { creditBalance } from '../../src/sales/ledger/balances'
 import { anonymiseProfile } from '../utils/anonymised.utils'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
@@ -198,7 +199,7 @@ describe('DailyPaymentsController', () => {
       expect(ids).not.toEqual(expect.arrayContaining([before, after]))
     })
 
-    it('an empty day answers empty lists, and all four methods at 0', async () => {
+    it('an empty day answers empty lists, and all five methods at 0', async () => {
       const date = '2031-04-15'
       const body = await daily(date)
       const zero = { count: 0, refundCount: 0, testCount: 0, sumMinor: 0 }
@@ -211,6 +212,7 @@ describe('DailyPaymentsController', () => {
           { method: 'card_terminal', ...zero },
           { method: 'online', ...zero },
           { method: 'voucher', ...zero },
+          { method: 'credit', ...zero },
         ],
         byStaff: [],
         staffOptions: expect.arrayContaining([
@@ -246,6 +248,7 @@ describe('DailyPaymentsController', () => {
         { method: 'card_terminal', count: 1, refundCount: 0, testCount: 0, sumMinor: 40000 },
         { method: 'online', count: 1, refundCount: 0, testCount: 0, sumMinor: 37000 },
         { method: 'voucher', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 },
+        { method: 'credit', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 },
       ])
       expect(body.byStaff).toEqual([
         { staffMemberId: reception, name: 'Test R.', count: 2, refundCount: 0, sumMinor: 95500 },
@@ -352,11 +355,11 @@ describe('DailyPaymentsController', () => {
   })
 
   describe('money that did not come in or go out', () => {
-    it('the method is a function of the tender: credit and a null tender count in none, a voucher in its own', () => {
+    it('the method is a function of the tender: a null tender counts in none, a voucher and credit in their own', () => {
       expect(methodOf('cash')).toBe(DailyMethodEnum.CASH)
       expect(methodOf('card_terminal')).toBe(DailyMethodEnum.CARD_TERMINAL)
       expect(methodOf('gateway')).toBe(DailyMethodEnum.ONLINE)
-      expect(methodOf('credit')).toBeNull()
+      expect(methodOf('credit')).toBe(DailyMethodEnum.CREDIT)
       expect(methodOf('voucher')).toBe(DailyMethodEnum.VOUCHER)
       expect(methodOf(null)).toBeNull()
     })
@@ -372,25 +375,139 @@ describe('DailyPaymentsController', () => {
       expect(body.drawer).toEqual({ cashInMinor: 30000, cashOutMinor: 0, cashNetMinor: 30000 })
     })
 
-    it('a credit payment is in no income figure', async () => {
+    it('a draw on credit is its own row "Z kreditu": outside the drawer, "online" and what the staff took in', async () => {
       const date = freshDay()
-      await f.onJih((tx) =>
+      const reception = await staffOf('test-reception')
+      const cash = await pay('cash', 10000, noonOf(date, 1))
+      const draw = (testMode: boolean, minute: number) =>
+        f.onJih((tx) =>
+          tx.payment.create({
+            data: {
+              centreId: JIH,
+              customerProfileId: PEOPLE_IDS.jihCustomer,
+              tender: 'credit',
+              status: 'paid',
+              amountMinor: 29600,
+              currency: 'CZK',
+              testMode,
+              recordedByStaffId: testMode ? null : reception,
+              paidAt: noonOf(date, minute),
+            },
+          }),
+        )
+      const { id: live } = await draw(false, 2)
+      const { id: test } = await draw(true, 3)
+      const body = await daily(date)
+      expect(body.rows.total).toBe(3)
+      expect(body.rows.data.find((row) => row.id === live)).toEqual(
+        expect.objectContaining({ method: 'credit', amountMinor: 29600, testMode: false }),
+      )
+      expect(body.rows.data.find((row) => row.id === test)).toEqual(
+        expect.objectContaining({ method: 'credit', amountMinor: 29600, testMode: true }),
+      )
+      expect(body.rows.data.find((row) => row.id === cash)?.method).toBe('cash')
+      expect(body.byMethod).toEqual([
+        { method: 'cash', count: 1, refundCount: 0, testCount: 0, sumMinor: 10000 },
+        { method: 'card_terminal', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 },
+        { method: 'online', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 },
+        { method: 'voucher', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 },
+        { method: 'credit', count: 1, refundCount: 0, testCount: 1, sumMinor: 29600 },
+      ])
+      expect(body.drawer).toEqual({ cashInMinor: 10000, cashOutMinor: 0, cashNetMinor: 10000 })
+      expect(body.byStaff).toEqual([
+        { staffMemberId: reception, name: 'Test R.', count: 1, refundCount: 0, sumMinor: 10000 },
+      ])
+      expect((await csv({ date })).slice(1).trimEnd().split('\r\n')).toEqual([
+        'Čas;Položka;Způsob;Personál;Částka;Číslo dokladu',
+        expect.stringMatching(/^12:02;Jiná položka;Z kreditu;Test R\.;296,00;$/),
+        expect.stringMatching(/^12:01;Rezervace Kurt \d;Hotově;Test R\.;100,00;.+$/),
+      ])
+    })
+
+    it('a staff member with only a draw on credit is on no staff row, and the filter still finds the row', async () => {
+      const date = freshDay()
+      const reception = await staffOf('test-reception')
+      const { id } = await f.onJih((tx) =>
         tx.payment.create({
           data: {
             centreId: JIH,
             customerProfileId: PEOPLE_IDS.jihCustomer,
             tender: 'credit',
             status: 'paid',
-            amountMinor: 29600,
+            amountMinor: 5000,
             currency: 'CZK',
+            recordedByStaffId: reception,
             paidAt: noonOf(date, 1),
           },
         }),
       )
+      const body = await daily(date, { staffMemberId: reception })
+      expect(body.rows.data.map((row) => row.id)).toEqual([id])
+      expect(body.byStaff).toEqual([])
+    })
+
+    it('a desk top-up is under its method, and a payout is a `credit_payout` refund in `cashOut`', async () => {
+      const date = freshDay()
+      const customer = PEOPLE_IDS.jihCustomer
+      await f.onJih((tx) =>
+        tx.centreSettings.update({
+          where: { centreId: JIH },
+          data: { creditTopUpPresetsMinor: [100000], creditPayoutAllowed: true },
+        }),
+      )
+      const topUp = await request(f.app.getHttpServer())
+        .post(centreUrl('jih', `/reception/customers/${customer}/credit/top-ups`))
+        .set(getAuthHeader('test-reception'))
+        .send({ clientRequestId: randomUUID(), amountMinor: 100000, tender: 'cash' })
+        .expect(201)
+      const topUpId = (topUp.body as { payment: { id: string } }).payment.id
+      await onDay(topUpId, noonOf(date, 1))
+      const availableMinor = await f.onJih((tx) => creditBalance(tx, customer))
+      const payout = await request(f.app.getHttpServer())
+        .post(centreUrl('jih', `/reception/customers/${customer}/credit/payouts`))
+        .set(getAuthHeader('test-reception-refund'))
+        .send({ clientRequestId: randomUUID(), expectedMinor: availableMinor, tender: 'cash' })
+        .expect(201)
+      const payoutId = (payout.body as { id: string }).id
+      await f.onJih((tx) => tx.refund.update({ where: { id: payoutId }, data: { acceptedAt: noonOf(date, 2) } }))
+
       const body = await daily(date)
-      expect(body.rows.total).toBe(0)
-      expect(body.byMethod.every((row) => row.sumMinor === 0 && row.count === 0)).toBe(true)
-      expect(body.drawer.cashInMinor).toBe(0)
+      expect(body.rows.total).toBe(2)
+      expect(body.rows.data).toEqual([
+        expect.objectContaining({
+          id: payoutId,
+          kind: 'refund',
+          paymentId: null,
+          method: 'cash',
+          amountMinor: 0 - availableMinor,
+          item: { kind: 'credit_payout', names: [], withFee: false },
+          documentNumber: expect.any(String),
+        }),
+        expect.objectContaining({
+          id: topUpId,
+          kind: 'payment',
+          method: 'cash',
+          amountMinor: 100000,
+          item: { kind: 'credit_top_up', names: [], withFee: false },
+        }),
+      ])
+      expect(body.byMethod[0]).toEqual({
+        method: 'cash',
+        count: 1,
+        refundCount: 1,
+        testCount: 0,
+        sumMinor: 100000 - availableMinor,
+      })
+      expect(body.byMethod[4]).toEqual({ method: 'credit', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 })
+      expect(body.drawer).toEqual({
+        cashInMinor: 100000,
+        cashOutMinor: availableMinor,
+        cashNetMinor: 100000 - availableMinor,
+      })
+      expect((await csv({ date })).slice(1).trimEnd().split('\r\n').slice(1)).toEqual([
+        expect.stringMatching(/^12:02;Vrácení · Výplata kreditu;Hotově;.*;-[\d,]+;.+$/),
+        expect.stringMatching(/^12:01;Dobití kreditu;Hotově;.*;1000,00;.+$/),
+      ])
     })
 
     it('a refund not accepted, and a payment not paid, moved nothing', async () => {

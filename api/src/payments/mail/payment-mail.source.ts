@@ -2,6 +2,7 @@ import {
   BillingDocumentKind,
   Language,
   NotificationKind,
+  OrderLineKind,
   RefundReason,
   RefundStatus,
   Tender,
@@ -26,6 +27,7 @@ interface PaymentMailCopy {
   greeting: string
   myPayments: string
   receipt: { subject: (number: string) => string; heading: string; body: (amount: string) => string }
+  topUp: { heading: string; body: (amount: string, centre: string) => string }
   refund: {
     subject: (amount: string) => string
     heading: string
@@ -46,6 +48,10 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
       subject: (number) => `Doklad o platbě ${number}`,
       heading: 'Platba přijata',
       body: (amount) => `Platbu ${amount} jsme přijali. Doklad je v příloze.`,
+    },
+    topUp: {
+      heading: 'Kredit dobitý',
+      body: (amount, centre) => `Kredit u ${centre} jsme dobili o ${amount}. Doklad je v příloze.`,
     },
     refund: {
       subject: (amount) => `Vrácení ${amount}`,
@@ -71,6 +77,10 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
       heading: 'Payment received',
       body: (amount) => `We have received your payment of ${amount}. The receipt is attached.`,
     },
+    topUp: {
+      heading: 'Credit topped up',
+      body: (amount, centre) => `We have topped up your credit at ${centre} by ${amount}. The receipt is attached.`,
+    },
     refund: {
       subject: (amount) => `Refund of ${amount}`,
       heading: 'Refund of your payment',
@@ -94,10 +104,25 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
  * Whether a paid payment gets its receipt mail. One predicate, because later tenders add their cases here. Late money is
  * refunded at once, so its one mail is the refund's, with both documents attached (G-P9); "Platbu jsme přijali" moments
  * before "Celou ji vracíme" would only confuse. A voucher's draw has a receipt and no mail: the customer is at the desk or
- * has the booking's own confirmation, and no outside money moved (passes design §3).
+ * has the booking's own confirmation, and no outside money moved (passes design §3). So does a draw on credit: "Platbu
+ * jsme přijali" would claim money arrived that the customer already had (credit design §2.4). A test top-up voided at the
+ * switch to live added nothing, so nothing says it did (§2.9).
  */
-export const receiptMailWanted = (payment: { tender: Tender; refunds: readonly { reason: RefundReason }[] }): boolean =>
-  payment.tender !== Tender.voucher && !payment.refunds.some(({ reason }) => reason === RefundReason.payment_too_late)
+export const receiptMailWanted = (payment: {
+  tender: Tender
+  refunds: readonly { reason: RefundReason }[]
+  testCreditVoidedAt?: Date | null
+}): boolean =>
+  payment.tender !== Tender.voucher &&
+  payment.tender !== Tender.credit &&
+  (payment.testCreditVoidedAt ?? null) === null &&
+  !payment.refunds.some(({ reason }) => reason === RefundReason.payment_too_late)
+
+/** A top-up's receipt says what the money became: the customer holds credit now, not a settled booking (credit design §2.3). */
+const isTopUp = async (tx: TenantTx, paymentId: string): Promise<boolean> =>
+  (await tx.orderLine.count({
+    where: { kind: OrderLineKind.credit_top_up, order: { paymentParts: { some: { paymentId } } } },
+  })) > 0
 
 const DOCUMENT_SELECT = { id: true, number: true, documentId: true } as const
 
@@ -162,13 +187,14 @@ export class PaymentMailSource implements NotificationSource {
     if (kind === NotificationKind.payment_receipt) {
       const attachment = attachmentOf(document)
       if (attachment === null) return { deferUntil: new Date(now.getTime() + RENDER_RETRY_MS) }
+      const topUp = document.paymentId !== null && (await isTopUp(tx, document.paymentId))
       return {
         ...base,
         subject: copy.receipt.subject(document.number),
-        heading: copy.receipt.heading,
+        heading: topUp ? copy.topUp.heading : copy.receipt.heading,
         blocks: [
           { kind: 'text', text: copy.greeting },
-          { kind: 'text', text: copy.receipt.body(amount) },
+          { kind: 'text', text: topUp ? copy.topUp.body(amount, centre.name) : copy.receipt.body(amount) },
         ],
         action: myPayments,
         documents: [attachment],

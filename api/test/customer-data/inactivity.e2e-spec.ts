@@ -12,14 +12,16 @@ import { ME_TAG } from '../../src/customer/config'
 import { CustomerAnonymiseTask } from '../../src/customer-data/cron/customer-anonymise.task'
 import { CustomerDataCronModule } from '../../src/customer-data/cron/customer-data-cron.module'
 import { ProfileErasureService } from '../../src/customer-data/erasure/profile-erasure.service'
-import { inactivityCutoff } from '../../src/customer-data/retention/inactivity'
+import { countInactiveProfiles, inactivityCutoff } from '../../src/customer-data/retention/inactivity'
 import { DocumentStore } from '../../src/documents/store/document-store'
 import { CustomLogger } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { creditBalance } from '../../src/sales/ledger/balances'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestTaskContext } from '../create-app'
 import { cardBooking, createCardTestApp, deskProfile } from '../customer-desk/card-fixtures'
 import { keycloakAdminFake } from '../mocks/keycloak-admin.mock'
+import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
@@ -334,6 +336,57 @@ describe('Inactivity and CustomerAnonymiseTask', () => {
       await runJob()
       await expectKept(survivor)
       await expectKept(duplicate)
+    })
+  })
+
+  describe('a credit balance (credit design §8.3, Review Focus 10)', () => {
+    const counted = () => onJih((tx) => countInactiveProfiles(tx, JIH, CUTOFF))
+    const plant = (profileId: string, amountMinor: number) =>
+      onJih((tx) => plantCredit(tx, profileId, amountMinor, OLD))
+
+    it('the count shown is what the job processes: a positive balance stays out, a zero one goes', async () => {
+      await runJob()
+      expect(await counted()).toBe(0)
+
+      const holding = await oldProfile()
+      await plant(holding, 50_000)
+      const spent = await oldProfile()
+      await plant(spent, 50_000)
+      await plant(spent, -50_000)
+      const noAccount = await oldProfile()
+      const survivor = await oldProfile()
+      const duplicate = await mergedDuplicate(survivor)
+      await plant(duplicate, 1_000)
+
+      expect(await counted()).toBe(2)
+      await runJob()
+      await expectKept(holding)
+      await expectKept(survivor)
+      await expectAnonymisedByJob(spent)
+      await expectAnonymisedByJob(noAccount)
+      expect(await counted()).toBe(0)
+      expect(await onJih((tx) => creditBalance(tx, holding))).toBe(50_000)
+
+      // Once spent, the same profile counts again, so the rule never strands it either.
+      await plant(holding, -50_000)
+      expect(await counted()).toBe(1)
+      await runJob()
+      await expectAnonymisedByJob(holding)
+      await plant(duplicate, -1_000)
+      await runJob()
+    })
+
+    it('re-checked under the lock: a balance that arrived after the listing keeps the profile', async () => {
+      const profileId = await oldProfile()
+      const original = erasure().eraseInactive.bind(erasure())
+      jest.spyOn(erasure(), 'eraseInactive').mockImplementationOnce(async (tx, id, at, stillInactive) => {
+        await plantCredit(tx, id, 5_000, OLD)
+        return original(tx, id, at, stillInactive)
+      })
+      await runJob()
+      await expectKept(profileId)
+      await plant(profileId, -5_000)
+      await runJob()
     })
   })
 
