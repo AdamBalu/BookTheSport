@@ -610,6 +610,7 @@ describe('Credit wallet (CRD-3, CRD-6, credit design §2.2, §2.10, §4)', () =>
         lastTopUp: { at: at(6).toISOString(), amountMinor: 20_000, tender: 'card_terminal' },
         topUp: { presetsMinor: [], custom: null },
         payoutAllowed: false,
+        payoutCashMinor: BALANCE,
         restorableMinor: 3_000,
       })
     })

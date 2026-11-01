@@ -4,6 +4,7 @@ import { Currency, LedgerTransactionKind, ProductKind, RefundReason, Tender } fr
 import type { LocalDate } from '../../catalogue/availability/local-time'
 import { ProductKindEnum } from '../../products/holdings/holdings.enum'
 import { CreditEntryExtra, CreditEntryRow, CreditRules } from '../../sales/credit/credit.service'
+import { roundCash } from '../../sales/ledger/cash-rounding'
 import { DeskPaymentsMapper } from '../desk/desk-payments.mapper'
 import { CreditEntryDto, CreditTopUpOptionsDto, CustomerCreditDto, WalletDto } from './credit.dto'
 import { CreditEntryKindEnum, CreditEntryMethodEnum } from './credit.enum'
@@ -74,6 +75,7 @@ export class CreditMapper {
       lastTopUp: extra.lastTopUp,
       topUp: this.mapTopUpOptions(rules),
       payoutAllowed: rules.payoutAllowed,
+      payoutCashMinor: roundCash(extra.availableMinor, extra.currency).amountMinor,
       restorableMinor: extra.restorableMinor,
     }
   }

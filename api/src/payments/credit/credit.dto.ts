@@ -168,6 +168,10 @@ export class CustomerCreditDto {
   @ApiProperty()
   payoutAllowed: boolean
 
+  /** What a cash payout of `availableMinor` hands over: the payout's own rounding (payments design §2.11). */
+  @ApiProperty({ type: 'integer' })
+  payoutCashMinor: number
+
   /** What expiry took and nothing has put back; 0 offers no restore. */
   @ApiProperty({ type: 'integer' })
   restorableMinor: number

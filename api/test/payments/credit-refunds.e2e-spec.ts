@@ -621,6 +621,25 @@ describe('Refunds of credit money and the payout', () => {
       expect(await f.creditOf(profile)).toBe(10000)
     })
 
+    it.each([
+      ['rounds up', 63050, 63100],
+      ['rounds down', 63049, 63000],
+      ['whole crowns stay', 63000, 63000],
+    ])('the read says what the drawer hands over: %s', async (_case, availableMinor, cashMinor) => {
+      const profile = await withCredit(availableMinor)
+      await setPayoutAllowed(true)
+      const read = await request(f.app.getHttpServer())
+        .get(centreUrl('jih', `/customers/${profile}/credit`))
+        .set(getAuthHeader('test-reception'))
+        .expect(200)
+      expect(read.body).toMatchObject({ availableMinor, payoutCashMinor: cashMinor })
+      const drawer = await f.accountSum('cash')
+
+      await payout(profile, payoutBody(availableMinor)).expect(201)
+
+      expect(drawer - (await f.accountSum('cash'))).toBe(read.body.payoutCashMinor)
+    })
+
     it('worked example F: 630,50 Kč in cash, balance 0, order P 0, the drawer gives 631 Kč', async () => {
       const profile = await withCredit(63050)
       await setPayoutAllowed(true)

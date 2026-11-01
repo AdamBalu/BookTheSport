@@ -26066,6 +26066,9 @@
           "payoutAllowed": {
             "type": "boolean"
           },
+          "payoutCashMinor": {
+            "type": "integer"
+          },
           "restorableMinor": {
             "type": "integer"
           }
@@ -26078,6 +26081,7 @@
           "lastTopUp",
           "topUp",
           "payoutAllowed",
+          "payoutCashMinor",
           "restorableMinor"
         ]
       },
