@@ -282,6 +282,34 @@ test.describe('Day columns in the time slots', () => {
     for (const width of FLOATING_WIDTHS) await clear(width)
   })
 
+  test('the summary has two zones: the rows, then the total over a full-width button, clear of the minimise', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 })
+    const blocks = blocksParam([
+      [squashKurt(2), H(8), 60],
+      [squashKurt(3), H(9), 60],
+    ])
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, day(11), 'calendar', blocks))
+    const summary = page.getByRole('region', { name: 'Vaše rezervace' })
+    const proceed = summary.getByRole('button', { name: 'Pokračovat' })
+    const hide = page.getByRole('button', { name: 'Sbalit' })
+    await expectMinTarget(proceed)
+    await expectMinTarget(hide)
+    const [bar, button, corner, total, remove] = await Promise.all([
+      boxOf(summary),
+      boxOf(proceed),
+      boxOf(hide),
+      boxOf(summary.getByText('Celkem', { exact: true })),
+      boxOf(summary.getByRole('button', { name: 'Odebrat Kurt 2' })),
+    ])
+    expect(total.y).toBeGreaterThanOrEqual(corner.y + corner.height)
+    expect(button.y).toBeGreaterThanOrEqual(total.y + total.height)
+    expect(button.x).toBeGreaterThan(remove.x + remove.width)
+    expect(total.x).toBeCloseTo(button.x, 0)
+    expect(bar.x + bar.width - (button.x + button.width)).toBeLessThanOrEqual(corner.width)
+  })
+
   test('minimised is remembered over a reload, the picks stay, and Escape works only inside (T21)', async ({
     page,
   }) => {

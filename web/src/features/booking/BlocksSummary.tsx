@@ -98,7 +98,7 @@ export const BlocksSummary = ({ picked, place, content, limitNote = null, onRemo
               <Figure>{total}</Figure>
             </Typography>
           </BarTotal>
-          {action(false)}
+          {action(true)}
         </BarEnd>
       </Dock>
     )

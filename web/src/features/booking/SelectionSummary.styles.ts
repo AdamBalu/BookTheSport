@@ -103,21 +103,27 @@ export const TotalRow = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// The bar's total: "Celkem" over the figure, beside "Pokračovat".
-export const BarTotal = styled('div')({
-  flex: 'none',
+// The bar's total on one line: "Celkem" and the figure at the right edge. It keeps its height while the price loads.
+export const BarTotal = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'baseline',
+  gap: theme.spacing(4),
+  minHeight: px(calendar.floatTotalRow),
+  '& > :last-child': { marginLeft: 'auto' },
+}))
+
+// The bar's right zone (owner 2026-11-01), after a hairline: the total over a full-width "Pokračovat". They sit at the
+// bottom, so the button stays put as rows are added; the top padding clears the minimise button in the corner.
+export const BarEnd = styled('div')(({ theme }) => ({
+  flex: `0 0 ${px(calendar.floatZone)}`,
+  alignSelf: 'stretch',
   display: 'flex',
   flexDirection: 'column',
-  alignItems: 'flex-end',
-})
-
-// The bar's end: the total and a larger "Pokračovat", at the bottom right under the minimise button.
-export const BarEnd = styled('div')(({ theme }) => ({
-  flex: 'none',
-  alignSelf: 'flex-end',
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(8),
+  justifyContent: 'flex-end',
+  gap: theme.spacing(4),
+  paddingTop: px(tokens.space.minTarget - tokens.space.cardPadding),
+  paddingLeft: theme.spacing(12),
+  borderLeft: `${px(space.hairline)} solid ${theme.vars.palette.divider}`,
   '& .MuiTypography-h2': { fontSize: px(calendar.floatTotal) },
   '& button': {
     height: px(calendar.floatActionHeight),
@@ -176,9 +182,8 @@ export const Expanded = styled('div')(({ theme }) => ({
   '& > section': {
     flex: 1,
     minWidth: 0,
-    // Room for the minimise button above "Pokračovat", so neither target covers the other.
-    minHeight: px(tokens.space.minTarget + calendar.floatActionHeight + tokens.space.cardPadding),
-    gap: theme.spacing(8),
+    alignItems: 'flex-start',
+    gap: theme.spacing(12),
     padding: theme.spacing(layout.card, 12),
     borderRadius: 0,
     backgroundColor: 'transparent',
