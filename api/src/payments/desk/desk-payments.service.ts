@@ -82,6 +82,10 @@ const sumOf = (rows: readonly { amountMinor: number }[]): number => rows.reduce(
 const amountMismatch = (message: string) =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.PAYMENT_AMOUNT_MISMATCH, message)
 
+/** One request id, one purchase. The sale route answers the same, before it writes anything. */
+export const requestIdReused = () =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, 'This request id was already used for something else.')
+
 const nothingDue = () =>
   new AppException(
     HttpStatus.CONFLICT,
@@ -203,7 +207,11 @@ export class DeskPaymentsService {
       throw new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'A due part was not found.')
     const orderIds = [...new Set(parts.map((part) => part.orderId))]
     await this.orders.lockOrders(tx, orderIds)
-    const replay = await this.replayOf(tx, body.clientRequestId)
+    const replay = await this.replayOf(
+      tx,
+      body.clientRequestId,
+      parts.map((part) => part.id),
+    )
     if (replay) return replay
     await this.assertCompanyComplete(tx)
     const payerId = await this.onePayer(tx, orderIds)
@@ -442,14 +450,23 @@ export class DeskPaymentsService {
     }
   }
 
-  /** The first answer of this request id, whole, whatever this repeat's body says. */
-  async replayOf(tx: TenantTx, clientRequestId: string): Promise<RecordedPaymentsDto | null> {
+  /**
+   * The first answer of this request id, whole, whatever this repeat's sums say. An id spent on other due parts is no
+   * repeat: answering it would read as paid while nothing was taken, and for a sale deliver with no money, so it is 409.
+   */
+  async replayOf(
+    tx: TenantTx,
+    clientRequestId: string,
+    duePartIds: readonly string[],
+  ): Promise<RecordedPaymentsDto | null> {
     const rows = await tx.payment.findMany({
       where: { clientRequestId },
       orderBy: { id: 'asc' },
-      include: { documents: { where: { kind: 'receipt' } } },
+      include: { documents: { where: { kind: 'receipt' } }, parts: { select: { orderDuePartId: true } } },
     })
     if (rows.length === 0) return null
+    const paid = new Set(rows.flatMap((row) => row.parts.map((part) => part.orderDuePartId)))
+    if (!duePartIds.every((id) => paid.has(id))) throw requestIdReused()
     return {
       payments: rows.map((row) => {
         const [receipt] = row.documents

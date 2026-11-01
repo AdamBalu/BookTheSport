@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, ProductKind } from '../../../generated/prisma'
+import { ActorKind, OrderLineKind, ProductKind } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
@@ -20,7 +20,7 @@ import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { RecordedPaymentsDto } from '../desk/desk-payments.dto'
 import { DeskTenderEnum } from '../desk/desk-payments.enum'
-import { DeskPaymentsService } from '../desk/desk-payments.service'
+import { DeskPaymentsService, requestIdReused } from '../desk/desk-payments.service'
 import { ProductSaleDto, ProductSaleTenderEnum, RecordProductSaleDto } from './product-sales.dto'
 
 const DESK_TENDER: Record<ProductSaleTenderEnum, DeskTenderEnum> = {
@@ -75,11 +75,24 @@ export class DeskProductSalesService {
     const staff = this.staff()
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`product-sale:${body.clientRequestId}`}, 0))`
     const first = await tx.paymentPart.findFirst({
-      where: { payment: { clientRequestId: body.clientRequestId, customerProfileId: body.customerId } },
-      select: { orderId: true },
+      where: { payment: { clientRequestId: body.clientRequestId } },
+      select: {
+        orderId: true,
+        orderDuePartId: true,
+        payment: { select: { customerProfileId: true } },
+        order: { select: { lines: { where: { kind: OrderLineKind.product }, select: { productId: true } } } },
+      },
     })
-    const replay = first && (await this.desk.replayOf(tx, body.clientRequestId))
-    if (first && replay) return this.answer(first.orderId, replay)
+    if (first) {
+      // Anything but the same customer's same product is no repeat: going on would deliver with nobody's money.
+      if (
+        first.payment.customerProfileId !== body.customerId ||
+        !first.order.lines.some((line) => line.productId === body.productId)
+      )
+        throw requestIdReused()
+      const replay = await this.desk.replayOf(tx, body.clientRequestId, [first.orderDuePartId])
+      if (replay) return this.answer(first.orderId, replay)
+    }
     await this.profiles.share(tx, body.customerId)
     await this.desk.assertCompanyComplete(tx)
     const product = await this.sales.sellable(tx, body.productId, 'soldAtDesk')

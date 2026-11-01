@@ -179,6 +179,28 @@ describe('ProductSalesController', () => {
       expect(counts).toEqual({ passes: 1, payments: 1 })
     })
 
+    it('an id used for another customer or product is 409, before anything is written, so nothing comes free', async () => {
+      const product = await f.voucher()
+      const other = await f.mix8({ validityMonths: null })
+      const clientRequestId = randomUUID()
+      const first = await f.sell(product, { clientRequestId }).expect(201)
+      const counts = () =>
+        f.onJih(async (tx) => ({
+          orders: await tx.order.count({ where: { lines: { some: { productId: { in: [product.id, other.id] } } } } }),
+          vouchers: await tx.giftVoucher.count({ where: { productId: product.id } }),
+          passes: await tx.pass.count({ where: { productId: other.id } }),
+          hashed: await tx.giftVoucher.count({ where: { productId: product.id, codeHash: { not: null } } }),
+        }))
+      const before = await counts()
+      expect(before).toEqual({ orders: 1, vouchers: 1, passes: 0, hashed: 1 })
+      const another = await f.sell(product, { clientRequestId, customerId: PEOPLE_IDS.jihWatch })
+      expect([another.status, (another.body as { code: string }).code]).toEqual([409, 'CONFLICT'])
+      const otherProduct = await f.sell(other, { clientRequestId })
+      expect([otherProduct.status, (otherProduct.body as { code: string }).code]).toEqual([409, 'CONFLICT'])
+      expect(await counts()).toEqual(before)
+      expect((await f.sell(product, { clientRequestId }).expect(201)).body).toEqual(first.body)
+    })
+
     it('splits between cash and the terminal, and refuses a sum that is not the price', async () => {
       const product = await f.mix8({ validityMonths: null })
       const res = await f

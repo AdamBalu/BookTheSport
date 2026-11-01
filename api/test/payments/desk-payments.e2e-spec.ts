@@ -423,6 +423,19 @@ describe('DeskPaymentsController', () => {
       expect(await nextReceipt()).toBe(nextBefore)
     })
 
+    it('an id already used for another booking is 409, so the desk never reads it as paid', async () => {
+      const paid = await booking(20000)
+      const unpaid = await booking(15000, PEOPLE_IDS.jihWatch)
+      const clientRequestId = randomUUID()
+      const first = await record([item(paid, 20000)], [terminal(20000)], clientRequestId).expect(201)
+      const res = await record([item(unpaid, 15000)], [cash(15000)], clientRequestId)
+      expect([res.status, (res.body as { code: string }).code]).toEqual([409, 'CONFLICT'])
+      expect(await orderBalance(unpaid.orderId)).toBe(15000)
+      expect((await record([item(paid, 20000)], [terminal(20000)], clientRequestId).expect(201)).body).toEqual(
+        first.body,
+      )
+    })
+
     it('above what is outstanding is 409 NOTHING_DUE, and nothing is written', async () => {
       const fixture = await booking(20000)
       const res = await record([item(fixture, 20001)], [terminal(20001)]).expect(409)
