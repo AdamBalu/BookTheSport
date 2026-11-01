@@ -938,7 +938,10 @@
       "pass": "Passes",
       "passCaption": "Customers can pay with a pass.",
       "voucher": "Vouchers",
-      "voucherCaption": "Customers can pay with a gift voucher."
+      "voucherCaption": "Customers can pay with a gift voucher.",
+      "credit": "Credit payment",
+      "withCredit": "Customers can pay with credit.",
+      "noCredit": "Customers can’t pay with credit."
     },
     "bookable": {
       "title": "Bookings",
@@ -955,7 +958,8 @@
       "passes": "Passes",
       "memberships": "Memberships",
       "vouchers": "Vouchers",
-      "codes": "Discount codes"
+      "codes": "Discount codes",
+      "credit": "Credit"
     },
     "loading": "Loading products",
     "loadError": "The products could not be loaded.",
@@ -2717,6 +2721,7 @@
     "column": {
       "customer": "Customer",
       "groups": "Groups",
+      "credit": "Credit",
       "lastVisit": "Last visit",
       "bookings": "Bookings"
     },
@@ -3387,7 +3392,8 @@
         "imported": "Price from the previous system",
         "cancellationFee": "Cancellation fee",
         "noShowFee": "No-show fee"
-      }
+      },
+      "credit": " · credit {{amount}}"
     },
     "strike": {
       "count": "Strike {{strikes}} of {{limit}}",
@@ -4047,7 +4053,8 @@
       "cash": "Cash",
       "card_terminal": "Terminal",
       "online": "Online",
-      "voucher": "Voucher"
+      "voucher": "Voucher",
+      "credit": "Credit"
     },
     "item": {
       "booking": "Booking {{courts}}",
@@ -4108,6 +4115,10 @@
       },
       "submit": "Write off {{amount}}",
       "done": "Written off"
+    },
+    "fromCredit": {
+      "label": "From credit",
+      "notIncome": "not income"
     }
   },
   "refunds": {
@@ -4188,5 +4199,45 @@
     "submitPlain": "Refund",
     "done": "Recorded",
     "loadFailed": "The payment could not be loaded. Please try again."
+  },
+  "creditSettings": {
+    "loadFailed": "The credit rules could not be loaded.",
+    "topUp": {
+      "title": "Credit top-up",
+      "everywhere": "Applies online and at reception.",
+      "off": "Neither customers nor reception can top up right now."
+    },
+    "presets": {
+      "title": "Amounts on offer",
+      "amount": "Amount",
+      "add": "Add an amount",
+      "remove": "Remove {{amount}}",
+      "removeEmpty": "Remove the empty amount",
+      "required": "Enter an amount or remove it.",
+      "repeated": "You already offer this amount."
+    },
+    "custom": {
+      "label": "Customers can enter another amount",
+      "caption": "Off = only the amounts on offer"
+    },
+    "range": {
+      "min": "Lowest amount",
+      "max": "Highest amount",
+      "required": "Enter an amount.",
+      "maxBelowMin": "The highest amount can’t be lower than the lowest.",
+      "minAboveMax": "The lowest amount can’t be higher than the highest."
+    },
+    "expiry": {
+      "title": "Credit validity",
+      "label": "Expires after the last visit or credit movement",
+      "caption": "Warning e-mail 30 days before",
+      "unit": "mo.",
+      "range": "Enter 3 to 120 months.",
+      "never": "Never expires"
+    },
+    "payout": {
+      "label": "Unused credit can be paid out",
+      "caption": "Otherwise only for the centre’s services"
+    }
   }
 }

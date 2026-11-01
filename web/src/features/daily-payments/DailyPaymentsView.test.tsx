@@ -19,7 +19,7 @@ import { mockViewport } from 'src/test/viewport'
 
 import { DailyPaymentsView } from './DailyPaymentsView'
 
-import type { WriteOffDto } from 'src/api/model'
+import type { DailyPaymentsDto, WriteOffDto } from 'src/api/model'
 
 const ROUTE = '/reception/payments?date=2026-11-12'
 const OPEN_ROUTE = `${ROUTE}&tab=open`
@@ -93,11 +93,65 @@ describe('DailyPaymentsView (G-P5)', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('shows no voucher row and no credit row: their cards add them', async () => {
+  it('shows no voucher row, and no credit row on a day with no draw', async () => {
     open({}, ...dailyHandlers())
     await screen.findByRole('heading', { name: 'By payment method' })
     expect(screen.queryByText('Voucher')).not.toBeInTheDocument()
-    expect(screen.queryByText(/credit/iu)).not.toBeInTheDocument()
+    expect(screen.queryByText('From credit')).not.toBeInTheDocument()
+  })
+
+  const withDraw = (byStaff?: DailyPaymentsDto['byStaff']): DailyPaymentsDto => {
+    const day = dailyDay()
+    return {
+      ...day,
+      byStaff: byStaff ?? day.byStaff,
+      rows: {
+        ...day.rows,
+        data: [
+          ...day.rows.data,
+          {
+            ...dailyRows.payment,
+            id: 'e0000000-0000-4000-8000-0000000000c1',
+            method: 'credit',
+            staffName: null,
+            amountMinor: 37000,
+            customer: { ...dailyRows.payment.customer, name: 'Tereza Malá' },
+          },
+        ],
+      },
+      byMethod: [...day.byMethod, { method: 'credit', count: 1, refundCount: 0, testCount: 0, sumMinor: 37000 }],
+    }
+  }
+
+  it('"From credit" is a list row with no tile, not income, and the drawer does not count it', async () => {
+    open({}, ...dailyHandlers({ day: () => withDraw() }))
+    expect(await screen.findByText('From credit')).toBeInTheDocument()
+
+    expect(screen.getByText('1 payment · not income')).toBeInTheDocument()
+    expect(
+      within(screen.getByText('From credit').closest('div') as HTMLElement).getByText(/^CZK.370$/u),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Tereza Malá/u })).toHaveTextContent('Credit')
+    expect(screen.getByText('Total').nextSibling).toHaveTextContent('CZK 1,080')
+  })
+
+  it('on a phone a draw with nobody behind it reads "Credit" alone', async () => {
+    server.use(
+      meHandler(() => staffMe('reception')),
+      ...dailyHandlers({ day: () => withDraw() }),
+    )
+    mockViewport('phone')
+    renderWithProviders(<DailyPaymentsView />, { route: ROUTE })
+
+    expect(await screen.findByText('Credit')).toBeInTheDocument()
+  })
+
+  it('a staff filter with only draws has rows and no "By staff" list', async () => {
+    open({}, ...dailyHandlers({ day: () => withDraw([]) }))
+
+    expect(await screen.findByText('From credit')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Tereza Malá/u })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'By staff' })).not.toBeInTheDocument()
   })
 
   it('an empty day is one line, with the export off and no lists', async () => {

@@ -40,6 +40,7 @@ export const useAutosaveText = <V>({ initial, schema, format, save, describe }: 
       setText(next)
       autosave.commit(next)
     },
+    retry: autosave.retry,
     onAction: () => {
       runFieldSaveAction(autosave.status, { retry: autosave.retry, fix: () => input.current?.focus() })
     },

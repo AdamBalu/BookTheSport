@@ -952,7 +952,10 @@
       "pass": "Permanentky",
       "passCaption": "Zákazník může zaplatit permanentkou.",
       "voucher": "Poukazy",
-      "voucherCaption": "Zákazník může zaplatit dárkovým poukazem."
+      "voucherCaption": "Zákazník může zaplatit dárkovým poukazem.",
+      "credit": "Platba kreditem",
+      "withCredit": "Zákazník může zaplatit kreditem.",
+      "noCredit": "Zákazník kreditem platit nemůže."
     },
     "bookable": {
       "title": "Rezervace",
@@ -969,7 +972,8 @@
       "passes": "Permanentky",
       "memberships": "Členství",
       "vouchers": "Poukazy",
-      "codes": "Slevové kódy"
+      "codes": "Slevové kódy",
+      "credit": "Kredit"
     },
     "loading": "Načítám produkty",
     "loadError": "Produkty se nepodařilo načíst.",
@@ -2800,6 +2804,7 @@
     "column": {
       "customer": "Zákazník",
       "groups": "Skupiny",
+      "credit": "Kredit",
       "lastVisit": "Poslední návštěva",
       "bookings": "Rezervací"
     },
@@ -3489,7 +3494,8 @@
         "imported": "Cena z původního systému",
         "cancellationFee": "Storno poplatek",
         "noShowFee": "Poplatek za nedostavení"
-      }
+      },
+      "credit": " · kredit {{amount}}"
     },
     "strike": {
       "count": "{{strikes}}. přestupek z {{limit}}",
@@ -4169,7 +4175,8 @@
       "cash": "Hotově",
       "card_terminal": "Terminál",
       "online": "Online",
-      "voucher": "Poukaz"
+      "voucher": "Poukaz",
+      "credit": "Kredit"
     },
     "item": {
       "booking": "Rezervace {{courts}}",
@@ -4236,6 +4243,10 @@
       },
       "submit": "Odepsat {{amount}}",
       "done": "Odepsáno"
+    },
+    "fromCredit": {
+      "label": "Z kreditu",
+      "notIncome": "není příjem"
     }
   },
   "refunds": {
@@ -4316,5 +4327,45 @@
     "submitPlain": "Vrátit",
     "done": "Zapsáno",
     "loadFailed": "Platbu se nepodařilo načíst. Zkuste to prosím znovu."
+  },
+  "creditSettings": {
+    "loadFailed": "Pravidla kreditu se nepodařilo načíst.",
+    "topUp": {
+      "title": "Dobití kreditu",
+      "everywhere": "Platí online i na recepci.",
+      "off": "Zákazník ani recepce teď dobít nemůžou."
+    },
+    "presets": {
+      "title": "Nabízené částky",
+      "amount": "Částka",
+      "add": "Přidat částku",
+      "remove": "Odebrat {{amount}}",
+      "removeEmpty": "Odebrat prázdnou částku",
+      "required": "Zadejte částku, nebo ji odeberte.",
+      "repeated": "Tuhle částku už nabízíte."
+    },
+    "custom": {
+      "label": "Zákazník může zadat jinou částku",
+      "caption": "Vypnuto = jen nabízené částky"
+    },
+    "range": {
+      "min": "Nejnižší částka",
+      "max": "Nejvyšší částka",
+      "required": "Zadejte částku.",
+      "maxBelowMin": "Nejvyšší částka nesmí být nižší než nejnižší.",
+      "minAboveMax": "Nejnižší částka nesmí být vyšší než nejvyšší."
+    },
+    "expiry": {
+      "title": "Platnost kreditu",
+      "label": "Propadne po poslední návštěvě nebo pohybu na kreditu",
+      "caption": "E-mail s upozorněním 30 dní předem",
+      "unit": "měs.",
+      "range": "Zadejte 3 až 120 měsíců.",
+      "never": "Nepropadá"
+    },
+    "payout": {
+      "label": "Nevyčerpaný kredit lze vyplatit",
+      "caption": "Jinak jen na služby centra"
+    }
   }
 }

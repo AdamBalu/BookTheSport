@@ -80,7 +80,9 @@ export const DailyCards = ({ rows, onOpen }: RowsProps) => {
     <ListSurface>
       {rows.map((row) => {
         const text = textOf(row)
-        const who = row.testMode ? t('dailyPayments.testLower') : (text.staff ?? t('dailyPayments.noStaff'))
+        const who = row.testMode
+          ? t('dailyPayments.testLower')
+          : (text.staff ?? (row.method === 'credit' ? null : t('dailyPayments.noStaff')))
         const content = (
           <>
             <ItemLines>
@@ -95,7 +97,7 @@ export const DailyCards = ({ rows, onOpen }: RowsProps) => {
                 {`${text.time} · ${text.item}`}
               </Typography>
               <Typography variant="caption" component="span">
-                {`${text.method} · ${who}`}
+                {who === null ? text.method : `${text.method} · ${who}`}
               </Typography>
             </ItemLines>
             <CardAmount variant="subtitle1" component="span">

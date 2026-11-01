@@ -55,6 +55,11 @@ export const PaymentCard = ({ activity }: { activity: ActivityDto }) => {
           {...row('gateway')}
         />
         <AutosaveSwitchRow
+          label={t('catalogue.payment.credit')}
+          caption={(on) => t(on ? 'catalogue.payment.withCredit' : 'catalogue.payment.noCredit')}
+          {...row('credit')}
+        />
+        <AutosaveSwitchRow
           label={t('catalogue.payment.pass')}
           caption={t('catalogue.payment.passCaption')}
           {...row('pass')}

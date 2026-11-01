@@ -64,6 +64,21 @@ describe('the booking panel', () => {
     mockViewport('desktop')
   })
 
+  it('names the credit a customer holds on the customer line, and nothing at 0 (G-KC6)', async () => {
+    const withCredit = panelBooking(ID)
+    open(() => ({ ...withCredit, customer: { ...withCredit.customer, creditMinor: 24000 } }))
+    const inPanel = await panel()
+
+    expect(await inPanel.findByRole('link', { name: /Tomáš Dvořák/u })).toHaveTextContent(/credit CZK.240/u)
+  })
+
+  it('says nothing of credit on the customer line at 0', async () => {
+    open(() => panelBooking(ID))
+    const inPanel = await panel()
+
+    expect(await inPanel.findByRole('link', { name: /Tomáš Dvořák/u })).not.toHaveTextContent(/credit/u)
+  })
+
   it('shows the customer, the money, the actions and the history (G-R19)', async () => {
     open(() => panelBooking(ID))
     const inPanel = await panel()

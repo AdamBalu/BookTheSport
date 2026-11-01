@@ -149,6 +149,7 @@ export const refundRow = (extra: Partial<RefundRowDto> = {}): RefundRowDto => ({
   at: '2026-11-12T15:57:00.000Z',
   staffName: 'Lenka D.',
   customer: { ...CUSTOMER, name: 'Lucie Marková' },
+  document: null,
   ...extra,
 })
 

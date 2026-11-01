@@ -575,6 +575,8 @@ export const mockupTokens = {
     staffField: 220,
     customerMinWidth: 240,
   },
+  // "Produkty · Kredit" (G-KC7): the column of the limits and the months.
+  creditSettings: { fieldWidth: 128 },
   customersList: {
     fieldMaxWidth: 480,
     nameColumn: 240,

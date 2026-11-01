@@ -394,6 +394,18 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **Credit money comes back to credit:** cancelling `test-customer`'s Padel in nine days (400 Kč) reads "400 Kč na kredit zákazníka" by default; with "Na původní platbu" it reads "100 Kč na kartu přes Comgate" and "300 Kč na kredit zákazníka", because credit money only goes back to credit.
 - [ ] **Vyplatit kredit:** payout is off in the demo data, so turn it on first through `PATCH /credit-settings`. Then on Roman Šťastný's panel, as `test-reception-refund` or `test-centre-admin`: no amount to type, Hotově or Terminál, the row "Výplata kreditu · hotově" with its credit note. As `test-reception` there is no such button, and with the setting off nobody has one. A balance with hellers shows the rounded sum in cash and the exact one on the terminal. A balance with test money behind it is refused: "Zůstatek zahrnuje testovací peníze…".
 - [ ] **Obnovit propadlý kredit:** Marcela Holubová, as `test-centre-admin` only: one confirmation names the sum and the day, then 500 Kč and the row "Obnovení propadlého kreditu". The button goes away.
+### Kredit: settings and staff lists (on jih, with the app code)
+
+- [ ] **Produkty** (`/admin/products/credit`, `test-centre-admin`, "Produkty" in the menu, tab "Kredit"): 500, 1 000, 2 000 and 5 000 Kč, "Zákazník může zadat jinou částku" on with 100 and 20 000 Kč, 12 měs., "Nepropadá" and the payout switch off. There is no save button. Change a field and leave it: a loader if it takes a moment, then a check that fades. Only digits go in; a pasted "12,5" changes nothing.
+- [ ] **Amounts:** "Přidat částku" adds an empty row, which saves only once it holds an amount; the same amount twice gets an X with the reason in its tooltip. The cross removes a row. At six amounts "Přidat částku" goes away.
+- [ ] **Limits:** "Nejvyšší částka" 50: a red ring and X, "Nejvyšší částka nesmí být nižší než nejnižší.", the 50 stays, nothing is saved. Lower "Nejnižší částka" to 40 and the 50 saves by itself. Months outside 3 to 120: "Zadejte 3 až 120 měsíců."
+- [ ] **Off states:** switch the custom amount off: the limits go, and in the wallet "Jiná částka" goes too. "Nepropadá" on: the months go, and the wallet stops naming a date. "Nepropadá" off again: an empty field, and credit still never lapses until you enter the months. Remove every amount with the custom amount off: "Zákazník ani recepce teď dobít nemůžou."
+- [ ] **A sport** (`/admin/resources`): "Platba kreditem" under "Platba online" saves by itself, with the caption following it.
+- [ ] **Customers** (`/customers`): a "Kredit" column; Jana Nováková 1 240 Kč, Eva Svobodová 630 Kč, Roman Šťastný 500 Kč. On a phone a list of name, contact and balance.
+- [ ] **Calendar:** a booking of a customer with credit reads "kredit 1 240 Kč" after the phone number in the panel. With no credit it says nothing.
+- [ ] **Platby dne** (`/reception/payments`, pick the day of a seeded draw, about a week back): a row with "Kredit" under "Způsob", and "Z kreditu" with "1 platba · není příjem" under "Podle způsobu platby". It isn't in "Hotovost" or "Podle personálu".
+- [ ] **Vrácení** (`/reception/refunds`, `test-reception-refund`): turn the payout on in Produkty and pay credit out: the row reads "Výplata kreditu · Hotově · Vráceno", with the credit note's number once its PDF is rendered, "Doklad se připravuje." until then.
+- [ ] **No e-mail:** Bohumil Říha (200 Kč) has no e-mail, so his credit can't be warned about or lapse. Nothing on his card or in the api names a date for it.
 
 ### Kredit: what the demo data holds (on jih)
 

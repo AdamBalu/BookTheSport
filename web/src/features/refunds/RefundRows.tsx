@@ -5,6 +5,7 @@ import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { TableFrame } from 'src/components/DataTable.styles'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { PaperButton } from 'src/components/PaperButton'
+import { DocumentDownload } from 'src/components/payment/DocumentDownload'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
@@ -128,6 +129,11 @@ export const RefundRows = ({ label, rows, onResolve, onReissue }: RowsProps) => 
                   <Actions row={row} {...actions} />
                 </CardActions>
               )}
+              {row.document && (
+                <CardActions>
+                  <DocumentDownload document={row.document} />
+                </CardActions>
+              )}
             </RefundCard>
           )
         })}
@@ -179,6 +185,7 @@ export const RefundRows = ({ label, rows, onResolve, onReissue }: RowsProps) => 
                 <td className="end">
                   <RowActions>
                     <Actions row={row} {...actions} />
+                    {row.document && <DocumentDownload document={row.document} />}
                   </RowActions>
                 </td>
               </tr>

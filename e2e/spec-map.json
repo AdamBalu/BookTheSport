@@ -226,6 +226,19 @@
       "api/src/payments/credit/**",
       "api/src/sales/credit/**"
     ],
+    "credit-settings.spec.ts": [
+      "web/src/features/credit-settings/**",
+      "web/src/features/catalogue/PaymentCard.tsx",
+      "web/src/features/catalogue/PaymentMethodRow.tsx",
+      "web/src/features/customers/list/**",
+      "web/src/features/daily-payments/**",
+      "web/src/features/refunds/**",
+      "web/src/features/reception-calendar/detail/BookingPanelBody.tsx",
+      "web/src/components/fieldSave/**",
+      "api/src/centre/credit-settings/**",
+      "api/src/payments/refunds/**",
+      "api/src/sales/credit/**"
+    ],
     "customer-card.spec.ts": [
       "web/src/features/customers/**",
       "api/src/customer/**",

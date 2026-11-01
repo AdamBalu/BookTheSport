@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { Avatar } from 'src/components/Avatar'
 import { MoneyLine, Rule } from 'src/components/booking-fees/FeeDialogParts.styles'
-import { ArrowRightIcon, CardIcon, CashIcon } from 'src/components/icons/icons'
+import { ArrowRightIcon, CardIcon, CashIcon, WalletIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { StackCard } from 'src/components/StackCard'
 import { initials } from 'src/utils/initials'
@@ -13,11 +13,13 @@ import { Block, CardAmount, ColumnStack, ItemLines, Lines, SumRow } from './Dail
 
 import type { DailyMethod, DailyPaymentsDto } from 'src/api/model'
 
-// The rows of "Podle způsobu platby". A later card adds its method here (credit C7, voucher V7).
+// The rows of "Podle způsobu platby". A later card adds its method here (voucher V7). A draw on credit is a row of its own
+// name, no income, and only on a day that has one (G-KC8); the server keeps it out of the drawer and of "Podle personálu".
 const METHOD_ROWS = [
   { method: 'cash', Icon: CashIcon },
   { method: 'card_terminal', Icon: CardIcon },
   { method: 'online', Icon: ArrowRightIcon },
+  { method: 'credit', Icon: WalletIcon },
 ] as const satisfies readonly { method: DailyMethod; Icon: unknown }[]
 
 // The plain lists of G-P5: no tiles, no opening float and no expected state (D3); every figure is the server's.
@@ -42,15 +44,17 @@ export const DailySummary = ({ day }: { day: DailyPaymentsDto }) => {
           {METHOD_ROWS.map(({ method, Icon }) => {
             const sum = day.byMethod.find((row) => row.method === method)
             if (!sum) return null
+            const credit = method === 'credit'
+            if (credit && sum.count + sum.refundCount === 0) return null
             return (
               <SumRow key={method}>
                 <Icon />
                 <ItemLines>
                   <Typography variant="subtitle1" component="span">
-                    {t(`dailyPayments.method.${method}`)}
+                    {t(credit ? 'dailyPayments.fromCredit.label' : `dailyPayments.method.${method}`)}
                   </Typography>
                   <Typography variant="caption" component="span">
-                    {counts(sum)}
+                    {credit ? `${counts(sum)} · ${t('dailyPayments.fromCredit.notIncome')}` : counts(sum)}
                   </Typography>
                 </ItemLines>
                 <CardAmount variant="subtitle1" component="span">

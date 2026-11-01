@@ -111,6 +111,20 @@ describe('Platba online (G-P10)', () => {
     ])
   })
 
+  it('"Credit payment" saves on its own, and its caption says so both ways', async () => {
+    const { user, store, card } = await renderPayment()
+    const credit = card.getByRole('switch', { name: 'Credit payment' })
+    expect(credit).toBeChecked()
+    expect(card.getByText('Customers can pay with credit.')).toBeInTheDocument()
+
+    await user.click(credit)
+
+    expect(card.getByText('Customers can’t pay with credit.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(store.writes('PATCH', ACTIVITY_URL)).toEqual([{ paymentMethods: ['gateway', 'pass', 'voucher'] }])
+    })
+  })
+
   it('says nothing is offered until a gateway is connected', async () => {
     const { card } = await renderPayment(disconnectedGateway)
 

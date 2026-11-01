@@ -4,6 +4,7 @@ import { generatePath } from 'react-router'
 import { Typography } from '@mui/material'
 
 import { CUSTOMER_ROUTE } from 'src/app/routes'
+import { useMoney } from 'src/centre/useMoney'
 import { Avatar } from 'src/components/Avatar'
 import { Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { NoShowDialog } from 'src/components/booking-fees/NoShowDialog'
@@ -63,6 +64,7 @@ export const BookingPanelBody = ({
   onAct,
 }: PanelBodyProps) => {
   const { t, i18n } = useTranslation()
+  const money = useMoney()
   const placeNote = usePlaceNote()
   const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | 'takePayment' | null>(null)
   const openCheckIn = useCheckInDialogStore((state) => state.open)
@@ -101,6 +103,7 @@ export const BookingPanelBody = ({
           <Typography variant="caption" component="p" className="tnum">
             {customer.phoneE164 ? formatPhone(customer.phoneE164) : t('receptionCalendar.hover.noPhone')}
             {!customer.hasAccount && t('receptionCalendar.hover.noAccount')}
+            {customer.creditMinor > 0 && t('receptionBooking.panel.credit', { amount: money(customer.creditMinor) })}
           </Typography>
         </div>
         <ChevronRightIcon />

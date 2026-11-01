@@ -1,17 +1,11 @@
-import { type KeyboardEvent, useId } from 'react'
+import { useId } from 'react'
 
 import { type AutosaveTextOptions, useAutosaveText } from 'src/components/fieldSave/useAutosaveText'
-import {
-  bareNumberOnFocus,
-  barNonNumberInput,
-  editedNumber,
-  numberInputMode,
-  type NumberKind,
-  pasteNumber,
-} from 'src/utils/numberInput'
 
 import { AutosaveFrame } from './AutosaveFrame'
-import { Input, Unit } from './FormTextField.styles'
+import { AutosaveInput } from './AutosaveInput'
+
+import type { NumberKind } from 'src/utils/numberInput'
 
 type AutosaveFieldProps<V> = AutosaveTextOptions<V> & {
   label: string
@@ -28,41 +22,23 @@ type AutosaveFieldProps<V> = AutosaveTextOptions<V> & {
 export const AutosaveField = <V,>({
   label,
   inputMode,
-  autoComplete = 'off',
+  autoComplete,
   placeholder,
   hint,
   number,
   ...options
 }: AutosaveFieldProps<V>) => {
   const id = useId()
-  const { text, setText, input, status, invalid, commit, onAction } = useAutosaveText(options)
+  const field = useAutosaveText(options)
   return (
-    <AutosaveFrame label={label} htmlFor={id} status={status} onAction={onAction} hint={hint}>
-      <Input
+    <AutosaveFrame label={label} htmlFor={id} status={field.status} onAction={field.onAction} hint={hint}>
+      <AutosaveInput
+        field={field}
         id={id}
-        onSurface
-        inputRef={input}
-        value={text}
-        error={invalid}
+        inputMode={inputMode}
         autoComplete={autoComplete}
         placeholder={placeholder}
-        endAdornment={number?.unit && <Unit>{number.unit}</Unit>}
-        onChange={(event) => {
-          setText(number ? editedNumber(event.target.value, text, number.kind) : event.target.value)
-        }}
-        onFocus={number && bareNumberOnFocus(number.kind, setText)}
-        onBlur={commit}
-        inputProps={{
-          inputMode: number ? numberInputMode(number.kind) : inputMode,
-          'aria-invalid': invalid,
-          onBeforeInput: number && barNonNumberInput(number.kind),
-          onPaste: number && pasteNumber(number.kind, number.unit ? [number.unit] : [], setText),
-          onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            event.currentTarget.blur()
-          },
-        }}
+        number={number}
       />
     </AutosaveFrame>
   )

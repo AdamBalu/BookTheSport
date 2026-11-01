@@ -61,6 +61,25 @@ const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: {
 
 const table = () => screen.findByRole('table', { name: 'Customers' })
 
+const filip = row('300', { firstName: 'Filip', lastName: 'Novotný', phoneE164: '+420721640115', creditMinor: 24000 })
+
+describe('CustomersListView on a phone (G-KC6)', () => {
+  it('a row is who, the contact and the credit, and opens the card', async () => {
+    server.use(
+      listHandler(() => page([filip])),
+      duplicatesHandler(() => pairs(0)),
+    )
+    mockViewport('phone')
+    renderList()
+    const link = await screen.findByRole('link', { name: /Filip Novotný/u })
+
+    expect(link).toHaveTextContent('+420 721 640 115')
+    expect(link).toHaveTextContent(/CZK.240/u)
+    expect(link.getAttribute('href')).toContain(filip.id)
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+})
+
 describe('CustomersListView', () => {
   freezeDate('2026-10-30T10:00:00.000Z')
   beforeEach(() => {
@@ -94,6 +113,18 @@ describe('CustomersListView', () => {
 
     await user.click(within(eva).getByRole('link', { name: 'Eva Svobodová' }))
     expect(await screen.findByText(`Card ${evaRow.id}`)).toBeInTheDocument()
+  })
+
+  it('has the "Credit" column with each balance (G-KC6)', async () => {
+    server.use(
+      listHandler(() => page([filip])),
+      duplicatesHandler(() => pairs(0)),
+    )
+    renderList()
+    const rows = within(await table())
+
+    expect(rows.getByRole('columnheader', { name: 'Credit' })).toBeInTheDocument()
+    expect(rows.getByRole('row', { name: /Filip Novotný/u })).toHaveTextContent(/CZK.240/u)
   })
 
   it('filters by a group from the dropdown and offers to clear it when no one matches', async () => {

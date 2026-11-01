@@ -21,6 +21,7 @@ import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
 import { CheckoutView } from 'src/features/checkout/CheckoutView'
 import { ConfirmedView } from 'src/features/checkout/ConfirmedView'
 import { CompanyView } from 'src/features/company/CompanyView'
+import { CreditSettingsView } from 'src/features/credit-settings/CreditSettingsView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
 import { CustomerCardView } from 'src/features/customers/card/CustomerCardView'
 import { CustomersListView } from 'src/features/customers/list/CustomersListView'
@@ -51,6 +52,7 @@ import {
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_COMPANY_ROUTE,
+  ADMIN_CREDIT_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_DETAILS_ROUTE,
   ADMIN_LOOK_ROUTE,
@@ -277,6 +279,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <CustomerGroupsView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: ADMIN_CREDIT_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <CreditSettingsView />
               </RequireStaff>
             ),
           },

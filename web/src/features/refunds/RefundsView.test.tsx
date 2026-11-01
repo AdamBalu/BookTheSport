@@ -61,6 +61,51 @@ describe('RefundsView (G-P4)', () => {
     expect(others.queryByRole('button', { name: REFUND_AGAIN })).not.toBeInTheDocument()
   })
 
+  const payout = (extra: Partial<RefundRowDto> = {}) =>
+    refundRow({
+      id: 'r-payout',
+      paymentId: null,
+      status: 'accepted',
+      tender: 'cash',
+      reason: 'credit_payout',
+      customer: { id: 'c', name: 'Jana Nováková', anonymised: false },
+      document: {
+        id: 'e0000000-0000-4000-8000-0000000000d1',
+        number: 'O2026-0012',
+        kind: 'credit_note',
+        issuedAt: '2026-11-12T17:20:00.000Z',
+        totalMinor: 24000,
+        currency: 'CZK',
+        testMode: false,
+        ready: true,
+      },
+      ...extra,
+    })
+
+  it('a payout reads "Credit payout" with its document, returned, with no action', async () => {
+    open(() => [payout()])
+    const row = within(await rowOf('Jana Nováková'))
+
+    expect(row.getByText('Credit payout')).toBeInTheDocument()
+    expect(row.getByText('In cash')).toBeInTheDocument()
+    expect(row.getByText('Returned')).toBeInTheDocument()
+    expect(row.getByRole('button', { name: /O2026-0012/u })).toBeInTheDocument()
+    expect(row.getAllByRole('button')).toHaveLength(1)
+  })
+
+  it('on a phone a payout has the same words and document', async () => {
+    server.use(
+      meHandler(() => staffMe('reception')),
+      ...refundsHandlers({ rows: () => [payout()] }),
+      ...deskPaymentHandlers(),
+    )
+    mockViewport('phone')
+    renderWithProviders(<RefundsView />)
+
+    expect(await screen.findByText('Credit payout · In cash')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /O2026-0012/u })).toBeInTheDocument()
+  })
+
   it('words the statuses as §10.3 has them: only a gateway refund reads "Submitted"', async () => {
     open(() => [
       refundRow({ id: 'r1', status: 'needs_check', customer: { id: 'c', name: 'Check', anonymised: false } }),

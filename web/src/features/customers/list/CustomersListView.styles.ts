@@ -1,3 +1,4 @@
+import { Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -45,6 +46,14 @@ export const Table = styled(DataTable)(({ theme }) => ({
   '& td .MuiTypography-caption': { color: theme.vars.palette.text.secondary, fontVariantNumeric: 'tabular-nums' },
   '& td > div': { marginTop: 0, flexWrap: 'nowrap' },
 }))
+
+// Mockup .item.tap on a phone (G-KC6): the name and its contact, and the credit (.kc-list-amt) at the end.
+export const CardLines = styled('span')({ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 })
+
+export const CardCredit = styled(Typography)({
+  whiteSpace: 'nowrap',
+  fontVariantNumeric: 'tabular-nums',
+}) as typeof Typography
 
 // Mockup .ad-banner: the icon, the sentence and the two actions; on a phone the actions wrap under the sentence.
 export const Banner = styled(AdminNote)({ flexWrap: 'wrap' })
