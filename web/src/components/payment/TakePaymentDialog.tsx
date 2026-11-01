@@ -11,6 +11,7 @@ import { useLastNonNull } from 'src/components/useLastNonNull'
 import { useOpenKey } from 'src/components/useOpenKey'
 
 import { EmptyLine } from './TakePayment.styles'
+import { sumDue } from './takePaymentDraft'
 import { TakePaymentForm, TakePaymentSkeleton } from './TakePaymentForm'
 import { CoveredBookings } from './TakePaymentPasses'
 import { TakePaymentSaved } from './TakePaymentSaved'
@@ -21,14 +22,16 @@ import type { DeskPaymentsGetDueParams } from 'src/api/model'
 type TakePaymentDialogProps = {
   // Whose money: a booking, an order or a customer; null keeps it closed.
   query: DeskPaymentsGetDueParams | null
+  // What the button that opens it named as overdue; the list can hold more, due later.
+  overdueMinor?: number
   onClose: () => void
   // Closed after recording: a screen that shows the money reads it again.
   onPaid?: () => void
 }
 
-type BodyProps = { open: boolean; query: DeskPaymentsGetDueParams; onClose: () => void; onPaid?: () => void }
+type BodyProps = Omit<TakePaymentDialogProps, 'query'> & { open: boolean; query: DeskPaymentsGetDueParams }
 
-const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
+const Body = ({ open, query, overdueMinor = 0, onClose, onPaid }: BodyProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const pay = useTakePayment({ open, query })
@@ -42,6 +45,7 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
     query.bookingId !== undefined &&
     pay.items.length > 0 &&
     pay.items.every((item) => item.bookingId !== query.bookingId)
+  const laterMinor = overdueMinor > 0 ? sumDue(pay.items) - overdueMinor : 0
   const content = () => {
     if (saved) return <TakePaymentSaved saved={saved} />
     if (holding)
@@ -103,7 +107,9 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
       )}
       {elsewhere && saved === null && (
         <Typography variant="caption" component="p">
-          {t('takePayment.elsewhere')}
+          {laterMinor > 0
+            ? t('takePayment.elsewhereLater', { overdue: money(overdueMinor), later: money(laterMinor) })
+            : t('takePayment.elsewhere')}
         </Typography>
       )}
       {content()}
@@ -113,10 +119,10 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
 
 // G-P3, from the panel, a new booking, the check-in row, the customer's card and "Nezaplaceno". Each open is one
 // recording: a fresh draft and one `clientRequestId`, so a double tap answers with the first answer.
-export const TakePaymentDialog = ({ query, onClose, onPaid }: TakePaymentDialogProps) => {
+export const TakePaymentDialog = ({ query, overdueMinor, onClose, onPaid }: TakePaymentDialogProps) => {
   const open = query !== null
   const shown = useLastNonNull(query)
   const opens = useOpenKey(open)
   if (shown === null) return null
-  return <Body key={opens} open={open} query={shown} onClose={onClose} onPaid={onPaid} />
+  return <Body key={opens} open={open} query={shown} overdueMinor={overdueMinor} onClose={onClose} onPaid={onPaid} />
 }

@@ -74,6 +74,33 @@ describe('TakePaymentDialog (G-P3)', () => {
     expect(inside.queryByText(/Nothing is due on this booking/)).not.toBeInTheDocument()
   })
 
+  it('tells what is overdue from what falls due later when the list holds more than the button named', async () => {
+    const later = {
+      ...debtItem,
+      duePartId: 'd0000000-0000-4000-8000-000000000003',
+      bookingId: null,
+      kind: 'charge' as const,
+    }
+    server.use(...takePaymentHandlers({ due: () => deskDue([debtItem, { ...later, outstandingMinor: 30000 }]) }))
+    renderWithProviders(
+      <TakePaymentDialog query={BOOKING} overdueMinor={debtItem.outstandingMinor} onClose={vi.fn()} />,
+    )
+
+    const inside = await dialog()
+    expect(await inside.findByText(/CZK.185 is overdue and CZK.300 falls due later/)).toBeInTheDocument()
+    await submit(inside, /Take CZK\s485/)
+  })
+
+  it('keeps the plain caption when the list holds only what the button named', async () => {
+    server.use(...takePaymentHandlers({ due: () => deskDue([debtItem]) }))
+    renderWithProviders(
+      <TakePaymentDialog query={BOOKING} overdueMinor={debtItem.outstandingMinor} onClose={vi.fn()} />,
+    )
+
+    expect(await screen.findByText(/The payment goes to the customer's other items below/)).toBeInTheDocument()
+    expect(screen.queryByText(/falls due later/)).not.toBeInTheDocument()
+  })
+
   it('unticking an item takes it out of the sum', async () => {
     const { user, seen } = open({ due: () => deskDue([bookingItem, debtItem]) })
     const inside = await dialog()

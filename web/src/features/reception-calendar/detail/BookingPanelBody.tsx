@@ -185,7 +185,11 @@ export const BookingPanelBody = ({
           <BookingHistory booking={booking} />
         </>
       )}
-      <TakePaymentDialog query={dialog === 'takePayment' ? { bookingId: booking.id } : null} onClose={closeDialog} />
+      <TakePaymentDialog
+        query={dialog === 'takePayment' ? { bookingId: booking.id } : null}
+        overdueMinor={booking.customerOtherDebtMinor}
+        onClose={closeDialog}
+      />
       <UndoCheckInDialog
         open={dialog === 'undoCheckIn'}
         bookingId={booking.id}

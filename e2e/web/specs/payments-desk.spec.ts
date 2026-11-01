@@ -4,7 +4,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { day, signInCustomerAt } from '../support/booking.ts'
 import { centreClient, SEED } from '../support/catalogue.ts'
-import { reseed } from '../support/customers.ts'
+import { PEOPLE, reseed } from '../support/customers.ts'
 import { psql, psqlOwner } from '../support/db.ts'
 import { fakeControl, fakePayment, payAtDesk, payCourtOnline, paymentsWork } from '../support/payments.ts'
 import {
@@ -53,6 +53,30 @@ test.afterAll(() => {
 })
 
 test.describe('PAY-2: taking money', () => {
+  test('a paid booking\'s "Uhradit dluh": the list holds more than the button named, and its caption says what', async ({
+    page,
+    request,
+  }) => {
+    const client = await centreClient(request, RECEPTION)
+    const quiet = await quietWeekday(client, 28)
+    const paid = await deskBook(client, {
+      day: quiet,
+      minute: H(9),
+      courts: [squash(1)],
+      customerProfileId: PEOPLE.eva,
+    })
+    await payAtDesk(client, paid.id)
+    await deskBook(client, { day: quiet, minute: H(11), courts: [squash(2)], customerProfileId: PEOPLE.eva })
+
+    await openCalendar(page, RECEPTION, { activity: SEED.squash, date: quiet.date, booking: paid.id })
+    const named = bookingPanel(page).getByRole('button', { name: /^Uhradit dluh / })
+    const overdue = (await named.innerText()).replace('Uhradit dluh ', '')
+    await named.click()
+    const dialog = takeDialog(page)
+    await expect(dialog.getByText(`Z položek níže je ${overdue} po splatnosti a `)).toBeVisible()
+    await expect(dialog.getByText(/splatných později\. Co teď nechcete přijmout, odškrtněte\.$/)).toBeVisible()
+  })
+
   test('cash with change and a double tap: one payment; the receipt downloads as a PDF', async ({ page, request }) => {
     const client = await centreClient(request, RECEPTION)
     const quiet = await quietWeekday(client, 28)

@@ -3931,6 +3931,7 @@
     "anonymised": "Anonymised profile",
     "toPay": "To pay",
     "elsewhere": "Nothing is due on this booking. The payment goes to the customer's other items below.",
+    "elsewhereLater": "Nothing is due on this booking. Of the items below, {{overdue}} is overdue and {{later}} falls due later. Untick what you do not want to take now.",
     "method": "Payment method",
     "amount": "Amount",
     "tender": {

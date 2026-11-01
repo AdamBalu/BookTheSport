@@ -4053,6 +4053,7 @@
     "anonymised": "Anonymizovaný profil",
     "toPay": "K úhradě",
     "elsewhere": "Tato rezervace nemá nic k úhradě. Platba půjde na jiné položky zákazníka níže.",
+    "elsewhereLater": "Tato rezervace nemá nic k úhradě. Z položek níže je {{overdue}} po splatnosti a {{later}} splatných později. Co teď nechcete přijmout, odškrtněte.",
     "method": "Způsob platby",
     "amount": "Částka",
     "tender": {
