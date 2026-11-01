@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 
+import { getCustomerCreditGetEntriesQueryKey, getCustomerCreditGetQueryKey } from 'src/api/endpoints/credit/credit'
 import {
   getDailyPaymentsGetQueryKey,
   getDeskPaymentsGetDueQueryKey,
@@ -18,6 +19,9 @@ export const useTakePaymentRefresh = () => {
       getDeskPaymentsGetDueQueryKey(),
       getDeskPaymentsGetOpenItemsQueryKey(),
       getDailyPaymentsGetQueryKey(),
+      ...(customerId === null
+        ? []
+        : [getCustomerCreditGetQueryKey(customerId), getCustomerCreditGetEntriesQueryKey(customerId)]),
     ]) {
       void queryClient.invalidateQueries({ queryKey })
     }

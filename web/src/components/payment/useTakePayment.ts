@@ -5,11 +5,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { deskPaymentsPreview, useDeskPaymentsGetDue, useDeskPaymentsRecord } from 'src/api/endpoints/payments/payments'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
-import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
+import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { moneyInput, parseMoney } from 'src/utils/money'
 
 import { DESK_TENDER_TILES } from './deskTenders'
-import { allocateItems, type AmountEdit, dueKey, sumDue, tenderAmounts } from './takePaymentDraft'
+import { allocateItems, type AmountEdit, dueKey, sumDue, tenderAmounts, typedEdits } from './takePaymentDraft'
 import { useTakePaymentRefresh } from './useTakePaymentRefresh'
 
 import type { DeskPaymentPreviewReqDto, DeskPaymentsGetDueParams, DeskTender } from 'src/api/model'
@@ -28,23 +28,31 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
   const [clientRequestId] = useState(() => crypto.randomUUID())
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set())
   const [picked, setPicked] = useState<ReadonlySet<DeskTender>>(new Set(['cash']))
-  const [edit, setEdit] = useState<AmountEdit | null>(null)
+  const [edits, setEdits] = useState<readonly AmountEdit[]>([])
   const [tendered, setTendered] = useState('')
   const [refusal, setRefusal] = useState<'nothing_due' | 'company_incomplete' | null>(null)
+  const [creditShortMinor, setCreditShortMinor] = useState<number | null>(null)
   const inFlight = useRef(false)
 
   const due = useDeskPaymentsGetDue(query, { query: { enabled: open, refetchOnMount: 'always' } })
   const items = due.data?.items ?? []
   const chosen = items.filter((item) => !unchecked.has(dueKey(item)))
   const totalMinor = sumDue(chosen)
-  const tenders = DESK_TENDER_TILES.map((tile) => tile.tender).filter((tender) => picked.has(tender))
-  const amounts = tenderAmounts(tenders, totalMinor, edit)
+  // Null for an anonymised person, who has no tile (credit design §8.3); nothing to draw leaves the tile unpickable.
+  const creditMinor = due.data === undefined ? 0 : due.data.creditAvailableMinor
+  const tiles = DESK_TENDER_TILES.filter((tile) => tile.tender !== 'credit' || creditMinor !== null)
+  const tenders = tiles
+    .map((tile) => tile.tender)
+    .filter((tender) => picked.has(tender) && (tender !== 'credit' || (creditMinor ?? 0) > 0))
+  const amounts = tenderAmounts(tenders, totalMinor, edits, creditMinor ?? 0)
+  const typed = typedEdits(tenders, edits)
   const paidMinor = amounts.reduce((sum, { amountMinor }) => sum + amountMinor, 0)
   const above = paidMinor > totalMinor
+  const creditAbove = (amounts.find((row) => row.tender === 'credit')?.amountMinor ?? 0) > (creditMinor ?? 0)
   const tenderedMinor = parseMoney(tendered) ?? 0
 
   const request: DeskPaymentPreviewReqDto | null =
-    paidMinor > 0 && !above
+    paidMinor > 0 && !above && !creditAbove
       ? {
           items: allocateItems(chosen, paidMinor),
           tenders: amounts
@@ -83,7 +91,7 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
   const canSubmit = request !== null && answer !== null && !tooLittle && refusal !== 'company_incomplete'
 
   const clearDraft = () => {
-    setEdit(null)
+    setEdits([])
     setTendered('')
   }
 
@@ -98,9 +106,14 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
       setUnchecked(next)
       clearDraft()
       setRefusal(null)
+      setCreditShortMinor(null)
     },
     tenders,
-    isPicked: (tender: DeskTender) => picked.has(tender),
+    tiles,
+    creditMinor,
+    creditAbove,
+    creditShortMinor,
+    isPicked: (tender: DeskTender) => tenders.includes(tender),
     toggleTender: (tender: DeskTender) => {
       const next = new Set(picked)
       if (!next.delete(tender)) next.add(tender)
@@ -108,13 +121,14 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
     },
     // What an amount field shows: what was typed, or the api's figure for the sum (a rounded one reads rounded).
     amountText: (tender: DeskTender) => {
-      if (edit?.tender === tender && tenders.includes(tender)) return edit.text
+      const edit = typed.find((row) => row.tender === tender)
+      if (edit) return edit.text
       const amountMinor = amounts.find((row) => row.tender === tender)?.amountMinor ?? 0
       if (amountMinor === 0) return ''
       return moneyInput(previewOf(tender)?.amountMinor ?? amountMinor, i18n.language)
     },
     editAmount: (tender: DeskTender, text: string) => {
-      setEdit({ tender, text, amountMinor: parseMoney(text) ?? 0 })
+      setEdits([...edits.filter((row) => row.tender !== tender), { tender, text, amountMinor: parseMoney(text) ?? 0 }])
     },
     tendered,
     setTendered,
@@ -138,7 +152,15 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
         {
           onError: (error) => {
             const code = apiErrorCode(error)
-            if (code === 'NOTHING_DUE') {
+            if (code === 'CREDIT_INSUFFICIENT') {
+              setCreditShortMinor(Number(apiErrorDetails(error)[0] ?? 0))
+              clearDraft()
+              void due.refetch()
+            } else if (code === 'CREDIT_UNAVAILABLE') {
+              enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
+              clearDraft()
+              void due.refetch()
+            } else if (code === 'NOTHING_DUE') {
               setRefusal('nothing_due')
               clearDraft()
               void due.refetch()

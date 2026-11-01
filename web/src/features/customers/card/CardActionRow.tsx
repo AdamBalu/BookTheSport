@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
+import { useCustomerCreditGet } from 'src/api/endpoints/credit/credit'
+import { TopUpDialog } from 'src/components/credit/TopUpDialog'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
 
@@ -16,7 +18,9 @@ export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [paying, setPaying] = useState(false)
-  const actions = card.viewer.support ? [] : cardActions.filter((action) => action.visible(card))
+  const [toppingUp, setToppingUp] = useState(false)
+  const { data: credit } = useCustomerCreditGet(card.id, { query: { enabled: !card.viewer.support } })
+  const actions = card.viewer.support ? [] : cardActions.filter((action) => action.visible(card, credit))
   if (actions.length === 0) return null
   return (
     <ActionRow>
@@ -32,6 +36,9 @@ export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
               takePayment: () => {
                 setPaying(true)
               },
+              topUp: () => {
+                setToppingUp(true)
+              },
             })
           }}
         >
@@ -44,6 +51,17 @@ export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
           setPaying(false)
         }}
       />
+      {credit && (
+        <TopUpDialog
+          open={toppingUp}
+          customerId={card.id}
+          customerName={`${card.firstName} ${card.lastName}`}
+          credit={credit}
+          onClose={() => {
+            setToppingUp(false)
+          }}
+        />
+      )}
     </ActionRow>
   )
 }

@@ -99,9 +99,9 @@ test("Eva's card shows what the seed gave her: groups, debt, limit, bookings, no
   await page.keyboard.press('Escape')
   await expect(history).toBeHidden()
 
-  // Note, and no money that did not come from the card: no credit stat and no action row until those cards land (D2, D3).
+  // The note, and the credit row with C8's balance (G-KC6, which ends D3).
   await expect(page.getByText('Preferuje kurt 6')).toBeVisible()
-  await expect(page.getByText('Kredit')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Kredit/ })).toContainText(/630\sKč/)
   await expectMinTarget(page.getByRole('button', { name: 'Další akce', exact: true }))
   await expectMinTarget(page.getByRole('button', { name: 'Upravit kontakt' }))
   await expectMinTarget(page.getByRole('button', { name: 'Přidat do skupiny' }))

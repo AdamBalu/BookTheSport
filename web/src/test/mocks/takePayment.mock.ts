@@ -83,7 +83,7 @@ export const recordedPayment = (extra: Partial<RecordedPaymentDto> = {}): Record
 type TakePaymentScenario = {
   due: () => DeskDueDto
   preview?: (body: DeskPaymentPreviewReqDto) => DeskPaymentPreviewDto
-  record?: (body: RecordPaymentsDto) => RecordedPaymentDto[] | { status: number; code: ErrorCode }
+  record?: (body: RecordPaymentsDto) => RecordedPaymentDto[] | { status: number; code: ErrorCode; details?: string[] }
   seen?: { previews: DeskPaymentPreviewReqDto[]; records: RecordPaymentsDto[]; dueQueries: string[] }
 }
 
@@ -109,7 +109,7 @@ export const takePaymentHandlers = ({
     const body = (await request.json()) as RecordPaymentsDto
     seen?.records.push(body)
     const answer = record?.(body) ?? [recordedPayment()]
-    if (!Array.isArray(answer)) return failure(answer.status, answer.code)
+    if (!Array.isArray(answer)) return failure(answer.status, answer.code, answer.details)
     return HttpResponse.json({ payments: answer }, { status: 201 })
   }),
 ]

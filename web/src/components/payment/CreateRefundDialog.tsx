@@ -24,6 +24,7 @@ import { formatDayMonth } from 'src/components/date/dateFormat'
 import { dayjs } from 'src/components/date/dayjs'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { useLastNonNull } from 'src/components/useLastNonNull'
+import { useOpenKey } from 'src/components/useOpenKey'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { wallClock } from 'src/utils/localTime'
 import { moneyInput, parseMoney } from 'src/utils/money'
@@ -75,6 +76,8 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
   const tooLarge = typed !== null && typed > limitMinor
   const valid = typed !== null && typed > 0 && !tooLarge
   const nothing = limitMinor <= 0
+  // Credit money only ever goes back to credit (credit design §2.4), so there is no target to choose.
+  const creditMoney = payment.tender === 'credit'
   // Cash is handed over in whole coins, which only the server rounds; until it has answered, no figure is shown for it.
   const rounds = payment.tender === 'cash' && target !== 'credit'
   const preview = useRefundsPreview(
@@ -83,7 +86,7 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
     { query: { enabled: valid && rounds } },
   )
   const handedOver = rounds ? preview.data?.handedOverMinor : (typed ?? undefined)
-  const lineKey = target === 'credit' ? 'refundFields.toCredit' : TENDER_LINE[payment.tender]
+  const lineKey = target === 'credit' || creditMoney ? 'refundFields.toCredit' : TENDER_LINE[payment.tender]
   const refresh = () => {
     for (const queryKey of [
       getDailyPaymentsGetQueryKey(),
@@ -172,7 +175,7 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
             />
             {tooLarge && <CaptionError>{t('createRefund.tooLarge', { amount: money(limitMinor) })}</CaptionError>}
           </Section>
-          {creditAllowed && <RefundTargetField choice={choice} onSurface />}
+          {creditAllowed && !creditMoney && <RefundTargetField choice={choice} onSurface />}
           {valid && lineKey && handedOver !== undefined && (
             <Typography variant="body1" color="text.secondary" className="tnum">
               {t(lineKey, { amount: money(handedOver) })}
@@ -212,13 +215,8 @@ type CreateRefundDialogProps = { request: RefundRequest | null; onClose: () => v
 // two targets; the correction of a mistyped desk payment and the re-issue after a failed refund are this same dialog.
 export const CreateRefundDialog = ({ request, onClose }: CreateRefundDialogProps) => {
   const shown = useLastNonNull(request)
-  const [opens, setOpens] = useState(0)
-  const [wasOpen, setWasOpen] = useState(false)
   const open = request !== null
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) setOpens((count) => count + 1)
-  }
+  const opens = useOpenKey(open)
   const reading = useDeskPaymentsGet(shown?.paymentId ?? '', { query: { enabled: open && shown !== null } })
   if (!shown) return null
   const payment = reading.data?.id === shown.paymentId ? reading.data : undefined

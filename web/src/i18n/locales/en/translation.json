@@ -497,7 +497,8 @@
     "SUPPORT_GRANT_NOT_ACTIVE": "This access has already ended.",
     "CHECK_IN_OFF": "Check-in is turned off at this centre.",
     "CHECK_IN_NOT_ALLOWED": "This booking cannot be checked in right now.",
-    "CHECK_IN_UNDO_NOT_ALLOWED": "This check-in can no longer be undone."
+    "CHECK_IN_UNDO_NOT_ALLOWED": "This check-in can no longer be undone.",
+    "CREDIT_TEST_MONEY": "The balance includes test money, so it cannot be paid out now."
   },
   "components": {
     "select": {
@@ -3630,8 +3631,11 @@
     "amount": "Amount",
     "tender": {
       "cash": "Cash",
-      "card_terminal": "Terminal"
+      "card_terminal": "Terminal",
+      "credit": "Credit"
     },
+    "fromCredit": "From credit",
+    "creditAvailable": "{{amount}} available",
     "tendered": "Cash received",
     "change": "Change",
     "rest": "Stays to pay",
@@ -3648,6 +3652,7 @@
     "saved": {
       "tendered": "Cash received",
       "cash": "Cash",
+      "credit": "From credit",
       "terminal": "On the terminal",
       "paid": "Paid",
       "preparing": "The document is being prepared.",
@@ -3660,6 +3665,54 @@
     "tooLittle": "The cash received is less than the amount.",
     "previewFailed": "The amount could not be checked. Try changing it.",
     "loadFailed": "What is due could not be loaded. Close this and try again."
+  },
+  "creditDesk": {
+    "row": {
+      "title": "Credit",
+      "lastTopUp": "Last top-up {{date}} · {{details}}",
+      "tender": {
+        "cash": "in cash",
+        "card_terminal": "on the terminal",
+        "gateway": "online",
+        "credit": "from credit",
+        "voucher": "by voucher"
+      }
+    },
+    "drawer": {
+      "label": "Credit: {{name}}",
+      "caption": "Credit · {{name}}"
+    },
+    "topUp": {
+      "title": "Top up credit",
+      "balance": "Current balance",
+      "newBalance": "New balance",
+      "amount": "Amount",
+      "submit": "Top up {{amount}}",
+      "submitPlain": "Top up",
+      "done": "Topped up",
+      "companyIncomplete": "Credit cannot be topped up now: a centre admin must complete the company details so that a receipt can be issued.",
+      "saved": {
+        "cash": "Topped up in cash",
+        "card_terminal": "Topped up on the terminal"
+      }
+    },
+    "payout": {
+      "title": "Pay out credit",
+      "balance": "Balance",
+      "paying": "Pay out",
+      "submit": "Pay out {{amount}}",
+      "submitPlain": "Pay out",
+      "done": "Paid out",
+      "terminalCaption": "Return the amount on the reception terminal. Here you only record it."
+    },
+    "restore": {
+      "action": "Restore expired credit {{amount}}",
+      "title": "Restore expired credit?",
+      "sentence": "We will put back {{amount}} that expired on {{date}}. The movements gain the row \"Expired credit restored\".",
+      "sentencePlain": "We will put back {{amount}} that expired. The movements gain the row \"Expired credit restored\".",
+      "submit": "Restore {{amount}}",
+      "done": "Restored"
+    }
   },
   "refundFields": {
     "title": "Refund",

@@ -501,7 +501,8 @@
     "SUPPORT_GRANT_NOT_ACTIVE": "Přístup mezitím skončil.",
     "CHECK_IN_OFF": "Check-in je v tomto centru vypnutý.",
     "CHECK_IN_NOT_ALLOWED": "Tuto rezervaci teď nejde odbavit.",
-    "CHECK_IN_UNDO_NOT_ALLOWED": "Check-in už nejde vrátit."
+    "CHECK_IN_UNDO_NOT_ALLOWED": "Check-in už nejde vrátit.",
+    "CREDIT_TEST_MONEY": "Zůstatek zahrnuje testovací peníze, proto ho teď nelze vyplatit."
   },
   "components": {
     "select": {
@@ -3740,8 +3741,11 @@
     "amount": "Částka",
     "tender": {
       "cash": "Hotově",
-      "card_terminal": "Terminál"
+      "card_terminal": "Terminál",
+      "credit": "Kredit"
     },
+    "fromCredit": "Z kreditu",
+    "creditAvailable": "K dispozici {{amount}}",
     "tendered": "Přijato hotově",
     "change": "Vrátit",
     "rest": "Zůstane k úhradě",
@@ -3758,6 +3762,7 @@
     "saved": {
       "tendered": "Přijato hotově",
       "cash": "Hotově",
+      "credit": "Z kreditu",
       "terminal": "Na terminálu",
       "paid": "Zaplaceno",
       "preparing": "Doklad se připravuje.",
@@ -3770,6 +3775,54 @@
     "tooLittle": "Přijato je méně, než je částka.",
     "previewFailed": "Částku se nepodařilo ověřit. Zkuste ji upravit.",
     "loadFailed": "Co je k úhradě, se nepodařilo načíst. Zavřete to a zkuste znovu."
+  },
+  "creditDesk": {
+    "row": {
+      "title": "Kredit",
+      "lastTopUp": "Poslední dobití {{date}} · {{details}}",
+      "tender": {
+        "cash": "hotově",
+        "card_terminal": "na terminálu",
+        "gateway": "online",
+        "credit": "z kreditu",
+        "voucher": "poukazem"
+      }
+    },
+    "drawer": {
+      "label": "Kredit: {{name}}",
+      "caption": "Kredit · {{name}}"
+    },
+    "topUp": {
+      "title": "Dobít kredit",
+      "balance": "Současný zůstatek",
+      "newBalance": "Nový zůstatek",
+      "amount": "Částka",
+      "submit": "Dobít {{amount}}",
+      "submitPlain": "Dobít",
+      "done": "Dobito",
+      "companyIncomplete": "Kredit teď nejde dobít: správce centra musí doplnit firemní údaje, aby šel vystavit doklad.",
+      "saved": {
+        "cash": "Dobito hotově",
+        "card_terminal": "Dobito na terminálu"
+      }
+    },
+    "payout": {
+      "title": "Vyplatit kredit",
+      "balance": "Zůstatek",
+      "paying": "Vyplatit",
+      "submit": "Vyplatit {{amount}}",
+      "submitPlain": "Vyplatit",
+      "done": "Vyplaceno",
+      "terminalCaption": "Částku vraťte na terminálu recepce. Tady ji jen zapíšete."
+    },
+    "restore": {
+      "action": "Obnovit propadlý kredit {{amount}}",
+      "title": "Obnovit propadlý kredit?",
+      "sentence": "Vrátíme {{amount}}, které {{date}} propadly. V pohybech přibude řádek „Obnovení propadlého kreditu“.",
+      "sentencePlain": "Vrátíme {{amount}}, které propadly. V pohybech přibude řádek „Obnovení propadlého kreditu“.",
+      "submit": "Obnovit {{amount}}",
+      "done": "Obnoveno"
+    }
   },
   "refundFields": {
     "title": "Vrátit",

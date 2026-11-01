@@ -1,8 +1,8 @@
-import { ButtonBase, Drawer, Typography } from '@mui/material'
+import { ButtonBase, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
-import { mockupTokens, tokens } from 'src/app/tokens'
+import { mockupTokens } from 'src/app/tokens'
 import { DataTable, tapRows } from 'src/components/DataTable.styles'
 
 const { dailyPayments, space } = mockupTokens
@@ -118,26 +118,6 @@ export const MutedLine = styled('p')(({ theme }) => ({
 }))
 
 // Mockup .py-drawer: the raised surface at the right edge, the two actions at its foot.
-export const PaymentPanel = styled(Drawer)(({ theme }) => ({
-  '& .MuiDrawer-paper': {
-    width: dailyPayments.drawerWidth,
-    maxWidth: '100%',
-    gap: theme.spacing(layout.section),
-    padding: theme.spacing(layout.section, layout.section + layout.gap / 2),
-    borderRadius: `${px(tokens.space.radiusContainer)} 0 0 ${px(tokens.space.radiusContainer)}`,
-    backgroundColor: theme.vars.palette.raised,
-    backgroundImage: 'none',
-    boxShadow: theme.vars.palette.shadow.raised,
-  },
-}))
-
-export const PanelHead = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
-  gap: theme.spacing(layout.gap),
-}))
-
 export const Lines = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',

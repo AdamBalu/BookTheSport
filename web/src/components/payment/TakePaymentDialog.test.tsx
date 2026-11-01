@@ -282,12 +282,176 @@ describe('TakePaymentDialog (G-P3)', () => {
     })
   })
 
-  it('offers only the tiles of its list: no credit, voucher or pass', async () => {
+  it('offers only the tiles of its list: no voucher or pass', async () => {
     open({ due: () => ({ ...deskDue([bookingItem]), creditAvailableMinor: 50000 }) })
     const inside = await dialog()
     await inside.findByText('CZK 370')
 
-    expect(inside.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toHaveLength(3)
-    expect(inside.queryByText(/credit|voucher|pass/i)).not.toBeInTheDocument()
+    expect(inside.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toHaveLength(4)
+    expect(inside.queryByText(/voucher|pass/i)).not.toBeInTheDocument()
+  })
+
+  describe('the credit tile (G-KC5)', () => {
+    const withCredit = (creditAvailableMinor: number | null, items = [bookingItem]) => ({
+      ...deskDue(items),
+      creditAvailableMinor,
+    })
+    const tile = (inside: Awaited<ReturnType<typeof dialog>>) => inside.getByRole('checkbox', { name: /^Credit/ })
+
+    it('shows the figure from the server, and caps the draw by it', async () => {
+      const { user, seen } = open({ due: () => withCredit(24000, [bookingItem, debtItem]) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s555/)
+      expect(tile(inside)).not.toBeChecked()
+      expect(tile(inside).closest('label')).toHaveTextContent(/CZK\s240/)
+
+      await user.click(tile(inside))
+
+      expect(inside.getByRole('textbox', { name: 'From credit' })).toHaveValue('240')
+      expect(inside.getByText(/CZK\s240 available/)).toBeInTheDocument()
+      expect(inside.getByRole('textbox', { name: 'Cash' })).toHaveValue('315')
+      await submit(inside, /Take CZK\s555/)
+      expect(seen.previews.at(-1)?.tenders).toEqual([
+        { tender: 'cash', amountMinor: 31500 },
+        { tender: 'credit', amountMinor: 24000 },
+      ])
+    })
+
+    it('credit alone: the rest stays outstanding, and only credit is sent', async () => {
+      const { user, seen } = open({ due: () => withCredit(12000) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s370/)
+
+      await user.click(tile(inside))
+      await user.click(inside.getByRole('checkbox', { name: 'Cash' }))
+
+      await submit(inside, /Take CZK\s120/)
+      expect(inside.getByLabelText('From credit')).toHaveValue('120')
+      expect(inside.getByText('Stays to pay')).toBeInTheDocument()
+      await user.click(inside.getByRole('button', { name: /Take CZK\s120/ }))
+      await waitFor(() => {
+        expect(seen.records).toHaveLength(1)
+      })
+      expect(seen.records[0]?.tenders).toEqual([{ tender: 'credit', amountMinor: 12000 }])
+      expect(seen.records[0]?.items).toEqual([
+        { duePartId: bookingItem.duePartId, bookingId: bookingItem.bookingId, amountMinor: 12000 },
+      ])
+    })
+
+    it('with credit covering the sum, cash takes nothing and is not sent', async () => {
+      const { user, seen } = open({ due: () => withCredit(124000) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s370/)
+
+      await user.click(tile(inside))
+
+      await submit(inside, /Take CZK\s370/)
+      expect(inside.getByLabelText('From credit')).toHaveValue('370')
+      await waitFor(() => {
+        expect(seen.previews.at(-1)?.tenders).toEqual([{ tender: 'credit', amountMinor: 37000 }])
+      })
+    })
+
+    it('typing above the figure is refused here, says how much there is, and asks nothing', async () => {
+      const { user } = open({ due: () => withCredit(24000) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s370/)
+      await user.click(tile(inside))
+      const field = inside.getByRole('textbox', { name: 'From credit' })
+
+      await user.clear(field)
+      await user.type(field, '300')
+
+      expect(field).toHaveAttribute('aria-invalid', 'true')
+      expect(inside.getByText(/Only CZK\s240 of credit/)).toBeInTheDocument()
+      expect(inside.getByRole('button', { name: /^Take/ })).toBeDisabled()
+    })
+
+    it('the typed draw moves the cash, three methods add up, and the older edit gives way', async () => {
+      const { user } = open({ due: () => withCredit(124000, [bookingItem, debtItem]) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s555/)
+      await user.click(tile(inside))
+      await user.click(inside.getByRole('checkbox', { name: 'Terminal' }))
+      const credit = inside.getByRole('textbox', { name: 'From credit' })
+      await user.clear(credit)
+      await user.type(credit, '100')
+      expect(inside.getByRole('textbox', { name: 'Cash' })).toHaveValue('455')
+
+      const terminal = inside.getByRole('textbox', { name: 'Terminal' })
+      await user.clear(terminal)
+      await user.type(terminal, '55')
+
+      expect(inside.getByRole('textbox', { name: 'Cash' })).toHaveValue('400')
+      expect(credit).toHaveValue('100')
+    })
+
+    it('saved: the line reads from credit, with no tendered sum', async () => {
+      const { user } = open({
+        due: () => withCredit(124000),
+        record: () => [
+          recordedPayment({ tender: 'credit', amountMinor: 37000, tenderedMinor: null, changeMinor: null }),
+        ],
+      })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s370/)
+      await user.click(tile(inside))
+      await user.click(await submit(inside, /Take CZK\s370/))
+
+      expect(await inside.findByText('From credit')).toBeInTheDocument()
+      expect(inside.queryByText('Cash received')).not.toBeInTheDocument()
+    })
+
+    it('keeps one clientRequestId for the open, and a double tap sends one', async () => {
+      const { user, seen } = open({ due: () => withCredit(124000) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s370/)
+      await user.click(tile(inside))
+
+      await user.dblClick(await submit(inside, /Take CZK\s370/))
+
+      await waitFor(() => {
+        expect(seen.records).toHaveLength(1)
+      })
+    })
+
+    it('CREDIT_INSUFFICIENT: the figure in the note and on the tile reload, nothing is recorded', async () => {
+      let available = 124000
+      const { user, seen } = open({
+        due: () => withCredit(available),
+        record: () => {
+          available = 12000
+          return { status: 409, code: 'CREDIT_INSUFFICIENT', details: ['12000'] }
+        },
+      })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s370/)
+      await user.click(tile(inside))
+      await user.click(await submit(inside, /Take CZK\s370/))
+
+      expect(await inside.findByText(/Only CZK\s120 of credit/)).toBeInTheDocument()
+      await waitFor(() => {
+        expect(tile(inside).closest('label')).toHaveTextContent(/CZK\s120/)
+      })
+      expect(inside.getByRole('textbox', { name: 'From credit' })).toHaveValue('120')
+      expect(seen.dueQueries.length).toBeGreaterThan(1)
+    })
+
+    it('an anonymised person: no tile, and the two wide tiles stand', async () => {
+      open({ due: () => ({ ...deskDue([debtItem], { anonymised: true }), creditAvailableMinor: null }) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s185/)
+
+      expect(inside.queryByRole('checkbox', { name: /^Credit/ })).not.toBeInTheDocument()
+      expect(inside.getByRole('checkbox', { name: 'Cash' })).toBeInTheDocument()
+    })
+
+    it('nothing to draw: the tile says so and cannot be picked', async () => {
+      open({ due: () => withCredit(0) })
+      const inside = await dialog()
+      await submit(inside, /Take CZK\s370/)
+
+      expect(tile(inside)).toBeDisabled()
+    })
   })
 })

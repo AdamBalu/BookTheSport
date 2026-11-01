@@ -1,33 +1,19 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { useDeskPaymentsGet } from 'src/api/endpoints/payments/payments'
 import { useMoney } from 'src/centre/useMoney'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 
-import { DocumentDownload } from './DocumentDownload'
+import { ReceiptLine } from './ReceiptLine'
 
 import type { RecordedPaymentDto, RecordedPaymentsDto } from 'src/api/model'
-
-const RENDER_POLL_MS = 5000
-// The receipt as a link once its PDF is rendered, after the commit; until then one line that the link replaces (G-P3).
-const ReceiptLine = ({ payment }: { payment: RecordedPaymentDto }) => {
-  const answered = payment.receipt
-  const reading = useDeskPaymentsGet(payment.id, {
-    query: {
-      enabled: !answered.ready,
-      refetchInterval: ({ state }) =>
-        state.data?.documents.find((document) => document.id === answered.id)?.ready ? false : RENDER_POLL_MS,
-    },
-  })
-  return <DocumentDownload document={reading.data?.documents.find(({ id }) => id === answered.id) ?? answered} />
-}
 
 // G-P3: what was taken as the api answered it, and the receipts. Nothing to print or e-mail here.
 export const TakePaymentSaved = ({ saved }: { saved: RecordedPaymentsDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
   const line = (payment: RecordedPaymentDto) => {
+    if (payment.tender === 'credit') return { label: t('takePayment.saved.credit'), amount: money(payment.amountMinor) }
     if (payment.tender === 'card_terminal')
       return { label: t('takePayment.saved.terminal'), amount: money(payment.amountMinor) }
     if (payment.tenderedMinor === null)
@@ -63,7 +49,7 @@ export const TakePaymentSaved = ({ saved }: { saved: RecordedPaymentsDto }) => {
         ))}
       </Tight>
       {saved.payments.map((payment) => (
-        <ReceiptLine key={payment.id} payment={payment} />
+        <ReceiptLine key={payment.id} paymentId={payment.id} receipt={payment.receipt} />
       ))}
     </>
   )

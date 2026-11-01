@@ -32,6 +32,14 @@ const pickReason = async (
 }
 
 describe('CreateRefundDialog (G-P4)', () => {
+  it('credit money: back to credit, with no target to choose', async () => {
+    open({ payment: () => deskPayment({ tender: 'credit', amountMinor: 25000, refundableMinor: 25000 }) })
+    const inside = await dialog()
+
+    expect(await inside.findByText(/CZK\s250 to the customer’s credit/u)).toBeInTheDocument()
+    expect(inside.queryByText('Where it goes')).not.toBeInTheDocument()
+  })
+
   it('shows the payment and the limit, offers it whole, and names where it goes', async () => {
     open()
     const inside = await dialog()

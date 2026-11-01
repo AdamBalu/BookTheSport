@@ -1,18 +1,19 @@
 import { createElement, type ReactNode } from 'react'
 
 import { RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
-import { CashIcon, PlusIcon } from 'src/components/icons/icons'
+import { CashIcon, PlusIcon, WalletIcon } from 'src/components/icons/icons'
 
 import type { NavigateFunction } from 'react-router'
-import type { CustomerCardDto } from 'src/api/model'
+import type { CustomerCardDto, CustomerCreditDto } from 'src/api/model'
 
-type CardActionContext = { navigate: NavigateFunction; takePayment: () => void }
+type CardActionContext = { navigate: NavigateFunction; takePayment: () => void; topUp: () => void }
 
 export type CardAction = {
   key: string
   labelKey: string
   icon: ReactNode
-  visible: (card: CustomerCardDto) => boolean
+  // `credit` is undefined until it is read: an action that depends on it waits rather than flashes.
+  visible: (card: CustomerCardDto, credit: CustomerCreditDto | undefined) => boolean
   onSelect: (card: CustomerCardDto, context: CardActionContext) => void
 }
 
@@ -36,6 +37,16 @@ export const cardActions: readonly CardAction[] = [
     // The calendar's next empty slot opens the dialog with this customer picked (§7.3, G-R26).
     onSelect: (card, { navigate }) => {
       void navigate(RECEPTION_CALENDAR_ROUTE, { state: { pickCustomerId: card.id } })
+    },
+  },
+  {
+    key: 'topUp',
+    labelKey: 'creditDesk.topUp.title',
+    icon: createElement(WalletIcon),
+    // No presets and no custom amount: this centre has top-ups off and the card offers none (credit design §2.3).
+    visible: (_card, credit) => !!credit && (credit.topUp.presetsMinor.length > 0 || credit.topUp.custom !== null),
+    onSelect: (_card, { topUp }) => {
+      topUp()
     },
   },
 ]

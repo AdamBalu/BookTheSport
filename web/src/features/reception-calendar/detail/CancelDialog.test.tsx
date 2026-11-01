@@ -51,6 +51,21 @@ describe('the refund section (G-P3)', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
 
+  it('credit-paid money: what the split leaves goes to credit whatever the target', () => {
+    const { inside } = openCancel(
+      withCancel({ refundSplit: { gatewayMinor: 0, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0 } }),
+    )
+
+    expect(inside.getByText(/CZK\s80 in cash/u)).toBeInTheDocument()
+    expect(inside.getByText(/CZK\s120 to the customer’s credit/u)).toBeInTheDocument()
+  })
+
+  it('a split that covers the amount adds no credit line', () => {
+    const { inside } = openCancel(withCancel({}))
+
+    expect(inside.queryByText(/to the customer’s credit/u)).not.toBeInTheDocument()
+  })
+
   it('shows the split in plain lines and the policy default', () => {
     const { inside } = openCancel(withCancel({}))
 

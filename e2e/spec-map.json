@@ -206,6 +206,16 @@
       "e2e/web/support/check-in.ts"
     ],
     "check-in-security.spec.ts": ["api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "credit-desk.spec.ts": [
+      "web/src/components/credit/**",
+      "web/src/components/payment/**",
+      "web/src/components/surface/SidePanel*",
+      "web/src/features/customers/card/**",
+      "api/src/payments/credit/**",
+      "api/src/payments/desk/**",
+      "api/src/sales/credit/**",
+      "e2e/web/support/customers.ts"
+    ],
     "credit-wallet.spec.ts": [
       "web/src/features/wallet/**",
       "web/src/components/credit/**",

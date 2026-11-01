@@ -378,6 +378,15 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **Sportcentrum Sever:** the amounts are there to read, not to press, with "Dobít kredit můžete na recepci." and no dock. Balance 0, "Zatím tu nejsou žádné pohyby."
 - [ ] **A debt:** `test-customer-debt`: "Dlužíte 150 Kč…" first, no "Dobít", the unpaid fee on top of "Pohyby". "Zaplatit z kreditu 100 Kč" is the filled button, "Zaplatit online 150 Kč" under it, and "Po platbě z kreditu zbývá doplatit 50 Kč." After the tap the balance counts down to 0, "Dlužíte 50 Kč" stays, and the row "Poplatek · Squash −100 Kč" appears. The button then reads "Zaplatit 50 Kč". A reseed puts it back.
 
+### Kredit at the desk (`/customers`, as `test-reception` with the app code)
+
+- [ ] **The row:** on Filip Novotný's card, "Kredit · Poslední dobití … · 1 000 Kč hotově · 1 000 Kč". It opens a panel on the right (a sheet on a phone) with "Pohyby" and "Načíst další" once there are more.
+- [ ] **Dobít kredit** on the card: the amounts as chips, the third already chosen, "Jiná částka" with "Od 100 Kč do 20 000 Kč" (50, then leave the field: it turns red and the button is off), "Nový zůstatek", Hotově or Terminál. Saved: the new balance from the server, and the receipt, which is a link once its PDF is ready. On Sportcentrum Sever: 10, 20, 50 EUR and no field of your own. With no amounts set, the card has no such button.
+- [ ] **Přijmout platbu, part from credit:** Ivana Bartošová owes 400 Kč and has 100 Kč. Tap "Kredit": "Z kreditu" 100, "Hotově" 300; type 500 in "Přijato hotově" and "Vrátit" says 200 Kč. Two receipts, and her credit reads 0 Kč. Typing more than there is says so and turns the button off.
+- [ ] **Credit money comes back to credit:** cancelling `test-customer`'s Padel in nine days (400 Kč) reads "400 Kč na kredit zákazníka" by default; with "Na původní platbu" it reads "100 Kč na kartu přes Comgate" and "300 Kč na kredit zákazníka", because credit money only goes back to credit.
+- [ ] **Vyplatit kredit:** payout is off in the demo data, so turn it on first through `PATCH /credit-settings`. Then on Roman Šťastný's panel, as `test-reception-refund` or `test-centre-admin`: no amount to type, Hotově or Terminál, the row "Výplata kreditu · hotově" with its credit note. As `test-reception` there is no such button, and with the setting off nobody has one. A balance with hellers shows the rounded sum in cash and the exact one on the terminal. A balance with test money behind it is refused: "Zůstatek zahrnuje testovací peníze…".
+- [ ] **Obnovit propadlý kredit:** Marcela Holubová, as `test-centre-admin` only: one confirmation names the sum and the day, then 500 Kč and the row "Obnovení propadlého kreditu". The button goes away.
+
 ### Kredit: what the demo data holds (on jih)
 
 After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč, or 100 to 20 000 Kč of your own; it expires after 12 months with no visit; no payout. On Sportcentrum Sever: 10, 20, 50 EUR only, at the desk.
@@ -421,6 +430,8 @@ Discount codes: `LETO-4FX9M2KQ7T3H`, 10 % on Squash, works today, no limit. `JAR
 
 - **The other credit screens:** the desk's tiles, checkout and the settings arrive with the next tasks. The figures above are what they will show.
 - **The pass, membership and voucher screens:** the same; the figures above are what they will show.
+
+- **The credit screens:** the wallet, checkout and the settings arrive with the next tasks. The figures above are what they will show.
 
 ## 4. If something looks wrong
 

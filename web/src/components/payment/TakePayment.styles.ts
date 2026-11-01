@@ -23,6 +23,29 @@ export const TileLine = styled('span')(({ theme }) => ({
   '& > .grow': { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 },
 }))
 
+// Mockup .grid3.kc-tiles: the desk's three methods, three columns at every width.
+export const TenderGrid = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  gap: theme.spacing(layout.gap),
+  '& > label': { alignItems: 'flex-start', padding: theme.spacing(layout.gap) },
+  '& > label > span[aria-hidden]': {
+    position: 'absolute',
+    top: theme.spacing(layout.gap),
+    right: theme.spacing(layout.gap),
+  },
+}))
+
+// What such a tile holds, one under the other.
+export const TenderColumn = styled('span')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: theme.spacing(1),
+  minWidth: 0,
+  color: theme.vars.palette.text.primary,
+}))
+
 // Mockup .card.flat.stack: the refund section on the canvas fill.
 export const RefundCard = styled('div')(({ theme }) => ({
   display: 'flex',

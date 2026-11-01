@@ -13,9 +13,9 @@ import { formatMinute, wallClock } from 'src/utils/localTime'
 import { currencySymbol } from 'src/utils/money'
 
 import { AmountField } from './AmountField'
-import { DESK_TENDER_TILES } from './deskTenders'
 import { Section, TileLine } from './TakePayment.styles'
 import { dueKey } from './takePaymentDraft'
+import { TakePaymentTiles } from './TakePaymentTiles'
 
 import type { TakePayment } from './useTakePayment'
 import type { DeskDueItemDto, DeskPaymentPreviewTenderDto } from 'src/api/model'
@@ -120,39 +120,18 @@ export const TakePaymentForm = ({ pay }: { pay: TakePayment }) => {
           )
         })}
       </Section>
-      <Section>
-        <Typography variant="subtitle1">{t('takePayment.method')}</Typography>
-        <Grid2>
-          {DESK_TENDER_TILES.map(({ tender, icon: Icon, labelKey }) => (
-            <Card key={tender}>
-              <HiddenInput
-                type="checkbox"
-                checked={pay.isPicked(tender)}
-                onChange={() => {
-                  pay.toggleTender(tender)
-                }}
-              />
-              <TileLine>
-                <Icon />
-                <Typography variant="subtitle1" component="span" className="grow">
-                  {t(labelKey)}
-                </Typography>
-              </TileLine>
-              <Check round aria-hidden>
-                <CheckIcon />
-              </Check>
-            </Card>
-          ))}
-        </Grid2>
-      </Section>
-      {DESK_TENDER_TILES.filter(({ tender }) => pay.isPicked(tender)).map(
-        ({ tender, labelKey, captionKey, takesTendered }) => {
+      <TakePaymentTiles pay={pay} />
+      {pay.tiles
+        .filter(({ tender }) => pay.isPicked(tender))
+        // G-KC5 draws the draw first: what credit leaves is what the drawer takes.
+        .sort((a, b) => Number(b.tender === 'credit') - Number(a.tender === 'credit'))
+        .map(({ tender, labelKey, amountLabelKey, captionKey, takesTendered }) => {
           const amount = (
             <AmountField
-              label={label(labelKey)}
+              label={amountLabelKey ? t(amountLabelKey) : label(labelKey)}
               value={pay.amountText(tender)}
               unit={unit}
-              invalid={pay.above}
+              invalid={pay.above || (tender === 'credit' && pay.creditAbove)}
               onChange={(text) => {
                 pay.editAmount(tender, text)
               }}
@@ -180,9 +159,16 @@ export const TakePaymentForm = ({ pay }: { pay: TakePayment }) => {
                   {t(captionKey)}
                 </Typography>
               )}
+              {tender === 'credit' && (
+                <Typography variant="caption" component="p" className="tnum">
+                  {t('takePayment.creditAvailable', { amount: money(pay.creditMinor ?? 0) })}
+                </Typography>
+              )}
             </Section>
           )
-        },
+        })}
+      {pay.creditAbove && (
+        <CaptionError>{t('errors.CREDIT_INSUFFICIENT', { amount: money(pay.creditMinor ?? 0) })}</CaptionError>
       )}
       {pay.above && <CaptionError>{t('takePayment.above')}</CaptionError>}
       {pay.tooLittle && <CaptionError>{t('takePayment.tooLittle')}</CaptionError>}

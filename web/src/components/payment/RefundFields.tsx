@@ -19,7 +19,9 @@ type RefundFieldsProps = {
   choice: RefundChoice
 }
 
-// G-P3: what goes back and where, in the cancel, no-show and move dialogs; every figure is the preview's.
+// G-P3: what goes back and where, in the cancel, no-show and move dialogs; every figure is the preview's. The split has
+// no credit bucket: what it leaves of the amount is credit money, which goes back to credit whatever the target
+// (credit design §2.7).
 export const RefundFields = ({ amountMinor, split, creditAllowed, choice }: RefundFieldsProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -34,6 +36,10 @@ export const RefundFields = ({ amountMinor, split, creditAllowed, choice }: Refu
             { minor: split.gatewayMinor, key: 'refundFields.toGateway' },
             { minor: split.cashMinor, key: 'refundFields.toCash' },
             { minor: split.terminalMinor, key: 'refundFields.toTerminal' },
+            {
+              minor: amountMinor - split.gatewayMinor - split.cashMinor - split.terminalMinor - split.voucherMinor,
+              key: 'refundFields.toCredit',
+            },
           ]
             .filter(({ minor }) => minor > 0)
             .map(({ minor, key }) => t(key, { amount: money(minor) }))

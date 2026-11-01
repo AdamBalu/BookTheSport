@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -7,6 +6,7 @@ import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { useLastNonNull } from 'src/components/useLastNonNull'
+import { useOpenKey } from 'src/components/useOpenKey'
 
 import { EmptyLine } from './TakePayment.styles'
 import { TakePaymentForm, TakePaymentSkeleton } from './TakePaymentForm'
@@ -76,6 +76,9 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
     >
       {pay.refusal === 'nothing_due' && saved === null && <WarnNote>{t('takePayment.nothingDue')}</WarnNote>}
       {pay.refusal === 'company_incomplete' && <WarnNote>{t('takePayment.companyIncomplete')}</WarnNote>}
+      {pay.creditShortMinor !== null && saved === null && (
+        <WarnNote>{t('errors.CREDIT_INSUFFICIENT', { amount: money(pay.creditShortMinor) })}</WarnNote>
+      )}
       {content()}
     </AppDialog>
   )
@@ -86,12 +89,7 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
 export const TakePaymentDialog = ({ query, onClose, onPaid }: TakePaymentDialogProps) => {
   const open = query !== null
   const shown = useLastNonNull(query)
-  const [opens, setOpens] = useState(0)
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) setOpens(opens + 1)
-  }
+  const opens = useOpenKey(open)
   if (shown === null) return null
   return <Body key={opens} open={open} query={shown} onClose={onClose} onPaid={onPaid} />
 }

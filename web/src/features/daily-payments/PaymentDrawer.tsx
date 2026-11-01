@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Fade, IconButton, Modal, Skeleton, Slide, Typography, useMediaQuery } from '@mui/material'
+import { IconButton, Skeleton, Typography } from '@mui/material'
 
 import { useDeskPaymentsGet } from 'src/api/endpoints/payments/payments'
-import { motion, reducedMotionQuery } from 'src/app/motion'
 import { useMe } from 'src/auth/useMe'
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
@@ -15,20 +14,16 @@ import { CloseIcon } from 'src/components/icons/icons'
 import { CreateRefundDialog } from 'src/components/payment/CreateRefundDialog'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
 import { mayRefund } from 'src/components/payment/mayRefund'
-import { Grabber, Sheet } from 'src/components/surface/ResponsiveSurface.styles'
-import { useSheetLayout } from 'src/components/surface/useSheetLayout'
-import { useSurfaceDurations } from 'src/components/surface/useSurfaceDurations'
+import { SidePanel } from 'src/components/surface/SidePanel'
+import { PanelHead } from 'src/components/surface/SidePanel.styles'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 import { formatMinute, wallClock } from 'src/utils/localTime'
 
-import { Block, Lines, PanelActions, PanelHead, PaymentPanel } from './DailyPayments.styles'
+import { Block, Lines, PanelActions } from './DailyPayments.styles'
 import { DeskInvoiceDialog } from './DeskInvoiceDialog'
 import { useDailyRowText } from './useDailyRowText'
 
-import type { ReactNode } from 'react'
 import type { DailyRowDto, DeskPaymentDto } from 'src/api/model'
-
-const EASING = { enter: motion.ease, exit: motion.ease }
 
 const Line = ({ label, value }: { label: string; value: string }) => (
   <MoneyLine>
@@ -103,42 +98,6 @@ const DetailSkeleton = () => (
   </Lines>
 )
 
-type SurfaceProps = { open: boolean; label: string; onClose: () => void; children: ReactNode }
-
-// The raised panel at the right edge; on a phone the bottom sheet the mockup draws.
-const Surface = ({ open, label, onClose, children }: SurfaceProps) => {
-  const sheet = useSheetLayout()
-  const { exitOnly, backdrop } = useSurfaceDurations()
-  const reduced = useMediaQuery(reducedMotionQuery)
-  if (sheet)
-    return (
-      <Modal open={open} onClose={onClose} slotProps={{ backdrop: { transitionDuration: backdrop } }}>
-        <Fade in={open} timeout={exitOnly}>
-          <Sheet role="dialog" aria-modal="true" aria-label={label} elevation={0}>
-            <Grabber />
-            {children}
-          </Sheet>
-        </Fade>
-      </Modal>
-    )
-  return (
-    <PaymentPanel
-      anchor="right"
-      open={open}
-      onClose={onClose}
-      transitionDuration={motion.state}
-      slots={reduced ? { transition: Fade } : { transition: Slide }}
-      slotProps={{
-        backdrop: { invisible: true },
-        transition: { appear: true, easing: EASING },
-        paper: { role: 'dialog', 'aria-modal': true, 'aria-label': label },
-      }}
-    >
-      {children}
-    </PaymentPanel>
-  )
-}
-
 type PaymentDrawerProps = { row: DailyRowDto | null; onClose: () => void }
 
 export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
@@ -154,7 +113,7 @@ export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
   const customer = shown.customer.anonymised ? t('takePayment.anonymised') : shown.customer.name
   return (
     <>
-      <Surface open={row !== null} label={t('dailyPayments.drawerPanel.label', { customer })} onClose={onClose}>
+      <SidePanel open={row !== null} label={t('dailyPayments.drawerPanel.label', { customer })} onClose={onClose}>
         <PanelHead>
           <div>
             <Typography variant="h2" component="h2" className="tnum">
@@ -182,7 +141,7 @@ export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
         ) : (
           <DetailSkeleton />
         )}
-      </Surface>
+      </SidePanel>
       <CreateRefundDialog
         request={refundOf === null ? null : { paymentId: refundOf }}
         onClose={() => {

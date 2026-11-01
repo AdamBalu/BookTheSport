@@ -23,6 +23,7 @@ import { BlockDialog } from './BlockDialog'
 import { BlockedNotice } from './BlockedNotice'
 import { CardHeader } from './CardHeader'
 import { CardSkeleton } from './CardSkeleton'
+import { CreditRow } from './CreditRow'
 import { CardLinkButton, Columns } from './CustomerCardView.styles'
 import { DebtCard } from './DebtCard'
 import { DuplicateNotice } from './DuplicateNotice'
@@ -119,6 +120,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
           <DuplicateNotice duplicates={card.duplicates} onMerge={card.viewer.support ? undefined : mergeWith} />
         </SectionColumn>
         <SectionColumn>
+          <CreditRow card={card} />
           <GroupsList card={card} />
           <LimitCard card={card} />
           <TrustedPayLater trusted={card.trustedPayLater} />
