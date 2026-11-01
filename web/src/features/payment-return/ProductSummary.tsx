@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { styled } from '@mui/material/styles'
 
 import { useMoney } from 'src/centre/useMoney'
-import { BenefitCardIcon, CalendarIcon, TicketIcon, WalletIcon } from 'src/components/icons/icons'
+import { BenefitCardIcon, CalendarIcon, WalletIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { DetailText } from 'src/components/order-confirmation/OrderConfirmation.styles'
+import { PRODUCT_KIND_ICON } from 'src/components/payment/productKindIcon'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatLocalDate } from 'src/utils/localTime'
 
@@ -14,14 +15,23 @@ import type { MyPaymentDto } from 'src/api/model'
 
 const MutedIconRow = styled(ListRow)(({ theme }) => ({ '& > svg': { color: theme.vars.palette.text.secondary } }))
 
+const ProductName = ({ payment }: { payment: MyPaymentDto }) => {
+  const Icon = PRODUCT_KIND_ICON[payment.productKind ?? 'pass']
+  return (
+    <>
+      <Icon />
+      <DetailText>{payment.productName}</DetailText>
+    </>
+  )
+}
+
 // What is still undecided or did not happen (G-V7): the product and the amount.
 export const ProductSummary = ({ payment }: { payment: MyPaymentDto }) => {
   const money = useMoney()
   return (
     <ListSurface>
       <MutedIconRow>
-        <TicketIcon />
-        <DetailText>{payment.productName}</DetailText>
+        <ProductName payment={payment} />
         <ReturnAmount>{money(payment.amountMinor)}</ReturnAmount>
       </MutedIconRow>
     </ListSurface>
@@ -33,13 +43,12 @@ export const ProductSummary = ({ payment }: { payment: MyPaymentDto }) => {
 export const ProductPaidSummary = ({ payment }: { payment: MyPaymentDto }) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const { productName, membership, creditDrawMinor, tender, amountMinor } = payment
+  const { membership, creditDrawMinor, tender, amountMinor } = payment
   const byCredit = tender === 'credit'
   return (
     <ListSurface>
       <MutedIconRow>
-        <TicketIcon />
-        <DetailText>{productName}</DetailText>
+        <ProductName payment={payment} />
       </MutedIconRow>
       {membership && (
         <MutedIconRow>

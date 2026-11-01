@@ -71,9 +71,7 @@ export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) 
 
   const blockedCopy = () => {
     if (refusal === 'blockedLimit') return t('passes.checkout.blockedLimit')
-    return refusal === 'blockedDebt' || (wallet.data?.debtMinor ?? 0) > 0
-      ? t('passes.checkout.blockedDebt')
-      : t('payOnline.blocked')
+    return t(refusal === 'blockedDebt' ? 'passes.checkout.blockedDebt' : 'payOnline.blocked')
   }
 
   const submit = () => {

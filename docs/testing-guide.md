@@ -439,7 +439,21 @@ After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč
 
 - [ ] **Expiry:** `credit-expiry` moves money and never runs in the loop or on the live copy; a developer runs it by hand on a throwaway database. One warning, one expiry, Bohumil untouched. A reseed puts it all back.
 
-### Permanentky, členství, poukazy: what the demo data holds (on jih; the admin side is under Produkty, the customer's and the desk's screens are still to land)
+### Permanentky: the customer's page (phone, tab "Kredit", then "Permanentky"; desktop, top bar)
+
+- [ ] **The page:** `test-customer`: "Mix 8" with Squash 3 z 5, Tenis 2 z 2, Sauna 1 z 1, each with its bar. "Moje poukazy": Poukaz 1 000 Kč, ••••1000, zbývá 600 Kč, and no "Stáhnout PDF", because this seeded voucher has no PDF. "Skončené (1)" opens "Squash 5×", "Platnost skončila … zbývalo 2 z 5". On a desktop "Koupit" is cards beside what is held; on a phone a list under it.
+- [ ] **Buy a pass:** "Mix 8" in "Koupit": "Shrnutí a platba", "5× squash, 2× tenis, 1× sauna", "Platí 6 měsíců od koupě", no countdown. "Kredit · zůstatek 1 240 Kč" is there, not chosen. "Zaplatit 1 800 Kč", "Zaplatit" on the gateway's page: "Zaplaceno", "Mix 8", "Platba online", "Zaplaceno 1 800 Kč", the document once it is rendered, "Moje permanentky". The new pass is on the page, and "Moje platby" names it.
+- [ ] **Part by credit:** tap the credit tile: "Mix 8 1 800 Kč", "Z kreditu −1 240 Kč", "Zbývá doplatit 560 Kč", "Zaplatit 560 Kč". The return page has both lines, and the mail speaks of the 560 Kč only.
+- [ ] **Whole by credit:** with enough credit the tile is already chosen, no other method shows, and the button reads "Zaplatit kreditem …". No gateway: the same page at once, "Z kreditu", and the mail reads "Zakoupili jste … z kreditu. Doklad je v příloze."
+- [ ] **A voucher:** no credit tile. The return page says "PDF najdete v účtu, jakmile bude připravené."; on the page "Připravuje se" until `products-work` has run (up to 5 minutes), then its last four, "Stáhnout PDF", and the printed voucher.
+- [ ] **Cancelled at the gateway:** "Platba je zrušená", "Peníze se nepohnuly a produkt jste nezískali.", "Zpět na permanentky". Nothing new on the page.
+- [ ] **A live payment left open:** leave the gateway's page without an answer, buy again: the return page of the first payment with "Pokračovat v platbě".
+- [ ] **Renew:** `test-customer-trusted`: "Členství roční", "Končí za 7 dní", "Prodloužit o rok · 4 800 Kč". The checkout reads "Platí od … do …" from the day after it ends; paid, the next period waits on the page with its own dates, no badge and no button. Its free Squash reads as any other pass.
+- [ ] **A group already held:** `test-customer`, "Členství roční": "Členství v této skupině už máte."
+- [ ] **Blocked by staff:** block a customer on their card: after the tap "Online platba je pro vás teď pozastavená…", the button off.
+- [ ] **Sportcentrum Sever:** no gateway: "Koupit" lists Tenis 5× and Poukaz 20 €, "Koupíte na recepci", and they open nothing.
+
+### Permanentky, členství, poukazy: what the demo data holds (on jih; the admin side is under Produkty, the customer's page above, the desk's screens are still to land)
 
 After `npm run seed`, on Sportcentrum Jih. On sale online: Mix 8 (1 800 Kč), Mix 8 2027 (2 000 Kč), Squash 10× (2 900 Kč), Členství roční (4 800 Kč), Členství měsíční (249 Kč), Poukaz 500, 1 000 and 2 000 Kč. At reception also Padel ráno 8× (2 400 Kč). Squash 5× is archived. Sauna is a service with no courts, drawn at reception. Sportcentrum Sever sells Tenis 5× (60 €) and Poukaz 20 € at reception only: it has no gateway, so nothing is on sale online there.
 
@@ -456,7 +470,7 @@ Discount codes: `LETO-4FX9M2KQ7T3H`, 10 % on Squash, works today, no limit. `JAR
 
 - [ ] **Voiding:** needs `test-reception-refund` or a centre admin. A reseed puts every pass and voucher back, and takes away anything bought or drawn since.
 - [ ] **A late cancellation:** `test-customer` has 1 strike, and 2 block online booking, so one late cancellation of a pass or voucher booking pauses online booking until the next reseed.
-- [ ] **Membership at `test-customer`:** they are a permanent member of Členové by hand, so buying a membership answers that the group is already held. Use `test-customer-trusted`, once their 400 Kč is paid.
+- [ ] **Membership at `test-customer`:** they are a permanent member of Členové by hand, so buying a membership answers that the group is already held. Use `test-customer-trusted`.
 
 ## 3. Coming next (not testable yet)
 

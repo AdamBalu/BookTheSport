@@ -1,25 +1,12 @@
-import { GiftIcon, TicketIcon, UsersIcon } from 'src/components/icons/icons'
 import { formatLocalDate } from 'src/utils/localTime'
 
 import type { TFunction } from 'i18next'
-import type {
-  HoldingMembershipDto,
-  HoldingPassDto,
-  HoldingVoucherDto,
-  ProductKind,
-  ShopProductDto,
-} from 'src/api/model'
+import type { HoldingMembershipDto, HoldingPassDto, HoldingVoucherDto, ShopProductDto } from 'src/api/model'
 
 type Money = (amountMinor: number) => string
 
 const MONTHS_IN_YEAR = 12
 const MINUTES_IN_HOUR = 60
-
-export const KIND_ICON: Record<ProductKind, typeof TicketIcon> = {
-  pass: TicketIcon,
-  membership: UsersIcon,
-  gift_voucher: GiftIcon,
-}
 
 const present = <T>(part: T | null): part is T => part !== null
 

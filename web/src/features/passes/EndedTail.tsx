@@ -3,14 +3,15 @@ import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { ArchivedTail } from 'src/components/ArchivedTail'
+import { PRODUCT_KIND_ICON } from 'src/components/payment/productKindIcon'
 
-import { endedMembershipLine, endedPassLine, endedVoucherLine, KIND_ICON } from './passes.format'
+import { endedMembershipLine, endedPassLine, endedVoucherLine } from './passes.format'
 import { EndedName, HoldingRow, RowText } from './PassesView.styles'
 
 import type { HoldingMembershipDto, HoldingPassDto, HoldingVoucherDto, ProductKind } from 'src/api/model'
 
 const EndedRow = ({ kind, name, line }: { kind: ProductKind; name: string; line: string }) => {
-  const Icon = KIND_ICON[kind]
+  const Icon = PRODUCT_KIND_ICON[kind]
   return (
     <HoldingRow>
       <Icon />

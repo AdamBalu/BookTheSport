@@ -273,6 +273,7 @@ describe('Products seed', () => {
         last4: '1000',
         faceValueMinor: 1_000 * KC,
         remainingMinor: 600 * KC,
+        hasPdf: false,
       }),
     ])
     expect(holdings.memberships).toEqual([])

@@ -1,0 +1,139 @@
+import { expect, type Page, test } from '@playwright/test'
+
+import { signInCustomerAt } from '../support/booking.ts'
+import { centreClient } from '../support/catalogue.ts'
+import { usesToken } from '../support/css-token.ts'
+import { centreUrl } from '../support/stack.ts'
+
+// The customer's passes and a product's checkout (passes design §13, G-V5, G-V6, G-V7), on the seeded figures. Money moves
+// on the running stack, so what is bought is asserted against what the api said first; the gateway's cases need the
+// simulator. Reseed takes back everything bought here.
+
+const PASSES = '/credit/passes'
+const customer = { staff: false }
+
+const holdingsOf = async (request: Parameters<typeof centreClient>[0], user: string) => {
+  const client = await centreClient(request, user, 'jih', customer)
+  return (await (await client.send('GET', '/me/holdings')).json()) as {
+    passes: { name: string; state: string }[]
+    vouchers: { name: string; state: string; hasPdf: boolean }[]
+  }
+}
+
+const count = (rows: readonly { name: string; state: string }[], name: string) =>
+  rows.filter((row) => row.name === name && row.state === 'usable').length
+
+const openPasses = async (page: Page, user: string, width = 375) => {
+  await page.setViewportSize({ width, height: 800 })
+  await signInCustomerAt(page, user, centreUrl('jih', PASSES))
+  await expect(page.getByRole('heading', { name: 'Permanentky', exact: true })).toBeVisible()
+}
+
+const tab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Kredit' }).getByRole('link', { name, exact: true })
+
+const buyRow = (page: Page, name: string) => page.getByRole('link', { name: new RegExp(`^${name}`) }).first()
+
+test.describe('what the customer holds', () => {
+  test('the seeded pass and voucher, what has ended, and what can be bought, phone', async ({ page }) => {
+    await openPasses(page, 'test-customer')
+    await expect(tab(page, 'Kredit')).toBeVisible()
+    await expect(tab(page, 'Permanentky')).toHaveAttribute('aria-current', 'page')
+
+    const mix = page.getByRole('progressbar', { name: 'Squash' }).first()
+    await expect(mix).toHaveAttribute('aria-valuenow', '3')
+    await expect(mix).toHaveAttribute('aria-valuemax', '5')
+    await expect(page.getByRole('progressbar', { name: 'Sauna' }).first()).toBeVisible()
+    expect(await usesToken(page, '[role="progressbar"] > div', 'backgroundColor', '--mui-palette-primary-main')).toBe(
+      true,
+    )
+
+    // A seeded voucher has no PDF: no action that would answer 404.
+    await expect(page.getByText('Moje poukazy')).toBeVisible()
+    await expect(page.getByText(/••••1000/)).toBeVisible()
+    await expect(page.getByText('zbývá 600 Kč')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Stáhnout PDF' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: /^Skončené \(\d+\)$/ }).click()
+    await expect(page.getByText(/Platnost skončila .* zbývalo 2 z 5/)).toBeVisible()
+
+    const row = buyRow(page, 'Mix 8')
+    await expect(row).toContainText('8 vstupů · platí 6 měsíců')
+    await expect(row).toContainText('1 800 Kč')
+    const box = await row.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+  })
+
+  test('the wallet has the same two tabs', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', '/credit'))
+    await expect(tab(page, 'Kredit')).toHaveAttribute('aria-current', 'page')
+    await tab(page, 'Permanentky').click()
+    await expect(page).toHaveURL(/\/credit\/passes$/)
+  })
+
+  test('a desktop lists what can be bought as cards beside what is held', async ({ page }) => {
+    await openPasses(page, 'test-customer', 1280)
+    const held = await page.getByRole('progressbar', { name: 'Squash' }).first().boundingBox()
+    const buy = await buyRow(page, 'Mix 8').boundingBox()
+    expect(buy?.x ?? 0).toBeGreaterThan((held?.x ?? 0) + (held?.width ?? 0))
+  })
+
+  test("a membership the customer has by hand is refused in the customer's words", async ({ page }) => {
+    await openPasses(page, 'test-customer')
+    await buyRow(page, 'Členství roční').click()
+    await expect(page.getByRole('heading', { name: 'Shrnutí a platba' })).toBeVisible()
+    await expect(page.getByText(/^Platí od .* do /)).toBeVisible()
+    await expect(page.getByText(/^Ceny skupiny Členové · rezervace 21 dní dopředu · 2 h zdarma$/)).toBeVisible()
+    await page.getByRole('button', { name: /^Zaplatit 4\s800\sKč$/ }).click()
+    await expect(page.getByText('Členství v této skupině už máte.')).toBeVisible()
+  })
+
+  test('a product no longer on sale reads as such, with the way back', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await signInCustomerAt(
+      page,
+      'test-customer',
+      centreUrl('jih', `${PASSES}/buy/00000000-0000-4000-8000-000000000000`),
+    )
+    await expect(page.getByText('Tento produkt se teď neprodává.')).toBeVisible()
+    await page.getByRole('link', { name: 'Zpět na permanentky' }).click()
+    await expect(page).toHaveURL(/\/credit\/passes$/)
+  })
+})
+
+test.describe('buying through the gateway', () => {
+  test.skip(!process.env.E2E_FAKE_COMGATE_URL, 'needs the stack to run the Comgate simulator')
+
+  test('a pass, without credit: the return page, "Moje permanentky", and the new pass', async ({ page, request }) => {
+    const before = count((await holdingsOf(request, 'test-customer')).passes, 'Mix 8')
+    await openPasses(page, 'test-customer')
+    await buyRow(page, 'Mix 8').click()
+    await expect(page.getByText('5× squash, 2× tenis, 1× sauna')).toBeVisible()
+    await page.getByRole('button', { name: /^Zaplatit 1\s800\sKč$/ }).click()
+    await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()
+    await expect(page.getByText('Platba online')).toBeVisible()
+    await expect(page.getByText(/^Zaplaceno 1\s800\sKč$/)).toBeVisible()
+    await page.getByRole('link', { name: 'Moje permanentky' }).click()
+    await expect(page).toHaveURL(/\/credit\/passes$/)
+    expect(count((await holdingsOf(request, 'test-customer')).passes, 'Mix 8')).toBe(before + 1)
+  })
+
+  test('cancelled at the gateway: nothing was bought, and a new try is a new purchase', async ({ page, request }) => {
+    const before = count((await holdingsOf(request, 'test-customer')).passes, 'Squash 10×')
+    await openPasses(page, 'test-customer')
+    await buyRow(page, 'Squash 10×').click()
+    await page.getByRole('button', { name: /^Zaplatit 2\s900\sKč$/ }).click()
+    await page.getByRole('button', { name: 'Zrušit', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Platba je zrušená' })).toBeVisible()
+    await expect(page.getByText('Peníze se nepohnuly a produkt jste nezískali.')).toBeVisible()
+    await page.getByRole('link', { name: 'Zpět na permanentky' }).click()
+    expect(count((await holdingsOf(request, 'test-customer')).passes, 'Squash 10×')).toBe(before)
+    await buyRow(page, 'Squash 10×').click()
+    await page.getByRole('button', { name: /^Zaplatit 2\s900\sKč$/ }).click()
+    await expect(page.getByRole('button', { name: 'Zrušit', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Zrušit', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Platba je zrušená' })).toBeVisible()
+  })
+})

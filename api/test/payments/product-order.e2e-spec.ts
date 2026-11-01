@@ -448,7 +448,13 @@ describe('Buying a product online', () => {
 
     it('a membership: its group row, and the revenue', async () => {
       const product = await f.membership({ name: 'Členství online' })
-      const { orderId } = await paid(product, 'test-customer-watch')
+      const { orderId, answer } = await paid(product, 'test-customer-watch')
+      expect(answer).toMatchObject({
+        productName: 'Členství online',
+        productKind: 'membership',
+        membership: { startsOn: expect.any(String) as string, endsOn: expect.any(String) as string },
+        creditDrawMinor: 0,
+      })
       expect(await postingsOf(orderId)).toEqual([
         {
           kind: 'order_charge',

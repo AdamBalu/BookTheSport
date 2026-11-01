@@ -1,0 +1,140 @@
+import { generatePath } from 'react-router'
+import { screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+import { PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
+import {
+  deskShopHandler,
+  holdingsHandler,
+  membershipOf,
+  MIX_ID,
+  passOf,
+  productOf,
+  shopHandler,
+  voucherOf,
+} from 'src/test/mocks/passes.mock'
+import { failure } from 'src/test/mocks/respond'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+
+import { PassesView } from './PassesView'
+
+import type { HoldingsDto, MyShopProductDto, ShopProductDto } from 'src/api/model'
+
+const renderPasses = (
+  holdings: Partial<HoldingsDto> | Response = {},
+  shop: MyShopProductDto[] = [],
+  atDesk: ShopProductDto[] = [],
+) => {
+  server.use(holdingsHandler(holdings), shopHandler(shop), deskShopHandler(atDesk))
+  return renderWithProviders(<PassesView />)
+}
+
+describe('PassesView', () => {
+  it('shows a pass with a row and a bar per service, from the server', async () => {
+    renderPasses({ passes: [passOf()] })
+
+    const squash = await screen.findByRole('progressbar', { name: 'Squash' })
+    expect(squash).toHaveAttribute('aria-valuenow', '3')
+    expect(squash).toHaveAttribute('aria-valuemax', '5')
+    expect(screen.getByText('3 of 5')).toBeInTheDocument()
+    expect(screen.getByText('until 21/03/2027')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Credit' })).toHaveAttribute('href', WALLET_ROUTE)
+  })
+
+  it('reads one service as "Left", and a membership\'s free time by the service\'s name', async () => {
+    const [squash] = passOf().allowances
+    renderPasses({
+      passes: [
+        passOf({ name: 'Squash 10×', allowances: squash ? [squash] : [] }),
+        passOf({ id: 'free', name: 'Free time', fromMembership: true, allowances: squash ? [squash] : [] }),
+      ],
+    })
+
+    expect(await screen.findByRole('progressbar', { name: 'Left' })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Squash' })).toBeInTheDocument()
+  })
+
+  it('offers the PDF only for a voucher that has one, and says when one is being prepared', async () => {
+    renderPasses({
+      vouchers: [
+        voucherOf(),
+        voucherOf({ id: 'seeded', name: 'Seeded', last4: '1000', hasPdf: false }),
+        voucherOf({ id: 'new', name: 'New', last4: null, state: 'preparing', hasPdf: false }),
+      ],
+    })
+
+    expect(await screen.findByText('••••3F7K · until 31/03/2027')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Download PDF' })).toHaveLength(1)
+    expect(screen.getByText('Being prepared')).toBeInTheDocument()
+  })
+
+  it('renews a membership on sale, with the price from the shop, and shows the badge in its last 30 days', async () => {
+    const renewal = productOf({ id: membershipOf().renewProductId ?? '', kind: 'membership', priceMinor: 480000 })
+    renderPasses(
+      {
+        memberships: [
+          membershipOf({ endsOn: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10) }),
+          membershipOf({ id: 'next', state: 'upcoming', startsOn: '2099-11-09', endsOn: '2100-11-08' }),
+        ],
+      },
+      [renewal],
+    )
+
+    const link = await screen.findByRole('link', { name: /^Renew for a year · CZK.4,800$/ })
+    expect(link).toHaveAttribute('href', generatePath(PRODUCT_CHECKOUT_ROUTE, { productId: renewal.id }))
+    expect(screen.getAllByRole('link', { name: /^Renew/ })).toHaveLength(1)
+    expect(screen.getByText(/^Ends in \d days?$/)).toBeInTheDocument()
+    expect(screen.getByText(/valid from 09\/11\/2099 to 08\/11\/2100/)).toBeInTheDocument()
+  })
+
+  it('has no renewal when the product is off sale', async () => {
+    renderPasses({ memberships: [membershipOf({ renewProductId: null })] })
+
+    expect(await screen.findByText(/Členové group prices/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Renew/ })).not.toBeInTheDocument()
+  })
+
+  it('keeps what ended behind one button', async () => {
+    const user = userEvent.setup()
+    renderPasses({
+      passes: [passOf({ state: 'expired', validUntil: '2026-10-31' })],
+      vouchers: [voucherOf({ state: 'used_up', remainingMinor: 0, last4: '9C2D' })],
+    })
+
+    expect(await screen.findByText('You have nothing here yet.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ended (2)' }))
+    expect(screen.getByText('Expired on 31/10/2026 · 5 of 7 left')).toBeInTheDocument()
+    expect(screen.getByText('••••9C2D · all used')).toBeInTheDocument()
+  })
+
+  it('lists what can be bought, each opening its checkout', async () => {
+    renderPasses({}, [productOf()])
+
+    const row = await screen.findByRole('link', { name: /^Mix 8/ })
+    expect(row).toHaveAttribute('href', generatePath(PRODUCT_CHECKOUT_ROUTE, { productId: MIX_ID }))
+    expect(within(row).getByText('8 entries · valid for 6 months')).toBeInTheDocument()
+  })
+
+  it('has no "Buy" block when nothing can be bought', async () => {
+    renderPasses({ passes: [passOf()] })
+
+    await screen.findByRole('progressbar', { name: 'Squash' })
+    expect(screen.queryByText('Buy')).not.toBeInTheDocument()
+  })
+
+  it("with no gateway the desk's products are there to read and open nothing", async () => {
+    renderPasses({}, [], [productOf({ name: 'Tenis 5×' })])
+
+    expect(await screen.findByText('Buy at the reception')).toBeInTheDocument()
+    expect(screen.getByText('Tenis 5×')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Tenis/ })).not.toBeInTheDocument()
+  })
+
+  it('says so when the page cannot load, with the way to try again', async () => {
+    renderPasses(failure(500, 'NOT_FOUND'))
+
+    expect(await screen.findByText('We could not load your passes.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+})

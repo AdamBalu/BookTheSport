@@ -237,6 +237,15 @@
       "api/src/payments/credit/**",
       "e2e/web/support/customer-data.ts"
     ],
+    "customer-passes.spec.ts": [
+      "web/src/features/passes/**",
+      "web/src/components/wallet-tabs/**",
+      "web/src/components/payment/productKindIcon.ts",
+      "web/src/features/payment-return/**",
+      "api/src/products/holdings/**",
+      "api/src/payments/products/**",
+      "api/src/payments/mail/**"
+    ],
     "credit-wallet.spec.ts": [
       "web/src/features/wallet/**",
       "web/src/components/credit/**",

@@ -8,8 +8,9 @@ import { useMoney } from 'src/centre/useMoney'
 import { Grid2 } from 'src/components/Grid2'
 import { ChevronRightIcon } from 'src/components/icons/icons'
 import { ListRowLink, ListSurface } from 'src/components/ListSurface.styles'
+import { PRODUCT_KIND_ICON } from 'src/components/payment/productKindIcon'
 
-import { buyCaption, KIND_ICON } from './passes.format'
+import { buyCaption } from './passes.format'
 import { BuyCard, DeskCard, DeskRow, Group, RowFigure, RowText } from './PassesView.styles'
 
 import type { ShopProductDto } from 'src/api/model'
@@ -63,7 +64,7 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
       {desktop ? (
         <Grid2>
           {products.map((product) => {
-            const Icon = KIND_ICON[product.kind]
+            const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <BuyCard key={product.id} to={to(product.id)}>
                 <Icon />
@@ -72,7 +73,7 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
             )
           })}
           {atDesk.map((product) => {
-            const Icon = KIND_ICON[product.kind]
+            const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <DeskCard key={product.id}>
                 <Icon />
@@ -84,7 +85,7 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
       ) : (
         <ListSurface>
           {products.map((product) => {
-            const Icon = KIND_ICON[product.kind]
+            const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <ListRowLink key={product.id} to={to(product.id)}>
                 <Icon />
@@ -95,7 +96,7 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
             )
           })}
           {atDesk.map((product) => {
-            const Icon = KIND_ICON[product.kind]
+            const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <DeskRow key={product.id}>
                 <Icon />

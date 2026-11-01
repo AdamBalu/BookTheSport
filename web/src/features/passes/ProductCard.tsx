@@ -3,8 +3,9 @@ import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { BookingRow, Figure, Grow } from 'src/components/payment/Checkout.styles'
+import { PRODUCT_KIND_ICON } from 'src/components/payment/productKindIcon'
 
-import { checkoutLines, KIND_ICON } from './passes.format'
+import { checkoutLines } from './passes.format'
 
 import type { ShopProductDto } from 'src/api/model'
 
@@ -12,7 +13,7 @@ import type { ShopProductDto } from 'src/api/model'
 export const ProductCard = ({ product }: { product: ShopProductDto }) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const Icon = KIND_ICON[product.kind]
+  const Icon = PRODUCT_KIND_ICON[product.kind]
   return (
     <BookingRow>
       <Icon />

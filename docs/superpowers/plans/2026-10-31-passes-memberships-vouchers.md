@@ -420,6 +420,12 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Deviations
 
+- W2 (G-V5, G-V6): "klubové ceny" reads "ceny skupiny {group}" from `groupName`: the drawing's words came from a group called Klub, and a group's name is all the server says of its prices.
+- W2 (G-V6): items read in the server's order ("5× squash, 2× tenis, 1× sauna"); the drawing's "1× sauna, 2× tenis" was only an example.
+- W2 (G-V7): cancelled and failed say "Peníze se nepohnuly a produkt jste nezískali." (`paymentReturn.productPayment`, by the orchestrator) instead of the drawn "Nic jsme neprodali. Můžete to zkusit znovu."
+- W2 (G-V6 blocked): the note comes after the tap, because no read says the customer is blocked before `start` answers. `BOOKING_BLOCKED` is the staff block, so it reads `payOnline.blocked`; the drawn debt sentence stays for `BOOKING_BLOCKED_DEBT`, which this route doesn't answer today (open question below).
+- W2 (G-V6 consent): the consent shows after the first tap: `ShopProductDto` has no terms field, the version comes from 409 `TERMS_CONSENT_REQUIRED`.
+
 - M2 was wrong, and so is §15 case 1: **the hold already enforces the activity's horizon for every customer.** `assertWindowsBookable` resolves with `audience: customer`, whose `customerLastDate` empties `bookable` past the horizon, and `bookings.e2e-spec` has pinned it ("past, beyond the horizon, closed hours"); that test passes on `4b65bcb6`, before this task. So V4 adds no second check to `assertBookable`, and no existing test changes. What really stood in MEM-1's way is the opposite: that same cut would have refused a member's wider date. `AvailabilityQuery` gains `lastDate`, passed by the hold, the confirmation and the picker reads; `test/booking/horizon.e2e-spec.ts` pins both. `watches.service.ts` needed no change, since it goes through `getSlots`.
 
 - DV1 (G-V14) departs from §13.3: subject "{name} končí {date}" and body "{name} platí do {date}. Prodloužit ho můžete v účtu nebo na recepci.", without the leading "Členství". The seed names the product "Členství roční", so the binding text would read "Členství Členství roční končí". V11 follows the drawing, or the owner reverses this and the seed names change.
@@ -476,6 +482,10 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Tradeoffs
 
+- W2: api additions beyond the two the brief named, because strict frames need figures only the server has: `MyPaymentDto.productKind`, `.membership`, `.creditDrawMinor` (G-V7's voucher line, a membership's dates, part by credit) and `GET /me/products/at-desk` (G-V6 desk-only rows; `/me/products` stays what can be bought online). Membership mail's `PASSES_PATH` is now `/credit/passes`, the design's route.
+- W2: `useCheckoutMethod`, `useMethodOptions`, `CheckoutTitle`, `TermsConsent`, `Checkout.styles` moved to `components/payment/`: features may not import each other. `ProductCreditTile` stays separate from `CreditTile`: this one always shows "Použije" and reads no quote.
+- W2: a new checkout page mints a new `clientRequestId`, including a reload; the id is kept within the page. A reload and a second tap are a second purchase, which is what a customer who reloads means.
+
 - V4: §15 case 8's readers needed no change. `MyOrdersService.toDto` answers 404 for an order with no booking, `/me/bookings` and `CustomerBookingsReader` read bookings, and debt reads entries, of which an unfulfilled order has none. `fulfilment.e2e-spec` pins them. `exportBookingData` lists a product order's lines, which is correct: it is the person's data.
 - V4: `/booking/*` reads one more query per call for a signed-in customer (`membershipHorizons`, plus `mergedProfileIds`). A guest pays nothing.
 
@@ -508,6 +518,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V13: the seeded voucher's code is fixed, so it has no PDF: the download answers 404, as for an imported one. A real one comes from buying.
 
 ### Open questions
+
+- W2, for the owner: a debtor can buy online. `test-customer-trusted`, owing 400 Kč, renewed for 4 800 Kč through the gateway on a real stack and the debt stayed. `POST /me/product-orders` refuses only the staff block (`payingCaller`); the brief's "BOOKING_BLOCKED until the debt is paid" isn't what the route does, and the G-V6 frame's wording assumes a debt block that doesn't exist. Either the route should refuse with `BOOKING_BLOCKED_DEBT` (the frame then works) or the frame's sentence goes.
 
 - V4, for V7, V9 and W2: `PRODUCT_NOT_ON_SALE` has no cs or en copy in `web/` yet (`errors.*`), because no route answers it until V7 and V9. Whichever web task first shows a sale adds it.
 

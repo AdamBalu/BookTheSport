@@ -4,7 +4,7 @@ import { vi } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { PAYMENT_RETURN_ROUTE, WALLET_ROUTE } from 'src/app/routes'
+import { PASSES_ROUTE, PAYMENT_RETURN_ROUTE, WALLET_ROUTE } from 'src/app/routes'
 import { confirmedOrder, heldOrder, myOrderHandler, ORDER_ID, orderHandler } from 'src/test/mocks/checkout.mock'
 import { GATEWAY_URL, myPayment, PAYMENT_ID, receipt, refreshHandler } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
@@ -134,6 +134,87 @@ describe('PaymentReturnView', () => {
 
     expect(await screen.findByText('No money moved and you did not get the product.')).toBeInTheDocument()
     expect(screen.queryByText(/from your booking/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to passes' })).toHaveAttribute('href', PASSES_ROUTE)
+    expect(screen.queryByRole('link', { name: 'My bookings' })).not.toBeInTheDocument()
+  })
+
+  describe('a product (G-V7)', () => {
+    const product = (change: Partial<MyPaymentDto> = {}) =>
+      paid({
+        heldOrderId: null,
+        bookingIds: [],
+        items: [{ purpose: 'charge', activityName: null, resourceName: null, bookingStatus: null }],
+        productName: 'Mix 8',
+        productKind: 'pass',
+        amountMinor: 180000,
+        documents: [receipt(true)],
+        ...change,
+      })
+
+    it('paid: what was bought and the way to the passes, no QR code', async () => {
+      renderReturn([product()])
+
+      expect(await screen.findByRole('heading', { name: 'Paid' })).toBeInTheDocument()
+      expect(screen.getByText('Mix 8')).toBeInTheDocument()
+      expect(screen.getByText('Online payment')).toBeInTheDocument()
+      expect(screen.getByText(/^Paid CZK.1,800$/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Document TEST-1a2b3c4d' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'My passes' })).toHaveAttribute('href', PASSES_ROUTE)
+    })
+
+    it('a voucher says where its PDF will be and offers no link to it', async () => {
+      renderReturn([product({ productKind: 'gift_voucher', productName: 'Poukaz 500 Kč' })])
+
+      expect(await screen.findByText('You will find the PDF in your account once it is ready.')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /PDF/ })).not.toBeInTheDocument()
+    })
+
+    it('a membership shows its dates, and credit for it all reads "From credit"', async () => {
+      renderReturn([
+        product({
+          productKind: 'membership',
+          tender: 'credit',
+          membership: { startsOn: '2026-11-09', endsOn: '2027-11-08' },
+        }),
+      ])
+
+      expect(await screen.findByText(/^09\/11\/2026 – 08\/11\/2027$/)).toBeInTheDocument()
+      expect(screen.getByText('From credit')).toBeInTheDocument()
+      expect(screen.queryByText('Online payment')).not.toBeInTheDocument()
+    })
+
+    it('part by credit: both lines', async () => {
+      renderReturn([product({ amountMinor: 56000, creditDrawMinor: 124000 })])
+
+      expect(await screen.findByText('From credit')).toBeInTheDocument()
+      expect(screen.getByText(/^CZK.1,240$/)).toBeInTheDocument()
+      expect(screen.getByText('Online payment')).toBeInTheDocument()
+      expect(screen.getByText(/^Paid CZK.560$/)).toBeInTheDocument()
+    })
+
+    it('waiting: the product and its amount', async () => {
+      renderReturn([myPayment({ heldOrderId: null, holdExpiresAt: null, bookingIds: [], productName: 'Mix 8' })])
+
+      expect(await screen.findByRole('heading', { name: WAITING })).toBeInTheDocument()
+      expect(screen.getByText('Mix 8')).toBeInTheDocument()
+    })
+
+    it('cancelled: nothing was bought, and the way back to the passes', async () => {
+      renderReturn([
+        myPayment({
+          status: 'cancelled',
+          outcome: 'cancelled',
+          heldOrderId: null,
+          holdExpiresAt: null,
+          bookingIds: [],
+          productName: 'Mix 8',
+        }),
+      ])
+
+      expect(await screen.findByRole('heading', { name: 'The payment is cancelled' })).toBeInTheDocument()
+      expect(screen.getByText('No money moved and you did not get the product.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Back to passes' })).toHaveAttribute('href', PASSES_ROUTE)
+    })
   })
 
   it('says the money is going back, never that it went back, when it came too late', async () => {
