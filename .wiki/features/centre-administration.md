@@ -64,5 +64,6 @@
 - Phone staff navigation below `sm` is a menu button opening the sidebar's links in the phone sheet (owner); no phone navigation is drawn anywhere, so its icon and "Menu" title are new.
 - Autosave status takes no layout space (owner; design-language §6, `screen-component-field-save`).
 - "Zrušit" stays the shared paper button in every dialog (owner), though the mockups draw both forms.
+- The audit log pages with the numbered pager (owner, 2026-11-01). The page lives in the history entry with the filters, not in the URL: a page number without its filter would open a different list.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

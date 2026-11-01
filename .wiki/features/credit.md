@@ -2,7 +2,7 @@
 
 **Slug:** `credit`
 **Release:** R1 (P2)
-**Status:** Implementation
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 **LOCKED plan:** [2026-10-31-credit.md](../../docs/superpowers/plans/2026-10-31-credit.md)
@@ -32,7 +32,8 @@
 - Everything that takes credit down locks the account first and reads `available`.
 - Nothing is posted for a gateway top-up or credit draw before `PAID`.
 - Credit money returns to credit, never to a tender.
-- No expiry without a sent warning for the current date.
+- No expiry without a sent warning for the current date; a warning from before the date last moved doesn't count, and `lapsesOn` is the one date (ADR-0127).
+- A debt draws `min(available, debt)`; an unpaid booking draws `min(spendableOnline, outstanding)`, so the deposit stays protected until something is owed.
 - An erasure moves no credit.
 - Test credit does not survive going live.
 - Copy states only what the centre's settings make true.
@@ -41,8 +42,9 @@
 ## Owner decisions
 
 - The architect's calls in design §15.1 were delegated by the owner on 2026-10-31. The owner may overrule D-K1, D-K4 and D-K6 (the Kredit figure returns to the card and list).
+- Replacing D-K1 for the balance only: on the wallet the figure sits in a card on `balance-gradient`; "no KPI tiles" stands for every other stat. With the credit tile shown, the method tiles stack full width at every width. The balance sits on the tile's label line, so every tile is one icon line and one label line (2026-11-01).
 
-## Handoffs (nothing blocks the build)
+## Before go-live
 
 - Accountant and lawyer §16: Q3 before a centre turns expiry on, Q1 and Q2 before real top-ups, Q14 for a Slovak centre. Hosting: `credit-expiry` entry. A centre's terms (Q15).
 
@@ -52,18 +54,23 @@
 
 ## Open questions
 
-- Design §16 and §18. Running items: "Money cards in progress (2026-10-31)" in [open-questions.md](../open-questions.md).
+- Design §16 and §18. Running items in [open-questions.md](../open-questions.md): "Money cards in progress (2026-10-31)", "Money cards, carried over (2026-11-01)".
 
 ## ADRs affecting this feature
 
-- ADR-0099, ADR-0100, ADR-0101, ADR-0102, ADR-0103, ADR-0104; also ADR-0005, ADR-0046, ADR-0053, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094, ADR-0097.
+- ADR-0099, ADR-0100, ADR-0101, ADR-0102, ADR-0103, ADR-0104, ADR-0125, ADR-0126, ADR-0127, ADR-0131; also ADR-0005, ADR-0046, ADR-0053, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094, ADR-0097.
 
 ## Seed data requirements
 
-- With task C8, design §10. The Eva "0 CZK at Sever" line moves to `test-customer`.
+- `api/prisma/seed/credit.seed.ts`, design §10.
+
+## Regression specs
+
+- `e2e/web/specs/credit-*.spec.ts`.
 
 ## Notes
 
+- Done by owner decision, 2026-11-01, without a final clean run or a requirement walk: ADR-0131 says what was and wasn't verified.
 - ERD Choices 98–102.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

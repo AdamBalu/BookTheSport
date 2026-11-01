@@ -2,7 +2,7 @@
 
 **Slug:** `passes-memberships-vouchers`
 **Release:** R1 (P3)
-**Status:** Implementation
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 **LOCKED plan:** [2026-10-31-passes-memberships-vouchers.md](../../docs/superpowers/plans/2026-10-31-passes-memberships-vouchers.md)
@@ -34,15 +34,18 @@
 - A reversal reads the booking's entries.
 - `RefundsService` never sees pass money; voucher money returns to the voucher, or to credit if expired, never as cash.
 - Sold items keep their terms; products archive.
+- A pass's refundable value is what its paid, unplayed uses are worth; goodwill carries none, and a played court's use never turns into money.
+- A draw on a court goes by the date of play (ADR-0130).
+- A customer sees products only where the centre has them (`CentreContextDto.offers`); their own holdings stay visible whatever it says.
 - Import step required (data-migration design §7.7): task V12, which blocks the migration rehearsal.
 
 ## Decisions recorded
 
 - Design §17 calls 1, 3, 4, 5, 6 are domain rules here; §17 as a whole is the architect's, overrulable.
-- The horizon gets enforced on a hold, for every customer (V4, §15 case 1).
+- A hold already enforced the horizon for every customer, so §15 case 1 was wrong and V4 added no check.
 - Membership mail copy: "{name} končí {date}" (DV1), because the seed names the product "Členství roční"; V11 follows the drawing unless the owner reverses it.
 
-## Handoffs (nothing blocks the build)
+## Before go-live
 
 - Accountant §19.1, A1–A9. Lawyer §19.2, L1–L7. Hosting: the `products-work` entry; encrypting voucher PDFs at rest before go-live. XC-23's review gains voucher codes, the gate and the void routes.
 
@@ -52,18 +55,23 @@
 
 ## Open questions
 
-- Design §19. Running items: "Money cards in progress (2026-10-31)" in [open-questions.md](../open-questions.md).
+- Design §19. Running items in [open-questions.md](../open-questions.md): "Money cards in progress (2026-10-31)", "Money cards, carried over (2026-11-01)".
 
 ## ADRs affecting this feature
 
-- ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109, ADR-0110, ADR-0111; also ADR-0005, ADR-0010, ADR-0034, ADR-0046, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094.
+- ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109, ADR-0110, ADR-0111, ADR-0126, ADR-0130, ADR-0131; also ADR-0005, ADR-0010, ADR-0034, ADR-0046, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094.
 
 ## Seed data requirements
 
-- With task V13, design §12, replacing the card's earlier list.
+- `api/prisma/seed/products.seed.ts`, design §12.
+
+## Regression specs
+
+- `e2e/web/specs/customer-passes.spec.ts`, `desk-passes.spec.ts`, `checkout-tenders.spec.ts`, `admin-products.spec.ts`, `product-start-date.spec.ts`, `void-gateway.spec.ts`.
 
 ## Notes
 
+- Done by owner decision, 2026-11-01, without a final clean run, a requirement walk or a review of the start date: ADR-0131 says what was and wasn't verified.
 - The ERD's `CodeAttempt`, `Product.validityDays`, `ProductStatus.draft` and `PassUse.actorAccountId` are replaced as design §6.3.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

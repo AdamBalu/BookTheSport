@@ -63,6 +63,8 @@
 
 - Seed line from resources-opening-hours: the two bookings under the seeded Squash Kurt 4 closure (next Wednesday 15:00–18:00, not today) show as blocked by a closure, derived from the closures `AvailabilityService.resolve` reports, never stored (ERD Choice 35, ADR-0038); RES-8 attribute icons in the columns read the resource attributes.
 
+- CAL-7's "accent outline" for cards to verify is now a dashed caution frame, because the accent ring means selected and a centre's accent may itself be yellow; the spec's sentence is an open question. On day and week the page passes the shells' `sidebarMainMaxWidth` to fill the window, and half-hour rows grow from 28 to at most 56 px (owner, 2026-11-01).
+
 - **Closing check (2026-10-31).** Full gate on the feature's last code: api 1889 of 1892 (the 3 failures were stale site specs, fixed afterwards and passing alone), web 863 of 865 (2 timeouts under load, passing alone), mobile green, jscpd under its threshold. The e2e workspace's `verify` only lists specs; a full Playwright run across all specs has not been done since many cards landed. Open items are in `.wiki/open-questions.md`.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

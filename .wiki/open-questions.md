@@ -241,6 +241,7 @@ Run 2 of the pass: 483 passed, 21 failed; 18 passed alone, 2 were stale and fixe
 - **Comgate simulator assumptions:** nine in the payments plan's T4 note extend the first-contact checklist, design §16.
 - **Credit:** a `CREDIT_TOP_UP_OFF` refusal reaches the dialog only from a stale screen. Owner: CW2.
 - **Passes:** G-V14's "Prodloužit ho můžete v účtu nebo na recepci" is untrue for a product off sale (proposed: leave the sentence out, or name only the place it is sold in). G-V12: no error is named for turning "Rezervuje se" off on an activity with courts (proposed: 409 with the field's X, "Nejdřív odeberte kurty."). `TOTAL_LINE_KINDS` lacks `discount` (V3 fixes it). Owner: V2, V11, W1.
+  - Resolved 2026-11-01: G-V14's sentence now names only where the product is sold (`membership-mail.source.ts`); G-V12 answers `ACTIVITY_HAS_RESOURCES`, "Nejdřív odeberte kurty."; `TOTAL_LINE_KINDS` holds `discount`.
 - **Answered by the data-migration design, closed when its tasks land:** customer numbers vs imported numbers (§10.2), review of imported archived catalogue items (§3.4), `CustomerCardDto` profile origin (§10.3), the importer writing `BookingParticipant` (§8.1), imported attendance `CheckInMethod`, `ExternalRef` re-pointing and erasure (§10). Payments' amendments §2.1, §2.2, §2.7, §7.8: check them against the plan before T5a.
 - **Process wording:** CLAUDE.md's QA doctrine point 5 should reflect ADR-0121. Owner: owner.
 
@@ -262,3 +263,31 @@ Nothing here blocks building. Pointers, not copies: the answer's place in the co
 - **Hosting, deployment entries:** `booking-holds-expire`, `booking-complete`, `booking-reminders`, `notifications-send`, `student-status-expiry`, `customer-anonymise` (daily), `account-erasure-finish` (hourly), `staff-role-reconcile`, `web-hosts-ensure`, and with their cards `payments-work`, `comgate-ips-check`, `credit-expiry`, `products-work`, `import-purge`.
 - **Hosting, secrets and roles:** `bts_customer_search`, `bts_customer_erasure`, `bts_import` provisioned before their migrations; `PAYMENT_SECRET_KEYS`, `IMPORT_TOMBSTONE_KEY`, `PAYMENT_EGRESS_IPS`; voucher PDFs encrypted at rest (passes design §19); backup retention.
 - **Data:** the first real export file and the channel for receiving it (data-migration design §22); a centre's terms on credit (credit design Q15).
+- **Accountant, from the reviews (2026-11-01):** an invoice on a payment drawn on credit or a voucher (`invoiceAllowed` doesn't decide it); a correcting document for an accepted refund that later fails, whose credit note stands, and a re-issue writes a second; VAT rows (top-up receipts have none, a non-CZK company has no decided rates); the date of taxable supply on an invoice; late money's documents, printing the order's current lines pro rata.
+- **Lawyer, credit expiry mail (2026-11-01):** "Kredit {amount} u {centre} propadne {date}.", now with the `lapsesOn` date (ADR-0127).
+- **Comgate, real `PUT` (2026-11-01):** the credentials check sends the test flag even when the centre is live; check it against a real account before go-live.
+- **Production import (2026-11-01):** the `bts_import` role before `20261101110100_import_tables`; `IMPORT_STORE_DIR`, `IMPORT_TOMBSTONE_KEY`, both required in stage and production.
+
+## Closing run of the money cards, not done (2026-11-01)
+
+The owner closed Payments, Credit and Passes without these; [ADR-0131](decisions.md) has the evidence. None reopens that.
+
+- **Requirement walk:** no evidence that CRD-1–3, CRD-5, CRD-6 and PAS, MEM, VOU were walked one by one. Next: `quality-engineer` walks them on a fresh stack, a verdict per requirement, before the first live centre.
+- **Independent review:** not done for the start date, on-demand documents, audit keys (`df0cedc5`) and the import work. Next: `code-quality-engineer` at high risk on those diffs, in the next batch.
+- **A clean full run on the last commit:** none exists. Next: `node scripts/e2e-parallel.mjs --shards 4` with a QE verdict table, judging first `admin-resources.spec.ts:109`, `centre-administration.spec.ts:290` and `reception-calendar.spec.ts:959` (the first paint), then `node scripts/verify.mjs` and `npm run test:e2e:pg`, at the next batch end.
+- **Silent test-stack deaths:** unknown on a quiet machine. Next: in that run, nothing else on the machine, and read the shards' restart lines against `scripts/stack-exit-log.mjs`'s log line.
+
+## Money cards, carried over (2026-11-01)
+
+From the plans' running notes; not rechecked since. All low, none blocks.
+
+- **For the owner:** a payment landing between a court's start and end still confirms (review item 11); a goodwill use is drawn last in value terms; a membership bought ahead leaves a gap on the horizon, overrulable; a product's name stays in its audit values (V2); expiry that took test money can be restored as real credit after the switch (`restoreExpired`).
+- **For the owner or lawyer:** a desk download of a voucher whose buyer was erased isn't logged (V6). A crash during prepare can leave an unserved PDF with a never-valid code; nothing sweeps these.
+- **Membership reminder:** it reads `reminderEmails`, so turning off booking reminders stops it too; the drawn second switch was never built (V11).
+- **Lost push:** a late `PAID` on a plain `cancelled` attempt whose push is lost is found only by a refresh of the return page (§5.5).
+- **Small:** going back to a paid order's checkout reads "Čas na dokončení vypršel"; nothing stops archiving a group or activity a live product names (a sale then refuses).
+- **Likely flakes:** `reception-move.spec.ts:309`, the fidelity family of `customer-data.spec.ts`, the customer search performance suite under load; `notify-source`'s `beforeAll` over 30 s, even alone.
+
+## Spec wording behind the app (2026-11-01)
+
+- **CAL-7** says "accent outline, MS" for cards to verify; it is now a dashed caution frame, with the accent ring outside it when selected (mockup updated; wiki-sync doesn't edit the spec). Next: change the sentence in `docs/spec.md` at the next spec edit. Owner may check that the selection ring on a yellow accent in light isn't too faint.

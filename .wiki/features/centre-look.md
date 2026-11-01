@@ -73,5 +73,6 @@ _Indicative, the architect's plan decides._
 - Binding: the api is the only colour-contrast implementation (ADR-0024); centre text is data (patterns.md); every config write is audited (ADR-0028). The public home's activity cards and opening-hours card arrive with [[resources-opening-hours]] and [[customer-booking]]; until then its details row has two columns.
 - The public home fits any number of activities; the rule is on [[customer-booking]] and in the plan's notes (owner, 2026-10-31).
 - The Keycloak code pages (six cells, `screen-sign-in`) carry the look through `centre-look.js`; the rule is on [[accounts-sign-in]].
+- Binding (owner, 2026-11-01): the sign-in pages read the mode chosen in the app. `useAuthActions` sends `bts_color_mode` on the authorization URL and `centre-look.js` keeps it in sessionStorage; with no choice they follow `prefers-color-scheme`. A new way into Keycloak must carry it.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

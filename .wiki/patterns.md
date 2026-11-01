@@ -104,4 +104,12 @@ The machine clock trails landed migrations, so a migration's timestamp is hand-s
 
 ## Workers and erasures on a throwaway database
 
-Anything that runs `notifications-send`, `payments-work`, `products-work`, `customer-anonymise` or `account-erasure-finish`, or that shifts a process clock, uses a database migrated and seeded for the purpose and dropped afterwards. These walk every centre, and what they do to other agents' rows does not come back.
+Anything that runs `notifications-send`, `payments-work`, `products-work`, `credit-expiry`, `customer-anonymise` or `account-erasure-finish`, or that shifts a process clock, uses a database migrated and seeded for the purpose and dropped afterwards. These walk every centre, and what they do to other agents' rows does not come back.
+
+## Money locks
+
+Orders first, then credit, then the pass, then the voucher (`test/pg/product-locks`). A route whose `write` creates an order for a payer takes `PaymentsService.lockPayer` before it: the order's foreign key share-locks the profile, and two starts then deadlock asking for `FOR UPDATE`.
+
+## A lost write race answers 409
+
+`isWriteConflict` (`common/exceptions/write-conflict.ts`) sits beside `exclusionViolation`: a deadlock or serialization failure at a booking write is 409 `SLOT_TAKEN`, the same lost race as 23P01, and on any other route 409 `CONFLICT` from `AllExceptionsFilter`, with a `WRITE_CONFLICT` warn so a lock order worth fixing still shows. No retry.

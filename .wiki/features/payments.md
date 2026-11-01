@@ -2,7 +2,7 @@
 
 **Slug:** `payments`
 **Release:** R1 (P2)
-**Status:** Implementation
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 **LOCKED plan:** [2026-10-31-payments.md](../../docs/superpowers/plans/2026-10-31-payments.md)
@@ -39,7 +39,8 @@
 - Receipts hold no customer name; an issued invoice stays as issued until `retainUntil`.
 - No free text on an append-only row.
 - Settling money never requires a live profile.
-- Live mode is refused until `PAYMENTS_LIVE_ALLOWED`.
+- Live mode is refused until `PAYMENTS_LIVE_ALLOWED`. Going live is one-way, and test money pays for nothing real after it (ADR-0126).
+- A desk booking falls due at its end (ADR-0129). A document renders when asked for, never "not ready" (ADR-0128).
 - `src/` holds no fake-aware branch and never imports `test/mocks/fake-comgate/`; the terminal stays unconnected, so no copy promises one.
 - Import step required (data-migration design §7.7).
 
@@ -47,9 +48,9 @@
 
 - "Zadáno" is for gateway refunds only; cash, terminal and credit refunds read "Vráceno". "Moje platby" stays a row in Profil, no fourth tab. The credit refund mail reads "na váš kredit u {centre}". A write-off's "Poznámka" is dropped in W3: no mutable row holds it.
 - For T7: no receipt mail on `payment_too_late`, only the refund mail. The chosen benefit cards must survive the gateway redirect (plan check).
-- Build started before the Playwright triage, on the owner's word. The live copy keeps refreshing, api and web together, with `COMGATE_*` set.
+- The live copy keeps refreshing, api and web together, with `COMGATE_*` set.
 
-## Handoffs (nothing blocks the build)
+## Before go-live
 
 - First contact with a real Comgate account, XC-23's review (S1), real wallets on real devices, hosting, accountant: see the first-live list in [open-questions.md](../open-questions.md) and the plan's "Owner handoffs".
 
@@ -59,18 +60,23 @@
 
 ## Open questions
 
-- Design §16 and §17. Running items: "Money cards in progress (2026-10-31)" in [open-questions.md](../open-questions.md).
+- Design §16 and §17. Running items in [open-questions.md](../open-questions.md): "Money cards in progress (2026-10-31)", "Money cards, carried over (2026-11-01)".
 
 ## ADRs affecting this feature
 
-- ADR-0091, ADR-0092, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098; also ADR-0001, ADR-0005, ADR-0025, ADR-0028, ADR-0046, ADR-0052, ADR-0053, ADR-0055, ADR-0057, ADR-0060, ADR-0063, ADR-0064, ADR-0068, ADR-0069, ADR-0122.
+- ADR-0091, ADR-0092, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0125, ADR-0126, ADR-0128, ADR-0129, ADR-0131; also ADR-0001, ADR-0005, ADR-0025, ADR-0028, ADR-0046, ADR-0052, ADR-0053, ADR-0055, ADR-0057, ADR-0060, ADR-0063, ADR-0064, ADR-0068, ADR-0069, ADR-0122.
 
 ## Seed data requirements
 
-- `api/prisma/seed/ledger.seed.ts` and `api/prisma/seed/billing.seed.ts` now; the rest with T9, design §9.
+- `api/prisma/seed/ledger.seed.ts`, `billing.seed.ts`, `payments.seed.ts`; design §9.
+
+## Regression specs
+
+- `e2e/web/specs/payments-*.spec.ts`, `void-gateway.spec.ts`; helper `e2e/web/support/payments.ts`.
 
 ## Notes
 
+- Done by owner decision, 2026-11-01, without a final clean run: ADR-0131 says what was and wasn't verified.
 - ERD Choices 89–97; the `BillingDocument` row replaced; `Payment` no longer has `orderId`.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

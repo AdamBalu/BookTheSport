@@ -75,6 +75,6 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 - The calendar is the product's most important screen (owner): vertical below 1280 px or on coarse pointers, horizontal above; drag to select, right-click to remove; the summary floats bottom-right from 1280 px and folds on short viewports.
 - Design §18.7 and G7, G32, G33, G36 are superseded by the Časy rows above; the plan's running notes record it, the design was not edited. The row height animation is a noted exception to design-language §5.
 - "Dnes" in the picker is not in the mockup: owner's request, 2026-10-31.
-- Passes will enforce the horizon on a hold, for every customer (passes design §15 case 1).
+- A hold already enforces the horizon for every customer, so passes design §15 case 1 added no check. Kalendář has no court map; Časy keeps it (owner, 2026-11-01).
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

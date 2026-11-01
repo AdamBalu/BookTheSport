@@ -29,7 +29,7 @@ node scripts/test-stack.mjs up 7         # repo root: an isolated stack per agen
 | mobile (RN Web; the only port in the mobile client's redirect URIs) | 8081 |
 | Mailpit (SMTP / UI) | 1025 / 8025 on 127.0.0.1 |
 | Comgate simulator (`npm run fake:comgate`, `FAKE_COMGATE_PORT`) | 8091 |
-| A test stack `n`: api / web | 127.0.0.1:`8300+n` / 127.77.0.`n`:5173 |
+| A test stack `n`: api / web / Comgate simulator | 127.0.0.1:`8300+n` / 127.77.0.`n`:5173 / 127.0.0.1:`8600+n` |
 | The owner's live copy: never bind, never stop | 4173, 8113–8115 |
 
 ## Test users
@@ -75,8 +75,9 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - agent-browser has hung after the Keycloak redirect; Playwright with `E2E_BROWSER_CHANNEL=chrome` or the built-in browser pane are the ways to do real-login checks, and every plan since notifications uses Playwright.
 - A process killed from outside reports exit 127 here, so 127 is not a failure of its own. A stack's process logs `[test-stack] … exits with code` when it ends by itself (`scripts/stack-exit-log.mjs`); a log with no such line means something outside stopped it.
 - Agents with a harness worktree can't use scratchpad worktrees; use the harness one. Leftovers under `.claude/worktrees` and `bookthesport_smoke_*` databases can be cleaned when idle.
-- The "Jak testovat" button of a `VITE_TEST_GUIDE=true` build covers a list's last row controls on a phone.
 - Playwright's bundled Chromium is not installed: run `npm run test:web` with `E2E_BROWSER_CHANNEL=chrome`.
+- Docker Desktop after an unclean restart: stale AF_UNIX sockets ("The file cannot be accessed by the system") in `%LOCALAPPDATA%\Docker\run` and `%LOCALAPPDATA%\docker-secrets-engine` crash the backend. `del` fails; move the folder aside and recreate it. `.old-*` folders there can go.
+- Live copy: `live/web/.env.local` holds `API_PROXY_TARGET`. TaskStop leaves node children, so check ports and loops after it.
 - If an old Vite holds `[::1]:5173`, bind a new one to `127.0.0.1` and use `E2E_HOST_RESOLVER_RULES='MAP *localhost 127.0.0.1'`.
 
 ## Centre look in dev
@@ -141,19 +142,19 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 - The seed (`api/prisma/seed/pricing.seed.ts`, design §8) publishes jih's Squash, Tenis (winter indoor, summer antuka with the Osvětlení surcharge, Kurt 5) and Nohejbal lists and sever's Tennis in EUR; `npm run seed` alone adds Padel and Badminton through `seedCoveredSportsPricing`; each centre's default group is found by `joinRule = automatic`, never by id.
 - Rows a QE spec creates carry the "QE " prefix (`QE_PREFIX`); price-list specs write only on Beach volejbal, which has no seeded list, so a lifecycle spec collides with any non-QE Beach volejbal list covering today. Bookings open 14 days ahead.
-- A re-seed fails with 23P01 when someone published a list overlapping a seeded Squash, Tenis or Nohejbal list (a real replacement did this on 2026-10-31). Archive that list first; it is dev data.
+- A list someone published over a seeded Squash, Tenis or Nohejbal list is archived by the next re-seed (`archiveOverlapping`), so the re-seed no longer fails with 23P01.
 
 ## Customers and reception in dev
 
 - Search runs as the role `bts_customer_search` (NOLOGIN BYPASSRLS), provisioned outside migrations (ADR-0010, ADR-0059). On a cluster older than the card, create it once as the cluster owner: `CREATE ROLE bts_customer_search NOLOGIN BYPASSRLS; GRANT bts_customer_search TO bookthesport;`. The same for `bts_customer_erasure` (ADR-0087): `CREATE ROLE bts_customer_erasure NOLOGIN BYPASSRLS; GRANT bts_customer_erasure TO bookthesport;`; its migration's preflight refuses a cluster without it.
-- `bts_import` (ADR-0113): not on main yet at this sync. When data-migration I1 lands, `docker/postgres/init/01-roles.sql` has it for a new volume; an existing volume runs the three statements of `docs/superpowers/plans/2026-10-31-data-migration.md`, P3, by hand as the owner, before I1's migration (the live copy too).
+- `bts_import` (ADR-0113): `docker/postgres/init/01-roles.sql` has it for a new volume. Every other cluster, the live copy and production too, runs this as the owner before `prisma migrate deploy` reaches `20261101110100_import_tables`, which refuses otherwise: `CREATE ROLE bts_import NOLOGIN NOBYPASSRLS; GRANT bts_app TO bts_import; GRANT bts_import TO bts_platform WITH INHERIT FALSE, SET TRUE;`. Env `IMPORT_STORE_DIR` and `IMPORT_TOMBSTONE_KEY` are required in stage and production; dev values are in `api/.example.env`.
 - `npm run seed` after 12:00 gives the reception day's morning check-ins and no-show; before that those bookings show as paid or unpaid. The seeded live hold lasts 14 minutes, so reseed before checking it.
 - QE walk-ins are merged into the sink profile "QE Odložený" (`sweepWalkIns` in `e2e/web/support/customers.ts`), so nothing is hard-deleted and later runs reuse it.
 - **Leftovers:** `e2e/web/specs/accounts-sign-in.spec.ts` leaves "Petra Telefonní" account profiles sharing `+420 777 123 456` and `+420 603 111 222`. They inflate phone search and the duplicates banner, so don't assert on those counts. Leftover dev and test data may be deleted without asking (owner); `test-*` users and the seed stay. Keycloak also holds leftover `e2e-*` users.
 - The main checkout's `api/.env` lacks keys that `api/.example.env` has (`SNAPSHOT_*`, `DOCUMENT_STORE_DIR`, `KEYCLOAK_PUBLIC_ORIGIN`, `MAP_TILE_*`, `RATE_LIMIT_PLATFORM_PER_MINUTE`), so the api won't boot from it. Copy them across, or copy them into a worktree's `.env`.
 - `npm run seed` between 8:00 and 20:00 puts check-in's scenarios on the current day with check-in open. The seeded kiosk has no usable token, so pair your own. Its prices follow the live lists, so read amounts from the api.
-- Further cron tasks: `booking-holds-expire`, `booking-complete`, `booking-reminders`, `notifications-send`, `student-status-expiry`, `customer-anonymise`, `account-erasure-finish`. `cd api && npm run notifications:loop` (`-- --built` for `dist/cron`) runs what hosting's cron will, on Mailpit only: holds 60 s, reminders 30 s, complete 5 min, student daily, send 30 s. Seed first, then loop. `customer-anonymise` and `account-erasure-finish` stay out of it and off the shared database: an erasure is final.
-- A row of a kind with no source still ends `failed` / `no_source`, and that is final: `payment_receipt`, `refund_issued`, `credit_expiry_warning` and `membership_expiry` until their tasks land. Don't write them by hand on the shared database.
+- Further cron tasks: `booking-holds-expire`, `booking-complete`, `booking-reminders`, `notifications-send`, `student-status-expiry`, `customer-anonymise`, `account-erasure-finish`, `payments-work`, `comgate-ips-check`, `credit-expiry`, `products-work`. `cd api && npm run notifications:loop` (`-- --built` for `dist/cron`) runs what hosting's cron will, on Mailpit only: holds 60 s, reminders 30 s, complete 5 min, student daily, send 30 s, `products-work` 5 min, and `payments-work` 60 s when `COMGATE_API_URL` is the local simulator. Seed first, then loop. `customer-anonymise`, `account-erasure-finish` and `credit-expiry` stay out of it and off the shared database: an erasure is final and an expiry moves money.
+- A row of a kind with no source still ends `failed` / `no_source`, and that is final. Don't write outbox rows by hand on the shared database.
 - Specs on the shared stack: check-in and customer-data specs need `E2E_PG_DATABASE` pointing at a throwaway database; `E2E_API_LOG` for the log checks; `E2E_REAUTH_WAIT=1` for the real 15 minutes; `E2E_CLOCK_SHIFT_MS` is optional (`e2e/scripts/shifted-clock.ts`, `e2e/web/support/check-in.ts`).
 - `CustomerErasure` entries outlive a reseed, so a restore on that database erases the same seeded people again.
 - `SMTP_*` and `MAIL_FROM_ADDRESS` configure mail; Mailpit is `http://127.0.0.1:8025` (SMTP 1025). The shared Keycloak mounts its theme from the main checkout, so a theme change needs that folder synced first; a realm setting goes through the admin api, not a re-import, which would drop runtime-added centre hosts.
@@ -175,4 +176,11 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - `cd api && npm run fake:comgate` runs the simulator of Comgate's documented API (`api/test/mocks/fake-comgate/`; ADR-0098). `.example.env` points `COMGATE_API_URL` at it and `COMGATE_NOTIFY_IPS` at loopback. **An api on an older `.env` calls the real Comgate:** set both. Parallel runs set `FAKE_COMGATE_PORT` and `FAKE_COMGATE_NOTIFY_URL`.
 - Its control routes: `POST /__control/next-push?drop|times|delayMs|format`, `notify/:transId`, `next-refund?mode=unknown|1402`, `next-create?mode=500`, `pay/:transId`, `expire/:transId`, `accounts`, `reset`; `GET /__control/payments`.
 - `PAYMENT_SECRET_KEYS`, `PAYMENT_SECRET_KEY_ID`, `PAYMENT_EGRESS_IPS` default to dev placeholders; stage and production refuse those. `PAYMENTS_LIVE_ALLOWED` stays false until XC-23's review (ADR-0097).
-- `payments-work` and anything taking money through the fake run on a throwaway database: the workers walk every centre, and another agent's payment would be polled against the wrong fake.
+- `payments-work` and anything taking money through the fake run on a throwaway database: the workers walk every centre, and another agent's payment would be polled against the wrong fake. There: `node dist/cron/payments-work.js`. It renders `RENDER_BATCH` (100) documents per run, oldest first, so a fresh seed needs two runs for all 118; a download renders its own at once (ADR-0128).
+- `api/scripts/pdf-fonts.py` builds the PDF fonts. `comgate-ips-check` logs `COMGATE_NOTIFY_IPS_CHANGED` on a stack unless the env matches the fake's loopback list.
+- `npm run seed` ends with `seedCredit`: jih's rules (presets 500, 1 000, 2 000, 5 000 Kč, custom 100–20 000 Kč, expiry 12 months, payout off), sever's presets 10, 20, 50 EUR at the desk only; fixed ids `CREDIT_IDS` in `api/prisma/seed/people.ids.ts`. A reseed rewrites the credit of `test-customer`, Eva Svobodová, `test-customer-debt`, Filip Novotný and the five `CREDIT_IDS` desk people. `credit-expiry` moves money: on a throwaway database only, `node -r dotenv/config dist/cron/credit-expiry.js`; a fresh seed gives one warning and one expiry.
+- Products seed (`api/prisma/seed/products.seed.ts`): every reseed starts with `clearProductHoldings`, taking back every pass, membership, voucher and code attempt at a seeded centre, including what a person bought, and cancelling a person's booking that stands on one. Dev-only codes: voucher `TEST-2026-DEV0-1000`, discounts `LETO-4FX9M2KQ7T3H`, `JARO20-7KQ4M2XP9T3H`. `products-work` on a fresh seed writes one `membership_expiry`: throwaway database only. A reseed adds 6 `booking_reminder` rows.
+
+## Long data jobs and the import
+
+- `DATA_JOB_STEP_TIMEOUT_MS` and `DATA_JOB_STATEMENT_TIMEOUT` bound each step of a data job (`api/src/platform/snapshots/data-job.runner.ts`, values in `api/.example.env`). The import's role and env are under "Customers and reception in dev".

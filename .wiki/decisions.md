@@ -238,3 +238,60 @@ ADR-0037–ADR-0071 (centre-local configuration through the sever reception test
 - **Status:** Accepted
 - **Decision:** Owner, 2026-10-31. A design or plan decision comes with one recommendation, and the orchestrator takes it, recording it as "Owner delegated, <date>" where it applies (a design, a plan's running notes). Only irreversible and legal decisions go back to the owner. A legal or tax point never stops the build: it proceeds on the design's safe default and goes to the accountant's or lawyer's list, which blocks going live.
 - **Why:** waiting on a yes for each reversible call costs more than the rare reversal, and the record keeps every such call overrulable.
+
+## ADR-0125 — A staff block does not stop paying a debt
+
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Decision:** Supersedes one clause of ADR-0064, "every later online sale path must call it": `POST /me/debts/payments` (`startForDebts`) and a debt paid from credit run with no block check. Own orders, top-ups and products still refuse with `BOOKING_BLOCKED`, and an order's credit spend too. The rest of ADR-0064 stands. Implements CUS-7.
+- **Why:** clearing what is owed is no sale, and CUS-7 stops booking and buying. A blocked customer could clear a debt from credit but not by card, while the wallet offered both.
+
+## ADR-0126 — Going live is one-way; the switch takes test money back
+
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Decision:** Owner, on the second review of test money. `PaymentGatewayAccount.wentLiveAt` is stamped once and copied onto later accounts; a switch back answers 409 `GATEWAY_WENT_LIVE`, and a new account on such a centre lands live whichever merchant, even with `PAYMENTS_LIVE_ALLOWED` since off. Inside the switch: test gateway money leaves courts to come and debts, holdings bought with test money alone are voided with no refund (`TestHoldingVoids`; real money beside it keeps the holding and the order owes the test share), and credit per profile loses `max(0, test money in − test-mode draws that stay spent)`, capped by the balance, correcting credit design §2.9. A test payment landing later ends `failed`, unposted (`gatewayWentLive`). The preview is the switch rolled back. No customer mail. Refines ADR-0097, ADR-0104.
+- **Why:** test money must pay for nothing real, and going back to test left cases no rule could close.
+
+## ADR-0127 — Credit expiry: one lapse date, and a moved date needs a new warning
+
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Decision:** `lapsesOn` = `max(last day + 1, (sent day or today) + 30)` is the one date: the job acts on it, the mail states it, and every `expiresOn` a person reads is it. A warning from before the date last moved counts as never written (`warningStatesOf`; bookings' and attendances' `updated_at`, `CentreSettings.creditExpiryChangedAt`). A profile with no e-mail shows no date (`shownExpiryDateOf`). Corrects credit design §2.8; extends ADR-0102.
+- **Why:** a date that moved and fell back found its old `sent` row and lapsed money with no new notice; a rule switched on late stated a date long past.
+
+## ADR-0128 — A document renders when someone asks for it
+
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Decision:** Owner. A download of a document not yet rendered renders it there and then through the worker's own `renderOne`; a failed render answers 503 `DOCUMENT_RENDER_FAILED`. The worker stays for mail and as a backstop. Supersedes payments design §2.13's "not ready" state. Refines ADR-0096.
+- **Why:** a customer or receptionist should never wait on a background job for a receipt.
+
+## ADR-0129 — A desk booking falls due at its end
+
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Decision:** Owner. `at_desk` writes `dueAt` = the slot's end, whichever way the desk will be paid, and a move re-plans the charge to the order's last end for every booking. Supersedes payments design §13.10's "a debtor at once". Rows already written are not migrated; the seed and import design §8.1 agree.
+- **Why:** a future desk booking read as a debt on the customer card and the panel.
+
+## ADR-0130 — A pass or membership may start on a chosen day; a draw goes by the date of play
+
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Decision:** Owner. Per product `Product.startChoice` and `startChoiceDays`; `validFrom` on both sale routes; state `upcoming`. A draw on a court asks whether the court's date lies in the pass's window, not whether the pass has started today; a draw with no booking asks today. The horizon asks per date (`withinHorizon`), and member prices stay by date of play. A membership period is 1 to 36 months, not 1 or 12. Vouchers are untouched. Refines ADR-0105, ADR-0110; passes design §2.1 stands as written.
+- **Why:** the owner's call, replacing the first "by today" rule; the end date already worked by date of play.
+
+## ADR-0131 — Payments, Credit and Passes closed by owner decision without a final clean run
+
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Decision:** Owner, 2026-11-01: stopped the closing test run and said to mark the three cards Done. Their status records that decision, not a clean run on the last commit; never cite it as a passed closing gate. What was run (logs stayed outside git) and what wasn't:
+  - **Gate:** `node scripts/verify.mjs` on `d28784f1` exit 1, only the api job, 1 of 4900 (`erasure-rules`, 23P01 from a fixture's random hour, fixed in `950bd1de`; that suite alone then 30/30). A later full gate exit 0, every job OK, api 4892 passed and 8 skipped; its log names no commit, and by its times it ran on `950bd1de`. None ran on the last commit `39d3c721`, whose diff is e2e only. Real PostgreSQL 1103/1103 on `d28784f1`, not rerun.
+  - **Playwright, first full run (`d28784f1`):** 624 passed, 13 failed, 5 skipped. All 13 later passed alone; 3 of them only after spec fixes.
+  - **Second full run (`950bd1de`):** 629 passed, 9 failed, 11 skipped, plus `notifications-keycloak.spec.ts:102` marked x, an expected failure (`test.fail`, the T6 reset language). Seven of the 9 passed alone afterwards, five after the clock fix and one after the touch-target fix of `39d3c721`. `credit-desk.spec.ts:43` failed, 8 tests after it did not run; the whole file passed 9/9 in the third run. `reception-calendar.spec.ts:958` (first paint) timed out waiting for sign-in, starting a second before its shard's web was restarted, and has no rerun: cause not proven.
+  - **Third full run (`39d3c721`):** stopped by the owner about 10 minutes in, so no result. 172 passed, 1 skipped, 2 failed so far: `admin-resources.spec.ts:109` and `centre-administration.spec.ts:290`, both passing in the second run, neither judged. One of four shards (stack 83) never started.
+  - **Fixes in the run:** product code changed only by `01d269ac` (a merge toast shown twice, dev server only); `950bd1de` and `39d3c721` are spec fixes and the new `void-gateway.spec.ts`.
+  - **QE:** no serious product bug was reported, but the agent was stopped before it reported: no verdict table exists.
+  - **Not done:** the requirement-by-requirement walk of Credit and Passes (no evidence of one); the independent review of the start date, on-demand documents, audit keys (`df0cedc5`) and the import work.
+  - **Unknown:** whether silent test-stack deaths occur on a quiet machine. No run was quiet: `witcher3` in the load log from 17:25 to 19:00 UTC, `TslGame` at the end of the third; web restarted 4 and 3 times in the first two runs.
+- **Why:** the owner's call; the open items are dated in [open-questions.md](open-questions.md) so that nothing reads as verified that was not.
