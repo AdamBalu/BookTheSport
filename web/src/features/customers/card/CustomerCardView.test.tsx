@@ -15,6 +15,7 @@ import {
   liftHandler,
   unblockHandler,
 } from 'src/test/mocks/customerCard.mock'
+import { holdingsHandlers, shopMembership, shopMix8, shopVoucher } from 'src/test/mocks/holdings.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -266,5 +267,27 @@ describe('the action row (G-R26)', () => {
 
     expect(await screen.findByText('Calendar page')).toBeInTheDocument()
     expect(state).toEqual({ pickCustomerId: EVA_ID })
+  })
+
+  it('sells every kind through one button, with nothing chosen, and the menu sells nothing', async () => {
+    server.use(
+      cardHandler(() => evaCard()),
+      ...holdingsHandlers(),
+    )
+    const { user } = renderCard()
+
+    expect(within(await openMenu(user)).queryByRole('menuitem', { name: /^Sell/ })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    await user.click(screen.getByRole('button', { name: 'Sell a product' }))
+    const sale = within(await screen.findByRole('dialog', { name: 'Sell a product' }))
+    const product = await sale.findByRole('button', { name: /^Product/ })
+    expect(product).toHaveTextContent('Choose a product')
+
+    await user.click(product)
+    expect(await screen.findByRole('option', { name: new RegExp(shopMix8.name) })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: new RegExp(shopMembership.name) })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: new RegExp(shopVoucher.name) })).toBeInTheDocument()
+    for (const group of ['Passes', 'Memberships', 'Vouchers']) expect(screen.getByText(group)).toBeInTheDocument()
   })
 })

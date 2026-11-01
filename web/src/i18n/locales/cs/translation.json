@@ -4646,8 +4646,6 @@
   },
   "productSale": {
     "title": "Prodat produkt",
-    "sellPass": "Prodat permanentku",
-    "sellVoucher": "Prodat poukaz",
     "product": "Produkt",
     "choose": "Vyberte produkt",
     "group": {

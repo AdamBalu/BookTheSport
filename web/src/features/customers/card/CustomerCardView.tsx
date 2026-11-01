@@ -46,8 +46,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
   // Opening the card is the personal-data view (CUS-5): never prefetched, not re-read on focus (§2.10).
   const query = useCustomerCardGet(customerId, { query: { refetchOnWindowFocus: false } })
   const { showLoader } = useLoaderVisibility(query.isPending)
-  const [dialog, setDialog] = useState<'contact' | 'block' | 'anonymise' | null>(null)
-  const [selling, setSelling] = useState<{ preset: 'gift_voucher' | null } | null>(null)
+  const [dialog, setDialog] = useState<'contact' | 'sell' | 'block' | 'anonymise' | null>(null)
   const merge = useItemDialog<MergePair>()
   const navigate = useNavigate()
   useMergedToast(query.data)
@@ -105,8 +104,8 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
         onEditContact={() => {
           setDialog('contact')
         }}
-        onSell={(preset) => {
-          setSelling({ preset })
+        onSell={() => {
+          setDialog('sell')
         }}
         onBlock={() => {
           setDialog('block')
@@ -136,13 +135,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
       </Columns>
       {!card.viewer.support && (
         <>
-          <CardSale
-            card={card}
-            selling={selling}
-            onClose={() => {
-              setSelling(null)
-            }}
-          />
+          <CardSale card={card} open={dialog === 'sell'} onClose={close} />
           <EditContactDialog card={card} open={dialog === 'contact'} onClose={close} />
           <BlockDialog card={card} open={dialog === 'block'} onClose={close} />
           <AnonymiseCustomerDialog card={card} open={dialog === 'anonymise'} onClose={close} />

@@ -22,12 +22,9 @@ import { SellProductDialog } from './SellProductDialog'
 
 const CUSTOMER_ID = 'c0000000-0000-4000-8000-0000000000e1'
 
-type Options = Parameters<typeof holdingsHandlers>[0] & {
-  creditMinor?: number | null
-  presetKind?: 'gift_voucher' | null
-}
+type Options = Parameters<typeof holdingsHandlers>[0] & { creditMinor?: number | null }
 
-const open = ({ creditMinor = 124000, presetKind = null, ...scenario }: Options = {}) => {
+const open = ({ creditMinor = 124000, ...scenario }: Options = {}) => {
   const seen = seenHoldings()
   const previews: unknown[] = []
   server.use(
@@ -49,7 +46,6 @@ const open = ({ creditMinor = 124000, presetKind = null, ...scenario }: Options 
       customerId={CUSTOMER_ID}
       customerName="Jana Nováková"
       creditMinor={creditMinor}
-      presetKind={presetKind}
       onClose={vi.fn()}
     />,
   )
@@ -134,9 +130,10 @@ describe('SellProductDialog (G-V9)', () => {
     })
   })
 
-  it('offers no credit for a voucher, and "Prodat poukaz" opens preset to one', async () => {
-    open({ presetKind: 'gift_voucher' })
+  it('offers no credit for a voucher', async () => {
+    const { user } = open()
     const inside = await dialog()
+    await choose(user, new RegExp(shopVoucher.name))
 
     await inside.findByText('Valid 12 months from purchase')
     expect(inside.getByRole('button', { name: /^Product/ })).toHaveTextContent(shopVoucher.name)
@@ -167,7 +164,6 @@ describe('SellProductDialog (G-V9)', () => {
   it('saved voucher: "Vytisknout poukaz", or the preparing line until the PDF is there', async () => {
     const preparing = { ...voucher1000, state: 'preparing' as const }
     const { user } = open({
-      presetKind: 'gift_voucher',
       holdings: () => ({ ...noHoldings, vouchers: [preparing] }),
       sell: () =>
         soldPass({
@@ -181,6 +177,7 @@ describe('SellProductDialog (G-V9)', () => {
         }),
     })
     const inside = await dialog()
+    await choose(user, new RegExp(shopVoucher.name))
     await inside.findByText('Valid 12 months from purchase')
     await user.click(inside.getByRole('checkbox', { name: 'Terminal' }))
     await user.click(inside.getByRole('checkbox', { name: 'Cash' }))

@@ -612,3 +612,4 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - Review fixes, for the owner: a goodwill use is drawn last in value terms, so a customer with 5 paid and 5 goodwill uses who plays 5 can no longer void for money. The other reading, goodwill played first, favours the customer but earns nothing until the free uses run out. Say if you prefer it; it changes one function.
 
 - Deviation, asked by the owner: on a phone the tabs of "Produkty" scroll sideways inside their track, which stays within the page's margins, instead of the mockup's `.pv-tabs` whole track bleeding to the screen's edges.
+- Owner tweak (strict, 2026-11-01): one card button "Prodat produkt" in place of "Prodat permanentku", and no "Prodat poukaz" in the ⋯ menu. Departs from D4: the dialog always opens with nothing chosen and lists all three kinds under their headings, so the preset argument is gone. G-V9 updated, its menu frame dropped.

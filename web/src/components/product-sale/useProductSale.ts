@@ -16,15 +16,13 @@ import { useDeskPaymentPreview } from 'src/components/payment/useDeskPaymentPrev
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { parseMoney } from 'src/utils/money'
 
-import type { DeskPaymentPreviewReqDto, DeskTender, ProductKind, ProductSaleTender } from 'src/api/model'
+import type { DeskPaymentPreviewReqDto, DeskTender, ProductSaleTender } from 'src/api/model'
 
 type ProductSaleOptions = {
   open: boolean
   customerId: string
   // What credit can draw, or null where the card has no credit to read.
   creditMinor: number | null
-  // "Prodat poukaz" opens the dialog on the first voucher (D4).
-  presetKind: ProductKind | null
 }
 
 const RENDER_POLL_MS = 3000
@@ -33,7 +31,7 @@ const isSaleTender = (tender: DeskTender): tender is ProductSaleTender => tender
 
 // One open of the dialog (G-V9): the chosen product's price is the sum, split across the methods as in "Přijmout platbu",
 // its rounding and change from the same preview. A sale is paid on the spot: nothing else is offered.
-export const useProductSale = ({ open, customerId, creditMinor, presetKind }: ProductSaleOptions) => {
+export const useProductSale = ({ open, customerId, creditMinor }: ProductSaleOptions) => {
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const queryClient = useQueryClient()
@@ -49,10 +47,7 @@ export const useProductSale = ({ open, customerId, creditMinor, presetKind }: Pr
 
   const shop = useReceptionHoldingsGetShop({ query: { enabled: open, refetchOnMount: 'always' } })
   const products = shop.data ?? []
-  const product =
-    products.find(({ id }) => id === chosenId) ??
-    (chosenId === null && presetKind !== null ? products.find(({ kind }) => kind === presetKind) : undefined) ??
-    null
+  const product = products.find(({ id }) => id === chosenId) ?? null
 
   const sell = useProductSalesSell()
   const saved = sell.data ?? null

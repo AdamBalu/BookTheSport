@@ -23,7 +23,7 @@ export type CardAction = {
 }
 
 // §7.5: the card's quick-action row after "Check-in" (CheckInAction), in the drawn order (Přijmout platbu, Nová
-// rezervace, Dobít kredit, Prodat permanentku). Each later card adds its entry with its flow.
+// rezervace, Dobít kredit, Prodat produkt). Each later card adds its entry with its flow.
 export const cardActions: readonly CardAction[] = [
   {
     key: 'takePayment',
@@ -56,7 +56,7 @@ export const cardActions: readonly CardAction[] = [
   },
   {
     key: 'sell',
-    labelKey: 'productSale.sellPass',
+    labelKey: 'productSale.title',
     icon: createElement(TicketIcon),
     visible: () => true,
     onSelect: (_card, { sell }) => {

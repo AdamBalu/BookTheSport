@@ -17,7 +17,7 @@ import type { CustomerCardDto } from 'src/api/model'
 type CardHeaderProps = {
   card: CustomerCardDto
   onEditContact: () => void
-  onSell: (kind: 'gift_voucher' | null) => void
+  onSell: () => void
   onBlock: () => void
   onMerge: () => void
   onAnonymise: () => void
@@ -95,24 +95,11 @@ export const CardHeader = ({ card, onEditContact, onSell, onBlock, onMerge, onAn
             <IconButton aria-label={t('customerCard.header.editContact')} onClick={onEditContact}>
               <EditIcon />
             </IconButton>
-            <CardMenu
-              card={card}
-              onSellVoucher={() => {
-                onSell('gift_voucher')
-              }}
-              onBlock={onBlock}
-              onMerge={onMerge}
-              onAnonymise={onAnonymise}
-            />
+            <CardMenu card={card} onBlock={onBlock} onMerge={onMerge} onAnonymise={onAnonymise} />
           </>
         )}
       </HeaderRow>
-      <CardActionRow
-        card={card}
-        onSell={() => {
-          onSell(null)
-        }}
-      />
+      <CardActionRow card={card} onSell={onSell} />
     </HeaderCard>
   )
 }

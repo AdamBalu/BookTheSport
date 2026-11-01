@@ -15,7 +15,7 @@ import { useProductCopy } from './useProductCopy'
 import { type ProductSale, useProductSale } from './useProductSale'
 import { VoucherPrintButton } from './VoucherPrintButton'
 
-import type { ProductKind, ShopProductDto } from 'src/api/model'
+import type { ShopProductDto } from 'src/api/model'
 
 type SellProductDialogProps = {
   open: boolean
@@ -23,7 +23,6 @@ type SellProductDialogProps = {
   customerName: string
   // What credit can draw; null where it can't be read, so no tile.
   creditMinor: number | null
-  presetKind: ProductKind | null
   onClose: () => void
 }
 
@@ -67,10 +66,10 @@ const Saved = ({ sale, product }: { sale: ProductSale; product: ShopProductDto |
   )
 }
 
-const Body = ({ open, customerId, customerName, creditMinor, presetKind, onClose }: SellProductDialogProps) => {
+const Body = ({ open, customerId, customerName, creditMinor, onClose }: SellProductDialogProps) => {
   const { t } = useTranslation()
   const money = useMoney()
-  const sale = useProductSale({ open, customerId, creditMinor, presetKind })
+  const sale = useProductSale({ open, customerId, creditMinor })
   const { saved, product } = sale
   const nothing = sale.shop.isSuccess && sale.products.length === 0
   const finished = saved !== null || nothing || sale.shop.isError

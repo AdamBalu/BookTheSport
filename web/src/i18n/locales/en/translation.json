@@ -4506,8 +4506,6 @@
   },
   "productSale": {
     "title": "Sell a product",
-    "sellPass": "Sell a pass",
-    "sellVoucher": "Sell a voucher",
     "product": "Product",
     "choose": "Choose a product",
     "group": {
