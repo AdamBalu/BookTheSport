@@ -21,7 +21,7 @@ export const useMergedToast = (card: CustomerCardDto | undefined) => {
   const name = card ? `${card.firstName} ${card.lastName}` : null
   useEffect(() => {
     if (!merged || name === null) return
-    enqueueSnackbar(t('customerCard.merged', { name }), { variant: 'info' })
+    enqueueSnackbar(t('customerCard.merged', { name }), { variant: 'info', preventDuplicate: true })
     void navigate(location.pathname, { replace: true, state: null })
   }, [merged, name, enqueueSnackbar, t, navigate, location.pathname])
 }
