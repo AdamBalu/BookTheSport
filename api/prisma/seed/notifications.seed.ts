@@ -83,7 +83,7 @@ async function closeEarlierRows(client: ExtendedPrismaClient, now: Date): Promis
  * The sweep treats a seeded booking as booked long ago, so its first run would remind every one of them. Each gets the
  * row the sweep would write, already `skipped`, and only §9's two stories stay due. Rewritten every run, as instants move.
  */
-async function markOtherReminders(client: ExtendedPrismaClient, now: Date): Promise<void> {
+export async function markOtherReminders(client: ExtendedPrismaClient, now: Date): Promise<void> {
   const centres = await client.centre.findMany({ select: { id: true } })
   for (const { id: centreId } of centres) {
     await inCentre(client, centreId, async (tx) => {

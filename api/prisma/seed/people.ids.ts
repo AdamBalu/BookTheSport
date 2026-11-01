@@ -162,3 +162,27 @@ export const CUSTOMER_DATA_IDS = {
   marieBooking: 'bec50000-0000-4000-8000-000000000007',
   pavelBooking: 'bec50000-0000-4000-8000-000000000008',
 } as const
+
+/**
+ * Fixed ids of the credit seed (credit design §10, written by `credit.seed.ts`): the desk people of CRD-5 and BKG-13, and
+ * the bookings their money stands on. An order is the booking's id with the prefix `cc5e`.
+ */
+export const CREDIT_IDS = {
+  /** 500 Kč, the warning due at the next `credit-expiry`. */
+  warningDue: 'c2000000-0000-4000-8000-000000001001',
+  /** 500 Kč lapsed: balance 0, restorable. */
+  lapsed: 'c2000000-0000-4000-8000-000000001002',
+  /** 300 Kč, warned 31 days ago: lapses at the next `credit-expiry`. */
+  lapsesNext: 'c2000000-0000-4000-8000-000000001003',
+  /** 200 Kč, no e-mail, so never warned and never lapsed. */
+  noEmail: 'c2000000-0000-4000-8000-000000001004',
+  /** 100 Kč against a 400 Kč fee. */
+  smallBalance: 'c2000000-0000-4000-8000-000000001005',
+  customerSquash: 'cc500000-0000-4000-8000-000000000001',
+  customerBadminton: 'cc500000-0000-4000-8000-000000000002',
+  customerCancelled: 'cc500000-0000-4000-8000-000000000003',
+  customerMixed: 'cc500000-0000-4000-8000-000000000004',
+  evaBooking: 'cc500000-0000-4000-8000-000000000005',
+  evaAddOns: 'cc500000-0000-4000-8000-000000000006',
+  debtNoShow: 'cc500000-0000-4000-8000-000000000007',
+} as const

@@ -38,6 +38,7 @@ export const CATALOGUE_IDS = {
     hriste: id(2, 19),
     severCourt1: id(2, 101),
   },
+  addOns: { squashRacket: id(3, 1) },
   closures: { squashKurt4Floor: id(6, 1) },
 } as const
 

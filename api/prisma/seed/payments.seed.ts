@@ -76,7 +76,7 @@ const SEEDED_KEY = 'REVWLU9OTFktUEFZTUVOVC1LRVktTk9ULVNFQ1JFVCE='
 
 type SeriesPlan = Readonly<Record<BillingDocumentKind, { pattern: string; first: number }>>
 
-const JIH_SERIES: SeriesPlan = {
+export const JIH_SERIES: SeriesPlan = {
   [BillingDocumentKind.receipt]: { pattern: 'JIH-{YYYY}-{NNNNNN}', first: 123 },
   [BillingDocumentKind.invoice]: { pattern: 'F{YYYY}-{NNNN}', first: 33 },
   [BillingDocumentKind.credit_note]: { pattern: 'O{YYYY}-{NNNN}', first: 1 },
@@ -128,7 +128,7 @@ const VAT_RATE_BP = 2100
 /** Before customer-data's anonymisation, three years back. */
 const ANONYMISED_FEE_DAYS_AGO = -1_200
 
-interface SilentMail {
+export interface SilentMail {
   document: BillingDocument
   kind: NotificationKind
   recipientProfileId: string
@@ -196,7 +196,7 @@ async function seedCompanyAndSeries(tx: Tx, centreId: string, company: CompanySe
 }
 
 /** After every seed's clear: what is still numbered then is a person's, and every other number is free again. */
-async function issuingFor(
+export async function issuingFor(
   tx: Tx,
   centreId: string,
   plan: SeriesPlan,
@@ -230,7 +230,7 @@ async function seedJihGateway(tx: Tx, centreId: string, now: Date): Promise<stri
 }
 
 /** A fixed price, so §9's figures hold whichever day this falls on and whatever list a person published. */
-const fixedPrice = (id: string, amountMinor: number, minutes: number): OrderLineDraft[] => [
+export const fixedPrice = (id: string, amountMinor: number, minutes: number): OrderLineDraft[] => [
   {
     kind: OrderLineKind.court_time,
     bookingId: id,
@@ -438,7 +438,7 @@ async function seedRefund(
 }
 
 /** Every document this seed issued stays silent: a seeded payment's mail is long gone, and a reseed must not send it. */
-async function closeMails(tx: Tx, centreId: string, now: Date, mails: readonly SilentMail[]): Promise<void> {
+export async function closeMails(tx: Tx, centreId: string, now: Date, mails: readonly SilentMail[]): Promise<void> {
   await tx.notificationOutbox.createMany({
     data: mails.map(({ document, kind, recipientProfileId }) => ({
       ...outboxRow({

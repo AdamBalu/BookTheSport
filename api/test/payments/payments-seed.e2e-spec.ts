@@ -1,23 +1,12 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
-import { seedAuditLog } from '../../prisma/seed/audit-log.seed'
-import { seedBenefitCards } from '../../prisma/seed/benefit-cards.seed'
-import { seedBookings } from '../../prisma/seed/booking.seed'
-import { CATALOGUE_IDS, seedCatalogue } from '../../prisma/seed/catalogue.seed'
-import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
-import { seedCheckIn } from '../../prisma/seed/check-in.seed'
-import { seedCustomerData } from '../../prisma/seed/customer-data.seed'
-import { seedCustomers } from '../../prisma/seed/customers.seed'
-import { seedIdentities, TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
+import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
+import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
+import { TEST_IDENTITIES, TestUsername } from '../../prisma/seed/identities.seed'
 import { clearSeededLedger } from '../../prisma/seed/ledger.seed'
-import { seedNotifications } from '../../prisma/seed/notifications.seed'
 import { PAYMENT_SEED_IDS, seedPayments } from '../../prisma/seed/payments.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
-import { seedCoveredSportsPricing, seedPricing } from '../../prisma/seed/pricing.seed'
-import { seedReception } from '../../prisma/seed/reception.seed'
-import { seedSite } from '../../prisma/seed/site.seed'
-import { seedStudentStatus } from '../../prisma/seed/student-status.seed'
 import { BOOKING_PATH, DAY_PATH } from '../../src/booking/config'
 import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
 import { AppConfigService } from '../../src/config/app-config.service'
@@ -32,6 +21,7 @@ import { ownerDb } from '../test-db'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { seedAll } from './seed-all'
 
 const JIH = CENTRE_IDS.jih
 const SEVER = CENTRE_IDS.sever
@@ -47,24 +37,6 @@ describe('Payments seed', () => {
   let db: ExtendedPrismaClient
 
   const onJih = <T>(fn: (tx: OwnerTx) => Promise<T>) => inCentre(db, JIH, fn)
-  const seedAll = async () => {
-    await seedCentres(db)
-    await seedIdentities(db)
-    await seedSite(db, null)
-    await seedCatalogue(db)
-    await seedPricing(db)
-    await seedCoveredSportsPricing(db)
-    await seedBookings(db)
-    await seedCustomers(db)
-    await seedReception(db)
-    await seedCheckIn(db)
-    await seedStudentStatus(db)
-    await seedBenefitCards(db)
-    await seedNotifications(db)
-    await seedAuditLog(db)
-    await seedCustomerData(db)
-    await seedPayments(db)
-  }
   const numberOf = (bookingId: string, kind: 'receipt' | 'invoice' | 'credit_note') =>
     onJih(async (tx) => {
       const { number } = await tx.billingDocument.findFirstOrThrow({
@@ -103,7 +75,6 @@ describe('Payments seed', () => {
             where: {
               centreId,
               status: 'paid',
-              tender: { in: ['cash', 'card_terminal', 'gateway'] },
               documents: { none: { kind: 'receipt' } },
             },
           }),
@@ -128,7 +99,7 @@ describe('Payments seed', () => {
   beforeAll(async () => {
     app = await createTestApp()
     db = ownerDb(app)
-    await seedAll()
+    await seedAll(db)
   }, 300_000)
 
   afterEach(() => {
@@ -194,7 +165,7 @@ describe('Payments seed', () => {
     expect(secret).toBe('fake-secret-1-not-real')
   })
 
-  it("carries §9's figures into the day: 3 cash 1 200, 2 terminal 700, by staff", async () => {
+  it("carries §9's figures into the day, with credit's desk top-up: 4 cash 2 200, 2 terminal 700, by staff", async () => {
     const res = await request(app.getHttpServer())
       .get(DAILY)
       .query({ date: today() })
@@ -202,7 +173,7 @@ describe('Payments seed', () => {
       .expect(200)
     const body = res.body as DailyPaymentsDto
     const bySum = Object.fromEntries(body.byMethod.map((row) => [row.method, [row.count, row.sumMinor]]))
-    expect(bySum).toEqual(expect.objectContaining({ cash: [3, 120_000], card_terminal: [2, 70_000], online: [0, 0] }))
+    expect(bySum).toEqual(expect.objectContaining({ cash: [4, 220_000], card_terminal: [2, 70_000], online: [0, 0] }))
     const staffOf = (username: string) =>
       onJih(async (tx) => {
         const { id } = await tx.staffMember.findFirstOrThrow({
@@ -213,7 +184,7 @@ describe('Payments seed', () => {
       })
     expect(body.byStaff.map((row) => [row.staffMemberId, row.count, row.sumMinor])).toEqual(
       expect.arrayContaining([
-        [await staffOf('test-reception'), 3, 120_000],
+        [await staffOf('test-reception'), 4, 220_000],
         [await staffOf('test-reception-refund'), 2, 70_000],
       ]),
     )
@@ -316,7 +287,7 @@ describe('Payments seed', () => {
     const series = () =>
       onJih((tx) => tx.numberSeries.findMany({ where: { centreId: JIH }, select: { kind: true, nextNumber: true } }))
     const nextBefore = await series()
-    await seedAll()
+    await seedAll(db)
     expect(await counts()).toEqual(before)
     expect(await numberOf(firstCash, 'receipt')).toBe(first)
     expect(await series()).toEqual(nextBefore)
@@ -505,7 +476,7 @@ describe('Payments seed', () => {
       'test-customer is free to book when the seed ran at %s, and for the five days after',
       async (instant) => {
         freezeDate(instant)
-        await seedAll()
+        await seedAll(db)
 
         expect(await blockOfTestCustomer()).toBeNull()
         for (const days of [1, 2, 3, 4, 5]) {
@@ -520,7 +491,7 @@ describe('Payments seed', () => {
         const sums = Object.fromEntries(
           (res.body as DailyPaymentsDto).byMethod.map((row) => [row.method, row.sumMinor]),
         )
-        expect(sums).toEqual(expect.objectContaining({ cash: 120_000, card_terminal: 70_000 }))
+        expect(sums).toEqual(expect.objectContaining({ cash: 220_000, card_terminal: 70_000 }))
         expect(await moneyProblems()).toEqual(NO_PROBLEMS)
       },
       300_000,

@@ -12,6 +12,7 @@ import { seedBookings } from './booking.seed'
 import { seedCatalogue } from './catalogue.seed'
 import { CENTRE_IDS, seedCentres } from './centres.seed'
 import { seedCheckIn } from './check-in.seed'
+import { seedCredit } from './credit.seed'
 import { seedCustomerData } from './customer-data.seed'
 import { seedCustomers } from './customers.seed'
 import { seedIdentities } from './identities.seed'
@@ -81,6 +82,7 @@ async function seed(): Promise<void> {
     await seedAuditLog(client)
     await seedCustomerData(client)
     await seedPayments(client)
+    await seedCredit(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -177,6 +179,9 @@ async function seed(): Promise<void> {
       ),
       ledger_transaction: await countPerCentre(client, (tx, centreId) =>
         tx.ledgerTransaction.count({ where: { centreId } }),
+      ),
+      customer_credit_account: await countPerCentre(client, (tx, centreId) =>
+        tx.ledgerAccount.count({ where: { centreId, kind: 'customer_credit' } }),
       ),
       payment: await countPerCentre(client, (tx, centreId) => tx.payment.count({ where: { centreId } })),
       payment_refund: await countPerCentre(client, (tx, centreId) => tx.refund.count({ where: { centreId } })),

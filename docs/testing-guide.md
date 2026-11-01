@@ -21,10 +21,10 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   | `test-platform-admin` | `MJ2HGLLEMV3C25DPORYC25DFON2C24DMMF2GM33SNUWWCZDNNFXA` |
 
 - **Customer accounts** need no code:
-  - `test-customer`: a member (group Členové), with bookings.
+  - `test-customer`: a member (group Členové), with bookings and 1 240 Kč of credit at Jih.
   - `test-customer-trusted`: may pay at reception for anything. Owes 400 Kč from a played booking after every reseed, so online booking is paused until it's paid or written off at reception.
   - `test-customer-limited`: too many late cancellations, so online booking is limited.
-  - `test-customer-debt`: owes a no-show fee.
+  - `test-customer-debt`: owes a no-show fee, and holds 100 Kč of credit.
   - `test-customer-watch`: must pay in advance, and is watching a sold-out day.
   - `test-claimer`: has a desk profile waiting to be linked to the account.
   - `test-customer-erase`: has profiles at Jih and Sever, an upcoming booking and an unpaid fee; for trying Moje data.
@@ -367,9 +367,29 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **A debt:** `test-customer-trusted` (400 Kč) or `test-customer-debt` (150 Kč): the picker shows "Dlužíte … Online rezervovat můžete po zaplacení." with "Zaplatit online". Once paid the notice is gone and booking works. The button again during a running payment opens that payment's page, "Čekáme na potvrzení platby" with "Pokračovat v platbě", which goes back to the gateway's page.
 - [ ] Sportcentrum Sever has no gateway: no "Zaplatit online" on a debt or a booking there.
 
+### Kredit: what the demo data holds (on jih, read through the api until its screens land)
+
+After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč, or 100 to 20 000 Kč of your own; it expires after 12 months with no visit; no payout. On Sportcentrum Sever: 10, 20, 50 EUR only, at the desk.
+
+| Who | Balance | What it shows |
+|---|---|---|
+| `test-customer` | 1 240 Kč at Jih, 0 at Sever | Dobití Google Pay +2 000, Badminton −275, Vrácení storna +185, Squash −370, Padel −300. No debt. |
+| `test-customer`'s Padel, in nine days | | 400 Kč, paid 300 from credit and 100 by card, two receipts |
+| Eva Svobodová (desk) | 630 Kč | +1 000 online, −250 a booking, −120 the add-on and part of a booking, the rest in cash |
+| Filip Novotný (desk) | 1 000 Kč | Topped up today in cash by `test-reception`, so "Platby dne" reads 4 hotově, 2 200 Kč |
+| `test-customer-debt` | 100 Kč | Below the 150 Kč fee: the credit draws 100, and the debt stays |
+| Ivana Bartošová (desk) | 100 Kč | Against a 400 Kč no-show fee |
+| `test-customer-limited` | 0 | The 1 000 Kč deposit is not there, so the limit stands |
+| Roman Šťastný (desk) | 500 Kč | Expires in 25 days: the next expiry run writes the warning |
+| Marcela Holubová (desk) | 0 | 500 Kč already expired, and restorable |
+| Zdeněk Kolář (desk) | 300 Kč | Warned 31 days ago: the next expiry run takes it |
+| Bohumil Říha (desk) | 200 Kč | No e-mail, so never warned and never expires, though the date has passed |
+
+- [ ] **Expiry:** `credit-expiry` moves money and never runs in the loop or on the live copy; a developer runs it by hand on a throwaway database. One warning, one expiry, Bohumil untouched. A reseed puts it all back.
+
 ## 3. Coming next (not testable yet)
 
-Nothing is waiting at the moment.
+- **The credit screens:** the wallet, the desk's tiles, checkout and the settings arrive with the next tasks. The figures above are what they will show.
 
 ## 4. If something looks wrong
 
