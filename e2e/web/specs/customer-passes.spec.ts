@@ -132,7 +132,7 @@ test.describe('a debtor', () => {
     await openPasses(page, USER)
     if ((await debtOf(request)) > 0) {
       await page.getByRole('link', { name: /^Zaplatit dluh/ }).click()
-      await page.getByRole('button', { name: /^Zaplatit online/ }).click()
+      await page.getByRole('button', { name: /^Zaplatit( online)? 400\sKč$/ }).click()
       await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()
       await expect.poll(() => debtOf(request)).toBe(0)
