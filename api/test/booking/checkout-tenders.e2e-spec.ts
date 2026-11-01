@@ -380,15 +380,13 @@ describe('Checkout tenders', () => {
       }
     })
 
-    it('§2.2: its end is read on the date of play, its start on today', async () => {
+    it('§2.2: valid on the date of play, not on today', async () => {
       const today = await f.passOf(await f.mix8(), CUSTOMER, { validUntil: new Date('2026-11-10') })
-      const later = await f.passOf(await f.mix8(), CUSTOMER, { validUntil: new Date(D) })
-      const notStarted = await f.passOf(await f.mix8(), CUSTOMER, { validFrom: new Date(D), validUntil: new Date(D) })
+      const later = await f.passOf(await f.mix8(), CUSTOMER, { validFrom: new Date(D), validUntil: new Date(D) })
       const res = await customer.price([{ n: 2 }]).expect(200)
       const offered = res.body.checkout.passOffers.map((offer: { passId: string }) => offer.passId)
       expect(offered).toContain(later)
       expect(offered).not.toContain(today)
-      expect(offered).not.toContain(notStarted)
       const refusedAnswer = await customer.price([{ n: 2 }], { passId: today })
       expect(refusedAnswer.body).toEqual(NOT_APPLICABLE)
     })
