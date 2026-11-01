@@ -5,3 +5,10 @@ process.on('exit', (code) => {
     `[test-stack] ${new Date().toISOString()} process ${String(process.pid)} exits with code ${String(code)}`,
   )
 })
+// A signal otherwise ends the process with no 'exit' event, so it would read as stopped from outside with no reason.
+const SIGNAL_EXIT_CODE = 128
+for (const signal of ['SIGBREAK', 'SIGHUP', 'SIGINT', 'SIGTERM'])
+  process.on(signal, () => {
+    console.error(`[test-stack] ${new Date().toISOString()} process ${String(process.pid)} got ${signal}`)
+    process.exit(SIGNAL_EXIT_CODE)
+  })

@@ -129,6 +129,7 @@ test('stack names stay away from the live copy and the dev database', () => {
   assert.equal(stackDatabase(7), 'bts_stack_7')
   assert.deepEqual(addressesOf(7), {
     apiPort: 8307,
+    fakeComgatePort: 8607,
     webAddress: '127.77.0.7',
     webPort: 5173,
   })

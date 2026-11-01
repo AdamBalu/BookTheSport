@@ -31,6 +31,7 @@ Pick a number from 1 to 199 that `status` does not show. `up` fails rather than 
 |---|---|
 | Database | `bts_stack_<n>`, copied from the template |
 | api | `127.0.0.1:<8300+n>` |
+| Comgate simulator | `127.0.0.1:<8600+n>`, its own for each stack, pushing to that stack's api; `COMGATE_API_URL` in `api.env` and `E2E_FAKE_COMGATE_URL` point at it, and its `/__control/` plays the scenarios (`api/test/mocks/fake-comgate/server.ts`) |
 | Web | `127.77.0.<n>:5173`. Keycloak allows only the ports 5173 and 4173, so each stack has its own loopback address, and the browser reaches it through `E2E_HOST_RESOLVER_RULES`. On macOS the address needs `sudo ifconfig lo0 alias 127.77.0.<n>` first |
 | Files | `~/.bts-test-stack/stacks/<n>/`: `env.sh`, `env.ps1`, `env.json`, `api.env`, logs, document store, snapshots, Vite cache |
 | Lifetime | A keeper process restarts a web server or api that disappears (5 times at most, listed in `stack.json` and the run's summary) and stops the stack after 180 minutes (`--ttl-min`, 0 = never) |

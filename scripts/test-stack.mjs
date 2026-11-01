@@ -38,7 +38,7 @@ import { createRequire } from 'node:module'
 import net from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { parseEnv, styleText } from 'node:util'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -48,6 +48,7 @@ export const STACK_HOME = process.env.BTS_STACK_HOME ?? join(homedir(), '.bts-te
 
 const WEB_PORT = 5173
 const API_PORT_BASE = 8300
+const FAKE_COMGATE_PORT_BASE = 8600
 const FORBIDDEN_PORTS = new Set([4173, 8113, 8114, 8115])
 const MAX_N = 199
 const TEMPLATE_PREFIX = 'bts_template_'
@@ -79,7 +80,12 @@ export const addressesOf = (n) => {
     throw new Error(`n must be a whole number from 1 to ${String(MAX_N)}.`)
   const apiPort = API_PORT_BASE + n
   if (FORBIDDEN_PORTS.has(apiPort)) throw new Error(`Port ${String(apiPort)} belongs to the live copy.`)
-  return { apiPort, webAddress: `127.77.0.${String(n)}`, webPort: WEB_PORT }
+  return {
+    apiPort,
+    fakeComgatePort: FAKE_COMGATE_PORT_BASE + n,
+    webAddress: `127.77.0.${String(n)}`,
+    webPort: WEB_PORT,
+  }
 }
 
 // ---- hashing
@@ -454,8 +460,8 @@ const stopProcess = async ({ pid, marker, name }) => {
 
 const launch = (stack, name, { cwd, args, env }, logFlags) => {
   const output = openSync(join(stackDir(stack.n), `${name}.log`), logFlags)
-  const exitLog = pathToFileURL(join(ROOT, 'scripts', 'stack-exit-log.mjs')).href
-  const child = spawn(process.execPath, ['--import', exitLog, ...args], {
+  const exitLog = join(ROOT, 'scripts', 'stack-exit-log.mjs')
+  const child = spawn(process.execPath, ['--require', exitLog, ...args], {
     cwd,
     env: { ...process.env, ...env },
     detached: true,
@@ -521,6 +527,7 @@ const writeEnvExports = (stack) => {
     E2E_API_LOG: toPosix(join(dir, 'api.log')),
     E2E_API_ENV_FILE: toPosix(join(dir, 'api.env')),
     E2E_API_DIR: toPosix(API),
+    E2E_FAKE_COMGATE_URL: `http://127.0.0.1:${String(stack.fakeComgatePort)}`,
     // Every `-r dotenv/config` child of a spec (seed, cron tasks) reads the stack's settings, not api/.env.
     DOTENV_CONFIG_PATH: toPosix(join(dir, 'api.env')),
   }
@@ -547,7 +554,8 @@ const printUsage = (stack) => {
 Stack ${String(stack.n)} is up (${stack.mode}, ${stack.database}, template ${stack.template}).
   web   http://jih.localhost:${String(stack.webPort)} on ${stack.webAddress} (in Chrome: --host-resolver-rules="MAP *localhost ${stack.webAddress}")
   api   http://127.0.0.1:${String(stack.apiPort)}
-  logs  ${toPosix(dir)}/api.log, web.log
+  fake  http://127.0.0.1:${String(stack.fakeComgatePort)} (the Comgate simulator; its /__control/ plays the scenarios)
+  logs  ${toPosix(dir)}/api.log, web.log, comgate.log
 Git Bash:    source "${toPosix(join(dir, 'env.sh'))}"
 PowerShell:  . "${join(dir, 'env.ps1')}"
 Then:        cd e2e && npx playwright test <spec>
@@ -563,6 +571,8 @@ const assertMayStart = async (n, addresses) => {
   if (existing) await down(n)
   if (!(await portIsFree('127.0.0.1', addresses.apiPort)))
     throw new Error(`Port ${String(addresses.apiPort)} is taken. Pick another number.`)
+  if (!(await portIsFree('127.0.0.1', addresses.fakeComgatePort)))
+    throw new Error(`Port ${String(addresses.fakeComgatePort)} is taken. Pick another number.`)
   if (!(await portIsFree(addresses.webAddress, addresses.webPort))) {
     const hint =
       process.platform === 'darwin'
@@ -616,6 +626,8 @@ const up = async (n, { preview, ttlMin }) => {
       HOST: '127.0.0.1',
       DOCUMENT_STORE_DIR: toPosix(documents),
       SNAPSHOT_STORE_DIR: toPosix(join(dir, 'snapshots')),
+      // Each stack has its own simulator: a shared one would push every notification to one api.
+      COMGATE_API_URL: `http://127.0.0.1:${String(addresses.fakeComgatePort)}/v2.0`,
     }
     const apiEnvFile = join(dir, 'api.env')
     writeEnvFile(apiEnvFile, apiEnv)
@@ -623,6 +635,24 @@ const up = async (n, { preview, ttlMin }) => {
       ...apiEnv,
       DOTENV_CONFIG_PATH: apiEnvFile,
     })
+
+    startProcess(
+      stack,
+      'comgate',
+      'fake-comgate/server',
+      API,
+      [
+        join('node_modules', 'ts-node', 'dist', 'bin.js'),
+        '--transpile-only',
+        '-P',
+        'tsconfig.test.json',
+        toPosix(join('test', 'mocks', 'fake-comgate', 'server.ts')),
+      ],
+      {
+        FAKE_COMGATE_PORT: String(addresses.fakeComgatePort),
+        FAKE_COMGATE_NOTIFY_URL: `http://127.0.0.1:${String(addresses.apiPort)}/payments/comgate/notify`,
+      },
+    )
 
     const viteArgs = [
       join('node_modules', 'vite', 'bin', 'vite.js'),
@@ -652,6 +682,7 @@ const up = async (n, { preview, ttlMin }) => {
     )
 
     await waitUntilHealthy(stack, 'api', `http://127.0.0.1:${String(addresses.apiPort)}/health`)
+    await waitUntilHealthy(stack, 'comgate', `http://127.0.0.1:${String(addresses.fakeComgatePort)}/ips-v4`)
     const web = `http://${addresses.webAddress}:${String(addresses.webPort)}`
     await waitUntilHealthy(stack, 'web', `${web}/api/c/jih/centre-context`)
     if (!preview) await answers(`${web}/src/main.tsx`, () => true)
