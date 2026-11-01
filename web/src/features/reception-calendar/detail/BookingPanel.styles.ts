@@ -129,6 +129,13 @@ export const Block = styled('div')(({ theme }) => ({
   '& .grow': { flex: 1, minWidth: 0 },
 }))
 
+// A button action over its caption, as a field's label and its field are spaced.
+export const ActionItem = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(3),
+}))
+
 // A list action's label over its caption.
 export const ActionText = styled('span')({ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 })
 

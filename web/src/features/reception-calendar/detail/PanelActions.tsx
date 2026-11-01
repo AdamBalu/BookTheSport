@@ -7,7 +7,7 @@ import { ChevronRightIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 
 import { type ActionHandlers, type BookingAction, bookingActions } from './bookingActions'
-import { ActionText, Block } from './BookingPanel.styles'
+import { ActionItem, ActionText, Block } from './BookingPanel.styles'
 
 import type { ReceptionBookingDto } from 'src/api/model'
 
@@ -31,7 +31,7 @@ export const PanelActions = ({ booking, handlers }: PanelActionsProps) => {
           const primary = action.variant === 'primary'
           const ActionButton = primary ? Button : SecondaryButton
           return (
-            <div key={action.key}>
+            <ActionItem key={action.key}>
               <ActionButton
                 size={primary ? undefined : 'small'}
                 fullWidth
@@ -48,7 +48,7 @@ export const PanelActions = ({ booking, handlers }: PanelActionsProps) => {
                   {view.caption}
                 </Typography>
               )}
-            </div>
+            </ActionItem>
           )
         })}
       {listed.length > 0 && (
