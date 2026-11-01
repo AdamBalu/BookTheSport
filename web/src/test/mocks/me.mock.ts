@@ -62,6 +62,9 @@ export const supportMe: MeDto = {
   support: { grantId: 'c5000000-0000-4000-8000-000000000002', validUntil: '2026-11-01T13:00:00.000Z' },
 }
 
+// A platform admin on a centre host with no staff role and no grant here (XC-20): the customer screens, no customer data.
+export const platformAdminMe: MeDto = { ...supportMe, support: null }
+
 const isAuthorized = (request: Request) => request.headers.get('Authorization') === 'Bearer test-access-token'
 const unauthorized = () => new HttpResponse(null, { status: 401 })
 

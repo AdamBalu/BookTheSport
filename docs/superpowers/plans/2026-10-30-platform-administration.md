@@ -156,6 +156,9 @@ A: T1 ∥ T2 (T4 done) → B: T3a ∥ T3b ∥ T5 → C: T6 ∥ T7 ∥ T9 → D: 
 
 ## Implementation notes (running)
 
+### Deviations (after the closing run)
+- Owner request, guided fidelity: the customer layout carries one thin line for a platform admin with no staff role and no grant at this centre ("Jste přihlášeni jako správce platformy…", link "Otevřít konzoli"). No mockup draws it; `/me`'s existing `platformAdmin` decides, so nothing about access changed.
+
 ### Design decisions
 - T4 (done before this plan): FGAP v2 scoping with a role policy on `bookthesport-api-admin/scoped-admin`; see design "Early task notes (T4)".
 - The mockup deviations of design §9 were drawn into `screen-platform-centres` and a new `screen-centre-suspended`, instead of being recorded as deviations (strict fidelity).

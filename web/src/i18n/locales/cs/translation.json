@@ -5,6 +5,8 @@
     "profile": "Profil",
     "staff": "Personál",
     "account": "Účet",
+    "platformAdminNote": "Jste přihlášeni jako správce platformy. Tady vidíte centrum jako zákazník.",
+    "platformAdminConsole": "Otevřít konzoli",
     "signOut": "Odhlásit se",
     "menu": "Menu",
     "collapse": "Sbalit menu",

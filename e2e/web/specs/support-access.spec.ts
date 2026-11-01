@@ -123,6 +123,16 @@ test('request, approve, read-only reads with the log, revoke, the ended state (X
   await expect(platform.getByText('Každé zobrazení zákazníka zaznamenáváme.')).toBeVisible()
   await expect(platform.getByRole('navigation', { name: 'Recepce' }).getByRole('link')).toHaveCount(1)
 
+  // Under a grant the centre's customer pages do not say "no role here": the platform admin line stays away.
+  await expect(platform.getByRole('link', { name: 'Otevřít konzoli' })).toHaveCount(0)
+  const me = platform.waitForResponse((response) => response.url().endsWith('/api/me'))
+  await platform.goto(centreUrl('jih', '/'))
+  await me
+  await platform.waitForLoadState('networkidle')
+  await expect(platform.getByRole('link', { name: 'Otevřít konzoli' })).toHaveCount(0)
+  await platform.goto(centreUrl('jih', '/customers'))
+  await expect(platform.getByRole('heading', { level: 1, name: 'Zákazníci' })).toBeVisible()
+
   const logged = (profile: string) =>
     Number(
       psql(

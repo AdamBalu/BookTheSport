@@ -407,6 +407,7 @@
     "self-check-in.spec.ts": ["web/src/features/self-check-in/**", "api/src/booking/**", "e2e/web/support/check-in.ts"],
     "staff-phone-nav.spec.ts": ["web/src/features/staff/**", "web/src/app/StaffLayout*", "web/src/app/StaffNav*", "web/src/app/useStaffRail.ts"],
     "staff.spec.ts": ["web/src/features/staff/**", "api/src/staff/**", "api/src/apis/keycloak-admin/**"],
-    "support-access.spec.ts": ["web/src/features/support-access/**", "api/src/platform/**"]
+    "support-access.spec.ts": ["web/src/features/support-access/**", "api/src/platform/**"],
+    "platform-admin-line.spec.ts": ["web/src/app/PlatformAdminLine*", "web/src/utils/platformConsoleUrl.ts"]
   }
 }

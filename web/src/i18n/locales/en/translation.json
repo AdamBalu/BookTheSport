@@ -5,6 +5,8 @@
     "profile": "Profile",
     "staff": "Staff",
     "account": "Account",
+    "platformAdminNote": "You are signed in as a platform admin. Here you see the centre as a customer.",
+    "platformAdminConsole": "Open the console",
     "signOut": "Sign out",
     "menu": "Menu",
     "collapse": "Collapse menu",

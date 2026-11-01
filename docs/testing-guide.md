@@ -332,6 +332,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 
 - [ ] List of centres, suspend and reactivate a centre, create a centre.
 - [ ] The suspended centre `zapad` shows its "not available" page to customers.
+- [ ] **Platform admin on a centre site**: as `test-platform-admin` on `http://jih.localhost:4173`, a thin line at the top says "Jste přihlášeni jako správce platformy. Tady vidíte centrum jako zákazník.", and "Otevřít konzoli" goes to the console without another sign-in. No line for `test-customer`, or for the platform admin under an approved support grant.
 - [ ] **Support access** (platform console, then `jih` as `test-centre-admin`, then `jih` as `test-platform-admin`):
   - Sportcentrum Jih's ⋯ → "Požádat o přístup k zákazníkům", a reason of 10+ characters, "Odeslat žádost" turns into "Odesláno"; "Moje žádosti" shows it "Čeká na schválení" with when it lapses. The ⋯ item is gone for jih now, and never shown on a suspended centre.
   - `http://jih.localhost:4173/admin/support-access` (Nastavení › Přístup podpory): the request under "Čeká na vás"; pick 24 / 48 / 72 h, "Schválit" opens a confirm dialog, "Schválit na 24 h". The grant moves to "Aktivní přístup" with "Platí do …".

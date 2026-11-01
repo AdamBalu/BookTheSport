@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { jihCentre } from 'src/test/fixtures/centre-context'
-import { customerMe, customerProfile, meHandler, staffMe } from 'src/test/mocks/me.mock'
+import { customerMe, customerProfile, meHandler, platformAdminMe, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -101,6 +101,39 @@ describe('CustomerLayout', () => {
     renderWithProviders(<CustomerLayout />)
     expect(await screen.findByRole('link', { name: /^Účet/, hidden: true })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Správa', hidden: true })).not.toBeInTheDocument()
+  })
+
+  describe('the platform admin line', () => {
+    const NOTE = /^You are signed in as a platform admin/
+
+    it('tells a platform admin with no role here who they are and links to the console', async () => {
+      server.use(meHandler(() => ({ ...platformAdminMe, profile: { ...customerProfile, language: 'en' } })))
+      renderWithProviders(<CustomerLayout />)
+
+      expect(await screen.findByText(NOTE)).toBeInTheDocument()
+      const link = screen.getByRole('link', { name: 'Open the console' })
+      expect(new URL(link.getAttribute('href') ?? '').hostname).toBe('platform.bookthesport.test')
+      expect(new URL(link.getAttribute('href') ?? '').port).toBe(window.location.port)
+    })
+
+    it.each([
+      ['a customer', customerMe],
+      ['staff who are platform admins here', { ...staffMe('centre_admin'), platformAdmin: true }],
+      ['a platform admin with a support grant', supportMe],
+    ])('stays away from %s', async (_who, me) => {
+      server.use(meHandler(() => ({ ...me, profile: { ...customerProfile, language: 'en' } })))
+      renderWithProviders(<CustomerLayout />)
+
+      expect(await screen.findByRole('link', { name: /^Account/, hidden: true })).toBeInTheDocument()
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Open the console' })).not.toBeInTheDocument()
+    })
+
+    it('stays away from a guest', () => {
+      renderWithProviders(<CustomerLayout />, { signedIn: false })
+
+      expect(screen.queryByRole('link', { name: 'Open the console' })).not.toBeInTheDocument()
+    })
   })
 
   it('drives the top bar from the same list as the tabs, with the profile behind the account', async () => {

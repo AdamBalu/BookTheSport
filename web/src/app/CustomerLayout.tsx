@@ -10,6 +10,7 @@ import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 
 import { AccountLink } from './AccountLink'
 import { Main, Shell, TabBar, TabLink, TopBar, TopBarLogo, TopNav, TopNavLink } from './CustomerLayout.styles'
+import { PlatformAdminLine } from './PlatformAdminLine'
 import {
   BOOK_ACTIVITY_ROUTE,
   BOOK_ROUTE,
@@ -38,6 +39,7 @@ export const CustomerLayout = () => {
   const desktopItems = items.filter(({ to }) => to !== PROFILE_ROUTE)
   return (
     <Shell>
+      <PlatformAdminLine />
       <TopBar>
         <TopBarLogo />
         <TopNav aria-label={t('nav.label')}>
