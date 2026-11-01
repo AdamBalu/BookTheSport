@@ -107,6 +107,8 @@ export interface OrderPayment {
   /** 1–16 characters, as the gateway requires. */
   label: string
   channel: PaymentChannelEnum
+  /** Credit this payment draws once paid (credit design §2.4); nothing without one. */
+  creditReservedMinor?: number
 }
 
 const methodUnavailable = () =>
@@ -197,7 +199,11 @@ export class PaymentsService {
           'Fill in the company details and the number series first.',
         )
       if (payment.amountMinor < GATEWAY_MINIMUM_MINOR[centre.currency]) throw methodUnavailable()
-      return this.writeStart(tx, centre, payment, { holdExpiresAt: null, heldOrderId: null })
+      return this.writeStart(tx, centre, payment, {
+        holdExpiresAt: null,
+        heldOrderId: null,
+        creditReservedMinor: payment.creditReservedMinor ?? 0,
+      })
     })
     return this.startAtGateway(centre.id, start)
   }
@@ -395,7 +401,7 @@ export class PaymentsService {
    * starts wait, and the second finds the first. A payment reconcile has given up on no longer counts, so it can't
    * lock a customer out for good. The id lets a page go to the payment in question.
    */
-  private async assertNoLiveOrderPayment(tx: TenantTx, profileId: string, now: Date): Promise<void> {
+  async assertNoLiveOrderPayment(tx: TenantTx, profileId: string, now: Date): Promise<void> {
     await this.lockPayer(tx, profileId)
     const live = await tx.payment.findFirst({
       where: {
@@ -416,11 +422,12 @@ export class PaymentsService {
   }
 
   /**
-   * The profile's row lock of `assertNoLiveOrderPayment`. A `write` that creates an order calls it first: the order's
-   * foreign key takes a share lock on the same row, and two starts each holding that would deadlock waiting for this one.
+   * The profile's row lock of `assertNoLiveOrderPayment`. `FOR NO KEY UPDATE`, which foreign keys don't wait for: a start
+   * that draws credit holds this and then waits for the credit account, while a spend holds the account and inserts its
+   * `Payment`, whose foreign key would wait for a stronger lock on this row. That would be a deadlock.
    */
   async lockPayer(tx: TenantTx, profileId: string): Promise<void> {
-    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${profileId}::uuid FOR UPDATE`
+    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${profileId}::uuid FOR NO KEY UPDATE`
   }
 
   /** The `Payment` and its parts, `created`, on the centre's active account, and what the gateway will be asked. */

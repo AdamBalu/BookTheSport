@@ -7,7 +7,9 @@ import {
   DuePartPurpose,
   LedgerAccountKind,
   LedgerTransactionKind,
+  OrderLineKind,
   Prisma,
+  ProductKind,
   RefundReason,
   Tender,
 } from '../../../generated/prisma'
@@ -43,6 +45,8 @@ export interface CreditEntryRow {
 export interface CreditEntryExtra {
   /** By booking id. */
   bookings: ReadonlyMap<string, { activityName: string; resourceName: string; startsAt: Date }>
+  /** What a spend bought, by its order id: the line as sold (credit design §8.6). */
+  products: ReadonlyMap<string, { kind: ProductKind; name: string }>
   /** A top-up's payment, by its order id. */
   payments: ReadonlyMap<string, { tender: Tender; channel: string | null }>
   /** A refund to credit, by its ledger transaction id. */
@@ -276,12 +280,21 @@ export class CreditService {
     const documents = await tx.billingDocument.findMany({
       where: { orderId: { in: payoutOrders }, kind: BillingDocumentKind.credit_note },
     })
+    const products = await tx.orderLine.findMany({
+      where: { orderId: { in: ordersOf(rows, LedgerTransactionKind.credit_spend) }, kind: OrderLineKind.product },
+      select: { orderId: true, label: true, product: { select: { kind: true } } },
+    })
     return {
       bookings: new Map(
         bookings.map((booking) => [
           booking.id,
           { activityName: booking.activity.name, resourceName: booking.resource.name, startsAt: booking.startsAt },
         ]),
+      ),
+      products: new Map(
+        products.flatMap(({ orderId, label, product }) =>
+          product === null || label === null ? [] : [[orderId, { kind: product.kind, name: label }]],
+        ),
       ),
       payments: await this.topUpPayments(tx, ordersOf(rows, LedgerTransactionKind.credit_top_up)),
       refunds: new Map(refunds.map((refund) => [refund.ledgerTransactionId, { reason: refund.reason }])),

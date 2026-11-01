@@ -4,6 +4,7 @@ import { IsInt, Max, Min } from 'class-validator'
 import { Currency, Tender } from '../../../generated/prisma'
 import type { LocalDate } from '../../catalogue/availability/local-time'
 import { GetPaginatedDto } from '../../common/dto/paginator.dto'
+import { ProductKindEnum } from '../../products/holdings/holdings.enum'
 import { AMOUNT_MAX, BillingDocumentDto } from '../desk/desk-payments.dto'
 import { PayOnlineDto } from '../payments.dto'
 import { CreditEntryKindEnum, CreditEntryMethodEnum } from './credit.enum'
@@ -93,6 +94,16 @@ export class CreditEntryBookingDto {
 }
 
 /** One transaction on the account (credit design §2.10). Never a staff name. */
+/** What a wallet row bought: the client words it from `kind` ("Permanentka Squash 10×"). */
+export class CreditEntryProductDto {
+  @ApiProperty({ enum: ProductKindEnum, enumName: 'ProductKind' })
+  kind: ProductKindEnum
+
+  /** The line's name as sold. Raw text: clients render it as text only (XC-19). */
+  @ApiProperty()
+  name: string
+}
+
 export class CreditEntryDto {
   @ApiProperty({ format: 'uuid' })
   id: string
@@ -112,6 +123,9 @@ export class CreditEntryDto {
 
   @ApiProperty({ type: CreditEntryBookingDto, nullable: true })
   booking: CreditEntryBookingDto | null
+
+  @ApiProperty({ type: CreditEntryProductDto, nullable: true })
+  product: CreditEntryProductDto | null
 
   /** Only on a payout, which has no other home. */
   @ApiProperty({ type: BillingDocumentDto, nullable: true })

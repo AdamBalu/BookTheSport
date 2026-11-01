@@ -461,6 +461,8 @@ describe('Fulfilment and holdings', () => {
         renewsMembershipId: null,
         startsOnIfBought: null,
         endsOnIfBought: null,
+        creditDrawMinor: 0,
+        gatewayOffered: true,
       })
     })
 

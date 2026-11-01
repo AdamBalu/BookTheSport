@@ -15,17 +15,24 @@ import {
 
 import { PaymentChannelEnum } from '../../booking/bookings/booking-payment.service'
 import { NotRequired } from '../../common/validation/not-required.decorator'
-import { HoldingMembershipDto, HoldingPassDto, HoldingVoucherDto } from '../../products/holdings/holdings.dto'
+import {
+  HoldingMembershipDto,
+  HoldingPassDto,
+  HoldingVoucherDto,
+  ShopProductDto,
+} from '../../products/holdings/holdings.dto'
+import { CreditSpendReqDto } from '../credit/credit.dto'
 import { RecordedPaymentsDto } from '../desk/desk-payments.dto'
 
 /** Beyond any desk sum, and well inside the columns' int4. */
 const AMOUNT_MAX = 100_000_000
-const SALE_TENDERS_MAX = 2
+const SALE_TENDERS_MAX = 3
 
-/** What pays for a product at the desk. Credit joins with task V14; a voucher never buys anything sold (passes §7). */
+/** What pays for a product at the desk. Credit pays a pass or a membership; a voucher buys nothing sold (passes §7). */
 export enum ProductSaleTenderEnum {
   CASH = 'cash',
   CARD_TERMINAL = 'card_terminal',
+  CREDIT = 'credit',
 }
 
 export class ProductSaleTenderDto {
@@ -86,6 +93,24 @@ export class ProductOrderReqDto {
   @IsInt()
   @Min(1)
   acceptTermsVersion: number | null
+
+  /** Credit drawn first, for a pass or a membership: the figure the shop showed, never an amount of the client's own. */
+  @ApiProperty({ type: CreditSpendReqDto, required: false })
+  @NotRequired()
+  @ValidateNested()
+  @Type(() => CreditSpendReqDto)
+  credit?: CreditSpendReqDto
+}
+
+/** `GET /me/products`: a product with how this customer can pay for it, now. */
+export class MyShopProductDto extends ShopProductDto {
+  /** What the credit tile draws (credit design §2.4): the deposit stays out of it, and a voucher is never bought by credit. */
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  creditDrawMinor: number
+
+  /** Whether the centre takes online payment at all. Without it, what is listed is what credit pays whole. */
+  @ApiProperty()
+  gatewayOffered: boolean
 }
 
 export class ProductOrderStartDto {

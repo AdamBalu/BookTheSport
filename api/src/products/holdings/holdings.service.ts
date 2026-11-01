@@ -93,12 +93,12 @@ export class HoldingsService {
     }
   }
 
-  /** `GET /me/products`: what the caller can buy online, with a membership's dates if bought today. */
-  async getShop(): Promise<ShopProductDto[]> {
+  /**
+   * What a customer can buy online, with a membership's dates if bought today. Nothing while the company gate would refuse
+   * the sale. How it can be paid is the caller's question (`GET /me/products`, in `src/payments/products`).
+   */
+  async getShop(profileId: string): Promise<ShopProductDto[]> {
     const tx = this.txHost.tx
-    const profileId = await this.requireOwnProfile()
-    // Online, a product can only be paid through the gateway until credit can pay one too (task V14).
-    if ((await tx.paymentGatewayAccount.count({ where: { archivedAt: null } })) === 0) return []
     if (!(await this.company.isComplete(tx))) return []
     const today = this.today()
     const profileIds = [profileId, ...(await mergedProfileIds(tx, profileId))]
@@ -202,7 +202,7 @@ export class HoldingsService {
   }
 
   /** The caller's profile here; none → 409 PROFILE_NOT_FOUND, which the web answers with onboarding. */
-  private async requireOwnProfile(): Promise<string> {
+  async requireOwnProfile(): Promise<string> {
     const centre = this.centres.get()
     if (!centre) throw new Error('A holdings read needs a resolved centre (CentreScope required).')
     const profileId = await ownProfileId(this.txHost.tx, { subject: this.actors.get().subject, centreId: centre.id })

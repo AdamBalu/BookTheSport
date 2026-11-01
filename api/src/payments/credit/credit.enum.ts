@@ -4,6 +4,8 @@ export enum CreditEntryKindEnum {
   TOP_UP_CORRECTED = 'top_up_corrected',
   BOOKING = 'booking',
   FEE = 'fee',
+  /** A pass or a membership bought with credit (credit design §8.6). */
+  PRODUCT = 'product',
   REFUND = 'refund',
   /** The drawing's "Vrácení storna": a refund to credit because the customer cancelled. */
   CANCELLATION_REFUND = 'cancellation_refund',

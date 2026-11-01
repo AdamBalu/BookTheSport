@@ -387,6 +387,13 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V9: terms moved to `ConsentService.termsToAccept` and `.acceptTerms`, so a product and a booking refuse alike (409 `TERMS_CONSENT_REQUIRED`, the version in `details`). `assertPayerReachable` moved to `PaymentsService`, shared with the top-up.
 - V9: the gateway's label is the product's name cut to 16 characters and trimmed. "Moje platby" reads the line's `label` as sold (`MyPaymentDto.productName`).
 - V9: `GET /me/products` answers [] with no active gateway account or an incomplete company, what the route would refuse on anyway (§8.3, "no gateway → not offered"). **V14 widens this:** credit covering the price also offers it.
+- V14: the route tells the two cases apart by the figure the customer saw. `expectedMinor` equal to the price is the whole purchase, in its own tenant transaction with no gateway; any other figure goes through `startForOrder` with `creditReservedMinor`. Either way the draw is recomputed under credit's lock as `min(spendableOnline, price)`, and a different figure is 409 `CREDIT_CHANGED [drawMinor]`, also when it has grown to the whole price.
+- V14: on `PAID` with no hold, credit's shortfall is read first, under its lock and before anything is written (`reservedCreditShort`), as `confirmPaid` does for a held order. Short: nothing is delivered and the whole gateway amount goes back as `payment_too_late`. Otherwise the holding, then the credit `Payment` on the same due part, then the gateway's posting, so the surplus read finds exactly the gateway's share owed. The late-money rule (§8.3) holds as long as the credit does; after a local cancel the reservation has lapsed, so the credit may be gone, and then the money goes back.
+- V14: credit's lock comes before `fulfil` on all three paths (whole, `PAID`, desk), since `PAID` must read the shortfall before it delivers. A membership's `fulfil` writes group rows, so a mixed order could cross.
+- V14: `lockPayer` is now `FOR NO KEY UPDATE`. A start that draws holds it and waits for the credit account, while every spend holds the account and inserts a `Payment`, whose foreign key takes `FOR KEY SHARE` on the profile: with `FOR UPDATE` that is a deadlock (40P01, reproduced by the new pg test). Starts still serialise on each other, and no key is ever updated on this row.
+- V14: with credit in the body the live-payment check runs before the draw is read, so a second start names the live payment (`PAYMENT_IN_PROGRESS`) instead of calling its reservation a changed figure. The whole purchase has no such check: it creates no live payment and can't double-pay a new order.
+- V14: a payment stays on a merged duplicate (merge doesn't move it), so `PAID` resolves the survivor before locking and spending, as `chargeTopUp` does.
+- V14: refusal for credit on a voucher is 409 `PAYMENT_METHOD_UNAVAILABLE` online and at the desk (§7 names none). A wallet row for a purchase is `kind: product` with `product: { kind, name }`, the line's name as sold; the client words it ("Permanentka Squash 10×").
 
 ### Deviations
 
@@ -430,6 +437,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V9 widens `Payment.checkoutSnapshot` as M7 asks: `pass` (`passId`, `allowanceId`, `usesNeeded`, per-court uses and cover), `voucher` (`voucherId`, `amountMinor`), `discountCodeId`. §4.1's shape had no `allowanceId` or `usesNeeded`; the reservation and the comparison at `PAID` need them. `snapshotOf` reads a snapshot written before this task as having none of the three. No code and no last four.
 - V9 adds `allowanceId` to `PassOffer` (internal, in no DTO), for `Payment.reservedAllowanceId`.
 - V9: `POST /me/product-orders` takes no `credit` yet, `redirectUrl` is always set and `fulfilled` always false: V14's Files name them. `ProductOrderStartDto` already has §7's nullable shape, so V14 changes no contract there.
+- V14: `GET /me/products` moved from `MyHoldingsController` to `src/payments/products/`, because what credit may draw is the deposit's question and products may not reach booking. Same path, tag `Payments`, response `MyShopProductDto` (`ShopProductDto` plus `creditDrawMinor`, `gatewayOffered`), which §7 doesn't have: the client needs them to send the figure and to know whether a gateway tile exists. `GET /reception/products` keeps `ShopProductDto`. `HoldingsService.getShop` now takes the profile and keeps only the company gate.
+- V14: the plan's test "a void returns credit money to credit (E17 with credit)" needs V10; see the task report for whether it is in.
 
 ### Tradeoffs
 
@@ -457,6 +466,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V9: a membership whose group gained an open-ended row between the start and `PAID` fails `fulfil` on the overlap constraint, so the money's transaction rolls back and reconcile retries it, loudly, until staff end that row. `createOrder` refuses it at the start; only staff can open that window, of minutes.
 - V9: an online voucher waits for `products-work` (every 5 minutes), as §8.5 has it; only the desk calls `prepare` straight after the commit. Holdings read `preparing` until then.
 - V9: while a payment is live, `GET /bookings/orders/:id`'s `price` is the stored draft with its total, and `pendingPayment` names only `creditDrawMinor`. No figures were added for the pass or the voucher, because the resume screen shows no amount today. If W3 wants one, `GET /me/payments/:id` has what the gateway takes.
+- V14: the whole purchase has no idempotency key (§7's body has none, and this card doesn't add one): a double tap with credit for two buys two passes, where the gateway path stops at `PAYMENT_IN_PROGRESS`. W2 disables the button while the request runs. A merge or erasure racing a start that draws can still deadlock and answer 500 once; rare, and the gateway path had the same exposure.
+- V14: a purchase whole by credit sends no mail at all: `receiptMailWanted` is false for credit, and unlike a booking no confirmation goes out either. The return page and "Moje platby" hold the receipt; the customer has just tapped it. A partly credit purchase mails the receipt of the gateway payment only.
 
 ### Open questions
 

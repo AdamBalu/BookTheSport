@@ -504,6 +504,7 @@ describe('Credit wallet (CRD-3, CRD-6, credit design §2.2, §2.10, §4)', () =>
       kind,
       method: null,
       booking: null,
+      product: null,
       document: null,
       ...more,
     })

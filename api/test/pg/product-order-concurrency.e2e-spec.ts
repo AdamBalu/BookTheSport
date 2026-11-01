@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
@@ -11,14 +12,17 @@ import {
   PAY_ORDERS_PATH,
   PAYMENT_GATEWAY_PATH,
   PAYMENT_REFRESH_PATH,
+  RECEPTION_PRODUCT_SALES_PATH,
 } from '../../src/payments/config'
 import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { creditBalance } from '../../src/sales/ledger/balances'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
 import { readPgSmokeRun } from '../pg-db'
 import { jih } from '../products/code-fixtures'
 import { PriceBody, tenderFixtures } from '../products/tender-fixtures'
+import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { bookingSpecApp, freeTheCourts, JIH } from '../utils/my-bookings.utils'
@@ -147,6 +151,144 @@ describe('Online product concurrency on real PostgreSQL', () => {
       '409 PAYMENT_IN_PROGRESS',
     ])
     expect(await orders()).toBe(before + 1)
+  })
+
+  describe('credit (plan V14)', () => {
+    const setCredit = (amountMinor: number) =>
+      f.onJih(async (tx) => {
+        const current = await creditBalance(tx, CUSTOMER)
+        if (current !== amountMinor) await plantCredit(tx, CUSTOMER, amountMinor - current, new Date())
+      })
+    const balance = () => f.onJih((tx) => creditBalance(tx, CUSTOMER))
+    const buy = (productId: string, expectedMinor: number) =>
+      request(app.getHttpServer())
+        .post(ORDERS)
+        .set(getAuthHeader('test-customer'))
+        .send({ productId, channel: 'all', acceptTermsVersion: null, credit: { expectedMinor } })
+    const sell = (productId: string, tenders: object[]) =>
+      request(app.getHttpServer())
+        .post(jih(`/${RECEPTION_PRODUCT_SALES_PATH}`))
+        .set(getAuthHeader('test-reception'))
+        .send({ clientRequestId: randomUUID(), customerId: CUSTOMER, productId, tenders })
+    const summaryOf = (answers: request.Response[]) =>
+      answers.map((res) => `${String(res.status)} ${(res.body as { code?: string }).code ?? ''}`.trim()).sort()
+
+    it('four whole purchases on a balance for one: one 201, the rest a clean 409 CREDIT_CHANGED, no trigger 500', async () => {
+      const product = await f.mix8()
+      await setCredit(180_000)
+
+      const answers = await Promise.all([1, 2, 3, 4].map(() => buy(product.id, 180_000)))
+
+      expect(summaryOf(answers)).toEqual(['201', '409 CREDIT_CHANGED', '409 CREDIT_CHANGED', '409 CREDIT_CHANGED'])
+      expect(await balance()).toBe(0)
+    })
+
+    it('four desk sales on a balance for one: one 201, the rest a clean 409 CREDIT_INSUFFICIENT', async () => {
+      const product = await f.mix8()
+      await setCredit(180_000)
+
+      const answers = await Promise.all(
+        [1, 2, 3, 4].map(() => sell(product.id, [{ tender: 'credit', amountMinor: 180_000 }])),
+      )
+
+      expect(summaryOf(answers)).toEqual([
+        '201',
+        '409 CREDIT_INSUFFICIENT',
+        '409 CREDIT_INSUFFICIENT',
+        '409 CREDIT_INSUFFICIENT',
+      ])
+      expect(await balance()).toBe(0)
+    })
+
+    it('a reservation, a whole purchase and a desk sale race on one balance: one takes it, and none deadlocks', async () => {
+      for (let round = 0; round < 3; round += 1) {
+        const dearer = await f.mix8()
+        const product = await f.mix8({ priceMinor: 50_000 })
+        await setCredit(50_000)
+
+        const answers = await Promise.all([
+          buy(dearer.id, 50_000),
+          buy(product.id, 50_000),
+          sell(product.id, [{ tender: 'credit', amountMinor: 50_000 }]),
+          buy(dearer.id, 50_000),
+        ])
+
+        const summary = summaryOf(answers)
+        expect(summary.filter((line) => line === '201')).toHaveLength(1)
+        expect(summary.filter((line) => line.startsWith('5'))).toEqual([])
+        await f.onJih((tx) =>
+          tx.payment.updateMany({ where: { status: { in: ['created', 'pending'] } }, data: { status: 'cancelled' } }),
+        )
+      }
+    })
+
+    it('a start holding the payer and waiting for the account lets a spend finish: its foreign key does not wait', async () => {
+      const product = await f.mix8()
+      await setCredit(50_000)
+      let start: Promise<request.Response> | undefined
+      // What a spend does in order: the account, then an insert whose foreign key takes this share of the profile.
+      await f.onJih(async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM ledger_account
+          WHERE centre_id = ${JIH}::uuid AND kind = 'customer_credit' AND customer_profile_id = ${CUSTOMER}::uuid
+          FOR UPDATE`
+        start = buy(product.id, 50_000).then((res) => res)
+        await new Promise((resolve) => setTimeout(resolve, 1_500))
+        await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${CUSTOMER}::uuid FOR KEY SHARE`
+      })
+      const res = await start
+      expect(res?.status).toBe(201)
+    })
+
+    it('a push, a refresh and two syncs on a partly credit purchase: one spend, one pass, order 0', async () => {
+      const product = await f.mix8()
+      await setCredit(50_000)
+      const { body } = await buy(product.id, 50_000).expect(201)
+      const { paymentId } = body as { paymentId: string }
+      const { transId, orderId } = await started(paymentId)
+
+      await race(paymentId, transId)
+
+      expect(await countsOf(orderId, paymentId)).toEqual({
+        passes: 1,
+        charges: 1,
+        payments: 1,
+        documents: 1,
+        refunds: 0,
+        status: 'paid',
+      })
+      const credit = await f.onJih((tx) =>
+        tx.payment.findMany({
+          where: { tender: 'credit', status: 'paid', parts: { some: { orderId } } },
+          select: { amountMinor: true },
+        }),
+      )
+      expect(credit.map((row) => row.amountMinor)).toEqual([50_000])
+      expect(await balance()).toBe(0)
+    })
+
+    it('a spend elsewhere racing PAID: one of the two gets the credit, the other refuses or sends the money back', async () => {
+      const product = await f.mix8()
+      const small = await f.mix8({ priceMinor: 50_000 })
+      await setCredit(50_000)
+      const { body } = await buy(product.id, 50_000).expect(201)
+      const { paymentId } = body as { paymentId: string }
+      const { transId } = await started(paymentId)
+      comgateFake.pay(transId)
+      await f.onJih((tx) => tx.payment.update({ where: { id: paymentId }, data: { status: 'cancelled' } }))
+
+      const [whole] = await Promise.all([
+        buy(small.id, 50_000),
+        app.get(PaymentConfirmer, { strict: false }).sync(JIH, paymentId, 'reconcile'),
+      ])
+
+      const { status } = await f.onJih((tx) => tx.payment.findUniqueOrThrow({ where: { id: paymentId } }))
+      const refunds = await f.onJih((tx) => tx.refund.count({ where: { paymentId, reason: 'payment_too_late' } }))
+      expect(status).toBe('paid')
+      expect(await balance()).toBe(0)
+      // The whole purchase won and the gateway's money goes back, or PAID won and the whole purchase saw a changed figure.
+      expect([whole.status, refunds]).toEqual(whole.status === 201 ? [201, 1] : [409, 0])
+    })
   })
 
   it('tenders on a held order in the same race: one draw, one voucher payment', async () => {

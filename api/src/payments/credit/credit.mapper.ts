@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common'
 
-import { Currency, LedgerTransactionKind, RefundReason, Tender } from '../../../generated/prisma'
+import { Currency, LedgerTransactionKind, ProductKind, RefundReason, Tender } from '../../../generated/prisma'
 import type { LocalDate } from '../../catalogue/availability/local-time'
+import { ProductKindEnum } from '../../products/holdings/holdings.enum'
 import { CreditEntryExtra, CreditEntryRow, CreditRules } from '../../sales/credit/credit.service'
 import { DeskPaymentsMapper } from '../desk/desk-payments.mapper'
 import { CreditEntryDto, CreditTopUpOptionsDto, CustomerCreditDto, WalletDto } from './credit.dto'
@@ -32,6 +33,12 @@ const TENDER_METHODS: Record<Tender, CreditEntryMethodEnum | null> = {
   [Tender.card_terminal]: CreditEntryMethodEnum.CARD_TERMINAL,
   [Tender.credit]: null,
   [Tender.voucher]: null,
+}
+
+const PRODUCT_KINDS: Record<ProductKind, ProductKindEnum> = {
+  [ProductKind.pass]: ProductKindEnum.PASS,
+  [ProductKind.membership]: ProductKindEnum.MEMBERSHIP,
+  [ProductKind.gift_voucher]: ProductKindEnum.GIFT_VOUCHER,
 }
 
 /** The wallets a gateway payment names as its channel; any other is "online". */
@@ -85,6 +92,7 @@ export class CreditMapper {
       kind,
       method: this.methodOf(kind, orderId, extra),
       booking: (row.bookingId === null ? undefined : extra.bookings.get(row.bookingId)) ?? null,
+      product: kind === CreditEntryKindEnum.PRODUCT ? this.productOf(orderId, extra) : null,
       document: this.documentOf(kind, orderId, extra),
     }
   }
@@ -103,6 +111,7 @@ export class CreditMapper {
       case LedgerTransactionKind.credit_top_up:
         return row.amountMinor > 0 ? CreditEntryKindEnum.TOP_UP : CreditEntryKindEnum.TOP_UP_CORRECTED
       case LedgerTransactionKind.credit_spend:
+        if (row.orderId !== null && extra.products.has(row.orderId)) return CreditEntryKindEnum.PRODUCT
         return row.feeOnly ? CreditEntryKindEnum.FEE : CreditEntryKindEnum.BOOKING
       case LedgerTransactionKind.refund:
         return extra.refunds.get(row.id)?.reason === RefundReason.customer_cancelled
@@ -130,6 +139,11 @@ export class CreditMapper {
     const payment = extra.payments.get(orderId)
     if (payment === undefined) return null
     return (payment.channel === null ? undefined : WALLET_METHODS[payment.channel]) ?? TENDER_METHODS[payment.tender]
+  }
+
+  private productOf(orderId: string, extra: CreditEntryExtra): CreditEntryDto['product'] {
+    const product = extra.products.get(orderId)
+    return product === undefined ? null : { kind: PRODUCT_KINDS[product.kind], name: product.name }
   }
 
   private documentOf(kind: CreditEntryKindEnum, orderId: string, extra: CreditEntryExtra): CreditEntryDto['document'] {

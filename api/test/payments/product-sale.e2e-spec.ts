@@ -85,7 +85,7 @@ describe('ProductSalesController', () => {
         .send({ ...body, priceMinor: 1 })
         .expect(400)
       expect(extra.body.details).toEqual(['property priceMinor should not exist'])
-      for (const tender of ['voucher', 'gateway', 'credit']) {
+      for (const tender of ['voucher', 'gateway']) {
         await request(server())
           .post(SALES)
           .set(getAuthHeader('test-reception'))

@@ -7626,40 +7626,6 @@
         ]
       }
     },
-    "/me/products": {
-      "get": {
-        "operationId": "MyHoldings_getShop",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ShopProductDto"
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "holdings"
-        ]
-      }
-    },
     "/me/holdings": {
       "get": {
         "operationId": "MyHoldings_getMine",
@@ -9428,6 +9394,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/me/products": {
+      "get": {
+        "operationId": "MyProductOrders_getShop",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyShopProductDto"
+                  }
                 }
               }
             }
@@ -24607,93 +24607,6 @@
           }
         }
       },
-      "ShopProductDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ProductKind"
-              }
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "priceMinor": {
-            "type": "number"
-          },
-          "validityMonths": {
-            "type": "number",
-            "nullable": true
-          },
-          "validUntilDate": {
-            "type": "string",
-            "nullable": true,
-            "example": "2027-03-31"
-          },
-          "periodMonths": {
-            "type": "number",
-            "nullable": true
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ProductItemDto"
-            }
-          },
-          "grantsGroupName": {
-            "type": "string",
-            "nullable": true
-          },
-          "horizonDays": {
-            "type": "number",
-            "nullable": true
-          },
-          "freeMinutes": {
-            "type": "number",
-            "nullable": true
-          },
-          "voucherValueMinor": {
-            "type": "number",
-            "nullable": true
-          },
-          "renewsMembershipId": {
-            "type": "string",
-            "nullable": true
-          },
-          "startsOnIfBought": {
-            "type": "string",
-            "nullable": true,
-            "example": "2026-11-02"
-          },
-          "endsOnIfBought": {
-            "type": "string",
-            "nullable": true,
-            "example": "2027-11-01"
-          }
-        },
-        "required": [
-          "id",
-          "kind",
-          "name",
-          "priceMinor",
-          "validityMonths",
-          "validUntilDate",
-          "periodMonths",
-          "items",
-          "grantsGroupName",
-          "horizonDays",
-          "freeMinutes",
-          "voucherValueMinor",
-          "renewsMembershipId",
-          "startsOnIfBought",
-          "endsOnIfBought"
-        ]
-      },
       "HoldingPassState": {
         "type": "string",
         "enum": [
@@ -24926,6 +24839,93 @@
           "passes",
           "memberships",
           "vouchers"
+        ]
+      },
+      "ShopProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "number"
+          },
+          "validityMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "validUntilDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-03-31"
+          },
+          "periodMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductItemDto"
+            }
+          },
+          "grantsGroupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "horizonDays": {
+            "type": "number",
+            "nullable": true
+          },
+          "freeMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "voucherValueMinor": {
+            "type": "number",
+            "nullable": true
+          },
+          "renewsMembershipId": {
+            "type": "string",
+            "nullable": true
+          },
+          "startsOnIfBought": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-02"
+          },
+          "endsOnIfBought": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-11-01"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "priceMinor",
+          "validityMonths",
+          "validUntilDate",
+          "periodMonths",
+          "items",
+          "grantsGroupName",
+          "horizonDays",
+          "freeMinutes",
+          "voucherValueMinor",
+          "renewsMembershipId",
+          "startsOnIfBought",
+          "endsOnIfBought"
         ]
       },
       "DrawPassReqDto": {
@@ -25471,6 +25471,7 @@
           "top_up_corrected",
           "booking",
           "fee",
+          "product",
           "refund",
           "cancellation_refund",
           "expiry",
@@ -25508,6 +25509,25 @@
           "activityName",
           "resourceName",
           "startsAt"
+        ]
+      },
+      "CreditEntryProductDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
         ]
       },
       "BillingDocumentDto": {
@@ -25593,6 +25613,15 @@
               }
             ]
           },
+          "product": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditEntryProductDto"
+              }
+            ]
+          },
           "document": {
             "nullable": true,
             "type": "object",
@@ -25610,6 +25639,7 @@
           "kind",
           "method",
           "booking",
+          "product",
           "document"
         ]
       },
@@ -27056,6 +27086,102 @@
           "total"
         ]
       },
+      "MyShopProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "number"
+          },
+          "validityMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "validUntilDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-03-31"
+          },
+          "periodMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductItemDto"
+            }
+          },
+          "grantsGroupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "horizonDays": {
+            "type": "number",
+            "nullable": true
+          },
+          "freeMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "voucherValueMinor": {
+            "type": "number",
+            "nullable": true
+          },
+          "renewsMembershipId": {
+            "type": "string",
+            "nullable": true
+          },
+          "startsOnIfBought": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-02"
+          },
+          "endsOnIfBought": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-11-01"
+          },
+          "creditDrawMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gatewayOffered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "priceMinor",
+          "validityMonths",
+          "validUntilDate",
+          "periodMonths",
+          "items",
+          "grantsGroupName",
+          "horizonDays",
+          "freeMinutes",
+          "voucherValueMinor",
+          "renewsMembershipId",
+          "startsOnIfBought",
+          "endsOnIfBought",
+          "creditDrawMinor",
+          "gatewayOffered"
+        ]
+      },
       "PaymentChannel": {
         "type": "string",
         "enum": [
@@ -27082,6 +27208,9 @@
             "type": "integer",
             "nullable": true,
             "minimum": 1
+          },
+          "credit": {
+            "$ref": "#/components/schemas/CreditSpendReqDto"
           }
         },
         "required": [
@@ -27324,7 +27453,8 @@
         "type": "string",
         "enum": [
           "cash",
-          "card_terminal"
+          "card_terminal",
+          "credit"
         ]
       },
       "ProductSaleTenderDto": {

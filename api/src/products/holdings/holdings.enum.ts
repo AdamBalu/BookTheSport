@@ -22,3 +22,5 @@ export enum HoldingVoucherStateEnum {
   USED_UP = 'used_up',
   VOID = 'void',
 }
+
+export { ProductKindEnum } from '../catalogue/products.enum'

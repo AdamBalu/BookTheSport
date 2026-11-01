@@ -1,10 +1,11 @@
-import { Body, Controller, HttpCode, Ip, Post, UseInterceptors } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Ip, Post, UseInterceptors } from '@nestjs/common'
 import {
   ApiBadGatewayResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger'
 
@@ -13,9 +14,15 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
-import { ME_PATH, MY_PRODUCT_ORDERS_PATH, PAYMENTS_TAG, RECEPTION_PRODUCT_SALES_PATH } from '../config'
+import { ME_PATH, MY_PRODUCT_ORDERS_PATH, MY_SHOP_PATH, PAYMENTS_TAG, RECEPTION_PRODUCT_SALES_PATH } from '../config'
 import { ProductOrdersService } from './product-orders.service'
-import { ProductOrderReqDto, ProductOrderStartDto, ProductSaleDto, RecordProductSaleDto } from './product-sales.dto'
+import {
+  MyShopProductDto,
+  ProductOrderReqDto,
+  ProductOrderStartDto,
+  ProductSaleDto,
+  RecordProductSaleDto,
+} from './product-sales.dto'
 import { DeskProductSalesService } from './product-sales.service'
 
 /** Buying online (passes design §8.3): no request transaction, as the gateway is called with no connection held. */
@@ -25,6 +32,14 @@ import { DeskProductSalesService } from './product-sales.service'
 @Controller(ME_PATH)
 export class MyProductOrdersController {
   constructor(private readonly productOrders: ProductOrdersService) {}
+
+  // Here, not beside the holdings: what credit may draw is the deposit's question, and products never reach booking.
+  @Get(MY_SHOP_PATH)
+  @ApiOkResponse({ type: [MyShopProductDto] })
+  @ApiConflictResponse({ type: ErrorDto })
+  getShop(): Promise<MyShopProductDto[]> {
+    return this.productOrders.getShop()
+  }
 
   @Post(MY_PRODUCT_ORDERS_PATH)
   @ManualTenantTransaction()

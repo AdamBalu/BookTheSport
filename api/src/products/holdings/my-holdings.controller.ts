@@ -7,12 +7,12 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
-import { HOLDINGS_PATH, HOLDINGS_TAG, ME_PATH, SHOP_PATH, VOUCHER_PARAM, VOUCHER_PDF_PATH } from '../config'
+import { HOLDINGS_PATH, HOLDINGS_TAG, ME_PATH, VOUCHER_PARAM, VOUCHER_PDF_PATH } from '../config'
 import { VoucherFilesService } from '../vouchers/voucher-files.service'
-import { HoldingsDto, ShopProductDto } from './holdings.dto'
+import { HoldingsDto } from './holdings.dto'
 import { HoldingsService } from './holdings.service'
 
-/** PAS-3, MEM-1, VOU-1: what the signed-in customer holds and can buy (passes design §7). Always their own (XC-3). */
+/** PAS-3, MEM-1, VOU-1: what the signed-in customer holds (passes design §7). Always their own (XC-3). */
 @Access.signedIn()
 @ApiTags(HOLDINGS_TAG)
 @Controller(ME_PATH)
@@ -22,13 +22,6 @@ export class MyHoldingsController {
     private readonly holdingsService: HoldingsService,
     private readonly voucherFiles: VoucherFilesService,
   ) {}
-
-  @Get(SHOP_PATH)
-  @ApiOkResponse({ type: [ShopProductDto] })
-  @ApiConflictResponse({ type: ErrorDto })
-  getShop(): Promise<ShopProductDto[]> {
-    return this.holdingsService.getShop()
-  }
 
   @Get(HOLDINGS_PATH)
   @ApiOkResponse({ type: HoldingsDto })

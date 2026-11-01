@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind } from '../../../generated/prisma'
+import { ActorKind, ProductKind } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
@@ -15,6 +15,7 @@ import { HoldingVoucherStateEnum } from '../../products/holdings/holdings.enum'
 import { HoldingsService } from '../../products/holdings/holdings.service'
 import { ProductSalesService } from '../../products/sales/product-sales.service'
 import { VoucherIssuer } from '../../products/vouchers/voucher-issuer.service'
+import { CreditService } from '../../sales/credit/credit.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { RecordedPaymentsDto } from '../desk/desk-payments.dto'
@@ -25,13 +26,15 @@ import { ProductSaleDto, ProductSaleTenderEnum, RecordProductSaleDto } from './p
 const DESK_TENDER: Record<ProductSaleTenderEnum, DeskTenderEnum> = {
   [ProductSaleTenderEnum.CASH]: DeskTenderEnum.CASH,
   [ProductSaleTenderEnum.CARD_TERMINAL]: DeskTenderEnum.CARD_TERMINAL,
+  [ProductSaleTenderEnum.CREDIT]: DeskTenderEnum.CREDIT,
 }
 
 /**
  * `POST /reception/product-sales` (passes design §8.3): one transaction, paid on the spot, so no unpaid product exists. A
  * write about a person, so `LIVE_PROFILE` applies, and no online rule does. `fulfil` comes before the money, because the
- * desk's `record` refuses what isn't outstanding. A repeat of the request id answers the first sale. A voucher is prepared
- * after the commit, so the desk can print it at once; if that fails the sale stands and the worker prepares it.
+ * desk's `record` refuses what isn't outstanding, and the credit account's lock comes before `fulfil`, as on every path
+ * that takes both. A repeat of the request id answers the first sale. A voucher is prepared after the commit, so the desk
+ * can print it at once; if that fails the sale stands and the worker prepares it.
  */
 @Injectable()
 export class DeskProductSalesService {
@@ -42,6 +45,7 @@ export class DeskProductSalesService {
     private readonly sales: ProductSalesService,
     private readonly holdings: HoldingsService,
     private readonly desk: DeskPaymentsService,
+    private readonly credit: CreditService,
     private readonly audit: AuditService,
     private readonly centres: CentreContextStore,
     private readonly tenantDb: TenantDb,
@@ -85,6 +89,13 @@ export class DeskProductSalesService {
         ErrorCodeEnum.PAYMENT_AMOUNT_MISMATCH,
         'The tenders do not add up to the price.',
       )
+    const byCredit = body.tenders.some(({ tender }) => tender === ProductSaleTenderEnum.CREDIT)
+    if (byCredit && product.kind === ProductKind.gift_voucher)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE,
+        'Credit does not buy a gift voucher.',
+      )
     const now = new Date()
     const sold = await this.sales.createOrder(tx, {
       profileId: body.customerId,
@@ -93,6 +104,7 @@ export class DeskProductSalesService {
       updatedBy: staff.userAccountId,
       now,
     })
+    if (byCredit) await this.credit.lock(tx, body.customerId)
     await this.sales.fulfil(tx, {
       orderId: sold.orderId,
       lineId: sold.lineId,

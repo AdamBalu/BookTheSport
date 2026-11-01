@@ -4,6 +4,7 @@ import {
   ActorKind,
   GatewayEventOutcome,
   OrderLineKind,
+  Payment,
   PaymentStatus,
   Prisma,
   RefundReason,
@@ -13,6 +14,8 @@ import { BookingSettlementService } from '../booking/settlement/booking-settleme
 import { CustomLogger } from '../logging/logger.service'
 import { ProductSalesService } from '../products/sales/product-sales.service'
 import { BillingService } from '../sales/billing/billing.service'
+import { CreditService } from '../sales/credit/credit.service'
+import { CreditSpendService } from '../sales/credit/credit-spend.service'
 import { CreditTopUpsService } from '../sales/credit/credit-top-ups.service'
 import { LedgerService } from '../sales/ledger/ledger.service'
 import { OrdersService } from '../sales/orders/orders.service'
@@ -79,6 +82,8 @@ export class PaymentConfirmer {
     private readonly ledger: LedgerService,
     private readonly settlement: BookingSettlementService,
     private readonly topUps: CreditTopUpsService,
+    private readonly credit: CreditService,
+    private readonly creditSpend: CreditSpendService,
     private readonly products: ProductSalesService,
     private readonly logger: CustomLogger,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
@@ -170,16 +175,14 @@ export class PaymentConfirmer {
     if (count === 0) return GatewayEventOutcome.duplicate
     // Named point (credit design §8.1, passes design §9): for a payment with no `heldOrderId`, what must exist before
     // the money is allocated goes here: a top-up's charge, a product's fulfilment.
-    if (payment.heldOrderId === null) {
-      await this.chargeTopUp(tx, payment, now)
-      await this.fulfilOrders(tx, payment, now)
-    }
+    const creditShort = payment.heldOrderId === null && (await this.reservedCreditShort(tx, payment, now))
+    const creditPayment = payment.heldOrderId !== null || creditShort ? null : await this.deliver(tx, payment, now)
     const held =
       payment.heldOrderId === null
         ? null
         : await this.bookingPayments.confirmPaid(tx, { ...payment, heldOrderId: payment.heldOrderId }, now)
     // Read before the posting, after the named point: what was settled meanwhile, at the desk, is surplus here.
-    const surplus = payment.heldOrderId === null ? await this.surplusOf(tx, payment) : []
+    const surplus = payment.heldOrderId === null && !creditShort ? await this.surplusOf(tx, payment) : []
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
     if (payment.heldOrderId === null && payment.testMode)
       await this.topUps.voidIfAccountWentLive(tx, payment, SYSTEM, now)
@@ -195,7 +198,7 @@ export class PaymentConfirmer {
         },
         now,
       )
-    if (held?.outcome === 'too_late')
+    if (held?.outcome === 'too_late' || creditShort)
       await this.refunds.requestSystemForPayment(
         tx,
         { paymentId: payment.id, amountMinor: payment.amountMinor, reason: RefundReason.payment_too_late },
@@ -212,9 +215,62 @@ export class PaymentConfirmer {
         { kind: ActorKind.system, accountId: null },
         now,
       )
-    for (const other of confirmed?.payments ?? []) await this.billing.issueReceipt(tx, other)
+    for (const other of [...(confirmed?.payments ?? []), ...(creditPayment === null ? [] : [creditPayment])])
+      await this.billing.issueReceipt(tx, other)
     await this.billing.issueReceipt(tx, payment)
     return GatewayEventOutcome.processed
+  }
+
+  /**
+   * The credit a payment with no hold reserved, before anything is written, as `confirmPaid` reads a held order's: when it
+   * has fallen short (it lapsed with a local `cancelled` and was spent, or a restore or a direct write took it), nothing is
+   * delivered and the whole gateway amount goes back. The payment is no longer live here, so it doesn't count against itself.
+   */
+  private async reservedCreditShort(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<boolean> {
+    if (payment.creditReservedMinor === 0) return false
+    const profileId = await this.survivorOf(tx, payment.customerProfileId)
+    await this.credit.lock(tx, profileId)
+    if ((await this.credit.available(tx, profileId, now)) >= payment.creditReservedMinor) return false
+    this.logger.errorWithCapture({
+      message: 'The credit a paid payment reserved is no longer there. The gateway money goes back.',
+      code: 'CREDIT_SHORT_AT_PAID',
+      paymentId: payment.id,
+    })
+    return true
+  }
+
+  /** What must exist before a payment with no hold is allocated: its charge or holding, then the credit it reserved. */
+  private async deliver(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<Payment | null> {
+    await this.chargeTopUp(tx, payment, now)
+    await this.fulfilOrders(tx, payment, now)
+    return payment.creditReservedMinor > 0 ? this.spendReserved(tx, payment, now) : null
+  }
+
+  /**
+   * The reservation becomes the credit `Payment` on the one part it was taken from, so the gateway's money finds exactly
+   * its own share still owed (credit design §2.4, §8.6). The profile's survivor spends, as a merge moved the credit.
+   */
+  private async spendReserved(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<Payment> {
+    const [part] = payment.parts
+    if (part === undefined) throw new Error('A gateway payment with a reservation has its part.')
+    return this.creditSpend.spend(tx, {
+      profileId: await this.survivorOf(tx, payment.customerProfileId),
+      parts: [{ ...part, amountMinor: payment.creditReservedMinor }],
+      amountMinor: payment.creditReservedMinor,
+      actor: SYSTEM,
+      updatedBy: payment.updatedBy,
+      clientRequestId: null,
+      testMode: payment.testMode,
+      paidAt: now,
+    })
+  }
+
+  private async survivorOf(tx: TenantTx, profileId: string): Promise<string> {
+    const { mergedIntoId } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      select: { mergedIntoId: true },
+    })
+    return mergedIntoId ?? profileId
   }
 
   /**
