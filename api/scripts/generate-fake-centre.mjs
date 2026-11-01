@@ -904,26 +904,26 @@ const people = () => {
   addDefect(
     'customers',
     customer('K-MAIL-VADNY', 317, { email: 'neni-to-mail' }),
-    'TBD_EMAIL_INVALID',
+    'EMAIL_INVALID',
     'warning',
     'check',
     'email',
-    'Design §10.1: loads with no e-mail, with a warning. I9 names the code.',
+    'Design §10.1: loads with no e-mail, with a warning.',
   )
   const numberTwin = customer('K-CISLO-DVAKRAT-1', 318, { customer_number: '7777' })
   addDefect(
     'customers',
     numberTwin,
-    'TBD_NUMBER_REPEATED',
+    'CUSTOMER_NUMBER_REPEATED',
     'blocker',
     'check',
     'customer_number',
-    'Design §10.2: a number twice in the file. I9 names the code.',
+    'Design §10.2: a number twice in the file.',
   )
   addDefect(
     'customers',
     customer('K-CISLO-DVAKRAT-2', 319, { customer_number: '7777' }),
-    'TBD_NUMBER_REPEATED',
+    'CUSTOMER_NUMBER_REPEATED',
     'blocker',
     'check',
     'customer_number',
@@ -1070,16 +1070,16 @@ const people = () => {
   addDefect(
     'group_memberships',
     overlapA,
-    'TBD_MEMBERSHIP_OVERLAP',
+    'MEMBERSHIP_OVERLAP',
     'warning',
     'check',
     'valid_from',
-    'Design §7.6: the longer of two overlapping periods wins. I9 names the code.',
+    'Design §7.6: the longer of two overlapping periods wins.',
   )
   addDefect(
     'group_memberships',
     { customer_id: clean[62].id, group_id: 'G-CLEN', valid_from: '2029-06-01', valid_until: '2029-08-31' },
-    'TBD_MEMBERSHIP_OVERLAP',
+    'MEMBERSHIP_OVERLAP',
     'warning',
     'check',
     'valid_from',
@@ -1325,20 +1325,20 @@ const bookings = () => {
   addDefect(
     'bookings',
     dst('B-LETNI-CAS', '2030-03-31', '02:30'),
-    'TBD_LOCAL_TIME_MISSING',
+    'LOCAL_TIME_MISSING',
     'blocker',
     'check',
     'starts_at',
-    'Design §3.1: 02:30 does not exist that night. I9 names the code.',
+    'Design §3.1: 02:30 does not exist that night.',
   )
   addDefect(
     'bookings',
     dst('B-ZIMNI-CAS', '2030-10-27', '02:30'),
-    'TBD_LOCAL_TIME_AMBIGUOUS',
+    'LOCAL_TIME_AMBIGUOUS',
     'warning',
     'check',
     'starts_at',
-    'Design §3.1: 02:30 happens twice that night; the first is taken. I9 names the code.',
+    'Design §3.1: 02:30 happens twice that night; the first is taken.',
   )
 
   // Defects found at `check`.
@@ -1390,20 +1390,20 @@ const bookings = () => {
   addDefect(
     'bookings',
     special(base('R-MINULE-BUDOUCI', '2029-08-08', 21, 'KURT-6'), 'upcoming', '300'),
-    'TBD_STATUS_CONTRADICTS_CUTOVER',
+    'STATUS_CONTRADICTS_CUTOVER',
     'blocker',
     'check',
     'status',
-    'Design §8.1: a past upcoming. I9 names the code.',
+    'Design §8.1: a past upcoming.',
   )
   addDefect(
     'bookings',
     special(base('B-BUDOUCI-ODEHRANA', '2030-04-09', 21, 'KURT-6'), 'played', '300'),
-    'TBD_STATUS_CONTRADICTS_CUTOVER',
+    'STATUS_CONTRADICTS_CUTOVER',
     'blocker',
     'check',
     'status',
-    'Design §8.1: a future played. I9 names the code.',
+    'Design §8.1: a future played.',
   )
 
   // Defects `validateRow` finds.
@@ -1537,11 +1537,11 @@ const openMoney = () => {
   addDefect(
     'past_payments',
     { id: 'P-K-NICEMU', customer_id: clean[9].id, paid_at: '2029-12-01T10:00:00+01:00', amount: '100.00' },
-    'TBD_PAYMENT_WITHOUT_TARGET',
+    'PAYMENT_WITHOUT_TARGET',
     'skip',
     'check',
     'order_id',
-    'Design §3.3: order or booking. I9 names the code.',
+    'Design §3.3: order or booking.',
   )
   for (let i = 1; i <= 40; i += 1) {
     model.credit_balances.push({
@@ -1813,7 +1813,7 @@ const defectsMd = () =>
     '**Layer** says who finds it:',
     '',
     '- `format`: `validateRow`. `adapt.e2e-spec` holds these to exactly this list.',
-    '- `check`: a rule of `check` (I9). A code starting `TBD_` is a rule the design states without a name; I9 names it and renames it here, in the generator.',
+    '- `check`: a rule of `check`, held by `check.e2e-spec`.',
     '- `live`: needs live state the test sets up; the Note says which.',
     '',
     'Removing every row with severity `blocker` or `skip` in layers `format` and `check` leaves a set that blocks nothing and breaks no reference. No other row names those rows. `live` rows stay, because they load on a database without that state.',
@@ -1838,7 +1838,8 @@ const defectsMd = () =>
   ].join('\n')
 
 const writeOut = async () => {
-  for (const folder of ['source', 'canonical', 'expected']) {
+  // `expected/` stays: check-summary.json in it is a golden file of check.e2e-spec, not this script's output.
+  for (const folder of ['source', 'canonical']) {
     rmSync(join(ROOT, folder), { recursive: true, force: true })
     mkdirSync(join(ROOT, folder), { recursive: true })
   }

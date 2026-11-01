@@ -36,7 +36,7 @@ const stripBom = (name: string): string => (name.startsWith(BOM) ? name.slice(BO
  * A bad row of class M blocks and of class S is skipped. A booking is M while it is yet to happen, so a status that
  * cannot be read counts as future: a paid future booking is never dropped (design §6).
  */
-const severityOf = (file: FormatFile, code: ProblemCode, status: string | undefined): RowProblem['severity'] => {
+export const severityOf = (file: FormatFile, code: ProblemCode, status: string | undefined): RowProblem['severity'] => {
   if (ALWAYS_BLOCKING.includes(code) || file.importClass === 'M') {
     return 'blocker'
   }

@@ -2,14 +2,17 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../../audit/audit.module'
 import { AppConfigModule } from '../../config/app-config.module'
+import { DocumentsModule } from '../../documents/documents.module'
 import { LoggingModule } from '../../logging/logging.module'
 import { SnapshotCoreModule } from '../../platform/snapshots/snapshot-core.module'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
 import { ImportAudit } from '../audit/import-audit'
+import { CheckService } from '../check/check.service'
 import { ImportDbModule } from '../db/import-db.module'
 import { ImportFilesModule } from '../files/import-files.module'
 import { ImportGrantService } from '../grant/import-grant.service'
+import { ReportService } from '../report/report.service'
 import { StageService } from '../stage/stage.service'
 import { StagingWriter } from '../stage/staging-writer'
 import { ImportCliTask } from './import-cli.task'
@@ -28,7 +31,8 @@ import { ImportCliTask } from './import-cli.task'
     SnapshotCoreModule,
     ImportDbModule,
     ImportFilesModule,
+    DocumentsModule,
   ],
-  providers: [ImportAudit, ImportGrantService, StagingWriter, StageService, ImportCliTask],
+  providers: [ImportAudit, ImportGrantService, StagingWriter, StageService, ReportService, CheckService, ImportCliTask],
 })
 export class ImportCliModule {}

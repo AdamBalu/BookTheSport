@@ -1,0 +1,64 @@
+import { ProblemCode } from '../format/format.types'
+
+/** Every problem `check` can report, beyond the format's own. The copy per code is `src/import/report/messages.ts`. */
+export type CheckCode =
+  | ProblemCode
+  // Row rules (design §3.1, §3.3, §6, §8.1, §10.1).
+  | 'NAME_MISSING'
+  | 'PHONE_INVALID'
+  | 'EMAIL_INVALID'
+  | 'LOCAL_TIME_MISSING'
+  | 'LOCAL_TIME_AMBIGUOUS'
+  | 'TIME_RANGE_INVALID'
+  | 'STATUS_CONTRADICTS_CUTOVER'
+  | 'HOLD_NOT_MOVED'
+  | 'CONSENT_WITHOUT_DATE'
+  | 'PASS_REMAINING_ABOVE_TOTAL'
+  | 'PAYMENT_WITHOUT_TARGET'
+  // Across rows (design §5.2, §7.6, §8.1, §10.1, §10.2).
+  | 'ID_REPEATED'
+  | 'CUSTOMER_UNKNOWN'
+  | 'RESOURCE_UNKNOWN'
+  | 'REFERENCE_UNKNOWN'
+  | 'EMAIL_SHARED_DIFFERENT_NAMES'
+  | 'CUSTOMER_DUPLICATE_MERGED'
+  | 'CUSTOMER_NUMBER_REPEATED'
+  | 'MEMBERSHIP_OVERLAP'
+  | 'BOOKING_OVERLAP'
+  // Against what is live (plan M8, design §5.3, §5.4, §8.1).
+  | 'CUSTOMER_NUMBER_TAKEN'
+  | 'BOOKING_OVERLAP_LIVE'
+  | 'HISTORY_CHANGED_KEPT'
+  | 'BOOKING_CHANGED_KEPT'
+  | 'PROFILE_OURS_WINS'
+  | 'CONFIG_OURS_WINS'
+  | 'MONEY_CHANGED_AFTER_LOAD'
+  | 'DELETED_BOOKING_CANCELLED'
+  | 'DELETED_CUSTOMER_KEPT'
+  | 'DELETED_MONEY_ROW'
+  // Of the batch, not a row (design §3.4, §7.7).
+  | 'ACTING_STAFF_UNKNOWN'
+  | 'FILE_NOT_LOADABLE_YET'
+
+export type CheckSeverity = 'blocker' | 'skip' | 'warning'
+
+/** Names a column and a code, and in `args` row numbers and source ids only: never a value of a person (design §6). */
+export interface CheckProblem {
+  code: CheckCode
+  column: string | null
+  severity: CheckSeverity
+  args?: Readonly<Record<string, string>>
+}
+
+/** A problem of the batch: a file or a source id with no row of this export. */
+export interface BatchProblem extends CheckProblem {
+  file: string
+  id: string | null
+}
+
+/** A row's place in the report. */
+export interface LocatedProblem extends CheckProblem {
+  file: string
+  row: number | null
+  id: string | null
+}

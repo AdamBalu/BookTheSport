@@ -17,7 +17,7 @@ export const COMMANDS = {
     flags: { centre: 'required', source: 'required', grant: 'required', dir: 'required' },
     runs: 'database',
   },
-  check: { flags: { batch: 'required', grant: 'optional' }, runs: 'not_built' },
+  check: { flags: { batch: 'required', grant: 'optional', out: 'optional' }, runs: 'database' },
   commit: {
     flags: { batch: 'required', report: 'required', 'accept-skips': 'required', grant: 'optional' },
     runs: 'not_built',

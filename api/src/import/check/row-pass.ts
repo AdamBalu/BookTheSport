@@ -1,0 +1,191 @@
+import { isEmail } from 'class-validator'
+import { createHash } from 'node:crypto'
+
+import { hasPlainLocalPart } from '../../common/validation/is-plain-email.decorator'
+import { phoneRegionFor } from '../../customer/phone'
+import { normalizeEmail } from '../../identity/user-account.service'
+import { voucherCodeHash, voucherCodeLast4 } from '../../products/vouchers/voucher-code'
+import { FormatFile, ImportCurrency, NormalizedValue } from '../format/format.types'
+import { severityOf, validateRow } from '../format/validate-row'
+import { CheckCode, CheckProblem } from './codes'
+import { readInstant } from './instants'
+import { readPhone } from './phones'
+
+/** A key only `check` writes: not of the source, so not in the checksum. */
+const INTERNAL_PREFIX = '_'
+const SECRET_STAND_IN = '*'
+/** What an anonymised row of the source may not bring along (design §10.3). */
+const PERSONAL_COLUMNS = ['first_name', 'last_name', 'email', 'phone', 'date_of_birth', 'blocked_at', 'block_reason']
+
+export interface RowContext {
+  currency: ImportCurrency
+  timezone: string
+  cutoverAt: Date
+}
+
+export interface RowResult {
+  normalized: Record<string, NormalizedValue>
+  problems: CheckProblem[]
+  checksum: string
+  /** The row does not load, though nothing is wrong enough to count as a skip: a warning says why. */
+  dropped: boolean
+  /** Replaces the stored raw row: a voucher's code leaves staging here. */
+  raw: Record<string, string> | null
+}
+
+/** The sha256 of the normalised row (design §5.3), with sorted keys, so the order of a file's columns doesn't matter. */
+const checksumOf = (normalized: Readonly<Record<string, NormalizedValue>>): string => {
+  const sorted = Object.keys(normalized)
+    .filter((key) => !key.startsWith(INTERNAL_PREFIX))
+    .sort()
+    .map((key) => [key, normalized[key]])
+  return createHash('sha256').update(JSON.stringify(sorted)).digest('hex')
+}
+
+const without = (
+  normalized: Readonly<Record<string, NormalizedValue>>,
+  columns: readonly string[],
+): Record<string, NormalizedValue> =>
+  Object.fromEntries(Object.entries(normalized).filter(([column]) => !columns.includes(column)))
+
+const readInstants = (file: FormatFile, row: RowResult, status: string | undefined, ctx: RowContext): void => {
+  for (const column of file.columns) {
+    const text = row.normalized[column.name]
+    if (column.type.kind !== 'instant' || typeof text !== 'string') continue
+    const reading = readInstant(text, ctx.timezone)
+    if (reading.instant) {
+      row.normalized[column.name] = reading.instant.toISOString()
+      if (reading.local === 'ambiguous') {
+        row.problems.push({ code: 'LOCAL_TIME_AMBIGUOUS', column: column.name, severity: 'warning' })
+      }
+    } else {
+      row.normalized = without(row.normalized, [column.name])
+      const code: CheckCode = 'LOCAL_TIME_MISSING'
+      row.problems.push({ code, column: column.name, severity: severityOf(file, 'INSTANT_INVALID', status) })
+    }
+  }
+}
+
+const customerRules = (row: RowResult, ctx: RowContext): void => {
+  const { normalized, problems } = row
+  if (normalized.anonymised_at !== undefined) {
+    row.normalized = without(normalized, PERSONAL_COLUMNS)
+    return
+  }
+  if (normalized.first_name === undefined && normalized.last_name === undefined) {
+    problems.push({ code: 'NAME_MISSING', column: 'last_name', severity: 'blocker' })
+  }
+  if (typeof normalized.email === 'string') {
+    const email = normalizeEmail(normalized.email)
+    if (isEmail(email) && hasPlainLocalPart(email)) {
+      normalized.email = email
+    } else {
+      delete normalized.email
+      problems.push({ code: 'EMAIL_INVALID', column: 'email', severity: 'warning' })
+    }
+  }
+  if (typeof normalized.phone === 'string') {
+    const raw = normalized.phone
+    const phone = readPhone(raw, phoneRegionFor({ currency: ctx.currency }))
+    if (phone) {
+      normalized.phone = phone
+      normalized.phone_raw = raw
+    } else {
+      delete normalized.phone
+      problems.push({ code: 'PHONE_INVALID', column: 'phone', severity: 'warning' })
+    }
+  }
+}
+
+const bookingRules = (file: FormatFile, row: RowResult, status: string | undefined, ctx: RowContext): void => {
+  const { normalized, problems } = row
+  if (status === 'on_hold') {
+    // A paid future booking is never dropped (design §6): money already taken can't wait in a list of skips.
+    const paid = typeof normalized.paid_amount === 'number' && normalized.paid_amount > 0
+    problems.push({ code: 'HOLD_NOT_MOVED', column: 'status', severity: paid ? 'blocker' : 'skip' })
+  }
+  const { starts_at: startsAt, ends_at: endsAt } = normalized
+  if (typeof endsAt !== 'string') return
+  if (typeof startsAt === 'string' && new Date(endsAt) <= new Date(startsAt)) {
+    problems.push({
+      code: 'TIME_RANGE_INVALID',
+      column: 'ends_at',
+      severity: severityOf(file, 'INSTANT_INVALID', status),
+    })
+  }
+  const future = new Date(endsAt) > ctx.cutoverAt
+  normalized._future = future
+  if ((status === 'upcoming' && !future) || (status === 'played' && future)) {
+    problems.push({ code: 'STATUS_CONTRADICTS_CUTOVER', column: 'status', severity: 'blocker' })
+  }
+}
+
+/** Design §3.3, §20 case 14: the only secret of a file. Its row keeps the hash and the last four, from this pass on. */
+const voucherRules = (row: RowResult, raw: Readonly<Record<string, string>>): void => {
+  const { normalized } = row
+  const code = raw.code?.trim()
+  if (code && code !== SECRET_STAND_IN) {
+    const hash = voucherCodeHash(code)
+    const last4 = voucherCodeLast4(code)
+    row.raw = { ...raw, code: SECRET_STAND_IN, code_hash: hash, code_last4: last4 }
+    normalized.code_hash = hash
+    normalized.code_last4 = last4
+  } else {
+    if (raw.code_hash) normalized.code_hash = raw.code_hash
+    if (raw.code_last4) normalized.code_last4 = raw.code_last4
+  }
+  delete normalized.code
+}
+
+const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx: RowContext) => void>> = {
+  customers: (_file, row, ctx) => {
+    customerRules(row, ctx)
+  },
+  consents: (_file, row) => {
+    if (row.normalized.given_at === undefined) {
+      row.problems.push({ code: 'CONSENT_WITHOUT_DATE', column: 'given_at', severity: 'warning' })
+      row.dropped = true
+    }
+  },
+  passes: (_file, row) => {
+    const { uses_total: total, uses_remaining: remaining } = row.normalized
+    if (typeof total === 'number' && typeof remaining === 'number' && remaining > total) {
+      row.problems.push({ code: 'PASS_REMAINING_ABOVE_TOTAL', column: 'uses_remaining', severity: 'blocker' })
+    }
+  },
+  past_payments: (_file, row) => {
+    if (row.normalized.order_id === undefined && row.normalized.booking_id === undefined) {
+      row.problems.push({ code: 'PAYMENT_WITHOUT_TARGET', column: 'order_id', severity: 'skip' })
+    }
+  },
+}
+
+/** Without the keys `check` itself added to a voucher's raw row, and with a stand-in where the code was. */
+const validatableRaw = (raw: Readonly<Record<string, string>>): Record<string, string> => {
+  const cells = { ...raw }
+  delete cells.code_hash
+  delete cells.code_last4
+  return cells
+}
+
+/**
+ * Data migration design §5.2: the row pass. One row against its own file, in TypeScript: `validateRow`, then the rules that
+ * need the centre's clock, the desk's own normalisers or a second column. It reads no other row and no database.
+ */
+export const checkRow = (file: FormatFile, raw: Readonly<Record<string, string>>, ctx: RowContext): RowResult => {
+  const validated = validateRow(file, validatableRaw(raw), { currency: ctx.currency })
+  const status = typeof validated.normalized.status === 'string' ? validated.normalized.status : raw.status?.trim()
+  const row: RowResult = {
+    normalized: validated.normalized,
+    problems: [...validated.problems],
+    checksum: '',
+    dropped: false,
+    raw: null,
+  }
+  readInstants(file, row, status, ctx)
+  if (file.file === 'bookings') bookingRules(file, row, status, ctx)
+  if (file.file === 'gift_vouchers') voucherRules(row, raw)
+  FILE_RULES[file.file]?.(file, row, ctx)
+  row.checksum = checksumOf(row.normalized)
+  return row
+}

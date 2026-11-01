@@ -1,0 +1,233 @@
+import { CheckCode } from '../check/codes'
+
+export type ReportLanguage = 'cs' | 'en'
+
+interface Message {
+  cs: string
+  en: string
+  /** For one row under the heading, with its `{row}` or `{id}`: a row number or a source id, never a person's value. */
+  detail?: { cs: string; en: string }
+}
+
+const COLUMN_FIXED = {
+  cs: 'Sloupec se u nás nepřenáší. Odstraňte ho z mapování.',
+  en: 'We do not move this column. Remove it from the mapping.',
+}
+const FOLDER_PROBLEM = {
+  cs: 'Složka s exportem neodpovídá formátu. Opravte ji a spusťte stage znovu.',
+  en: 'The export folder does not fit the format. Fix it and run stage again.',
+}
+
+/**
+ * Data migration design §6: one template per code, in plain language, each saying what to do. No template holds a person's
+ * value, and none can: the report knows only the row, the source id and the column.
+ */
+export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
+  // `stage` refuses these before a row is written, so a report cannot show them. The type keeps the table whole.
+  FILE_UNKNOWN: FOLDER_PROBLEM,
+  FILE_MISSING: FOLDER_PROBLEM,
+  COLUMN_MISSING: FOLDER_PROBLEM,
+  COLUMN_DUPLICATED: FOLDER_PROBLEM,
+  MANIFEST_NOT_AN_OBJECT: FOLDER_PROBLEM,
+  MANIFEST_FIELD_UNKNOWN: FOLDER_PROBLEM,
+  MANIFEST_FIELD_MISSING: FOLDER_PROBLEM,
+  MANIFEST_FIELD_INVALID: FOLDER_PROBLEM,
+  MANIFEST_VERSION_UNSUPPORTED: FOLDER_PROBLEM,
+  COLUMN_UNKNOWN: COLUMN_FIXED,
+
+  VALUE_REQUIRED: { cs: 'Chybí povinná hodnota. Doplňte ji.', en: 'A required value is missing. Fill it in.' },
+  VALUE_NOT_ALLOWED: {
+    cs: 'Tuto hodnotu formát nezná. Opravte ji, nebo ji doplňte do mapování.',
+    en: 'The format does not know this value. Correct it or add it to the mapping.',
+  },
+  STATUS_UNKNOWN: {
+    cs: 'Stav rezervace nepoznáváme. Doplňte ho do mapování.',
+    en: 'We do not recognise the booking status. Add it to the mapping.',
+  },
+  TEXT_TOO_LONG: { cs: 'Text je příliš dlouhý. Zkraťte ho.', en: 'The text is too long. Shorten it.' },
+  TEXT_INVALID: {
+    cs: 'V textu je neplatný znak. Opravte ho ve staré evidenci.',
+    en: 'The text holds an invalid character. Correct it in the old system.',
+  },
+  FILE_NAME_INVALID: {
+    cs: 'Tady má být jen název souboru, bez cesty. Opravte ho.',
+    en: 'This must be a plain file name, with no path. Correct it.',
+  },
+  INT_INVALID: { cs: 'Tady má být celé číslo. Opravte ho.', en: 'This must be a whole number. Correct it.' },
+  INT_OUT_OF_RANGE: { cs: 'Číslo je mimo povolený rozsah. Opravte ho.', en: 'The number is out of range. Correct it.' },
+  BOOL_INVALID: { cs: 'Tady má být true, nebo false. Opravte to.', en: 'This must be true or false. Correct it.' },
+  DATE_INVALID: {
+    cs: 'Datum nejde přečíst. Má mít tvar RRRR-MM-DD. Opravte ho.',
+    en: 'The date cannot be read. It must look like YYYY-MM-DD. Correct it.',
+  },
+  INSTANT_INVALID: {
+    cs: 'Čas nejde přečíst. Opravte ho podle popisu formátu.',
+    en: 'The time cannot be read. Correct it as the format guide says.',
+  },
+  TIME_INVALID: {
+    cs: 'Čas nejde přečíst. Má mít tvar HH:MM. Opravte ho.',
+    en: 'The time cannot be read. It must look like HH:MM. Correct it.',
+  },
+  MONEY_INVALID: {
+    cs: 'Částka nejde přečíst. Má mít tvar 1234.50. Opravte ji.',
+    en: 'The amount cannot be read. It must look like 1234.50. Correct it.',
+  },
+  MONEY_TOO_MANY_DECIMALS: {
+    cs: 'Částka má víc desetinných míst, než měna dovoluje. Opravte ji.',
+    en: 'The amount has more decimals than the currency allows. Correct it.',
+  },
+  MONEY_NEGATIVE: { cs: 'Částka nemůže být záporná. Opravte ji.', en: 'The amount cannot be negative. Correct it.' },
+  CREDIT_NEGATIVE: {
+    cs: 'Kredit nemůže být záporný. Pokud zákazník dluží, patří to do souboru debts.',
+    en: 'Credit cannot be negative. If the customer owes money, it belongs in the debts file.',
+  },
+  CURRENCY_MISMATCH: {
+    cs: 'Měna se liší od měny centra. Opravte ji, nebo řádek odstraňte.',
+    en: "The currency differs from the centre's. Correct it or remove the row.",
+  },
+
+  NAME_MISSING: {
+    cs: 'Chybí jméno. Doplňte ho, nebo řádek odstraňte.',
+    en: 'The name is missing. Add it or remove the row.',
+  },
+  PHONE_INVALID: {
+    cs: 'Telefon nejde přečíst. Zákazník se přenese bez telefonu. Pokud ho máte správně, opravte ho ve staré evidenci.',
+    en: 'The phone cannot be read. The customer moves with no phone. If you have the right number, correct it in the old system.',
+  },
+  EMAIL_INVALID: {
+    cs: 'E-mail nejde přečíst. Zákazník se přenese bez e-mailu. Pokud ho máte správně, opravte ho ve staré evidenci.',
+    en: 'The e-mail cannot be read. The customer moves with no e-mail. If you have the right address, correct it in the old system.',
+  },
+  LOCAL_TIME_MISSING: {
+    cs: 'Tento čas ten den neexistoval, hodiny se posouvaly dopředu. Opravte ho.',
+    en: 'This time did not exist that day, because the clocks went forward. Correct it.',
+  },
+  LOCAL_TIME_AMBIGUOUS: {
+    cs: 'Tento čas byl ten den dvakrát, hodiny se posouvaly zpět. Použije se první. Pokud to nesedí, napište čas s posunem od UTC.',
+    en: 'This time happened twice that day, because the clocks went back. The first is used. If that is wrong, give the time with its UTC offset.',
+  },
+  TIME_RANGE_INVALID: {
+    cs: 'Konec není po začátku. Opravte jeden z časů.',
+    en: 'The end is not after the start. Correct one of the times.',
+  },
+  STATUS_CONTRADICTS_CUTOVER: {
+    cs: 'Stav nesedí s časem: minulá rezervace je budoucí, nebo budoucí už odehraná. Opravte stav, nebo okamžik přechodu.',
+    en: 'The status and the time disagree: a past booking is upcoming, or a future one is played. Correct the status or the moment of the move.',
+  },
+  HOLD_NOT_MOVED: {
+    cs: 'Rezervace čeká na platbu. Nepřenese se: ve starém systému ji dokončete nebo zrušte.',
+    en: 'The booking is waiting for payment. It does not move: finish or cancel it in the old system.',
+  },
+  CONSENT_WITHOUT_DATE: {
+    cs: 'Souhlas nemá datum, proto se nepřenese. Zákazník bude veden bez marketingového souhlasu.',
+    en: 'The consent has no date, so it does not move. The customer stays without marketing consent.',
+  },
+  PASS_REMAINING_ABOVE_TOTAL: {
+    cs: 'Zbývá víc vstupů, než permanentka měla.',
+    en: 'More entries remain than the pass ever had.',
+  },
+  PAYMENT_WITHOUT_TARGET: {
+    cs: 'Platba nemíří na objednávku ani na rezervaci, proto se nepřenese. Doplňte jedno z toho.',
+    en: 'The payment points at no order and no booking, so it does not move. Fill in one of them.',
+  },
+
+  ID_REPEATED: {
+    cs: 'Stejné ID je v souboru víckrát. Každý řádek musí mít své. Opravte to.',
+    en: 'The same id appears more than once in the file. Every row needs its own. Correct it.',
+  },
+  CUSTOMER_UNKNOWN: {
+    cs: 'Odkazuje na zákazníka, který v souboru customers není.',
+    en: 'It points at a customer who is not in the customers file.',
+    detail: { cs: 'Zákazník {id}.', en: 'Customer {id}.' },
+  },
+  RESOURCE_UNKNOWN: {
+    cs: 'Kurt tu není. Přidejte ho do resources, klidně jako už nepoužívaný.',
+    en: 'This court is not here. Add it to resources, even as one no longer in use.',
+    detail: { cs: 'Kurt {id}.', en: 'Court {id}.' },
+  },
+  REFERENCE_UNKNOWN: {
+    cs: 'Odkazuje na řádek, který v exportu není nebo se nepřenese. Doplňte ho, nebo odkaz opravte.',
+    en: 'It points at a row that is not in the export or does not move. Add it or correct the link.',
+    detail: { cs: 'Odkaz {id}.', en: 'Link {id}.' },
+  },
+  EMAIL_SHARED_DIFFERENT_NAMES: {
+    cs: 'Tento e-mail má víc lidí. Dostane ho ten, kdo má nejnovější návštěvu. Ostatní se přenesou bez e-mailu. Chcete to jinak? Upravte e-mail v souboru.',
+    en: 'Several people have this e-mail. The one with the latest visit gets it. The others move with no e-mail. Want it otherwise? Change the e-mail in the file.',
+    detail: { cs: 'E-mail dostane řádek {row}.', en: 'Row {row} gets the e-mail.' },
+  },
+  CUSTOMER_DUPLICATE_MERGED: {
+    cs: 'Stejný člověk je v souboru dvakrát. Přenese se jako jeden profil a jeho kredit i rezervace se sečtou.',
+    en: 'The same person is in the file twice. They move as one profile, with credit and bookings added up.',
+    detail: { cs: 'Spojí se s řádkem {row}.', en: 'Joined with row {row}.' },
+  },
+  CUSTOMER_NUMBER_REPEATED: {
+    cs: 'Stejné zákaznické číslo mají různí lidé. Opravte ho.',
+    en: 'Different people have the same customer number. Correct it.',
+  },
+  MEMBERSHIP_OVERLAP: {
+    cs: 'Dvě členství stejného zákazníka ve stejné skupině se překrývají. Přenese se to delší.',
+    en: 'Two memberships of one customer in one group overlap. The longer one moves.',
+    detail: { cs: 'Přenese se řádek {row}.', en: 'Row {row} moves.' },
+  },
+  BOOKING_OVERLAP: {
+    cs: 'Dvě budoucí rezervace stejného kurtu se překrývají. Jedna z nich musí pryč, jinak by platila obě.',
+    en: 'Two future bookings of one court overlap. One of them must go, or both would stand.',
+    detail: { cs: 'Překrývá se s řádkem {row}.', en: 'Overlaps row {row}.' },
+  },
+
+  CUSTOMER_NUMBER_TAKEN: {
+    cs: 'Toto zákaznické číslo už tady má někdo jiný. Opravte ho.',
+    en: 'Someone else here already has this customer number. Correct it.',
+  },
+  BOOKING_OVERLAP_LIVE: {
+    cs: 'Kurt je v tu dobu už tady rezervovaný. Jedna z rezervací musí pryč.',
+    en: 'The court is already booked here at that time. One of the bookings must go.',
+  },
+  HISTORY_CHANGED_KEPT: {
+    cs: 'Ve starém systému se tato minulá rezervace změnila. Zůstane tak, jak se přenesla.',
+    en: 'This past booking changed in the old system. It stays as it was moved.',
+  },
+  BOOKING_CHANGED_KEPT: {
+    cs: 'Tato rezervace se změnila ve starém systému i tady. Zůstane naše verze.',
+    en: 'This booking changed in the old system and here. Our version stays.',
+  },
+  PROFILE_OURS_WINS: {
+    cs: 'Tento profil už někdo převzal nebo upravil. Doplní se jen chybějící údaje, nic se nepřepíše.',
+    en: 'Someone has claimed or edited this profile. Only missing details are filled in, nothing is overwritten.',
+  },
+  CONFIG_OURS_WINS: {
+    cs: 'Toto nastavení se změnilo ve starém systému. Zůstane to, co je tady.',
+    en: 'This setting changed in the old system. What is here stays.',
+  },
+  MONEY_CHANGED_AFTER_LOAD: {
+    cs: 'Tato částka se od minulého přenosu změnila a nejde ji upravit automaticky. Vyřešte ji ručně.',
+    en: 'This amount changed since the last move and cannot be adjusted automatically. Resolve it by hand.',
+  },
+  DELETED_BOOKING_CANCELLED: {
+    cs: 'Tato budoucí rezervace v exportu už není. Zruší se, bez e-mailu.',
+    en: 'This future booking is no longer in the export. It is cancelled, with no e-mail.',
+  },
+  DELETED_CUSTOMER_KEPT: {
+    cs: 'Tento zákazník v exportu už není. Zůstane tady, jak je.',
+    en: 'This customer is no longer in the export. They stay here as they are.',
+  },
+  DELETED_MONEY_ROW: {
+    cs: 'Tato částka v exportu už není, ale tady je otevřená. Vyřešte ji ručně.',
+    en: 'This amount is no longer in the export, but it is open here. Resolve it by hand.',
+  },
+
+  ACTING_STAFF_UNKNOWN: {
+    cs: 'V manifestu je pracovník, který v tomto centru není. Doplňte ID správce centra, který import schválil.',
+    en: 'The manifest names a staff member who is not at this centre. Give the id of the centre admin who approved the import.',
+  },
+  FILE_NOT_LOADABLE_YET: {
+    cs: 'Tento export má soubor, který tato verze ještě neumí nahrát. Kontrola ho projde, ale spuštění odmítne, dokud v něm jsou řádky.',
+    en: 'This export has a file this release cannot load yet. The check reads it, but the commit refuses while it holds rows.',
+  },
+}
+
+/** Design §6: count only, and no row of its own. */
+export const erasedCopy = (language: ReportLanguage, count: number): string =>
+  language === 'cs'
+    ? `${String(count)} lidí bylo u nás smazáno na jejich žádost, proto se znovu nepřenesou.`
+    : `${String(count)} people were erased here at their request, so they do not move again.`

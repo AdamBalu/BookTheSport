@@ -1,0 +1,278 @@
+{
+  "blockers": 25,
+  "skips": 13,
+  "warnings": 17,
+  "erased": 1,
+  "entities": [
+    {
+      "file": "centre_settings",
+      "rows": 1,
+      "adopted": 1,
+      "blocked": 0,
+      "created": 0,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "company",
+      "rows": 1,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 1,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "number_series",
+      "rows": 3,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 3,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "activities",
+      "rows": 3,
+      "adopted": 3,
+      "blocked": 0,
+      "created": 0,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "resources",
+      "rows": 11,
+      "adopted": 6,
+      "blocked": 0,
+      "created": 5,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "add_ons",
+      "rows": 3,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 3,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "opening_hours",
+      "rows": 10,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 8,
+      "skipped": 2,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "opening_exceptions",
+      "rows": 2,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 2,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "closures",
+      "rows": 2,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 2,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "customer_groups",
+      "rows": 4,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 4,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "price_lists",
+      "rows": 6,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 6,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "benefit_providers",
+      "rows": 2,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 2,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "products",
+      "rows": 3,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 3,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "discount_codes",
+      "rows": 2,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 2,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "customers",
+      "rows": 327,
+      "adopted": 1,
+      "blocked": 9,
+      "created": 316,
+      "skipped": 1,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "consents",
+      "rows": 603,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 600,
+      "skipped": 3,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "customer_notes",
+      "rows": 15,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 14,
+      "skipped": 1,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "group_memberships",
+      "rows": 64,
+      "adopted": 0,
+      "blocked": 1,
+      "created": 62,
+      "skipped": 1,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "passes",
+      "rows": 31,
+      "adopted": 0,
+      "blocked": 3,
+      "created": 28,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "memberships",
+      "rows": 16,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 16,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "gift_vouchers",
+      "rows": 10,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 10,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "bookings",
+      "rows": 3027,
+      "adopted": 0,
+      "blocked": 11,
+      "created": 3011,
+      "skipped": 5,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "visits",
+      "rows": 502,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 501,
+      "skipped": 1,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "debts",
+      "rows": 16,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 16,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "credit_balances",
+      "rows": 42,
+      "adopted": 0,
+      "blocked": 1,
+      "created": 41,
+      "skipped": 0,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "past_payments",
+      "rows": 503,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 501,
+      "skipped": 2,
+      "updated": 0,
+      "unchanged": 0
+    },
+    {
+      "file": "billing_documents",
+      "rows": 21,
+      "adopted": 0,
+      "blocked": 0,
+      "created": 20,
+      "skipped": 1,
+      "updated": 0,
+      "unchanged": 0
+    }
+  ]
+}

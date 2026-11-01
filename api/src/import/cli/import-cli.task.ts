@@ -5,6 +5,7 @@ import { ClsService } from 'nestjs-cls'
 import { Task } from '../../cron/utils/run-task'
 import { scrubbedError } from '../../platform/snapshots/data-job.runner'
 import { ImportAudit } from '../audit/import-audit'
+import { CheckService } from '../check/check.service'
 import { ImportDb } from '../db/import-db.service'
 import { ImportGrantService } from '../grant/import-grant.service'
 import { ImportRefusal } from '../refusal'
@@ -25,6 +26,7 @@ export class ImportCliTask implements Task {
     private readonly grants: ImportGrantService,
     private readonly audit: ImportAudit,
     private readonly stageService: StageService,
+    private readonly checkService: CheckService,
   ) {}
 
   async run(): Promise<void> {
@@ -41,6 +43,7 @@ export class ImportCliTask implements Task {
   execute(parsed: ParsedCommand): Promise<void> {
     if (parsed.command === 'grant-check') return this.grantCheck(requiredFlag(parsed, 'batch'))
     if (parsed.command === 'stage') return this.stage(parsed)
+    if (parsed.command === 'check') return this.check(parsed)
     throw new Error(`${parsed.command} does not run on the database.`)
   }
 
@@ -57,6 +60,20 @@ export class ImportCliTask implements Task {
     for (const [file, rows] of Object.entries(counts)) out(`${file}: ${String(rows)} rows`)
     if (movedToPrelive) out('The centre is now prelive. The change reaches the public site within a minute.')
     else out(`The centre stays ${centreStatus}.`)
+  }
+
+  /** Counts, the report's hash and its path only (design §6). */
+  private async check(parsed: ParsedCommand): Promise<void> {
+    const { reportSha8, skipCount, blockerCount, warningCount, reportPath } = await this.checkService.run({
+      batchId: requiredFlag(parsed, 'batch'),
+      ...(parsed.flags.grant === undefined ? {} : { grantId: parsed.flags.grant }),
+      outDir: parsed.flags.out ?? process.cwd(),
+    })
+    const out = (line: string): void => void process.stdout.write(`${line}\n`)
+    out(`Report ${reportSha8}: ${reportPath}`)
+    out(`Blockers: ${String(blockerCount)}`)
+    out(`Skips to accept: ${String(skipCount)}`)
+    out(`Warnings: ${String(warningCount)}`)
   }
 
   /**

@@ -1,0 +1,398 @@
+import { Injectable } from '@nestjs/common'
+import { isUUID } from 'class-validator'
+
+import { ImportBatchStatus, Prisma } from '../../../generated/prisma'
+import { AppConfigService } from '../../config/app-config.service'
+import { readCatalog } from '../../platform/snapshots/catalog'
+import { ImportAudit } from '../audit/import-audit'
+import { ImportDb, TenantTx } from '../db/import-db.service'
+import { FORMAT_FILES } from '../format/format'
+import { FormatFile, ImportCurrency } from '../format/format.types'
+import { ImportGrantService } from '../grant/import-grant.service'
+import { ImportRefusal } from '../refusal'
+import { ReportLanguage } from '../report/messages'
+import { ReportService, WrittenReport } from '../report/report.service'
+import { ReportModel } from '../report/sheets'
+import { BatchCounts, CheckCounts, StageCounts } from '../stage/batch-counts'
+import { tombstoneHash } from '../tombstones/tombstone-hash'
+import { checkSummary } from './check-summary.sql'
+import { BatchProblem, LocatedProblem } from './codes'
+import {
+  BatchScope,
+  findBookingOverlaps,
+  findRepeatedIds,
+  findRepeatedNumbers,
+  findUnknownReferences,
+  followTombstones,
+  groupEmails,
+  markSkips,
+  resolveMembershipOverlaps,
+  STAGING,
+  unifyRepeatedIds,
+} from './cross-row.sql'
+import { planPass } from './plan-pass'
+import { checkRow, RowContext, RowResult } from './row-pass'
+
+/** Rows per transaction of the row pass, as `stage` wrote them. */
+const CHUNK_ROWS = 2_000
+/** Plan P16: what a `check` may start from. A batch being written, or written, is not one. */
+const CHECKABLE: readonly ImportBatchStatus[] = [
+  ImportBatchStatus.staged,
+  ImportBatchStatus.dry_run_reported,
+  ImportBatchStatus.failed,
+  ImportBatchStatus.reverted,
+]
+
+interface CheckInput {
+  batchId: string
+  /** `--grant`: continue on a new grant (plan, I8's note). Without it, the one the batch holds. */
+  grantId?: string
+  outDir: string
+}
+
+interface CheckResult {
+  reportSha8: string
+  skipCount: number
+  blockerCount: number
+  warningCount: number
+  reportPath: string
+}
+
+interface LoadedBatch {
+  id: string
+  centreId: string
+  sourceId: string
+  status: ImportBatchStatus
+  supportGrantId: string
+  cutoverAt: Date
+  purgedAt: Date | null
+  reportDocumentId: string | null
+  counts: BatchCounts
+  centre: { timezone: string; currency: ImportCurrency; defaultLanguage: ReportLanguage }
+}
+
+const batchNotFound = () => new ImportRefusal('BATCH_NOT_FOUND', 'No import batch has this id.')
+
+/**
+ * Data migration design §5.2, §6, plan P13, P16: `check`. Row rules in TypeScript, cross-row rules in SQL, then the plan
+ * against refs, tombstones and live rows. It writes staging, the report and the batch, and only reads every live table.
+ */
+@Injectable()
+export class CheckService {
+  constructor(
+    private readonly db: ImportDb,
+    private readonly grants: ImportGrantService,
+    private readonly audit: ImportAudit,
+    private readonly reports: ReportService,
+    private readonly config: AppConfigService,
+  ) {}
+
+  async run(input: CheckInput): Promise<CheckResult> {
+    const batch = await this.loadBatch(input.batchId)
+    const stage = this.assertCheckable(batch)
+    const { centreId } = batch
+    const grant = await this.db.step(centreId, (tx) =>
+      this.grants.assertForBatch(tx, this.audit, batch, input.grantId ?? null),
+    )
+    const scope: BatchScope = { batchId: batch.id, centreId, sourceId: batch.sourceId }
+    const stagedFiles = FORMAT_FILES.filter((file) => (stage.rows[file.file] ?? 0) > 0)
+
+    await this.db.step(centreId, (tx) => this.reset(tx, batch.id))
+    const tombstoned = await this.rowPass(batch, stagedFiles)
+    await this.db.step(centreId, async (tx) => {
+      await followTombstones(tx, batch.id)
+      for (const file of stagedFiles.filter((candidate) => !candidate.idRepeats)) {
+        await findRepeatedIds(tx, batch.id, file)
+      }
+      for (const file of stagedFiles.filter((candidate) => candidate.idRepeats)) {
+        await unifyRepeatedIds(tx, batch.id, file)
+      }
+      await groupEmails(tx, batch.id)
+      await findRepeatedNumbers(tx, batch.id)
+      await resolveMembershipOverlaps(tx, batch.id)
+      await findBookingOverlaps(tx, batch.id)
+    })
+    await this.db.step(centreId, async (tx) => {
+      for (const file of stagedFiles) {
+        await markSkips(tx, batch.id, file)
+        for (const column of file.columns) {
+          const target = column.type.kind === 'ref' ? column.type.file : null
+          const targetFile = FORMAT_FILES.find((candidate) => candidate.file === target)
+          if (targetFile) await findUnknownReferences(tx, scope, file, column.name, targetFile)
+        }
+        await markSkips(tx, batch.id, file)
+      }
+    })
+    const deleted = await this.db.step(centreId, (tx) =>
+      planPass(tx, scope, {
+        fullExport: stage.manifest.fullExport,
+        stagedFiles: stagedFiles.map((file) => file.file),
+      }),
+    )
+    const batchProblems = [
+      ...deleted,
+      ...(await this.db.step(centreId, (tx) => this.batchProblems(tx, batch, stage, stagedFiles))),
+    ]
+    const fingerprint = await this.db.platform(async (tx) => (await readCatalog(tx)).schemaFingerprint, 'long')
+    const model = await this.db.step(centreId, (tx) =>
+      checkSummary(tx, {
+        batchId: batch.id,
+        centreId,
+        files: stagedFiles,
+        batchProblems,
+        manifest: stage.manifest,
+        erasedCount: tombstoned,
+        currency: batch.centre.currency,
+        timezone: batch.centre.timezone,
+        cutoverAt: batch.cutoverAt,
+      }),
+    )
+    return this.finish(batch, grant.grantId, model, fingerprint, input.outDir, stage)
+  }
+
+  private async loadBatch(batchId: string): Promise<LoadedBatch> {
+    if (!isUUID(batchId)) throw batchNotFound()
+    const row = await this.db.platform((tx) =>
+      tx.importBatch.findUnique({
+        where: { id: batchId },
+        select: {
+          id: true,
+          centreId: true,
+          sourceId: true,
+          status: true,
+          supportGrantId: true,
+          cutoverAt: true,
+          purgedAt: true,
+          reportDocumentId: true,
+          counts: true,
+          centre: { select: { timezone: true, currency: true, defaultLanguage: true } },
+        },
+      }),
+    )
+    if (!row) throw batchNotFound()
+    return { ...row, counts: row.counts as unknown as BatchCounts }
+  }
+
+  private assertCheckable(batch: LoadedBatch): StageCounts {
+    if (batch.purgedAt) throw new ImportRefusal('BATCH_PURGED', 'This batch was purged. Run stage again.')
+    if (!CHECKABLE.includes(batch.status)) {
+      throw new ImportRefusal('BATCH_NOT_CHECKABLE', `A batch that is ${batch.status} cannot be checked.`)
+    }
+    const { stage } = batch.counts
+    if (!stage) throw new ImportRefusal('BATCH_INCOMPLETE', 'This batch never finished its stage. Run stage again.')
+    return stage
+  }
+
+  /** A row's old answer is gone, and a target an earlier plan adopted is no longer assumed. */
+  private reset(tx: TenantTx, batchId: string): Promise<number> {
+    return tx.$executeRawUnsafe(
+      `UPDATE ${STAGING} SET normalized = NULL, problems = NULL, checksum = NULL, plan = NULL,
+         target_id = CASE WHEN plan IN ('adopt', 'update', 'unchanged') THEN gen_random_uuid() ELSE target_id END
+       WHERE batch_id = $1::uuid`,
+      batchId,
+    )
+  }
+
+  /** Answers how many people were found erased here. */
+  private async rowPass(batch: LoadedBatch, files: readonly FormatFile[]): Promise<number> {
+    const ctx: RowContext = {
+      currency: batch.centre.currency,
+      timezone: batch.centre.timezone,
+      cutoverAt: batch.cutoverAt,
+    }
+    let tombstoned = 0
+    for (const file of files) {
+      let afterSeq = 0
+      for (;;) {
+        const seen = await this.db.step(batch.centreId, async (tx) => {
+          const rows = await tx.$queryRawUnsafe<
+            { seq: number; external_id: string | null; raw: Record<string, string> }[]
+          >(
+            `SELECT seq, external_id, raw FROM ${STAGING}
+             WHERE batch_id = $1::uuid AND file = $2 AND seq > $3 ORDER BY seq LIMIT ${String(CHUNK_ROWS)}`,
+            batch.id,
+            file.file,
+            afterSeq,
+          )
+          const results = rows.map((row) => ({ ...row, result: checkRow(file, row.raw, ctx) }))
+          const erased = file.file === 'customers' ? await this.erasedSeqs(tx, batch, results) : new Set<number>()
+          await this.writeRows(tx, batch.id, file, results, erased)
+          tombstoned += erased.size
+          return rows.at(-1)?.seq ?? null
+        })
+        if (seen === null) break
+        afterSeq = seen
+      }
+    }
+    return tombstoned
+  }
+
+  /** Plan P13: ids against this source, the e-mail against every source of the centre not yet archived. */
+  private async erasedSeqs(
+    tx: TenantTx,
+    batch: LoadedBatch,
+    rows: readonly { seq: number; external_id: string | null; result: RowResult }[],
+  ): Promise<Set<number>> {
+    const sources = await tx.importSource.findMany({
+      where: { centreId: batch.centreId, archivedAt: null },
+      select: { id: true },
+    })
+    const key = this.config.importTombstoneKey
+    const hashesOf = new Map<number, string[]>()
+    for (const { seq, external_id: id, result } of rows) {
+      const email = result.normalized.email
+      hashesOf.set(seq, [
+        ...(id === null ? [] : [tombstoneHash(key, batch.centreId, batch.sourceId, id)]),
+        ...(typeof email === 'string'
+          ? sources.map((source) => tombstoneHash(key, batch.centreId, source.id, email))
+          : []),
+      ])
+    }
+    const found = await tx.importTombstone.findMany({
+      where: { centreId: batch.centreId, hash: { in: [...hashesOf.values()].flat() } },
+      select: { hash: true },
+    })
+    const hits = new Set(found.map((row) => row.hash))
+    return new Set([...hashesOf].filter(([, hashes]) => hashes.some((hash) => hits.has(hash))).map(([seq]) => seq))
+  }
+
+  private writeRows(
+    tx: TenantTx,
+    batchId: string,
+    file: FormatFile,
+    rows: readonly { seq: number; result: RowResult }[],
+    erased: ReadonlySet<number>,
+  ): Promise<number> {
+    const lines = rows.map(({ seq, result }) =>
+      erased.has(seq)
+        ? { seq, normalized: {}, problems: null, checksum: null, plan: 'tombstoned', raw: null }
+        : {
+            seq,
+            normalized: result.normalized,
+            problems: result.problems.length > 0 ? result.problems : null,
+            checksum: result.checksum,
+            plan: result.dropped ? 'skip' : null,
+            raw: result.raw,
+          },
+    )
+    return tx.$executeRawUnsafe(
+      `UPDATE ${STAGING} r
+       SET normalized = x.normalized, problems = x.problems, checksum = x.checksum, plan = x.plan, raw = coalesce(x.raw, r.raw)
+       FROM jsonb_to_recordset($1::jsonb) AS x(seq int, normalized jsonb, problems jsonb, checksum text, plan text, raw jsonb)
+       WHERE r.batch_id = $2::uuid AND r.file = $3 AND r.seq = x.seq`,
+      JSON.stringify(lines),
+      batchId,
+      file.file,
+    )
+  }
+
+  /** Design §3.4, §7.7: what belongs to the batch and to no row. */
+  private async batchProblems(
+    tx: TenantTx,
+    batch: LoadedBatch,
+    stage: StageCounts,
+    files: readonly FormatFile[],
+  ): Promise<BatchProblem[]> {
+    const problems: BatchProblem[] = files
+      .filter((file) => file.status === 'pending')
+      .map((file) => ({ code: 'FILE_NOT_LOADABLE_YET', column: null, severity: 'warning', file: file.file, id: null }))
+    const staff = await tx.staffMember.findFirst({
+      where: { id: stage.manifest.actingStaffMemberId, centreId: batch.centreId, deactivatedAt: null },
+      select: { id: true },
+    })
+    if (!staff) {
+      problems.push({
+        code: 'ACTING_STAFF_UNKNOWN',
+        column: 'actingStaffMemberId',
+        severity: 'blocker',
+        file: 'manifest',
+        id: null,
+      })
+    }
+    return problems
+  }
+
+  private async finish(
+    batch: LoadedBatch,
+    grantId: string,
+    model: ReportModel,
+    schemaFingerprint: string,
+    outDir: string,
+    stage: StageCounts,
+  ): Promise<CheckResult> {
+    const { centreId, id: batchId } = batch
+    const written = await this.reports.write({
+      centreId,
+      batchId,
+      language: batch.centre.defaultLanguage,
+      model,
+      outDir,
+    })
+    const counts = this.countsOf(model, schemaFingerprint)
+    try {
+      await this.db.step(centreId, async (tx) => {
+        const { granteeAccountId } = await this.grants.assertLive(tx, centreId, grantId)
+        await this.reports.record(tx, centreId, written, new Date())
+        await tx.importBatch.update({
+          where: { id: batchId },
+          data: {
+            status: ImportBatchStatus.dry_run_reported,
+            reportDocumentId: written.documentId,
+            reportSha256: written.reportSha256,
+            checkedAt: new Date(),
+            counts: { stage, check: counts } as unknown as Prisma.InputJsonObject,
+          },
+        })
+        await this.audit.record(tx, { centreId, batchId, actorAccountId: granteeAccountId }, 'check', {
+          blockers: counts.blockerCount,
+          skips: counts.skipCount,
+          warnings: counts.warningCount,
+        })
+      })
+    } catch (err) {
+      await this.reports.discardBytes(written.storageKey)
+      throw err
+    }
+    await this.removeReplacedReport(centreId, batch.reportDocumentId)
+    return this.resultOf(written, counts)
+  }
+
+  private resultOf(written: WrittenReport, counts: CheckCounts): CheckResult {
+    return {
+      reportSha8: written.reportSha256.slice(0, 8),
+      skipCount: counts.skipCount,
+      blockerCount: counts.blockerCount,
+      warningCount: counts.warningCount,
+      reportPath: written.path,
+    }
+  }
+
+  private countsOf(model: ReportModel, schemaFingerprint: string): CheckCounts {
+    const of = (severity: LocatedProblem['severity']) =>
+      model.problems.filter((problem) => problem.severity === severity)
+    const rowsOf = (severity: LocatedProblem['severity']) =>
+      new Set(of(severity).map((problem) => `${problem.file}:${String(problem.row)}`)).size
+    return {
+      schemaFingerprint,
+      entities: model.entities,
+      blockerCount: of('blocker').length,
+      skipCount: rowsOf('skip'),
+      warningCount: of('warning').length,
+      erasedCount: model.erasedCount,
+    }
+  }
+
+  /** One report per batch: an `internal` document is in no sweep (plan M19), and the purge knows only the latest. */
+  private async removeReplacedReport(centreId: string, documentId: string | null): Promise<void> {
+    if (!documentId) return
+    const storageKey = await this.db.platform(async (tx) => {
+      const old = await tx.document.findFirst({
+        where: { id: documentId, centreId },
+        select: { storageKey: true },
+      })
+      if (old) await tx.document.delete({ where: { id: documentId } })
+      return old?.storageKey ?? null
+    })
+    if (storageKey) await this.reports.discardBytes(storageKey)
+  }
+}

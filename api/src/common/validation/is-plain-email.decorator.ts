@@ -7,6 +7,12 @@ import { registerDecorator, ValidationArguments, ValidationOptions } from 'class
  */
 const PLAIN_LOCAL_PART = /^[A-Za-z0-9._+-]+$/
 
+/** Whether what stands before the `@` is plain. A value without `@` has nothing to judge here. */
+export const hasPlainLocalPart = (value: string): boolean => {
+  const at = value.lastIndexOf('@')
+  return at < 0 || PLAIN_LOCAL_PART.test(value.slice(0, at))
+}
+
 /**
  * On top of `@IsEmail()`: only a plain local part. A value without `@` is left to `@IsEmail()` (one message, not two);
  * only strings are checked, so it combines with the `…OrNull` validators.
@@ -20,9 +26,7 @@ export function IsPlainEmail(validationOptions?: ValidationOptions) {
       options: validationOptions,
       validator: {
         validate: (value: unknown) => {
-          if (typeof value !== 'string') return true
-          const at = value.lastIndexOf('@')
-          return at < 0 || PLAIN_LOCAL_PART.test(value.slice(0, at))
+          return typeof value !== 'string' || hasPlainLocalPart(value)
         },
         defaultMessage: (args: ValidationArguments) =>
           `${args.property} may use only letters, digits, dots, hyphens, underscores and plus signs before the @.`,

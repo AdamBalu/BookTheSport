@@ -17,6 +17,8 @@ api/generated/
 
 # Local data of the dev api: the document store's filesystem driver (api/.data/documents, ADR-0025 draft)
 .data/
+# The report of `npm run import -- check`, written to the working directory: it goes to the centre, not to the repo.
+import-report-*.xlsx
 
 # Logs
 *.log

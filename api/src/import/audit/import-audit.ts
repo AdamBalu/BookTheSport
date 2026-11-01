@@ -5,7 +5,7 @@ import { AuditService } from '../../audit/audit.service'
 import { TenantTx } from '../db/import-db.service'
 
 /** What a command did. Later commands add theirs. */
-export type ImportAuditAction = 'grant_check' | 'stage'
+export type ImportAuditAction = 'grant_check' | 'stage' | 'check'
 
 export interface ImportAuditScope {
   centreId: string
@@ -49,6 +49,22 @@ export class ImportAudit {
       tx,
       scope.centreId,
       { entityType: 'ImportBatch', entityId: scope.batchId, oldValues: null, newValues: { action, ...counts } },
+      ActorKind.import,
+      scope.actorAccountId,
+    )
+  }
+
+  /** Plan, I8's note: the batch went on with a new grant. Two ids, no person's value; the actor is the new grantee. */
+  recordGrantReplaced(tx: TenantTx, scope: ImportAuditScope, from: string, to: string): Promise<void> {
+    return this.audit.recordAs(
+      tx,
+      scope.centreId,
+      {
+        entityType: 'ImportBatch',
+        entityId: scope.batchId,
+        oldValues: { supportGrantId: from },
+        newValues: { action: 'grant_replaced', supportGrantId: to },
+      },
       ActorKind.import,
       scope.actorAccountId,
     )

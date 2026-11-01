@@ -13,7 +13,7 @@ One row per problem, read by `adapt.e2e-spec` and meant for `check.e2e-spec`. **
 **Layer** says who finds it:
 
 - `format`: `validateRow`. `adapt.e2e-spec` holds these to exactly this list.
-- `check`: a rule of `check` (I9). A code starting `TBD_` is a rule the design states without a name; I9 names it and renames it here, in the generator.
+- `check`: a rule of `check`, held by `check.e2e-spec`.
 - `live`: needs live state the test sets up; the Note says which.
 
 Removing every row with severity `blocker` or `skip` in layers `format` and `check` leaves a set that blocks nothing and breaks no reference. No other row names those rows. `live` rows stay, because they load on a database without that state.
@@ -29,9 +29,9 @@ Removing every row with severity `blocker` or `skip` in layers `format` and `che
 | CUSTOMER_NUMBER_TAKEN | blocker | live | customers | 308 | K-CISLO-OBSAZENO | customer_number | A different live profile must hold 100002. |
 | NAME_MISSING | blocker | check | customers | 317 | K-BEZ-JMENA | last_name | No name and not anonymised. |
 | PHONE_INVALID | warning | check | customers | 318 | K-TELEFON-VADNY | phone | Loads with no phone. |
-| TBD_EMAIL_INVALID | warning | check | customers | 319 | K-MAIL-VADNY | email | Design §10.1: loads with no e-mail, with a warning. I9 names the code. |
-| TBD_NUMBER_REPEATED | blocker | check | customers | 320 | K-CISLO-DVAKRAT-1 | customer_number | Design §10.2: a number twice in the file. I9 names the code. |
-| TBD_NUMBER_REPEATED | blocker | check | customers | 321 | K-CISLO-DVAKRAT-2 | customer_number | The other row. |
+| EMAIL_INVALID | warning | check | customers | 319 | K-MAIL-VADNY | email | Design §10.1: loads with no e-mail, with a warning. |
+| CUSTOMER_NUMBER_REPEATED | blocker | check | customers | 320 | K-CISLO-DVAKRAT-1 | customer_number | Design §10.2: a number twice in the file. |
+| CUSTOMER_NUMBER_REPEATED | blocker | check | customers | 321 | K-CISLO-DVAKRAT-2 | customer_number | The other row. |
 | TEXT_INVALID | blocker | format | customers | 322 | K-ZNAK-VADNY | first_name | A control character. |
 | TEXT_TOO_LONG | blocker | format | customers | 323 | K-DLOUHY-DUVOD | block_reason | Over 500 characters. |
 | DATE_INVALID | blocker | format | customers | 324 | K-DATUM-VADNE | date_of_birth | A day the calendar does not have. |
@@ -41,21 +41,21 @@ Removing every row with severity `blocker` or `skip` in layers `format` and `che
 | BOOL_INVALID | skip | format | consents | 602 | K00102 | granted | Neither yes nor no. |
 | CUSTOMER_UNKNOWN | skip | check | consents | 603 | K-NENI | customer_id | Class S: skipped. |
 | VALUE_REQUIRED | skip | format | customer_notes | 15 | N-PRAZDNA | text | A note with no text. |
-| TBD_MEMBERSHIP_OVERLAP | warning | check | group_memberships | 62 | K00063 | valid_from | Design §7.6: the longer of two overlapping periods wins. I9 names the code. |
-| TBD_MEMBERSHIP_OVERLAP | warning | check | group_memberships | 63 | K00063 | valid_from | The shorter period. |
+| MEMBERSHIP_OVERLAP | warning | check | group_memberships | 62 | K00063 | valid_from | Design §7.6: the longer of two overlapping periods wins. |
+| MEMBERSHIP_OVERLAP | warning | check | group_memberships | 63 | K00063 | valid_from | The shorter period. |
 | CUSTOMER_UNKNOWN | blocker | check | group_memberships | 64 | K-NENI | customer_id | Class M: blocks. |
 | PASS_REMAINING_ABOVE_TOTAL | blocker | check | passes | 29 | PS-MOC | uses_remaining | More left than it ever held. |
 | INT_INVALID | blocker | format | passes | 30 | PS-SLOVY | uses_remaining | A word, not a number. |
 | INT_OUT_OF_RANGE | blocker | format | passes | 31 | PS-NULA | uses_total | A pass of no entries. |
-| TBD_LOCAL_TIME_MISSING | blocker | check | bookings | 3012 | B-LETNI-CAS | starts_at | Design §3.1: 02:30 does not exist that night. I9 names the code. |
-| TBD_LOCAL_TIME_AMBIGUOUS | warning | check | bookings | 3013 | B-ZIMNI-CAS | starts_at | Design §3.1: 02:30 happens twice that night; the first is taken. I9 names the code. |
+| LOCAL_TIME_MISSING | blocker | check | bookings | 3012 | B-LETNI-CAS | starts_at | Design §3.1: 02:30 does not exist that night. |
+| LOCAL_TIME_AMBIGUOUS | warning | check | bookings | 3013 | B-ZIMNI-CAS | starts_at | Design §3.1: 02:30 happens twice that night; the first is taken. |
 | BOOKING_OVERLAP | blocker | check | bookings | 3014 | B-PREKRYV-1 | starts_at | Overlaps B-PREKRYV-2. |
 | BOOKING_OVERLAP | blocker | check | bookings | 3015 | B-PREKRYV-2 | starts_at | Overlaps B-PREKRYV-1. |
 | RESOURCE_UNKNOWN | blocker | check | bookings | 3016 | B-KURT-NENI | resource_id | No such court in resources. |
 | CUSTOMER_UNKNOWN | skip | check | bookings | 3017 | R-ZAKAZNIK-NENI | customer_id | A past booking: skipped. |
 | HOLD_NOT_MOVED | skip | check | bookings | 3018 | R-CEKA | status | Waiting for payment in the old system. |
-| TBD_STATUS_CONTRADICTS_CUTOVER | blocker | check | bookings | 3019 | R-MINULE-BUDOUCI | status | Design §8.1: a past upcoming. I9 names the code. |
-| TBD_STATUS_CONTRADICTS_CUTOVER | blocker | check | bookings | 3020 | B-BUDOUCI-ODEHRANA | status | Design §8.1: a future played. I9 names the code. |
+| STATUS_CONTRADICTS_CUTOVER | blocker | check | bookings | 3019 | R-MINULE-BUDOUCI | status | Design §8.1: a past upcoming. |
+| STATUS_CONTRADICTS_CUTOVER | blocker | check | bookings | 3020 | B-BUDOUCI-ODEHRANA | status | Design §8.1: a future played. |
 | STATUS_UNKNOWN | blocker | format | bookings | 3021 | B-STAV | status | The map holds the word, the format does not know what it maps to. |
 | VALUE_REQUIRED | blocker | format | bookings | 3022 | B-BEZ-PLATBY | paid_amount | A future booking must say what was paid. |
 | MONEY_INVALID | blocker | format | bookings | 3023 | B-CENA-SLOVY | amount | A word, not an amount. |
@@ -65,7 +65,7 @@ Removing every row with severity `blocker` or `skip` in layers `format` and `che
 | INSTANT_INVALID | skip | format | bookings | 3027 | R-CAS-VADNY | ends_at | A past booking: skipped. |
 | DATE_INVALID | skip | format | visits | 502 | NV-DEN | day | A month the calendar does not have. |
 | CUSTOMER_UNKNOWN | skip | check | past_payments | 502 | P-BEZ-KLIENTA | customer_id | Class S: skipped. |
-| TBD_PAYMENT_WITHOUT_TARGET | skip | check | past_payments | 503 | P-K-NICEMU | order_id | Design §3.3: order or booking. I9 names the code. |
+| PAYMENT_WITHOUT_TARGET | skip | check | past_payments | 503 | P-K-NICEMU | order_id | Design §3.3: order or booking. |
 | CREDIT_NEGATIVE | blocker | format | credit_balances | 42 | K00096 | balance | Owed money belongs in debts. |
 | FILE_NAME_INVALID | skip | format | billing_documents | 21 | DOK-CESTA | pdf_file | A path, not a plain name. |
 

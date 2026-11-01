@@ -602,7 +602,7 @@ module.exports = {
       to: {
         path: '^src/platform/',
         pathNot:
-          '^src/platform/(db/|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|data-job\\.runner|store/filesystem\\.driver)\\.ts$)',
+          '^src/platform/(db/|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|catalog|data-job\\.runner|store/filesystem\\.driver)\\.ts$)',
       },
     },
     {
