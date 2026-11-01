@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { MailIcon, PhoneIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { addressLines } from 'src/utils/address'
 import { mailtoHref, telHref } from 'src/utils/contactLinks'
 import { OSM_COPYRIGHT_URL, routeUrl } from 'src/utils/mapLinks'
@@ -38,8 +39,9 @@ export const PublicHomeDetails = ({ site, hours, hoursPending }: Props) => {
   if (!hoursPending && !hasHours && !hasPlace && !hasContacts) return null
   return (
     <InfoCard>
-      {hoursPending && <PublicOpeningHoursSkeleton />}
-      {hasHours && <PublicOpeningHours hours={hours} />}
+      <LoadSwap loading={hoursPending} skeleton={<PublicOpeningHoursSkeleton />}>
+        {hasHours && <PublicOpeningHours hours={hours} />}
+      </LoadSwap>
       {hasPlace && (
         <InfoSection aria-label={t('publicHome.place')}>
           <InfoCaption>{t('publicHome.place')}</InfoCaption>

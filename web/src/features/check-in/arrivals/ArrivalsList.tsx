@@ -7,10 +7,10 @@ import { mockupTokens } from 'src/app/tokens'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CheckIcon, ChevronRightIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StaggerGroup } from 'src/components/motion/StaggerGroup'
 import { StateIcon } from 'src/components/StateIcon'
 import { StatusBadge } from 'src/components/StatusBadge'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { HiddenText } from 'src/components/visuallyHidden'
 import { formatMinute } from 'src/utils/localTime'
 
@@ -55,26 +55,10 @@ const useCaption = () => {
 }
 
 // G-K2: who is expected in the next hour, by start then name, or a picked customer's bookings today (G-K9).
-export const ArrivalsList = ({ arrivals, pickedName, openBookingId, onOpen }: ArrivalsListProps) => {
+const ArrivalsContent = ({ arrivals, pickedName, openBookingId, onOpen }: ArrivalsListProps) => {
   const { t } = useTranslation()
   const caption = useCaption()
-  const { showLoader, showContent } = useLoaderVisibility(arrivals.isPending)
-  if (showLoader)
-    return (
-      <ListSurface>
-        <HiddenText role="status">{t('checkIn.arrivals.loading')}</HiddenText>
-        {SKELETON_ROWS.map((row) => (
-          <ListRow key={row} aria-hidden>
-            <Skeleton variant="text" width={ck.timeColumn} />
-            <Grow>
-              <Skeleton variant="text" width={ck.arrivalSkeletonName} />
-              <Skeleton variant="text" width={ck.arrivalSkeletonLine} />
-            </Grow>
-          </ListRow>
-        ))}
-      </ListSurface>
-    )
-  if (!showContent) return null
+  if (arrivals.isPending) return null
   if (arrivals.isError)
     return (
       <Card>
@@ -89,7 +73,7 @@ export const ArrivalsList = ({ arrivals, pickedName, openBookingId, onOpen }: Ar
         </EmptyBlock>
       </Card>
     )
-  const items = arrivals.data?.items ?? []
+  const items = arrivals.data.items
   if (items.length === 0)
     return (
       <Card>
@@ -100,7 +84,7 @@ export const ArrivalsList = ({ arrivals, pickedName, openBookingId, onOpen }: Ar
         </EmptyBlock>
       </Card>
     )
-  const mode = arrivals.data?.mode ?? 'when_needed'
+  const mode = arrivals.data.mode
   return (
     <>
       <ListSurface as={StaggerGroup}>
@@ -136,3 +120,27 @@ export const ArrivalsList = ({ arrivals, pickedName, openBookingId, onOpen }: Ar
     </>
   )
 }
+
+const ArrivalsSkeleton = () => {
+  const { t } = useTranslation()
+  return (
+    <ListSurface>
+      <HiddenText role="status">{t('checkIn.arrivals.loading')}</HiddenText>
+      {SKELETON_ROWS.map((row) => (
+        <ListRow key={row} aria-hidden>
+          <Skeleton variant="text" width={ck.timeColumn} />
+          <Grow>
+            <Skeleton variant="text" width={ck.arrivalSkeletonName} />
+            <Skeleton variant="text" width={ck.arrivalSkeletonLine} />
+          </Grow>
+        </ListRow>
+      ))}
+    </ListSurface>
+  )
+}
+
+export const ArrivalsList = (props: ArrivalsListProps) => (
+  <LoadSwap loading={props.arrivals.isPending} skeleton={<ArrivalsSkeleton />}>
+    <ArrivalsContent {...props} />
+  </LoadSwap>
+)

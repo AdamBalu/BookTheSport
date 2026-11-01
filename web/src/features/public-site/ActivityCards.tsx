@@ -4,6 +4,7 @@ import { Typography } from '@mui/material'
 
 import { useBookingAvailabilityGetActivities } from 'src/api/endpoints/booking-availability/booking-availability'
 import { ChevronRightIcon, CourtIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { pickerPath } from 'src/utils/bookingPaths'
 
 import {
@@ -35,42 +36,45 @@ export const ActivityCards = () => {
   return (
     <Section aria-labelledby={headingId}>
       <Heading id={headingId}>{t('publicHome.activities.title')}</Heading>
-      {activities.data ? (
-        <Tiles>
-          {activities.data.map((activity, index, all) => {
-            const off = activity.today.state !== 'free'
-            const infoId = `${headingId}-${activity.id}`
-            const { wide, roomy } = activityTileLayout(index, all.length)
-            return (
-              <Tile
-                key={activity.id}
-                wide={wide}
-                to={pickerPath(activity.id)}
-                aria-label={t('publicHome.activities.book', { name: activity.name })}
-                aria-describedby={infoId}
-              >
-                <TileIcon muted={off} roomy={roomy}>
-                  <CourtIcon />
-                </TileIcon>
-                <TileText id={infoId}>
-                  <TileTop>
-                    <TileName>{activity.name}</TileName>
-                    <Typography variant="caption" component="span">
-                      {t('publicHome.activities.courts', { count: activity.resourceCount })}
-                    </Typography>
-                  </TileTop>
-                  <Availability muted={off}>
-                    {t(`publicHome.activities.${todayKey(activity.today)}`, { count: activity.today.freeCount })}
-                  </Availability>
-                </TileText>
-                <ChevronRightIcon />
-              </Tile>
-            )
-          })}
-        </Tiles>
-      ) : (
-        <ActivityTilesSkeleton label={t('publicHome.activities.loading')} />
-      )}
+      <LoadSwap
+        loading={activities.isPending}
+        skeleton={<ActivityTilesSkeleton label={t('publicHome.activities.loading')} />}
+      >
+        {activities.data && (
+          <Tiles>
+            {activities.data.map((activity, index, all) => {
+              const off = activity.today.state !== 'free'
+              const infoId = `${headingId}-${activity.id}`
+              const { wide, roomy } = activityTileLayout(index, all.length)
+              return (
+                <Tile
+                  key={activity.id}
+                  wide={wide}
+                  to={pickerPath(activity.id)}
+                  aria-label={t('publicHome.activities.book', { name: activity.name })}
+                  aria-describedby={infoId}
+                >
+                  <TileIcon muted={off} roomy={roomy}>
+                    <CourtIcon />
+                  </TileIcon>
+                  <TileText id={infoId}>
+                    <TileTop>
+                      <TileName>{activity.name}</TileName>
+                      <Typography variant="caption" component="span">
+                        {t('publicHome.activities.courts', { count: activity.resourceCount })}
+                      </Typography>
+                    </TileTop>
+                    <Availability muted={off}>
+                      {t(`publicHome.activities.${todayKey(activity.today)}`, { count: activity.today.freeCount })}
+                    </Availability>
+                  </TileText>
+                  <ChevronRightIcon />
+                </Tile>
+              )
+            })}
+          </Tiles>
+        )}
+      </LoadSwap>
     </Section>
   )
 }

@@ -6,11 +6,11 @@ import { Button, Card, Skeleton, Typography } from '@mui/material'
 import { Pager, ResultStack } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberedPager } from 'src/components/NumberedPager'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { StateView } from 'src/components/StateView'
 import { TableSkeleton } from 'src/components/TableSkeleton'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { Table } from './CustomersListView.styles'
@@ -21,7 +21,7 @@ import type { FilterGroup } from './useFilterGroups'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { CustomerRowPage, ErrorDto } from 'src/api/model'
 
-const SKELETON_ROWS = 8
+const SKELETON_ROWS = 16
 const SKELETON_COLUMNS = 3
 
 type CustomerRowsProps = {
@@ -45,7 +45,7 @@ const Lead = () => (
 
 // The list's result area (G-L1): the table skeleton on the first load, the empty filter result with its one action,
 // the rows with the pager, the count for a query, and a page past the end handing over to the last page.
-export const CustomerRows = ({
+const CustomerRowsContent = ({
   rows,
   pageNumber,
   targetForPage,
@@ -57,7 +57,6 @@ export const CustomerRows = ({
 }: CustomerRowsProps) => {
   const { t } = useTranslation()
   const top = useRef<HTMLDivElement>(null)
-  const { showLoader } = useLoaderVisibility(rows.isPending)
   if (rows.isError && !rows.data)
     return (
       <StateView
@@ -77,10 +76,7 @@ export const CustomerRows = ({
         }
       />
     )
-  if (!rows.data)
-    return showLoader ? (
-      <TableSkeleton rows={SKELETON_ROWS} columns={SKELETON_COLUMNS} lead={<Lead />} table={Table} />
-    ) : null
+  if (!rows.data) return null
 
   const { data: items, total, pageCount, pageSize } = rows.data
   if (items.length === 0 && (pageNumber > 0 || rows.data.pageNumber > 0)) {
@@ -147,3 +143,12 @@ export const CustomerRows = ({
     </ResultStack>
   )
 }
+
+export const CustomerRows = (props: CustomerRowsProps) => (
+  <LoadSwap
+    loading={props.rows.isPending}
+    skeleton={<TableSkeleton rows={SKELETON_ROWS} columns={SKELETON_COLUMNS} lead={<Lead />} table={Table} />}
+  >
+    <CustomerRowsContent {...props} />
+  </LoadSwap>
+)

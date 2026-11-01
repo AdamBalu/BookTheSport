@@ -7,8 +7,8 @@ import { useMyHoldingsGetMine } from 'src/api/endpoints/holdings/holdings'
 import { useMyProductOrdersGetDeskShop, useMyProductOrdersGetShop } from 'src/api/endpoints/payments/payments'
 import { WALLET_ROUTE } from 'src/app/routes'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageStack } from 'src/components/PageStack'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 import { WalletHeader } from 'src/components/wallet-tabs/WalletHeader'
 
@@ -97,7 +97,6 @@ export const PassesView = () => {
   const desk = useMyProductOrdersGetDeskShop()
   const wallet = useWalletGetWallet({ query: { refetchOnMount: 'always' } })
   const pending = holdings.isPending || shop.isPending || desk.isPending || wallet.isPending
-  const { showLoader } = useLoaderVisibility(pending)
   const tab = usePassesTab()
   if (tab.known && !tab.shown && !tab.failed) return <Navigate to={WALLET_ROUTE} replace />
   const content = () => {
@@ -118,16 +117,18 @@ export const PassesView = () => {
           </RenewButton>
         </Group>
       )
-    if (holdings.data && shop.data && !pending && !showLoader)
-      return (
-        <PassesContent
-          holdings={holdings.data}
-          shop={shop.data}
-          atDesk={desk.data ?? NOTHING}
-          debtMinor={wallet.data?.debtMinor ?? 0}
-        />
-      )
-    return showLoader ? <PassesSkeleton /> : null
+    return (
+      <LoadSwap loading={pending} skeleton={<PassesSkeleton />}>
+        {holdings.data && shop.data && (
+          <PassesContent
+            holdings={holdings.data}
+            shop={shop.data}
+            atDesk={desk.data ?? NOTHING}
+            debtMinor={wallet.data?.debtMinor ?? 0}
+          />
+        )}
+      </LoadSwap>
+    )
   }
   return (
     <PageStack>

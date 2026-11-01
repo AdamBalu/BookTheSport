@@ -51,3 +51,16 @@ export const REFUNDS_ROUTE = '/reception/refunds'
 // The tablet by the entrance: no sign-in, a kiosk token in this device's storage.
 export const SELF_CHECK_IN_ROUTE = '/self-check-in'
 export const DEV_COMPONENTS_ROUTE = '/dev/components'
+
+const PRODUCT_TAB = new RegExp(`^${ADMIN_PRODUCTS_HOME_ROUTE}(/|$)`)
+const PICKER = /^\/book(\/(?!checkout|confirmed)[^/]+)?$/
+
+// Which screen a path shows: tabs by route, and the picker of each activity, are one screen, so moving between them is
+// no arrival. Everything else is its own path.
+export const screenOf = (pathname: string) => {
+  if (PICKER.test(pathname)) return BOOK_ROUTE
+  if (PRODUCT_TAB.test(pathname)) return ADMIN_PRODUCTS_HOME_ROUTE
+  if (pathname === PASSES_ROUTE) return WALLET_ROUTE
+  if (pathname === ADMIN_LOOK_DETAILS_ROUTE) return ADMIN_LOOK_ROUTE
+  return pathname
+}

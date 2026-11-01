@@ -8,10 +8,10 @@ import { mockupTokens } from 'src/app/tokens'
 import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { PlusIcon } from 'src/components/icons/icons'
-import { useSettled } from 'src/components/motion/useSettled'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
+import { usePageSettled } from 'src/components/motion/useSettled'
 import { PageStack } from 'src/components/PageStack'
 import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { HiddenText } from 'src/components/visuallyHidden'
 
 import { CalendarError, NoActivity } from './CalendarStates'
@@ -41,8 +41,7 @@ export const ReceptionCalendarView = () => {
   const activities = useCalendarGetActivities()
   const list = activities.data ?? []
   const params = useCalendarParams(list)
-  const settled = useSettled()
-  const { showLoader } = useLoaderVisibility(activities.isPending)
+  const settled = usePageSettled()
   const [target, setTarget] = useState<NewBookingTarget | null>(null)
   const [paying, setPaying] = useState<DeskPaymentsGetDueParams | null>(null)
   const { activity } = params
@@ -71,8 +70,7 @@ export const ReceptionCalendarView = () => {
 
   const body = () => {
     if (activities.isError) return <CalendarError onRetry={() => void activities.refetch()} />
-    if (activities.isPending)
-      return showLoader ? <GridSkeleton columns={mockupTokens.receptionCalendar.skeletonColumns} /> : null
+    if (activities.isPending) return null
     if (!activity) return <NoActivity />
     const View = params.view === 'week' ? WeekView : DayView
     return (
@@ -160,7 +158,12 @@ export const ReceptionCalendarView = () => {
           </Button>
         )}
       </HeaderRow>
-      {body()}
+      <LoadSwap
+        loading={activities.isPending}
+        skeleton={<GridSkeleton columns={mockupTokens.receptionCalendar.skeletonColumns} />}
+      >
+        {body()}
+      </LoadSwap>
       <NewBookingDialog
         target={target}
         onClose={() => {

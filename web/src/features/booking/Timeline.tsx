@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { CheckIcon, PlusIcon } from 'src/components/icons/icons'
-import { useSettled } from 'src/components/motion/useSettled'
+import { usePageSettled } from 'src/components/motion/useSettled'
 import { OptionAttributes } from 'src/components/select/OptionAttributes'
 import { useCourtAttributes } from 'src/components/select/useCourtAttributes'
 import { useElementSize } from 'src/components/useElementSize'
@@ -53,7 +53,7 @@ export const Timeline = ({
   const drag = useTimelineDrag(chosenBlocks, dragPreview, onDrag)
   const blocks = drag.shown ?? chosenBlocks
   const { t } = useTranslation()
-  const settled = useSettled()
+  const settled = usePageSettled()
   const attributesOf = useCourtAttributes()
   const { width, ref } = useElementSize()
   const [more, setMore] = useState(true)

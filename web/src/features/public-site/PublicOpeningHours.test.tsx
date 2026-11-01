@@ -290,7 +290,7 @@ describe('PublicOpeningHours', () => {
     renderWithProviders(<PublicHomeView />, { signedIn: false })
 
     expect(await screen.findByText('Jižní 1234/5')).toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Opening hours' })).toHaveAttribute('aria-busy', 'true')
+    expect(await screen.findByRole('status', { name: 'Opening hours' })).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByRole('region', { name: 'Opening hours' })).not.toBeInTheDocument()
   })
 })

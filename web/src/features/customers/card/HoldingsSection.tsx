@@ -5,6 +5,7 @@ import { useReceptionHoldingsGetOfCustomer } from 'src/api/endpoints/holdings/ho
 import { mockupTokens } from 'src/app/tokens'
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 
 import { AdjustPassDialog } from './AdjustPassDialog'
 import { Block } from './CustomerCardView.styles'
@@ -17,31 +18,20 @@ import { useEndedRows } from './useEndedRows'
 import { VoidHoldingDialog } from './VoidHoldingDialog'
 
 import type { HoldingDialog } from './holdingDialog'
-import type { CustomerCardDto } from 'src/api/model'
+import type { CustomerCardDto, HoldingsDto } from 'src/api/model'
 
 // G-V9: what the customer holds, from the server's figures. Live ones in the list, ended ones behind "Skončené (N)", the
 // vouchers this customer bought in a block of their own that goes when there are none. Platform support sees no money.
-export const HoldingsSection = ({ card }: { card: CustomerCardDto }) => {
+const HoldingsContent = ({ card, holdings }: { card: CustomerCardDto; holdings: HoldingsDto }) => {
   const { t } = useCardCopy()
   const endedRows = useEndedRows()
   const [dialog, setDialog] = useState<HoldingDialog | null>(null)
-  const reading = useReceptionHoldingsGetOfCustomer(card.id, { query: { enabled: !card.viewer.support } })
-  if (card.viewer.support || reading.isError) return null
   const title = t('holdings.title')
-  if (reading.isPending)
-    return (
-      <Block aria-label={title}>
-        <Typography variant="subtitle1" component="h2">
-          {title}
-        </Typography>
-        <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
-      </Block>
-    )
-  const { passes, memberships, vouchers } = reading.data
+  const { passes, memberships, vouchers } = holdings
   const livePasses = passes.filter(({ state }) => state === 'usable' || state === 'upcoming')
   const liveMemberships = memberships.filter(({ state }) => state === 'active' || state === 'upcoming')
   const liveVouchers = vouchers.filter(({ state }) => state === 'usable' || state === 'preparing')
-  const ended = endedRows(reading.data)
+  const ended = endedRows(holdings)
   const close = () => {
     setDialog(null)
   }
@@ -103,5 +93,26 @@ export const HoldingsSection = ({ card }: { card: CustomerCardDto }) => {
         onClose={close}
       />
     </>
+  )
+}
+
+export const HoldingsSection = ({ card }: { card: CustomerCardDto }) => {
+  const { t } = useCardCopy()
+  const reading = useReceptionHoldingsGetOfCustomer(card.id, { query: { enabled: !card.viewer.support } })
+  if (card.viewer.support || reading.isError) return null
+  return (
+    <LoadSwap
+      loading={reading.isPending}
+      skeleton={
+        <Block aria-label={t('holdings.title')}>
+          <Typography variant="subtitle1" component="h2">
+            {t('holdings.title')}
+          </Typography>
+          <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
+        </Block>
+      }
+    >
+      {reading.data && <HoldingsContent card={card} holdings={reading.data} />}
+    </LoadSwap>
   )
 }

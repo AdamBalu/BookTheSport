@@ -6,6 +6,7 @@ import { usePriceListsGet, usePriceListsGetAll } from 'src/api/endpoints/price-l
 import { useCentre } from 'src/centre/useCentre'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, TagIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { StateView } from 'src/components/StateView'
 import { centreToday } from 'src/utils/localTime'
 
@@ -110,7 +111,9 @@ export const ActivityPriceLists = ({ activity, activities, courts, groups, onAct
       <>
         <PriceListsHeader publish={{ disabled: true, pending: false, onPublish: () => undefined }} />
         {sportSelect}
-        <EditorSkeleton />
+        <LateSkeleton>
+          <EditorSkeleton />
+        </LateSkeleton>
       </>
     )
   return (

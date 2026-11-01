@@ -4,11 +4,11 @@ import { Skeleton, Typography } from '@mui/material'
 import { useCreditSettingsGet } from 'src/api/endpoints/credit-settings/credit-settings'
 import { tokens } from 'src/app/tokens'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { ProductTabs } from 'src/components/product-tabs/ProductTabs'
 import { StackCard } from 'src/components/StackCard'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { Cards, Fields } from './CreditSettings.styles'
 import { ExpiryCard } from './ExpiryCard'
@@ -29,7 +29,6 @@ const CardSkeleton = () => (
 export const CreditSettingsView = () => {
   const { t } = useTranslation()
   const settings = useCreditSettingsGet({ query: { retry: false } })
-  const { showLoader } = useLoaderVisibility(settings.isPending)
   return (
     <PageStack>
       <PageHeader>
@@ -39,19 +38,22 @@ export const CreditSettingsView = () => {
       </PageHeader>
       <ProductTabs />
       {settings.isError && !settings.data && <WarnNote>{t('creditSettings.loadFailed')}</WarnNote>}
-      {settings.data ? (
-        <Cards stackOnPhone>
-          <TopUpCard settings={settings.data} />
-          <ExpiryCard settings={settings.data} />
-        </Cards>
-      ) : (
-        showLoader && (
+      <LoadSwap
+        loading={settings.isPending}
+        skeleton={
           <Cards stackOnPhone aria-busy="true">
             <CardSkeleton />
             <CardSkeleton />
           </Cards>
-        )
-      )}
+        }
+      >
+        {settings.data && (
+          <Cards stackOnPhone>
+            <TopUpCard settings={settings.data} />
+            <ExpiryCard settings={settings.data} />
+          </Cards>
+        )}
+      </LoadSwap>
     </PageStack>
   )
 }

@@ -1,9 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '@mui/material'
 
-import { useActivitiesGetAll, useResourcesGetAll } from 'src/api/endpoints/catalogue/catalogue'
+import {
+  type ActivitiesGetAllQueryResult,
+  type ResourcesGetAllQueryResult,
+  useActivitiesGetAll,
+  useResourcesGetAll,
+} from 'src/api/endpoints/catalogue/catalogue'
 import { useCentre } from 'src/centre/useCentre'
 import { AlertIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { SectionColumn } from 'src/components/SectionColumn'
 import { StateView } from 'src/components/StateView'
 import { centreToday } from 'src/utils/localTime'
@@ -15,17 +21,22 @@ import { courtsOf } from './openingHours.format'
 import { OpeningHoursSkeleton } from './OpeningHoursSkeleton'
 import { ScheduleEditor } from './ScheduleEditor'
 
+import type { UseQueryResult } from '@tanstack/react-query'
+
 // Archived courts and sports too: an exception or closure may still name one.
 const CATALOGUE_PARAMS = { pageSize: LIST_PAGE_SIZE, includeArchived: true }
 
 // screen-admin-opening-hours: the weekly hours of the centre or one court, the exceptions and the court closures.
-export const OpeningHoursView = () => {
+type OpeningHoursContentProps = {
+  resources: UseQueryResult<ResourcesGetAllQueryResult, unknown>
+  activities: UseQueryResult<ActivitiesGetAllQueryResult, unknown>
+}
+
+const OpeningHoursContent = ({ resources, activities }: OpeningHoursContentProps) => {
   const { t } = useTranslation()
   const today = centreToday(useCentre().timezone)
-  const resources = useResourcesGetAll(CATALOGUE_PARAMS)
-  const activities = useActivitiesGetAll(CATALOGUE_PARAMS)
 
-  if (resources.isPending || activities.isPending) return <OpeningHoursSkeleton />
+  if (resources.isPending || activities.isPending) return null
   if (resources.isError || activities.isError)
     return (
       <StateView
@@ -58,5 +69,15 @@ export const OpeningHoursView = () => {
         </SectionColumn>
       }
     />
+  )
+}
+
+export const OpeningHoursView = () => {
+  const resources = useResourcesGetAll(CATALOGUE_PARAMS)
+  const activities = useActivitiesGetAll(CATALOGUE_PARAMS)
+  return (
+    <LoadSwap loading={resources.isPending || activities.isPending} skeleton={<OpeningHoursSkeleton />}>
+      <OpeningHoursContent resources={resources} activities={activities} />
+    </LoadSwap>
   )
 }

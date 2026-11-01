@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { AlertIcon, PlusIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 import { useItemDialog } from 'src/components/useItemDialog'
@@ -42,7 +43,6 @@ export const CustomerGroupsView = () => {
           {t('customerGroups.new')}
         </Button>
       </PageHeader>
-      {groups.isPending && <GroupsTableSkeleton />}
       {groups.isError && (
         <StateView
           inline
@@ -61,12 +61,14 @@ export const CustomerGroupsView = () => {
           }
         />
       )}
-      {groups.isSuccess && (
-        <GroupsColumn>
-          <GroupsTable groups={all.filter((group) => group.archivedAt === null)} onEdit={dialog.show} />
-          <ArchivedGroups groups={all.filter((group) => group.archivedAt !== null)} />
-        </GroupsColumn>
-      )}
+      <LoadSwap loading={groups.isPending} skeleton={<GroupsTableSkeleton />}>
+        {groups.isSuccess && (
+          <GroupsColumn>
+            <GroupsTable groups={all.filter((group) => group.archivedAt === null)} onEdit={dialog.show} />
+            <ArchivedGroups groups={all.filter((group) => group.archivedAt !== null)} />
+          </GroupsColumn>
+        )}
+      </LoadSwap>
       <GroupDialog open={dialog.open} group={dialog.item} onClose={dialog.close} />
     </>
   )

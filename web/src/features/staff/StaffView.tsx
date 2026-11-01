@@ -5,6 +5,7 @@ import { Button, Typography } from '@mui/material'
 import { useStaffGetAll } from 'src/api/endpoints/staff/staff'
 import { useMe } from 'src/auth/useMe'
 import { AlertIcon, MailIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 
@@ -52,7 +53,6 @@ export const StaffView = () => {
           {t('staff.invite')}
         </Button>
       </PageHeader>
-      {staff.isPending && <StaffTableSkeleton />}
       {staff.isError && (
         <StateView
           inline
@@ -71,7 +71,9 @@ export const StaffView = () => {
           }
         />
       )}
-      {staff.isSuccess && <StaffTable members={staff.data.data} selfId={selfId} onEdit={openDialog} />}
+      <LoadSwap loading={staff.isPending} skeleton={<StaffTableSkeleton />}>
+        {staff.isSuccess && <StaffTable members={staff.data.data} selfId={selfId} onEdit={openDialog} />}
+      </LoadSwap>
       <StaffDialog
         member={dialog.open ? dialog.member : null}
         open={dialog.open}

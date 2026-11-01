@@ -5,6 +5,7 @@ import { useCompanyGet, useCompanyGetNumberSeries } from 'src/api/endpoints/cent
 import { usePaymentGatewayGet } from 'src/api/endpoints/payment-gateway/payment-gateway'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { AlertIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { Notice } from 'src/components/Notice'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
@@ -60,37 +61,39 @@ export const CompanyView = () => {
             </Button>
           }
         />
-      ) : company.data && series.data && gateway.data ? (
-        <>
-          {!company.data.complete && (
-            <Notice tone="caution" role="status">
-              <AlertIcon />
-              <span>
-                {missing.length > 0
-                  ? t(missing.length === 1 ? 'company.incompleteOne' : 'company.incomplete', {
-                      fields: new Intl.ListFormat(i18n.language).format(
-                        missing.map((field) => t(`company.missing.${field}`)),
-                      ),
-                    })
-                  : t('errors.COMPANY_INCOMPLETE')}
-              </span>
-            </Notice>
-          )}
-          <ColumnsGrid>
-            <CardColumn>
-              <CompanyDetailsCard company={company.data} writes={writes} />
-              <VatCard company={company.data} writes={writes} />
-              <NumberSeriesCard series={series.data} writes={writes} />
-            </CardColumn>
-            <CardColumn>
-              <GatewayCard gateway={gateway.data} companyComplete={company.data.complete} />
-              <GatewaySetupCard gateway={gateway.data} />
-              <GatewayMethodsCard connected={gateway.data.account !== null} />
-            </CardColumn>
-          </ColumnsGrid>
-        </>
       ) : (
-        <CompanySkeleton />
+        <LoadSwap loading={company.isPending || series.isPending || gateway.isPending} skeleton={<CompanySkeleton />}>
+          {company.data && series.data && gateway.data && (
+            <>
+              {!company.data.complete && (
+                <Notice tone="caution" role="status">
+                  <AlertIcon />
+                  <span>
+                    {missing.length > 0
+                      ? t(missing.length === 1 ? 'company.incompleteOne' : 'company.incomplete', {
+                          fields: new Intl.ListFormat(i18n.language).format(
+                            missing.map((field) => t(`company.missing.${field}`)),
+                          ),
+                        })
+                      : t('errors.COMPANY_INCOMPLETE')}
+                  </span>
+                </Notice>
+              )}
+              <ColumnsGrid>
+                <CardColumn>
+                  <CompanyDetailsCard company={company.data} writes={writes} />
+                  <VatCard company={company.data} writes={writes} />
+                  <NumberSeriesCard series={series.data} writes={writes} />
+                </CardColumn>
+                <CardColumn>
+                  <GatewayCard gateway={gateway.data} companyComplete={company.data.complete} />
+                  <GatewaySetupCard gateway={gateway.data} />
+                  <GatewayMethodsCard connected={gateway.data.account !== null} />
+                </CardColumn>
+              </ColumnsGrid>
+            </>
+          )}
+        </LoadSwap>
       )}
     </PageStack>
   )

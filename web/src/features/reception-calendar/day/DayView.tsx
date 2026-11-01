@@ -8,7 +8,7 @@ import {
   useCalendarGetDayStamp,
 } from 'src/api/endpoints/reception-calendar/reception-calendar'
 import { DayTitlePicker } from 'src/components/date/DayTitlePicker'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatLongDay } from 'src/utils/bookingFormat'
 import { addDays } from 'src/utils/localTime'
 
@@ -50,7 +50,6 @@ export const DayView = ({
   const live = useCalendarStamp(stamp, day.data?.stamp, () => {
     void queryClient.invalidateQueries({ queryKey: getCalendarGetDayQueryKey(params) })
   })
-  const { showLoader } = useLoaderVisibility(day.isPending)
   const shown = day.data
   const closed =
     shown !== undefined && (shown.span === null || (shown.state === 'closed' && shown.bookings.length === 0))
@@ -73,7 +72,7 @@ export const DayView = ({
 
   const body = () => {
     if (day.isError && !shown) return <CalendarError onRetry={() => void day.refetch()} />
-    if (!shown) return showLoader ? <GridSkeleton columns={activity.resources.length} /> : null
+    if (!shown) return null
     if (closed || shown.span === null)
       return <ClosedDay date={shown.date} activity={activity.name} nextOpen={nextOpen} onGo={go} />
     return (
@@ -131,7 +130,9 @@ export const DayView = ({
       <CalendarLegend />
       {notice}
       <GridAndPanel>
-        {body()}
+        <LoadSwap loading={day.isPending} skeleton={<GridSkeleton columns={activity.resources.length} />}>
+          {body()}
+        </LoadSwap>
         {panel}
       </GridAndPanel>
     </>

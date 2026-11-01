@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { motion } from 'src/app/motion'
+import { useInShell } from 'src/components/inShellContext'
 
 const SETTLE_AFTER = motion.enter + (motion.staggerCap - 1) * motion.stagger
 
@@ -16,4 +17,10 @@ export const useSettled = () => {
     }
   }, [])
   return settled
+}
+
+// In a page: a shell's one entrance (ShellOutlet, LoadSwap) already brings its content in, so nothing enters a second time.
+export const usePageSettled = () => {
+  const settled = useSettled()
+  return useInShell() || settled
 }

@@ -4,6 +4,7 @@ import { usePublicOpeningHoursGet } from 'src/api/endpoints/opening-hours/openin
 import { usePublicSiteGet } from 'src/api/endpoints/site/site'
 import { CentreLogo } from 'src/components/CentreLogo'
 import { ErrorView } from 'src/components/ErrorView'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
 
 import { ActivityCards } from './ActivityCards'
@@ -28,17 +29,18 @@ export const PublicHomeView = () => {
         {guest && <BarSignIn />}
       </PhoneAppBar>
       {site.isError && <ErrorView inline />}
-      {site.isPending && <PublicHomeSkeleton />}
-      {site.isSuccess && (
-        <Page photos={site.data.photos.length > 0}>
-          <PublicHomeHero site={site.data} />
-          <ActivityCards />
-          {site.data.photos.length > 0 && <HeroPhotos photos={site.data.photos} />}
-          {site.data.description && <Description>{site.data.description}</Description>}
-          <PublicHomeDetails site={site.data} hours={hours.data} hoursPending={hours.isPending} />
-          <CentreTextLinks site={site.data} />
-        </Page>
-      )}
+      <LoadSwap loading={site.isPending} skeleton={<PublicHomeSkeleton />}>
+        {site.isSuccess && (
+          <Page photos={site.data.photos.length > 0}>
+            <PublicHomeHero site={site.data} />
+            <ActivityCards />
+            {site.data.photos.length > 0 && <HeroPhotos photos={site.data.photos} />}
+            {site.data.description && <Description>{site.data.description}</Description>}
+            <PublicHomeDetails site={site.data} hours={hours.data} hoursPending={hours.isPending} />
+            <CentreTextLinks site={site.data} />
+          </Page>
+        )}
+      </LoadSwap>
     </>
   )
 }

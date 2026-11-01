@@ -3,17 +3,17 @@ import { useTranslation } from 'react-i18next'
 import { generatePath, Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Button, Card, Typography } from '@mui/material'
 
-import { useCustomerCardGet } from 'src/api/endpoints/customer-desk/customer-desk'
+import { type CustomerCardGetQueryResult, useCustomerCardGet } from 'src/api/endpoints/customer-desk/customer-desk'
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { SectionColumn } from 'src/components/SectionColumn'
 import { StateView } from 'src/components/StateView'
 import { useItemDialog } from 'src/components/useItemDialog'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { apiErrorCode, apiErrorDetails, apiErrorStatus } from 'src/utils/apiError'
 
 import { MergeDialog, type MergePair } from '../merge/MergeDialog'
@@ -38,15 +38,13 @@ import { TrustedPayLater } from './TrustedPayLater'
 import { UpcomingBookings } from './UpcomingBookings'
 import { type MergedState, useMergedToast } from './useMergedToast'
 
+import type { UseQueryResult } from '@tanstack/react-query'
 import type { ProfileSideDto } from 'src/api/model'
 
 const NOT_FOUND = 404
 
-const CustomerCard = ({ customerId }: { customerId: string }) => {
+const CustomerCard = ({ query }: { query: UseQueryResult<CustomerCardGetQueryResult, unknown> }) => {
   const { t } = useTranslation()
-  // Opening the card is the personal-data view (CUS-5): never prefetched, not re-read on focus (§2.10).
-  const query = useCustomerCardGet(customerId, { query: { refetchOnWindowFocus: false } })
-  const { showLoader } = useLoaderVisibility(query.isPending)
   const [dialog, setDialog] = useState<'contact' | 'sell' | 'block' | 'anonymise' | null>(null)
   const merge = useItemDialog<MergePair>()
   const navigate = useNavigate()
@@ -92,7 +90,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
       />
     )
   }
-  if (!query.isSuccess) return showLoader ? <CardSkeleton /> : null
+  if (!query.isSuccess) return null
   const card = query.data
   if (card.anonymisedAt !== null) return <AnonymisedCard card={card} anonymisedAt={card.anonymisedAt} />
   const mergeWith = (duplicate: ProfileSideDto | undefined) => {
@@ -155,6 +153,16 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
   )
 }
 
+const CustomerCardSwap = ({ customerId }: { customerId: string }) => {
+  // Opening the card is the personal-data view (CUS-5): never prefetched, not re-read on focus (§2.10).
+  const query = useCustomerCardGet(customerId, { query: { refetchOnWindowFocus: false } })
+  return (
+    <LoadSwap loading={query.isPending} skeleton={<CardSkeleton />}>
+      <CustomerCard query={query} />
+    </LoadSwap>
+  )
+}
+
 // screen-reception-customer-card: the desk search, then everything reception checks about one customer and acts on
 // (CUS-2, CUS-3, CUS-7). A card per customer id, so moving to another customer starts with a fresh one.
 export const CustomerCardView = () => {
@@ -164,7 +172,7 @@ export const CustomerCardView = () => {
       <PageHeader>
         <CustomerSearchField />
       </PageHeader>
-      <CustomerCard key={customerId} customerId={customerId} />
+      <CustomerCardSwap key={customerId} customerId={customerId} />
     </PageStack>
   )
 }

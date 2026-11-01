@@ -9,16 +9,16 @@ import { CentreLogo } from 'src/components/CentreLogo'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
 import { PhoneIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PaperButton } from 'src/components/PaperButton'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { pickerPath } from 'src/utils/bookingPaths'
 import { telHref } from 'src/utils/contactLinks'
 
 import { lastActivity } from './booking.storage'
 import { BookingPicker } from './BookingPicker'
-import { TimelineSkeleton } from './BookingSkeletons'
-import { BarSignIn, PanelCard, Reserved } from './BookingView.styles'
+import { PickerSkeleton } from './BookingSkeletons'
+import { BarSignIn, PanelCard } from './BookingView.styles'
 
 // BOOK_ROUTE: /book opens the last activity of this device, else the first; /book/:activityId the picker. A centre
 // with nothing bookable online shows G10's empty state with the way to the front desk.
@@ -28,7 +28,6 @@ export const BookingView = () => {
   const { activityId } = useParams()
   const activities = useBookingAvailabilityGetActivities()
   const site = usePublicSiteGet()
-  const { showLoader } = useLoaderVisibility(activities.isPending)
   const guest = !auth.isLoading && !auth.isAuthenticated
   const bar = (
     <PhoneAppBar>
@@ -38,18 +37,9 @@ export const BookingView = () => {
   )
 
   if (activities.isError) return <ErrorView inline />
-  if (!activities.data)
-    return (
-      <>
-        {bar}
-        <Reserved shown={showLoader}>
-          <TimelineSkeleton />
-        </Reserved>
-      </>
-    )
-  const list = activities.data
+  const list = activities.data ?? []
   const activity = list.find(({ id }) => id === activityId)
-  if (!activity) {
+  if (!activity && activities.data) {
     const fallback = list.find(({ id }) => id === lastActivity()) ?? list[0]
     if (fallback) return <Navigate to={pickerPath(fallback.id)} replace />
     const phone = site.data?.contactPhone
@@ -73,7 +63,9 @@ export const BookingView = () => {
   return (
     <>
       {bar}
-      <BookingPicker key={activity.id} activity={activity} activities={list} />
+      <LoadSwap loading={activities.isPending} skeleton={<PickerSkeleton />}>
+        {activity && <BookingPicker key={activity.id} activity={activity} activities={list} />}
+      </LoadSwap>
     </>
   )
 }

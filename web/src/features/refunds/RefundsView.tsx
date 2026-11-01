@@ -7,10 +7,10 @@ import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { ForbiddenView } from 'src/components/ForbiddenView'
 import { ListPager } from 'src/components/ListPager'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageStack } from 'src/components/PageStack'
 import { CreateRefundDialog, type RefundRequest } from 'src/components/payment/CreateRefundDialog'
 import { mayRefund } from 'src/components/payment/mayRefund'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { type RefundRowActions, RefundRows } from './RefundRows'
 import { useRefundRows } from './refunds.queries'
@@ -36,11 +36,10 @@ type SectionProps = RefundRowActions & {
 
 const RefundSection = ({ query, title, caption, empty, ...actions }: SectionProps) => {
   const { t } = useTranslation()
-  const { showLoader } = useLoaderVisibility(query.isPending)
   const rows = query.data?.pages.flatMap((page) => page.data) ?? []
   const body = () => {
     if (query.isError && !query.data) return <WarnNote>{t('refunds.loadFailed')}</WarnNote>
-    if (!query.data) return showLoader ? <BlockSkeleton /> : null
+    if (!query.data) return null
     if (rows.length === 0) return empty === null ? null : <MutedLine>{empty}</MutedLine>
     return (
       <>
@@ -68,7 +67,9 @@ const RefundSection = ({ query, title, caption, empty, ...actions }: SectionProp
           {caption}
         </Typography>
       )}
-      {body()}
+      <LoadSwap loading={query.isPending} skeleton={<BlockSkeleton />}>
+        {body()}
+      </LoadSwap>
     </Block>
   )
 }

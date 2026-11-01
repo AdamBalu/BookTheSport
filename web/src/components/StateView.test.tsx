@@ -22,10 +22,11 @@ const inLayout = (layout: ReactElement, page: ReactElement) =>
     { route: '/page' },
   )
 
-// The frame around the state's heading: the page-level main, or the shell main's only child.
+// The frame around the state's heading: the page-level main, or the first box in the shell's outlet.
 const stateFrame = () => {
   const main = screen.getByRole('main')
-  return main.firstElementChild?.contains(screen.getByRole('heading')) ? main.firstElementChild : main
+  const outlet = main.firstElementChild
+  return outlet?.contains(screen.getByRole('heading')) ? (outlet.firstElementChild ?? outlet) : main
 }
 
 describe('StateView as a page', () => {

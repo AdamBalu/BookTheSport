@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Card, Skeleton } from '@mui/material'
+import { Card, Skeleton, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
@@ -15,9 +15,15 @@ export const MyBookingsSkeleton = () => {
       {Array.from({ length: CARDS }, (_, index) => (
         <Card key={index} aria-hidden>
           <CardText>
-            <Skeleton variant="text" width="30%" />
-            <Skeleton variant="text" width="45%" />
-            <Skeleton variant="text" width="40%" />
+            <Typography variant="caption" component="p">
+              <Skeleton variant="text" width="30%" />
+            </Typography>
+            <Typography variant="h2" component="p">
+              <Skeleton variant="text" width="45%" />
+            </Typography>
+            <Typography variant="caption" component="p">
+              <Skeleton variant="text" width="40%" />
+            </Typography>
             <Skeleton variant="rounded" width="28%" height={mockupTokens.space.badgeHeight} />
           </CardText>
         </Card>

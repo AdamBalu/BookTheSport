@@ -45,7 +45,7 @@ export const FloatingSummary = ({ children, count, selectionKey, foldOnChange = 
         aria-hidden
         style={{ height: `max(0px, ${px(height + calendar.floatBottom)} - var(${FLOAT_ROOM}, 0px))` }}
       />
-      <Floating aria-live="polite">
+      <Floating data-floats aria-live="polite">
         <FloatSurface style={height > 0 ? { width, height } : undefined}>
           <FloatContent ref={ref}>
             {!children ? (

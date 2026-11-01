@@ -10,11 +10,11 @@ import { formatMonth } from 'src/components/date/dateFormat'
 import { dayjs } from 'src/components/date/dayjs'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CalendarIcon, DownloadIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PaperButton } from 'src/components/PaperButton'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { StateIcon } from 'src/components/StateIcon'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { HiddenText } from 'src/components/visuallyHidden'
 import { errorMessageKey } from 'src/utils/apiError'
 import { downloadFile } from 'src/utils/downloadFile'
@@ -39,11 +39,10 @@ export const BenefitReport = ({ providers }: BenefitReportProps) => {
   const months = reportMonths(timezone)
   const [month, setMonth] = useState(months[1] ?? '')
   const report = useBenefitReportGet({ month })
-  const { showLoader, showContent } = useLoaderVisibility(report.isPending)
   const [downloading, setDownloading] = useState(false)
   const beat = useConfirmBeat()
   const monthLabel = (value: string) => formatMonth(dayjs(`${value}-01`), i18n.language)
-  const data = showContent ? report.data : undefined
+  const data = report.data
   const rows = data?.providers ?? []
   const hasVisits = rows.some((provider) => provider.visits > 0)
   const isEmpty = !rows.some((provider) => provider.visits > 0 || provider.noShows > 0)
@@ -88,50 +87,54 @@ export const BenefitReport = ({ providers }: BenefitReportProps) => {
           />
         </PaperButton>
       </ReportBar>
-      {showLoader && (
-        <>
-          <HiddenText role="status">{t('benefitCards.report.loading')}</HiddenText>
-          <ReportTableSkeleton />
-        </>
-      )}
-      {showContent && report.isError && (
-        <Card>
-          <EmptyBlock>
-            <StateIcon warn>
-              <AlertIcon />
-            </StateIcon>
-            <Typography variant="subtitle1">{t('benefitCards.report.loadError')}</Typography>
-            <PaperButton
-              size="small"
-              onClick={() => {
-                void report.refetch()
-              }}
-            >
-              {t('benefitCards.report.retry')}
-            </PaperButton>
-          </EmptyBlock>
-        </Card>
-      )}
-      {data && isEmpty && (
-        <Card>
-          <EmptyBlock>
-            <Typography variant="subtitle1">{t('benefitCards.report.empty')}</Typography>
-          </EmptyBlock>
-        </Card>
-      )}
-      {data && !isEmpty && (
-        <>
-          <ReportTable report={data} providers={providers} />
+      <LoadSwap
+        loading={report.isPending}
+        skeleton={
+          <>
+            <HiddenText role="status">{t('benefitCards.report.loading')}</HiddenText>
+            <ReportTableSkeleton />
+          </>
+        }
+      >
+        {report.isError && (
+          <Card>
+            <EmptyBlock>
+              <StateIcon warn>
+                <AlertIcon />
+              </StateIcon>
+              <Typography variant="subtitle1">{t('benefitCards.report.loadError')}</Typography>
+              <PaperButton
+                size="small"
+                onClick={() => {
+                  void report.refetch()
+                }}
+              >
+                {t('benefitCards.report.retry')}
+              </PaperButton>
+            </EmptyBlock>
+          </Card>
+        )}
+        {data && isEmpty && (
+          <Card>
+            <EmptyBlock>
+              <Typography variant="subtitle1">{t('benefitCards.report.empty')}</Typography>
+            </EmptyBlock>
+          </Card>
+        )}
+        {data && !isEmpty && (
+          <>
+            <ReportTable report={data} providers={providers} />
+            <Typography variant="caption" component="p">
+              {t('benefitCards.report.note', { month: monthLabel(month) })}
+            </Typography>
+          </>
+        )}
+        {data && data.unresolved > 0 && (
           <Typography variant="caption" component="p">
-            {t('benefitCards.report.note', { month: monthLabel(month) })}
+            {t('benefitCards.report.unresolved', { count: data.unresolved })}
           </Typography>
-        </>
-      )}
-      {data && data.unresolved > 0 && (
-        <Typography variant="caption" component="p">
-          {t('benefitCards.report.unresolved', { count: data.unresolved })}
-        </Typography>
-      )}
+        )}
+      </LoadSwap>
     </ReportColumn>
   )
 }

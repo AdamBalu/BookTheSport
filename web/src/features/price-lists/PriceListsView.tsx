@@ -3,11 +3,20 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button, Card, Typography } from '@mui/material'
 
-import { useActivitiesGetAll, useResourcesGetAll } from 'src/api/endpoints/catalogue/catalogue'
-import { useCustomerGroupsGetAll } from 'src/api/endpoints/customer-groups/customer-groups'
+import {
+  type ActivitiesGetAllQueryResult,
+  type ResourcesGetAllQueryResult,
+  useActivitiesGetAll,
+  useResourcesGetAll,
+} from 'src/api/endpoints/catalogue/catalogue'
+import {
+  type CustomerGroupsGetAllQueryResult,
+  useCustomerGroupsGetAll,
+} from 'src/api/endpoints/customer-groups/customer-groups'
 import { ADMIN_RESOURCES_ROUTE } from 'src/app/routes'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CourtIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StateView } from 'src/components/StateView'
 
 import { ActivityPriceLists } from './ActivityPriceLists'
@@ -15,16 +24,21 @@ import { CATALOGUE_LIST, courtsOf, GROUP_LIST } from './priceLists.format'
 import { PriceListsHeader } from './PriceListsHeader'
 import { PriceListsSkeleton } from './PriceListsSkeleton'
 
+import type { UseQueryResult } from '@tanstack/react-query'
+
 // screen-admin-price-lists (PRC-1–PRC-10, RES-8): a sport's effective-dated price lists, the grid of day sets and
 // bands per customer group, surcharges, and a server-priced preview of the unsaved form.
-export const PriceListsView = () => {
+type PriceListsContentProps = {
+  activities: UseQueryResult<ActivitiesGetAllQueryResult, unknown>
+  resources: UseQueryResult<ResourcesGetAllQueryResult, unknown>
+  groups: UseQueryResult<CustomerGroupsGetAllQueryResult, unknown>
+}
+
+const PriceListsContent = ({ activities, resources, groups }: PriceListsContentProps) => {
   const { t } = useTranslation()
-  const activities = useActivitiesGetAll(CATALOGUE_LIST)
-  const resources = useResourcesGetAll(CATALOGUE_LIST)
-  const groups = useCustomerGroupsGetAll(GROUP_LIST)
   const [activityId, setActivityId] = useState<string | null>(null)
 
-  if (activities.isPending || resources.isPending || groups.isPending) return <PriceListsSkeleton />
+  if (activities.isPending || resources.isPending || groups.isPending) return null
   if (activities.isError || resources.isError || groups.isError)
     return (
       <StateView
@@ -74,5 +88,19 @@ export const PriceListsView = () => {
       groups={groups.data.data}
       onActivity={setActivityId}
     />
+  )
+}
+
+export const PriceListsView = () => {
+  const activities = useActivitiesGetAll(CATALOGUE_LIST)
+  const resources = useResourcesGetAll(CATALOGUE_LIST)
+  const groups = useCustomerGroupsGetAll(GROUP_LIST)
+  return (
+    <LoadSwap
+      loading={activities.isPending || resources.isPending || groups.isPending}
+      skeleton={<PriceListsSkeleton />}
+    >
+      <PriceListsContent activities={activities} resources={resources} groups={groups} />
+    </LoadSwap>
   )
 }

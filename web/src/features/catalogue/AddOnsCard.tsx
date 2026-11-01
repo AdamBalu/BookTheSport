@@ -7,6 +7,7 @@ import { useMoney } from 'src/centre/useMoney'
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { SectionCard } from 'src/components/SectionCard'
 import { Price, RowText } from 'src/components/SplitList.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -51,11 +52,13 @@ export const AddOnsCard = ({ activity, onOpen }: AddOnsCardProps) => {
       }
     >
       {addOns.isPending && (
-        <Skeleton
-          variant="rounded"
-          height={mockupTokens.space.listItemHeight * SKELETON_ROWS}
-          aria-label={t('common.loading')}
-        />
+        <LateSkeleton>
+          <Skeleton
+            variant="rounded"
+            height={mockupTokens.space.listItemHeight * SKELETON_ROWS}
+            aria-label={t('common.loading')}
+          />
+        </LateSkeleton>
       )}
       {addOns.isError && <EmptyNote role="alert">{t('catalogue.loadError')}</EmptyNote>}
       {addOns.isSuccess &&

@@ -5,6 +5,7 @@ import { Button, Typography } from '@mui/material'
 import { useBenefitProvidersGetAll } from 'src/api/endpoints/benefit-providers/benefit-providers'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { AlertIcon, PlusIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { PaperButton } from 'src/components/PaperButton'
@@ -41,7 +42,6 @@ export const BenefitCardsView = () => {
           {t('benefitCards.add.title')}
         </PaperButton>
       </PageHeader>
-      {list.isPending && <BenefitCardsSkeleton />}
       {list.isError && (
         <StateView
           inline
@@ -60,21 +60,23 @@ export const BenefitCardsView = () => {
           }
         />
       )}
-      {list.isSuccess && (
-        <>
-          <ColumnsGrid>
-            {list.data.providers.map((provider) => (
-              <ProviderCard
-                key={provider.id}
-                provider={provider}
-                activities={list.data.activities}
-                checkInOff={list.data.checkInOff}
-              />
-            ))}
-          </ColumnsGrid>
-          <BenefitReport providers={list.data.providers} />
-        </>
-      )}
+      <LoadSwap loading={list.isPending} skeleton={<BenefitCardsSkeleton />}>
+        {list.isSuccess && (
+          <>
+            <ColumnsGrid>
+              {list.data.providers.map((provider) => (
+                <ProviderCard
+                  key={provider.id}
+                  provider={provider}
+                  activities={list.data.activities}
+                  checkInOff={list.data.checkInOff}
+                />
+              ))}
+            </ColumnsGrid>
+            <BenefitReport providers={list.data.providers} />
+          </>
+        )}
+      </LoadSwap>
       <AddProviderDialog
         open={adding}
         onClose={() => {

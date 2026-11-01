@@ -2,15 +2,18 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, Typography } from '@mui/material'
 
-import { useDiscountCodesGetAll } from 'src/api/endpoints/discount-codes/discount-codes'
+import {
+  type DiscountCodesGetAllQueryResult,
+  useDiscountCodesGetAll,
+} from 'src/api/endpoints/discount-codes/discount-codes'
 import { useCentre } from 'src/centre/useCentre'
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { HiddenInput } from 'src/components/form/SelectableCard.styles'
 import { PlusIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { ListColumn, RowText, SelectRow } from 'src/components/SplitList.styles'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { CodeCreatedDialog } from './CodeCreatedDialog'
 import { DiscountCodeEditor } from './DiscountCodeEditor'
@@ -21,20 +24,19 @@ import { TabLayout, TabLoadError } from './ProductsTabParts'
 import { CodeText, NewItemButton } from './ProductsView.styles'
 import { useSelectedItem } from './useSelectedItem'
 
+import type { UseQueryResult } from '@tanstack/react-query'
 import type { DiscountCodeDto } from 'src/api/model'
 
 // G-V3 "Slevové kódy": every code with what it gives and how often it was used, beside its editor. An archived code has
 // no way back: it stays in the tail, as a row with nothing to open.
-export const DiscountCodesPanel = () => {
+const DiscountCodesContent = ({ codes }: { codes: UseQueryResult<DiscountCodesGetAllQueryResult, unknown> }) => {
   const { t, i18n } = useTranslation()
   const { currency } = useCentre()
-  const codes = useDiscountCodesGetAll({ includeArchived: true })
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<DiscountCodeDto | null>(null)
   const live = (codes.data ?? []).filter((code) => code.archivedAt === null)
   const archived = (codes.data ?? []).filter((code) => code.archivedAt !== null)
   const { phone, selected, select, clear } = useSelectedItem(live)
-  const { showLoader, showContent } = useLoaderVisibility(codes.isPending)
 
   if (codes.isError)
     return (
@@ -44,8 +46,7 @@ export const DiscountCodesPanel = () => {
         }}
       />
     )
-  if (showLoader) return <ProductsListSkeleton />
-  if (!showContent) return null
+  if (codes.isPending) return null
 
   const newButton = (
     <NewItemButton
@@ -131,5 +132,14 @@ export const DiscountCodesPanel = () => {
         }}
       />
     </>
+  )
+}
+
+export const DiscountCodesPanel = () => {
+  const codes = useDiscountCodesGetAll({ includeArchived: true })
+  return (
+    <LoadSwap loading={codes.isPending} skeleton={<ProductsListSkeleton />}>
+      <DiscountCodesContent codes={codes} />
+    </LoadSwap>
   )
 }

@@ -6,6 +6,7 @@ import { useResourceClosuresGetAll } from 'src/api/endpoints/resource-closures/r
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { AlertIcon, BuildingIcon, CourtIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { SectionCard } from 'src/components/SectionCard'
 import { StateView } from 'src/components/StateView'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -28,7 +29,12 @@ export const ClosuresCard = ({ courts, today }: { courts: Courts; today: string 
   const [dialog, setDialog] = useState<DialogState>({ open: false })
   const context = { language: i18n.language, today }
 
-  if (closures.isPending) return <ListCardSkeleton rows={CLOSURE_SKELETON_ROWS} />
+  if (closures.isPending)
+    return (
+      <LateSkeleton>
+        <ListCardSkeleton rows={CLOSURE_SKELETON_ROWS} />
+      </LateSkeleton>
+    )
 
   return (
     <SectionCard

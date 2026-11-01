@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { CheckIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { capitalize } from 'src/utils/capitalize'
 
 import { CourtDrawing } from './CourtDrawing'
@@ -34,11 +35,13 @@ export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }:
     )
   if (!courts)
     return (
-      <Tiles>
-        {Array.from({ length: count }, (_, index) => (
-          <TileSkeleton key={index} variant="rounded" />
-        ))}
-      </Tiles>
+      <LateSkeleton>
+        <Tiles>
+          {Array.from({ length: count }, (_, index) => (
+            <TileSkeleton key={index} variant="rounded" />
+          ))}
+        </Tiles>
+      </LateSkeleton>
     )
   const groups = courtGroups(courts)
   // Courts that state no surface are just names; "Neuvedeno" only tells one apart from the others.

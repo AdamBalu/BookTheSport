@@ -23,6 +23,12 @@ export const motion = {
   pressScale: m.pressScale,
   loaderDelay: m.loaderDelay,
   loaderMin: m.loaderMin,
+  skeletonDelay: m.skeletonDelay,
+  skeletonMin: m.skeletonMin,
+  pageEnter: m.pageEnter,
+  pageRise: m.pageRise,
+  pageStagger: m.pageStagger,
+  pageStaggerSteps: m.pageStaggerSteps,
 } as const
 
 export const reducedMotionQuery = '(prefers-reduced-motion: reduce)'

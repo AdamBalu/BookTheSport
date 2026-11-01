@@ -15,7 +15,7 @@ describe('CentreTextView', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Terms and cancellation policy' })).toBeInTheDocument()
     // 2026-10-31T23:30Z is already 1 November in Prague.
     expect(await screen.findByText('Version 3 · valid from 01/11/2026')).toBeInTheDocument()
-    const first = screen.getByText(/^1\. Rezervace/)
+    const first = await screen.findByText(/^1\. Rezervace/)
     expect(first.tagName).toBe('P')
     expect(first).toHaveTextContent('1. Rezervace Rezervace je platná po zaplacení.')
     expect(screen.getByText(/^2\. Storno/)).not.toBe(first)

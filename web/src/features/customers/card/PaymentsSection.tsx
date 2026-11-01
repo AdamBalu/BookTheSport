@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { getCustomerPaymentsGetAllQueryKey } from 'src/api/endpoints/payments/payments'
 import { mockupTokens } from 'src/app/tokens'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { DeskInvoiceDialog } from 'src/components/payment/DeskInvoiceDialog'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
 import { PaymentRow } from 'src/components/payment/PaymentRow'
@@ -33,13 +34,7 @@ export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps
   const payments = distinctPaged(pages.data?.pages.map((page) => page.data) ?? [], (payment) => payment.id)
   const invoiced = payments.find(({ id }) => id === invoicing.id)
   const body = () => {
-    if (pages.isPending)
-      return (
-        <SkeletonLines aria-hidden>
-          <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
-          <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
-        </SkeletonLines>
-      )
+    if (pages.isPending) return null
     if (pages.isError || payments.length === 0)
       return (
         <Card>
@@ -72,7 +67,17 @@ export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps
       <Typography variant="subtitle1" component="h2">
         {t('customerCard.payments.title')}
       </Typography>
-      {body()}
+      <LoadSwap
+        loading={pages.isPending}
+        skeleton={
+          <SkeletonLines aria-hidden>
+            <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
+            <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
+          </SkeletonLines>
+        }
+      >
+        {body()}
+      </LoadSwap>
       {pages.hasNextPage && (
         <StartTextButton
           variant="text"

@@ -1,4 +1,5 @@
 import { getI18n } from 'react-i18next'
+import { http } from 'msw'
 import { act, screen } from '@testing-library/react'
 
 import { badminton, bookingHandlers, squash, SQUASH_ID } from 'src/test/mocks/booking.mock'
@@ -32,10 +33,10 @@ describe('ActivityCards', () => {
   })
 
   it('breathes as tile skeletons while the sports load, then shows nothing when none can be booked online', async () => {
+    server.use(http.get('*/booking/activities', () => new Promise<never>(() => undefined)))
     renderWithProviders(<ActivityCards />, { signedIn: false })
 
     expect(await screen.findByRole('status', { name: 'Loading sports…' })).toHaveAttribute('aria-busy', 'true')
-    await screen.findByText(() => true).catch(() => null)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 })

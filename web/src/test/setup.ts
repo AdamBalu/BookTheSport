@@ -1,8 +1,13 @@
+import { configure } from '@testing-library/react'
+
 import { initI18n } from 'src/i18n/i18n'
 
 import { server } from './server'
 
 import '@testing-library/jest-dom/vitest'
+
+// A slow CI answer shows the skeleton first, and it stays its minimum (LoadSwap) before the content can be found.
+configure({ asyncUtilTimeout: 3000 })
 
 // The global react-i18next instance for suites that render without a provider; English matches their copy.
 const i18n = initI18n('en')

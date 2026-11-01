@@ -6,9 +6,9 @@ import { tokens } from 'src/app/tokens'
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { PageStack } from 'src/components/PageStack'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 import { WalletHeader } from 'src/components/wallet-tabs/WalletHeader'
 import { formatLocalDate } from 'src/utils/localTime'
@@ -146,16 +146,16 @@ export const WalletView = () => {
   const { t } = useTranslation()
   const wallet = useWalletGetWallet()
   const { known } = usePassesTab()
-  const { showLoader } = useLoaderVisibility(wallet.isPending || !known)
-  const content = () => {
-    if (wallet.isError) return <ErrorView inline title={t('wallet.loadError')} />
-    if (wallet.data && known && !showLoader) return <WalletContent wallet={wallet.data} />
-    return showLoader ? <WalletSkeleton /> : null
-  }
   return (
     <PageStack>
       <WalletHeader title={t('wallet.title')} />
-      {content()}
+      {wallet.isError ? (
+        <ErrorView inline title={t('wallet.loadError')} />
+      ) : (
+        <LoadSwap loading={wallet.isPending || !known} skeleton={<WalletSkeleton />}>
+          {wallet.data && <WalletContent wallet={wallet.data} />}
+        </LoadSwap>
+      )}
     </PageStack>
   )
 }

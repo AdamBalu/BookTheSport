@@ -243,6 +243,12 @@
   --bts-exit: 160ms;
   --bts-loader-delay: 300ms;
   --bts-loader-min: 400ms;
+  --bts-skeleton-delay: 150ms;
+  --bts-skeleton-min: 250ms;
+  --bts-page-enter: 200ms;
+  --bts-page-rise: 5ms;
+  --bts-page-stagger: 30ms;
+  --bts-page-stagger-steps: 3ms;
   --bts-accent: var(--bts-brand-light-accent, #0F7C6E);
   --bts-on-accent: var(--bts-brand-light-on-accent, #FFFFFF);
   --bts-accent-tint: var(--bts-brand-light-accent-tint, #EEF7F5);

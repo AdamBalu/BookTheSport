@@ -10,6 +10,7 @@ import {
 } from 'src/api/endpoints/platform/platform'
 import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
 import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { Chips, PillChip } from 'src/components/PillChip.styles'
 import { StateView } from 'src/components/StateView'
@@ -108,7 +109,6 @@ export const CentresView = () => {
           ))}
         </Chips>
       </Toolbar>
-      {centres.isPending && <CentresTableSkeleton />}
       {centres.isError && (
         <StateView
           inline
@@ -127,33 +127,35 @@ export const CentresView = () => {
           }
         />
       )}
-      {centres.isSuccess &&
-        (centres.data.data.length === 0 && filter === 'all' && query === '' && !centres.isPlaceholderData ? (
-          <StateView
-            inline
-            tone="accent"
-            icon={<BuildingIcon />}
-            title={t('platform.centres.none.title')}
-            message={t('platform.centres.none.body')}
-          />
-        ) : centres.data.data.length === 0 ? (
-          <StateView
-            inline
-            tone="accent"
-            icon={<SearchIcon />}
-            title={t('platform.centres.empty.title')}
-            message={t('platform.centres.empty.body')}
-          />
-        ) : (
-          <CentresTable
-            centres={centres.data.data}
-            onInvite={setInviting}
-            onRestore={setRestoring}
-            onRequestSupport={setRequesting}
-            onResetAdmin={setResettingAdmin}
-            openRequestCentreIds={openRequestCentreIds}
-          />
-        ))}
+      <LoadSwap loading={centres.isPending} skeleton={<CentresTableSkeleton />}>
+        {centres.isSuccess &&
+          (centres.data.data.length === 0 && filter === 'all' && query === '' && !centres.isPlaceholderData ? (
+            <StateView
+              inline
+              tone="accent"
+              icon={<BuildingIcon />}
+              title={t('platform.centres.none.title')}
+              message={t('platform.centres.none.body')}
+            />
+          ) : centres.data.data.length === 0 ? (
+            <StateView
+              inline
+              tone="accent"
+              icon={<SearchIcon />}
+              title={t('platform.centres.empty.title')}
+              message={t('platform.centres.empty.body')}
+            />
+          ) : (
+            <CentresTable
+              centres={centres.data.data}
+              onInvite={setInviting}
+              onRestore={setRestoring}
+              onRequestSupport={setRequesting}
+              onResetAdmin={setResettingAdmin}
+              openRequestCentreIds={openRequestCentreIds}
+            />
+          ))}
+      </LoadSwap>
       <CreateCentreDialog
         open={creating}
         onClose={() => {

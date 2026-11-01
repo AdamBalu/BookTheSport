@@ -5,6 +5,7 @@ import { Button, Typography } from '@mui/material'
 import { useOpeningExceptionsGetAll } from 'src/api/endpoints/opening-hours/opening-hours'
 import { AlertIcon, CalendarIcon, PlusIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { SectionCard } from 'src/components/SectionCard'
 import { StateView } from 'src/components/StateView'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -27,7 +28,12 @@ export const ExceptionsCard = ({ courts, today }: { courts: Courts; today: strin
   const [dialog, setDialog] = useState<DialogState>({ open: false })
   const context = { language: i18n.language, today }
 
-  if (exceptions.isPending) return <ListCardSkeleton rows={EXCEPTION_SKELETON_ROWS} />
+  if (exceptions.isPending)
+    return (
+      <LateSkeleton>
+        <ListCardSkeleton rows={EXCEPTION_SKELETON_ROWS} />
+      </LateSkeleton>
+    )
 
   const scopeName = ({ resourceId }: OpeningExceptionDto) =>
     resourceId === null ? t('openingHours.scope.centre') : courts.label(resourceId)

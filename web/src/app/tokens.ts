@@ -66,6 +66,12 @@ export const tokens = {
     exit: 160,
     loaderDelay: 300,
     loaderMin: 400,
+    skeletonDelay: 150,
+    skeletonMin: 250,
+    pageEnter: 200,
+    pageRise: 5,
+    pageStagger: 30,
+    pageStaggerSteps: 3,
   },
 } as const
 
@@ -194,7 +200,7 @@ export const mockupTokens = {
   catalogue: { listColumnWidth: 300, menuWidth: 240, newActivityDialogWidth: 480, resourceDialogWidth: 560 },
   // "Produkty" (G-V1 to G-V4): a service's uses cell (.pv-svc), the room its save status keeps at the cell's start
   // (.pv-n .input), and the creation dialogs.
-  products: { usesCellWidth: 96, usesStatusRoom: 32, dialogWidth: 520 },
+  products: { skeletonEditor: 880, usesCellWidth: 96, usesStatusRoom: 32, dialogWidth: 520 },
   // The platform console (screen-platform-centres): the search field, the row menu (320 px since it carries
   // "Požádat o přístup k zákazníkům", G-S2), the subdomain input, the restore and support request dialogs.
   console: {
@@ -339,6 +345,8 @@ export const mockupTokens = {
     skeletonLineRadius: 7,
     skeletonLabel: 44,
     skeletonLabelColumn: 56,
+    skeletonTitle: 220,
+    skeletonTitleHeight: 60,
     dockShadow: '0 -10px 30px -24px rgba(20,32,43,.35)',
     activityIcon: 20,
     tickScale: 0.6,
@@ -581,6 +589,7 @@ export const mockupTokens = {
     skeletonBadge: 150,
     skeletonBadgeShort: 96,
     skeletonBlock: 120,
+    skeletonAction: 160,
     skeletonRow: 64,
     skeletonLabel: '22%',
     skeletonLabelWide: '30%',
@@ -600,6 +609,7 @@ export const mockupTokens = {
   // "Produkty · Kredit" (G-KC7): the column of the limits and the months.
   creditSettings: { fieldWidth: 128 },
   customersList: {
+    skeletonTotal: 120,
     fieldMaxWidth: 480,
     nameColumn: 240,
     mergeDialogWidth: 680,

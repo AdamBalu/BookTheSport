@@ -7,6 +7,7 @@ import { useMyProductOrdersGetShop } from 'src/api/endpoints/payments/payments'
 import { PASSES_ROUTE } from 'src/app/routes'
 import { tokens } from 'src/app/tokens'
 import { ErrorView } from 'src/components/ErrorView'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { BookingRow, Grow, MainColumn, Page, SideCard, Summary } from 'src/components/payment/Checkout.styles'
 import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 
@@ -47,8 +48,11 @@ export const ProductCheckoutView = () => {
   const { productId = '' } = useParams()
   const shop = useMyProductOrdersGetShop({ query: { refetchOnMount: 'always' } })
   const wallet = useWalletGetWallet({ query: { refetchOnMount: 'always' } })
-  if (shop.isPending || wallet.isPending) return <CheckoutShape />
   if (shop.isError) return <ErrorView />
-  const product = shop.data.find(({ id }) => id === productId)
-  return product ? <ProductCheckoutForm key={product.id} product={product} /> : <OffSale />
+  const product = shop.data?.find(({ id }) => id === productId)
+  return (
+    <LoadSwap loading={shop.isPending || wallet.isPending} skeleton={<CheckoutShape />}>
+      {product ? <ProductCheckoutForm key={product.id} product={product} /> : <OffSale />}
+    </LoadSwap>
+  )
 }

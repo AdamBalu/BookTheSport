@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, Typography } from '@mui/material'
 
-import { useProductsGetAll } from 'src/api/endpoints/products/products'
+import { type ProductsGetAllQueryResult, useProductsGetAll } from 'src/api/endpoints/products/products'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { PlusIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { ListColumn } from 'src/components/SplitList.styles'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { MembershipEditor } from './MembershipEditor'
 import { NewProductDialog } from './NewProductDialog'
@@ -20,6 +20,7 @@ import { useMembershipGroups } from './useProductChoices'
 import { useSelectedItem } from './useSelectedItem'
 import { VoucherEditor } from './VoucherEditor'
 
+import type { UseQueryResult } from '@tanstack/react-query'
 import type { ProductDto, ProductKind } from 'src/api/model'
 
 const EDITORS: Record<ProductKind, (props: { product: ProductDto; onArchived: () => void }) => React.JSX.Element> = {
@@ -30,15 +31,19 @@ const EDITORS: Record<ProductKind, (props: { product: ProductDto; onArchived: ()
 
 // One tab of "Produkty": the kind's products beside the selected one's editor (G-V1, G-V2, G-V4); the archived ones
 // below the list can come back.
-export const ProductsPanel = ({ kind, tab }: { kind: ProductKind; tab: string }) => {
+type PanelProps = { kind: ProductKind; tab: string }
+
+const ProductsPanelContent = ({
+  kind,
+  tab,
+  products,
+}: PanelProps & { products: UseQueryResult<ProductsGetAllQueryResult, unknown> }) => {
   const { t } = useTranslation()
-  const products = useProductsGetAll({ kind, includeArchived: true })
   const groups = useMembershipGroups(kind === 'membership')
   const [creating, setCreating] = useState(false)
   const live = (products.data ?? []).filter((product) => product.status !== 'archived')
   const archived = (products.data ?? []).filter((product) => product.status === 'archived')
   const { phone, selected, select, clear } = useSelectedItem(live)
-  const { showLoader, showContent } = useLoaderVisibility(products.isPending)
   const key = KIND_KEY[kind]
 
   if (products.isError)
@@ -49,8 +54,7 @@ export const ProductsPanel = ({ kind, tab }: { kind: ProductKind; tab: string })
         }}
       />
     )
-  if (showLoader) return <ProductsListSkeleton />
-  if (!showContent) return null
+  if (products.isPending) return null
 
   const newButton = (
     <NewItemButton
@@ -97,5 +101,14 @@ export const ProductsPanel = ({ kind, tab }: { kind: ProductKind; tab: string })
         }}
       />
     </>
+  )
+}
+
+export const ProductsPanel = ({ kind, tab }: PanelProps) => {
+  const products = useProductsGetAll({ kind, includeArchived: true })
+  return (
+    <LoadSwap loading={products.isPending} skeleton={<ProductsListSkeleton />}>
+      <ProductsPanelContent kind={kind} tab={tab} products={products} />
+    </LoadSwap>
   )
 }

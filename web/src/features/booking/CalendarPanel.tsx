@@ -7,13 +7,13 @@ import {
   getBookingAvailabilityGetDayQueryOptions,
   useBookingAvailabilityGetDay,
 } from 'src/api/endpoints/booking-availability/booking-availability'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatLongDay, formatWindow } from 'src/utils/bookingFormat'
 import { addDays, formatMinute } from 'src/utils/localTime'
 
 import { useHolding } from './booking.queries'
 import { TimelineSkeleton } from './BookingSkeletons'
-import { Between, Column, Controls, Page, Reserved } from './BookingView.styles'
+import { Between, Column, Controls, Page } from './BookingView.styles'
 import { StaleBody } from './DayColumn.styles'
 import { neighbourDays } from './dayColumns.model'
 import { BlockedCard, DayErrorCard } from './DayNotices'
@@ -34,7 +34,7 @@ const MINUTES_PER_HOUR = 60
 // Calendar mode (screen-booking-calendar, 55af0ab): the day's calendar, one block per court, and the selection's dock
 // (from 1280 px the floating bar); a sold-out or closed day shows its card instead (both modes alike). Today
 // starts at the full hour before now, never before opening, and the heading names that range. The neighbouring days are
-// fetched ahead; a day not there yet keeps the previous one on screen, a skeleton only after motion.loaderDelay.
+// fetched ahead; a day not there yet keeps the previous one on screen, a skeleton only after motion.skeletonDelay.
 export const CalendarPanel = ({ activity, date, today, title, chips, toggle, params, update, linkTo }: PanelProps) => {
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
@@ -51,7 +51,6 @@ export const CalendarPanel = ({ activity, date, today, title, chips, toggle, par
   })
   const data = day.data
   const stale = day.isPlaceholderData
-  const { showLoader } = useLoaderVisibility(!day.isError && (!data || stale))
   const holding = useHolding()
   const page = (body: ReactNode, float?: ReactNode) => (
     <Page>
@@ -64,7 +63,9 @@ export const CalendarPanel = ({ activity, date, today, title, chips, toggle, par
           </Between>
         </Controls>
         <StaleBody stale={stale} inert={stale}>
-          {body}
+          <LoadSwap loading={!day.isError && (!data || stale)} stale={Boolean(data)} skeleton={<TimelineSkeleton />}>
+            {body}
+          </LoadSwap>
         </StaleBody>
         {float}
       </Column>
@@ -78,13 +79,7 @@ export const CalendarPanel = ({ activity, date, today, title, chips, toggle, par
         {content}
       </FloatingSummary>
     )
-  if (showLoader || !data)
-    return page(
-      <Reserved shown={showLoader}>
-        <TimelineSkeleton />
-      </Reserved>,
-      float(0),
-    )
+  if (!data) return page(null, float(0))
   const blocked = data.me?.blocked ?? null
   const span = data.span
   if (data.state !== 'free' || span === null) return page(<UnbookableDay {...data} linkTo={linkTo} />)

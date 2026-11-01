@@ -9,6 +9,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { benefitPending } from 'src/components/booking-fees/benefitState'
 import { Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { CloseIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { useElementSize } from 'src/components/useElementSize'
 
@@ -132,7 +133,11 @@ export const BookingPanel = ({
           </Button>
         </>
       )
-    return <PanelSkeleton />
+    return (
+      <LateSkeleton>
+        <PanelSkeleton />
+      </LateSkeleton>
+    )
   }
   const badge = booking && badgeOf(booking)
   const card = (

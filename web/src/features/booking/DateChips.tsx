@@ -8,7 +8,7 @@ import { AvailabilityDatePicker } from 'src/components/date/AvailabilityDatePick
 import { isoDate } from 'src/components/date/dateFormat'
 import { type Dayjs, dayjs } from 'src/components/date/dayjs'
 import { CalendarIcon, CalendarTodayIcon } from 'src/components/icons/icons'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatChipDay } from 'src/utils/bookingFormat'
 import { addDays, daysBetween } from 'src/utils/localTime'
 
@@ -37,7 +37,6 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
   const from = weekStart(date, today)
   const otherDate = useRef<HTMLButtonElement>(null)
   const week = useBookingAvailabilityGetDays({ activityId: activity.id, from, to: addDays(from, WEEK - 1) })
-  const { showLoader } = useLoaderVisibility(week.isPending)
   const [month, setMonth] = useState<string | null>(null)
   const monthFrom = month !== null && month > today ? month : today
   const monthDays = useBookingAvailabilityGetDays(
@@ -63,30 +62,35 @@ export const DateChips = ({ activity, date, today, onPick }: DateChipsProps) => 
   return (
     <ChipsBlock>
       <ChipRow role="group" aria-label={t('booking.dates.label')}>
-        {week.isPending &&
-          Array.from({ length: WEEK }, (_, index) => <ChipSkeleton key={index} variant="rounded" shown={showLoader} />)}
-        {week.data?.days.map((day) => {
-          const { weekday, day: number } = formatChipDay(day.date, i18n.language)
-          const label = stateLabel(day)
-          const off = day.state === 'past' || day.state === 'beyond_horizon'
-          return (
-            <DateChip
-              key={day.date}
-              full={day.state !== 'free'}
-              aria-pressed={day.date === date}
-              aria-label={t('booking.dates.chip', { day: `${weekday} ${number}`, state: label })}
-              disabled={off}
-              aria-describedby={day.state === 'beyond_horizon' ? horizonId : undefined}
-              onClick={() => {
-                onPick(day.date)
-              }}
-            >
-              {weekday}
-              <b>{number}</b>
-              {label && <small>{label}</small>}
-            </DateChip>
-          )
-        })}
+        <LoadSwap
+          loading={week.isPending}
+          skeleton={Array.from({ length: WEEK }, (_, index) => (
+            <ChipSkeleton key={index} variant="rounded" />
+          ))}
+        >
+          {week.data?.days.map((day) => {
+            const { weekday, day: number } = formatChipDay(day.date, i18n.language)
+            const label = stateLabel(day)
+            const off = day.state === 'past' || day.state === 'beyond_horizon'
+            return (
+              <DateChip
+                key={day.date}
+                full={day.state !== 'free'}
+                aria-pressed={day.date === date}
+                aria-label={t('booking.dates.chip', { day: `${weekday} ${number}`, state: label })}
+                disabled={off}
+                aria-describedby={day.state === 'beyond_horizon' ? horizonId : undefined}
+                onClick={() => {
+                  onPick(day.date)
+                }}
+              >
+                {weekday}
+                <b>{number}</b>
+                {label && <small>{label}</small>}
+              </DateChip>
+            )
+          })}
+        </LoadSwap>
         <AvailabilityDatePicker
           name={t('booking.dates.label')}
           label={t('booking.dates.other')}

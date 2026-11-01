@@ -5,6 +5,7 @@ import { Button, Card, Typography } from '@mui/material'
 import { BOOK_ROUTE } from 'src/app/routes'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { useOnlinePayment } from 'src/components/payment/useOnlinePayment'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 
@@ -33,7 +34,7 @@ export const MyBookingsView = () => {
 
   const list = () => {
     if (pages.isError) return <ErrorView inline title={t('myBookings.loadError')} />
-    if (!pages.data) return <MyBookingsSkeleton />
+    if (!pages.data) return null
     if (bookings.length === 0)
       return (
         <Card>
@@ -89,7 +90,9 @@ export const MyBookingsView = () => {
           }}
         />
       </Header>
-      {list()}
+      <LoadSwap loading={pages.isPending} skeleton={<MyBookingsSkeleton />}>
+        {list()}
+      </LoadSwap>
     </>
   )
 }

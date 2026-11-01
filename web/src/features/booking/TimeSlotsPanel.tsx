@@ -7,7 +7,7 @@ import {
   getBookingAvailabilityGetSlotsQueryOptions,
   useBookingAvailabilityGetSlots,
 } from 'src/api/endpoints/booking-availability/booking-availability'
-import { useSettled } from 'src/components/motion/useSettled'
+import { usePageSettled } from 'src/components/motion/useSettled'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { formatWindow } from 'src/utils/bookingFormat'
@@ -58,7 +58,7 @@ export const TimeSlotsPanel = ({
 }: PanelProps) => {
   const { t, i18n } = useTranslation()
   const beside = !useCalendarLayout().vertical
-  const settled = useSettled()
+  const settled = usePageSettled()
   const mapped = activity.resourceCount > 1
   const count = useDayColumnCount()
   const minutes =

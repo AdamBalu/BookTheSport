@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Card, Skeleton } from '@mui/material'
+import { Card, Skeleton, Typography } from '@mui/material'
 
 import { tokens } from 'src/app/tokens'
 import { BookingRow, Grow, MainColumn, Page, SideCard, Summary } from 'src/components/payment/Checkout.styles'
@@ -15,8 +15,12 @@ export const CheckoutSkeleton = ({ pickerTo }: { pickerTo: string }) => {
       <MainColumn>
         <BookingRow>
           <Grow>
-            <Skeleton variant="text" width="50%" />
-            <Skeleton variant="text" width="70%" />
+            <Typography variant="subtitle1" component="p">
+              <Skeleton variant="text" width="50%" />
+            </Typography>
+            <Typography variant="subtitle1" component="p">
+              <Skeleton variant="text" width="70%" />
+            </Typography>
           </Grow>
           <Skeleton variant="text" width="15%" />
         </BookingRow>

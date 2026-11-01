@@ -5,6 +5,7 @@ import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rule
 import { useActivitiesGetAll, useResourcesGetAll } from 'src/api/endpoints/catalogue/catalogue'
 import { useCustomerGroupsGetAll } from 'src/api/endpoints/customer-groups/customer-groups'
 import { AlertIcon, CourtIcon, SunIcon, UsersIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StateView } from 'src/components/StateView'
 import { isOutdoorActivity } from 'src/utils/resourceLabel'
 
@@ -43,18 +44,22 @@ export const BookingRulesView = () => {
         }
       />
     )
-  if (!rules.isSuccess || !activities.isSuccess || !resources.isSuccess || !groups.isSuccess)
-    return <BookingRulesSkeleton />
-
-  const activityOptions = activities.data.data
+  const ready = rules.data && activities.data && resources.data && groups.data
+  const activityOptions = (activities.data?.data ?? [])
     .filter((activity) => activity.archivedAt === null && activity.bookable)
     .map((activity) => ({
       value: activity.id,
       label: activity.name,
-      icon: isOutdoorActivity(activity.id, resources.data.data) ? <SunIcon /> : <CourtIcon />,
+      icon: isOutdoorActivity(activity.id, resources.data?.data ?? []) ? <SunIcon /> : <CourtIcon />,
     }))
-  const groupOptions = groups.data.data
+  const groupOptions = (groups.data?.data ?? [])
     .filter((group) => group.archivedAt === null && !group.isDefault)
     .map((group) => ({ value: group.id, label: group.name, icon: <UsersIcon /> }))
-  return <BookingRulesForm rules={rules.data} activityOptions={activityOptions} groupOptions={groupOptions} />
+  return (
+    <LoadSwap loading={!ready} skeleton={<BookingRulesSkeleton />}>
+      {rules.data && (
+        <BookingRulesForm rules={rules.data} activityOptions={activityOptions} groupOptions={groupOptions} />
+      )}
+    </LoadSwap>
+  )
 }

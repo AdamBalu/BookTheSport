@@ -16,6 +16,7 @@ import { useCentre } from 'src/centre/useCentre'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { DiscardChangesDialog } from 'src/components/DiscardChangesDialog'
 import { AlertIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 import { errorMessageKey } from 'src/utils/apiError'
@@ -193,7 +194,11 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
             }
           />
         )}
-        {!loaded && !failed && <WeekSkeleton />}
+        {!loaded && !failed && (
+          <LateSkeleton>
+            <WeekSkeleton />
+          </LateSkeleton>
+        )}
         {aside}
       </ColumnsGrid>
       <DiscardChangesDialog

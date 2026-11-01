@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { DataTable, TableFrame } from 'src/components/DataTable.styles'
-import { useSettled } from 'src/components/motion/useSettled'
+import { usePageSettled } from 'src/components/motion/useSettled'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
@@ -54,7 +54,7 @@ export const CentresTable = ({
 }: CentresTableProps) => {
   const { t } = useTranslation()
   const exportCentre = useCentreExport()
-  const settled = useSettled()
+  const settled = usePageSettled()
   return (
     <TableFrame>
       <DataTable aria-label={t('platform.centres.title')}>

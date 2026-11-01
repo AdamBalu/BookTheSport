@@ -4,6 +4,7 @@ import { Button, Card, Typography } from '@mui/material'
 import { useSupportGrantsGetAll } from 'src/api/endpoints/support-grants/support-grants'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, ShieldIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { StateView } from 'src/components/StateView'
@@ -37,7 +38,7 @@ export const SupportAccessView = () => {
   const grants = useSupportGrantsGetAll()
 
   const body = () => {
-    if (grants.isPending) return <SupportAccessSkeleton />
+    if (grants.isPending) return null
     if (grants.isError)
       return (
         <StateView
@@ -98,7 +99,9 @@ export const SupportAccessView = () => {
           </Typography>
         </TitleBlock>
       </PageHeader>
-      {body()}
+      <LoadSwap loading={grants.isPending} skeleton={<SupportAccessSkeleton />}>
+        {body()}
+      </LoadSwap>
     </PageStack>
   )
 }

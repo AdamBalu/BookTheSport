@@ -147,9 +147,28 @@ Layout uses the full width available, then gives components air through `gap` an
 2. **Confirm.** The button keeps its width: it reserves the wider of its two labels from the start, so the success state never shifts the layout (owner). The label fades out over 160 ms; the button calms into `success-tint` with accent-dark text; the new label (a check and "Booked") rises in over `enter-duration`.
 3. **Number glide.** A changing number (price, total, balance) counts to its new value over `enter-duration` with an ease-out curve, instead of jumping.
 
-### 5.3 Load-in map (owner: the first glance should feel beautiful)
+### 5.3 Page entrance and loading (owner, 2026-11-01)
 
-What enters when it first comes into view, all with `enter` 470 ms, `ease`, `rise` 6 px; staggers cap at 8 steps so nothing takes longer than about 0.8 s:
+The owner disliked two things: a skeleton flashing for a moment and then snapping to content of another size, and a fast page blinking in. One shared mechanism replaces both, on every page (`ShellOutlet` and `LoadSwap`).
+
+| Token | Value | Use |
+|---|---|---|
+| `pageEnter` | 200 ms, `ease` | How long a page's content takes to enter, and a skeleton's crossfade to content |
+| `pageRise` | 5 px upwards, with opacity 0 → 1 | The settle of the entrance. Transform and opacity only; nothing remains when it ends |
+| `pageStagger` | 30 ms between a page's main blocks, 3 steps at most | The whole entrance ends within 260 ms |
+| `skeletonDelay` | 150 ms | Until then a loading area stays blank at its reserved size |
+| `skeletonMin` | 250 ms | A skeleton that showed stays at least this long |
+
+- **When it runs:** on arriving at a screen and on first load, also a fast one. Not on a background refetch, a tab or filter change inside a screen, rows updating, or a dialog opening (dialogs have their own motion). Tabs by route count as one screen.
+- **A skeleton that showed** crossfades to the content: opacity only, no second entrance on top. A cached page appears with the arrival's entrance only, and a later fast load in the same place shows no motion.
+- **Skeletons match** the real content's size and position, so nothing jumps; they reuse the real styles and typography.
+- **Content is clickable from the first frame.** Nothing waits for the animation.
+- A block holding a fixed layer (the court map, the floating summary) only fades, since a transform would move that layer while it plays.
+- `prefers-reduced-motion`: none of it. Content simply appears.
+
+### 5.3.1 Load-in map (superseded inside pages, owner 2026-11-01)
+
+Inside a page the shared entrance above replaces this map: lists, tiles, calendars and timelines no longer stagger on their own. What opens with its own motion keeps it: dialogs, sheets, dropdown panels, date pickers, docks and the booking panel. The original map:
 
 | Element | How it enters |
 |---|---|
@@ -166,7 +185,7 @@ Never animated: hover, selection, anything re-rendered because the user interact
 
 - Animate only `transform`, `opacity` and colours. Never animate layout (width, height, top, left).
 - Entering lists stagger at most the first 8 items; the rest appear with the last of them.
-- A loading indicator appears only if loading takes longer than 300 ms, then stays at least 400 ms. That prevents the flicker the owner disliked.
+- A loading indicator (a spinner, a field's loader) appears only if loading takes longer than 300 ms, then stays at least 400 ms. That prevents the flicker the owner disliked. Skeletons use `skeletonDelay` and `skeletonMin` instead (see above).
 - Leaving elements fade out in 160 ms; nothing slides away.
 - Interaction is never blocked by animation: a tap during an animation acts immediately.
 - Hover feedback must keep up with the pointer. Single cards and buttons use `state-duration`; anything the pointer sweeps across (calendar slots, timeline cells, table rows) uses `track-in`/`track-out`, so no trail of fading highlights is left behind.
@@ -230,6 +249,6 @@ The values above as one object, for seeding `web/src/app/tokens.ts`, `mobile/src
     "figure": { "size": 34, "weight": 700, "lineHeight": 1.1 }
   },
   "space": { "radius": 16, "radiusContainer": 24, "cardPadding": 16, "gap": 10, "section": 20, "buttonHeight": 52, "minTarget": 44 },
-  "motion": { "ease": "cubic-bezier(.22,1,.36,1)", "enter": 470, "stagger": 45, "rise": 6, "state": 300, "trackIn": 60, "trackOut": 120, "pressScale": 0.985, "press": 140, "exit": 160, "loaderDelay": 300, "loaderMin": 400 }
+  "motion": { "ease": "cubic-bezier(.22,1,.36,1)", "enter": 470, "stagger": 45, "rise": 6, "state": 300, "trackIn": 60, "trackOut": 120, "pressScale": 0.985, "press": 140, "exit": 160, "loaderDelay": 300, "loaderMin": 400, "skeletonDelay": 150, "skeletonMin": 250, "pageEnter": 200, "pageRise": 5, "pageStagger": 30, "pageStaggerSteps": 3 }
 }
 ```

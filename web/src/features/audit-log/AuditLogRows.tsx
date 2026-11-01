@@ -6,11 +6,11 @@ import { Card, Typography } from '@mui/material'
 import { Pager, ResultStack } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, SearchIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberedPager } from 'src/components/NumberedPager'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { StateIcon } from 'src/components/StateIcon'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { AuditLogCards } from './AuditLogCards'
 import { AuditLogSkeleton } from './AuditLogSkeleton'
@@ -28,9 +28,9 @@ type AuditLogRowsProps = {
   onClearFilters: () => void
 }
 
-// The log's result area (G-A1): the skeleton after 300 ms, the failed load, the empty result with its one action, the
-// rows with the pager, and a page past the end handing over to the last page.
-export const AuditLogRows = ({
+// The log's result area (G-A1): the failed load, the empty result with its one action, the rows with the pager, and a
+// page past the end handing over to the last page.
+const AuditLogRowsContent = ({
   rows,
   pageNumber,
   targetForPage,
@@ -41,7 +41,6 @@ export const AuditLogRows = ({
   const { t } = useTranslation()
   const top = useRef<HTMLDivElement>(null)
   const sheet = useSheetLayout()
-  const { showLoader } = useLoaderVisibility(rows.isPending)
   if (rows.isError && !rows.data)
     return (
       <Card>
@@ -61,7 +60,7 @@ export const AuditLogRows = ({
         </EmptyBlock>
       </Card>
     )
-  if (!rows.data) return showLoader ? <AuditLogSkeleton /> : null
+  if (!rows.data) return null
 
   const { data: items, total, pageCount, pageSize } = rows.data
   if (items.length === 0 && (pageNumber > 0 || rows.data.pageNumber > 0)) {
@@ -116,3 +115,9 @@ export const AuditLogRows = ({
     </ResultStack>
   )
 }
+
+export const AuditLogRows = (props: AuditLogRowsProps) => (
+  <LoadSwap loading={props.rows.isPending} skeleton={<AuditLogSkeleton />}>
+    <AuditLogRowsContent {...props} />
+  </LoadSwap>
+)

@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 
 import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { ErrorView } from 'src/components/ErrorView'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { ConfirmationSkeleton } from 'src/components/order-confirmation/ConfirmationSkeleton'
 import { OrderConfirmation } from 'src/components/order-confirmation/OrderConfirmation'
@@ -18,13 +19,16 @@ export const ConfirmedView = () => {
   const order = useMyOrdersGet(orderId)
   if (order.isError) return apiErrorStatus(order.error) === NOT_FOUND ? <NotFoundView /> : <ErrorView />
   const [first] = order.data?.bookings ?? []
-  if (!order.data || !first) return <ConfirmationSkeleton />
   return (
-    <OrderConfirmation
-      order={order.data}
-      first={first}
-      title={t('checkout.confirmed.title')}
-      paymentLabel={t('checkout.confirmed.payment')}
-    />
+    <LoadSwap loading={!order.data || !first} skeleton={<ConfirmationSkeleton />}>
+      {order.data && first && (
+        <OrderConfirmation
+          order={order.data}
+          first={first}
+          title={t('checkout.confirmed.title')}
+          paymentLabel={t('checkout.confirmed.payment')}
+        />
+      )}
+    </LoadSwap>
   )
 }

@@ -8,13 +8,13 @@ import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
 import { ChevronLeftIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { Narrow } from 'src/components/order-confirmation/OrderConfirmation.styles'
 import { PageStack } from 'src/components/PageStack'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { MyDocumentLink } from 'src/components/payment/MyDocumentLink'
 import { PaymentRow } from 'src/components/payment/PaymentRow'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { MyInvoiceDialog } from './MyInvoiceDialog'
 import { useMyPaymentPages } from './myPayments.queries'
@@ -25,7 +25,6 @@ import { DesktopTitle } from './MyPaymentsView.styles'
 export const MyPaymentsView = () => {
   const { t } = useTranslation()
   const pages = useMyPaymentPages()
-  const { showLoader, showContent } = useLoaderVisibility(pages.isPending)
   const [invoicing, setInvoicing] = useState<{ id: string; open: boolean } | null>(null)
   const payments = [
     ...new Map((pages.data?.pages.flatMap((page) => page.data) ?? []).map((payment) => [payment.id, payment])).values(),
@@ -39,8 +38,7 @@ export const MyPaymentsView = () => {
 
   const list = () => {
     if (pages.isError) return <ErrorView inline title={t('account.payments.loadError')} />
-    if (showLoader) return <MyPaymentsSkeleton />
-    if (!showContent || !pages.data) return null
+    if (!pages.data) return null
     if (payments.length === 0)
       return (
         <Card>
@@ -94,7 +92,9 @@ export const MyPaymentsView = () => {
           {back}
           <Typography variant="h1">{t('account.payments.title')}</Typography>
         </DesktopTitle>
-        {list()}
+        <LoadSwap loading={pages.isPending} skeleton={<MyPaymentsSkeleton />}>
+          {list()}
+        </LoadSwap>
       </Narrow>
       {invoicing && invoiced && (
         <MyInvoiceDialog

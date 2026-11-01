@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { generatePath, useNavigate } from 'react-router'
-import { Typography } from '@mui/material'
+import { Skeleton, Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 
 import { useCustomerListGetAll } from 'src/api/endpoints/customer-desk/customer-desk'
 import { CUSTOMER_ROUTE } from 'src/app/routes'
+import { mockupTokens } from 'src/app/tokens'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import { CaptionNote } from 'src/components/CaptionNote'
@@ -56,11 +57,13 @@ export const CustomersListView = () => {
       <PageHeader>
         <TitleBlock>
           <Typography variant="h1">{t('customers.title')}</Typography>
-          {centreTotal !== undefined && (
-            <Typography variant="caption" component="p">
-              {t('customersList.total', { count: centreTotal })}
-            </Typography>
-          )}
+          <Typography variant="caption" component="p">
+            {centreTotal === undefined ? (
+              <Skeleton variant="text" width={mockupTokens.customersList.skeletonTotal} />
+            ) : (
+              t('customersList.total', { count: centreTotal })
+            )}
+          </Typography>
         </TitleBlock>
         {canExport && <ExportButton groupId={groupId} />}
       </PageHeader>

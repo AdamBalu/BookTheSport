@@ -2,7 +2,7 @@ import { styled } from '@mui/material/styles'
 
 import { staggerChildren } from 'src/app/motion'
 
-import { useSettled } from './useSettled'
+import { usePageSettled } from './useSettled'
 
 import type { ComponentPropsWithRef } from 'react'
 
@@ -11,6 +11,6 @@ const StaggerRoot = styled('div', { shouldForwardProp: (prop) => prop !== 'settl
 )
 
 export const StaggerGroup = (props: ComponentPropsWithRef<'div'>) => {
-  const settled = useSettled()
+  const settled = usePageSettled()
   return <StaggerRoot settled={settled} data-settled={settled} {...props} />
 }

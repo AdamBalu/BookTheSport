@@ -4,12 +4,11 @@ import { Button, Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 
 import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 
 import { DayRowsSkeleton } from './BookingSkeletons'
-import { Reserved } from './BookingView.styles'
 import { timeRowsOf } from './courtTimes.model'
 import { DayFull, DayHead, DayLine, DayRetry, DayRow, DayRows, DaySection, DayTime } from './DayColumn.styles'
 import { TimeRow } from './TimeRow'
@@ -81,7 +80,6 @@ export const DayColumn = ({
     },
     [onTap, day, courtLimit],
   )
-  const { showLoader } = useLoaderVisibility(!slots.isError && (!data || stale))
   const label = formatBookingDay(day, i18n.language)
   const line = (text: string) => (
     <DayLine variant="caption" component="p">
@@ -99,12 +97,7 @@ export const DayColumn = ({
           <Button onClick={() => void slots.refetch()}>{t('common.action.reload')}</Button>
         </DayRetry>
       )
-    if (showLoader || !data)
-      return (
-        <Reserved shown={showLoader}>
-          <DayRowsSkeleton />
-        </Reserved>
-      )
+    if (!data) return null
     if (data.state === 'closed') return line(t('booking.slots.closed'))
     if (rows.every(({ courts }) => courts.length === 0)) return line(t('booking.slots.full'))
     return (
@@ -138,7 +131,9 @@ export const DayColumn = ({
   return (
     <DaySection aria-labelledby={id}>
       <DayHead id={id}>{label}</DayHead>
-      {body()}
+      <LoadSwap loading={!slots.isError && (!data || stale)} stale={Boolean(data)} skeleton={<DayRowsSkeleton />}>
+        {body()}
+      </LoadSwap>
     </DaySection>
   )
 }

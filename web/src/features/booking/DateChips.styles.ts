@@ -72,11 +72,8 @@ export const OtherChip = styled(DateChip)(({ theme }) => ({
   '& svg': { marginBlock: 'auto' },
 }))
 
-export const ChipSkeleton = styled(Skeleton, { shouldForwardProp: (prop) => prop !== 'shown' })<{ shown: boolean }>(
-  ({ shown }) => ({
-    flex: `0 0 ${String(space.dateChipWidth)}px`,
-    height: space.dateChipHeight,
-    borderRadius: tokens.space.radius,
-    visibility: shown ? 'visible' : 'hidden',
-  }),
-)
+export const ChipSkeleton = styled(Skeleton)({
+  flex: `0 0 ${String(space.dateChipWidth)}px`,
+  height: space.dateChipHeight,
+  borderRadius: tokens.space.radius,
+})

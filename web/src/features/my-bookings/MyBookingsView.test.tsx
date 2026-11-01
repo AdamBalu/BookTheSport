@@ -41,7 +41,7 @@ describe('MyBookingsView', () => {
   it('lists the upcoming bookings with today, the window, the court, its order’s other court and the payment', async () => {
     const { queries } = renderList({ upcoming })
 
-    expect(screen.getByRole('status', { name: 'Loading bookings…' })).toBeInTheDocument()
+    expect(await screen.findByRole('status', { name: 'Loading bookings…' })).toBeInTheDocument()
     const first = await screen.findByRole('link', { name: /Today · Fri 30\/10.*Squash · Kurt 2.*with Kurt 3/ })
     expect(first).toHaveAttribute('href', `${MY_BOOKINGS_ROUTE}/${SQUASH_K2_ID}`)
     expect(within(first).getByText('18:00–19:00')).toBeInTheDocument()

@@ -9,6 +9,7 @@ import { CentreText } from 'src/components/CentreText'
 import { CentreTextSkeleton } from 'src/components/CentreTextSkeleton'
 import { ErrorView } from 'src/components/ErrorView'
 import { ChevronLeftIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
 import { TermsVersion } from 'src/components/TermsVersion'
 
@@ -46,8 +47,9 @@ export const CentreTextView = ({ text: kind }: { text: CentreTextKind }) => {
           {terms && <TermsVersion terms={terms} />}
         </Heading>
         {site.isError && <ErrorView inline />}
-        {site.isPending && <CentreTextSkeleton />}
-        {site.isSuccess && <CentreText text={textOf(site.data, kind)} />}
+        <LoadSwap loading={site.isPending} skeleton={<CentreTextSkeleton />}>
+          {site.isSuccess && <CentreText text={textOf(site.data, kind)} />}
+        </LoadSwap>
       </ReadingColumn>
     </>
   )

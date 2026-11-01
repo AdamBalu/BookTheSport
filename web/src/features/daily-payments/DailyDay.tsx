@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { ListPager } from 'src/components/ListPager'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { distinctPaged } from 'src/utils/paging'
 
 import { Columns, ColumnStack, MutedLine } from './DailyPayments.styles'
@@ -16,14 +16,13 @@ import { PaymentDrawer } from './PaymentDrawer'
 import type { useDailyDay } from './dailyPayments.queries'
 import type { DailyRowDto } from 'src/api/model'
 
-// The tab's states: the skeleton after 300 ms, one line on an empty day, else the rows and the lists.
-export const DailyDay = ({ day }: { day: ReturnType<typeof useDailyDay> }) => {
+// The tab's states: one line on an empty day, else the rows and the lists.
+const DailyDayContent = ({ day }: { day: ReturnType<typeof useDailyDay> }) => {
   const { t } = useTranslation()
   const sheet = useSheetLayout()
-  const { showLoader } = useLoaderVisibility(day.isPending)
   const [opened, setOpened] = useState<DailyRowDto | null>(null)
   if (day.isError && !day.data) return <WarnNote>{t('dailyPayments.loadFailed')}</WarnNote>
-  if (!day.data) return showLoader ? <DailySkeleton /> : null
+  if (!day.data) return null
   const rows = distinctPaged(
     day.data.pages.map((page) => page.rows.data),
     ({ kind, id }) => `${kind}|${id}`,
@@ -54,3 +53,9 @@ export const DailyDay = ({ day }: { day: ReturnType<typeof useDailyDay> }) => {
     </Columns>
   )
 }
+
+export const DailyDay = ({ day }: { day: ReturnType<typeof useDailyDay> }) => (
+  <LoadSwap loading={day.isPending} skeleton={<DailySkeleton />}>
+    <DailyDayContent day={day} />
+  </LoadSwap>
+)

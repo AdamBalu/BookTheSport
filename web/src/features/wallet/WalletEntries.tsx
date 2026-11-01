@@ -8,9 +8,9 @@ import { entryLabel } from 'src/components/credit/creditEntryLabel'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { MyDocumentLink } from 'src/components/payment/MyDocumentLink'
 import { StatusBadge } from 'src/components/StatusBadge'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
 import { debtName } from './wallet.format'
@@ -88,12 +88,10 @@ const DebtLine = ({ debt }: { debt: MyBookingSummaryDto }) => {
 export const WalletEntries = ({ debts }: { debts: MyBookingSummaryDto[] }) => {
   const { t } = useTranslation()
   const pages = useWalletEntryPages()
-  const { showLoader, showContent } = useLoaderVisibility(pages.isPending)
   const entries = pages.data?.pages.flatMap((page) => page.data) ?? []
   const list = () => {
     if (pages.isError) return <ErrorView inline title={t('wallet.entriesError')} />
-    if (showLoader) return <EntriesSkeleton />
-    if (!showContent) return null
+    if (!pages.data) return null
     if (entries.length === 0 && debts.length === 0)
       return (
         <EmptyCard>
@@ -132,7 +130,9 @@ export const WalletEntries = ({ debts }: { debts: MyBookingSummaryDto[] }) => {
       <Typography variant="groupLabel" component="h2">
         {t('wallet.entries')}
       </Typography>
-      {list()}
+      <LoadSwap loading={pages.isPending} skeleton={<EntriesSkeleton />}>
+        {list()}
+      </LoadSwap>
     </Group>
   )
 }

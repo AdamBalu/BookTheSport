@@ -8,7 +8,7 @@ import {
   useCalendarGetWeekStamp,
 } from 'src/api/endpoints/reception-calendar/reception-calendar'
 import { DayTitlePicker } from 'src/components/date/DayTitlePicker'
-import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatChipDay, weekdayIndex } from 'src/utils/bookingFormat'
 import { addDays, formatLocalDate } from 'src/utils/localTime'
 
@@ -59,7 +59,6 @@ export const WeekView = ({
   const live = useCalendarStamp(stamp, week.data?.stamp, () => {
     void queryClient.invalidateQueries({ queryKey: getCalendarGetWeekQueryKey(params) })
   })
-  const { showLoader } = useLoaderVisibility(week.isPending)
   const prefetch = (target: string) => {
     void queryClient
       .query(
@@ -83,13 +82,7 @@ export const WeekView = ({
 
   const body = () => {
     if (week.isError && !shown) return <CalendarError onRetry={() => void week.refetch()} />
-    if (!shown?.span)
-      return showLoader ? (
-        <GridSkeleton
-          columns={DAYS_PER_WEEK}
-          headers={days.map((day) => t('receptionCalendar.weekDay', formatChipDay(day, i18n.language)))}
-        />
-      ) : null
+    if (!shown?.span) return null
     return (
       <WeekGrid
         week={{ ...shown, span: shown.span }}
@@ -153,7 +146,17 @@ export const WeekView = ({
       <CalendarLegend />
       {notice}
       <GridAndPanel>
-        {body()}
+        <LoadSwap
+          loading={week.isPending}
+          skeleton={
+            <GridSkeleton
+              columns={DAYS_PER_WEEK}
+              headers={days.map((day) => t('receptionCalendar.weekDay', formatChipDay(day, i18n.language)))}
+            />
+          }
+        >
+          {body()}
+        </LoadSwap>
         {panel}
       </GridAndPanel>
     </>

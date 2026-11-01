@@ -4,10 +4,11 @@ import { Link, useParams } from 'react-router'
 import { useSnackbar } from 'notistack'
 import { Button, IconButton, Typography } from '@mui/material'
 
-import { useMyBookingsGet } from 'src/api/endpoints/my-bookings/my-bookings'
+import { type MyBookingsGetQueryResult, useMyBookingsGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
 import { ErrorView } from 'src/components/ErrorView'
 import { ChevronLeftIcon, DownloadIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { PageStack } from 'src/components/PageStack'
 import { CardPaperButton } from 'src/components/PaperButton'
@@ -39,6 +40,8 @@ import { PayOrderButton } from './PayOrderButton'
 import { useBookingCopy } from './useBookingCopy'
 import { usePayOrderFromCredit } from './usePayOrderFromCredit'
 
+import type { UseQueryResult } from '@tanstack/react-query'
+
 const CALENDAR_FILE = 'booking.ics'
 // A made-up id is refused as malformed (400) or unknown (404): either way there is no such booking.
 const NO_SUCH_BOOKING = [400, 404]
@@ -46,12 +49,11 @@ const NO_SUCH_BOOKING = [400, 404]
 // screen-booking-detail: the court and when, the check-in code of an upcoming booking (the api sends none for any
 // other), the details, the policy line, "Přidat do kalendáře" and "Zrušit rezervaci" (CancelSheet). Past bookings
 // show no code and no actions (G25).
-export const BookingDetailView = () => {
+const BookingDetailContent = ({ detail }: { detail: UseQueryResult<MyBookingsGetQueryResult, unknown> }) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const copy = useBookingCopy()
   const { bookingId = '' } = useParams()
-  const detail = useMyBookingsGet(bookingId)
   const [sheet, setSheet] = useState({ open: false, key: 0 })
   const [downloading, setDownloading] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
@@ -67,7 +69,7 @@ export const BookingDetailView = () => {
   )
   if (detail.isError)
     return NO_SUCH_BOOKING.includes(apiErrorStatus(detail.error) ?? 0) ? <NotFoundView /> : <ErrorView inline />
-  if (!detail.data) return <BookingDetailSkeleton />
+  if (!detail.data) return null
 
   const booking = detail.data
   const badge = statusBadge(booking.status)
@@ -182,5 +184,15 @@ export const BookingDetailView = () => {
         />
       )}
     </PageStack>
+  )
+}
+
+export const BookingDetailView = () => {
+  const { bookingId = '' } = useParams()
+  const detail = useMyBookingsGet(bookingId)
+  return (
+    <LoadSwap loading={detail.isPending} skeleton={<BookingDetailSkeleton />}>
+      <BookingDetailContent detail={detail} />
+    </LoadSwap>
   )
 }

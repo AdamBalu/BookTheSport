@@ -54,7 +54,7 @@ export const CourtMapWindow = ({ open, onOpenChange, count, onClear, children }:
   const minimise = t('booking.map.minimise')
 
   return (
-    <MapFloat data-open={open} style={height > 0 ? { width, height } : undefined} onKeyDown={onKeyDown}>
+    <MapFloat data-floats data-open={open} style={height > 0 ? { width, height } : undefined} onKeyDown={onKeyDown}>
       <MapContent ref={ref}>
         {open ? (
           <MapWindow aria-label={title}>

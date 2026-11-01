@@ -3,6 +3,7 @@ import { Button, Typography } from '@mui/material'
 
 import { useSupportRequestsGetMine } from 'src/api/endpoints/platform/platform'
 import { AlertIcon, ShieldIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { StateView } from 'src/components/StateView'
@@ -19,7 +20,7 @@ export const MySupportRequestsView = () => {
   const requests = useSupportRequestsGetMine()
 
   const body = () => {
-    if (requests.isPending) return <CentresTableSkeleton columns={SKELETON_COLUMNS} />
+    if (requests.isPending) return null
     if (requests.isError)
       return (
         <StateView
@@ -54,7 +55,9 @@ export const MySupportRequestsView = () => {
           </Typography>
         </TitleBlock>
       </PageHeader>
-      {body()}
+      <LoadSwap loading={requests.isPending} skeleton={<CentresTableSkeleton columns={SKELETON_COLUMNS} />}>
+        {body()}
+      </LoadSwap>
     </PageStack>
   )
 }
