@@ -3,11 +3,10 @@ import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { FieldFrame } from 'src/components/form/FieldFrame'
+import { CardCount, Figure, SummaryRow, SummaryRows } from 'src/components/payment/Checkout.styles'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { StackCard } from 'src/components/StackCard'
 import { Stepper } from 'src/components/Stepper'
-
-import { CardCount, Figure, SummaryRow, SummaryRows } from './CheckoutView.styles'
 
 import type { BenefitCardsReqDto, BookingBenefitOfferDto, BookingBenefitPriceDto, HeldOrderDto } from 'src/api/model'
 

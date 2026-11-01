@@ -159,6 +159,10 @@ export class HoldingVoucherDto {
 
   @ApiProperty({ enum: HoldingVoucherStateEnum, enumName: 'HoldingVoucherState' })
   state: HoldingVoucherStateEnum
+
+  /** Whether its PDF can be downloaded: one brought from an old system or seeded has none (404). */
+  @ApiProperty()
+  hasPdf: boolean
 }
 
 /** Usable first, then what ended in the last 12 months. */

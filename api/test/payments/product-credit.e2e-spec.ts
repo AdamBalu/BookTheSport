@@ -2,9 +2,10 @@ import { INestApplication } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
-import { Product } from '../../generated/prisma'
+import { Language, Product } from '../../generated/prisma'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
+import { MailCentre, OutboxRowView } from '../../src/notifications/notification-source.port'
 import {
   ME_PATH,
   MY_PAYMENTS_PATH,
@@ -20,6 +21,7 @@ import {
 } from '../../src/payments/config'
 import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module'
 import { BillingDocumentsRenderStep } from '../../src/payments/documents/billing-documents-render.step'
+import { PaymentMailSource } from '../../src/payments/mail/payment-mail.source'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { HOLDINGS_PATH } from '../../src/products/config'
 import { creditBalance } from '../../src/sales/ledger/balances'
@@ -539,7 +541,14 @@ describe('Credit buying a product', () => {
       const { paymentId, transId, orderId } = await startedPartly(product, 50_000)
       comgateFake.pay(transId)
 
-      expect(await refresh(paymentId)).toMatchObject({ status: 'paid', outcome: 'paid', productName: 'Mix zaplacený' })
+      expect(await refresh(paymentId)).toMatchObject({
+        status: 'paid',
+        outcome: 'paid',
+        productName: 'Mix zaplacený',
+        productKind: 'pass',
+        membership: null,
+        creditDrawMinor: 50_000,
+      })
 
       const expected = [
         {
@@ -847,10 +856,35 @@ describe('Credit buying a product', () => {
       })
     }
 
+    /** What the receipt mail of this payment says, as the send task reads it. */
+    const mailTextOf = (paymentId: string, language: Language) =>
+      f.onJih(async (tx) => {
+        const { id } = await tx.billingDocument.findFirstOrThrow({
+          where: { paymentId, kind: 'receipt' },
+          select: { id: true },
+        })
+        const content = await new PaymentMailSource().load(
+          tx,
+          { kind: 'payment_receipt', payload: { billingDocumentId: id }, language } as OutboxRowView,
+          { name: 'Sportcentrum Jih', origin: 'https://jih.test' } as MailCentre,
+          new Date(NOW),
+        )
+        return content !== null && 'heading' in content ? { heading: content.heading, blocks: content.blocks } : content
+      })
+
     it('online, whole by credit: its receipt is mailed, the only record the customer gets', async () => {
       await setCredit(MIX)
-      const { body } = await buy(await f.mix8(), MIX).expect(201)
-      expect(await mailsOf([(body as { paymentId: string }).paymentId])).toEqual([{ tender: 'credit', mails: 1 }])
+      const { body } = await buy(await f.mix8({ name: 'Mix z kreditu' }), MIX).expect(201)
+      const { paymentId } = body as { paymentId: string }
+      expect(await mailsOf([paymentId])).toEqual([{ tender: 'credit', mails: 1 }])
+      expect(await mailTextOf(paymentId, 'cs')).toMatchObject({
+        heading: 'Zakoupeno z kreditu',
+        blocks: [{}, { text: 'Zakoupili jste Mix z kreditu z kreditu. Doklad je v příloze.' }],
+      })
+      expect(await mailTextOf(paymentId, 'en')).toMatchObject({
+        heading: 'Bought with credit',
+        blocks: [{}, { text: 'You have bought Mix z kreditu with your credit. The receipt is attached.' }],
+      })
     })
 
     it("online, partly by credit: one mail in all, the gateway's", async () => {
@@ -863,6 +897,7 @@ describe('Credit buying a product', () => {
         { tender: 'credit', mails: 0 },
         { tender: 'gateway', mails: 1 },
       ])
+      expect(JSON.stringify(await mailTextOf(paymentId, 'cs'))).toContain('jsme přijali')
     })
 
     it('at the desk: whole by credit mails its receipt; beside cash, only the cash receipt is mailed', async () => {
@@ -871,6 +906,9 @@ describe('Credit buying a product', () => {
       const idsOf = (res: request.Response) =>
         (res.body as { payments: { payments: { id: string }[] } }).payments.payments.map(({ id }) => id)
       expect(await mailsOf(idsOf(whole))).toEqual([{ tender: 'credit', mails: 1 }])
+      const [wholeId = ''] = idsOf(whole)
+      expect(JSON.stringify(await mailTextOf(wholeId, 'cs'))).toContain(' z kreditu. Doklad je v příloze.')
+      expect(JSON.stringify(await mailTextOf(wholeId, 'cs'))).not.toContain('jsme přijali')
       await setCredit(50_000)
       const split = await sell(await f.mix8(), [
         { tender: 'credit', amountMinor: 50_000 },

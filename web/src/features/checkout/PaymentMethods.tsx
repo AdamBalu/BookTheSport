@@ -4,14 +4,13 @@ import { Typography } from '@mui/material'
 
 import { ChoiceGroup, type ChoiceOption } from 'src/components/form/ChoiceGroup'
 import { CashIcon, CloseIcon, TagIcon } from 'src/components/icons/icons'
-
-import { Section } from './CheckoutView.styles'
-import { useMethodOptions } from './useMethodOptions'
+import { Section } from 'src/components/payment/Checkout.styles'
+import { useMethodOptions } from 'src/components/payment/useMethodOptions'
 
 import type { CheckoutMethod } from './checkout.choice'
-import type { CheckoutMethodState } from './useCheckoutMethod'
 import type { ReactNode } from 'react'
 import type { BookingBenefitOfferDto } from 'src/api/model'
+import type { CheckoutMethodState } from 'src/components/payment/useCheckoutMethod'
 
 const PAY_AT_DESK = 'pay_later'
 const CARDS = 'benefit'

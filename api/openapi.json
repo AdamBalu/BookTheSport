@@ -9448,6 +9448,30 @@
         ]
       }
     },
+    "/me/products/at-desk": {
+      "get": {
+        "operationId": "MyProductOrders_getDeskShop",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShopProductDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/me/product-orders": {
       "post": {
         "operationId": "MyProductOrders_start",
@@ -25420,6 +25444,9 @@
                 "$ref": "#/components/schemas/HoldingVoucherState"
               }
             ]
+          },
+          "hasPdf": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -25429,7 +25456,8 @@
           "faceValueMinor",
           "remainingMinor",
           "validUntil",
-          "state"
+          "state",
+          "hasPdf"
         ]
       },
       "HoldingsDto": {
@@ -27580,6 +27608,23 @@
           "reason"
         ]
       },
+      "MyPaymentMembershipDto": {
+        "type": "object",
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "example": "2026-11-02"
+          },
+          "endsOn": {
+            "type": "string",
+            "example": "2027-11-01"
+          }
+        },
+        "required": [
+          "startsOn",
+          "endsOn"
+        ]
+      },
       "MyPaymentDto": {
         "type": "object",
         "properties": {
@@ -27676,6 +27721,26 @@
           "productName": {
             "type": "string",
             "nullable": true
+          },
+          "productKind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "membership": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyPaymentMembershipDto"
+              }
+            ]
+          },
+          "creditDrawMinor": {
+            "type": "integer"
           }
         },
         "required": [
@@ -27697,7 +27762,10 @@
           "documents",
           "refunds",
           "topUp",
-          "productName"
+          "productName",
+          "productKind",
+          "membership",
+          "creditDrawMinor"
         ]
       },
       "MyPaymentPage": {

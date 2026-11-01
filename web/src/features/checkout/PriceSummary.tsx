@@ -3,10 +3,10 @@ import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
+import { Divider, Figure, Summary, SummaryRow, SummaryRows, TotalRow } from 'src/components/payment/Checkout.styles'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
 import { courtSummary } from './checkout.format'
-import { Divider, Figure, Summary, SummaryRow, SummaryRows, TotalRow } from './CheckoutView.styles'
 
 import type { BookingBenefitPriceDto, BookingPriceDto, HeldOrderDto } from 'src/api/model'
 

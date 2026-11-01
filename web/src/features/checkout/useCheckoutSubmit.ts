@@ -23,8 +23,8 @@ import {
 import { type CheckoutValues, chosenAddOns } from './checkout.schema'
 
 import type { useCheckoutCards } from './useCheckoutCards'
-import type { CheckoutMethodState } from './useCheckoutMethod'
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form'
+import type { CheckoutMethodState } from 'src/components/payment/useCheckoutMethod'
 
 type CheckoutSubmitOptions = {
   checkout: Checkout

@@ -29,6 +29,7 @@ interface PaymentMailCopy {
   myPayments: string
   receipt: { subject: (number: string) => string; heading: string; body: (amount: string) => string }
   topUp: { heading: string; body: (amount: string, centre: string) => string }
+  product: { heading: string; body: (product: string) => string }
   refund: {
     subject: (amount: string) => string
     heading: string
@@ -54,6 +55,10 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
     topUp: {
       heading: 'Kredit dobitý',
       body: (amount, centre) => `Kredit u ${centre} jsme dobili o ${amount}. Doklad je v příloze.`,
+    },
+    product: {
+      heading: 'Zakoupeno z kreditu',
+      body: (product) => `Zakoupili jste ${product} z kreditu. Doklad je v příloze.`,
     },
     refund: {
       subject: (amount) => `Vrácení ${amount}`,
@@ -83,6 +88,10 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
     topUp: {
       heading: 'Credit topped up',
       body: (amount, centre) => `We have topped up your credit at ${centre} by ${amount}. The receipt is attached.`,
+    },
+    product: {
+      heading: 'Bought with credit',
+      body: (product) => `You have bought ${product} with your credit. The receipt is attached.`,
     },
     refund: {
       subject: (amount) => `Refund of ${amount}`,
@@ -142,6 +151,20 @@ const isTopUp = async (tx: TenantTx, paymentId: string): Promise<boolean> =>
   (await tx.orderLine.count({
     where: { kind: OrderLineKind.credit_top_up, order: { paymentParts: { some: { paymentId } } } },
   })) > 0
+
+/**
+ * What a draw on credit bought, online or at the desk: its receipt says so, because "we have received your payment" would
+ * claim money arrived that the customer already had. Null for any other receipt.
+ */
+const boughtByCredit = async (tx: TenantTx, paymentId: string): Promise<string | null> => {
+  const payment = await tx.payment.findFirst({ where: { id: paymentId }, select: { tender: true } })
+  if (payment?.tender !== Tender.credit) return null
+  const line = await tx.orderLine.findFirst({
+    where: { kind: OrderLineKind.product, order: { paymentParts: { some: { paymentId } } } },
+    select: { label: true },
+  })
+  return line?.label ?? null
+}
 
 const DOCUMENT_SELECT = { id: true, number: true, documentId: true } as const
 
@@ -206,13 +229,21 @@ export class PaymentMailSource implements NotificationSource {
       const attachment = attachmentOf(document)
       if (attachment === null) return { deferUntil: new Date(now.getTime() + RENDER_RETRY_MS) }
       const topUp = document.paymentId !== null && (await isTopUp(tx, document.paymentId))
+      const product = document.paymentId === null ? null : await boughtByCredit(tx, document.paymentId)
+      const said = () => {
+        if (product !== null) return { heading: copy.product.heading, text: copy.product.body(product) }
+        return topUp
+          ? { heading: copy.topUp.heading, text: copy.topUp.body(amount, centre.name) }
+          : { heading: copy.receipt.heading, text: copy.receipt.body(amount) }
+      }
+      const { heading, text } = said()
       return {
         ...base,
         subject: copy.receipt.subject(document.number),
-        heading: topUp ? copy.topUp.heading : copy.receipt.heading,
+        heading,
         blocks: [
           { kind: 'text', text: copy.greeting },
-          { kind: 'text', text: topUp ? copy.topUp.body(amount, centre.name) : copy.receipt.body(amount) },
+          { kind: 'text', text },
         ],
         action: myPayments,
         documents: [attachment],

@@ -11,13 +11,6 @@ const { booking } = mockupTokens
 
 const DOCK_LAST = 1
 
-// Phone: the app bar row with the page title (mockup .appbar); desktop: the title above the columns.
-export const TitleBar = styled('div')({
-  display: 'flex',
-  alignItems: 'center',
-  minHeight: mockupTokens.space.appBarHeight,
-})
-
 // Mockup .cd-half: one flat column on the phone, where the dock and the debt's buttons follow the entries; two columns
 // from the desktop breakpoint, where they stay in the first.
 export const Columns = styled('div')(({ theme }) => ({

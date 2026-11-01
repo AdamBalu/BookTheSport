@@ -9,6 +9,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ConsentService } from '../../customer/consent.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { ShopProductDto } from '../../products/holdings/holdings.dto'
 import { ProductKindEnum } from '../../products/holdings/holdings.enum'
 import { HoldingsService } from '../../products/holdings/holdings.service'
 import { ProductSalesService } from '../../products/sales/product-sales.service'
@@ -76,6 +77,15 @@ export class ProductOrdersService {
         ? [Object.assign(product, { creditDrawMinor, gatewayOffered })]
         : []
     })
+  }
+
+  /**
+   * `GET /me/products/at-desk`: where the centre takes no online payment, what can be bought at the reception, to read
+   * (G-V6). Nothing where a gateway is: there the account sells what is on sale online, and only that.
+   */
+  async getDeskShop(): Promise<ShopProductDto[]> {
+    const gateways = await this.txHost.tx.paymentGatewayAccount.count({ where: { archivedAt: null } })
+    return gateways > 0 ? [] : this.holdings.getDeskShop()
   }
 
   async start(body: ProductOrderReqDto): Promise<ProductOrderStartDto> {

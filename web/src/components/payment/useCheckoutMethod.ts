@@ -2,10 +2,11 @@ import { useState } from 'react'
 
 import { deviceWallet } from 'src/utils/deviceWallet'
 
-import type { CheckoutMethod } from './checkout.choice'
 import type { PaymentChannel, RemainderMethod } from 'src/api/model'
 
 const PAY_AT_DESK = 'pay_later' as const
+
+export type CheckoutMethod = PaymentChannel | typeof PAY_AT_DESK
 
 // The way to settle what is left, from what the current quote says. A choice the quote no longer offers falls back to
 // the first tile: the wallet where the device has one, then the card, then the desk (G-P1). The server counts the

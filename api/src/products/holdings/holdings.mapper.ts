@@ -244,6 +244,7 @@ export class HoldingsMapper {
         remainingMinor,
         validUntil,
         state,
+        hasPdf: voucher.documentId !== null,
       },
       live,
       end: voucher.voidedAt

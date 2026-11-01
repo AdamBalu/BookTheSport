@@ -9,6 +9,7 @@ import { ErrorView } from 'src/components/ErrorView'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { PageStack } from 'src/components/PageStack'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { WalletHeader } from 'src/components/wallet-tabs/WalletHeader'
 import { formatLocalDate } from 'src/utils/localTime'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
@@ -16,7 +17,7 @@ import { DebtButtons, DebtNotice } from './DebtBlock'
 import { TopUpBlock } from './TopUpBlock'
 import { useDebtBookings } from './wallet.queries'
 import { EntriesSkeleton, WalletEntries } from './WalletEntries'
-import { Columns, FirstColumn, Group, ReadOnlyChips, TitleBar, TopUpCard } from './WalletView.styles'
+import { Columns, FirstColumn, Group, ReadOnlyChips, TopUpCard } from './WalletView.styles'
 
 import type { ReactNode } from 'react'
 import type { WalletDto } from 'src/api/model'
@@ -137,9 +138,7 @@ export const WalletView = () => {
   }
   return (
     <PageStack>
-      <TitleBar>
-        <Typography variant="h1">{t('wallet.title')}</Typography>
-      </TitleBar>
+      <WalletHeader title={t('wallet.title')} />
       {content()}
     </PageStack>
   )

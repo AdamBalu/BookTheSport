@@ -10,7 +10,7 @@ import { ListSurface } from 'src/components/ListSurface.styles'
 
 import type { ReactNode } from 'react'
 
-type ArchivedTailProps = { count: number; holdsSelection?: boolean; children: ReactNode }
+type ArchivedTailProps = { count: number; holdsSelection?: boolean; label?: string; children: ReactNode }
 
 // Mockup .btn.text.sm "Archivované (N)": left-aligned, its chevron turning while the tail is open.
 const ArchivedButton = styled(Button)(({ theme }) => ({
@@ -22,7 +22,7 @@ const ArchivedButton = styled(Button)(({ theme }) => ({
 
 // Archived items stay behind "Archivované (N)" (collapsed at first); they are never deleted. A tail holding the
 // selected item stays open, so the selection never hides.
-export const ArchivedTail = ({ count, holdsSelection = false, children }: ArchivedTailProps) => {
+export const ArchivedTail = ({ count, holdsSelection = false, label, children }: ArchivedTailProps) => {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const listId = useId()
@@ -41,7 +41,7 @@ export const ArchivedTail = ({ count, holdsSelection = false, children }: Archiv
           setOpen((current) => !current)
         }}
       >
-        {t('common.archived', { count })}
+        {label ?? t('common.archived', { count })}
       </ArchivedButton>
       {shown && <ListSurface id={listId}>{children}</ListSurface>}
     </>

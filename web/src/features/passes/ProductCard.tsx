@@ -1,0 +1,34 @@
+import { useTranslation } from 'react-i18next'
+import { Typography } from '@mui/material'
+
+import { useMoney } from 'src/centre/useMoney'
+import { BookingRow, Figure, Grow } from 'src/components/payment/Checkout.styles'
+
+import { checkoutLines, KIND_ICON } from './passes.format'
+
+import type { ShopProductDto } from 'src/api/model'
+
+// What is being bought (G-V6), with its lines and its price, as the booking's card at checkout.
+export const ProductCard = ({ product }: { product: ShopProductDto }) => {
+  const { t, i18n } = useTranslation()
+  const money = useMoney()
+  const Icon = KIND_ICON[product.kind]
+  return (
+    <BookingRow>
+      <Icon />
+      <Grow>
+        <Typography variant="h2" component="p">
+          {product.name}
+        </Typography>
+        {checkoutLines(product, i18n.language, t).map((line) => (
+          <Typography key={line} variant="caption" component="p" className="tnum">
+            {line}
+          </Typography>
+        ))}
+      </Grow>
+      <Typography variant="subtitle1" component="span">
+        <Figure>{money(product.priceMinor)}</Figure>
+      </Typography>
+    </BookingRow>
+  )
+}

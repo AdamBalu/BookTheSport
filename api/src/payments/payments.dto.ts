@@ -5,6 +5,7 @@ import {
   BookingStatus,
   DuePartPurpose,
   PaymentStatus,
+  ProductKind,
   RefundReason,
   RefundStatus,
   RefundTarget,
@@ -74,6 +75,14 @@ export class MyPaymentItemDto {
   bookingStatus: BookingStatus | null
 }
 
+export class MyPaymentMembershipDto {
+  @ApiProperty({ example: '2026-11-02' })
+  startsOn: string
+
+  @ApiProperty({ example: '2027-11-01' })
+  endsOn: string
+}
+
 export class MyPaymentDto {
   @ApiProperty({ format: 'uuid' })
   id: string
@@ -137,4 +146,16 @@ export class MyPaymentDto {
   /** Raw text (XC-19): what this payment bought, as sold; null when it paid for no product (passes design §8.3). */
   @ApiProperty({ type: String, nullable: true })
   productName: string | null
+
+  /** What kind of thing it bought; null as `productName`. */
+  @ApiProperty({ enum: ProductKind, enumName: 'ProductKind', nullable: true })
+  productKind: ProductKind | null
+
+  /** The membership it bought, once paid: its period, since a renewal starts after the current one. */
+  @ApiProperty({ type: MyPaymentMembershipDto, nullable: true })
+  membership: MyPaymentMembershipDto | null
+
+  /** What credit pays beside this gateway payment, posted when it is paid. Zero for anything else. */
+  @ApiProperty({ type: 'integer' })
+  creditDrawMinor: number
 }

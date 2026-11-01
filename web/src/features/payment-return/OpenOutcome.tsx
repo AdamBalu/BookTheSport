@@ -30,8 +30,7 @@ export const OpenOutcome = ({ payment, outcome }: OpenOutcomeProps) => {
   const held = orderId !== null && payment.holdExpiresAt !== null
   const order = useBookingsGetOrder(orderId ?? '', { query: { enabled: held, retry: false } })
   const live = held && !order.isError
-  const laterCopy = payment.productName === null ? 'paymentReturn.laterPayment' : 'paymentReturn.productPayment'
-  const stale = orderId === null ? laterCopy : 'paymentReturn.holdGone'
+  const stale = orderId === null ? 'paymentReturn.laterPayment' : 'paymentReturn.holdGone'
   const message = live ? t(`paymentReturn.${outcome}.body`) : t(stale)
   const button = () => {
     if (live)

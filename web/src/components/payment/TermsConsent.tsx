@@ -5,13 +5,12 @@ import { useCentre } from 'src/centre/useCentre'
 import { SelectableCard } from 'src/components/form/SelectableCard'
 import { ShowTermsButton } from 'src/components/ShowTermsButton'
 
-import { Section } from './CheckoutView.styles'
+import { Section } from './Checkout.styles'
 
-import type { CheckoutValues } from './checkout.schema'
-import type { Control } from 'react-hook-form'
+import type { Control, FieldPath, FieldValues } from 'react-hook-form'
 
 // G16: the centre's terms changed since the customer's last consent; the confirmation records the new one.
-export const TermsConsent = ({ control }: { control: Control<CheckoutValues> }) => {
+export const TermsConsent = <T extends FieldValues>({ control, name }: { control: Control<T>; name: FieldPath<T> }) => {
   const { t } = useTranslation()
   const centre = useCentre()
   return (
@@ -19,7 +18,7 @@ export const TermsConsent = ({ control }: { control: Control<CheckoutValues> }) 
       <Typography variant="caption" component="p">
         {t('checkout.termsChanged')}
       </Typography>
-      <SelectableCard control={control} name="acceptTerms">
+      <SelectableCard control={control} name={name}>
         <Trans i18nKey="checkout.termsAccept" components={{ b: <b />, centre: <span>{centre.name}</span> }} />
       </SelectableCard>
       <ShowTermsButton />

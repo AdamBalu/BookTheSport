@@ -4,12 +4,20 @@ import { Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { CourtIcon } from 'src/components/icons/icons'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
+import {
+  BookingRow,
+  CourtRow,
+  CourtRows,
+  Figure,
+  Grow,
+  OrderCard,
+  OrderHeader,
+} from 'src/components/payment/Checkout.styles'
 import { formatBookingDay, formatBookingWhen } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
 import { courtSummary } from './checkout.format'
-import { BookingRow, CourtRow, CourtRows, Figure, Grow, OrderCard, OrderHeader } from './CheckoutView.styles'
 
 import type { BookingLineDto, HeldOrderDto } from 'src/api/model'
 

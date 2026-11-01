@@ -10,6 +10,7 @@ import {
   RefundStatus,
   Tender,
 } from '../../generated/prisma'
+import { toLocalDate } from '../catalogue/availability/local-time'
 import { invoiceAllowed } from '../sales/billing/billing.service'
 import { LIVE_PAYMENT_STATUSES } from '../sales/orders/orders.service'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
@@ -29,6 +30,7 @@ export const MY_PAYMENT_SELECT = {
   status: true,
   tender: true,
   amountMinor: true,
+  creditReservedMinor: true,
   roundingMinor: true,
   currency: true,
   createdAt: true,
@@ -46,7 +48,12 @@ export const MY_PAYMENT_SELECT = {
         select: {
           lines: {
             where: { kind: { in: [OrderLineKind.credit_top_up, OrderLineKind.product] } },
-            select: { kind: true, label: true },
+            select: {
+              kind: true,
+              label: true,
+              product: { select: { kind: true } },
+              memberships: { select: { startsOn: true, endsOn: true }, take: 1 },
+            },
             orderBy: { id: 'asc' },
           },
         },
@@ -109,6 +116,8 @@ export class PaymentMapper {
     const topUp = lines.some((line) => line.kind === OrderLineKind.credit_top_up)
     // Test money the switch to live took back paid for nothing, and the booking owes again. A top-up has its own wording.
     const voided = row.testCreditVoidedAt !== null && !topUp && !paidForSomethingPlayed(row, row.testCreditVoidedAt)
+    const product = lines.find((line) => line.kind === OrderLineKind.product)
+    const [membership] = product?.memberships ?? []
     return {
       id: row.id,
       status: row.status,
@@ -134,7 +143,12 @@ export class PaymentMapper {
         reason,
       })),
       topUp,
-      productName: lines.find((line) => line.kind === OrderLineKind.product)?.label ?? null,
+      productName: product?.label ?? null,
+      productKind: product?.product?.kind ?? null,
+      membership: membership
+        ? { startsOn: toLocalDate(membership.startsOn), endsOn: toLocalDate(membership.endsOn) }
+        : null,
+      creditDrawMinor: row.creditReservedMinor,
     }
   }
 

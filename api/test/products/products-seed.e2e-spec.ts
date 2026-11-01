@@ -232,6 +232,13 @@ describe('Products seed', () => {
     )
     const sever = await api().get(centreUrl('sever', '/me/products')).set(getAuthHeader('test-customer')).expect(200)
     expect(sever.body).toEqual([])
+    const atDesk = (slug: 'jih' | 'sever') =>
+      api().get(centreUrl(slug, '/me/products/at-desk')).set(getAuthHeader('test-customer')).expect(200)
+    expect((await atDesk('jih')).body).toEqual([])
+    expect(((await atDesk('sever')).body as ShopProductDto[]).map(({ name }) => name)).toEqual([
+      'Tenis 5×',
+      'Poukaz 20 €',
+    ])
     const desk = await api().get(centreUrl('sever', '/reception/products')).set(getAuthHeader('test-sever-reception'))
     expect((desk.body as ShopProductDto[]).map(({ name, priceMinor }) => [name, priceMinor])).toEqual([
       ['Tenis 5×', 6_000],

@@ -4,12 +4,11 @@ import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
-
-import { Section } from './CheckoutView.styles'
-import { useMethodOptions } from './useMethodOptions'
+import { Section } from 'src/components/payment/Checkout.styles'
+import { useMethodOptions } from 'src/components/payment/useMethodOptions'
 
 import type { CheckoutMethod } from './checkout.choice'
-import type { CheckoutMethodState } from './useCheckoutMethod'
+import type { CheckoutMethodState } from 'src/components/payment/useCheckoutMethod'
 
 // G-P1: "Doplatek 185 Kč" under the chosen cards, paid online or at the desk (BEN-2).
 export const RemainderMethods = ({ method, amountMinor }: { method: CheckoutMethodState; amountMinor: number }) => {

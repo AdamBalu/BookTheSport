@@ -272,6 +272,10 @@ export const mockupTokens = {
     okIcon: 32,
     gatewayLock: 16,
   },
+  holdings: {
+    progressHeight: 8,
+    progressRadius: 4,
+  },
   booking: {
     noticeTextMin: 200,
     labelColumn: 64,

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button, Typography } from '@mui/material'
 
-import { StateCard } from './CheckoutView.styles'
+import { StateCard } from 'src/components/payment/Checkout.styles'
 
 type CheckoutStateCardProps = { title?: string; message: string; to: string; onLeave?: () => void }
 

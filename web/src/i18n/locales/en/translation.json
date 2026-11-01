@@ -4062,6 +4062,13 @@
       "title": "We're returning the payment",
       "body": "The payment arrived after the booking ran out. We're returning it. It will reach your account within your bank's usual time.",
       "surplusBody": "By then there was nothing left to pay, so we're returning the payment. It will reach your account within your bank's usual time."
+    },
+    "product": {
+      "mine": "My passes",
+      "back": "Back to passes",
+      "fromCredit": "From credit",
+      "paid": "Paid {{amount}}",
+      "voucherLater": "You will find the PDF in your account once it is ready."
     }
   },
   "dailyPayments": {
@@ -4281,6 +4288,89 @@
     "payout": {
       "label": "Unused credit can be paid out",
       "caption": "Otherwise only for the centre’s services"
+    }
+  },
+  "passes": {
+    "title": "Passes",
+    "loading": "Loading your passes",
+    "loadError": "We could not load your passes.",
+    "retry": "Try again",
+    "empty": "You have nothing here yet.",
+    "until": "until {{date}}",
+    "noLimit": "no time limit",
+    "left": "Left",
+    "usesOf": "{{left}} of {{all}}",
+    "renew": "Renew {{period}} · {{price}}",
+    "period": {
+      "month": "Monthly",
+      "year": "Yearly",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months"
+    },
+    "renewBy": {
+      "month": "for a month",
+      "year": "for a year",
+      "months_one": "for {{count}} month",
+      "months_other": "for {{count}} months"
+    },
+    "membership": {
+      "endsIn_one": "Ends in {{count}} day",
+      "endsIn_other": "Ends in {{count}} days",
+      "endsIn_zero": "Ends today",
+      "until": "valid until {{date}}",
+      "fromTo": "valid from {{from}} to {{to}}",
+      "group": "{{group}} group prices",
+      "groupAndHorizon_one": "{{group}} group prices and booking {{count}} day ahead",
+      "groupAndHorizon_other": "{{group}} group prices and booking {{count}} days ahead",
+      "horizon_one": "booking {{count}} day ahead",
+      "horizon_other": "booking {{count}} days ahead",
+      "freeHours": "{{count}} h free",
+      "freeMinutes": "{{count}} min free"
+    },
+    "voucher": {
+      "title": "My vouchers",
+      "until": "until {{date}}",
+      "left": "{{amount}} left",
+      "preparing": "Being prepared",
+      "download": "Download PDF"
+    },
+    "ended": {
+      "title": "Ended ({{count}})",
+      "void": "Cancelled",
+      "usedUp": "All used",
+      "usedUpUntil": "All used · until {{date}}",
+      "expiredUses": "Expired on {{date}} · {{left}} of {{all}} left",
+      "membership": "Ended on {{date}}",
+      "voucherUsedUp": "all used",
+      "voucherExpired": "expired on {{date}} · {{amount}} left"
+    },
+    "buy": {
+      "title": "Buy",
+      "atDesk": "Buy at the reception",
+      "pdf": "PDF to print",
+      "validUntil": "valid until {{date}}",
+      "validFor_one": "valid for {{count}} month",
+      "validFor_other": "valid for {{count}} months",
+      "uses_one": "{{count}} entry",
+      "uses_other": "{{count}} entries"
+    },
+    "checkout": {
+      "back": "Back to passes",
+      "dates": "Valid from {{from}} to {{to}}",
+      "group": "{{group}} group prices",
+      "validUntil": "Valid until {{date}}",
+      "noLimit": "No time limit",
+      "validFor_one": "Valid for {{count}} month from purchase",
+      "validFor_other": "Valid for {{count}} months from purchase",
+      "voucherPdf": "You will find the PDF in your account after paying",
+      "creditBalance": "Credit · balance {{price}}",
+      "creditDraws": "Uses {{price}}",
+      "fromCredit": "From credit",
+      "remainder": "Left to pay",
+      "payByCredit": "Pay with credit {{price}}",
+      "blockedDebt": "You have an unpaid debt. You can buy online once it is paid.",
+      "blockedLimit": "Because of repeated late cancellations, please buy at the reception for now.",
+      "overlap": "You already have a membership in this group."
     }
   }
 }

@@ -276,11 +276,11 @@ describe('Membership reminder', () => {
           'Členství roční končí 7. 11. 2026',
           'Dobrý den,',
           'Členství roční platí do 7. 11. 2026. Prodloužit ho můžete v účtu nebo na recepci.',
-          `Moje permanentky: ${ORIGIN}/passes`,
+          `Moje permanentky: ${ORIGIN}/credit/passes`,
           FOOTER,
         ].join('\n\n'),
       )
-      expect(message.html).toContain(`href="${ORIGIN}/passes"`)
+      expect(message.html).toContain(`href="${ORIGIN}/credit/passes"`)
     })
 
     it('en: the English frame', async () => {

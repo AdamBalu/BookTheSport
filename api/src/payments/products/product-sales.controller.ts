@@ -13,8 +13,16 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { ShopProductDto } from '../../products/holdings/holdings.dto'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
-import { ME_PATH, MY_PRODUCT_ORDERS_PATH, MY_SHOP_PATH, PAYMENTS_TAG, RECEPTION_PRODUCT_SALES_PATH } from '../config'
+import {
+  ME_PATH,
+  MY_DESK_SHOP_PATH,
+  MY_PRODUCT_ORDERS_PATH,
+  MY_SHOP_PATH,
+  PAYMENTS_TAG,
+  RECEPTION_PRODUCT_SALES_PATH,
+} from '../config'
 import { ProductOrdersService } from './product-orders.service'
 import {
   MyShopProductDto,
@@ -39,6 +47,12 @@ export class MyProductOrdersController {
   @ApiConflictResponse({ type: ErrorDto })
   getShop(): Promise<MyShopProductDto[]> {
     return this.productOrders.getShop()
+  }
+
+  @Get(MY_DESK_SHOP_PATH)
+  @ApiOkResponse({ type: [ShopProductDto] })
+  getDeskShop(): Promise<ShopProductDto[]> {
+    return this.productOrders.getDeskShop()
   }
 
   @Post(MY_PRODUCT_ORDERS_PATH)

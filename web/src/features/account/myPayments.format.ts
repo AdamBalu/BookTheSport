@@ -2,8 +2,12 @@ import type { TFunction } from 'i18next'
 import type { MyPaymentDto, MyPaymentRefundDto } from 'src/api/model'
 
 // What a row says it paid for (G-P6): the court, a fee, or what the shares have in common.
-export const paymentLabel = ({ items, topUp }: Pick<MyPaymentDto, 'items' | 'topUp'>, t: TFunction) => {
+export const paymentLabel = (
+  { items, topUp, productName }: Pick<MyPaymentDto, 'items' | 'topUp' | 'productName'>,
+  t: TFunction,
+) => {
   if (topUp) return t('account.payments.topUp')
+  if (productName !== null) return productName
   const [firstItem] = items
   if (!firstItem) return t('account.payments.other')
   const charges = items.filter(({ purpose }) => purpose === 'charge')

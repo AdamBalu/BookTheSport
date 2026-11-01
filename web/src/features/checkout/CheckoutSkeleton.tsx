@@ -2,9 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Card, Skeleton } from '@mui/material'
 
 import { tokens } from 'src/app/tokens'
-
-import { CheckoutTitle } from './CheckoutTitle'
-import { BookingRow, Grow, MainColumn, Page, SideCard, Summary } from './CheckoutView.styles'
+import { BookingRow, Grow, MainColumn, Page, SideCard, Summary } from 'src/components/payment/Checkout.styles'
+import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 
 // Checkout's shape while the price check and the hold load: the countdown, the booking, the payment card, the
 // summary and the button.

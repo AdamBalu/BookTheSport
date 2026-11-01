@@ -13,7 +13,7 @@ import { laterMembershipWhere, SPAN_OF_GROUP } from '../memberships/later-member
 import { isOnSale, SOLD_PRODUCT, SoldProduct } from '../sales/sold-product'
 
 /** The route of the customer's passes (passes design §13.1, `screen-account-passes`). */
-const PASSES_PATH = '/passes'
+const PASSES_PATH = '/credit/passes'
 
 interface Copy {
   greeting: string

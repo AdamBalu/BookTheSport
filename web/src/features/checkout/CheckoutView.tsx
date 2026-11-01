@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useBookingsRelease } from 'src/api/endpoints/bookings/bookings'
 import { BOOK_ROUTE } from 'src/app/routes'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
+import { Page } from 'src/components/payment/Checkout.styles'
+import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import { useCheckout } from './checkout.queries'
@@ -13,8 +15,6 @@ import { CheckoutForm } from './CheckoutForm'
 import { CheckoutResume } from './CheckoutResume'
 import { CheckoutSkeleton } from './CheckoutSkeleton'
 import { CheckoutStateCard } from './CheckoutStateCard'
-import { CheckoutTitle } from './CheckoutTitle'
-import { Page } from './CheckoutView.styles'
 import { useReleaseOnLeave } from './useReleaseOnLeave'
 
 // screen-booking-checkout for one held order (§18.3: `GET /bookings/orders/:orderId` on a reload). An order that is

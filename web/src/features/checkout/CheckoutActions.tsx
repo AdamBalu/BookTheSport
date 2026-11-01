@@ -5,8 +5,7 @@ import { Button, Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { InfoIcon, LockIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
-
-import { Actions, GatewayNote } from './CheckoutView.styles'
+import { Actions, GatewayNote } from 'src/components/payment/Checkout.styles'
 
 import type { BookingBenefitPriceDto } from 'src/api/model'
 

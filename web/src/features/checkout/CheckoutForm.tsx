@@ -8,6 +8,10 @@ import { HoldCountdown } from 'src/components/hold/HoldCountdown'
 import { useHoldClock } from 'src/components/hold/useHoldClock'
 import { InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
+import { FormPage, MainColumn, Page, SideCard } from 'src/components/payment/Checkout.styles'
+import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
+import { TermsConsent } from 'src/components/payment/TermsConsent'
+import { useCheckoutMethod } from 'src/components/payment/useCheckoutMethod'
 
 import { BenefitCardsField } from './BenefitCardsField'
 import { BookingSummaryCard } from './BookingSummaryCard'
@@ -16,16 +20,12 @@ import { type Checkout, creditDrawOf, payableMethods } from './checkout.queries'
 import { checkoutSchema, type CheckoutValues, chosenAddOns } from './checkout.schema'
 import { CheckoutActions } from './CheckoutActions'
 import { CheckoutStateCard } from './CheckoutStateCard'
-import { CheckoutTitle } from './CheckoutTitle'
-import { FormPage, MainColumn, Page, SideCard } from './CheckoutView.styles'
 import { CreditTile } from './CreditTile'
 import { OrderAddOnsLists } from './OrderAddOnsLists'
 import { PaymentMethods } from './PaymentMethods'
 import { PriceSummary } from './PriceSummary'
 import { RemainderMethods } from './RemainderMethods'
-import { TermsConsent } from './TermsConsent'
 import { useCheckoutCards } from './useCheckoutCards'
-import { useCheckoutMethod } from './useCheckoutMethod'
 import { useCheckoutSubmit } from './useCheckoutSubmit'
 
 type CheckoutFormProps = {
@@ -214,7 +214,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           benefit={benefit}
           credit={drawMinor > 0 && !creditWhole ? { drawMinor, restMinor } : null}
         />
-        {termsVersion !== null && <TermsConsent control={control} />}
+        {termsVersion !== null && <TermsConsent control={control} name="acceptTerms" />}
         {submit.gatewayDown && (
           <Notice tone="caution" role="status">
             <InfoIcon />

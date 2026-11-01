@@ -4184,6 +4184,13 @@
       "title": "Platbu vracíme",
       "body": "Platba dorazila po vypršení rezervace. Vracíme ji. Na účet dorazí podle lhůt vaší banky.",
       "surplusBody": "Mezitím už nebylo co platit, takže platbu vracíme. Na účet dorazí podle lhůt vaší banky."
+    },
+    "product": {
+      "mine": "Moje permanentky",
+      "back": "Zpět na permanentky",
+      "fromCredit": "Z kreditu",
+      "paid": "Zaplaceno {{amount}}",
+      "voucherLater": "PDF najdete v účtu, jakmile bude připravené."
     }
   },
   "dailyPayments": {
@@ -4409,6 +4416,97 @@
     "payout": {
       "label": "Nevyčerpaný kredit lze vyplatit",
       "caption": "Jinak jen na služby centra"
+    }
+  },
+  "passes": {
+    "title": "Permanentky",
+    "loading": "Načítám permanentky",
+    "loadError": "Permanentky se nepodařilo načíst.",
+    "retry": "Zkusit znovu",
+    "empty": "Zatím tu nic nemáte.",
+    "until": "do {{date}}",
+    "noLimit": "bez omezení",
+    "left": "Zbývá",
+    "usesOf": "{{left}} z {{all}}",
+    "renew": "Prodloužit {{period}} · {{price}}",
+    "period": {
+      "month": "Měsíční",
+      "year": "Roční",
+      "months_one": "{{count}} měsíc",
+      "months_few": "{{count}} měsíce",
+      "months_other": "{{count}} měsíců"
+    },
+    "renewBy": {
+      "month": "o měsíc",
+      "year": "o rok",
+      "months_one": "o {{count}} měsíc",
+      "months_few": "o {{count}} měsíce",
+      "months_other": "o {{count}} měsíců"
+    },
+    "membership": {
+      "endsIn_one": "Končí za {{count}} den",
+      "endsIn_few": "Končí za {{count}} dny",
+      "endsIn_other": "Končí za {{count}} dní",
+      "endsIn_zero": "Končí dnes",
+      "until": "platí do {{date}}",
+      "fromTo": "platí od {{from}} do {{to}}",
+      "group": "ceny skupiny {{group}}",
+      "groupAndHorizon_one": "ceny skupiny {{group}} a rezervace {{count}} den dopředu",
+      "groupAndHorizon_few": "ceny skupiny {{group}} a rezervace {{count}} dny dopředu",
+      "groupAndHorizon_other": "ceny skupiny {{group}} a rezervace {{count}} dní dopředu",
+      "horizon_one": "rezervace {{count}} den dopředu",
+      "horizon_few": "rezervace {{count}} dny dopředu",
+      "horizon_other": "rezervace {{count}} dní dopředu",
+      "freeHours": "{{count}} h zdarma",
+      "freeMinutes": "{{count}} min zdarma"
+    },
+    "voucher": {
+      "title": "Moje poukazy",
+      "until": "do {{date}}",
+      "left": "zbývá {{amount}}",
+      "preparing": "Připravuje se",
+      "download": "Stáhnout PDF"
+    },
+    "ended": {
+      "title": "Skončené ({{count}})",
+      "void": "Zrušeno",
+      "usedUp": "Vše využito",
+      "usedUpUntil": "Vše využito · do {{date}}",
+      "expiredUses": "Platnost skončila {{date}} · zbývalo {{left}} z {{all}}",
+      "membership": "Skončilo {{date}}",
+      "voucherUsedUp": "vše využito",
+      "voucherExpired": "platnost skončila {{date}} · zbývalo {{amount}}"
+    },
+    "buy": {
+      "title": "Koupit",
+      "atDesk": "Koupíte na recepci",
+      "pdf": "PDF k vytištění",
+      "validUntil": "platí do {{date}}",
+      "validFor_one": "platí {{count}} měsíc",
+      "validFor_few": "platí {{count}} měsíce",
+      "validFor_other": "platí {{count}} měsíců",
+      "uses_one": "{{count}} vstup",
+      "uses_few": "{{count}} vstupy",
+      "uses_other": "{{count}} vstupů"
+    },
+    "checkout": {
+      "back": "Zpět na permanentky",
+      "dates": "Platí od {{from}} do {{to}}",
+      "group": "Ceny skupiny {{group}}",
+      "validUntil": "Platí do {{date}}",
+      "noLimit": "Bez omezení",
+      "validFor_one": "Platí {{count}} měsíc od koupě",
+      "validFor_few": "Platí {{count}} měsíce od koupě",
+      "validFor_other": "Platí {{count}} měsíců od koupě",
+      "voucherPdf": "PDF najdete v účtu po zaplacení",
+      "creditBalance": "Kredit · zůstatek {{price}}",
+      "creditDraws": "Použije {{price}}",
+      "fromCredit": "Z kreditu",
+      "remainder": "Zbývá doplatit",
+      "payByCredit": "Zaplatit kreditem {{price}}",
+      "blockedDebt": "Máte nezaplacený dluh. Online nakoupit můžete až po jeho zaplacení.",
+      "blockedLimit": "Kvůli opakovaným pozdním stornům teď nakupujte na recepci.",
+      "overlap": "Členství v této skupině už máte."
     }
   }
 }

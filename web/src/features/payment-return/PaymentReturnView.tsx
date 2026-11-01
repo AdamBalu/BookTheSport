@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { Button, CircularProgress, Typography } from '@mui/material'
 
-import { BOOK_ROUTE, MY_PAYMENTS_ROUTE } from 'src/app/routes'
+import { BOOK_ROUTE, MY_PAYMENTS_ROUTE, PASSES_ROUTE } from 'src/app/routes'
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
@@ -16,6 +16,8 @@ import { leavePage } from 'src/utils/leavePage'
 import { OpenOutcome } from './OpenOutcome'
 import { PaidOutcome } from './PaidOutcome'
 import { PaymentReturnSkeleton } from './PaymentReturnSkeleton'
+import { ProductOutcome } from './ProductOutcome'
+import { ProductSummary } from './ProductSummary'
 import { ReturnLayout } from './ReturnLayout'
 import { ReturnOrderSummary } from './ReturnOrderSummary'
 import { TopUpOutcome } from './TopUpOutcome'
@@ -38,7 +40,9 @@ export const PaymentReturnView = () => {
   const { outcome, redirectUrl, topUp } = payment.data
   const surplus = isWholeSurplus(payment.data)
   const settled = outcome === 'paid' || outcome === 'cancelled' || outcome === 'failed'
+  const product = payment.data.productName !== null
   if (topUp && settled) return <TopUpOutcome payment={payment.data} />
+  if (product && settled) return <ProductOutcome payment={payment.data} />
   if (outcome === 'paid') return <PaidOutcome payment={payment.data} />
   if (outcome === 'cancelled' || outcome === 'failed') return <OpenOutcome payment={payment.data} outcome={outcome} />
   if (outcome === 'returned')
@@ -50,16 +54,22 @@ export const PaymentReturnView = () => {
         message={t(surplus ? 'paymentReturn.returned.surplusBody' : 'paymentReturn.returned.body')}
         actions={
           <>
-            <Button component={Link} to={BOOK_ROUTE}>
-              {t('paymentReturn.bookAgain')}
-            </Button>
+            {product ? (
+              <Button component={Link} to={PASSES_ROUTE}>
+                {t('paymentReturn.product.back')}
+              </Button>
+            ) : (
+              <Button component={Link} to={BOOK_ROUTE}>
+                {t('paymentReturn.bookAgain')}
+              </Button>
+            )}
             <Button variant="text" component={Link} to={MY_PAYMENTS_ROUTE}>
               {t('paymentReturn.myPayments')}
             </Button>
           </>
         }
       >
-        <ReturnOrderSummary payment={payment.data} stacked />
+        {product ? <ProductSummary payment={payment.data} /> : <ReturnOrderSummary payment={payment.data} stacked />}
         {surplus &&
           payment.data.refunds.map(({ amountMinor, target }, index) => (
             <Typography key={index} variant="body2" component="p" align="center" className="tnum">
@@ -95,7 +105,9 @@ export const PaymentReturnView = () => {
         </>
       }
     >
-      {topUp ? <TopUpSummary payment={payment.data} /> : <ReturnOrderSummary payment={payment.data} />}
+      {topUp && <TopUpSummary payment={payment.data} />}
+      {product && <ProductSummary payment={payment.data} />}
+      {!topUp && !product && <ReturnOrderSummary payment={payment.data} />}
     </ReturnLayout>
   )
 }

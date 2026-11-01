@@ -3,6 +3,8 @@ import { Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { useCentre } from 'src/centre/useCentre'
 import { NotFoundView } from 'src/components/NotFoundView'
+import { Page } from 'src/components/payment/Checkout.styles'
+import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 import { apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { wallClock } from 'src/utils/localTime'
 
@@ -10,8 +12,6 @@ import { useCheckoutStart } from './checkout.queries'
 import { checkoutPath, pickerPath, readSelection } from './checkout.selection'
 import { CheckoutSkeleton } from './CheckoutSkeleton'
 import { CheckoutStateCard } from './CheckoutStateCard'
-import { CheckoutTitle } from './CheckoutTitle'
-import { Page } from './CheckoutView.styles'
 
 import type { StartSelection } from './checkout.selection'
 
