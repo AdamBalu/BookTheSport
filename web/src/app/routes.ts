@@ -37,6 +37,10 @@ export const CUSTOMERS_ROUTE = '/customers'
 export const CUSTOMER_ROUTE = '/customers/:customerId'
 // The scanner screen; `booking` in the query is the open result, an id. A QR code never enters a URL.
 export const CHECK_IN_ROUTE = '/check-in'
+// The day's money and what is still unpaid; `date`, `staff` and `tab` in the query, ids and dates only.
+export const RECEPTION_PAYMENTS_ROUTE = '/reception/payments'
+// Refunds, for the centre admin and the Refund permission.
+export const REFUNDS_ROUTE = '/reception/refunds'
 // The tablet by the entrance: no sign-in, a kiosk token in this device's storage.
 export const SELF_CHECK_IN_ROUTE = '/self-check-in'
 export const DEV_COMPONENTS_ROUTE = '/dev/components'

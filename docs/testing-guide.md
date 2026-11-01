@@ -330,6 +330,22 @@ Every background job runs by itself on this copy, except the anonymisation of in
 
 - [ ] **Without the permission** (`test-reception`): on a paid booking, "Zrušit rezervaci" names the permission it needs, and its dialog explains it with no confirm button. The same in "Označit nedostavení" and a move to a cheaper time.
 - [ ] **With it** (`test-reception-refund` or `test-centre-admin`): the dialog shows "Vrátit", how it splits ("… hotově", "… na kartu přes Comgate") or "na kredit zákazníka", "Kam vrátit" and "Důvod". Confirming without a reason asks for one; "Jiný důvod" asks for a note. A cancel under a closure has "Uzavírka" already chosen.
+### Platby dne (`/reception/payments`, as `test-reception` with the app code)
+
+- [ ] **The day:** the rows of today with "Podle způsobu platby", "Podle personálu" and "Hotovost" beside them, plain lists with no tiles. ‹ › moves a day; a day with nothing says "Tento den žádné platby." and "Export CSV" is off.
+- [ ] **A refund and a test row:** a refund reads negative, "Vrácení · …". A payment made on the local stand-in for Comgate is marked "Test" and stays out of every sum ("1 testovací se nepočítá").
+- [ ] **The filter:** "Všichni" is a dropdown of the staff; a pick narrows the rows and the lists.
+- [ ] **Export CSV** downloads the day as the filter shows it, with no customer names.
+- [ ] **A row** opens its panel: when, how, who, the documents, "Vystavit fakturu" and, with the Refund permission (`test-reception-refund`, `test-centre-admin`), "Vrátit". A document shows as a link once its PDF is ready.
+- [ ] **"Nezaplaceno":** what is still due, oldest first, an anonymised person as "Anonymizovaný profil". "Přijmout" opens the payment for that order. As `test-centre-admin` also "Odepsat", with a reason and no note; the item leaves the list.
+
+### Vrácení (`/reception/refunds`, as `test-reception-refund` with the app code)
+
+- [ ] `test-reception` has no "Vrácení" in the menu, and the address says there is no access.
+- [ ] **"Ke kontrole" first:** "Zkontrolujte v Comgate" with "Proběhlo" and "Neproběhlo", "Nepovedlo se" with "Vrátit znovu". Nothing asks Comgate here: the person looks in its portal and writes down what they found. "Proběhlo" moves it to "Ostatní" as "Zadáno".
+- [ ] **"Ostatní":** "Zadává se" until the job sends it, "Zadáno" for a gateway refund, "Vráceno" for cash, terminal and credit. "Neproběhlo" stays on "Zadáno", for a rejection Comgate reports later by e-mail.
+- [ ] **"Vrátit platbu"** (from "Vrátit znovu", or "Vrátit" in the day's panel): digits only with the unit inside, "vrátit lze nejvýše …" from the server, more than that is refused on the spot. "Kam vrátit", how it goes back, "Důvod", a note with "Jiný důvod". On a booking that still runs it says the amount will show as due again.
+
 ### Platba online (as `test-customer`, on jih)
 
 The live copy pays through a local stand-in for Comgate, with a plain page that has "Zaplatit" and "Zrušit". No real money moves.

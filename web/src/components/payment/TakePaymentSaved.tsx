@@ -1,24 +1,17 @@
 import { useTranslation } from 'react-i18next'
-import { useSnackbar } from 'notistack'
 import { Typography } from '@mui/material'
 
 import { useDeskPaymentsGet } from 'src/api/endpoints/payments/payments'
 import { useMoney } from 'src/centre/useMoney'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
-import { DownloadIcon } from 'src/components/icons/icons'
-import { documentFileName } from 'src/utils/billingDocument'
-import { downloadFile } from 'src/utils/downloadFile'
 
-import { DocumentLink } from './TakePayment.styles'
+import { DocumentDownload } from './DocumentDownload'
 
 import type { RecordedPaymentDto, RecordedPaymentsDto } from 'src/api/model'
 
 const RENDER_POLL_MS = 5000
-
 // The receipt as a link once its PDF is rendered, after the commit; until then one line that the link replaces (G-P3).
 const ReceiptLine = ({ payment }: { payment: RecordedPaymentDto }) => {
-  const { t } = useTranslation()
-  const { enqueueSnackbar } = useSnackbar()
   const answered = payment.receipt
   const reading = useDeskPaymentsGet(payment.id, {
     query: {
@@ -27,25 +20,7 @@ const ReceiptLine = ({ payment }: { payment: RecordedPaymentDto }) => {
         state.data?.documents.find((document) => document.id === answered.id)?.ready ? false : RENDER_POLL_MS,
     },
   })
-  const receipt = reading.data?.documents.find((document) => document.id === answered.id) ?? answered
-  if (!receipt.ready)
-    return (
-      <Typography variant="caption" component="p">
-        {t('takePayment.saved.preparing')}
-      </Typography>
-    )
-  return (
-    <DocumentLink
-      onClick={() => {
-        downloadFile(`/reception/billing-documents/${receipt.id}/pdf`, documentFileName(receipt.number)).catch(() => {
-          enqueueSnackbar(t('takePayment.saved.downloadFailed'), { variant: 'error' })
-        })
-      }}
-    >
-      <DownloadIcon fontSize="small" />
-      {receipt.number}
-    </DocumentLink>
-  )
+  return <DocumentDownload document={reading.data?.documents.find(({ id }) => id === answered.id) ?? answered} />
 }
 
 // G-P3: what was taken as the api answered it, and the receipts. Nothing to print or e-mail here.

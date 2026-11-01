@@ -16,7 +16,11 @@ export const StaffWho = ({ className }: { className?: string }) => {
       className={className}
       initials={initials(me.account.firstName, me.account.lastName)}
       name={shortName(me.account.firstName, me.account.lastName, me.account.email)}
-      role={t(`staff.role.${me.staff.role}`)}
+      role={
+        me.staff.role === 'reception' && me.staff.canRefund
+          ? `${t('staff.role.reception')} · ${t('staff.permission.refund')}`
+          : t(`staff.role.${me.staff.role}`)
+      }
       onSignOut={() => void signOut()}
     />
   )

@@ -23,6 +23,7 @@ import { CompanyView } from 'src/features/company/CompanyView'
 import { CustomerGroupsView } from 'src/features/customer-groups/CustomerGroupsView'
 import { CustomerCardView } from 'src/features/customers/card/CustomerCardView'
 import { CustomersListView } from 'src/features/customers/list/CustomersListView'
+import { DailyPaymentsView } from 'src/features/daily-payments/DailyPaymentsView'
 import { BookingDetailView } from 'src/features/my-bookings/BookingDetailView'
 import { MyBookingsView } from 'src/features/my-bookings/MyBookingsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
@@ -30,6 +31,7 @@ import { PaymentReturnView } from 'src/features/payment-return/PaymentReturnView
 import { PriceListsView } from 'src/features/price-lists/PriceListsView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { ReceptionCalendarView } from 'src/features/reception-calendar/ReceptionCalendarView'
+import { RefundsView } from 'src/features/refunds/RefundsView'
 import { SelfCheckInView } from 'src/features/self-check-in/SelfCheckInView'
 import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
@@ -71,6 +73,8 @@ import {
   PROFILE_COMPLETE_ROUTE,
   PROFILE_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
+  RECEPTION_PAYMENTS_ROUTE,
+  REFUNDS_ROUTE,
   RULES_ROUTE,
   SELF_CHECK_IN_ROUTE,
   STAFF_HOME_ROUTE,
@@ -201,6 +205,22 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="reception">
                 <Navigate to={RECEPTION_CALENDAR_ROUTE} replace />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: RECEPTION_PAYMENTS_ROUTE,
+            element: (
+              <RequireStaff minRole="reception">
+                <DailyPaymentsView />
+              </RequireStaff>
+            ),
+          },
+          {
+            path: REFUNDS_ROUTE,
+            element: (
+              <RequireStaff minRole="reception">
+                <RefundsView />
               </RequireStaff>
             ),
           },

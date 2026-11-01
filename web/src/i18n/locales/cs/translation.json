@@ -25,7 +25,9 @@
     "auditLog": "Audit log",
     "calendar": "Kalendář",
     "checkIn": "Check-in",
-    "company": "Firma a platby"
+    "company": "Firma a platby",
+    "dailyPayments": "Platby dne",
+    "refunds": "Vrácení"
   },
   "languages": {
     "cs": "Čeština",
@@ -322,7 +324,9 @@
       "tomorrow": "zítra v {{time}}",
       "tomorrowStart": "Zítra v {{time}}",
       "date": "{{date}} {{time}}"
-    }
+    },
+    "shownOf": "Zobrazeno {{shown}} z {{total}}",
+    "loadMore": "Načíst další"
   },
   "errors": {
     "BENEFIT_CARDS_UNCONFIRMED": "Karty téhle rezervace ještě nejsou potvrzené. Načetli jsme aktuální stav.",
@@ -3809,5 +3813,201 @@
       "title": "Platbu vracíme",
       "body": "Platba dorazila po vypršení rezervace. Vracíme ji. Na účet dorazí podle lhůt vaší banky."
     }
+  },
+  "dailyPayments": {
+    "title": "Platby dne",
+    "prevDay": "Předchozí den",
+    "nextDay": "Další den",
+    "staff": "Personál",
+    "allStaff": "Všichni",
+    "loadFailed": "Platby se nepodařilo načíst. Zkuste to prosím znovu.",
+    "empty": "Tento den žádné platby.",
+    "test": "Test",
+    "testLower": "test",
+    "noStaff": "—",
+    "tab": {
+      "day": "Platby",
+      "open": "Nezaplaceno"
+    },
+    "export": {
+      "action": "Export CSV",
+      "done": "Hotovo",
+      "failed": "Export se nepovedl. Zkuste to prosím znovu."
+    },
+    "column": {
+      "time": "Čas",
+      "customer": "Zákazník",
+      "item": "Položka",
+      "method": "Způsob",
+      "staff": "Personál",
+      "amount": "Částka"
+    },
+    "method": {
+      "cash": "Hotově",
+      "card_terminal": "Terminál",
+      "online": "Online",
+      "voucher": "Poukaz"
+    },
+    "item": {
+      "booking": "Rezervace {{courts}}",
+      "fee": "Poplatek",
+      "credit_top_up": "Dobití kreditu",
+      "credit_payout": "Výplata kreditu",
+      "other": "Ostatní",
+      "withFee": "{{item}} + dluh",
+      "refund": "Vrácení · {{item}}"
+    },
+    "byMethod": "Podle způsobu platby",
+    "byStaff": "Podle personálu",
+    "count": {
+      "payments_one": "{{count}} platba",
+      "payments_few": "{{count}} platby",
+      "payments_many": "{{count}} plateb",
+      "payments_other": "{{count}} plateb",
+      "refunds_one": "{{count}} vrácení",
+      "refunds_few": "{{count}} vrácení",
+      "refunds_many": "{{count}} vrácení",
+      "refunds_other": "{{count}} vrácení",
+      "tests_one": "{{count}} testovací se nepočítá",
+      "tests_few": "{{count}} testovací se nepočítají",
+      "tests_many": "{{count}} testovacích se nepočítá",
+      "tests_other": "{{count}} testovacích se nepočítá"
+    },
+    "drawer": {
+      "title": "Hotovost",
+      "in": "Přijato",
+      "out": "Vráceno",
+      "net": "Celkem"
+    },
+    "drawerPanel": {
+      "paidAt": "Zaplaceno",
+      "method": "Způsob",
+      "staff": "Personál",
+      "items": "Položky",
+      "documents": "Doklady",
+      "invoice": "Vystavit fakturu",
+      "refund": "Vrátit",
+      "label": "Platba · {{customer}}"
+    },
+    "open": {
+      "due": "Splatnost",
+      "dueOn": "Splatnost {{date}}",
+      "empty": "Nic nezbývá zaplatit.",
+      "take": "Přijmout",
+      "writeOff": "Odepsat",
+      "actions": "Akce",
+      "kind": {
+        "charge": "Rezervace",
+        "fee": "Poplatek"
+      }
+    },
+    "writeOff": {
+      "title": "Odepsat dluh",
+      "who": "{{customer}} · splatnost {{date}}",
+      "amount": "Odepsat",
+      "reason": "Důvod",
+      "reasons": {
+        "bad_debt": "Nedobytný dluh",
+        "goodwill": "Vstřícnost",
+        "other": "Jiný důvod"
+      },
+      "submit": "Odepsat {{amount}}",
+      "done": "Odepsáno"
+    }
+  },
+  "refunds": {
+    "title": "Vrácení",
+    "loadFailed": "Vrácení se nepodařilo načíst. Zkuste to prosím znovu.",
+    "check": {
+      "title": "Ke kontrole",
+      "caption": "Výsledek ověřte v portálu Comgate a zapište ho tady.",
+      "empty": "Nic nečeká na kontrolu."
+    },
+    "other": {
+      "title": "Ostatní",
+      "empty": "Zatím žádná vrácení."
+    },
+    "column": {
+      "amount": "Částka",
+      "customer": "Zákazník",
+      "reason": "Důvod",
+      "status": "Stav",
+      "actions": "Akce"
+    },
+    "status": {
+      "pending": "Zadává se",
+      "sending": "Zadává se",
+      "accepted_gateway": "Zadáno",
+      "accepted_other": "Vráceno",
+      "needs_check": "Zkontrolujte v Comgate",
+      "failed": "Nepovedlo se"
+    },
+    "where": {
+      "credit": "Na kredit",
+      "gateway": "Na kartu přes Comgate",
+      "cash": "Hotově",
+      "card_terminal": "Na terminálu",
+      "voucher": "Na poukaz"
+    },
+    "reason": {
+      "customer_cancelled": "Zrušeno zákazníkem",
+      "payment_too_late": "Platba po vypršení rezervace",
+      "surplus": "Přeplatek",
+      "credit_payout": "Výplata kreditu"
+    },
+    "action": {
+      "done": "Proběhlo",
+      "notDone": "Neproběhlo",
+      "reissue": "Vrátit znovu"
+    },
+    "resolve": {
+      "saved": "Zapsáno",
+      "done": {
+        "title": "Vrácení proběhlo?",
+        "body": "Zapíšeme, že podle portálu Comgate vrácení proběhlo, a vystavíme opravný doklad.",
+        "submit": "Proběhlo"
+      },
+      "notDone": {
+        "title": "Vrácení neproběhlo?",
+        "body": "Zapíšeme, že se peníze nevrátily. Vrácení pak půjde zadat znovu.",
+        "submit": "Neproběhlo"
+      }
+    }
+  },
+  "createRefund": {
+    "title": "Vrátit platbu",
+    "payment": "Platba {{amount}}",
+    "tender": {
+      "gateway": "online",
+      "cash": "hotově",
+      "card_terminal": "terminál",
+      "credit": "z kreditu",
+      "voucher": "poukaz"
+    },
+    "limit": "vrátit lze nejvýše {{amount}}",
+    "amount": "Částka",
+    "tooLarge": "Vrátit lze nejvýše {{amount}}.",
+    "nothing": "Z této platby už není co vrátit.",
+    "running": "Rezervace ještě neskončila, proto se tahle částka znovu ukáže k doplacení.",
+    "submit": "Vrátit {{amount}}",
+    "submitPlain": "Vrátit",
+    "done": "Zapsáno",
+    "loadFailed": "Platbu se nepodařilo načíst. Zkuste to prosím znovu."
+  },
+  "invoiceDialog": {
+    "title": "Vystavit fakturu",
+    "about": "K dokladu {{number}} · {{amount}}. Fakturu lze k platbě vystavit jen jednou.",
+    "companyName": "Název firmy",
+    "ico": "IČO",
+    "dic": "DIČ, je-li",
+    "street": "Ulice a číslo",
+    "city": "PSČ a město",
+    "required": "Vyplňte prosím.",
+    "tooLong": "Tohle je moc dlouhé.",
+    "icoShape": "IČO má 8 číslic.",
+    "dicShape": "DIČ začíná kódem země, například CZ12345678.",
+    "submit": "Vystavit fakturu",
+    "done": "Vystaveno",
+    "exists": "K této platbě už faktura je."
   }
 }

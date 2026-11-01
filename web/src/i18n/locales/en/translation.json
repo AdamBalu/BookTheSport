@@ -25,7 +25,9 @@
     "auditLog": "Audit log",
     "calendar": "Calendar",
     "checkIn": "Check-in",
-    "company": "Company and payments"
+    "company": "Company and payments",
+    "dailyPayments": "Payments of the day",
+    "refunds": "Refunds"
   },
   "languages": {
     "cs": "Čeština",
@@ -319,7 +321,9 @@
       "tomorrow": "tomorrow at {{time}}",
       "tomorrowStart": "Tomorrow at {{time}}",
       "date": "{{date}} {{time}}"
-    }
+    },
+    "shownOf": "Showing {{shown}} of {{total}}",
+    "loadMore": "Load more"
   },
   "errors": {
     "BENEFIT_CARDS_UNCONFIRMED": "This booking's cards are not confirmed yet. Showing the current state.",
@@ -3699,5 +3703,195 @@
       "title": "We're returning the payment",
       "body": "The payment arrived after the booking ran out. We're returning it. It will reach your account within your bank's usual time."
     }
+  },
+  "dailyPayments": {
+    "title": "Payments of the day",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "staff": "Staff",
+    "allStaff": "Everyone",
+    "loadFailed": "The payments could not be loaded. Please try again.",
+    "empty": "No payments on this day.",
+    "test": "Test",
+    "testLower": "test",
+    "noStaff": "—",
+    "tab": {
+      "day": "Payments",
+      "open": "Unpaid"
+    },
+    "export": {
+      "action": "Export CSV",
+      "done": "Done",
+      "failed": "The export failed. Please try again."
+    },
+    "column": {
+      "time": "Time",
+      "customer": "Customer",
+      "item": "Item",
+      "method": "Method",
+      "staff": "Staff",
+      "amount": "Amount"
+    },
+    "method": {
+      "cash": "Cash",
+      "card_terminal": "Terminal",
+      "online": "Online",
+      "voucher": "Voucher"
+    },
+    "item": {
+      "booking": "Booking {{courts}}",
+      "fee": "Fee",
+      "credit_top_up": "Credit top-up",
+      "credit_payout": "Credit payout",
+      "other": "Other",
+      "withFee": "{{item}} + debt",
+      "refund": "Refund · {{item}}"
+    },
+    "byMethod": "By payment method",
+    "byStaff": "By staff",
+    "count": {
+      "payments_one": "{{count}} payment",
+      "payments_other": "{{count}} payments",
+      "refunds_one": "{{count}} refund",
+      "refunds_other": "{{count}} refunds",
+      "tests_one": "{{count}} test payment not counted",
+      "tests_other": "{{count}} test payments not counted"
+    },
+    "drawer": {
+      "title": "Cash",
+      "in": "Taken",
+      "out": "Returned",
+      "net": "Total"
+    },
+    "drawerPanel": {
+      "paidAt": "Paid",
+      "method": "Method",
+      "staff": "Staff",
+      "items": "Items",
+      "documents": "Documents",
+      "invoice": "Issue an invoice",
+      "refund": "Refund",
+      "label": "Payment · {{customer}}"
+    },
+    "open": {
+      "due": "Due",
+      "dueOn": "Due {{date}}",
+      "empty": "Nothing is left to pay.",
+      "take": "Take",
+      "writeOff": "Write off",
+      "actions": "Actions",
+      "kind": {
+        "charge": "Booking",
+        "fee": "Fee"
+      }
+    },
+    "writeOff": {
+      "title": "Write off a debt",
+      "who": "{{customer}} · due {{date}}",
+      "amount": "Write off",
+      "reason": "Reason",
+      "reasons": {
+        "bad_debt": "Bad debt",
+        "goodwill": "Goodwill",
+        "other": "Another reason"
+      },
+      "submit": "Write off {{amount}}",
+      "done": "Written off"
+    }
+  },
+  "refunds": {
+    "title": "Refunds",
+    "loadFailed": "The refunds could not be loaded. Please try again.",
+    "check": {
+      "title": "To check",
+      "caption": "Check the result in the Comgate portal and record it here.",
+      "empty": "Nothing is waiting to be checked."
+    },
+    "other": {
+      "title": "Others",
+      "empty": "No refunds yet."
+    },
+    "column": {
+      "amount": "Amount",
+      "customer": "Customer",
+      "reason": "Reason",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "status": {
+      "pending": "Submitting",
+      "sending": "Submitting",
+      "accepted_gateway": "Submitted",
+      "accepted_other": "Returned",
+      "needs_check": "Check in Comgate",
+      "failed": "Failed"
+    },
+    "where": {
+      "credit": "To credit",
+      "gateway": "To the card through Comgate",
+      "cash": "In cash",
+      "card_terminal": "On the terminal",
+      "voucher": "To a voucher"
+    },
+    "reason": {
+      "customer_cancelled": "Cancelled by the customer",
+      "payment_too_late": "Paid after the hold ended",
+      "surplus": "Overpayment",
+      "credit_payout": "Credit payout"
+    },
+    "action": {
+      "done": "It went through",
+      "notDone": "It did not",
+      "reissue": "Refund again"
+    },
+    "resolve": {
+      "saved": "Recorded",
+      "done": {
+        "title": "Did the refund go through?",
+        "body": "We will record that the Comgate portal shows the refund went through, and issue a credit note.",
+        "submit": "It went through"
+      },
+      "notDone": {
+        "title": "Did the refund not go through?",
+        "body": "We will record that the money did not go back. The refund can then be entered again.",
+        "submit": "It did not"
+      }
+    }
+  },
+  "createRefund": {
+    "title": "Refund a payment",
+    "payment": "Payment {{amount}}",
+    "tender": {
+      "gateway": "online",
+      "cash": "cash",
+      "card_terminal": "terminal",
+      "credit": "from credit",
+      "voucher": "voucher"
+    },
+    "limit": "at most {{amount}} can be refunded",
+    "amount": "Amount",
+    "tooLarge": "At most {{amount}} can be refunded.",
+    "nothing": "Nothing is left to refund from this payment.",
+    "running": "The booking has not ended yet, so this amount will show as due again.",
+    "submit": "Refund {{amount}}",
+    "submitPlain": "Refund",
+    "done": "Recorded",
+    "loadFailed": "The payment could not be loaded. Please try again."
+  },
+  "invoiceDialog": {
+    "title": "Issue an invoice",
+    "about": "For document {{number}} · {{amount}}. A payment can have one invoice only.",
+    "companyName": "Company name",
+    "ico": "Company ID",
+    "dic": "VAT ID, if any",
+    "street": "Street and number",
+    "city": "Postcode and city",
+    "required": "Please fill this in.",
+    "tooLong": "This is too long.",
+    "icoShape": "A company ID has 8 digits.",
+    "dicShape": "A VAT ID starts with a country code, for example CZ12345678.",
+    "submit": "Issue an invoice",
+    "done": "Issued",
+    "exists": "This payment already has an invoice."
   }
 }

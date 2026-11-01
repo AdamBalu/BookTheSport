@@ -21,7 +21,8 @@ const OWN_ACCOUNT_PATH = /^\/me(\/|$)/u
 // axios keeps unknown config keys when it re-sends a request, so the retry carries the mark.
 type RenewableConfig = AxiosRequestConfig & { sessionRenewed?: boolean }
 
-export const http = axios.create({ baseURL: env.API_URL })
+// A list goes as the api reads it, the key repeated (`status=a&status=b`), not axios's `status[]=`.
+export const http = axios.create({ baseURL: env.API_URL, paramsSerializer: { indexes: null } })
 
 // A tablet's request carries its kiosk token and nothing else, even when someone is signed in on the device.
 http.interceptors.request.use((config) => {

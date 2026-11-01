@@ -23,6 +23,7 @@ import {
   CUSTOMERS_ROUTE,
   HOME_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
+  RECEPTION_PAYMENTS_ROUTE,
   STAFF_HOME_ROUTE,
 } from './routes'
 import { StaffLayout } from './StaffLayout'
@@ -55,7 +56,7 @@ describe('StaffLayout', () => {
     server.use(meHandler(() => staffMe('reception')))
     renderWithProviders(<StaffLayout />)
 
-    expect(await screen.findByText('Reception')).toBeInTheDocument()
+    expect(await screen.findByText(/^Reception/u)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', RECEPTION_CALENDAR_ROUTE)
     expect(screen.getByRole('link', { name: 'Customers' })).toHaveAttribute('href', CUSTOMERS_ROUTE)
     expect(screen.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
@@ -80,7 +81,7 @@ describe('StaffLayout', () => {
       </Routes>,
       { route: STAFF_HOME_ROUTE },
     )
-    await screen.findByText('Reception')
+    await screen.findByText(/^Reception/u)
 
     await user.keyboard('/')
     const field = await screen.findByRole('combobox', { name: 'Search customers' })
@@ -192,6 +193,21 @@ describe('StaffLayout on a phone', () => {
     await closed()
   })
 
+  it("has the day's payments for reception, and refunds only with the permission", async () => {
+    const me = staffMe('reception')
+    server.use(meHandler(() => ({ ...me, staff: me.staff && { ...me.staff, canRefund: false } })))
+    const user = userEvent.setup()
+    renderPages()
+
+    const menu = within(await openMenu(user))
+    expect(await menu.findByRole('link', { name: 'Payments of the day' })).toHaveAttribute(
+      'href',
+      RECEPTION_PAYMENTS_ROUTE,
+    )
+    expect(menu.queryByRole('link', { name: 'Refunds' })).not.toBeInTheDocument()
+    expect(menu.getByText('Reception')).toBeInTheDocument()
+  })
+
   it('offers reception the desk links only, and signs out from the menu', async () => {
     server.use(meHandler(() => staffMe('reception')))
     const user = userEvent.setup()
@@ -199,7 +215,7 @@ describe('StaffLayout on a phone', () => {
 
     const menu = within(await openMenu(user))
     expect(menu.getByRole('link', { name: 'Customers' })).toHaveAttribute('href', CUSTOMERS_ROUTE)
-    expect(await menu.findByText('Reception')).toBeInTheDocument()
+    expect(await menu.findByText(/^Reception/u)).toBeInTheDocument()
     expect(menu.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(menu.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
     await signOutAndExpectCleared(user, auth, queryClient)

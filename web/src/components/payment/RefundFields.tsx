@@ -2,13 +2,10 @@ import { useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { StaffRefundReason } from 'src/api/model'
 import { useMoney } from 'src/centre/useMoney'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
-import { FormSegmentField } from 'src/components/form/FormSegmentField'
-import { FormSelectField } from 'src/components/form/FormSelectField'
-import { FormTextField } from 'src/components/form/FormTextField'
 
+import { RefundReasonFields, RefundTargetField } from './RefundChoiceFields'
 import { RefundCard } from './TakePayment.styles'
 
 import type { RefundChoice } from './useRefundChoice'
@@ -28,7 +25,6 @@ export const RefundFields = ({ amountMinor, split, creditAllowed, choice }: Refu
   const money = useMoney()
   const { control } = choice
   const target = useWatch({ control, name: 'target' })
-  const reason = useWatch({ control, name: 'reason' })
   const lines =
     target === 'credit'
       ? [t('refundFields.toCredit', { amount: money(amountMinor) })]
@@ -60,27 +56,8 @@ export const RefundFields = ({ amountMinor, split, creditAllowed, choice }: Refu
           ))}
         </Tight>
       )}
-      {creditAllowed && (
-        <FormSegmentField
-          control={control}
-          name="target"
-          label={t('refundFields.target')}
-          options={[
-            { value: 'credit', label: t('refundFields.targetCredit') },
-            { value: 'original_method', label: t('refundFields.targetOriginal') },
-          ]}
-        />
-      )}
-      <FormSelectField
-        control={control}
-        name="reason"
-        label={t('refundFields.reason')}
-        options={Object.values(StaffRefundReason).map((value) => ({
-          value,
-          label: t(`refundFields.reasons.${value}`),
-        }))}
-      />
-      {reason === 'other' && <FormTextField control={control} name="note" label={t('refundFields.note')} />}
+      {creditAllowed && <RefundTargetField choice={choice} />}
+      <RefundReasonFields choice={choice} />
     </RefundCard>
   )
 }

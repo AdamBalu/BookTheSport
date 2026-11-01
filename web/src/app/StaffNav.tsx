@@ -7,6 +7,7 @@ import {
   BenefitCardIcon,
   BuildingIcon,
   CalendarIcon,
+  CashIcon,
   ClockIcon,
   CourtIcon,
   HistoryIcon,
@@ -19,6 +20,7 @@ import {
   UserIcon,
   UsersIcon,
 } from 'src/components/icons/icons'
+import { mayRefund } from 'src/components/payment/mayRefund'
 import { SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
 
 import {
@@ -36,6 +38,8 @@ import {
   CHECK_IN_ROUTE,
   CUSTOMERS_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
+  RECEPTION_PAYMENTS_ROUTE,
+  REFUNDS_ROUTE,
 } from './routes'
 import { NavCaption } from './StaffLayout.styles'
 
@@ -74,6 +78,16 @@ export const StaffNav = ({ onNavigate }: { onNavigate?: () => void }) => {
           <SideNavLink to={CHECK_IN_ROUTE} onClick={onNavigate}>
             <ScanIcon />
             {t('nav.checkIn')}
+          </SideNavLink>
+        )}
+        <SideNavLink to={RECEPTION_PAYMENTS_ROUTE} onClick={onNavigate}>
+          <CashIcon />
+          {t('nav.dailyPayments')}
+        </SideNavLink>
+        {mayRefund(staff) && (
+          <SideNavLink to={REFUNDS_ROUTE} onClick={onNavigate}>
+            <HistoryIcon />
+            {t('nav.refunds')}
           </SideNavLink>
         )}
       </SideNav>
