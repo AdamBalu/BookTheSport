@@ -123,6 +123,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
 - [ ] Petr Dvořák (search `dvořák`) is blocked: a red banner with reason, who and when. "Odblokovat" lifts it; ⋯ → "Zablokovat online rezervace" asks for a reason.
 - [ ] As `test-centre-admin`, ⋯ also offers "Povolit platbu později", and the Členové row can be removed.
 - [ ] **The list** (`/customers`): "N zákazníků" under the title, then the table by surname with groups, debt, last visit and booking count.
+  - under the table (under the cards on a phone) "1–50 z …", the arrows and the page numbers with "…" for a gap, 50 customers a page. Moving to a page goes up to the table and shows `?page=2` in the address; reload and Back return to it, a group shows as `?group=…` too, and a new search or group goes back to the first page. The search text never shows in the address: Back and reload keep it in this tab, a shared link does not carry it. `?page=9999` lands on the last page;
   - the group dropdown "Studenti" leaves Eva Svobodová and Jana Nováková; with `dvořák` typed as well, "Ve skupině Studenti nikdo neodpovídá „dvořák“" and "Zrušit filtr skupiny";
   - search `novak` in the field on a card, then "Celý seznam": the list opens with `novak` in its field and "14 zákazníků pro „novak“";
   - search `xyz123` in the list's field: no one matches, and "Nový zákazník" opens the dialog;

@@ -450,6 +450,49 @@ describe('Customer search performance (NFR-1)', () => {
     expect(s.p95).toBeLessThan(BUDGET_MS)
   }, 300_000)
 
+  it(`pages POST /customers/list with a search at p95 < ${String(BUDGET_MS)} ms: first, deep and last pages`, async () => {
+    const queries = ['no', 'ja', 'nov', 'ova', 'jana novakova', 'petr no', '790 012']
+    const plan: { q: string; pageNumber: number }[] = []
+    for (const q of queries) {
+      const { body } = await timed(LIST, { q, pageSize: 50, pageNumber: 0 })
+      const pages = Math.ceil(body.total / 50)
+      for (const pageNumber of new Set([0, 1, Math.floor(pages / 2), Math.max(pages - 1, 0)]))
+        plan.push({ q, pageNumber })
+    }
+    const values: number[] = []
+    const byQuery = new Map<string, number[]>()
+    for (let i = 0; i < LISTS * 2; i += 1) {
+      const step = cycle(plan, i)
+      const { ms: elapsed } = await timed(LIST, { ...step, pageSize: 50 })
+      values.push(elapsed)
+      byQuery.set(step.q, [...(byQuery.get(step.q) ?? []), elapsed])
+    }
+    const s = stats(values)
+    const lines = [...byQuery.entries()].map(([q, list]) => {
+      const row = stats(list)
+      return `    ${q.padEnd(14)} n=${String(row.n).padStart(3)}  p50 ${ms(row.p50)}  p95 ${ms(row.p95)}  max ${ms(row.max)}`
+    })
+    process.stdout.write(
+      `\n  POST /customers/list (search, pageSize 50, first, deep and last pages): n=${String(s.n)}  ` +
+        `p50 ${ms(s.p50)}  p95 ${ms(s.p95)}  max ${ms(s.max)}\n${lines.join('\n')}\n`,
+    )
+    expect(s.p95).toBeLessThan(BUDGET_MS)
+  }, 300_000)
+
+  it('answers a page past the end of a search with the total, at the same budget', async () => {
+    const values: number[] = []
+    for (let i = 0; i < 20; i += 1) {
+      const { ms: elapsed, body } = await timed(LIST, { q: 'nov', pageSize: 50, pageNumber: 5_000 })
+      expect(body.total).toBeGreaterThan(0)
+      values.push(elapsed)
+    }
+    const s = stats(values)
+    process.stdout.write(
+      `\n  POST /customers/list (search, past the end): n=${String(s.n)}  p50 ${ms(s.p50)}  p95 ${ms(s.p95)}\n`,
+    )
+    expect(s.p95).toBeLessThan(BUDGET_MS)
+  }, 120_000)
+
   it('serves the name branch from customer_person_search_trgm with the LIKE as its index condition', async () => {
     const plan = await db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.centre_id', ${jih}, true)`

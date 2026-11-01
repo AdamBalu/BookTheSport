@@ -1,5 +1,6 @@
-import { Link, Route, Routes, useParams } from 'react-router'
-import { screen, waitFor, within } from '@testing-library/react'
+import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
+import { vi } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
@@ -41,6 +42,24 @@ const Card = () => (
   </>
 )
 
+const Place = () => {
+  const location = useLocation()
+  const navigate = useNavigate()
+  return (
+    <>
+      <output aria-label="Address">{location.search}</output>
+      <output aria-label="History state">{JSON.stringify(location.state)}</output>
+      <button
+        onClick={() => {
+          void navigate(-1)
+        }}
+      >
+        Back
+      </button>
+    </>
+  )
+}
+
 const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: { me?: MeDto; route?: string } = {}) => {
   server.use(
     meHandler(() => me),
@@ -51,7 +70,15 @@ const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: {
   renderWithProviders(
     <Routes>
       <Route path="/start" element={<CustomerSearchField />} />
-      <Route path={CUSTOMERS_ROUTE} element={<CustomersListView />} />
+      <Route
+        path={CUSTOMERS_ROUTE}
+        element={
+          <>
+            <Place />
+            <CustomersListView />
+          </>
+        }
+      />
       <Route path={CUSTOMER_ROUTE} element={<Card />} />
     </Routes>,
     { route },
@@ -61,9 +88,53 @@ const renderList = ({ me = staffMe('centre_admin'), route = CUSTOMERS_ROUTE }: {
 
 const table = () => screen.findByRole('table', { name: 'Customers' })
 
+const address = () => screen.getByRole('status', { name: 'Address' })
+
+const PAGE_SIZE = 50
+
+// A list of `total` customers paged the way the api pages it: past the end there are no rows, only the total.
+const pagedList = (total: number) => (body: CustomerListQueryDto) => {
+  const pageNumber = body.pageNumber ?? 0
+  const pageCount = Math.ceil(total / PAGE_SIZE)
+  const from = pageNumber * PAGE_SIZE
+  const size = Math.max(Math.min(PAGE_SIZE, total - from), 0)
+  const data = Array.from({ length: size }, (_, index) =>
+    row(String(500 + index), { firstName: 'Row', lastName: String(from + index + 1) }),
+  )
+  return page(data, { pageNumber, pageCount, total })
+}
+
+const pagedBodies = (total: number) => {
+  const bodies: CustomerListQueryDto[] = []
+  server.use(
+    listHandler(pagedList(total), (body) => bodies.push(body)),
+    duplicatesHandler(() => pairs(0)),
+  )
+  return bodies
+}
+
 const filip = row('300', { firstName: 'Filip', lastName: 'Novotný', phoneE164: '+420721640115', creditMinor: 24000 })
 
 describe('CustomersListView on a phone (G-KC6)', () => {
+  it('keeps the cards on a phone with the same pager under them, the current page alone between the ends', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    pagedBodies(12_345)
+    mockViewport('phone')
+    const user = renderList({ route: `${CUSTOMERS_ROUTE}?page=100` })
+    const pager = await screen.findByRole('navigation', { name: 'Pages' })
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Row 4951/u })).toBeInTheDocument()
+    const pages = within(pager)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'))
+    expect(pages).toEqual(['Previous page', 'Page 1', 'Page 100', 'Page 247', 'Next page'])
+
+    await user.click(within(pager).getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByRole('link', { name: /Row 5001/u })).toBeInTheDocument()
+    expect(address()).toHaveTextContent('?page=101')
+  })
+
   it('a row is who, the contact and the credit, and opens the card', async () => {
     server.use(
       listHandler(() => page([filip])),
@@ -77,6 +148,187 @@ describe('CustomersListView on a phone (G-KC6)', () => {
     expect(link).toHaveTextContent(/CZK.240/u)
     expect(link.getAttribute('href')).toContain(filip.id)
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+})
+
+describe('CustomersListView pager (G-L1)', () => {
+  const scrolled = vi.fn()
+
+  beforeEach(() => {
+    mockViewport('desktop')
+    scrolled.mockClear()
+    Element.prototype.scrollIntoView = scrolled
+  })
+
+  it('shows the range, previous and next, and the page numbers with a gap', async () => {
+    pagedBodies(12_345)
+    renderList({ route: `${CUSTOMERS_ROUTE}?page=100` })
+
+    const pager = await screen.findByRole('navigation', { name: 'Pages' })
+    expect(screen.getByText('4,951–5,000 of 12,345')).toBeInTheDocument()
+    const pages = within(pager)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'))
+    expect(pages).toEqual(['Previous page', 'Page 1', 'Page 99', 'Page 100', 'Page 101', 'Page 247', 'Next page'])
+    expect(within(pager).getByRole('button', { name: 'Page 100' })).toHaveAttribute('aria-current', 'page')
+    expect(within(pager).getAllByText('…')).toHaveLength(2)
+  })
+
+  it('moves to a page: the request, the address, the range, and up to the top of the table', async () => {
+    const bodies = pagedBodies(120)
+    const user = renderList()
+    const pager = await screen.findByRole('navigation', { name: 'Pages' })
+    expect(within(pager).getByRole('button', { name: 'Previous page' })).toBeDisabled()
+    expect(screen.getByText('1–50 of 120')).toBeInTheDocument()
+
+    await user.click(within(pager).getByRole('button', { name: 'Page 2' }))
+    expect(await screen.findByRole('link', { name: 'Row 51' })).toBeInTheDocument()
+    expect(screen.getByText('51–100 of 120')).toBeInTheDocument()
+    expect(address()).toHaveTextContent('?page=2')
+    expect(bodies.at(-1)).toEqual({ pageSize: 50, pageNumber: 1 })
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(51)
+
+    await user.click(within(pager).getByRole('button', { name: 'Next page' }))
+    expect(await screen.findByRole('link', { name: 'Row 101' })).toBeInTheDocument()
+    expect(screen.getByText('101–120 of 120')).toBeInTheDocument()
+    expect(within(pager).getByRole('button', { name: 'Next page' })).toBeDisabled()
+  })
+
+  it('opens the page and the group from the address, as a reload or a shared link does', async () => {
+    const bodies = pagedBodies(120)
+    renderList({ route: `${CUSTOMERS_ROUTE}?page=3&group=${studenti.id}` })
+
+    expect(await screen.findByRole('link', { name: 'Row 101' })).toBeInTheDocument()
+    expect(bodies[0]).toEqual({ groupId: studenti.id, pageSize: 50, pageNumber: 2 })
+    expect(await screen.findByRole('button', { name: 'Customer group: Studenti' })).toBeInTheDocument()
+  })
+
+  it.each(['abc', '0', '-2', '1.5', '99999999'])(
+    'reads the page %s in the address as the first page',
+    async (value) => {
+      const bodies = pagedBodies(120)
+      renderList({ route: `${CUSTOMERS_ROUTE}?page=${value}` })
+
+      expect(await screen.findByRole('link', { name: 'Row 1' })).toBeInTheDocument()
+      expect(bodies[0]?.pageNumber).toBe(0)
+    },
+  )
+
+  it('goes back to the first page on a new group or search; the group stays in the address, the text never does', async () => {
+    const bodies = pagedBodies(120)
+    const user = renderList({ route: `${CUSTOMERS_ROUTE}?page=2` })
+    await screen.findByRole('link', { name: 'Row 51' })
+
+    await user.click(screen.getByRole('button', { name: 'Customer group: Everyone' }))
+    await user.click(await screen.findByRole('option', { name: 'Studenti' }))
+    await waitFor(() => {
+      expect(bodies.at(-1)).toEqual({ groupId: studenti.id, pageSize: 50, pageNumber: 0 })
+    })
+    expect(address()).toHaveTextContent(`?group=${studenti.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Page 2' }))
+    await screen.findByRole('link', { name: 'Row 51' })
+    await user.type(screen.getByRole('textbox', { name: 'Search customers' }), 'nová')
+    await waitFor(() => {
+      expect(bodies.at(-1)).toEqual({ q: 'nová', groupId: studenti.id, pageSize: 50, pageNumber: 0 })
+    })
+    expect(address().textContent).toBe(`?group=${studenti.id}`)
+    expect(address().textContent).not.toContain('nov')
+    expect(screen.getByRole('status', { name: 'History state' })).toHaveTextContent('{"query":"nová"}')
+  })
+
+  it('keeps the page while fewer than two characters are typed', async () => {
+    const bodies = pagedBodies(120)
+    const user = renderList({ route: `${CUSTOMERS_ROUTE}?page=2` })
+    await screen.findByRole('link', { name: 'Row 51' })
+
+    await user.type(screen.getByRole('textbox', { name: 'Search customers' }), 'n')
+    await waitFor(() => {
+      expect(screen.getByRole('status', { name: 'History state' })).toHaveTextContent('{"query":"n"}')
+    })
+    expect(address()).toHaveTextContent('?page=2')
+    expect(bodies.at(-1)?.pageNumber).toBe(1)
+  })
+
+  it('Back returns to the earlier page with its search in the field', async () => {
+    const bodies = pagedBodies(120)
+    const user = renderList()
+    await screen.findByRole('link', { name: 'Row 1' })
+    const field = screen.getByRole('textbox', { name: 'Search customers' })
+    await user.type(field, 'nová')
+    await waitFor(() => {
+      expect(bodies.at(-1)?.q).toBe('nová')
+    })
+    await user.click(await screen.findByRole('button', { name: 'Page 2' }))
+    await waitFor(() => {
+      expect(bodies.at(-1)).toEqual({ q: 'nová', pageSize: 50, pageNumber: 1 })
+    })
+    await user.clear(field)
+    await waitFor(() => {
+      expect(bodies.at(-1)).toEqual({ pageSize: 50, pageNumber: 0 })
+    })
+    expect(address().textContent).toBe('')
+
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(field).toHaveValue('nová')
+    await waitFor(() => {
+      expect(bodies.at(-1)).toEqual({ q: 'nová', pageSize: 50, pageNumber: 0 })
+    })
+    expect(address().textContent).toBe('')
+  })
+
+  it('lands on the last page when the address asks past the end, not on an empty table', async () => {
+    const bodies = pagedBodies(120)
+    renderList({ route: `${CUSTOMERS_ROUTE}?page=40` })
+
+    expect(await screen.findByRole('link', { name: 'Row 101' })).toBeInTheDocument()
+    expect(address()).toHaveTextContent('?page=3')
+    expect(bodies.map((body) => body.pageNumber)).toEqual([39, 2])
+    expect(screen.getByText('101–120 of 120')).toBeInTheDocument()
+    expect(screen.queryByText('No customers yet')).not.toBeInTheDocument()
+  })
+
+  it('lands on the first page with the empty state when nothing is left at all', async () => {
+    pagedBodies(0)
+    renderList({ route: `${CUSTOMERS_ROUTE}?page=4` })
+
+    expect(await screen.findByText('No customers yet')).toBeInTheDocument()
+    expect(address().textContent).toBe('')
+  })
+
+  it('keeps the previous page on screen, marked busy, until the next one is in', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      listHandler(async (body) => {
+        if (body.pageNumber === 1) await held
+        return pagedList(120)(body)
+      }),
+      duplicatesHandler(() => pairs(0)),
+    )
+    const user = renderList()
+    await screen.findByRole('link', { name: 'Row 1' })
+
+    await user.click(screen.getByRole('button', { name: 'Page 2' }))
+    expect(screen.getByRole('link', { name: 'Row 1' })).toBeInTheDocument()
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
+
+    act(() => {
+      release()
+    })
+    expect(await screen.findByRole('link', { name: 'Row 51' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Row 1' })).not.toBeInTheDocument()
+  })
+
+  it('shows no pager for one page', async () => {
+    pagedBodies(3)
+    renderList()
+    await screen.findByRole('link', { name: 'Row 1' })
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument()
   })
 })
 
@@ -237,27 +489,6 @@ describe('CustomersListView', () => {
     await screen.findByText('No one in Studenti matches “dvořák”')
     expect(screen.getByRole('button', { name: 'Clear the group filter' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New customer' })).not.toBeInTheDocument()
-  })
-
-  it('appends the next page with "Load more"', async () => {
-    const more = Array.from({ length: 50 }, (_, index) =>
-      row(String(500 + index), { firstName: 'Petr', lastName: `Novák ${String(index)}` }),
-    )
-    server.use(
-      listHandler((body) =>
-        body.pageNumber === 1
-          ? page([evaRow], { pageNumber: 1, pageCount: 2, total: 51 })
-          : page(more, { pageCount: 2, total: 51 }),
-      ),
-      duplicatesHandler(() => pairs(0)),
-    )
-    const user = renderList()
-    await table()
-    expect(screen.getByText('Showing 50 of 51')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Load more' }))
-    expect(await screen.findByRole('link', { name: 'Eva Svobodová' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
   })
 
   it('shows the duplicates banner to staff and not to a support session', async () => {

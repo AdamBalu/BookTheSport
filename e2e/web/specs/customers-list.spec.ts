@@ -27,6 +27,7 @@ test.afterAll(reseed)
 
 type RowPage = {
   total: number
+  pageCount: number
   centreTotal: number
   data: { id: string; firstName: string; lastName: string }[]
 }
@@ -68,12 +69,36 @@ test('the list: centre total, rows by name, paging, the audit caption, a row ope
   // The header row and 50 customers.
   await expect(rows).toHaveCount(51)
   await expect(rows.nth(1)).toContainText(`${first.data[0]?.firstName ?? ''} ${first.data[0]?.lastName ?? ''}`)
-  await expect(page.getByText(`Zobrazeno 50 z ${String(first.total)}`)).toBeVisible()
-  const more = page.getByRole('button', { name: 'Načíst další' })
-  await expectMinTarget(more)
-  await more.click()
-  await expect.poll(() => rows.count()).toBeGreaterThan(51)
+  await expect(page.getByText(`1–50 z ${first.total.toLocaleString('cs-CZ')}`)).toBeVisible()
+  const pager = page.getByRole('navigation', { name: 'Stránkování' })
+  await expect(pager.getByRole('button', { name: 'Předchozí stránka' })).toBeDisabled()
+  const next = pager.getByRole('button', { name: 'Další stránka' })
+  await expectMinTarget(next)
+  await expectMinTarget(pager.getByRole('button', { name: 'Strana 1' }))
+  await next.click()
+  await page.waitForURL(centreUrl('jih', '/customers?page=2'))
+  const second = await client.json<RowPage>('POST', '/customers/list', 200, { pageNumber: 1 })
+  const secondFirst = `${second.data[0]?.firstName ?? ''} ${second.data[0]?.lastName ?? ''}`
+  await expect(rows.nth(1)).toContainText(secondFirst)
+  await expect(rows).toHaveCount(second.data.length + 1)
 
+  // A reload and Back return to the same place.
+  await page.reload()
+  await expect(rows.nth(1)).toContainText(secondFirst)
+  await page.goBack()
+  await page.waitForURL(centreUrl('jih', '/customers'))
+  await expect(rows.nth(1)).toContainText(`${first.data[0]?.firstName ?? ''} ${first.data[0]?.lastName ?? ''}`)
+
+  // A page past the end lands on the last page.
+  await page.goto(centreUrl('jih', '/customers?page=9999'))
+  await page.waitForURL(centreUrl('jih', `/customers?page=${String(first.pageCount)}`))
+  await expect(pager.getByRole('button', { name: `Strana ${String(first.pageCount)}` })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+
+  await page.locator('[data-customer-search]').fill('svobodova')
+  await page.waitForURL(centreUrl('jih', '/customers'))
   await page.getByRole('link', { name: /Eva Svobodová/ }).click()
   await page.waitForURL(centreUrl('jih', `/customers/${PEOPLE.eva}`))
   await expect(page.getByRole('heading', { name: 'Eva Svobodová' })).toBeVisible()

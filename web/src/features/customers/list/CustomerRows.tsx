@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Navigate } from 'react-router'
 import { Button, Card, Skeleton, Typography } from '@mui/material'
 
 import { Pager } from 'src/components/DataTable.styles'
@@ -10,17 +12,23 @@ import { TableSkeleton } from 'src/components/TableSkeleton'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { errorMessageKey } from 'src/utils/apiError'
 
-import { Table } from './CustomersListView.styles'
+import { CustomerPager } from './CustomerPager'
+import { ResultStack, Table } from './CustomersListView.styles'
 import { CustomersTable } from './CustomersTable'
 
-import type { useCustomerRows } from './customersList.queries'
+import type { useCustomerListPlace } from './useCustomerListPlace'
 import type { FilterGroup } from './useFilterGroups'
+import type { UseQueryResult } from '@tanstack/react-query'
+import type { CustomerRowPage, ErrorDto } from 'src/api/model'
 
 const SKELETON_ROWS = 8
 const SKELETON_COLUMNS = 3
 
 type CustomerRowsProps = {
-  rows: ReturnType<typeof useCustomerRows>
+  rows: UseQueryResult<CustomerRowPage, ErrorDto>
+  pageNumber: number
+  targetForPage: ReturnType<typeof useCustomerListPlace>['targetForPage']
+  onPage: (pageNumber: number) => void
   query: string | undefined
   group: FilterGroup | undefined
   onClearGroup: () => void
@@ -36,9 +44,19 @@ const Lead = () => (
 )
 
 // The list's result area (G-L1): the table skeleton on the first load, the empty filter result with its one action,
-// the rows with "Načíst další", and the count for a query.
-export const CustomerRows = ({ rows, query, group, onClearGroup, onNewCustomer }: CustomerRowsProps) => {
+// the rows with the pager, the count for a query, and a page past the end handing over to the last page.
+export const CustomerRows = ({
+  rows,
+  pageNumber,
+  targetForPage,
+  onPage,
+  query,
+  group,
+  onClearGroup,
+  onNewCustomer,
+}: CustomerRowsProps) => {
   const { t } = useTranslation()
+  const top = useRef<HTMLDivElement>(null)
   const { showLoader } = useLoaderVisibility(rows.isPending)
   if (rows.isError && !rows.data)
     return (
@@ -64,8 +82,18 @@ export const CustomerRows = ({ rows, query, group, onClearGroup, onNewCustomer }
       <TableSkeleton rows={SKELETON_ROWS} columns={SKELETON_COLUMNS} lead={<Lead />} table={Table} />
     ) : null
 
-  const items = rows.data.pages.flatMap((page) => page.data)
-  const total = rows.data.pages[0]?.total ?? 0
+  const { data: items, total, pageCount, pageSize } = rows.data
+  if (items.length === 0 && (pageNumber > 0 || rows.data.pageNumber > 0)) {
+    const skeleton = <TableSkeleton rows={SKELETON_ROWS} columns={SKELETON_COLUMNS} lead={<Lead />} table={Table} />
+    if (rows.isPlaceholderData) return skeleton
+    const { to, state } = targetForPage(Math.max(pageCount - 1, 0))
+    return (
+      <>
+        <Navigate to={to} state={state} replace />
+        {skeleton}
+      </>
+    )
+  }
   if (items.length === 0) {
     const line = group
       ? query
@@ -94,24 +122,19 @@ export const CustomerRows = ({ rows, query, group, onClearGroup, onNewCustomer }
     )
   }
   return (
-    <>
+    <ResultStack ref={top}>
       <CustomersTable rows={items} busy={rows.isFetching} />
-      {rows.hasNextPage ? (
-        <Pager>
-          <Typography variant="caption" component="p">
-            {t('customersList.shown', { shown: items.length, total })}
-          </Typography>
-          <Button
-            variant="text"
-            size="small"
-            loading={rows.isFetchingNextPage}
-            onClick={() => {
-              void rows.fetchNextPage()
-            }}
-          >
-            {t('customersList.more')}
-          </Button>
-        </Pager>
+      {pageCount > 1 ? (
+        <CustomerPager
+          pageNumber={pageNumber}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          total={total}
+          onPage={(next) => {
+            onPage(next)
+            top.current?.scrollIntoView({ block: 'start' })
+          }}
+        />
       ) : (
         query && (
           <Pager>
@@ -121,6 +144,6 @@ export const CustomerRows = ({ rows, query, group, onClearGroup, onNewCustomer }
           </Pager>
         )
       )}
-    </>
+    </ResultStack>
   )
 }

@@ -75,14 +75,14 @@ export const page = (data: CustomerRowDto[], fields: Partial<CustomerRowPage> = 
 
 /** POST /customers/list answers `result(body)` and hands every body to `onBody`. */
 export const listHandler = (
-  result: (body: CustomerListQueryDto) => CustomerRowPage = () => page(listRows),
+  result: (body: CustomerListQueryDto) => CustomerRowPage | Promise<CustomerRowPage> = () => page(listRows),
   onBody: (body: CustomerListQueryDto) => void = () => undefined,
 ) =>
   http.post(`${CUSTOMERS_URL}/list`, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const body = (await request.json()) as CustomerListQueryDto
     onBody(body)
-    return HttpResponse.json<CustomerRowPage>(result(body))
+    return HttpResponse.json<CustomerRowPage>(await result(body))
   })
 
 export const side = (id: string, fields: Partial<ProfileSideDto>): ProfileSideDto => ({

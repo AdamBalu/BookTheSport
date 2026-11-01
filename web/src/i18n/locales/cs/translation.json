@@ -2911,8 +2911,13 @@
       "none": "Zatím tu nejsou žádní zákazníci",
       "clearGroup": "Zrušit filtr skupiny"
     },
-    "shown": "Zobrazeno {{shown, number}} z {{total, number}}",
-    "more": "Načíst další",
+    "range": "{{from, number}}–{{to, number}} z {{total, number}}",
+    "pager": {
+      "label": "Stránkování",
+      "previous": "Předchozí stránka",
+      "next": "Další stránka",
+      "page": "Strana {{page}}"
+    },
     "forQuery_one": "{{count, number}} zákazník pro „{{query}}“",
     "forQuery_few": "{{count, number}} zákazníci pro „{{query}}“",
     "forQuery_many": "{{count, number}} zákazníků pro „{{query}}“",

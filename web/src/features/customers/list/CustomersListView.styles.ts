@@ -1,4 +1,4 @@
-import { Typography } from '@mui/material'
+import { Pagination, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -45,6 +45,41 @@ export const Table = styled(DataTable)(({ theme }) => ({
   '& td.chevron': { width: 0, color: theme.vars.palette.text.secondary, '& svg': { display: 'block' } },
   '& td .MuiTypography-caption': { color: theme.vars.palette.text.secondary, fontVariantNumeric: 'tabular-nums' },
   '& td > div': { marginTop: 0, flexWrap: 'nowrap' },
+}))
+
+// The table or cards with the pager under them, the page's gap between them; a page move lands here.
+export const ResultStack = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.section),
+  minWidth: 0,
+  scrollMarginTop: theme.spacing(layout.section),
+}))
+
+// Mockup .pg with .btn.text.sm: 44 px targets, the current page on the accent tint.
+export const PageNumbers = styled(Pagination)(({ theme }) => ({
+  '& ul': { flexWrap: 'nowrap', gap: theme.spacing(1) },
+  '& .MuiPaginationItem-root': {
+    ...theme.typography.body2,
+    minWidth: space.controlHeight,
+    height: space.controlHeight,
+    margin: 0,
+    padding: 0,
+    borderRadius: space.controlRadius,
+    color: theme.vars.palette.primary.main,
+    fontVariantNumeric: 'tabular-nums',
+    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  },
+  '& .MuiPaginationItem-ellipsis': {
+    color: theme.vars.palette.text.secondary,
+    lineHeight: px(space.controlHeight),
+    height: space.controlHeight,
+  },
+  '& .MuiPaginationItem-root.Mui-selected': {
+    backgroundColor: theme.vars.palette.accentTint,
+    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  },
+  '& .MuiPaginationItem-root.Mui-disabled': { color: theme.vars.palette.text.secondary },
 }))
 
 // Mockup .item.tap on a phone (G-KC6): the name and its contact, and the credit (.kc-list-amt) at the end.
