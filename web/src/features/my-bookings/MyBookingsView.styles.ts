@@ -51,11 +51,21 @@ export const CardLink = styled(Card)(({ theme }) => ({
   '& > svg': { flexShrink: 0, marginTop: theme.spacing(2), color: theme.vars.palette.text.secondary },
 })) as typeof Card
 
-// Mockup .card.stack: a card with its own button, where only the upper part opens the booking.
+// Mockup .card.stack: a card with its own button, where only the upper part opens the booking. On the desktop the
+// button takes the free right side under the chevron at its own width, so the card is as tall as one without it; the
+// text keeps its own column, so it wraps instead of running under the button.
 export const PayCard = styled(Card)(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
+  [theme.breakpoints.up('md')]: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    gridTemplateRows: 'auto auto',
+    alignContent: 'start',
+    rowGap: 0,
+    '& > button': { gridColumn: 2, gridRow: 2, alignSelf: 'end', width: 'auto' },
+  },
 }))
 
 export const PayCardLink = styled(Link)(({ theme }) => ({
@@ -67,6 +77,15 @@ export const PayCardLink = styled(Link)(({ theme }) => ({
   textDecoration: 'none',
   ...focusRing(theme),
   '& > svg': { flexShrink: 0, marginTop: theme.spacing(2), color: theme.vars.palette.text.secondary },
+  [theme.breakpoints.up('md')]: {
+    display: 'grid',
+    gridColumn: '1 / -1',
+    gridRow: '1 / -1',
+    gridTemplateColumns: 'subgrid',
+    gridTemplateRows: 'subgrid',
+    '& > div': { gridColumn: 1, gridRow: '1 / -1' },
+    '& > svg': { gridColumn: 2, gridRow: 1, justifySelf: 'end' },
+  },
 }))
 
 export const CardText = styled('div')(({ theme }) => ({

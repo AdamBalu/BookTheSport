@@ -8,7 +8,7 @@ import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberedPager } from 'src/components/NumberedPager'
-import { CardPaperButton } from 'src/components/PaperButton'
+import { OnCardButton } from 'src/components/PaperButton'
 import { StateView } from 'src/components/StateView'
 import { TableSkeleton } from 'src/components/TableSkeleton'
 import { errorMessageKey } from 'src/utils/apiError'
@@ -104,14 +104,14 @@ const CustomerRowsContent = ({
           <SearchIcon />
           <Typography variant="subtitle1">{line}</Typography>
           {group && (
-            <CardPaperButton size="small" onClick={onClearGroup}>
+            <OnCardButton size="small" onClick={onClearGroup}>
               {t('customersList.empty.clearGroup')}
-            </CardPaperButton>
+            </OnCardButton>
           )}
           {!group && query && onNewCustomer && (
-            <CardPaperButton size="small" startIcon={<PlusIcon />} onClick={onNewCustomer}>
+            <OnCardButton size="small" startIcon={<PlusIcon />} onClick={onNewCustomer}>
               {t('customers.search.newCustomer')}
-            </CardPaperButton>
+            </OnCardButton>
           )}
         </EmptyBlock>
       </Card>

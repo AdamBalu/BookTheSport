@@ -8,7 +8,7 @@ import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, SearchIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberedPager } from 'src/components/NumberedPager'
-import { CardPaperButton } from 'src/components/PaperButton'
+import { OnCardButton } from 'src/components/PaperButton'
 import { StateIcon } from 'src/components/StateIcon'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
@@ -49,14 +49,14 @@ const AuditLogRowsContent = ({
             <AlertIcon />
           </StateIcon>
           <Typography variant="subtitle1">{t('auditLog.loadError')}</Typography>
-          <CardPaperButton
+          <OnCardButton
             size="small"
             onClick={() => {
               void rows.refetch()
             }}
           >
             {t('auditLog.retry')}
-          </CardPaperButton>
+          </OnCardButton>
         </EmptyBlock>
       </Card>
     )
@@ -80,9 +80,9 @@ const AuditLogRowsContent = ({
           <SearchIcon />
           <Typography variant="subtitle1">{t(filtered ? 'auditLog.empty.filtered' : 'auditLog.empty.none')}</Typography>
           {filtered && (
-            <CardPaperButton size="small" onClick={onClearFilters}>
+            <OnCardButton size="small" onClick={onClearFilters}>
               {t('auditLog.empty.clear')}
-            </CardPaperButton>
+            </OnCardButton>
           )}
         </EmptyBlock>
       </Card>

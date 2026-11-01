@@ -14,3 +14,10 @@ export const PaperButton = styled(Button)(({ theme }) => ({
 export const CardPaperButton = styled(PaperButton)(({ theme }) => ({
   [theme.breakpoints.up('md')]: { backgroundColor: theme.vars.palette.background.default, boxShadow: 'none' },
 })) as typeof Button
+
+// Inside a card at every width (mockup .card .btn.secondary): the canvas fill, so it reads on the white surface.
+export const OnCardButton = styled(PaperButton)(({ theme }) => ({
+  backgroundColor: theme.vars.palette.background.default,
+  boxShadow: 'none',
+  '&:hover': { boxShadow: 'none' },
+})) as typeof Button

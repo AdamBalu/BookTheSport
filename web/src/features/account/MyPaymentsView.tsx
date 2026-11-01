@@ -11,7 +11,7 @@ import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { Narrow } from 'src/components/order-confirmation/OrderConfirmation.styles'
 import { PageStack } from 'src/components/PageStack'
-import { CardPaperButton } from 'src/components/PaperButton'
+import { OnCardButton } from 'src/components/PaperButton'
 import { MyDocumentLink } from 'src/components/payment/MyDocumentLink'
 import { PaymentRow } from 'src/components/payment/PaymentRow'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
@@ -44,9 +44,9 @@ export const MyPaymentsView = () => {
         <Card>
           <EmptyBlock>
             <Typography component="p">{t('account.payments.empty')}</Typography>
-            <CardPaperButton size="small" component={Link} to={BOOK_ROUTE}>
+            <OnCardButton size="small" component={Link} to={BOOK_ROUTE}>
               {t('myBookings.book')}
-            </CardPaperButton>
+            </OnCardButton>
           </EmptyBlock>
         </Card>
       )

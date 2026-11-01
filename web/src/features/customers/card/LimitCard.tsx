@@ -1,6 +1,6 @@
 import { Typography } from '@mui/material'
 
-import { CardPaperButton } from 'src/components/PaperButton'
+import { OnCardButton } from 'src/components/PaperButton'
 import { StackCard } from 'src/components/StackCard'
 import { StatusBadge } from 'src/components/StatusBadge'
 
@@ -48,9 +48,9 @@ export const LimitCard = ({ card }: { card: CustomerCardDto }) => {
           <Typography variant="caption" component="p">
             {t('customerCard.limit.liftHint')}
           </Typography>
-          <CardPaperButton size="small" loading={lifting} onClick={liftLimit}>
+          <OnCardButton size="small" loading={lifting} onClick={liftLimit}>
             {t('customerCard.limit.lift')}
-          </CardPaperButton>
+          </OnCardButton>
         </Between>
       )}
       {!limit.limited && limit.liftedAt && (
