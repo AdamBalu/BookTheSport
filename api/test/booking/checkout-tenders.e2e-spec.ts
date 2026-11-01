@@ -222,7 +222,7 @@ describe('Checkout tenders', () => {
       const { bookingIds, priced, res } = await customer.checkout([{ n: 2, minutes: 90 }], { passId }, 'none')
       expect(priced.pass).toMatchObject({ usesNeeded: 2, remainderMinor: 0 })
       expect(res.status).toBe(200)
-      expect(res.body.bookings[0].passUse).toEqual({ passName: 'Mix 8', uses: 2 })
+      expect(res.body.bookings[0].passUse).toEqual({ passName: 'Mix 8', uses: 2, coveredMinor: 33000 })
       expect(await remainingOn(passId)).toBe(3)
       expect(await entriesOf(bookingIds[0] ?? '')).toContain('pass_settlement pass 45000')
     })
@@ -255,7 +255,7 @@ describe('Checkout tenders', () => {
         'confirmed_unpaid',
       ])
       expect(res.body.bookings.map((row: { passUse: unknown }) => row.passUse)).toEqual([
-        { passName: 'Mix 8', uses: 1 },
+        { passName: 'Mix 8', uses: 1, coveredMinor: 22000 },
         null,
       ])
       const views = []
@@ -380,13 +380,15 @@ describe('Checkout tenders', () => {
       }
     })
 
-    it('§2.2: valid on the date of play, not on today', async () => {
+    it('§2.2: its end is read on the date of play, its start on today', async () => {
       const today = await f.passOf(await f.mix8(), CUSTOMER, { validUntil: new Date('2026-11-10') })
-      const later = await f.passOf(await f.mix8(), CUSTOMER, { validFrom: new Date(D), validUntil: new Date(D) })
+      const later = await f.passOf(await f.mix8(), CUSTOMER, { validUntil: new Date(D) })
+      const notStarted = await f.passOf(await f.mix8(), CUSTOMER, { validFrom: new Date(D), validUntil: new Date(D) })
       const res = await customer.price([{ n: 2 }]).expect(200)
       const offered = res.body.checkout.passOffers.map((offer: { passId: string }) => offer.passId)
       expect(offered).toContain(later)
       expect(offered).not.toContain(today)
+      expect(offered).not.toContain(notStarted)
       const refusedAnswer = await customer.price([{ n: 2 }], { passId: today })
       expect(refusedAnswer.body).toEqual(NOT_APPLICABLE)
     })
@@ -779,17 +781,17 @@ describe('Checkout tenders', () => {
         .get(jih(`/reception/bookings/${String(bookingIds[0])}`))
         .set(staff)
         .expect(200)
-      expect(panel.body.passUse).toEqual({ passName: 'Mix 8', uses: 1 })
+      expect(panel.body.passUse).toEqual({ passName: 'Mix 8', uses: 1, coveredMinor: 22000 })
       const hover = await request(app.getHttpServer())
         .get(jih(`/reception/bookings/${String(bookingIds[0])}/summary`))
         .set(staff)
         .expect(200)
-      expect(hover.body.passUse).toEqual({ passName: 'Mix 8', uses: 1 })
+      expect(hover.body.passUse).toEqual({ passName: 'Mix 8', uses: 1, coveredMinor: 22000 })
       const list = await request(app.getHttpServer())
         .get(jih('/me/bookings?scope=upcoming'))
         .set(getAuthHeader('test-customer'))
         .expect(200)
-      expect(list.body.data[0].passUse).toEqual({ passName: 'Mix 8', uses: 1 })
+      expect(list.body.data[0].passUse).toEqual({ passName: 'Mix 8', uses: 1, coveredMinor: 22000 })
     })
   })
 

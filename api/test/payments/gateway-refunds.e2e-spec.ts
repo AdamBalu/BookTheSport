@@ -889,6 +889,7 @@ describe('Gateway refunds', () => {
             hasNote: false,
             at: at(MINUTE).toISOString(),
             staffName: expect.any(String) as string,
+            document: null,
             customer: { id: PEOPLE_IDS.jihCustomer, name: expect.any(String) as string, anonymised: false },
           },
         ],
