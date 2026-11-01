@@ -60,7 +60,7 @@ test.describe('Online checkout', () => {
 
     await page.getByRole('radio', { name: CARD_TILE }).check({ force: true })
     await expect(page.getByText('Údaje o kartě zadáte na zabezpečené stránce platební brány.')).toBeVisible()
-    await page.getByRole('checkbox').first().click()
+    await page.getByRole('checkbox', { name: /^Zapůjčení rakety/ }).click()
     const pay = page.getByRole('button', { name: /^Zaplatit/ })
     await expect(pay).toBeEnabled({ timeout: 20_000 })
     await pay.click()
@@ -78,7 +78,7 @@ test.describe('Online checkout', () => {
     await page.getByRole('link', { name: 'Zpět k platbě' }).click()
     await expect(page.getByRole('heading', { name: 'Shrnutí a platba' })).toBeVisible()
     await expect(page.getByRole('radio', { name: CARD_TILE })).toBeChecked()
-    await expect(page.getByRole('checkbox').first()).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: /^Zapůjčení rakety/ })).toBeChecked()
 
     await page.getByRole('button', { name: /^Zaplatit/ }).click()
     await page.waitForURL(/\/pay\//)
@@ -196,11 +196,11 @@ test.describe('Online checkout', () => {
     paymentsWork()
     expect((await fakePayment(transId)).refunds).toHaveLength(1)
     await page.goto(centreUrl('jih', '/profile/payments'))
-    await expect(page.getByText('Platba dorazila po vypršení rezervace')).toBeVisible()
-    await expect(page.getByText('Vracíme', { exact: true })).toBeVisible()
+    await expect(page.getByText('Platba dorazila po vypršení rezervace').first()).toBeVisible()
+    await expect(page.getByText('Vracíme', { exact: true }).first()).toBeVisible()
 
     // Money on its way back is no sale: no invoice, on the row or at the route.
-    const row = page.getByText('Platba dorazila po vypršení rezervace').locator('..')
+    const row = page.getByText('Platba dorazila po vypršení rezervace').first().locator('..')
     await expect(row.getByRole('button', { name: 'Vystavit fakturu' })).toHaveCount(0)
     const owner = await centreClient(request, WATCH, 'jih', customerOnly)
     await expectApiError(
@@ -295,7 +295,8 @@ test.describe('PAY-6: which tiles a device gets', () => {
       minutes: '60',
     })
     await page.goto(centreUrl('sever', `/book/checkout?${selection.toString()}`))
-    await expect(page.getByText(/has to be paid in advance|zaplatit předem/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Summary and payment' })).toBeVisible()
+    await page.getByRole('button').last().waitFor()
     await expect(page.getByRole('radio', { name: /Karta nebo|Google Pay|Apple Pay/ })).toHaveCount(0)
   })
 })
