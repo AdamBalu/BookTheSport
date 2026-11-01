@@ -9,7 +9,7 @@ import { CloseIcon } from 'src/components/icons/icons'
 
 import { amountSchema } from './creditSettings.schema'
 import { AmountRow, SaveSlot } from './CreditSettings.styles'
-import { useAmountText } from './useAmountText'
+import { useAmountText, useAmountTooLarge } from './useAmountText'
 
 import type { FieldSaveError } from 'src/components/fieldSave/fieldSave'
 
@@ -28,9 +28,10 @@ export const PresetRow = ({ minor, taken, save, describe, onRemove }: PresetRowP
   const money = useMoney()
   const unit = useCurrencySign()
   const format = useAmountText()
+  const tooLarge = useAmountTooLarge()
   const field = useAutosaveText<number>({
     initial: minor === null ? '' : format(minor),
-    schema: amountSchema('creditSettings.presets.required', (value) =>
+    schema: amountSchema('creditSettings.presets.required', tooLarge, (value) =>
       taken(value) ? 'creditSettings.presets.repeated' : null,
     ),
     format,

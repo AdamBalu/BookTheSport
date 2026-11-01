@@ -153,6 +153,18 @@ describe('CreditSettingsController', () => {
       expect((await stampOf())?.getTime()).toBeGreaterThan(first?.getTime() ?? 0)
     })
 
+    it('takes an amount up to the limit and answers 400 above it, however large', async () => {
+      await patch({ presetsMinor: [2_000_000_000] }).expect(200)
+      await patch({ customMaxMinor: 2_000_000_000 }).expect(200)
+
+      for (const amount of [2_000_000_100, 48_002_232_300]) {
+        const preset = await patch({ presetsMinor: [amount] }).expect(400)
+        expect(preset.body.code).toBe('VALIDATION_FAILED')
+        const max = await patch({ customMaxMinor: amount }).expect(400)
+        expect(max.body.code).toBe('VALIDATION_FAILED')
+      }
+    })
+
     it('clears the expiry rule with null', async () => {
       await patch({ expiryMonths: 3 }).expect(200)
       expect((await patch({ expiryMonths: null }).expect(200)).body).toEqual(OFF)

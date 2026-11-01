@@ -128,6 +128,94 @@ describe('ProductsView', () => {
     expect(name).toHaveFocus()
   })
 
+  it.each([
+    ['480022323', 'The price can be at most CZK 100,000.'],
+    ['12345678901234', 'The price can be at most CZK 100,000.'],
+    ['100000.01', 'The price can be at most CZK 100,000.'],
+    ['0', 'Enter a price above 0.'],
+    ['1.2.3', 'Enter the price as a number, e.g. 50 or 12.50.'],
+  ])('says what is wrong with the price %s', async (typed, message) => {
+    const { user, store } = renderProducts()
+    const price = await screen.findByRole('textbox', { name: 'Price' })
+
+    await user.clear(price)
+    await user.type(price, typed)
+    await user.tab()
+
+    await user.hover(await screen.findByRole('button', { name: 'Fix the value' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(message)
+    expect(price).toHaveValue(typed)
+    expect(store.writes('PATCH', PRODUCT(mix8.id))).toEqual([])
+  })
+
+  it('takes a price right at the limit, and asks for an emptied one', async () => {
+    const { user, store } = renderProducts()
+    const price = await screen.findByRole('textbox', { name: 'Price' })
+
+    await user.clear(price)
+    await user.tab()
+    await user.hover(await screen.findByRole('button', { name: 'Fix the value' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Enter the price.')
+
+    await user.type(price, '100000')
+    await user.tab()
+    await waitFor(() => {
+      expect(store.writes('PATCH', PRODUCT(mix8.id))).toEqual([{ priceMinor: 10_000_000 }])
+    })
+  })
+
+  it('calls a voucher’s price its value when refusing it, in the editor and the dialog', async () => {
+    const { user } = renderProducts({ tab: 'vouchers' })
+    const value = await screen.findByRole('textbox', { name: 'Value' })
+
+    await user.clear(value)
+    await user.type(value, '480022323')
+    await user.tab()
+    await user.hover(await screen.findByRole('button', { name: 'Fix the value' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('The value can be at most CZK 100,000.')
+    await user.unhover(screen.getByRole('button', { name: 'Fix the value' }))
+
+    await user.click(screen.getByRole('button', { name: 'New voucher' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New voucher' }))
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    expect(await dialog.findByText('Enter the value.')).toBeInTheDocument()
+    await user.type(dialog.getByRole('textbox', { name: 'Value' }), '0')
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    expect(await dialog.findByText('Enter a value above 0.')).toBeInTheDocument()
+  })
+
+  it('names the limit of a too large price and of too many uses in the new pass dialog', async () => {
+    const { user, store } = renderProducts()
+
+    await user.click(await screen.findByRole('button', { name: 'New pass' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New pass' }))
+    await user.type(dialog.getByRole('textbox', { name: 'Price' }), '480022323')
+    await user.type(dialog.getByRole('textbox', { name: /^Uses of/ }), '1000')
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+
+    expect(await dialog.findByText('The price can be at most CZK 100,000.')).toBeInTheDocument()
+    expect(dialog.getByText('Enter a number of uses from 1 to 999.')).toBeInTheDocument()
+    expect(store.writes('POST', '/api/products')).toEqual([])
+  })
+
+  it.each([
+    ['1667', 'The number of hours can be at most 1,666.'],
+    ['480022323', 'The number of hours can be at most 1,666.'],
+    ['0', 'Enter a number of hours above 0.'],
+    ['1.2.3', 'Enter the hours as a number, e.g. 2 or 1.5.'],
+  ])('says what is wrong with the free hours %s', async (typed, message) => {
+    const { user, store } = renderProducts({ tab: 'memberships' })
+    const hours = await screen.findByRole('textbox', { name: 'Per period' })
+
+    await user.clear(hours)
+    await user.type(hours, typed)
+    await user.tab()
+
+    await user.hover(await screen.findByRole('button', { name: 'Fix the value' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(message)
+    expect(store.writes('PATCH', PRODUCT(yearly.id))).toEqual([])
+  })
+
   it('offers a failed save again on the X', async () => {
     const { user, store } = renderProducts()
     const online = await screen.findByRole('switch', { name: 'Sell online' })
@@ -424,6 +512,46 @@ describe('ProductsView', () => {
       await user.hover(await screen.findByRole('button', { name: 'Fix the value' }))
       expect(await screen.findByRole('tooltip')).toHaveTextContent('The limit cannot be lower than the uses so far.')
       expect(store.writes('PATCH', `/api/discount-codes/${jaro.id}`)).toEqual([])
+    })
+
+    it('names the range of a limit that is out of it', async () => {
+      const { user } = renderProducts({ tab: 'codes' })
+
+      await user.click(await screen.findByRole('radio', { name: new RegExp(jaro.code) }))
+      const limit = await screen.findByRole('textbox', { name: 'Usage limit' })
+      await user.clear(limit)
+      await user.type(limit, '1000001')
+      await user.tab()
+
+      await user.hover(await screen.findByRole('button', { name: 'Fix the value' }))
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Enter a number from 1 to 1,000,000, or leave the field empty.',
+      )
+    })
+
+    it('says what is wrong with a discount, by its kind', async () => {
+      const { user, store } = renderProducts({ tab: 'codes' })
+
+      await user.click(await screen.findByRole('button', { name: 'New code' }))
+      const form = within(await screen.findByRole('dialog', { name: 'New code' }))
+      const submitWith = async (text: string) => {
+        const value = form.getByRole('textbox', { name: 'Discount' })
+        await user.clear(value)
+        await user.type(value, text)
+        await user.click(form.getByRole('button', { name: 'Create code' }))
+      }
+
+      await submitWith('101')
+      expect(await form.findByText('The discount can be at most 100%.')).toBeInTheDocument()
+      await submitWith('0')
+      expect(await form.findByText('Enter a discount above 0.')).toBeInTheDocument()
+      await submitWith('1.2.3')
+      expect(await form.findByText('Enter the discount as a number, e.g. 10 or 12.50.')).toBeInTheDocument()
+
+      await user.click(form.getByRole('radio', { name: 'CZK' }))
+      await submitWith('100001')
+      expect(await form.findByText('The discount can be at most CZK 100,000.')).toBeInTheDocument()
+      expect(store.writes('POST', '/api/discount-codes')).toEqual([])
     })
 
     it('shows the code once created, copyable', async () => {

@@ -310,6 +310,17 @@ describe('ProductsController', () => {
       expect(res.body).toEqual(refused('CATALOGUE_ITEM_ARCHIVED', 'An archived customer group cannot be granted.', 409))
     })
 
+    it('takes a price up to the limit and answers 400 above it, however large', async () => {
+      const atLimit = await create({ ...VOUCHER, name: 'Poukaz na hraně', priceMinor: 10_000_000 })
+      expect(atLimit).toMatchObject({ priceMinor: 10_000_000, voucherValueMinor: 10_000_000 })
+
+      for (const priceMinor of [10_000_001, 2_147_483_648, 48_002_232_300, Number.MAX_SAFE_INTEGER]) {
+        const res = await call('post', PRODUCTS, { ...MIX_8, name: 'Příliš drahá', priceMinor })
+        expect(res.status).toBe(400)
+        expect(res.body).toEqual(invalid(['priceMinor must not be greater than 10000000']))
+      }
+    })
+
     it('refuses duplicate services and values outside their bounds', async () => {
       const res = await call('post', PRODUCTS, {
         ...MIX_8,
@@ -345,6 +356,19 @@ describe('ProductsController', () => {
 
       await call('patch', product(id), { priceMinor: 190_000 }).expect(200)
       expect(await auditOf(id)).toHaveLength(2)
+    })
+
+    it('takes a price up to the limit and answers 400 above it, however large', async () => {
+      const { id } = await create(MIX_8)
+      const atLimit = await call('patch', product(id), { priceMinor: 10_000_000 })
+      expect(atLimit.status).toBe(200)
+      expect(atLimit.body).toMatchObject({ priceMinor: 10_000_000 })
+
+      for (const priceMinor of [10_000_001, 48_002_232_300]) {
+        const res = await call('patch', product(id), { priceMinor })
+        expect(res.status).toBe(400)
+        expect(res.body).toEqual(invalid(['priceMinor must not be greater than 10000000']))
+      }
     })
 
     it('a new validity replaces the other form, null leaves none', async () => {

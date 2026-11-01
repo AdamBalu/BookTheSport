@@ -193,6 +193,28 @@ describe('Produkty · Kredit (G-KC7)', () => {
     })
   })
 
+  it('says when an amount is zero or too large, and takes one right at the limit', async () => {
+    const { store, user } = await open()
+    const [first] = amounts()
+    const highest = screen.getByRole('textbox', { name: 'Highest amount' })
+    if (!first) throw new Error('no amount')
+
+    await replace(user, first, '0')
+    expect(await screen.findByText('Enter an amount above 0.')).toBeInTheDocument()
+
+    await replace(user, first, '20000001')
+    expect(await screen.findByText('The amount can be at most CZK 20,000,000.')).toBeInTheDocument()
+
+    await replace(user, highest, '480022323')
+    expect(await screen.findAllByText('The amount can be at most CZK 20,000,000.')).toHaveLength(2)
+    expect(store.writes).toEqual([])
+
+    await replace(user, highest, '20000000')
+    await waitFor(() => {
+      expect(store.writes).toEqual([{ customMaxMinor: 2_000_000_000 }])
+    })
+  })
+
   it('months: outside 3 to 120 is refused, "Never expires" saves null and hides the field', async () => {
     const { store, user } = await open()
     const months = screen.getByRole('textbox', { name: 'Credit validity' })

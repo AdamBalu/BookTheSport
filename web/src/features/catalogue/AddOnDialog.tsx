@@ -9,7 +9,9 @@ import {
   useAddOnsRestore,
   useAddOnsUpdate,
 } from 'src/api/endpoints/catalogue/catalogue'
+import { addOnsCreateBodyPriceMinorMax } from 'src/api/zod/catalogue/catalogue.zod'
 import { useCentre } from 'src/centre/useCentre'
+import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormSegmentField } from 'src/components/form/FormSegmentField'
 import { FormSelectField } from 'src/components/form/FormSelectField'
@@ -35,13 +37,16 @@ export const AddOnDialog = ({ open, addOn, activity, onClose }: AddOnDialogProps
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const { currency } = useCentre()
+  const money = useMoney()
   const refresh = useCatalogueRefresh()
   const create = useAddOnsCreate()
   const update = useAddOnsUpdate()
   const archive = useAddOnsArchive()
   const restore = useAddOnsRestore()
   const { control, handleSubmit, reset, setError } = useForm<AddOnValues>({
-    resolver: zodResolver(addOnSchema),
+    resolver: zodResolver(
+      addOnSchema(t('catalogue.addOn.priceTooHigh', { limit: money(addOnsCreateBodyPriceMinorMax) })),
+    ),
     values: toAddOnValues(addOn, i18n.language),
   })
   const archived = addOn !== null && addOn.archivedAt !== null

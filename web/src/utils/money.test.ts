@@ -1,6 +1,26 @@
 import { addOnsCreateBodyPriceMinorMax } from 'src/api/zod/catalogue/catalogue.zod'
 
-import { currencySymbol, formatMoney, moneyInput, parseMoney } from './money'
+import { amountIssue, currencySymbol, formatMoney, moneyInput, parseMoney } from './money'
+
+describe('amountIssue', () => {
+  it.each([
+    ['', 'empty'],
+    ['  ', 'empty'],
+    ['0', 'zero'],
+    ['0,00', 'zero'],
+    ['abc', 'malformed'],
+    ['1.2.3', 'malformed'],
+    ['12,555', 'malformed'],
+    ['100,01', 'tooLarge'],
+    ['480022323', 'tooLarge'],
+    ['12345678901234', 'tooLarge'],
+    ['100', null],
+    ['1 00', null],
+    ['0,01', null],
+  ])('reads %j as %s against a limit of 100', (text, issue) => {
+    expect(amountIssue(text, 10_000)).toBe(issue)
+  })
+})
 
 describe('parseMoney', () => {
   it.each([

@@ -26,6 +26,7 @@ import { currencySymbol } from 'src/utils/money'
 import { newProductBody, newProductDefaults, newProductSchema, type NewProductValues } from './product.schema'
 import { KIND_KEY, UNTIL_DATE, validityOptions } from './products.format'
 import { AddItemRow, EditorGrid, ItemGrid, ItemsColumn, WholeRow } from './ProductsView.styles'
+import { usePriceCopy } from './usePriceCopy'
 import { useMembershipGroups, useProductActivities, useVatOptions } from './useProductChoices'
 import { useProductsRefresh } from './useProductWrites'
 
@@ -129,8 +130,9 @@ export const NewProductDialog = ({ open, kind, onClose, onCreated }: NewProductD
   const create = useProductsCreate()
   const vatOptions = useVatOptions()
   const groups = useMembershipGroups(kind === 'membership').filter((group) => group.archivedAt === null)
+  const priceCopy = usePriceCopy(kind)
   const { control, handleSubmit, reset } = useForm<NewProductValues>({
-    resolver: zodResolver(newProductSchema),
+    resolver: zodResolver(newProductSchema(priceCopy)),
     values: newProductDefaults(kind),
   })
   const validity = useWatch({ control, name: 'validity' })

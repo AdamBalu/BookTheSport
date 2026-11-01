@@ -939,7 +939,7 @@
       "name": "Name",
       "price": "Price",
       "priceInvalid": "Enter a price, e.g. 50 or 12.50.",
-      "priceTooHigh": "The price is too high.",
+      "priceTooHigh": "The price can be at most {{limit}}.",
       "unit": "Charge",
       "per_booking": "Per booking",
       "per_hour": "Per hour",
@@ -991,7 +991,9 @@
     "nameRequired": "Enter the name.",
     "price": "Price",
     "priceRequired": "Enter the price.",
-    "priceInvalid": "Enter the price as a positive number.",
+    "priceInvalid": "Enter the price as a number, e.g. 50 or 12.50.",
+    "priceZero": "Enter a price above 0.",
+    "priceTooLarge": "The price can be at most {{limit}}.",
     "vat": "VAT",
     "vatPlaceholder": "Choose a rate",
     "vatRequired": "Choose the VAT rate.",
@@ -1066,7 +1068,9 @@
       "perPeriod": "Per period",
       "hoursUnit": "h",
       "hoursRequired": "Enter the number of hours.",
-      "hoursInvalid": "Enter the hours as a positive number.",
+      "hoursInvalid": "Enter the hours as a number, e.g. 2 or 1.5.",
+      "hoursZero": "Enter a number of hours above 0.",
+      "hoursTooLarge": "The number of hours can be at most 1,666.",
       "freeHoursHint": "The number of uses follows from the sport’s shortest booking."
     },
     "voucher": {
@@ -1076,7 +1080,11 @@
       "onlineCaption": "Customers buy it in their account and pay by card",
       "deskCaption": "Reception sells and prints it",
       "value": "Value",
-      "valueHint": "The customer pays the same amount"
+      "valueHint": "The customer pays the same amount",
+      "valueRequired": "Enter the value.",
+      "valueInvalid": "Enter the value as a number, e.g. 500 or 12.50.",
+      "valueZero": "Enter a value above 0.",
+      "valueTooLarge": "The value can be at most {{limit}}."
     },
     "codes": {
       "new": "New code",
@@ -1088,7 +1096,10 @@
       "kind": "Discount in",
       "discount": "Discount",
       "valueRequired": "Enter the discount.",
-      "valueInvalid": "This discount cannot be used. A percentage is at most 100.",
+      "valueInvalid": "Enter the discount as a number, e.g. 10 or 12.50.",
+      "valueZero": "Enter a discount above 0.",
+      "percentTooLarge": "The discount can be at most 100%.",
+      "amountTooLarge": "The discount can be at most {{limit}}.",
       "appliesTo": "Applies to",
       "allSports": "All sports",
       "validFrom": "Valid from",
@@ -1098,7 +1109,7 @@
       "maxUses": "Usage limit",
       "perCustomer": "Per customer",
       "noLimit": "No limit",
-      "limitInvalid": "Enter a positive number, or leave the field empty.",
+      "limitInvalid": "Enter a number from 1 to 1,000,000, or leave the field empty.",
       "limitBelowUses": "The limit cannot be lower than the uses so far.",
       "windowInvalid": "The end cannot be before the start.",
       "used_one": "Used {{count}}×",
@@ -4364,6 +4375,8 @@
   },
   "creditSettings": {
     "loadFailed": "The credit rules could not be loaded.",
+    "amountZero": "Enter an amount above 0.",
+    "amountTooLarge": "The amount can be at most {{limit}}.",
     "topUp": {
       "title": "Credit top-up",
       "everywhere": "Applies online and at reception.",

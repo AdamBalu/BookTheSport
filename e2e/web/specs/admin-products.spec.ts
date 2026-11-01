@@ -204,6 +204,25 @@ test.describe('Členství (G-V1, G-V12)', () => {
     await sweep(request)
   })
 
+  test('a price above the limit says the limit, and nothing is saved', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto(centreUrl('jih', '/admin/products/memberships'))
+    await signInStaff(page, ADMIN)
+    await page.getByRole('radio', { name: /Členství roční/ }).click()
+
+    const price = page.getByRole('region', { name: 'Členství roční' }).getByLabel('Cena', { exact: true })
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') writes.push(request.url())
+    })
+    await price.fill('480022323')
+    await price.blur()
+
+    await page.getByRole('button', { name: 'Opravit hodnotu' }).hover()
+    await expect(page.getByRole('tooltip')).toContainText(/Cena může být nejvýš 100\s000\sKč\./)
+    expect(writes).toEqual([])
+  })
+
   test('a group by membership keeps its diacritics and gives a membership its free hours', async ({ page }) => {
     const groupName = `${QE_PREFIX}Členové ${stamp()}`
     await page.setViewportSize({ width: 1440, height: 1000 })

@@ -160,6 +160,19 @@ describe('the add-ons', () => {
     mockViewport('desktop')
   })
 
+  it.each(['100000.01', '480022323', '12345678901234'])('names the limit of the add-on price %s', async (typed) => {
+    const { user, store } = await renderResources()
+
+    await user.click(card('Add-ons').getByRole('button', { name: 'Add add-on' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Add add-on · Squash' }))
+    await user.type(dialog.getByLabelText('Name'), 'Ručník')
+    await user.type(dialog.getByLabelText('Price'), typed)
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(await dialog.findByText('The price can be at most CZK 100,000.')).toBeInTheDocument()
+    expect(store.writes('POST', `/api/catalogue/activities/${SQUASH}/add-ons`)).toEqual([])
+  })
+
   it('adds an add-on offered at reception only', async () => {
     const { user, store } = await renderResources()
 

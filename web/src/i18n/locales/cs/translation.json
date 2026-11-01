@@ -953,7 +953,7 @@
       "name": "Název",
       "price": "Cena",
       "priceInvalid": "Zadejte cenu, např. 50 nebo 12,50.",
-      "priceTooHigh": "Cena je příliš vysoká.",
+      "priceTooHigh": "Cena může být nejvýš {{limit}}.",
       "unit": "Účtovat",
       "per_booking": "Za rezervaci",
       "per_hour": "Za hodinu",
@@ -1005,7 +1005,9 @@
     "nameRequired": "Zadejte název.",
     "price": "Cena",
     "priceRequired": "Zadejte cenu.",
-    "priceInvalid": "Zadejte cenu jako kladné číslo.",
+    "priceInvalid": "Zadejte cenu jako číslo, např. 50 nebo 12,50.",
+    "priceZero": "Zadejte cenu vyšší než 0.",
+    "priceTooLarge": "Cena může být nejvýš {{limit}}.",
     "vat": "DPH",
     "vatPlaceholder": "Vyberte sazbu",
     "vatRequired": "Vyberte sazbu DPH.",
@@ -1084,7 +1086,9 @@
       "perPeriod": "Za období",
       "hoursUnit": "hod",
       "hoursRequired": "Zadejte počet hodin.",
-      "hoursInvalid": "Zadejte počet hodin jako kladné číslo.",
+      "hoursInvalid": "Zadejte počet hodin jako číslo, např. 2 nebo 1,5.",
+      "hoursZero": "Zadejte počet hodin vyšší než 0.",
+      "hoursTooLarge": "Počet hodin může být nejvýš 1 666.",
       "freeHoursHint": "Počet vstupů se spočítá z nejkratší rezervace sportu."
     },
     "voucher": {
@@ -1094,7 +1098,11 @@
       "onlineCaption": "Zákazník ho koupí v účtu a zaplatí kartou",
       "deskCaption": "Recepce ho prodá a vytiskne",
       "value": "Hodnota",
-      "valueHint": "Zákazník zaplatí stejnou částku"
+      "valueHint": "Zákazník zaplatí stejnou částku",
+      "valueRequired": "Zadejte hodnotu.",
+      "valueInvalid": "Zadejte hodnotu jako číslo, např. 500 nebo 12,50.",
+      "valueZero": "Zadejte hodnotu vyšší než 0.",
+      "valueTooLarge": "Hodnota může být nejvýš {{limit}}."
     },
     "codes": {
       "new": "Nový kód",
@@ -1106,7 +1114,10 @@
       "kind": "Sleva v",
       "discount": "Sleva",
       "valueRequired": "Zadejte slevu.",
-      "valueInvalid": "Tato sleva nejde použít. Procenta jsou nejvýš 100.",
+      "valueInvalid": "Zadejte slevu jako číslo, např. 10 nebo 12,50.",
+      "valueZero": "Zadejte slevu vyšší než 0.",
+      "percentTooLarge": "Sleva může být nejvýš 100 %.",
+      "amountTooLarge": "Sleva může být nejvýš {{limit}}.",
       "appliesTo": "Platí pro",
       "allSports": "Všechny sporty",
       "validFrom": "Platí od",
@@ -1116,7 +1127,7 @@
       "maxUses": "Limit použití",
       "perCustomer": "Na zákazníka",
       "noLimit": "Bez limitu",
-      "limitInvalid": "Zadejte počet jako kladné číslo, nebo pole nechte prázdné.",
+      "limitInvalid": "Zadejte počet od 1 do 1 000 000, nebo pole nechte prázdné.",
       "limitBelowUses": "Limit nemůže být nižší, než kolikrát už byl kód použitý.",
       "windowInvalid": "Konec nemůže být před začátkem.",
       "used_one": "Použito {{count}}×",
@@ -4496,6 +4507,8 @@
   },
   "creditSettings": {
     "loadFailed": "Pravidla kreditu se nepodařilo načíst.",
+    "amountZero": "Zadejte částku vyšší než 0.",
+    "amountTooLarge": "Částka může být nejvýš {{limit}}.",
     "topUp": {
       "title": "Dobití kreditu",
       "everywhere": "Platí online i na recepci.",

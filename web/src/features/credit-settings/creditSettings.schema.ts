@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import {
+  creditSettingsPatchBodyCustomMaxMinorMax,
   creditSettingsPatchBodyExpiryMonthsMax,
   creditSettingsPatchBodyExpiryMonthsMin,
 } from 'src/api/zod/credit-settings/credit-settings.zod'
@@ -15,18 +16,23 @@ const wholeNumber = (text: string) => {
   return digits === '' ? null : Number(digits)
 }
 
+export const AMOUNT_MAX_MINOR = creditSettingsPatchBodyCustomMaxMinorMax
+
 // An amount as the api keeps it: the minor units of a whole, positive sum. `refusal` adds what the field's neighbours
-// rule out. Messages are i18n keys.
-export const amountSchema = (required: string, refusal: (minor: number) => string | null = () => null) =>
+// rule out. Messages are i18n keys, except `tooLarge`, already written out with its amount.
+export const amountSchema = (required: string, tooLarge: string, refusal: (minor: number) => string | null) =>
   z.string().transform((text, context) => {
     const units = wholeNumber(text)
-    const minor = units === null || units === 0 ? null : units * WHOLE_UNIT_MINOR
-    const message = minor === null ? required : refusal(minor)
-    if (minor === null || message !== null) {
-      context.addIssue({ code: 'custom', message: message ?? required })
-      return z.NEVER
+    const minor = (units ?? 0) * WHOLE_UNIT_MINOR
+    const message = () => {
+      if (units === null) return required
+      if (units === 0) return 'creditSettings.amountZero'
+      return minor > AMOUNT_MAX_MINOR ? tooLarge : refusal(minor)
     }
-    return minor
+    const refused = message()
+    if (refused === null) return minor
+    context.addIssue({ code: 'custom', message: refused })
+    return z.NEVER
   })
 
 export const monthsSchema = z.string().transform((text, context) => {

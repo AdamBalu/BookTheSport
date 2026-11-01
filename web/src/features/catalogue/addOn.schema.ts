@@ -5,7 +5,7 @@ import {
   addOnsCreateBodyNameMax,
   addOnsCreateBodyPriceMinorMax,
 } from 'src/api/zod/catalogue/catalogue.zod'
-import { moneyInput, parseMoney } from 'src/utils/money'
+import { amountIssue, moneyInput, parseMoney } from 'src/utils/money'
 import { plainName } from 'src/utils/plainText'
 
 import type { AddOnDto, CreateAddOnDto } from 'src/api/model'
@@ -14,17 +14,19 @@ import type { AddOnDto, CreateAddOnDto } from 'src/api/model'
 // What the VAT dropdown reads when the add-on takes the rate of the price list it is sold with.
 export const VAT_FROM_PRICE_LIST = 'price-list'
 
-export const addOnSchema = AddOnsCreateBody.pick({ unit: true, onlineEnabled: true }).extend({
-  vatRate: z.string(),
-  name: plainName(addOnsCreateBodyNameMax),
-  price: z.string().superRefine((price, context) => {
-    const minor = parseMoney(price)
-    if (minor === null) context.addIssue({ code: 'custom', message: 'catalogue.addOn.priceInvalid' })
-    else if (minor > addOnsCreateBodyPriceMinorMax)
-      context.addIssue({ code: 'custom', message: 'catalogue.addOn.priceTooHigh' })
-  }),
-})
-export type AddOnValues = z.infer<typeof addOnSchema>
+// `priceTooHigh` is written out already, with the limit in the centre's currency. A price of 0 is a free add-on.
+export const addOnSchema = (priceTooHigh: string) =>
+  AddOnsCreateBody.pick({ unit: true, onlineEnabled: true }).extend({
+    vatRate: z.string(),
+    name: plainName(addOnsCreateBodyNameMax),
+    price: z.string().superRefine((price, context) => {
+      const issue = amountIssue(price, addOnsCreateBodyPriceMinorMax)
+      if (issue === 'tooLarge') context.addIssue({ code: 'custom', message: priceTooHigh })
+      else if (issue === 'empty' || issue === 'malformed')
+        context.addIssue({ code: 'custom', message: 'catalogue.addOn.priceInvalid' })
+    }),
+  })
+export type AddOnValues = z.infer<ReturnType<typeof addOnSchema>>
 
 export const toAddOnValues = (addOn: AddOnDto | null, locale: string): AddOnValues => ({
   name: addOn?.name ?? '',

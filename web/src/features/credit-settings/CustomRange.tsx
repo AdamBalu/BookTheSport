@@ -9,7 +9,7 @@ import { AutosaveInput } from 'src/components/form/AutosaveInput'
 
 import { amountSchema } from './creditSettings.schema'
 import { LabelledRow, SaveSlot } from './CreditSettings.styles'
-import { useAmountText } from './useAmountText'
+import { useAmountText, useAmountTooLarge } from './useAmountText'
 import { useCreditSettingsSave } from './useCreditSettingsSave'
 
 type BoundProps = {
@@ -36,6 +36,7 @@ export const CustomRange = ({ minMinor, maxMinor }: { minMinor: number; maxMinor
   const { t } = useTranslation()
   const unit = useCurrencySign()
   const format = useAmountText()
+  const tooLarge = useAmountTooLarge()
   const { save, describe } = useCreditSettingsSave()
   const held = useRef({ min: minMinor, max: maxMinor })
   const fields = useRef<{ retryMin: () => void; retryMax: () => void } | null>(null)
@@ -50,7 +51,7 @@ export const CustomRange = ({ minMinor, maxMinor }: { minMinor: number; maxMinor
   }
   const min = useAutosaveText<number>({
     initial: format(minMinor),
-    schema: amountSchema('creditSettings.range.required', (value) =>
+    schema: amountSchema('creditSettings.range.required', tooLarge, (value) =>
       value > held.current.max ? 'creditSettings.range.minAboveMax' : null,
     ),
     format,
@@ -59,7 +60,7 @@ export const CustomRange = ({ minMinor, maxMinor }: { minMinor: number; maxMinor
   })
   const max = useAutosaveText<number>({
     initial: format(maxMinor),
-    schema: amountSchema('creditSettings.range.required', (value) =>
+    schema: amountSchema('creditSettings.range.required', tooLarge, (value) =>
       value < held.current.min ? 'creditSettings.range.maxBelowMin' : null,
     ),
     format,

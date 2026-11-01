@@ -7,6 +7,7 @@ import { currencySymbol } from 'src/utils/money'
 
 import { productPriceSchema } from './product.schema'
 import { moneyFieldText } from './products.format'
+import { usePriceCopy } from './usePriceCopy'
 import { useVatOptions } from './useProductChoices'
 
 import type { ProductWrites } from './useProductWrites'
@@ -18,13 +19,14 @@ type ProductFieldProps = { product: ProductDto; writes: ProductWrites }
 export const PriceField = ({ product, writes, label, hint }: ProductFieldProps & { label: string; hint?: string }) => {
   const { i18n } = useTranslation()
   const { currency } = useCentre()
+  const priceCopy = usePriceCopy(product.kind)
   return (
     <AutosaveField
       label={label}
       hint={hint}
       number={{ kind: 'decimal', unit: currencySymbol(currency, i18n.language) }}
       initial={moneyFieldText(product.priceMinor, i18n.language)}
-      schema={productPriceSchema}
+      schema={productPriceSchema(priceCopy)}
       format={(minor) => moneyFieldText(minor, i18n.language)}
       save={(priceMinor) => writes.patch(product.id, { priceMinor })}
       describe={writes.describe}

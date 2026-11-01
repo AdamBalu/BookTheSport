@@ -10,7 +10,7 @@ import {
   productsCreateBodyPriceMinorMax,
   productsUpdateBodyStartChoiceDaysMax,
 } from 'src/api/zod/products/products.zod'
-import { parseMoney } from 'src/utils/money'
+import { type AmountIssue, amountIssue, MINOR_PER_MAJOR, parseMoney } from 'src/utils/money'
 import { plainName } from 'src/utils/plainText'
 
 import {
@@ -37,20 +37,21 @@ export const productNameSchema = z
   .refine((name) => name.trim() !== '', 'products.nameRequired')
   .pipe(plainName(productsCreateBodyNameMax))
 
-const priceOf = (text: string) => {
-  const minor = parseMoney(text)
-  return minor !== null && minor > 0 && minor <= productsCreateBodyPriceMinorMax ? minor : null
-}
+// A message for each way a typed price can be wrong: i18n keys, except the limit, already written out with its amount.
+export type PriceCopy = Record<AmountIssue, string>
 
-const priceIssue = (text: string) => (text.trim() === '' ? 'products.priceRequired' : 'products.priceInvalid')
+const priceIssue = (text: string) => amountIssue(text, productsCreateBodyPriceMinorMax)
+
+const priceOf = (text: string) => (priceIssue(text) === null ? parseMoney(text) : null)
 
 // The field's text as the price it stands for, in minor units (NFR-9).
-export const productPriceSchema = z.string().transform((text, context) => {
-  const minor = priceOf(text)
-  if (minor !== null) return minor
-  context.addIssue({ code: 'custom', message: priceIssue(text) })
-  return z.NEVER
-})
+export const productPriceSchema = (copy: PriceCopy) =>
+  z.string().transform((text, context) => {
+    const minor = priceOf(text)
+    if (minor !== null) return minor
+    context.addIssue({ code: 'custom', message: copy[priceIssue(text) ?? 'malformed'] })
+    return z.NEVER
+  })
 
 export const usesOf = (text: string) => {
   const uses = WHOLE_NUMBER.test(text.trim()) ? Number(text.trim()) : 0
@@ -86,48 +87,62 @@ export const startChoiceDaysSchema = z.string().transform((text, context) => {
   return z.NEVER
 })
 
+// parseMoney reads hours as hundredths, like the minor units of an amount.
+const FREE_HOURS_MAX = Math.floor((productsCreateBodyFreeMinutesPerPeriodMax * MINOR_PER_MAJOR) / MINUTES_PER_HOUR)
+
+const HOURS_COPY: Record<AmountIssue, string> = {
+  empty: 'products.membership.hoursRequired',
+  malformed: 'products.membership.hoursInvalid',
+  zero: 'products.membership.hoursZero',
+  tooLarge: 'products.membership.hoursTooLarge',
+}
+
 // The hours as the minutes the api keeps; a half hour is a value, so a decimal is fine.
 export const freeHoursSchema = z.string().transform((text, context) => {
-  const major = parseMoney(text)
-  const minutes = major === null ? 0 : Math.round((major * MINUTES_PER_HOUR) / 100)
-  if (minutes >= 1 && minutes <= productsCreateBodyFreeMinutesPerPeriodMax) return minutes
-  context.addIssue({
-    code: 'custom',
-    message: text.trim() === '' ? 'products.membership.hoursRequired' : 'products.membership.hoursInvalid',
-  })
+  const issue = amountIssue(text, FREE_HOURS_MAX)
+  const hundredths = parseMoney(text)
+  if (issue === null && hundredths !== null) return Math.round((hundredths * MINUTES_PER_HOUR) / MINOR_PER_MAJOR)
+  context.addIssue({ code: 'custom', message: HOURS_COPY[issue ?? 'malformed'] })
   return z.NEVER
 })
 
-export const newProductSchema = ProductsCreateBody.pick({ soldOnline: true, soldAtDesk: true })
-  .extend({
-    kind: ProductsCreateBody.shape.kind,
-    name: productNameSchema,
-    price: z.string(),
-    vatRate: z.string().nullable(),
-    validity: z.string(),
-    untilDate: z.string(),
-    period: z.string(),
-    groupId: z.string().nullable(),
-    items: z.array(z.object({ activityId: z.string().nullable(), uses: z.string() })),
-  })
-  .superRefine((values, context) => {
-    const issue = (path: (string | number)[], message: string) => {
-      context.addIssue({ code: 'custom', path, message })
-    }
-    if (priceOf(values.price) === null) issue(['price'], priceIssue(values.price))
-    if (values.kind !== 'gift_voucher' && values.vatRate === null) issue(['vatRate'], 'products.vatRequired')
-    if (values.kind !== 'membership' && values.validity === UNTIL_DATE && values.untilDate === '')
-      issue(['untilDate'], 'products.validity.dateRequired')
-    if (values.kind === 'membership' && periodOf(values.period) === null)
-      issue(['period'], 'products.membership.periodInvalid')
-    if (values.kind === 'membership' && values.groupId === null) issue(['groupId'], 'products.membership.groupRequired')
-    if (values.kind !== 'pass') return
-    values.items.forEach((item, index) => {
-      if (item.activityId === null) issue(['items', index, 'activityId'], 'products.items.activityRequired')
-      if (usesOf(item.uses) === null) issue(['items', index, 'uses'], 'products.items.usesRequired')
+export const newProductSchema = (priceCopy: PriceCopy) =>
+  ProductsCreateBody.pick({ soldOnline: true, soldAtDesk: true })
+    .extend({
+      kind: ProductsCreateBody.shape.kind,
+      name: productNameSchema,
+      price: z.string(),
+      vatRate: z.string().nullable(),
+      validity: z.string(),
+      untilDate: z.string(),
+      period: z.string(),
+      groupId: z.string().nullable(),
+      items: z.array(z.object({ activityId: z.string().nullable(), uses: z.string() })),
     })
-  })
-export type NewProductValues = z.input<typeof newProductSchema>
+    .superRefine((values, context) => {
+      const issue = (path: (string | number)[], message: string) => {
+        context.addIssue({ code: 'custom', path, message })
+      }
+      const price = priceIssue(values.price)
+      if (price !== null) issue(['price'], priceCopy[price])
+      if (values.kind !== 'gift_voucher' && values.vatRate === null) issue(['vatRate'], 'products.vatRequired')
+      if (values.kind !== 'membership' && values.validity === UNTIL_DATE && values.untilDate === '')
+        issue(['untilDate'], 'products.validity.dateRequired')
+      if (values.kind === 'membership' && periodOf(values.period) === null)
+        issue(['period'], 'products.membership.periodInvalid')
+      if (values.kind === 'membership' && values.groupId === null)
+        issue(['groupId'], 'products.membership.groupRequired')
+      if (values.kind !== 'pass') return
+      values.items.forEach((item, index) => {
+        if (item.activityId === null) issue(['items', index, 'activityId'], 'products.items.activityRequired')
+        if (usesOf(item.uses) === null)
+          issue(
+            ['items', index, 'uses'],
+            item.uses.trim() === '' ? 'products.items.usesRequired' : 'products.items.usesInvalid',
+          )
+      })
+    })
+export type NewProductValues = z.input<ReturnType<typeof newProductSchema>>
 
 export const newProductDefaults = (kind: ProductKind): NewProductValues => ({
   kind,

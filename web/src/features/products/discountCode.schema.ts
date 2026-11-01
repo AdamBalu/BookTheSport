@@ -5,7 +5,7 @@ import {
   discountCodesCreateBodyPrefixRegExp,
   discountCodesCreateBodyValueMax,
 } from 'src/api/zod/discount-codes/discount-codes.zod'
-import { parseMoney } from 'src/utils/money'
+import { type AmountIssue, amountIssue, parseMoney } from 'src/utils/money'
 import { BASIS_POINTS_PER_PERCENT } from 'src/utils/percent'
 
 import type { CreateDiscountCodeDto, DiscountKind } from 'src/api/model'
@@ -35,39 +35,48 @@ export const limitSchema = (usedCount: number) =>
 // Basis points and minor units both read a typed "10" as 1000.
 const valueOf = (text: string) => parseMoney(text) ?? 0
 
-const valueIssue = (kind: DiscountKind, text: string) => {
-  if (text.trim() === '') return 'products.codes.valueRequired'
-  const value = valueOf(text)
-  const top = kind === 'percent' ? MAX_PERCENT * BASIS_POINTS_PER_PERCENT : discountCodesCreateBodyValueMax
-  return value >= 1 && value <= top ? null : 'products.codes.valueInvalid'
+const VALUE_COPY: Record<Exclude<AmountIssue, 'tooLarge'>, string> = {
+  empty: 'products.codes.valueRequired',
+  malformed: 'products.codes.valueInvalid',
+  zero: 'products.codes.valueZero',
 }
 
-export const newCodeSchema = z
-  .object({
-    prefix: z.string().refine((text) => text === '' || discountCodesCreateBodyPrefixRegExp.test(text), {
-      message: 'products.codes.prefixInvalid',
-    }),
-    kind: z.enum(['percent', 'amount']),
-    value: z.string(),
-    activityId: z.string(),
-    validFrom: z.string(),
-    validTo: z.string(),
-    maxUses: z.string(),
-    maxUsesPerCustomer: z.string(),
-  })
-  .superRefine((values, context) => {
-    const issue = (path: string, message: string) => {
-      context.addIssue({ code: 'custom', path: [path], message })
-    }
-    const value = valueIssue(values.kind, values.value)
-    if (value) issue('value', value)
-    if (values.validFrom !== '' && values.validTo !== '' && values.validFrom > values.validTo)
-      issue('validTo', 'products.codes.windowInvalid')
-    for (const name of ['maxUses', 'maxUsesPerCustomer'] as const) {
-      if (values[name].trim() !== '' && limitOf(values[name]) === null) issue(name, 'products.codes.limitInvalid')
-    }
-  })
-export type NewCodeValues = z.input<typeof newCodeSchema>
+const valueIssue = (kind: DiscountKind, text: string, amountTooLarge: string) => {
+  const top = kind === 'percent' ? MAX_PERCENT * BASIS_POINTS_PER_PERCENT : discountCodesCreateBodyValueMax
+  const issue = amountIssue(text, top)
+  if (issue === null) return null
+  if (issue !== 'tooLarge') return VALUE_COPY[issue]
+  return kind === 'percent' ? 'products.codes.percentTooLarge' : amountTooLarge
+}
+
+// `amountTooLarge` is written out already, with the limit in the centre's currency.
+export const newCodeSchema = (amountTooLarge: string) =>
+  z
+    .object({
+      prefix: z.string().refine((text) => text === '' || discountCodesCreateBodyPrefixRegExp.test(text), {
+        message: 'products.codes.prefixInvalid',
+      }),
+      kind: z.enum(['percent', 'amount']),
+      value: z.string(),
+      activityId: z.string(),
+      validFrom: z.string(),
+      validTo: z.string(),
+      maxUses: z.string(),
+      maxUsesPerCustomer: z.string(),
+    })
+    .superRefine((values, context) => {
+      const issue = (path: string, message: string) => {
+        context.addIssue({ code: 'custom', path: [path], message })
+      }
+      const value = valueIssue(values.kind, values.value, amountTooLarge)
+      if (value) issue('value', value)
+      if (values.validFrom !== '' && values.validTo !== '' && values.validFrom > values.validTo)
+        issue('validTo', 'products.codes.windowInvalid')
+      for (const name of ['maxUses', 'maxUsesPerCustomer'] as const) {
+        if (values[name].trim() !== '' && limitOf(values[name]) === null) issue(name, 'products.codes.limitInvalid')
+      }
+    })
+export type NewCodeValues = z.input<ReturnType<typeof newCodeSchema>>
 
 export const NEW_CODE_DEFAULTS: NewCodeValues = {
   prefix: '',

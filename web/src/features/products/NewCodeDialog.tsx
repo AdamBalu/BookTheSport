@@ -5,8 +5,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { getDiscountCodesGetAllQueryKey, useDiscountCodesCreate } from 'src/api/endpoints/discount-codes/discount-codes'
+import { discountCodesCreateBodyValueMax } from 'src/api/zod/discount-codes/discount-codes.zod'
 import { mockupTokens } from 'src/app/tokens'
 import { useCentre } from 'src/centre/useCentre'
+import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { DatePickerField } from 'src/components/date/DatePickerField'
 import { FormSegmentField } from 'src/components/form/FormSegmentField'
@@ -65,11 +67,14 @@ export const NewCodeDialog = ({ open, onClose, onCreated }: NewCodeDialogProps) 
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const { currency } = useCentre()
+  const money = useMoney()
   const queryClient = useQueryClient()
   const create = useDiscountCodesCreate()
   const activities = useProductActivities()
   const { control, handleSubmit, reset, setValue } = useForm<NewCodeValues>({
-    resolver: zodResolver(newCodeSchema),
+    resolver: zodResolver(
+      newCodeSchema(t('products.codes.amountTooLarge', { limit: money(discountCodesCreateBodyValueMax) })),
+    ),
     defaultValues: NEW_CODE_DEFAULTS,
   })
   const kind = useWatch({ control, name: 'kind' })

@@ -66,7 +66,7 @@ export class PatchCreditSettingsDto {
   @IsBoolean()
   customAllowed?: boolean
 
-  @ApiProperty({ required: false, type: 'integer', minimum: WHOLE_UNIT_MINOR })
+  @ApiProperty({ required: false, type: 'integer', minimum: WHOLE_UNIT_MINOR, maximum: AMOUNT_MAX })
   @NotRequired()
   @IsInt()
   @Min(WHOLE_UNIT_MINOR)
@@ -74,7 +74,7 @@ export class PatchCreditSettingsDto {
   @IsDivisibleBy(WHOLE_UNIT_MINOR)
   customMinMinor?: number
 
-  @ApiProperty({ required: false, type: 'integer', minimum: WHOLE_UNIT_MINOR })
+  @ApiProperty({ required: false, type: 'integer', minimum: WHOLE_UNIT_MINOR, maximum: AMOUNT_MAX })
   @NotRequired()
   @IsInt()
   @Min(WHOLE_UNIT_MINOR)
