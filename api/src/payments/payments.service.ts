@@ -275,15 +275,24 @@ export class PaymentsService {
   @Transactional()
   async getAll(query: PaginatedQuery): Promise<{ data: MyPaymentDto[]; total: number }> {
     const tx = this.txHost.tx
-    const where = { customerProfileId: { in: await this.ownProfileIds(tx) }, status: { in: LISTED } }
+    const profileIds = await this.ownProfileIds(tx)
+    const where = { customerProfileId: { in: profileIds }, status: { in: LISTED } }
+    // By the date the row shows. The id makes the order total, so a page boundary neither repeats nor loses a row. No
+    // index of its own: one customer's payments, found through (centre, profile), are few enough to sort.
+    const page = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM payment
+      WHERE customer_profile_id = ANY(${profileIds}::uuid[]) AND status::text = ANY(${LISTED}::text[])
+      ORDER BY COALESCE(paid_at, created_at) DESC, id DESC
+      LIMIT ${query.pageSize} OFFSET ${query.pageNumber * query.pageSize}`
     const rows = await tx.payment.findMany({
-      where,
+      where: { id: { in: page.map(({ id }) => id) } },
       select: MY_PAYMENT_SELECT,
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: query.pageSize,
-      skip: query.pageNumber * query.pageSize,
     })
-    return { data: this.mapper.mapArrayMyPaymentToDto(rows), total: await tx.payment.count({ where }) }
+    const rowOf = new Map(rows.map((row) => [row.id, row]))
+    return {
+      data: this.mapper.mapArrayMyPaymentToDto(page.flatMap(({ id }) => rowOf.get(id) ?? [])),
+      total: await tx.payment.count({ where }),
+    }
   }
 
   async get(paymentId: string): Promise<MyPaymentDto> {
