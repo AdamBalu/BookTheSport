@@ -49,7 +49,7 @@ const openList = async (page: Page, user: string) => {
 
 const banner = (page: Page) => page.getByRole('region', { name: 'Možné duplicity' })
 
-test('the list: centre total, rows by name, paging, the audit caption, a row opens the card (G-L1, D5)', async ({
+test('the list: centre total, rows by name, paging, the audit caption, a row opens the card (G-L1, G-KC6)', async ({
   page,
   request,
 }) => {
@@ -60,10 +60,9 @@ test('the list: centre total, rows by name, paging, the audit caption, a row ope
   await openList(page, ADMIN)
   await expect(page.getByText(`${first.centreTotal.toLocaleString('cs-CZ')} zákazníků`)).toBeVisible()
   await expect(page.getByText('Každé otevření karty zákazníka se zapisuje do audit logu.')).toBeVisible()
-  for (const column of ['Zákazník', 'Skupiny', 'Poslední návštěva', 'Rezervací']) {
+  for (const column of ['Zákazník', 'Skupiny', 'Kredit', 'Poslední návštěva', 'Rezervací']) {
     await expect(page.getByRole('columnheader', { name: column })).toBeVisible()
   }
-  await expect(page.getByRole('columnheader', { name: 'Kredit' })).toHaveCount(0)
 
   const rows = page.getByRole('table').getByRole('row')
   // The header row and 50 customers.

@@ -35,7 +35,11 @@ export const LabelledRow = styled('div')(({ theme }) => ({
 }))
 
 // The drawn .fsave column: an input's status keeps to its own place at the row's end.
-export const SaveSlot = styled(FieldSaveAnchor)({ width: fieldSave.slotWidth, height: tokens.space.minTarget })
+export const SaveSlot = styled(FieldSaveAnchor)({
+  alignSelf: 'center',
+  width: fieldSave.slotWidth,
+  height: tokens.space.minTarget,
+})
 
 export const GrowTitle = styled(Typography)({ flex: 1, minWidth: 0 }) as typeof Typography
 
