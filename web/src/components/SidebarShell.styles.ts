@@ -88,17 +88,19 @@ export const Who = styled('div')(({ theme }) => ({
 
 export const WhoText = styled('div')({ flex: 1, minWidth: 0 })
 
-export const Main = styled('main')(({ theme }) => ({
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.section),
-  minWidth: 0,
-  padding: theme.spacing(layout.section, layout.card),
-  [theme.breakpoints.up('md')]: {
-    width: '100%',
-    maxWidth: space.sidebarMainMaxWidth,
-    marginInline: 'auto',
-    padding: theme.spacing(layout.section, 12, 14),
-  },
-}))
+export const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'uncapped' })<{ uncapped?: boolean }>(
+  ({ theme, uncapped = false }) => ({
+    flex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(layout.section),
+    minWidth: 0,
+    padding: theme.spacing(layout.section, layout.card),
+    [theme.breakpoints.up('md')]: {
+      width: '100%',
+      maxWidth: uncapped ? 'none' : space.sidebarMainMaxWidth,
+      marginInline: 'auto',
+      padding: theme.spacing(layout.section, 12, 14),
+    },
+  }),
+)

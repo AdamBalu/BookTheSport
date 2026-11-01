@@ -158,7 +158,8 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - 15:00–22:00 is full: 36 bookings, 4 of them amber with "Kč";
   - the morning has 6 with a check mark and 1 red with ✕;
   - what is over is faded, and a black line marks now;
-  - the legend above the grid names every colour.
+  - the legend above the grid names every colour;
+  - on a wide window (2560 px) the grid fills all the width beside the sidebar, also in the week, and on a tall one its rows grow to fill the height; "Zákazníci" and the other staff pages stay centred at their usual width.
 - [ ] **Moving around:** ‹ and › change the day with no visible wait. The date opens a calendar, past days included. "Dnes" comes back. The sport dropdown changes the grid and is remembered on this device.
 - [ ] **The card on hover:** rest on Eva Svobodová (Kurt 2, 18:00) for a moment. The card shows the phone, the group badges, "Dluh 150 Kč", paid and left to pay, and the notes, complete at once when the page has been idle for a few seconds. Moving quickly across blocks opens nothing; with a card open, moving to another block takes the card there at once.
 - [ ] **A new booking:** an empty cell shows "+" on hover and opens the new booking dialog with that court and time. "Nová rezervace" opens it with the court and time to choose; on a past day it opens on today. Time already gone has no "+".

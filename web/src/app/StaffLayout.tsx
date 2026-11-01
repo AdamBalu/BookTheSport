@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router'
+import { useMatch, useNavigate } from 'react-router'
 
 import { useMe } from 'src/auth/useMe'
 import { focusCustomerSearch } from 'src/components/customer-search/customerSearchShortcut'
@@ -8,7 +8,7 @@ import { Main, Shell, Sidebar, SideLinks } from 'src/components/SidebarShell.sty
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 
-import { CUSTOMERS_ROUTE } from './routes'
+import { CUSTOMERS_ROUTE, RECEPTION_CALENDAR_ROUTE } from './routes'
 import { SidebarLogo } from './StaffLayout.styles'
 import { StaffNav } from './StaffNav'
 import { StaffPhoneBar } from './StaffPhoneBar'
@@ -21,6 +21,8 @@ export const StaffLayout = () => {
   useApplyProfileLanguage(me?.profile?.language)
   const phone = useSheetLayout()
   const navigate = useNavigate()
+  // The calendar has more to show than any wide window holds, so it alone goes past the pages' width cap.
+  const calendar = useMatch(RECEPTION_CALENDAR_ROUTE) !== null
   // "/" focuses the customer search from any staff screen; without one mounted it opens the customers page.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -44,7 +46,7 @@ export const StaffLayout = () => {
           <StaffWho />
         </Sidebar>
       )}
-      <Main>
+      <Main uncapped={calendar}>
         <ShellOutlet />
       </Main>
     </Shell>

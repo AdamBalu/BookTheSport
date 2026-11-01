@@ -116,6 +116,7 @@ export const CalendarGrid = ({
         role="group"
         aria-label={label}
         columns={columns.length}
+        rowCount={rows.length}
         settled={settled}
         onFocus={keyboard.onFocus}
       >

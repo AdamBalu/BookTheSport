@@ -163,8 +163,9 @@ export const mockupTokens = {
     avatar: 36,
     logoMark: 32,
     sidebarWidth: 232,
-    // A wide monitor: the sidebar shells' page grows to this and is centred beside the sidebar; from the xl
-    // breakpoint on, form fields and segmented controls stop at their own caps instead of stretching with it.
+    // A wide monitor: the sidebar shells' page grows to this and is centred beside the sidebar (only the reception
+    // calendar goes past it); from the xl breakpoint on, form fields and segmented controls stop at their own caps
+    // instead of stretching with it.
     sidebarMainMaxWidth: 1640,
     fieldMaxWidth: 560,
     segmentedMaxWidth: 400,
@@ -671,7 +672,11 @@ export const mockupTokens = {
     timeColumn: 64,
     columnMin: 96,
     rowHeight: 28,
+    rowHeightMax: 56,
     rowHeightTouch: 44,
+    // What a tall window's grid leaves room for: the page above and below the grid, and the grid's own header row.
+    pageAroundGrid: 229,
+    headerHeight: 47,
     headerPadY: 12,
     headerPadX: 8,
     headerSize: 13,

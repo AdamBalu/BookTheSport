@@ -15,7 +15,9 @@ export const useBoxedGrid = (needed: number, panelMounted: boolean) => {
   const wide = useMediaQuery(`(min-width: ${px(cal.panelWide)})`, { noSsr: true })
   const [row, setRow] = useState(0)
   const ref = useCallback((node: HTMLDivElement | null) => {
-    const parent = node?.parentElement
+    // A load swap around the grid has no box of its own to measure.
+    let parent = node?.parentElement
+    while (parent && getComputedStyle(parent).display === 'contents') parent = parent.parentElement
     if (!parent) return undefined
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setRow(entry.contentRect.width)

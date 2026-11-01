@@ -306,6 +306,37 @@ test.describe('on a quiet weekday', () => {
     expect(await panelOf(client, booking.id)).toMatchObject({ startMinute: H(12), resource: { id: squash(4) } })
   })
 
+  test('at 2560 px, with its wider columns and taller rows, a drag still lands on the slot under the pointer (G-R20)', async ({
+    page,
+    request,
+  }) => {
+    const client = await centreClient(request, RECEPTION)
+    const quiet = await quietWeekday(client, 28)
+    const booking = await book(client, { day: quiet, minute: H(9), courts: [squash(1)] })
+    await page.setViewportSize({ width: 2560, height: 1440 })
+    await openCalendar(page, RECEPTION, { activity: SEED.squash, date: quiet.date })
+    const grid = dayGrid(page)
+    const shown = block(grid, booking.customer.name)
+    await expect(shown).toBeVisible()
+    const [from, target] = [
+      await shown.boundingBox(),
+      await grid.getByRole('button', { name: 'Volno 18:00, Kurt 5', exact: true }).boundingBox(),
+    ]
+    if (!from || !target) throw new Error('Both ends of the drag are on screen')
+    await page.mouse.move(from.x + from.width / 2, from.y + 6)
+    await page.mouse.down()
+    await page.mouse.move(target.x + target.width / 2, target.y + 6, { steps: 60 })
+    const ghost = grid.locator('.bk.ghost:not(.bad)')
+    await expect(ghost).toContainText('Kurt 5')
+    const landed = await ghost.boundingBox()
+    expect(Math.abs((landed?.x ?? 0) - target.x)).toBeLessThanOrEqual(8)
+    expect(Math.abs((landed?.y ?? 0) - target.y)).toBeLessThanOrEqual(8)
+    await page.mouse.up()
+    const dialog = moveDialog(page)
+    await dialog.getByRole('button', { name: 'Přesunout' }).click()
+    await expect(block(grid, booking.customer.name)).toHaveAccessibleName(/18:00–19:00, Kurt 5/)
+  })
+
   test('a day changes in move mode, and a shift by one slot overlaps only itself (XC-7, §12.1)', async ({
     page,
     request,

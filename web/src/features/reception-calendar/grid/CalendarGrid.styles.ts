@@ -46,13 +46,20 @@ const entering = (settled: boolean): CSSObject =>
         Array.from({ length: space.staggerCap + 1 }, (_, step) => [`& .bk.s${String(step)}`, staggeredEnter(step)]),
       )
 
+// The room a tall window gives the grid below the page's own bars.
+const gridRoom = `(100dvh - ${px(cal.pageAroundGrid)})`
+
 // Mockup .cal (screen-reception-calendar): the time column and the courts (or days), a header row, half-hour rows of
-// 28 px with a mouse and 44 px on a touch screen (D8). Grid areas come from the layout as inline styles.
-export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'columns' && prop !== 'settled' })<{
+// 28 px with a mouse, growing to fill a tall window, and 44 px on a touch screen (D8). Grid areas come from the layout
+// as inline styles.
+export const Grid = styled('div', {
+  shouldForwardProp: (prop) => prop !== 'columns' && prop !== 'rowCount' && prop !== 'settled',
+})<{
   columns: number
+  rowCount: number
   settled: boolean
-}>(({ theme, columns, settled }) => ({
-  '--rh': px(cal.rowHeight),
+}>(({ theme, columns, rowCount, settled }) => ({
+  '--rh': `clamp(${px(cal.rowHeight)}, calc((${gridRoom} - ${px(cal.headerHeight)}) / ${String(rowCount)}), ${px(cal.rowHeightMax)})`,
   '@media (pointer: coarse)': { '--rh': px(cal.rowHeightTouch) },
   display: 'grid',
   position: 'relative',
@@ -299,7 +306,7 @@ export const Scroll = styled('div', { shouldForwardProp: (prop) => prop !== 'box
     ...(boxed && {
       overflow: 'auto',
       overscrollBehavior: 'contain',
-      maxHeight: cal.scrollMaxHeight,
+      maxHeight: `max(${cal.scrollMaxHeight}, calc${gridRoom})`,
       borderRadius: tokens.space.radius,
       boxShadow: theme.vars.palette.shadow.card,
       '& > div': { boxShadow: 'none', width: 'max-content', minWidth: '100%' },

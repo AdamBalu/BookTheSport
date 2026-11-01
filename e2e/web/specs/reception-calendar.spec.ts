@@ -12,7 +12,7 @@ import {
 } from '../support/catalogue.ts'
 import { ADMIN, PEOPLE, RECEPTION, reseed } from '../support/customers.ts'
 import { psql } from '../support/db.ts'
-import { expectMinTarget } from '../support/page.ts'
+import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
 import { platformApi } from '../support/platform.ts'
 import {
   block,
@@ -1059,4 +1059,61 @@ test('at 1280 px the panel beside the grid keeps the clicked booking in view (G-
   } finally {
     await cancelDesk(client, [booking.id])
   }
+})
+
+test('a 2560 px window: the calendar takes all the width and height beside the sidebar, other staff pages keep their cap', async ({
+  page,
+}) => {
+  const today = centreToday()
+  await stubClockAt(page, today, H(12) + 15)
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  await openCalendar(page, RECEPTION, { activity: SEED.squash, date: today })
+  const grid = dayGrid(page)
+  await expect(grid.locator('.ln').first()).toBeAttached()
+
+  // The sidebar's 232 px and the page's 24 px a side are all that is left out.
+  const page2560 = 2560 - 232 - 24 * 2
+  expect(Math.round((await grid.boundingBox())?.width ?? 0)).toBe(page2560)
+  const row = (await grid.locator('.ln').first().boundingBox())?.height ?? 0
+  expect(row).toBeGreaterThan(28)
+  const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
+  expect(pageHeight).toBeLessThanOrEqual(1440)
+
+  // A quarter of an hour into 12:00: the now line sits half a row below the 12:00 line.
+  const noon = await grid.locator('.tl', { hasText: '12:00' }).boundingBox()
+  const now = await grid.locator('.now').first().boundingBox()
+  expect(Math.abs((now?.y ?? 0) - (noon?.y ?? 0) - row / 2)).toBeLessThanOrEqual(2)
+
+  await block(grid, 'Lucie Horáková').first().click()
+  await expect(bookingPanel(page).getByRole('button', { name: 'Zavřít panel' })).toBeVisible()
+  await expect.poll(async () => Math.round((await grid.boundingBox())?.width ?? 0)).toBe(page2560 - 360 - 20)
+
+  await page.getByRole('radio', { name: 'Týden', exact: true }).click()
+  const week = page.getByRole('group', { name: /^Rozpis týdne/ })
+  await expect(week.locator('.ln').first()).toBeAttached()
+  await page.goto(centreUrl('jih', '/customers'))
+  await expect(page.getByRole('heading', { level: 1, name: 'Zákazníci' })).toBeVisible()
+  expect(Math.round((await page.locator('main').boundingBox())?.width ?? 0)).toBe(1640)
+})
+
+test('a phone-wide window with a mouse: the grid scrolls in its own box, the page never sideways (G-R9)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openCalendar(page, RECEPTION, { activity: SEED.squash })
+  const grid = dayGrid(page)
+  await expect(grid.locator('.ln').first()).toBeAttached()
+  await expect
+    .poll(() => grid.evaluate((element) => getComputedStyle(element.parentElement as Element).overflowX))
+    .toBe('auto')
+  await expectNoHorizontalScroll(page)
+
+  await page.getByRole('radio', { name: 'Týden', exact: true }).click()
+  await expect(
+    page
+      .getByRole('group', { name: /^Rozpis týdne/ })
+      .locator('.ln')
+      .first(),
+  ).toBeAttached()
+  await expectNoHorizontalScroll(page)
 })
