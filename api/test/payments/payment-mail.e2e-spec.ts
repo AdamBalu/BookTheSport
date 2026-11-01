@@ -280,6 +280,50 @@ describe('Payment e-mails', () => {
       expect(await outboxOf(receipt.id)).toEqual([])
     })
 
+    it('a product says what happened: nothing was held, so no time and no booking again', async () => {
+      const paid = await h.paidBooking({ totalMinor: 40000 })
+      await h.onJih(async (tx) => {
+        const product = await tx.product.create({
+          data: {
+            centreId: JIH,
+            kind: 'gift_voucher',
+            name: 'Poukaz pozdě',
+            priceMinor: 40000,
+            voucherValueMinor: 40000,
+            vatRateBp: 0,
+            updatedBy: 'seed',
+          },
+        })
+        await tx.orderLine.create({
+          data: {
+            centreId: JIH,
+            orderId: paid.orderId,
+            productId: product.id,
+            kind: 'product',
+            label: product.name,
+            quantity: 1,
+            unitPriceMinor: 0,
+            amountMinor: 0,
+            vatRateBp: 0,
+            updatedBy: 'seed',
+          },
+        })
+      })
+      await h.refund(paid, {
+        target: 'original_method',
+        tender: 'gateway',
+        reason: 'payment_too_late',
+        amountMinor: 40000,
+      })
+      const mail = await one()
+      expect(nbsp(mail.subject)).toBe('Vracíme vaši platbu')
+      expect(textOf(mail)).toContain(
+        'Platba 400 Kč dorazila, ale produkt už nešlo vydat. Celou ji vracíme platební bráně.',
+      )
+      expect(textOf(mail)).not.toContain('rezervace')
+      expect(textOf(mail)).not.toContain('Rezervovat znovu')
+    })
+
     it('receiptMailWanted is the one predicate', () => {
       expect(receiptMailWanted({ tender: 'cash', refunds: [] })).toBe(true)
       expect(receiptMailWanted({ tender: 'voucher', refunds: [] })).toBe(false)

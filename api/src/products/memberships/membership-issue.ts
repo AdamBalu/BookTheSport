@@ -5,7 +5,7 @@ import { fromLocalDate, LocalDate } from '../../catalogue/availability/local-tim
 import { GroupMembershipsService } from '../../pricing/customer-groups/group-memberships.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { issuePass } from '../passes/pass-issue'
-import { SoldProduct } from '../sales/sold-product'
+import { IssuedProduct } from '../sales/sold-product'
 import { membershipDates } from './membership-dates'
 
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
@@ -18,7 +18,7 @@ export async function issueMembership(
   tx: TenantTx,
   groups: GroupMembershipsService,
   input: {
-    product: SoldProduct
+    product: IssuedProduct
     profileId: string
     orderLineId: string
     today: LocalDate

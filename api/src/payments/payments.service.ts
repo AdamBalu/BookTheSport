@@ -112,6 +112,8 @@ export interface OrderPayment {
   creditReservedMinor?: number
   /** What makes a repeat of the request answer this payment; only a route with a replay names one. */
   clientRequestId?: string
+  /** What the payment was started on, where its delivery must not read what stands at `PAID`. */
+  checkoutSnapshot?: Prisma.InputJsonValue
 }
 
 /** A `write` that needs no gateway: it has its answer, a replay's or a payment settled in its own transaction. */
@@ -239,6 +241,7 @@ export class PaymentsService {
     return this.writeStart(tx, centre, payment, {
       holdExpiresAt: null,
       heldOrderId: null,
+      ...(payment.checkoutSnapshot === undefined ? {} : { checkoutSnapshot: payment.checkoutSnapshot }),
       creditReservedMinor: payment.creditReservedMinor ?? 0,
     })
   }

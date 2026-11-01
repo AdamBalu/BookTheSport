@@ -112,6 +112,7 @@
       "withFee": "{{name}} + debt",
       "documentPreparing": "The document is being prepared",
       "returnedNote": "The payment arrived after the booking had expired",
+      "returnedProductNote": "The payment arrived, but the product could no longer be issued",
       "status": {
         "pending": "Awaiting confirmation",
         "paid": "Paid",
@@ -4140,6 +4141,7 @@
     "returned": {
       "title": "We're returning the payment",
       "body": "The payment arrived after the booking ran out. We're returning it. It will reach your account within your bank's usual time.",
+      "productBody": "The payment arrived, but the product could no longer be issued. We're returning it. It will reach your account within your bank's usual time.",
       "surplusBody": "By then there was nothing left to pay, so we're returning the payment. It will reach your account within your bank's usual time."
     },
     "product": {
@@ -4286,7 +4288,7 @@
     },
     "reason": {
       "customer_cancelled": "Cancelled by the customer",
-      "payment_too_late": "Paid after the hold ended",
+      "payment_too_late": "Paid late",
       "surplus": "Overpayment",
       "credit_payout": "Credit payout"
     },

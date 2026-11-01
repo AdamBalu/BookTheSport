@@ -19,6 +19,7 @@ import {
 import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { HOLDINGS_PATH, SHOP_PATH } from '../../src/products/config'
+import { ProductSalesService } from '../../src/products/sales/product-sales.service'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
 import { jih, NOW } from '../products/code-fixtures'
@@ -395,6 +396,203 @@ describe('Buying a product online', () => {
         centreUrl('sever', `/${ME_PATH}/${MY_PRODUCT_ORDERS_PATH}`),
       )
       expectRefused(res, 409, 'PAYMENT_METHOD_UNAVAILABLE')
+    })
+  })
+
+  describe('on PAID, when it can no longer be delivered', () => {
+    const TOMORROW = '2026-11-11T09:00:00.000Z'
+    const TODAY = new Date('2026-11-10T00:00:00.000Z')
+    const refundsOf = (paymentId: string) =>
+      f.onJih((tx) =>
+        tx.refund.findMany({
+          where: { paymentId },
+          select: { amountMinor: true, reason: true, status: true, tender: true },
+        }),
+      )
+    /** Nothing delivered, nothing charged, and the whole amount on its way back through the gateway. */
+    const expectReturned = async (start: { paymentId: string; orderId: string }, amountMinor: number) => {
+      const row = await f.onJih((tx) =>
+        tx.payment.findUniqueOrThrow({ where: { id: start.paymentId }, select: { status: true } }),
+      )
+      expect(row.status).toBe('paid')
+      expect(await f.onJih((tx) => tx.pass.count({ where: { orderLine: { orderId: start.orderId } } }))).toBe(0)
+      expect(await f.onJih((tx) => tx.giftVoucher.count({ where: { orderLine: { orderId: start.orderId } } }))).toBe(0)
+      expect(await f.onJih((tx) => tx.membership.count({ where: { orderLine: { orderId: start.orderId } } }))).toBe(0)
+      expect((await postingsOf(start.orderId)).map((posting) => posting.kind)).not.toContain('order_charge')
+      expect(await refundsOf(start.paymentId)).toEqual([
+        { amountMinor, reason: 'payment_too_late', status: 'pending', tender: 'gateway' },
+      ])
+    }
+    const afterMidnight = () => {
+      clock = Date.parse(TOMORROW)
+      freezeDate(TOMORROW)
+    }
+
+    it.each([
+      ['a pass', () => f.mix8({ validityMonths: null, validUntilDate: TODAY })],
+      ['a voucher', () => f.voucher({ validUntilDate: TODAY })],
+    ])('%s bought on its last day, paid after midnight: refunded whole, nothing issued', async (_kind, product) => {
+      const sold = await product()
+      const start = await started(sold, 'test-customer-trusted')
+      comgateFake.pay(start.transId)
+      afterMidnight()
+
+      const answer = await refresh(start.paymentId, 'test-customer-trusted')
+
+      expect(answer.outcome).toBe('returned')
+      await expectReturned(start, sold.priceMinor)
+    })
+
+    it('paid before midnight on its last day it is delivered', async () => {
+      const sold = await f.mix8({ validityMonths: null, validUntilDate: TODAY })
+      const start = await paid(sold)
+      expect(start.answer.outcome).toBe('paid')
+      expect(await passesOfLine(start.orderId)).toBe(1)
+    })
+
+    it('a PAID after a local cancel, past the end, goes back too, and repeating changes nothing', async () => {
+      const sold = await f.mix8({ validityMonths: null, validUntilDate: TODAY })
+      const start = await started(sold)
+      await f.onJih((tx) => tx.payment.update({ where: { id: start.paymentId }, data: { status: 'cancelled' } }))
+      comgateFake.pay(start.transId)
+      afterMidnight()
+
+      await app.get(PaymentConfirmer).sync(JIH, start.paymentId, 'reconcile')
+      await app.get(PaymentConfirmer).sync(JIH, start.paymentId, 'reconcile')
+
+      await expectReturned(start, sold.priceMinor)
+    })
+
+    it('GROUP_MEMBERSHIP_OVERLAP at PAID: a row with no end came meanwhile, and the money goes back', async () => {
+      const sold = await f.membership()
+      const start = await started(sold, 'test-customer-trusted')
+      const row = await f.onJih((tx) =>
+        tx.customerGroupMembership.create({
+          data: {
+            centreId: JIH,
+            groupId: sold.grantsGroupId ?? '',
+            customerProfileId: TRUSTED,
+            source: 'manual',
+            validFrom: TODAY,
+            validUntil: null,
+            updatedBy: 'seed',
+          },
+        }),
+      )
+      comgateFake.pay(start.transId)
+
+      await refresh(start.paymentId, 'test-customer-trusted')
+
+      await expectReturned(start, sold.priceMinor)
+      await f.onJih((tx) => tx.customerGroupMembership.delete({ where: { id: row.id } }))
+    })
+
+    it('a failure nothing foresaw, here a CHECK, is caught at the savepoint: the money goes back', async () => {
+      const sold = await f.mix8({ validityMonths: null, validUntilDate: TODAY })
+      const start = await started(sold)
+      comgateFake.pay(start.transId)
+      afterMidnight()
+      jest.spyOn(app.get(ProductSalesService), 'undeliverable').mockResolvedValue(null)
+
+      await refresh(start.paymentId)
+
+      await expectReturned(start, sold.priceMinor)
+    })
+
+    it('what may pass by itself is not refunded: it rolls back and the next ask delivers', async () => {
+      const sold = await f.mix8({ name: 'Mix po zámku' })
+      const start = await started(sold)
+      comgateFake.pay(start.transId)
+      const spy = jest
+        .spyOn(app.get(ProductSalesService), 'fulfil')
+        .mockRejectedValueOnce(new Error('deadlock detected'))
+
+      await expect(app.get(PaymentConfirmer).sync(JIH, start.paymentId, 'reconcile')).rejects.toThrow('deadlock')
+      expect(await refundsOf(start.paymentId)).toEqual([])
+      spy.mockRestore()
+      await app.get(PaymentConfirmer).sync(JIH, start.paymentId, 'reconcile')
+
+      expect(await passesOfLine(start.orderId)).toBe(1)
+      expect(await refundsOf(start.paymentId)).toEqual([])
+    })
+  })
+
+  describe('as sold, whatever is edited while the customer is at the gateway (§8.2, M4)', () => {
+    it('a pass keeps its items and validity', async () => {
+      const sold = await f.mix8({ name: 'Mix jak prodán', validityMonths: 6 })
+      const start = await started(sold)
+      await f.onJih(async (tx) => {
+        await tx.productPassItem.updateMany({ where: { productId: sold.id }, data: { uses: 1, minutesPerUse: 30 } })
+        await tx.product.update({ where: { id: sold.id }, data: { validityMonths: 1, name: 'Přejmenováno' } })
+      })
+      comgateFake.pay(start.transId)
+
+      await refresh(start.paymentId)
+
+      const pass = await f.onJih((tx) =>
+        tx.pass.findFirstOrThrow({
+          where: { orderLine: { orderId: start.orderId } },
+          select: {
+            validUntil: true,
+            allowances: { select: { usesGranted: true, minutesPerUse: true }, orderBy: { usesGranted: 'desc' } },
+          },
+        }),
+      )
+      expect(pass.allowances).toEqual([
+        { usesGranted: 5, minutesPerUse: 60 },
+        { usesGranted: 3, minutesPerUse: 60 },
+      ])
+      expect(pass.validUntil?.toISOString().slice(0, 10)).toBe('2027-05-09')
+    })
+
+    it('a voucher keeps its fixed end, moved earlier or later', async () => {
+      const sold = await f.voucher({ validUntilDate: new Date('2027-01-31T00:00:00.000Z') })
+      const start = await started(sold, 'test-customer-trusted')
+      await f.onJih((tx) =>
+        tx.product.update({ where: { id: sold.id }, data: { validUntilDate: new Date('2026-11-10T00:00:00.000Z') } }),
+      )
+      comgateFake.pay(start.transId)
+
+      await refresh(start.paymentId, 'test-customer-trusted')
+
+      const voucher = await f.onJih((tx) =>
+        tx.giftVoucher.findFirstOrThrow({ where: { orderLine: { orderId: start.orderId } } }),
+      )
+      expect(voucher.validUntil?.toISOString().slice(0, 10)).toBe('2027-01-31')
+    })
+
+    it('a membership keeps its period, horizon, group and free time', async () => {
+      const sold = await f.membership({
+        periodMonths: 12,
+        horizonDays: 21,
+        freeTimeActivityId: CATALOGUE_IDS.activities.squash,
+        freeMinutesPerPeriod: 120,
+      })
+      const otherGroup = await f.membershipGroup()
+      const start = await started(sold, 'test-customer-trusted')
+      await f.onJih((tx) =>
+        tx.product.update({
+          where: { id: sold.id },
+          data: { periodMonths: 1, horizonDays: 3, grantsGroupId: otherGroup, freeMinutesPerPeriod: 30 },
+        }),
+      )
+      comgateFake.pay(start.transId)
+
+      await refresh(start.paymentId, 'test-customer-trusted')
+
+      const membership = await f.onJih((tx) =>
+        tx.membership.findFirstOrThrow({ where: { orderLine: { orderId: start.orderId } } }),
+      )
+      expect(membership).toMatchObject({ horizonDays: 21, freeMinutesPerPeriod: 120 })
+      expect(membership.endsOn.toISOString().slice(0, 4)).toBe('2027')
+      const group = await f.onJih((tx) =>
+        tx.customerGroupMembership.findFirstOrThrow({ where: { membershipId: membership.id } }),
+      )
+      expect(group.groupId).toBe(sold.grantsGroupId)
+      const free = await f.onJih((tx) =>
+        tx.passAllowance.findFirstOrThrow({ where: { pass: { membershipId: membership.id } } }),
+      )
+      expect(free.usesGranted).toBe(4)
     })
   })
 

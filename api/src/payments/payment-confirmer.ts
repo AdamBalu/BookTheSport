@@ -50,6 +50,22 @@ const PAYMENT_SELECT = {
 
 type ConfirmablePayment = Prisma.PaymentGetPayload<{ select: typeof PAYMENT_SELECT }>
 
+/** What a payment with no hold delivered, once its money is here. */
+type Delivery = { delivered: false } | { delivered: true; creditPayment: Payment | null }
+
+/** Prisma's codes for a lock, a pool or a connection: nothing about the sale, so the next ask may well succeed. */
+const PASSING_CODES: readonly string[] = ['P1001', 'P1002', 'P1008', 'P1017', 'P2024', 'P2028', 'P2034']
+const PASSING_TEXT = /deadlock detected|could not serialize|lock timeout|connection|canceling statement/i
+
+/** Whether a failed delivery can pass by itself. Everything else would fail the same way at every ask. */
+const mayPass = (err: unknown): boolean => {
+  const { code, message } = err as { code?: unknown; message?: unknown }
+  return (
+    (typeof code === 'string' && PASSING_CODES.includes(code)) ||
+    (typeof message === 'string' && PASSING_TEXT.test(message))
+  )
+}
+
 /** Who applied the gateway's answer: nobody in person. */
 const SYSTEM = { kind: ActorKind.system, staffId: null }
 
@@ -180,14 +196,14 @@ export class PaymentConfirmer {
     if (count === 0) return GatewayEventOutcome.duplicate
     // Named point (credit design §8.1, passes design §9): for a payment with no `heldOrderId`, what must exist before
     // the money is allocated goes here: a top-up's charge, a product's fulfilment.
-    const creditShort = payment.heldOrderId === null && (await this.reservedCreditShort(tx, payment, now))
-    const creditPayment = payment.heldOrderId !== null || creditShort ? null : await this.deliver(tx, payment, now)
+    const delivery = payment.heldOrderId === null ? await this.deliver(tx, payment, now) : null
+    const undelivered = delivery?.delivered === false
     const held =
       payment.heldOrderId === null
         ? null
         : await this.bookingPayments.confirmPaid(tx, { ...payment, heldOrderId: payment.heldOrderId }, now)
     // Read before the posting, after the named point: what was settled meanwhile, at the desk, is surplus here.
-    const surplus = payment.heldOrderId === null && !creditShort ? await this.surplusOf(tx, payment) : []
+    const surplus = delivery?.delivered ? await this.surplusOf(tx, payment) : []
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
     // Past the check above, only a top-up can still be test money on a live centre.
     if (payment.heldOrderId === null && payment.testMode && payment.gatewayAccountId !== null) {
@@ -205,7 +221,7 @@ export class PaymentConfirmer {
         },
         now,
       )
-    if (held?.outcome === 'too_late' || creditShort)
+    if (held?.outcome === 'too_late' || undelivered)
       await this.refunds.requestSystemForPayment(
         tx,
         { paymentId: payment.id, amountMinor: payment.amountMinor, reason: RefundReason.payment_too_late },
@@ -222,6 +238,7 @@ export class PaymentConfirmer {
         { kind: ActorKind.system, accountId: null },
         now,
       )
+    const creditPayment = delivery?.delivered ? delivery.creditPayment : null
     for (const other of [...(confirmed?.payments ?? []), ...(creditPayment === null ? [] : [creditPayment])])
       await this.billing.issueReceipt(tx, other)
     await this.billing.issueReceipt(tx, payment)
@@ -297,11 +314,18 @@ export class PaymentConfirmer {
     return true
   }
 
-  /** What must exist before a payment with no hold is allocated: its charge or holding, then the credit it reserved. */
-  private async deliver(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<Payment | null> {
+  /**
+   * What must exist before a payment with no hold is allocated: its charge or holding, then the credit it reserved.
+   * `delivered: false` leaves none of that written, and the whole gateway amount goes back.
+   */
+  private async deliver(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<Delivery> {
+    if (await this.reservedCreditShort(tx, payment, now)) return { delivered: false }
     await this.chargeTopUp(tx, payment, now)
-    await this.fulfilOrders(tx, payment, now)
-    return payment.creditReservedMinor > 0 ? this.spendReserved(tx, payment, now) : null
+    if (!(await this.fulfilOrders(tx, payment, now))) return { delivered: false }
+    return {
+      delivered: true,
+      creditPayment: payment.creditReservedMinor > 0 ? await this.spendReserved(tx, payment, now) : null,
+    }
   }
 
   /**
@@ -359,16 +383,50 @@ export class PaymentConfirmer {
 
   /**
    * What the payment's orders sold, delivered before the money is allocated (passes design §8.3, PV4), so the charge exists
-   * for it to settle. Nothing scarce is held, so a product paid after a local `cancelled` is still delivered. A line already
-   * delivered reads `already`: the unique line and the order's lock turn a second caller into a no-op, not an error.
+   * for it to settle, on the terms frozen at the start. A product paid after a local `cancelled` is still delivered. A line
+   * already delivered reads `already`: the unique line and the order's lock turn a second caller into a no-op, not an error.
+   *
+   * False when it can't be delivered: money held with nothing delivered must never be a resting state. A failure rolled
+   * back with the money would come back at every ask, so what `undeliverable` didn't foresee is caught at a savepoint too;
+   * only what may pass by itself (`mayPass`) rolls back and is asked again.
    */
-  private async fulfilOrders(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<void> {
+  private async fulfilOrders(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<boolean> {
     const lines = await tx.orderLine.findMany({
       where: { orderId: { in: payment.parts.map((part) => part.orderId) }, kind: OrderLineKind.product },
       select: { uid: true, orderId: true },
       orderBy: { id: 'asc' },
     })
-    for (const { uid, orderId } of lines) await this.products.fulfil(tx, { orderId, lineId: uid, actor: SYSTEM, now })
+    if (lines.length === 0) return true
+    const terms = this.products.termsIn(payment.checkoutSnapshot)
+    for (const { uid, orderId } of lines) {
+      const code = await this.products.undeliverable(tx, { orderId, lineId: uid, terms, now })
+      if (code === null) continue
+      this.logger.warn({
+        message: 'A paid product can no longer be delivered. The money goes back.',
+        code,
+        paymentId: payment.id,
+      })
+      return false
+    }
+    await tx.$executeRaw`SAVEPOINT fulfil_orders`
+    try {
+      for (const { uid, orderId } of lines)
+        await this.products.fulfil(tx, { orderId, lineId: uid, terms, actor: SYSTEM, now })
+    } catch (err: unknown) {
+      if (mayPass(err)) throw err
+      await tx.$executeRaw`ROLLBACK TO SAVEPOINT fulfil_orders`
+      this.logger.errorWithCapture(
+        {
+          message: 'A paid product failed to be delivered. The money goes back.',
+          code: 'FULFIL_FAILED_AT_PAID',
+          paymentId: payment.id,
+        },
+        err,
+      )
+      return false
+    }
+    await tx.$executeRaw`RELEASE SAVEPOINT fulfil_orders`
+    return true
   }
 
   /**

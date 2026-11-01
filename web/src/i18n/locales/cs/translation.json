@@ -113,6 +113,7 @@
       "withFee": "{{name}} + dluh",
       "documentPreparing": "Doklad se připravuje",
       "returnedNote": "Platba dorazila po vypršení rezervace",
+      "returnedProductNote": "Platba dorazila, ale produkt už nešlo vydat",
       "status": {
         "pending": "Čeká na potvrzení",
         "paid": "Zaplaceno",
@@ -4266,6 +4267,7 @@
     "returned": {
       "title": "Platbu vracíme",
       "body": "Platba dorazila po vypršení rezervace. Vracíme ji. Na účet dorazí podle lhůt vaší banky.",
+      "productBody": "Platba dorazila, ale produkt už nešlo vydat. Vracíme ji. Na účet dorazí podle lhůt vaší banky.",
       "surplusBody": "Mezitím už nebylo co platit, takže platbu vracíme. Na účet dorazí podle lhůt vaší banky."
     },
     "product": {
@@ -4418,7 +4420,7 @@
     },
     "reason": {
       "customer_cancelled": "Zrušeno zákazníkem",
-      "payment_too_late": "Platba po vypršení rezervace",
+      "payment_too_late": "Pozdní platba",
       "surplus": "Přeplatek",
       "credit_payout": "Výplata kreditu"
     },

@@ -2,8 +2,8 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { DuePartPurpose, OrderLineKind, Product, ProductKind } from '../../../generated/prisma'
-import { fromLocalDate, todayIn } from '../../catalogue/availability/local-time'
+import { DuePartPurpose, OrderLineKind, Prisma, Product, ProductKind } from '../../../generated/prisma'
+import { fromLocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { GroupMembershipsService } from '../../pricing/customer-groups/group-memberships.service'
@@ -14,11 +14,44 @@ import { OrdersService } from '../../sales/orders/orders.service'
 import { issueMembership } from '../memberships/membership-issue'
 import { issuePass } from '../passes/pass-issue'
 import { issueVoucher } from '../vouchers/voucher-issue'
-import { isOnSale, notOnSale, SOLD_PRODUCT, SoldProduct, validUntilOf } from './sold-product'
+import {
+  isOnSale,
+  IssuedProduct,
+  notOnSale,
+  SOLD_PRODUCT,
+  SoldTerms,
+  soldTermsIn,
+  soldTermsOf,
+  validUntilOf,
+  withSoldTerms,
+} from './sold-product'
 
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
 type Posting = Parameters<LedgerService['post']>[1]
 type SoldHolding = Parameters<typeof saleEntries>[0]['holding']
+
+/** Why money that has arrived can't be turned into what it was for. */
+export type UndeliverableReason = 'PRODUCT_ENDED_AT_PAID' | 'GROUP_OVERLAP_AT_PAID' | 'BUYER_ERASED_AT_PAID'
+
+/** What `fulfil` and the check before it read of a product line. */
+const LINE_TO_FULFIL = {
+  uid: true,
+  amountMinor: true,
+  passes: { select: { id: true } },
+  memberships: { select: { id: true } },
+  giftVouchers: { select: { id: true } },
+  product: { include: SOLD_PRODUCT },
+  order: {
+    select: {
+      currency: true,
+      customerProfileId: true,
+      updatedBy: true,
+      customerProfile: { select: { anonymisedAt: true } },
+      centre: { select: { timezone: true } },
+      dueParts: { where: { purpose: DuePartPurpose.charge }, select: { id: true } },
+    },
+  },
+} satisfies Prisma.OrderLineSelect
 
 /**
  * A sale's order and its fulfilment (passes design §8.2). `createOrder` posts nothing, so an order that never gets paid
@@ -48,7 +81,7 @@ export class ProductSalesService {
   async createOrder(
     tx: TenantTx,
     input: { profileId: string; product: Product; staffId: string | null; updatedBy: string | null; now: Date },
-  ): Promise<{ orderId: string; lineId: string; duePartId: string; amountMinor: number }> {
+  ): Promise<{ orderId: string; lineId: string; duePartId: string; amountMinor: number; terms: SoldTerms }> {
     const { profileId, now } = input
     const product = await tx.product.findUniqueOrThrow({ where: { id: input.product.id }, include: SOLD_PRODUCT })
     const centre = await tx.centre.findUniqueOrThrow({
@@ -74,7 +107,7 @@ export class ProductSalesService {
       dueAt: now,
       updatedBy: input.updatedBy,
     })
-    return { ...order, amountMinor: product.priceMinor }
+    return { ...order, amountMinor: product.priceMinor, terms: soldTermsOf(product) }
   }
 
   /** Whether the order's product line already has its holding. */
@@ -90,41 +123,56 @@ export class ProductSalesService {
     return line !== null && line.passes.length + line.memberships.length + line.giftVouchers.length > 0
   }
 
+  /** What a gateway payment froze when it started: the terms `undeliverable` and `fulfil` read at `PAID`. */
+  termsIn(snapshot: Prisma.JsonValue): SoldTerms | null {
+    return soldTermsIn(snapshot)
+  }
+
   /**
-   * The holding, then the charge (design §3). Delivered even if the product has been archived meanwhile: the customer
-   * paid for what they were shown. The order's lock makes a second caller wait, so it reads the first one's holding and
-   * answers `already` rather than failing on the unique line and rolling back the money.
+   * Why a line whose money has arrived can no longer be delivered, or null. The gateway's `PAID` can come any time after
+   * the start, and the money must then go back rather than wait on a `fulfil` that fails for good: a product whose fixed
+   * end has passed (a pass fails its window's CHECK, a voucher would be born expired), a group row with no end that came
+   * meanwhile, a buyer erased meanwhile. The caller has locked the order.
+   */
+  async undeliverable(
+    tx: TenantTx,
+    input: { orderId: string; lineId: string; terms: SoldTerms | null; now: Date },
+  ): Promise<UndeliverableReason | null> {
+    const { orderId, lineId, terms, now } = input
+    const line = await tx.orderLine.findFirstOrThrow({
+      where: { uid: lineId, orderId, kind: OrderLineKind.product },
+      select: LINE_TO_FULFIL,
+    })
+    if (line.passes.length + line.memberships.length + line.giftVouchers.length > 0 || !line.product) return null
+    const { validUntilDate, grantsGroupId } = withSoldTerms(line.product, terms)
+    if (validUntilDate !== null && toLocalDate(validUntilDate) < todayIn(line.order.centre.timezone, now))
+      return 'PRODUCT_ENDED_AT_PAID'
+    if (line.order.customerProfile.anonymisedAt !== null) return 'BUYER_ERASED_AT_PAID'
+    return grantsGroupId !== null && (await this.groups.hasOpenEnded(tx, line.order.customerProfileId, grantsGroupId))
+      ? 'GROUP_OVERLAP_AT_PAID'
+      : null
+  }
+
+  /**
+   * The holding, then the charge (design §3). Delivered even if the product has been archived or edited meanwhile: the
+   * customer paid for what they were shown, which is `terms` where the sale froze them. The order's lock makes a second
+   * caller wait, so it reads the first one's holding and answers `already` rather than failing on the unique line and
+   * rolling back the money.
    */
   async fulfil(
     tx: TenantTx,
-    input: { orderId: string; lineId: string; actor: Posting['actor']; now: Date },
+    input: { orderId: string; lineId: string; terms?: SoldTerms | null; actor: Posting['actor']; now: Date },
   ): Promise<'fulfilled' | 'already'> {
     const { orderId, lineId, actor, now } = input
     await this.orders.lockOrders(tx, [orderId])
     const line = await tx.orderLine.findFirstOrThrow({
       where: { uid: lineId, orderId, kind: OrderLineKind.product },
-      select: {
-        uid: true,
-        amountMinor: true,
-        passes: { select: { id: true } },
-        memberships: { select: { id: true } },
-        giftVouchers: { select: { id: true } },
-        product: { include: SOLD_PRODUCT },
-        order: {
-          select: {
-            currency: true,
-            customerProfileId: true,
-            updatedBy: true,
-            centre: { select: { timezone: true } },
-            dueParts: { where: { purpose: DuePartPurpose.charge }, select: { id: true } },
-          },
-        },
-      },
+      select: LINE_TO_FULFIL,
     })
     if (line.passes.length + line.memberships.length + line.giftVouchers.length > 0) return 'already'
     const [part] = line.order.dueParts
     if (!line.product || !part) throw new Error('A product line has its product, and its order a charge part.')
-    const holding = await this.issue(tx, line.product, {
+    const holding = await this.issue(tx, withSoldTerms(line.product, input.terms ?? null), {
       lineId: line.uid,
       amountMinor: line.amountMinor,
       profileId: line.order.customerProfileId,
@@ -139,7 +187,7 @@ export class ProductSalesService {
 
   private async issue(
     tx: TenantTx,
-    product: SoldProduct,
+    product: IssuedProduct,
     sold: {
       lineId: string
       amountMinor: number

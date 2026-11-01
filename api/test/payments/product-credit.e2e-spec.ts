@@ -652,6 +652,23 @@ describe('Credit buying a product', () => {
       ])
     })
 
+    it('past the product end with a part reserved: no draw, the gateway share goes back, the credit stays', async () => {
+      const lastDay = new Date('2026-11-10T00:00:00.000Z')
+      const product = await f.mix8({ name: 'Mix do půlnoci', validityMonths: null, validUntilDate: lastDay })
+      await setCredit(50_000)
+      const { paymentId, transId, orderId } = await startedPartly(product, 50_000)
+      comgateFake.pay(transId)
+      clock = Date.parse('2026-11-11T09:00:00.000Z')
+
+      await refresh(paymentId)
+
+      expect(await balance()).toBe(50_000)
+      expect(await f.onJih((tx) => tx.pass.count({ where: { orderLine: { orderId } } }))).toBe(0)
+      expect(await refundsOf(paymentId)).toEqual([
+        { amountMinor: MIX - 50_000, reason: 'payment_too_late', status: 'pending' },
+      ])
+    })
+
     it('a local cancel with the credit still there: still delivered, as any product paid late', async () => {
       const product = await f.mix8({ name: 'Mix pozdě a dost' })
       await setCredit(50_000)

@@ -40,6 +40,7 @@ interface PaymentMailCopy {
     voucher: (amount: string) => string
   }
   late: { subject: string; heading: string; body: (amount: string) => string; bookAgain: string }
+  lateProduct: { subject: string; body: (amount: string) => string }
 }
 
 /** Payments design §10.3, binding; frames G-P9. Gender-neutral, no names, and "vráceno" only where the money moved. */
@@ -76,6 +77,10 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
         `Platba ${amount} dorazila po vypršení rezervace. Celou ji vracíme platební bráně; termín už není držený.`,
       bookAgain: 'Rezervovat znovu',
     },
+    lateProduct: {
+      subject: 'Vracíme vaši platbu',
+      body: (amount) => `Platba ${amount} dorazila, ale produkt už nešlo vydat. Celou ji vracíme platební bráně.`,
+    },
   },
   en: {
     greeting: 'Hello,',
@@ -109,6 +114,11 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
       body: (amount) =>
         `Your payment of ${amount} arrived after the booking expired. We are returning all of it through the payment gateway; the time is no longer held.`,
       bookAgain: 'Book again',
+    },
+    lateProduct: {
+      subject: 'We are returning your payment',
+      body: (amount) =>
+        `Your payment of ${amount} arrived, but the product could no longer be issued. We are returning all of it through the payment gateway.`,
     },
   },
 }
@@ -217,7 +227,7 @@ export class PaymentMailSource implements NotificationSource {
         totalMinor: true,
         currency: true,
         paymentId: true,
-        refund: { select: { status: true, target: true, tender: true, reason: true } },
+        refund: { select: { status: true, target: true, tender: true, reason: true, orderId: true } },
       },
     })
     if (document === null) return null
@@ -263,6 +273,20 @@ export class PaymentMailSource implements NotificationSource {
     const attachments = [...receipts, document].map(attachmentOf)
     const documents = attachments.filter((attachment) => attachment !== null)
     if (documents.length < attachments.length) return { deferUntil: new Date(now.getTime() + RENDER_RETRY_MS) }
+    const lateProduct =
+      late && (await tx.orderLine.count({ where: { orderId: refund.orderId, kind: OrderLineKind.product } })) > 0
+    if (lateProduct)
+      return {
+        ...base,
+        subject: copy.lateProduct.subject,
+        heading: copy.late.heading,
+        blocks: [
+          { kind: 'text', text: copy.greeting },
+          { kind: 'text', text: copy.lateProduct.body(amount) },
+        ],
+        action: myPayments,
+        documents,
+      }
     return late
       ? {
           ...base,

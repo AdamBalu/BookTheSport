@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, PaymentStatus, Product, ProductKind } from '../../../generated/prisma'
+import { ActorKind, PaymentStatus, Prisma, Product, ProductKind } from '../../../generated/prisma'
 import { BookingDepositService } from '../../booking/bookings/booking-deposit.service'
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -226,7 +226,7 @@ export class ProductOrdersService {
     else await this.payments.assertNoLiveOrderPayment(tx, profileId, now)
     const { centreId } = product
     await this.consents.acceptTerms({ centreId, customerProfileId: profileId }, acceptTermsVersion)
-    const { orderId, duePartId, amountMinor } = await this.sales.createOrder(tx, {
+    const { orderId, duePartId, amountMinor, terms } = await this.sales.createOrder(tx, {
       profileId,
       product,
       staffId: null,
@@ -243,6 +243,7 @@ export class ProductOrdersService {
       amountMinor: gatewayMinor,
       creditReservedMinor,
       clientRequestId,
+      checkoutSnapshot: { soldTerms: terms } as unknown as Prisma.InputJsonValue,
       label: product.name.slice(0, LABEL_MAX).trim(),
       channel,
     }

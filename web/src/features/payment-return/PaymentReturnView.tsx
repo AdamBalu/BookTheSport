@@ -51,7 +51,13 @@ export const PaymentReturnView = () => {
         tone="warning"
         icon={<HistoryIcon />}
         title={t('paymentReturn.returned.title')}
-        message={t(surplus ? 'paymentReturn.returned.surplusBody' : 'paymentReturn.returned.body')}
+        message={t(
+          surplus
+            ? 'paymentReturn.returned.surplusBody'
+            : product
+              ? 'paymentReturn.returned.productBody'
+              : 'paymentReturn.returned.body',
+        )}
         actions={
           <>
             {product ? (

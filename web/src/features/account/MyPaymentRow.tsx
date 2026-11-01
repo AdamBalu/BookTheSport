@@ -51,7 +51,9 @@ export const MyPaymentRow = ({ payment, onInvoice }: MyPaymentRowProps) => {
         <StatusBadge tone={badge.tone}>{t(badge.key)}</StatusBadge>
       </PaymentAmount>
       {lateMoney ? (
-        <PaymentSub>{t('account.payments.returnedNote')}</PaymentSub>
+        <PaymentSub>
+          {t(payment.productName === null ? 'account.payments.returnedNote' : 'account.payments.returnedProductNote')}
+        </PaymentSub>
       ) : (
         payment.refunds.map((refund, index) => {
           const refunded = refundBadge(refund)

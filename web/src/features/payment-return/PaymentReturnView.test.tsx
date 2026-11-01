@@ -226,6 +226,26 @@ describe('PaymentReturnView', () => {
     expect(screen.getByRole('link', { name: 'My payments' })).toBeInTheDocument()
   })
 
+  it('a product that came too late says so, and offers no booking', async () => {
+    renderReturn(
+      [
+        myPayment({
+          status: 'paid',
+          outcome: 'returned',
+          heldOrderId: null,
+          holdExpiresAt: null,
+          productName: 'Mix 8',
+        }),
+      ],
+      confirmedOrder(37000),
+    )
+
+    expect(await screen.findByRole('heading', { name: "We're returning the payment" })).toBeInTheDocument()
+    expect(screen.getByText(/the product could no longer be issued/)).toBeInTheDocument()
+    expect(screen.queryByText(/booking ran out/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Book again' })).not.toBeInTheDocument()
+  })
+
   it('all of it going back as surplus reads as returned, with its reason and the refund', async () => {
     renderReturn(
       [

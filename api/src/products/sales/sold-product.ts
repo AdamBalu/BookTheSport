@@ -18,6 +18,80 @@ export const SOLD_PRODUCT = {
 
 export type SoldProduct = Prisma.ProductGetPayload<{ include: typeof SOLD_PRODUCT }>
 
+/** What issuing a holding reads of a product: the product as it stands, or as it was when the sale started. */
+export type IssuedProduct = Pick<
+  Product,
+  | 'id'
+  | 'centreId'
+  | 'kind'
+  | 'validUntilDate'
+  | 'validityMonths'
+  | 'grantsGroupId'
+  | 'periodMonths'
+  | 'horizonDays'
+  | 'freeMinutesPerPeriod'
+  | 'freeTimeActivityId'
+> & {
+  items: readonly { activityId: string; uses: number; minutesPerUse: number }[]
+  freeTimeActivity: { minMinutes: number } | null
+}
+
+/**
+ * What a sale promised beyond its name and price, frozen when it starts (design §8.2, "what they were shown"): an edit
+ * while the customer is at the gateway changes nothing they bought. It stands in `Payment.checkoutSnapshot`, ids, counts
+ * and a date; a sale paid on the spot has no such window and needs none.
+ */
+export interface SoldTerms {
+  items: { activityId: string; uses: number; minutesPerUse: number }[]
+  validUntilDate: LocalDate | null
+  validityMonths: number | null
+  grantsGroupId: string | null
+  periodMonths: number | null
+  horizonDays: number | null
+  freeTime: { activityId: string; minutes: number; minutesPerUse: number } | null
+}
+
+export const soldTermsOf = (product: SoldProduct): SoldTerms => ({
+  items: product.items.map(({ activityId, uses, minutesPerUse }) => ({ activityId, uses, minutesPerUse })),
+  validUntilDate: product.validUntilDate === null ? null : toLocalDate(product.validUntilDate),
+  validityMonths: product.validityMonths,
+  grantsGroupId: product.grantsGroupId,
+  periodMonths: product.periodMonths,
+  horizonDays: product.horizonDays,
+  freeTime:
+    product.freeTimeActivityId === null || product.freeMinutesPerPeriod === null || product.freeTimeActivity === null
+      ? null
+      : {
+          activityId: product.freeTimeActivityId,
+          minutes: product.freeMinutesPerPeriod,
+          minutesPerUse: product.freeTimeActivity.minMinutes,
+        },
+})
+
+/** The product with what the sale froze; a payment started before terms were frozen reads the product as it stands. */
+export function withSoldTerms(product: SoldProduct, terms: SoldTerms | null): IssuedProduct {
+  if (terms === null) return product
+  return {
+    ...product,
+    items: terms.items,
+    validUntilDate: terms.validUntilDate === null ? null : fromLocalDate(terms.validUntilDate),
+    validityMonths: terms.validityMonths,
+    grantsGroupId: terms.grantsGroupId,
+    periodMonths: terms.periodMonths,
+    horizonDays: terms.horizonDays,
+    freeTimeActivityId: terms.freeTime?.activityId ?? null,
+    freeMinutesPerPeriod: terms.freeTime?.minutes ?? null,
+    freeTimeActivity: terms.freeTime === null ? null : { minMinutes: terms.freeTime.minutesPerUse },
+  }
+}
+
+/** The terms a payment's snapshot holds, or null: a held order's snapshot, or a debt's payment, has none. */
+export const soldTermsIn = (snapshot: Prisma.JsonValue): SoldTerms | null => {
+  if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null
+  const { soldTerms } = snapshot as { soldTerms?: SoldTerms }
+  return soldTerms ?? null
+}
+
 /**
  * Whether the product can be sold today: live, not past its date, and naming no group or activity since archived. Nothing
  * blocks those archives (plan V2's note), so the sale is where it shows.
