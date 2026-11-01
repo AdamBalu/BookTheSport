@@ -118,7 +118,12 @@ const partition = <T>(rows: readonly T[], test: (row: T) => boolean): [T[], T[]]
   rows.filter((row) => !test(row)),
 ]
 
-type RefundAsk = Pick<RefundRequest, 'orderId' | 'bookingId' | 'amountMinor' | 'target' | 'initiator'>
+/** `bookingId` null is a holding's money, on an order with no booking (passes design §8.4). */
+type RefundAsk = Pick<RefundRequest, 'orderId' | 'amountMinor' | 'target' | 'initiator'> & { bookingId: string | null }
+
+/** One request, several rows, one unique key: the first row holds the id, a replay reads them all by its prefix. */
+const sliceRequestId = (clientRequestId: string, index: number): string =>
+  index === 0 ? clientRequestId : `${clientRequestId}:${String(index)}`
 
 /**
  * The refund's ledger side (PAY-3, XC-11, payments design §2.7): it walks the settled money newest first, writes one
@@ -158,13 +163,36 @@ export class RefundsService {
   }
 
   /** `SETTLEMENT.refund`: the amount goes back to the target, or nothing is written and the caller refuses. */
-  async request(tx: TenantTx, req: RefundRequest, actor: LedgerActor): Promise<'done' | 'unsupported'> {
+  async request(
+    tx: TenantTx,
+    req: RefundAsk & Omit<RefundRequest, keyof RefundAsk> & { clientRequestId?: string },
+    actor: LedgerActor,
+  ): Promise<'done' | 'unsupported'> {
     if (req.amountMinor === 0) return 'done'
     const plan = await this.plan(tx, req)
     if (plan === null) return 'unsupported'
     const context = { ...req, actor, now: new Date() }
-    for (const slice of plan.walk.slices) await this.writer.write(tx, slice, plan.destination, context, null)
+    const { clientRequestId } = req
+    for (const [index, slice] of plan.walk.slices.entries())
+      await this.writer.write(
+        tx,
+        slice,
+        plan.destination,
+        context,
+        clientRequestId === undefined ? null : sliceRequestId(clientRequestId, index),
+      )
     return 'done'
+  }
+
+  /** What an order's money with no booking still has: a holding's (passes design §8.4). */
+  async refundableOfOrder(tx: TenantTx, orderId: string): Promise<number> {
+    const parts = await this.remainingOf(tx, { orderId, bookingId: null })
+    return parts.reduce((sum, part) => sum + part.remainingMinor, 0)
+  }
+
+  /** That money by tender, as a void's dialog shows it. Read-only. */
+  async splitOfOrder(tx: TenantTx, req: { orderId: string; amountMinor: number }): Promise<RefundSplit> {
+    return splitByTender((await this.walkOf(tx, { ...req, bookingId: null })).slices)
   }
 
   /**
@@ -194,9 +222,7 @@ export class RefundsService {
     for (const [index, slice] of slices.entries()) {
       const destination = destinations.get(slice.orderId)
       if (destination === undefined) throw new Error('Every slice has its destination.')
-      // One request, several rows, one unique key: the first row holds the id, a replay reads them all by its prefix.
-      const clientRequestId = index === 0 ? req.clientRequestId : `${req.clientRequestId}:${String(index)}`
-      refunds.push(await this.writer.write(tx, slice, destination, req, clientRequestId))
+      refunds.push(await this.writer.write(tx, slice, destination, req, sliceRequestId(req.clientRequestId, index)))
       const active = slice.bookingStatus !== null && ACTIVE.includes(slice.bookingStatus)
       await this.writeDownForRefund(
         tx,
@@ -405,10 +431,20 @@ export class RefundsService {
   ): Promise<{ walk: RefundWalk; destination: RefundDestination } | null> {
     const destination = await this.destinationOf(tx, req.orderId, req.target)
     if (destination === null) return null
-    const walk = await this.split(tx, req)
+    const walk = await this.walkOf(tx, req)
     if (walk.unbackedMinor > 0) return null
     const tenders = walk.slices.map((slice) => slice.tender)
     return this.serves(destination, tenders, req.target, req.initiator) ? { walk, destination } : null
+  }
+
+  /** A booking's money, or an order's with no booking: never another order's, since many have none (passes design §8.4). */
+  private async walkOf(
+    tx: TenantTx,
+    req: Pick<RefundAsk, 'orderId' | 'bookingId' | 'amountMinor'>,
+  ): Promise<RefundWalk> {
+    const { orderId, bookingId, amountMinor } = req
+    if (bookingId !== null) return this.split(tx, { bookingId, amountMinor })
+    return walkParts(await this.remainingOf(tx, { orderId, bookingId: null }), amountMinor)
   }
 
   /** `canRefund`: and credit money needs a balance to go back to, which an anonymised profile cannot hold. */
@@ -506,7 +542,7 @@ export class RefundsService {
    */
   private async remainingOf(
     tx: TenantTx,
-    where: Pick<Prisma.PaymentPartWhereInput, 'bookingId' | 'paymentId'>,
+    where: Pick<Prisma.PaymentPartWhereInput, 'bookingId' | 'orderId' | 'paymentId'>,
   ): Promise<RemainingPart[]> {
     const parts = await tx.paymentPart.findMany({
       where: { ...where, payment: { status: PaymentStatus.paid } },

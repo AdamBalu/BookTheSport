@@ -66,6 +66,17 @@ export async function settledByBooking(tx: TenantTx, bookingIds: readonly string
   return keyedMap(bookingIds, rows, negate)
 }
 
+/** What these orders hold beyond what they owe: Σ max(0, −Σ all an order's entries). A void's failed refund leaves this. */
+export async function overpaidOf(tx: TenantTx, orderIds: readonly string[]): Promise<number> {
+  if (orderIds.length === 0) return 0
+  const rows = await tx.$queryRaw<{ sum: bigint | null }[]>`
+    SELECT SUM(e.amount_minor)::bigint AS sum
+    FROM ${ORDER_ENTRIES}
+    WHERE ${OF_THE_CENTRE} AND a.order_id = ANY(${[...orderIds]}::uuid[])
+    GROUP BY a.order_id`
+  return rows.reduce((total, row) => total + Math.max(0, negate(minorOf(row.sum))), 0)
+}
+
 /** max(0, Σ all the booking's entries): exact after write-downs. */
 export async function outstandingByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {
   if (bookingIds.length === 0) return new Map()

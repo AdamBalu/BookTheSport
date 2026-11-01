@@ -238,6 +238,29 @@ export class GroupMembershipsService {
   }
 
   /**
+   * A voided sale ends its row (passes design §8.4), and only its row: a later period keeps its dates, with a gap (§15
+   * case 11). A price the customer already confirmed stays (PRC-7).
+   */
+  async revokeBySale(
+    tx: TenantTx,
+    input: { centreId: string; membershipId: string; updatedBy: string },
+  ): Promise<void> {
+    await this.config.lockSharedOn(tx, input.centreId)
+    const rows = await tx.customerGroupMembership.findMany({
+      where: { membershipId: input.membershipId, revokedAt: null },
+      select: { id: true, customerProfileId: true },
+    })
+    for (const row of rows) {
+      const revoked = await tx.customerGroupMembership.update({
+        where: { id: row.id },
+        data: { revokedAt: new Date(), updatedBy: input.updatedBy },
+        select: { revokedAt: true },
+      })
+      await this.record(tx, row, { revokedAt: null }, { revokedAt: revoked.revokedAt })
+    }
+  }
+
+  /**
    * `defaultValidUntil` of the group's rule from today: a `document` group takes the expiry from the desk (today to
    * today + 10 years), every other rule refuses one. A rule whose end has already passed grants nothing.
    */

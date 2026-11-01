@@ -48,6 +48,8 @@ import { PaymentsService } from './payments.service'
 import { ProductOrdersService } from './products/product-orders.service'
 import { MyProductOrdersController, ProductSalesController } from './products/product-sales.controller'
 import { DeskProductSalesService } from './products/product-sales.service'
+import { VoidHoldingController } from './products/void-holding.controller'
+import { VoidHoldingService } from './products/void-holding.service'
 import { ManualRefundsService } from './refunds/manual-refunds.service'
 import { RefundMapper } from './refunds/refund.mapper'
 import { RefundOutcomes } from './refunds/refund-outcomes'
@@ -91,6 +93,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     RefundsController,
     RefundsQueueController,
     ReceptionBillingDocumentsController,
+    VoidHoldingController,
     WalletController,
   ],
   providers: [
@@ -120,6 +123,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     RefundMapper,
     RefundOutcomes,
     RefundRowMapper,
+    VoidHoldingService,
     WalletService,
     WalletTopUpsService,
     WriteOffService,

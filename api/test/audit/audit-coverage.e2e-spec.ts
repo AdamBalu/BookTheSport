@@ -101,6 +101,9 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'DELETE /reception/bookings/:bookingId/pass': 'audit',
   'POST /reception/passes/:passId/draw': 'audit',
   'POST /reception/passes/:passId/adjust': 'audit',
+  'POST /reception/passes/:passId/void': 'audit',
+  'POST /reception/vouchers/:voucherId/void': 'audit',
+  'POST /reception/memberships/:membershipId/void': 'audit',
   'POST /reception/payments/:paymentId/invoice': 'audit',
   'POST /reception/payments/daily/export':
     'none: no customer names, not a personal-data export (payments design §2.14)',

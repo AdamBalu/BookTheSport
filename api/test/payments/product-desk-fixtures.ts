@@ -10,6 +10,7 @@ import { RECEPTION_PAYMENTS_PATH, RECEPTION_PRODUCT_SALES_PATH } from '../../src
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { VoucherIssuer } from '../../src/products/vouchers/voucher-issuer.service'
+import { TestAppOptions } from '../create-app'
 import { saleFixtures } from '../products/sale-fixtures'
 import { lineOf, OrderFixtures, orderFixtures } from '../sales/order-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -34,8 +35,8 @@ export const completeCompany = (db: ExtendedPrismaClient, centreId: string) =>
   })
 
 /** The real app with number series and companies, and the calls both desk suites share. */
-export async function productDeskFixtures() {
-  const fixtures: OrderFixtures = await orderFixtures()
+export async function productDeskFixtures(options: TestAppOptions = {}) {
+  const fixtures: OrderFixtures = await orderFixtures(options)
   const { app, db } = fixtures
   await seedDefaultNumberSeries(db)
   await completeCompany(db, JIH)

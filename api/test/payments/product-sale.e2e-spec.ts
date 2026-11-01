@@ -123,6 +123,7 @@ describe('ProductSalesController', () => {
           validUntil: null,
           state: 'usable',
           fromMembership: false,
+          refundable: true,
           allowances: [
             expect.objectContaining({ activityId: ACT.squash, usesGranted: 5, remaining: 5 }),
             expect.objectContaining({ activityId: ACT.tenis, usesGranted: 3, remaining: 3 }),

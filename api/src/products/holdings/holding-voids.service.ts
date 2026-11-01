@@ -1,0 +1,306 @@
+import { HttpStatus, Injectable } from '@nestjs/common'
+
+import {
+  BookingStatus,
+  DuePartPurpose,
+  LedgerTransactionKind,
+  OrderLineKind,
+  PassUseKind,
+  Prisma,
+} from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
+import { ErrorCodeEnum } from '../../common/dto/error.dto'
+import { AppException } from '../../common/exceptions/app.exception'
+import { GroupMembershipsService } from '../../pricing/customer-groups/group-memberships.service'
+import { LedgerService } from '../../sales/ledger/ledger.service'
+import { voidEntries } from '../../sales/ledger/product-postings'
+import { TenantTx } from '../../sales/settlement/settlement.port'
+import { holdingVoid, LockedPass, PassUsesService, remainingOf } from '../passes/pass-uses.service'
+import { VoucherSpendService } from '../vouchers/voucher-spend'
+
+type LedgerActor = Parameters<LedgerService['post']>[1]['actor']
+
+/** Which holding, as the void routes name it. */
+export type HoldingRef =
+  { kind: 'pass'; id: string } | { kind: 'voucher'; id: string } | { kind: 'membership'; id: string }
+
+/** The sale behind a holding: where its money was charged. */
+export interface HoldingSale {
+  orderId: string
+  duePartId: string
+  centreId: string
+  customerProfileId: string
+}
+
+/** Who voids it, and how much a membership gives back; a pass or a voucher gives back what it still holds. */
+interface HoldingVoid {
+  amountMinor: number | null
+  actor: LedgerActor
+  updatedBy: string
+  now: Date
+}
+
+const SOLD_ON = {
+  orderLine: {
+    select: {
+      order: {
+        select: {
+          id: true,
+          centreId: true,
+          customerProfileId: true,
+          dueParts: { where: { purpose: DuePartPurpose.charge }, select: { id: true } },
+        },
+      },
+    },
+  },
+} as const
+
+type SoldOn = Prisma.OrderLineGetPayload<{ select: (typeof SOLD_ON)['orderLine']['select'] }> | null
+
+/**
+ * A booking whose uses can still come back: not yet completed by the completion job and not ended. A no-show at fee 0
+ * returns uses even after the booking's end, so the clock is not the test.
+ */
+const NOT_PLAYED: readonly BookingStatus[] = [
+  BookingStatus.confirmed_unpaid,
+  BookingStatus.confirmed_paid,
+  BookingStatus.checked_in,
+]
+
+const notRefundable = (message: string) =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.HOLDING_NOT_REFUNDABLE, message)
+
+/** Imported: no order line, so no money to walk. The old system took it and refunds it outside (passes design §8.4). */
+function saleFrom(orderLine: SoldOn): HoldingSale {
+  if (orderLine === null) throw notRefundable('This holding was not sold through this system.')
+  const { id, centreId, customerProfileId, dueParts } = orderLine.order
+  const [part] = dueParts
+  if (!part) throw new Error('A product line has its order, and its order a charge part.')
+  return { orderId: id, duePartId: part.id, centreId, customerProfileId }
+}
+
+/**
+ * The holding's half of a void (passes design §8.4): what stops it being used, and the `order_adjustment` that makes the
+ * order overpaid. The money goes back through `RefundsService`, which the caller in `src/payments/products/` runs in the
+ * same transaction, having locked the holding's order. Refund permission and replay are the caller's too.
+ */
+@Injectable()
+export class HoldingVoids {
+  constructor(
+    private readonly ledger: LedgerService,
+    private readonly uses: PassUsesService,
+    private readonly vouchers: VoucherSpendService,
+    private readonly groups: GroupMembershipsService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Gone or foreign is a 404 (P2025 through the filter). A free-time pass goes with its membership, never alone. */
+  async saleOf(tx: TenantTx, ref: HoldingRef): Promise<HoldingSale> {
+    switch (ref.kind) {
+      case 'pass': {
+        const pass = await tx.pass.findUniqueOrThrow({
+          where: { id: ref.id },
+          select: { membershipId: true, ...SOLD_ON },
+        })
+        if (pass.membershipId !== null) throw notRefundable('A free-time pass goes with its membership.')
+        return saleFrom(pass.orderLine)
+      }
+      case 'voucher':
+        return saleFrom((await tx.giftVoucher.findUniqueOrThrow({ where: { id: ref.id }, select: SOLD_ON })).orderLine)
+      case 'membership':
+        return saleFrom((await tx.membership.findUniqueOrThrow({ where: { id: ref.id }, select: SOLD_ON })).orderLine)
+    }
+  }
+
+  /**
+   * What voiding it now gives back: what a pass or a voucher still holds, whatever a live payment reserves, since that
+   * payment reads the void at `PAID` and goes back as `too_late`. Null for a membership, where staff enter the amount.
+   */
+  async refundable(tx: TenantTx, ref: HoldingRef): Promise<number | null> {
+    switch (ref.kind) {
+      case 'pass': {
+        const { voidedAt } = await tx.pass.findUniqueOrThrow({ where: { id: ref.id }, select: { voidedAt: true } })
+        if (voidedAt !== null) throw holdingVoid()
+        await this.assertNoUsesAhead(tx, ref.id)
+        return this.holdsValue((await this.ledger.passBalances(tx, [ref.id])).get(ref.id) ?? 0)
+      }
+      case 'voucher': {
+        const { voidedAt } = await tx.giftVoucher.findUniqueOrThrow({
+          where: { id: ref.id },
+          select: { voidedAt: true },
+        })
+        if (voidedAt !== null) throw holdingVoid()
+        return this.holdsValue((await this.ledger.voucherBalances(tx, [ref.id])).get(ref.id) ?? 0)
+      }
+      case 'membership': {
+        const { voidedAt } = await tx.membership.findUniqueOrThrow({
+          where: { id: ref.id },
+          select: { voidedAt: true },
+        })
+        if (voidedAt !== null) throw holdingVoid()
+        return null
+      }
+    }
+  }
+
+  /** Voids it and answers the amount the caller refunds. Under the holding's lock: a draw waits, then reads the void. */
+  async void(tx: TenantTx, ref: HoldingRef, sale: HoldingSale, change: HoldingVoid): Promise<number> {
+    switch (ref.kind) {
+      case 'pass': {
+        const pass = await this.uses.lock(tx, ref.id)
+        const amountMinor = await this.amountOf(tx, ref, change)
+        await this.post(tx, sale, { kind: 'pass', passId: ref.id }, amountMinor, change)
+        await this.endPass(tx, pass, sale, amountMinor, change)
+        return amountMinor
+      }
+      case 'voucher': {
+        await this.vouchers.available(tx, ref.id, change.now)
+        const amountMinor = await this.amountOf(tx, ref, change)
+        await this.post(tx, sale, { kind: 'gift_voucher', voucherId: ref.id }, amountMinor, change)
+        const { codeLast4 } = await tx.giftVoucher.update({
+          where: { id: ref.id },
+          data: { voidedAt: change.now },
+          select: { codeLast4: true },
+        })
+        await this.audit.record(tx, {
+          entityType: 'GiftVoucher',
+          entityId: ref.id,
+          oldValues: { voidedAt: null },
+          newValues: { voidedAt: change.now, last4: codeLast4, amountMinor },
+          anchors: { customerProfileId: sale.customerProfileId },
+        })
+        return amountMinor
+      }
+      case 'membership':
+        return this.voidMembership(tx, ref, sale, change)
+    }
+  }
+
+  /**
+   * `POST /payments/:id/refunds` on a holding's money (§8.4): the money would go back while the holding stays usable, so
+   * it is the void's. What stays open is the re-issue of a void's failed refund: the holding is gone and the order reads
+   * overpaid, so up to that much may go back. Goodwill above it is refused, or a void's uses would be refunded too.
+   */
+  async assertPaymentRefundable(tx: TenantTx, orderIds: readonly string[], amountMinor: number): Promise<void> {
+    const lines = await tx.orderLine.findMany({
+      where: { orderId: { in: [...orderIds] }, kind: OrderLineKind.product },
+      select: {
+        passes: { select: { voidedAt: true } },
+        memberships: { select: { voidedAt: true } },
+        giftVouchers: { select: { voidedAt: true } },
+      },
+    })
+    if (lines.length === 0) return
+    const voided = lines.every((line) =>
+      [...line.passes, ...line.memberships, ...line.giftVouchers].some((holding) => holding.voidedAt !== null),
+    )
+    if (amountMinor > (voided ? await this.ledger.overpaidOf(tx, orderIds) : 0))
+      throw notRefundable('This payment bought a holding: void the holding to refund it.')
+  }
+
+  /**
+   * A free cancel, a no-show at no fee or a move would post its reversal onto the voided pass, where nobody could spend
+   * the value or void it again. So staff give those uses back first, and the void then refunds the whole rest. A
+   * membership's free-time pass is not asked: it holds no value, and §8.4 has its use keep its booking.
+   */
+  private async assertNoUsesAhead(tx: TenantTx, passId: string): Promise<void> {
+    const uses = await tx.passUse.findMany({
+      where: { allowance: { passId }, booking: { status: { in: [...NOT_PLAYED] } } },
+      select: { bookingId: true, delta: true },
+    })
+    const drawn = new Map<string, number>()
+    for (const { bookingId, delta } of uses)
+      if (bookingId !== null) drawn.set(bookingId, (drawn.get(bookingId) ?? 0) - delta)
+    const bookingIds = [...drawn].filter(([, net]) => net > 0).map(([bookingId]) => bookingId)
+    if (bookingIds.length > 0)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.PASS_HAS_UPCOMING_USES,
+        'This pass has uses on bookings not yet played; give those uses back first.',
+        bookingIds.sort(),
+      )
+  }
+
+  private holdsValue(balanceMinor: number): number {
+    if (balanceMinor === 0) throw notRefundable('This holding has no value left.')
+    return balanceMinor
+  }
+
+  private async amountOf(tx: TenantTx, ref: HoldingRef, change: HoldingVoid): Promise<number> {
+    const amountMinor = (await this.refundable(tx, ref)) ?? change.amountMinor
+    if (amountMinor === null) throw new Error('A membership is voided with the amount staff entered.')
+    return amountMinor
+  }
+
+  private async post(
+    tx: TenantTx,
+    sale: HoldingSale,
+    holding: Parameters<typeof voidEntries>[0]['holding'],
+    amountMinor: number,
+    { actor, now }: HoldingVoid,
+  ): Promise<void> {
+    await this.ledger.post(tx, {
+      kind: LedgerTransactionKind.order_adjustment,
+      actor,
+      occurredAt: now,
+      entries: voidEntries({ orderId: sale.orderId, orderDuePartId: sale.duePartId, holding, amountMinor }),
+    })
+  }
+
+  /** Group row revoked, free-time pass voided; a use already drawn keeps its booking. Later periods stand. */
+  private async voidMembership(tx: TenantTx, ref: HoldingRef, sale: HoldingSale, change: HoldingVoid): Promise<number> {
+    const amountMinor = await this.amountOf(tx, ref, change)
+    await this.post(tx, sale, { kind: 'membership' }, amountMinor, change)
+    await tx.membership.update({ where: { id: ref.id }, data: { voidedAt: change.now }, select: { id: true } })
+    await this.groups.revokeBySale(tx, {
+      centreId: sale.centreId,
+      membershipId: ref.id,
+      updatedBy: change.updatedBy,
+    })
+    const freePasses = await tx.pass.findMany({
+      where: { membershipId: ref.id, voidedAt: null },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    })
+    for (const { id } of freePasses) await this.endPass(tx, await this.uses.lock(tx, id), sale, 0, change)
+    await this.audit.record(tx, {
+      entityType: 'Membership',
+      entityId: ref.id,
+      oldValues: { voidedAt: null },
+      newValues: { voidedAt: change.now, amountMinor },
+      anchors: { customerProfileId: sale.customerProfileId },
+    })
+    return amountMinor
+  }
+
+  /** What is left goes by `adjustment` uses, which post nothing: the void's entry has already taken the value. */
+  private async endPass(
+    tx: TenantTx,
+    pass: LockedPass,
+    sale: HoldingSale,
+    amountMinor: number,
+    { actor, now }: HoldingVoid,
+  ): Promise<void> {
+    let uses = 0
+    for (const allowance of pass.allowances) {
+      const remaining = remainingOf(allowance)
+      if (remaining === 0) continue
+      uses += remaining
+      await this.uses.write(
+        tx,
+        allowance,
+        { kind: PassUseKind.adjustment, delta: 0 - remaining, bookingId: null, reason: null, clientRequestId: null },
+        actor,
+        sale.centreId,
+      )
+    }
+    await tx.pass.update({ where: { id: pass.id }, data: { voidedAt: now }, select: { id: true } })
+    await this.audit.record(tx, {
+      entityType: 'Pass',
+      entityId: pass.id,
+      oldValues: { remaining: uses },
+      newValues: { remaining: 0, action: 'voided', uses: 0 - uses, amountMinor },
+      anchors: { customerProfileId: pass.holder.mergedIntoId ?? pass.holderProfileId },
+    })
+  }
+}

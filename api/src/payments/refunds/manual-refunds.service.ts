@@ -10,6 +10,7 @@ import { BookingSettlementService } from '../../booking/settlement/booking-settl
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { HoldingVoids } from '../../products/holdings/holding-voids.service'
 import { OrdersService } from '../../sales/orders/orders.service'
 import { RefundsService } from '../../sales/refunds/refunds.service'
 import { REFUND_INCLUDE, RefundMapper } from './refund.mapper'
@@ -43,6 +44,7 @@ export class ManualRefundsService {
     private readonly rowMapper: RefundRowMapper,
     private readonly outcomes: RefundOutcomes,
     private readonly audit: AuditService,
+    private readonly voids: HoldingVoids,
   ) {}
 
   @Transactional()
@@ -54,10 +56,12 @@ export class ManualRefundsService {
       where: { id: paymentId, deletedAt: null },
       select: { parts: { select: { orderId: true } } },
     })
-    await this.orders.lockOrders(tx, [...new Set(payment.parts.map((part) => part.orderId))])
+    const orderIds = [...new Set(payment.parts.map((part) => part.orderId))]
+    await this.orders.lockOrders(tx, orderIds)
     // After the locks, so a parallel double tap waits and finds the first answer.
     const replay = await this.answer(body.clientRequestId)
     if (replay.length > 0) return replay
+    await this.voids.assertPaymentRefundable(tx, orderIds, body.amountMinor)
     const { refunds, reopenedBookingIds } = await this.refunds.requestForPayment(tx, {
       paymentId,
       amountMinor: body.amountMinor,

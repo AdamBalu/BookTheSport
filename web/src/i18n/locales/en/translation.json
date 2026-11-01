@@ -390,6 +390,8 @@
     "PASS_NOT_APPLICABLE": "This pass cannot be used for this booking.",
     "PASS_USE_NEEDS_BOOKING": "A use of this service is drawn through a booking.",
     "HOLDING_VOID": "This item has been cancelled.",
+    "HOLDING_NOT_REFUNDABLE": "This item cannot be refunded.",
+    "PASS_HAS_UPCOMING_USES": "This pass has uses on bookings not yet played. Cancel them or give their uses back first.",
     "TENDERS_CHANGED": "The amounts have changed. Check them and confirm again.",
     "ACTIVITY_NAME_TAKEN": "The centre already has a sport with this name.",
     "RESOURCE_NAME_TAKEN": "One of the chosen sports already has a court with this name.",
@@ -2783,6 +2785,16 @@
         "created": "New pass",
         "changed": "Pass changed",
         "deleted": "Pass deleted"
+      },
+      "GiftVoucher": {
+        "created": "New voucher",
+        "changed": "Voucher changed",
+        "deleted": "Voucher deleted"
+      },
+      "Membership": {
+        "created": "New membership",
+        "changed": "Membership changed",
+        "deleted": "Membership deleted"
       },
       "DiscountCode": {
         "created": "New discount code",

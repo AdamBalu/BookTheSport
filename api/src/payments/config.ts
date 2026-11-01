@@ -19,6 +19,13 @@ export const WRITE_OFF_PATH = 'write-off'
 // A sale at the desk (passes design §8.3).
 export const RECEPTION_PRODUCT_SALES_PATH = 'reception/product-sales'
 
+// Voiding a holding (passes design §7).
+export const RECEPTION_PATH = 'reception'
+export const PASS_VOID_PATH = 'passes/:passId/void'
+export const VOUCHER_VOID_PATH = 'vouchers/:voucherId/void'
+export const MEMBERSHIP_VOID_PATH = 'memberships/:membershipId/void'
+export const VOID_PREVIEW_PATH = 'preview'
+
 // Credit (credit design §4). The customer's wallet, and the same account as the reception reads it.
 export const CREDIT_TAG = 'credit'
 export const WALLET_PATH = 'me/wallet'

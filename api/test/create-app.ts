@@ -64,7 +64,7 @@ const withTestDb = (builder: TestingModuleBuilder, db: TestDb): TestingModuleBui
     .overrideProvider(SESSION_LOCK)
     .useValue(db.sessionLock)
 
-interface TestAppOptions {
+export interface TestAppOptions {
   /** Replaces the env rate limits (test/config/.env.test sets them out of reach). */
   rateLimits?: RateLimitConfigData
   /** Extra modules, e.g. a spec-local probe controller that runs inside the real request pipeline. */

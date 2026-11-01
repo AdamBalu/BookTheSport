@@ -66,7 +66,11 @@ export class HoldingsService {
   /** One pass as the card shows it, after a write on it. */
   async getPass(passId: string): Promise<HoldingPassDto> {
     const pass = await this.txHost.tx.pass.findUniqueOrThrow({ where: { id: passId }, include: HELD_PASS })
-    return this.mapper.mapPassToDto(pass, { today: this.today(), tz: this.timezone() })
+    return this.mapper.mapPassToDto(pass, {
+      today: this.today(),
+      tz: this.timezone(),
+      passBalances: await this.ledger.passBalances(this.txHost.tx, [passId]),
+    })
   }
 
   /** What a sale's order delivered: one of the three (`ProductSaleDto`). The answer offers no renewal. */
@@ -82,7 +86,9 @@ export class HoldingsService {
     const membership = await tx.membership.findFirst({ where, include: HELD_MEMBERSHIP })
     const voucher = await tx.giftVoucher.findFirst({ where, include: HELD_VOUCHER })
     return {
-      pass: pass && this.mapper.mapPassToDto(pass, clock),
+      pass:
+        pass &&
+        this.mapper.mapPassToDto(pass, { ...clock, passBalances: await this.ledger.passBalances(tx, [pass.id]) }),
       membership: membership && this.mapper.mapMembershipToDto(membership, clock),
       voucher:
         voucher &&
@@ -173,6 +179,10 @@ export class HoldingsService {
         balances: await this.ledger.voucherBalances(
           tx,
           vouchers.map((voucher) => voucher.id),
+        ),
+        passBalances: await this.ledger.passBalances(
+          tx,
+          passes.map((pass) => pass.id),
         ),
         renewable: (productId) => onSale.has(productId),
       },

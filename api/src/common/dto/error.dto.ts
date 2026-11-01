@@ -204,6 +204,10 @@ export enum ErrorCodeEnum {
   PASS_NOT_APPLICABLE = 'PASS_NOT_APPLICABLE',
   PASS_USE_NEEDS_BOOKING = 'PASS_USE_NEEDS_BOOKING',
   HOLDING_VOID = 'HOLDING_VOID',
+  // passes design §8.4: a free-time pass, an imported or empty holding, or a payment whose money only a void may return.
+  HOLDING_NOT_REFUNDABLE = 'HOLDING_NOT_REFUNDABLE',
+  // A void of a pass with uses on a booking not yet played, whose ids are the details: a return would land on a dead account.
+  PASS_HAS_UPCOMING_USES = 'PASS_HAS_UPCOMING_USES',
   TENDERS_CHANGED = 'TENDERS_CHANGED',
   // passes G-V12: a service that is not booked has no courts, either way round.
   ACTIVITY_HAS_RESOURCES = 'ACTIVITY_HAS_RESOURCES',

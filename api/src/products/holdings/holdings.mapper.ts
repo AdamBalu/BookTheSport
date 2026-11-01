@@ -75,7 +75,11 @@ function arranged<T>(rows: Placed<T>[], today: LocalDate): T[] {
 export class HoldingsMapper {
   mapHoldingsToDto(
     rows: { passes: HeldPass[]; memberships: HeldMembership[]; vouchers: HeldVoucher[] },
-    extra: HoldingsClock & { balances: Map<string, number>; renewable: (productId: string) => boolean },
+    extra: HoldingsClock & {
+      balances: Map<string, number>
+      passBalances: Map<string, number>
+      renewable: (productId: string) => boolean
+    },
   ): HoldingsDto {
     return {
       passes: arranged(
@@ -93,7 +97,7 @@ export class HoldingsMapper {
     }
   }
 
-  mapPassToDto(pass: HeldPass, clock: HoldingsClock): HoldingPassDto {
+  mapPassToDto(pass: HeldPass, clock: HoldingsClock & { passBalances: Map<string, number> }): HoldingPassDto {
     return this.placePass(pass, clock).dto
   }
 
@@ -133,7 +137,10 @@ export class HoldingsMapper {
     }
   }
 
-  private placePass(pass: HeldPass, { today, tz }: HoldingsClock): Placed<HoldingPassDto> {
+  private placePass(
+    pass: HeldPass,
+    { today, tz, passBalances }: HoldingsClock & { passBalances: Map<string, number> },
+  ): Placed<HoldingPassDto> {
     const allowances = pass.allowances.map((allowance) => ({
       id: allowance.id,
       activityId: allowance.activityId,
@@ -163,6 +170,11 @@ export class HoldingsMapper {
         validUntil,
         state,
         fromMembership: pass.membershipId !== null,
+        refundable:
+          pass.voidedAt === null &&
+          pass.membershipId === null &&
+          pass.orderLineId !== null &&
+          (passBalances.get(pass.id) ?? 0) > 0,
         allowances,
       },
       live: state === HoldingPassStateEnum.USABLE,

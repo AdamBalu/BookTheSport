@@ -51,6 +51,10 @@ export class HoldingPassDto {
   @ApiProperty()
   fromMembership: boolean
 
+  /** Whether "Vrátit a zrušit" applies: sold here, not voided, with value left. The amount is the void's preview. */
+  @ApiProperty()
+  refundable: boolean
+
   @ApiProperty({ type: [HoldingAllowanceDto] })
   allowances: HoldingAllowanceDto[]
 }

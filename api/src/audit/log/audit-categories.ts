@@ -48,6 +48,8 @@ export const AUDIT_CATEGORIES: Record<AuditedEntity, AuditCategoryEnum> = {
   DiscountCode: SETTINGS,
   ProductSale: MONEY,
   Pass: MONEY,
+  GiftVoucher: MONEY,
+  Membership: MONEY,
 }
 
 /** The entity types of one category, for the query's filter. */

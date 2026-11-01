@@ -393,6 +393,8 @@
     "PASS_NOT_APPLICABLE": "Tuto permanentku na tuto rezervaci použít nejde.",
     "PASS_USE_NEEDS_BOOKING": "Na tuto službu se vstup odečítá přes rezervaci.",
     "HOLDING_VOID": "Tato položka je zrušená.",
+    "HOLDING_NOT_REFUNDABLE": "Tuto položku vrátit nejde.",
+    "PASS_HAS_UPCOMING_USES": "Permanentka má vstupy na rezervacích, které se ještě nehrály. Nejdřív je zrušte nebo z nich vraťte vstupy.",
     "TENDERS_CHANGED": "Částky se změnily. Zkontrolujte je a potvrďte znovu.",
     "ACTIVITY_NAME_TAKEN": "Sport s tímto názvem už v centru je.",
     "RESOURCE_NAME_TAKEN": "Kurt s tímto názvem už u některého z vybraných sportů je.",
@@ -2868,6 +2870,16 @@
         "created": "Nová permanentka",
         "changed": "Permanentka změněna",
         "deleted": "Permanentka smazána"
+      },
+      "GiftVoucher": {
+        "created": "Nový poukaz",
+        "changed": "Poukaz změněn",
+        "deleted": "Poukaz smazán"
+      },
+      "Membership": {
+        "created": "Nové členství",
+        "changed": "Členství změněno",
+        "deleted": "Členství smazáno"
       },
       "DiscountCode": {
         "created": "Nový slevový kód",

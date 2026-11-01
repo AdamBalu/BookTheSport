@@ -298,6 +298,7 @@ describe('Fulfilment and holdings', () => {
         validUntil: '2027-05-09',
         state: 'usable',
         fromMembership: false,
+        refundable: true,
         allowances: [
           expect.objectContaining({ activityId: ACT.squash, usesGranted: 5, remaining: 5, bookable: true }),
           expect.objectContaining({ activityId: ACT.tenis, usesGranted: 3, remaining: 1, bookable: true }),

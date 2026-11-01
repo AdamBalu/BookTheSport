@@ -67,6 +67,9 @@ export type AuditedEntity =
   // a sale at the desk (product, kind, price, order) and what moved on a pass (ids, uses, reason), never a code or a name.
   | 'ProductSale'
   | 'Pass'
+  // a void (design §10): the voucher's id, last 4 and amount; the membership's id and amount.
+  | 'GiftVoucher'
+  | 'Membership'
 
 type AuditValues = Record<string, unknown>
 

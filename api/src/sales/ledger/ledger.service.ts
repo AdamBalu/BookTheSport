@@ -6,6 +6,7 @@ import {
   OpenItemRow,
   openItems,
   outstandingRows,
+  overpaidOf,
   OwedRow,
   owedRows,
   passBalances,
@@ -77,6 +78,11 @@ export class LedgerService {
   /** What each voucher still holds, positive, before any live reservation. */
   voucherBalances(tx: TenantTx, voucherIds: readonly string[]): Promise<Map<string, number>> {
     return voucherBalances(tx, voucherIds)
+  }
+
+  /** What these orders hold beyond what they owe. */
+  overpaidOf(tx: TenantTx, orderIds: readonly string[]): Promise<number> {
+    return overpaidOf(tx, orderIds)
   }
 
   /** What a voucher can spend now: its balance less live gateway reservations. */

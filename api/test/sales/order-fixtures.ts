@@ -8,7 +8,7 @@ import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { OrderLineDraft, OrdersService } from '../../src/sales/orders/orders.service'
-import { createTestApp } from '../create-app'
+import { createTestApp, TestAppOptions } from '../create-app'
 import { inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { postFixtureLedger } from '../utils/ledger.utils'
 
@@ -59,8 +59,8 @@ export interface OrderFixtures {
 }
 
 /** The real AppModule on PGlite with centres, identities and the catalogue seeded. */
-export async function orderFixtures(): Promise<OrderFixtures> {
-  const app = await createTestApp()
+export async function orderFixtures(options: TestAppOptions = {}): Promise<OrderFixtures> {
+  const app = await createTestApp(options)
   const db = await seedTestCentres(app)
   await seedIdentities(db)
   await seedCatalogue(db)

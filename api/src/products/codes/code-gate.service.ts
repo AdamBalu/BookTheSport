@@ -9,6 +9,7 @@ import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { DiscountRuleFacts } from '../discounts/discount-inputs'
 import { discountRefusalOf } from '../discounts/discount-limits'
+import { holdingVoid } from '../passes/pass-uses.service'
 import { voucherCodeHash } from '../vouchers/voucher-code'
 import { CodeActor } from './code-attempts'
 import { CodeAttemptsService } from './code-attempts.service'
@@ -47,7 +48,7 @@ export interface GatedDiscount {
 export type CodeResolution =
   | { kind: 'discount'; code: DiscountRow }
   | { kind: 'voucher'; voucher: GatedVoucher }
-  | { kind: 'refused'; reason: CodeReasonEnum; of: 'voucher' | null }
+  | { kind: 'refused'; reason: CodeReasonEnum; of: 'voucher' | null; voided?: boolean }
 
 /** A wrong or unknown code: `CodeRouteInterceptor` counts it once the request's transaction has rolled back. */
 export class WrongCodeException extends AppException {
@@ -68,7 +69,9 @@ const REFUSALS: Record<Exclude<CodeReasonEnum, CodeReasonEnum.NOT_VALID>, [Error
 }
 
 /** A right code that can't be used now says why; no attempt is counted, since whoever has it can already spend it. */
-const refusal = (reason: CodeReasonEnum): AppException => {
+const refusal = (resolved: CodeResolution): AppException => {
+  if (resolved.kind === 'refused' && resolved.voided) return holdingVoid()
+  const reason = resolved.kind === 'refused' ? resolved.reason : CodeReasonEnum.NOT_VALID
   if (reason === CodeReasonEnum.NOT_VALID)
     return new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CODE_NOT_VALID, 'This code is not valid.')
   const [code, message] = REFUSALS[reason]
@@ -107,12 +110,14 @@ export class CodeGate {
       select: { id: true, codeLast4: true, validUntil: true, voidedAt: true },
     })
     if (!voucher) return { kind: 'refused', reason: CodeReasonEnum.NOT_VALID, of: null }
+    // `CodeCheckDto` has no reason for this, so the check reads `empty`; what would spend it reads `HOLDING_VOID`.
+    if (voucher.voidedAt !== null) return { kind: 'refused', reason: CodeReasonEnum.EMPTY, of: 'voucher', voided: true }
     const today = todayIn(centre.timezone, now)
     const validUntil = voucher.validUntil === null ? null : toLocalDate(voucher.validUntil)
     if (validUntil !== null && today > validUntil)
       return { kind: 'refused', reason: CodeReasonEnum.EXPIRED, of: 'voucher' }
     // What it can spend: a live gateway payment's reservation is already gone, wherever the code is read (§4.1).
-    const remainingMinor = voucher.voidedAt === null ? await this.ledger.voucherAvailable(tx, voucher.id, now) : 0
+    const remainingMinor = await this.ledger.voucherAvailable(tx, voucher.id, now)
     if (remainingMinor <= 0) return { kind: 'refused', reason: CodeReasonEnum.EMPTY, of: 'voucher' }
     return { kind: 'voucher', voucher: { id: voucher.id, last4: voucher.codeLast4, remainingMinor, validUntil } }
   }
@@ -154,14 +159,13 @@ export class CodeGate {
   ): Promise<GatedDiscount> {
     const resolved = await this.resolve(tx, code, ctx.actor, ctx.now)
     if (resolved.kind === 'refused' && resolved.of === null) throw new WrongCodeException(ctx.actor)
-    if (resolved.kind !== 'discount')
-      throw refusal(resolved.kind === 'refused' ? resolved.reason : CodeReasonEnum.NOT_VALID)
+    if (resolved.kind !== 'discount') throw refusal(resolved)
     const reason = await this.discountRefusal(tx, resolved.code, {
       activityId: ctx.activityId,
       customerProfileId: ctx.actor.customerProfileId,
       now: ctx.now,
     })
-    if (reason !== null) throw refusal(reason)
+    if (reason !== null) throw refusal({ kind: 'refused', reason, of: null })
     const { id, version, maxUses, maxUsesPerCustomer, discountRule } = resolved.code
     const { activityId: _activityId, ...rule } = discountRule
     return { id, version, limited: maxUses !== null || maxUsesPerCustomer !== null, rule }
@@ -175,7 +179,7 @@ export class CodeGate {
     const resolved = await this.resolve(tx, code, actor, now)
     if (resolved.kind === 'voucher') return resolved.voucher
     if (resolved.kind === 'refused' && resolved.of === null) throw new WrongCodeException(actor)
-    throw refusal(resolved.kind === 'refused' ? resolved.reason : CodeReasonEnum.NOT_VALID)
+    throw refusal(resolved)
   }
 
   /**

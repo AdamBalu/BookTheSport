@@ -21,6 +21,7 @@ import { CodesService } from './codes/codes.service'
 import { DiscountCodesController } from './discounts/discount-codes.controller'
 import { DiscountCodesMapper } from './discounts/discount-codes.mapper'
 import { DiscountCodesService } from './discounts/discount-codes.service'
+import { HoldingVoids } from './holdings/holding-voids.service'
 import { HoldingsMapper } from './holdings/holdings.mapper'
 import { HoldingsService } from './holdings/holdings.service'
 import { MyHoldingsController } from './holdings/my-holdings.controller'
@@ -67,6 +68,7 @@ import { VoucherSpendService } from './vouchers/voucher-spend'
     DiscountCodesMapper,
     HoldingsService,
     HoldingsMapper,
+    HoldingVoids,
     ProductSalesService,
     CodeAttemptsService,
     CodeGate,
@@ -80,6 +82,7 @@ import { VoucherSpendService } from './vouchers/voucher-spend'
   ],
   exports: [
     HoldingsService,
+    HoldingVoids,
     ProductSalesService,
     CodeAttemptsService,
     CodeGate,
