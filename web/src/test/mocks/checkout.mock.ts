@@ -179,11 +179,13 @@ export const confirmedOrder = (totalMinor: number, resourceIds: string[] = [KURT
 export const priceHandler = (
   requests: BookingPriceRequestDto[] = [],
   answer: (body: BookingPriceRequestDto) => BookingPriceDto | Response = (body) => quoteOf(body),
+  held: Promise<void> = Promise.resolve(),
 ) =>
   http.post(PRICE_URL, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const body = (await request.json()) as BookingPriceRequestDto
     requests.push(body)
+    await held
     const answered = answer(body)
     return answered instanceof Response ? answered : HttpResponse.json(answered)
   })

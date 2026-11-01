@@ -1,17 +1,24 @@
 import { generatePath, Route, Routes } from 'react-router'
 import { vi } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
 
 import { PAYMENT_RETURN_ROUTE } from 'src/app/routes'
 import { confirmedOrder, heldOrder, myOrderHandler, ORDER_ID, orderHandler } from 'src/test/mocks/checkout.mock'
-import { myPayment, PAYMENT_ID, receipt, refreshHandler } from 'src/test/mocks/payments.mock'
+import { GATEWAY_URL, myPayment, PAYMENT_ID, receipt, refreshHandler } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { leavePage } from 'src/utils/leavePage'
 
 import { PaymentReturnView } from './PaymentReturnView'
 
 import type { MyOrderDto, MyPaymentDto } from 'src/api/model'
+
+vi.mock('src/utils/leavePage', () => ({ leavePage: vi.fn() }))
+
+const RESUME = 'Continue the payment'
+const WAITING = 'Waiting for the payment to be confirmed'
 
 const paidOrder = (): MyOrderDto => {
   const order = confirmedOrder(37000)
@@ -50,6 +57,20 @@ describe('PaymentReturnView', () => {
     expect(await screen.findByText('Online payment')).toBeInTheDocument()
     expect(screen.getByText(/^CZK.370$/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Paid' })).not.toBeInTheDocument()
+  })
+
+  it('offers the way back to the gateway while the payment is live', async () => {
+    renderReturn([myPayment({ redirectUrl: GATEWAY_URL })], confirmedOrder(37000))
+
+    await userEvent.click(await screen.findByRole('button', { name: RESUME }))
+    expect(leavePage).toHaveBeenCalledWith(GATEWAY_URL)
+  })
+
+  it('has no way back to the gateway before the gateway has answered', async () => {
+    renderReturn([myPayment()], confirmedOrder(37000))
+
+    expect(await screen.findByText(WAITING)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: RESUME })).not.toBeInTheDocument()
   })
 
   it('asks every 3 s, says paid when the server does, with the code and the document', async () => {

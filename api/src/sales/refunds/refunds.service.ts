@@ -485,6 +485,22 @@ export class RefundsService {
   }
 
   /**
+   * The `failed` refunds whose payment has nothing left to refund: other refunds, which have not failed, took all of it.
+   * A failed refund with no payment is not one: nothing here can say what became of its money.
+   */
+  async failedWithNothingLeft(tx: TenantTx): Promise<string[]> {
+    const failed = await tx.refund.findMany({
+      where: { status: RefundStatus.failed, paymentId: { not: null } },
+      select: { id: true, paymentId: true },
+    })
+    const paymentIds = [...new Set(failed.flatMap(({ paymentId }) => (paymentId === null ? [] : [paymentId])))]
+    const left = new Set(
+      (await this.remainingOf(tx, { paymentId: { in: paymentIds } })).map(({ paymentId }) => paymentId),
+    )
+    return failed.filter(({ paymentId }) => paymentId !== null && !left.has(paymentId)).map(({ id }) => id)
+  }
+
+  /**
    * What each paid payment still has per due part and booking: its parts less what its refunds that have not failed
    * took from them, as those refunds' own entries say. Newest payment first.
    */

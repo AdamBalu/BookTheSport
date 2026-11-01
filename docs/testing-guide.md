@@ -332,7 +332,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 - [ ] **With it** (`test-reception-refund` or `test-centre-admin`): the dialog shows "Vrátit", how it splits ("… hotově", "… na kartu přes Comgate") or "na kredit zákazníka", "Kam vrátit" and "Důvod". Confirming without a reason asks for one; "Jiný důvod" asks for a note. A cancel under a closure has "Uzavírka" already chosen.
 ### Platby dne (`/reception/payments`, as `test-reception` with the app code)
 
-- [ ] **The day:** the rows of today with "Podle způsobu platby", "Podle personálu" and "Hotovost" beside them, plain lists with no tiles. ‹ › moves a day; a day with nothing says "Tento den žádné platby." and "Export CSV" is off.
+- [ ] **The day:** the rows of today with "Podle způsobu platby", "Podle personálu" and "Hotovost" beside them, plain lists with no tiles. ‹ › moves a day, and the day between them opens the calendar, with past months and on a phone with "Použít"; a day with nothing says "Tento den žádné platby." and "Export CSV" is off.
 - [ ] **A refund and a test row:** a refund reads negative, "Vrácení · …". A payment made on the local stand-in for Comgate is marked "Test" and stays out of every sum ("1 testovací se nepočítá").
 - [ ] **The filter:** "Všichni" is a dropdown of the staff; a pick narrows the rows and the lists.
 - [ ] **Export CSV** downloads the day as the filter shows it, with no customer names.
@@ -344,6 +344,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 - [ ] `test-reception` has no "Vrácení" in the menu, and the address says there is no access.
 - [ ] **"Ke kontrole" first:** "Zkontrolujte v Comgate" with "Proběhlo" and "Neproběhlo", "Nepovedlo se" with "Vrátit znovu". Nothing asks Comgate here: the person looks in its portal and writes down what they found. "Proběhlo" moves it to "Ostatní" as "Zadáno".
 - [ ] **"Ostatní":** "Zadává se" until the job sends it, "Zadáno" for a gateway refund, "Vráceno" for cash, terminal and credit. "Neproběhlo" stays on "Zadáno", for a rejection Comgate reports later by e-mail.
+- [ ] **A failed refund that has been sent again:** once nothing is left to refund of that payment, "Nepovedlo se" moves from "Ke kontrole" to "Ostatní", with no "Vrátit znovu". While money is still left it stays in "Ke kontrole", and if the new refund fails too, both are back there.
 - [ ] **"Vrátit platbu"** (from "Vrátit znovu", or "Vrátit" in the day's panel): digits only with the unit inside, "vrátit lze nejvýše …" from the server, more than that is refused on the spot. "Kam vrátit", how it goes back, "Důvod", a note with "Jiný důvod". On a booking that still runs it says the amount will show as due again.
 
 ### Platba online (as `test-customer`, on jih)
@@ -353,6 +354,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] Pick a Squash time and go on to "Shrnutí a platba". "Platba" lists the device's wallet (Google Pay in Chrome or on Android, Apple Pay on an iPhone), "Karta nebo bankovní převod" and "Na recepci při příchodu". The button says "Zaplatit 370 Kč"; with the desk chosen it says "Potvrdit rezervaci".
 - [ ] Add a racket, pick "MultiSport" with 1 card and "Karta nebo bankovní převod" under "Doplatek", then "Zaplatit". On the gateway's page wait past 30 seconds: the hold stays.
 - [ ] "Zrušit" on that page: "Platba je zrušená" with the countdown cut to at most 10 minutes. "Zpět k platbě" opens checkout with the same add-on, card count and method.
+- [ ] Tick an add-on: "Zaplatit" is off for a moment with the old sum, then on with the new one. The gateway's page asks for that sum.
 - [ ] "Zaplatit" again, then the browser's back button: "Platba už probíhá" with "Pokračovat v platbě" and "Zrušit platbu". A reload shows the same.
 - [ ] "Pokračovat v platbě", then "Zaplatit" on the gateway's page: "Čekáme na potvrzení platby" for a moment, then "Zaplaceno" with the code, the booking, "Zaplaceno 370 Kč" and the document ("Doklad TEST-…" once it is rendered). The reception calendar shows the block as paid.
 - [ ] Sportcentrum Sever has no gateway: nothing there offers online payment.
@@ -362,7 +364,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **Moje platby** (`test-customer`): Profil, the row "Moje platby". Each payment shows what it was for, the date and how it was paid ("online", "hotově", "terminál"), the amount and its status. Documents are links to their PDFs; until a PDF is rendered the row says "Doklad se připravuje".
 - [ ] **Invoice:** "Vystavit fakturu" on a paid payment. A wrong IČO or DIČ says what is wrong. Once issued, the invoice is on the row and the button is gone: a payment has one invoice.
 - [ ] **An unpaid booking:** `test-customer`, "Moje rezervace": the Tenis in six days has "Zaplatit online" on its card and "Zaplatit online 550 Kč" in its detail. "Zaplatit" on the gateway's page and the booking reads paid.
-- [ ] **A debt:** `test-customer-trusted` (400 Kč) or `test-customer-debt` (150 Kč): the picker shows "Dlužíte … Online rezervovat můžete po zaplacení." with "Zaplatit online". Once paid the notice is gone and booking works. The button again during a running payment opens that payment's page.
+- [ ] **A debt:** `test-customer-trusted` (400 Kč) or `test-customer-debt` (150 Kč): the picker shows "Dlužíte … Online rezervovat můžete po zaplacení." with "Zaplatit online". Once paid the notice is gone and booking works. The button again during a running payment opens that payment's page, "Čekáme na potvrzení platby" with "Pokračovat v platbě", which goes back to the gateway's page.
 - [ ] Sportcentrum Sever has no gateway: no "Zaplatit online" on a debt or a booking there.
 
 ## 3. Coming next (not testable yet)

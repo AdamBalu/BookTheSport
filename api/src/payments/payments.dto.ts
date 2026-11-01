@@ -108,6 +108,10 @@ export class MyPaymentDto {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   heldOrderId: string | null
 
+  /** The gateway's page while the payment is in flight, so the customer can go back to it; null before it answered. */
+  @ApiProperty({ type: String, nullable: true })
+  redirectUrl: string | null
+
   /** While the held order is still held; the time the customer has left to retry. */
   @ApiProperty({ type: Date, nullable: true })
   holdExpiresAt: Date | null

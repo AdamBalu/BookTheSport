@@ -17,7 +17,7 @@ export const SidebarWho = ({ initials, name, role, onSignOut, className }: Sideb
         <Typography variant="subtitle1" noWrap>
           {name}
         </Typography>
-        <Typography variant="caption" component="p" noWrap>
+        <Typography variant="caption" component="p">
           {role}
         </Typography>
       </WhoText>

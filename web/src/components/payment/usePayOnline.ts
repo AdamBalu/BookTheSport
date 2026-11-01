@@ -22,7 +22,7 @@ const REFUSAL_COPY: Partial<Record<ErrorCode, string>> = {
 
 // Paying later, from a booking or the debt notice (payments design §2.12): the amount is the server's, and the answer
 // sends the customer to the gateway. A live payment found instead is shown on its return page, which reads what became
-// of it. `leaving` holds the button until the page unloads; the back button can restore this page from the cache.
+// of it and has the way back to the gateway. `leaving` holds the button until the page unloads; the back button can restore this page from the cache.
 export const usePayOnline = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()

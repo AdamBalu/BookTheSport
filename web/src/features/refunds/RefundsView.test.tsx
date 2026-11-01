@@ -12,6 +12,8 @@ import { RefundsView } from './RefundsView'
 
 import type { RefundRowDto, ResolveRefundDto } from 'src/api/model'
 
+const REFUND_AGAIN = 'Refund again'
+
 const open = (rows: () => RefundRowDto[], seen?: { queries?: string[]; resolved?: ResolveRefundDto[] }) => {
   mockViewport('desktop')
   server.use(
@@ -31,9 +33,32 @@ describe('RefundsView (G-P4)', () => {
     open(() => [refundRow()], seen)
     await screen.findByText('Lucie Marková')
 
-    expect(seen.queries).toContain('?status=needs_check&status=failed&pageSize=50&pageNumber=0')
+    expect(seen.queries).toContain('?section=check&pageSize=50&pageNumber=0')
     const headings = screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)
     expect(headings).toEqual(['To check', 'Others'])
+  })
+
+  it('shows a failed refund with nothing left under "Others", with no way to send it again', async () => {
+    const failed = (id: string, name: string) =>
+      refundRow({ id, status: 'failed', customer: { id: 'c', name, anonymised: false } })
+    mockViewport('desktop')
+    server.use(
+      meHandler(() => staffMe('reception')),
+      ...refundsHandlers({
+        rows: () => [failed('r1', 'Money left'), failed('r2', 'Nothing left')],
+        overtaken: ['r2'],
+      }),
+      ...deskPaymentHandlers(),
+    )
+    renderWithProviders(<RefundsView />)
+
+    const toCheck = within(await screen.findByRole('table', { name: 'To check' }))
+    const others = within(await screen.findByRole('table', { name: 'Others' }))
+    expect(toCheck.getByText('Money left')).toBeInTheDocument()
+    expect(toCheck.queryByText('Nothing left')).not.toBeInTheDocument()
+    expect(toCheck.getByRole('button', { name: REFUND_AGAIN })).toBeInTheDocument()
+    expect(others.getByText('Nothing left')).toBeInTheDocument()
+    expect(others.queryByRole('button', { name: REFUND_AGAIN })).not.toBeInTheDocument()
   })
 
   it('words the statuses as §10.3 has them: only a gateway refund reads "Submitted"', async () => {

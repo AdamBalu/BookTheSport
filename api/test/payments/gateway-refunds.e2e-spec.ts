@@ -695,6 +695,61 @@ describe('Gateway refunds', () => {
   })
 
   describe('GET /refunds', () => {
+    describe('section', () => {
+      const idsOf = async (section: string) => {
+        const res = await request(app.getHttpServer())
+          .get(`${QUEUE}?section=${section}&pageSize=1000`)
+          .set(getAuthHeader('test-reception-refund'))
+          .expect(200)
+        return (res.body as { data: { id: string }[] }).data.map(({ id }) => id)
+      }
+      const failedRefund = async (paymentId: string, amountMinor: number, ms: number) => {
+        const refundId = await refunded(paymentId, amountMinor)
+        comgateFake.answerNextRefund('1402')
+        await runSender(ms)
+        expect((await refundOf(refundId)).status).toBe('failed')
+        return refundId
+      }
+
+      it('a failed refund leaves "check" for "other" once nothing is left, and comes back if the money does', async () => {
+        const { paymentId, amountMinor } = await paid()
+        const failedId = await failedRefund(paymentId, amountMinor, MINUTE)
+        expect(await idsOf('check')).toContain(failedId)
+        expect(await idsOf('other')).not.toContain(failedId)
+
+        const again = await refunded(paymentId, amountMinor)
+        expect(await idsOf('check')).not.toContain(failedId)
+        expect(await idsOf('other')).toEqual(expect.arrayContaining([failedId, again]))
+
+        await runSender(2 * MINUTE)
+        expect((await refundOf(again)).status).toBe('accepted')
+        expect(await idsOf('check')).not.toContain(failedId)
+        expect(await idsOf('other')).toEqual(expect.arrayContaining([failedId, again]))
+
+        expect((await resolve(again, 'failed')).status).toBe(200)
+        expect(await idsOf('check')).toEqual(expect.arrayContaining([failedId, again]))
+        expect(await idsOf('other')).not.toContain(failedId)
+      })
+
+      it('a failed refund stays in "check" while its payment has money left, and needs_check always does', async () => {
+        const { paymentId, amountMinor } = await paid()
+        const half = Math.floor(amountMinor / 2)
+        const failedId = await failedRefund(paymentId, half, MINUTE)
+        const secondHalf = await refunded(paymentId, half)
+        await runSender(2 * MINUTE)
+        expect((await refundOf(secondHalf)).status).toBe('accepted')
+        expect(await idsOf('check')).toContain(failedId)
+
+        const whole = await paid()
+        const unknownId = await refunded(whole.paymentId, whole.amountMinor)
+        comgateFake.answerNextRefund('unknown')
+        await runSender(3 * MINUTE)
+        expect((await refundOf(unknownId)).status).toBe('needs_check')
+        expect(await idsOf('check')).toContain(unknownId)
+        expect(await idsOf('other')).not.toContain(unknownId)
+      })
+    })
+
     it('is staff-only and needs the Refund permission', async () => {
       await expectStaffProtected(app, 'get', QUEUE, { minRole: StaffRoleEnum.RECEPTION })
       const reception = await request(app.getHttpServer()).get(QUEUE).set(getAuthHeader('test-reception'))

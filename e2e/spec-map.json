@@ -261,7 +261,8 @@
     "staff-phone-nav.spec.ts": [
       "web/src/features/staff/**",
       "web/src/features/daily-payments/**",
-      "web/src/features/refunds/**"
+      "web/src/features/refunds/**",
+      "api/src/payments/refunds/**"
     ],
     "staff.spec.ts": ["web/src/features/staff/**", "api/src/staff/**", "api/src/apis/keycloak-admin/**"],
     "support-access.spec.ts": ["web/src/features/support-access/**", "api/src/platform/**"]

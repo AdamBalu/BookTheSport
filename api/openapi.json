@@ -10074,6 +10074,14 @@
             }
           },
           {
+            "name": "section",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RefundSection"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -27011,6 +27019,10 @@
             "format": "uuid",
             "nullable": true
           },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true
+          },
           "holdExpiresAt": {
             "format": "date-time",
             "type": "string",
@@ -27049,6 +27061,7 @@
           "orderIds",
           "bookingIds",
           "heldOrderId",
+          "redirectUrl",
           "holdExpiresAt",
           "documents",
           "refunds",
@@ -27591,6 +27604,13 @@
           "reason",
           "clientRequestId",
           "amountMinor"
+        ]
+      },
+      "RefundSection": {
+        "type": "string",
+        "enum": [
+          "check",
+          "other"
         ]
       },
       "RefundRowDto": {

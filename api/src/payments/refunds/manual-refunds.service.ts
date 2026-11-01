@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, RefundStatus, Tender } from '../../../generated/prisma'
+import { ActorKind, Prisma, RefundStatus, Tender } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { assertMayRefund } from '../../auth/authorization/staff-permissions'
@@ -15,7 +15,7 @@ import { RefundsService } from '../../sales/refunds/refunds.service'
 import { REFUND_INCLUDE, RefundMapper } from './refund.mapper'
 import { RefundOutcomes } from './refund-outcomes'
 import { REFUND_ROW_INCLUDE, RefundRowMapper } from './refund-row.mapper'
-import { RefundRowDto, RefundsQuery } from './refund-rows.dto'
+import { RefundRowDto, RefundSectionEnum, RefundsQuery } from './refund-rows.dto'
 import { CreateRefundDto, RefundDto, ResolveRefundDto } from './refunds.dto'
 import { RefundOutcomeEnum } from './refunds.enum'
 
@@ -85,7 +85,10 @@ export class ManualRefundsService {
   async getAll(query: RefundsQuery): Promise<{ data: RefundRowDto[]; total: number }> {
     this.staffWhoMayRefund()
     const tx = this.txHost.tx
-    const where = query.status === undefined ? {} : { status: { in: query.status } }
+    const where: Prisma.RefundWhereInput = {
+      ...(query.status === undefined ? {} : { status: { in: query.status } }),
+      AND: query.section === undefined ? [] : [await this.sectionWhere(query.section)],
+    }
     const rows = await tx.refund.findMany({
       where,
       include: REFUND_ROW_INCLUDE,
@@ -94,6 +97,19 @@ export class ManualRefundsService {
       skip: query.pageNumber * query.pageSize,
     })
     return { data: rows.map((row) => this.rowMapper.mapRowToDto(row)), total: await tx.refund.count({ where }) }
+  }
+
+  /** A `failed` refund asks for a person only while its payment has money left to send (G-P4). */
+  private async sectionWhere(section: RefundSectionEnum): Promise<Prisma.RefundWhereInput> {
+    const overtaken = await this.refunds.failedWithNothingLeft(this.txHost.tx)
+    return section === RefundSectionEnum.CHECK
+      ? { status: { in: [RefundStatus.needs_check, RefundStatus.failed] }, id: { notIn: overtaken } }
+      : {
+          OR: [
+            { status: { in: [RefundStatus.pending, RefundStatus.sending, RefundStatus.accepted] } },
+            { id: { in: overtaken } },
+          ],
+        }
   }
 
   /**

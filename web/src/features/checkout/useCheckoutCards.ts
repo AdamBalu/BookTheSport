@@ -86,6 +86,7 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns, resto
     benefit,
     goneName: gone.name,
     change: answered ? change : null,
+    answered,
     waiting: chosen !== null && !answered,
     prepayRefused: chosen !== null && answered && query.isSuccess && payableMethods(price.checkout).length === 0,
     noMethod: !payable && !chosen && offers.length === 0,

@@ -13,7 +13,7 @@ import { mayRefund } from 'src/components/payment/mayRefund'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { type RefundRowActions, RefundRows } from './RefundRows'
-import { CHECK_STATUSES, OTHER_STATUSES, useRefundRows } from './refunds.queries'
+import { useRefundRows } from './refunds.queries'
 import { Block, MutedLine } from './Refunds.styles'
 import { ResolveRefundDialog, type ResolveRequest } from './ResolveRefundDialog'
 
@@ -78,8 +78,8 @@ const RefundSection = ({ query, title, caption, empty, ...actions }: SectionProp
 export const RefundsView = () => {
   const { t } = useTranslation()
   const staff = useMe().data?.staff
-  const check = useRefundRows(CHECK_STATUSES)
-  const other = useRefundRows(OTHER_STATUSES)
+  const check = useRefundRows('check')
+  const other = useRefundRows('other')
   const [resolving, setResolving] = useState<ResolveRequest | null>(null)
   const [reissuing, setReissuing] = useState<RefundRequest | null>(null)
   if (!mayRefund(staff)) return <ForbiddenView />
@@ -103,7 +103,7 @@ export const RefundsView = () => {
         empty={noneToCheck}
         {...actions}
       />
-      <RefundSection query={other} title={t('refunds.other.title')} empty={noneAtAll} {...actions} />
+      <RefundSection query={other} title={t('refunds.other.title')} empty={noneAtAll} {...actions} onReissue={null} />
       <ResolveRefundDialog
         request={resolving}
         onClose={() => {

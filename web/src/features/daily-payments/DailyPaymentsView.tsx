@@ -3,6 +3,7 @@ import { IconButton, Typography } from '@mui/material'
 
 import { formatDayLabel, formatDayMonth, formatWeekday, formatWeekdayName } from 'src/components/date/dateFormat'
 import { dayjs } from 'src/components/date/dayjs'
+import { DayTitlePicker } from 'src/components/date/DayTitlePicker'
 import { ChevronLeftIcon, ChevronRightIcon } from 'src/components/icons/icons'
 import { PageStack } from 'src/components/PageStack'
 import { SegmentedControl } from 'src/components/SegmentedControl'
@@ -37,9 +38,13 @@ export const DailyPaymentsView = () => {
       >
         <ChevronLeftIcon />
       </IconButton>
-      <Typography variant="h2" component="p" className="tnum">
-        {dayTitle}
-      </Typography>
+      <DayTitlePicker
+        title={dayTitle}
+        date={date}
+        onChange={(next) => {
+          update({ date: next })
+        }}
+      />
       <IconButton
         aria-label={t('dailyPayments.nextDay')}
         onClick={() => {

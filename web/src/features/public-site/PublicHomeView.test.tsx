@@ -45,7 +45,7 @@ describe('PublicHomeView', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: jihCentre.name })).toBeInTheDocument()
     expect(screen.getByText('Squash, badminton, padel a tenis v Brně-Jihu')).toBeInTheDocument()
-    expect(screen.getByText(/platí se na recepci/)).toBeInTheDocument()
+    expect(screen.getByText(/Rezervujte si čas online/)).toBeInTheDocument()
     const photos = within(screen.getByRole('region', { name: 'Photos of the centre' })).getAllByRole('img')
     expect(photos).toHaveLength(3)
     expect(photos[0]).toHaveAccessibleName('Photo of the centre 1 of 3')
@@ -160,7 +160,7 @@ describe('PublicHomeView', () => {
 
     const tile = await screen.findByRole('link', { name: 'Book Squash' })
     const photos = screen.getByRole('region', { name: 'Photos of the centre' })
-    const description = screen.getByText(/platí se na recepci/)
+    const description = screen.getByText(/Rezervujte si čas online/)
     const place = screen.getByRole('region', { name: 'Address' })
     const follows = (a: Element, b: Element) => a.compareDocumentPosition(b) === Node.DOCUMENT_POSITION_FOLLOWING
     expect(follows(tile, photos)).toBe(true)

@@ -40,6 +40,26 @@ const open = (
 }
 
 describe('DailyPaymentsView (G-P5)', () => {
+  it('the day title opens the date picker, and a picked day is the one read; the arrows still move by one', async () => {
+    const seen = { daily: [] as string[] }
+    const user = open({}, ...dailyHandlers({ seen }))
+    await screen.findByRole('table', { name: 'Payments of the day' })
+
+    await user.click(screen.getByRole('button', { name: /^Pick a day/ }))
+    await user.click(await screen.findByRole('gridcell', { name: '3 November' }))
+    await waitFor(() => {
+      expect(seen.daily.at(-1)).toContain('date=2026-11-03')
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('gridcell', { name: '3 November' })).not.toBeInTheDocument()
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+    await waitFor(() => {
+      expect(seen.daily.at(-1)).toContain('date=2026-11-02')
+    })
+  })
+
   it('shows the rows and plain lists, a refund row negative, a test row marked, with no tile', async () => {
     open({}, ...dailyHandlers())
     const table = within(await screen.findByRole('table', { name: 'Payments of the day' }))

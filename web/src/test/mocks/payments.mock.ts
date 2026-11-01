@@ -22,6 +22,7 @@ export const myPayment = (change: Partial<MyPaymentDto> = {}): MyPaymentDto => (
   orderIds: [ORDER_ID],
   bookingIds: ['b0000000-0000-4000-8000-000000000001'],
   heldOrderId: ORDER_ID,
+  redirectUrl: null,
   holdExpiresAt: '2026-10-30T15:35:00.000Z',
   documents: [],
   refunds: [],

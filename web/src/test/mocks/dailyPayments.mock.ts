@@ -212,10 +212,12 @@ export const deskPaymentHandlers = ({
 
 export const refundsHandlers = ({
   rows = () => [refundRow()],
+  overtaken = [],
   resolve,
   seen,
 }: {
   rows?: () => RefundRowDto[]
+  overtaken?: string[]
   resolve?: () => { status: number; code: ErrorCode } | null
   seen?: { queries?: string[]; resolved?: ResolveRefundDto[] }
 } = {}) => [
@@ -223,8 +225,10 @@ export const refundsHandlers = ({
     if (!isAuthorized(request)) return unauthorized()
     const { search, searchParams } = new URL(request.url)
     seen?.queries?.push(search)
-    const statuses = searchParams.getAll('status')
-    return HttpResponse.json(page(rows().filter(({ status }) => statuses.includes(status))))
+    const toCheck = ({ id, status }: RefundRowDto) =>
+      status === 'needs_check' || (status === 'failed' && !overtaken.includes(id))
+    const wanted = searchParams.get('section') === 'check'
+    return HttpResponse.json(page(rows().filter((row) => toCheck(row) === wanted)))
   }),
   http.post(`${API}/refunds/:id/resolve`, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()

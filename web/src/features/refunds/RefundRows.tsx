@@ -25,7 +25,8 @@ import type { RefundRowDto } from 'src/api/model'
 
 export type RefundRowActions = {
   onResolve: (row: RefundRowDto, outcome: 'accepted' | 'failed') => void
-  onReissue: (row: RefundRowDto) => void
+  // Null under "Ostatní": a failed refund there has nothing left to send, so another try could only be refused.
+  onReissue: ((row: RefundRowDto) => void) | null
 }
 
 type RowsProps = RefundRowActions & { label: string; rows: readonly RefundRowDto[] }
@@ -57,7 +58,7 @@ const Actions = ({ row, onResolve, onReissue }: RefundRowActions & { row: Refund
         </Action>
       </>
     )
-  if (row.status === 'failed' && row.paymentId !== null)
+  if (row.status === 'failed' && row.paymentId !== null && onReissue)
     return (
       <Action
         size="small"
@@ -83,9 +84,9 @@ const Actions = ({ row, onResolve, onReissue }: RefundRowActions & { row: Refund
   return null
 }
 
-const hasActions = (row: RefundRowDto) =>
+const hasActions = (row: RefundRowDto, reissues: boolean) =>
   row.status === 'needs_check' ||
-  (row.status === 'failed' && row.paymentId !== null) ||
+  (row.status === 'failed' && row.paymentId !== null && reissues) ||
   (row.status === 'accepted' && row.tender === 'gateway')
 
 // G-P4's table and, on a phone, its list.
@@ -122,7 +123,7 @@ export const RefundRows = ({ label, rows, onResolve, onReissue }: RowsProps) => 
                 </AmountText>
                 <StatusBadge tone={text.tone}>{text.status}</StatusBadge>
               </CardEnd>
-              {hasActions(row) && (
+              {hasActions(row, onReissue !== null) && (
                 <CardActions>
                   <Actions row={row} {...actions} />
                 </CardActions>

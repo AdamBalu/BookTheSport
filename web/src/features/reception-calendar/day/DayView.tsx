@@ -7,6 +7,7 @@ import {
   useCalendarGetDay,
   useCalendarGetDayStamp,
 } from 'src/api/endpoints/reception-calendar/reception-calendar'
+import { DayTitlePicker } from 'src/components/date/DayTitlePicker'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { formatLongDay } from 'src/utils/bookingFormat'
 import { addDays } from 'src/utils/localTime'
@@ -15,7 +16,6 @@ import { ActivitySelect } from '../ActivitySelect'
 import { CalendarDateRow } from '../CalendarDateRow'
 import { CalendarLegend } from '../CalendarLegend'
 import { CalendarError, ClosedDay } from '../CalendarStates'
-import { DayTitlePicker } from '../DayTitlePicker'
 import { GridAndPanel } from '../detail/BookingPanel.styles'
 import { GridSkeleton } from '../grid/GridSkeleton'
 import { STAMP_POLL, useCalendarStamp, VIEW_REFRESH } from '../live/useCalendarStamp'

@@ -170,6 +170,33 @@ describe('Paying later online', () => {
       expectRefused(await payOrder(NIL), 404, 'NOT_FOUND')
     })
 
+    it("a live payment's gateway page is its payer's alone: another customer reads nothing of it", async () => {
+      const { orderId } = await booked()
+      const started = await payOrder(orderId)
+      const paymentId = startedId(started)
+      const { redirectUrl } = started.body as { redirectUrl: string }
+
+      const own = await request(server())
+        .get(url(mine(paymentId)))
+        .set(getAuthHeader(JANA))
+        .expect(200)
+      expect((own.body as { redirectUrl: string | null }).redirectUrl).toBe(redirectUrl)
+
+      const read = await request(server())
+        .get(url(mine(paymentId)))
+        .set(getAuthHeader('test-customer'))
+      const refreshed = await post(`${mine(paymentId)}/${PAYMENT_REFRESH_PATH}`, 'test-customer')
+      for (const foreign of [read, refreshed]) {
+        expect(foreign.status).toBe(404)
+        expect(JSON.stringify(foreign.body)).not.toContain(redirectUrl)
+      }
+      const list = await request(server())
+        .get(url(`/${MY_PAYMENTS_PATH}`))
+        .set(getAuthHeader('test-customer'))
+        .expect(200)
+      expect(JSON.stringify(list.body)).not.toContain(redirectUrl)
+    })
+
     it('whitelists the body: a client-sent amount is refused, and the channel is required', async () => {
       const { orderId } = await booked()
       const extra = await post(ORDER_PAYMENTS(orderId)).send({ channel: 'all', amountMinor: 1 }).expect(400)
@@ -260,6 +287,29 @@ describe('Paying later online', () => {
       comgateFake.failNextCreate()
       expectRefused(await payOrder(orderId), 502, 'GATEWAY_UNAVAILABLE')
       startedId(await payOrder(orderId))
+    })
+  })
+
+  describe('going back to the gateway (redirectUrl)', () => {
+    it('answers while the payment is in flight, and null once it has ended, paid or cancelled', async () => {
+      const paying = await booked()
+      const paidId = startedId(await payOrder(paying.orderId))
+      const paidAnswer = await paidOnGateway(paidId, NOW)
+      expect(paidAnswer.outcome).toBe('paid')
+      expect((paidAnswer as unknown as { redirectUrl: string | null }).redirectUrl).toBeNull()
+
+      const leaving = await booked()
+      const started = await payOrder(leaving.orderId)
+      const cancelledId = startedId(started)
+      const live = await request(server())
+        .get(url(mine(cancelledId)))
+        .set(getAuthHeader(JANA))
+        .expect(200)
+      expect((live.body as { redirectUrl: string | null }).redirectUrl).toBe(
+        (started.body as { redirectUrl: string }).redirectUrl,
+      )
+      const cancelled = await post(`${mine(cancelledId)}/${PAYMENT_CANCEL_PATH}`).expect(200)
+      expect(cancelled.body).toMatchObject({ outcome: 'cancelled', redirectUrl: null })
     })
   })
 

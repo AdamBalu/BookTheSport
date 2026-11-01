@@ -174,6 +174,42 @@ describe('CheckoutView, paying online', () => {
     expect(released).toEqual([])
   })
 
+  it('holds "Pay" while the sum is being refreshed, so it never goes out on the old figure', async () => {
+    const user = userEvent.setup()
+    const { pays } = renderCheckout()
+    const shown = `Pay ${czk(37000)}`
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: shown })).toBeEnabled()
+    })
+    let answerQuote: () => void = () => undefined
+    const asked: BookingPriceRequestDto[] = []
+    server.use(
+      priceHandler(
+        asked,
+        quoteWith(['gateway', 'pay_later']),
+        new Promise<void>((resolve) => {
+          answerQuote = resolve
+        }),
+      ),
+    )
+
+    await user.click(screen.getByRole('checkbox', { name: /Racket/ }))
+
+    expect(screen.getByRole('button', { name: shown })).toBeDisabled()
+    await waitFor(() => {
+      expect(asked).toHaveLength(1)
+    })
+    expect(screen.getByRole('button', { name: shown })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: shown }))
+    expect(pays).toHaveLength(0)
+
+    answerQuote()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Pay / })).not.toHaveAccessibleName(shown)
+    })
+    expect(screen.getByRole('button', { name: /^Pay / })).toBeEnabled()
+  })
+
   it('still releases on leaving before any payment started', async () => {
     const { unmount, released } = renderCheckout()
 

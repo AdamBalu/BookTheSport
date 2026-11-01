@@ -9,6 +9,7 @@ import { ClockIcon, HistoryIcon } from 'src/components/icons/icons'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { apiErrorStatus } from 'src/utils/apiError'
+import { leavePage } from 'src/utils/leavePage'
 
 import { OpenOutcome } from './OpenOutcome'
 import { PaidOutcome } from './PaidOutcome'
@@ -29,7 +30,7 @@ export const PaymentReturnView = () => {
     if (apiErrorStatus(payment.error) === NOT_FOUND) return <NotFoundView />
     return waitedOut ? <ErrorView /> : <PaymentReturnSkeleton />
   }
-  const { outcome } = payment.data
+  const { outcome, redirectUrl } = payment.data
   if (outcome === 'paid') return <PaidOutcome payment={payment.data} />
   if (outcome === 'cancelled' || outcome === 'failed') return <OpenOutcome payment={payment.data} outcome={outcome} />
   if (outcome === 'returned')
@@ -62,11 +63,22 @@ export const PaymentReturnView = () => {
       title={t('paymentReturn.waiting.title')}
       message={t(waitedOut ? 'paymentReturn.waiting.long' : 'paymentReturn.waiting.body')}
       actions={
-        waitedOut && (
-          <CardPaperButton component={Link} to={MY_PAYMENTS_ROUTE}>
-            {t('paymentReturn.myPayments')}
-          </CardPaperButton>
-        )
+        <>
+          {redirectUrl !== null && (
+            <Button
+              onClick={() => {
+                leavePage(redirectUrl)
+              }}
+            >
+              {t('checkout.resume')}
+            </Button>
+          )}
+          {waitedOut && (
+            <CardPaperButton component={Link} to={MY_PAYMENTS_ROUTE}>
+              {t('paymentReturn.myPayments')}
+            </CardPaperButton>
+          )}
+        </>
       }
     >
       <ReturnOrderSummary payment={payment.data} />

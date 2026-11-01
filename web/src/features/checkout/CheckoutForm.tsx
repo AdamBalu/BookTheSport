@@ -197,7 +197,9 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           prepayRefused={cards.prepayRefused}
           newSelection={method.attemptsUsed && method.chosen === null ? { to: pickerTo, onLeave } : null}
           loading={submit.checking}
-          disabled={cards.waiting || (termsVersion !== null && !accepted)}
+          disabled={
+            cards.waiting || (method.channel !== null && !cards.answered) || (termsVersion !== null && !accepted)
+          }
         />
       </SideCard>
     </FormPage>

@@ -8,6 +8,7 @@ import {
   Prisma,
   RefundReason,
 } from '../../generated/prisma'
+import { LIVE_PAYMENT_STATUSES } from '../sales/orders/orders.service'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
 import { MyPaymentDto, MyPaymentItemDto, PaymentOutcomeEnum } from './payments.dto'
 
@@ -27,6 +28,7 @@ export const MY_PAYMENT_SELECT = {
   createdAt: true,
   paidAt: true,
   heldOrderId: true,
+  redirectUrl: true,
   parts: {
     select: {
       orderId: true,
@@ -95,6 +97,7 @@ export class PaymentMapper {
       orderIds: unique(row.parts.map((part) => part.orderId)),
       bookingIds: unique(row.parts.map((part) => part.bookingId)),
       heldOrderId: row.heldOrderId,
+      redirectUrl: LIVE_PAYMENT_STATUSES.includes(row.status) ? row.redirectUrl : null,
       holdExpiresAt: row.heldOrder?.bookings[0]?.holdExpiresAt ?? null,
       documents: row.documents.map((document) => this.desk.mapDocumentToDto(document)),
       refunds: row.refunds.map(({ amountMinor, target, status, tender }) => ({ amountMinor, target, status, tender })),

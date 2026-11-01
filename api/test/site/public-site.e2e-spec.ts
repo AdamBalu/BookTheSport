@@ -62,7 +62,7 @@ describe('PublicSiteController', () => {
   const jihPublic = () => ({
     tagline: 'Squash, badminton, padel a tenis v Brně-Jihu',
     description:
-      'Squash, badminton, padel, tenis, stolní tenis a pickleball pod jednou střechou. Rezervujte si čas online, platí se na recepci.',
+      'Squash, badminton, padel, tenis, stolní tenis a pickleball pod jednou střechou. Rezervujte si čas online.',
     address: { street: 'Jižní 1234/5', postalCode: '639 00', city: 'Brno', note: 'parkování zdarma' },
     location: { latitude: 49.1659, longitude: 16.6036 },
     mapImage: null,
