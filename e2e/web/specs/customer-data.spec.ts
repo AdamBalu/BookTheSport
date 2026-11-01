@@ -419,7 +419,7 @@ test.describe('Staff exports (XC-16, XC-3)', () => {
     )
     expect(rows.length - 1).toBe(live)
     await expect(page.getByText(new RegExp(`Export je hotový: ${String(live)} zákazn`))).toBeVisible()
-    expect(rows[0]?.split(';').length).toBe(9)
+    expect(rows[0]?.split(';').length).toBe(10)
     const marie = rows.find((row) => row.includes('marie.stala@example.com')) ?? ''
     expect(marie).toContain(`'=SUM(A1)`)
     expect(marie).toContain(`'@cmd`)

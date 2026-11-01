@@ -79,13 +79,7 @@ export const LateCancelCard = ({ form }: { form: RulesForm }) => {
       </RuleRow>
       {message('periodDays')}
       <RuleRow columns="wide" off={dimmed('deposit')} aria-disabled={dimmed('deposit') || undefined}>
-        <div>
-          <Typography variant="subtitle1">{t('bookingRules.lateCancel.deposit')}</Typography>
-          {/* Credit cannot be topped up in v1, so a customer at the limit can only book at the desk. */}
-          <Typography variant="caption" component="p">
-            {t('bookingRules.lateCancel.depositCaption')}
-          </Typography>
-        </div>
+        <Typography variant="subtitle1">{t('bookingRules.lateCancel.deposit')}</Typography>
         <AutosaveCell
           form={form}
           name="deposit"

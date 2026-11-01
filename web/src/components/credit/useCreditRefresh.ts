@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 
 import { getCustomerCreditGetEntriesQueryKey, getCustomerCreditGetQueryKey } from 'src/api/endpoints/credit/credit'
+import { getCustomerErasurePreviewQueryKey } from 'src/api/endpoints/customer-data/customer-data'
 import {
   getCustomerCardGetQueryKey,
   getCustomerListGetAllQueryKey,
@@ -12,8 +13,8 @@ import {
   getRefundsQueueGetAllQueryKey,
 } from 'src/api/endpoints/payments/payments'
 
-// Credit moved at the desk: the account and its rows, the card, the rows that show the figure, what the dialog of a
-// payment offers, and the day's money and refunds.
+// Credit moved at the desk: the account and its rows, the card, what anonymising would leave, the rows that show the
+// figure, what the dialog of a payment offers, and the day's money and refunds.
 export const useCreditRefresh = (customerId: string) => {
   const queryClient = useQueryClient()
   return () => {
@@ -21,6 +22,7 @@ export const useCreditRefresh = (customerId: string) => {
       getCustomerCreditGetQueryKey(customerId),
       getCustomerCreditGetEntriesQueryKey(customerId),
       getCustomerCardGetQueryKey(customerId),
+      getCustomerErasurePreviewQueryKey(customerId),
       getCustomerSearchFindQueryKey().slice(0, 2),
       getCustomerListGetAllQueryKey().slice(0, 2),
       getDeskPaymentsGetDueQueryKey(),

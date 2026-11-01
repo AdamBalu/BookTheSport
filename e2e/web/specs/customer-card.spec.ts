@@ -81,11 +81,10 @@ test("Eva's card shows what the seed gave her: groups, debt, limit, bookings, no
   await expect(page.getByRole('button', { name: 'Ověřit: Studenti' })).toBeVisible()
   await expect(page.getByText(/^trvale · přidáno/)).toBeVisible()
 
-  // BKG-7: limited, in the no-credit copy.
+  // BKG-7: limited, with the deposit it asks for.
   const limit = page.getByRole('region', { name: 'Pozdní storna a nedostavení' })
   await expect(limit.getByText('2 z 2')).toBeVisible()
-  await expect(limit.getByText('Omezená online rezervace')).toBeVisible()
-  await expect(limit.getByText(/záloh|kredit/i)).toHaveCount(0)
+  await expect(limit.getByText(/^Rezervace jen se zálohou \d/)).toBeVisible()
   await expect(limit.getByText('Nedostavení: 0 · Pozdní storna: 2')).toBeVisible()
   await expectMinTarget(limit.getByRole('button', { name: 'Zrušit omezení' }))
 
@@ -196,7 +195,7 @@ test('"Zrušit omezení" lifts the limit: the customer may book online again and
   await expect(page.getByText('Omezení je zrušené.')).toBeVisible()
   await expect(limit.getByText(`Omezení zrušeno ${dayMonth(centreToday())}`)).toBeVisible()
   await expect(limit.getByRole('button', { name: 'Zrušit omezení' })).toHaveCount(0)
-  await expect(limit.getByText('Omezená online rezervace')).toHaveCount(0)
+  await expect(limit.getByText(/^Rezervace jen se zálohou/)).toHaveCount(0)
 
   const client = await centreClient(request, RECEPTION)
   const card = await client.json<Card>('GET', `/customers/${PEOPLE.eva}/card`, 200)

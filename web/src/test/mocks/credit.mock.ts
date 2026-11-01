@@ -26,6 +26,7 @@ export const creditOf = (extra: Partial<CustomerCreditDto> = {}): CustomerCredit
     custom: { minMinor: 10000, maxMinor: 2000000 },
   },
   payoutAllowed: true,
+  payoutCashMinor: 124000,
   restorableMinor: 0,
   ...extra,
 })
@@ -63,7 +64,7 @@ type CreditScenario = {
 
 const isRefusal = (answer: object): answer is Refusal => 'code' in answer
 
-const payoutRefund = (extra: Partial<RefundDto> = {}): RefundDto => ({
+export const payoutRefund = (extra: Partial<RefundDto> = {}): RefundDto => ({
   id: 'ab000000-0000-4000-8000-000000000001',
   paymentId: null,
   amountMinor: 124000,

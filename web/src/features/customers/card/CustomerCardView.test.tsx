@@ -71,8 +71,8 @@ describe('CustomerCardView', () => {
 
     const limit = screen.getByRole('region', { name: 'Late cancellations and no-shows' })
     expect(within(limit).getByText('2 of 2')).toBeInTheDocument()
-    expect(within(limit).getByText('Online booking limited')).toBeInTheDocument()
-    expect(within(limit).queryByText(/deposit|credit/i)).not.toBeInTheDocument()
+    expect(within(limit).getByText(/^Booking only with a deposit of CZK\s1,000$/u)).toBeInTheDocument()
+    expect(within(limit).getByText('In the last 90 days. Can book online only with a deposit.')).toBeInTheDocument()
 
     expect(screen.getByText('Preferuje kurt 6')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Check-in/ })).not.toBeInTheDocument()

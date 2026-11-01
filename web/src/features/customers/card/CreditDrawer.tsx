@@ -130,6 +130,7 @@ export const CreditDrawer = ({ card, credit, open, onClose }: CreditDrawerProps)
         customerId={card.id}
         customerName={name}
         availableMinor={credit.availableMinor}
+        payoutCashMinor={credit.payoutCashMinor}
         onClose={close}
       />
       <RestoreCreditDialog

@@ -210,6 +210,10 @@ test('the Černý pair: the account holder stays, the moves match, the desk prof
     dialog.getByText('Profil s účtem zůstane vždy, aby se zákazník dál přihlásil ke svým rezervacím.'),
   ).toBeVisible()
   await expect(dialog.getByText('Do profilu Tomas Cerny se přesune')).toBeVisible()
+  for (const label of ['Permanentky', 'Členství', 'Zakoupené poukazy', 'Použité slevové kódy']) {
+    await expect(dialog.getByText(label, { exact: true })).toBeVisible()
+  }
+  await expect(dialog.getByText('Kredit', { exact: true })).toBeVisible()
   await expect(
     dialog.getByText('Sloučení nelze vrátit. Profil Tomáš Černý pak už ve vyhledávání nenajdete.'),
   ).toBeVisible()

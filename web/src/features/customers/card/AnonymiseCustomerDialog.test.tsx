@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 
 import { CUSTOMER_ROUTE } from 'src/app/routes'
 import { freezeDate } from 'src/test/clock'
+import { creditHandlers, creditOf, payoutRefund } from 'src/test/mocks/credit.mock'
 import { cardHandler, EVA_ID, evaCard } from 'src/test/mocks/customerCard.mock'
 import {
   anonymiseFailsHandler,
@@ -131,7 +132,7 @@ describe('anonymising and downloading from the card', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
 
       expect(await screen.findByText('The profile is anonymised.')).toBeInTheDocument()
-      expect(bodies).toEqual([{ acceptDebt: false }])
+      expect(bodies).toEqual([{ acceptDebt: false, acceptCredit: false, acceptPass: false }])
       expect(await screen.findByRole('heading', { name: 'Anonymised profile', level: 1 })).toBeInTheDocument()
     })
 
@@ -169,7 +170,134 @@ describe('anonymising and downloading from the card', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
 
       await waitFor(() => {
-        expect(bodies).toEqual([{ acceptDebt: true }])
+        expect(bodies).toEqual([{ acceptDebt: true, acceptCredit: false, acceptPass: false }])
+      })
+    })
+
+    describe('a balance and a pass (G-KC10)', () => {
+      const CREDIT_LINE = /The balance of CZK\s1,240 stays on record without a name, and nobody can use it any more\./u
+
+      it('needs the balance left without a name on purpose, with the figure from the answer, and posts nothing else', async () => {
+        const bodies: unknown[] = []
+        server.use(
+          erasurePreviewHandler(() => erasurePreview({ creditMinor: 124000, blockers: ['credit'] })),
+          anonymiseHandler((body) => bodies.push(body)),
+        )
+        const user = renderCard(() => evaCard('centre_admin'))
+        const dialog = await openDialog(user)
+
+        const keep = await within(dialog).findByRole('checkbox', { name: /Keep the balance without a name/ })
+        expect(within(dialog).getByText(CREDIT_LINE)).toBeInTheDocument()
+        expect(within(dialog).getByText(/^CZK\s1,240$/u)).toBeInTheDocument()
+        expect(within(dialog).getByRole('button', { name: 'Anonymise' })).toBeDisabled()
+
+        await user.click(keep)
+        await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
+
+        await waitFor(() => {
+          expect(bodies).toEqual([{ acceptDebt: false, acceptCredit: true, acceptPass: false }])
+        })
+      })
+
+      it('with payout off offers only the tick', async () => {
+        server.use(
+          erasurePreviewHandler(() => erasurePreview({ creditMinor: 124000, blockers: ['credit'] })),
+          ...creditHandlers(),
+        )
+        const user = renderCard(() => evaCard('centre_admin'))
+        const dialog = await openDialog(user)
+
+        await within(dialog).findByRole('checkbox', { name: /Keep the balance without a name/ })
+        expect(within(dialog).queryByRole('button', { name: 'Pay out' })).not.toBeInTheDocument()
+      })
+
+      it('with payout on offers it, and once paid out the block is gone', async () => {
+        let creditMinor = 124050
+        const bodies: unknown[] = []
+        server.use(
+          erasurePreviewHandler(() =>
+            erasurePreview({
+              creditMinor,
+              payoutAllowed: true,
+              blockers: creditMinor > 0 ? ['credit'] : [],
+            }),
+          ),
+          anonymiseHandler((body) => bodies.push(body)),
+          ...creditHandlers({
+            credit: () =>
+              creditOf({ availableMinor: creditMinor, balanceMinor: creditMinor, payoutCashMinor: creditMinor + 50 }),
+            payout: (body) => {
+              creditMinor = 0
+              return payoutRefund({ amountMinor: body.expectedMinor, tender: body.tender })
+            },
+          }),
+        )
+        const user = renderCard(() => evaCard('centre_admin'))
+        const dialog = await openDialog(user)
+
+        expect(await within(dialog).findByText('Or pay the credit out first, then anonymise.')).toBeInTheDocument()
+        expect(within(dialog).getByRole('button', { name: 'Anonymise' })).toBeDisabled()
+        await user.click(await within(dialog).findByRole('button', { name: 'Pay out' }))
+
+        const payout = await screen.findByRole('dialog', { name: 'Pay out credit' })
+        await user.click(within(payout).getByRole('button', { name: /Pay out CZK\s1,241/u }))
+
+        await waitFor(
+          () => {
+            expect(screen.getByRole('button', { name: 'Anonymise' })).toBeEnabled()
+          },
+          { timeout: 5000 },
+        )
+        expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
+        await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
+
+        await waitFor(() => {
+          expect(bodies).toEqual([{ acceptDebt: false, acceptCredit: false, acceptPass: false }])
+        })
+      })
+
+      it('needs a pass of value left without a name too, each on its own', async () => {
+        const bodies: unknown[] = []
+        server.use(
+          erasurePreviewHandler(() =>
+            erasurePreview({ creditMinor: 10000, passMinor: 45000, blockers: ['credit', 'pass'] }),
+          ),
+          anonymiseHandler((body) => bodies.push(body)),
+        )
+        const user = renderCard(() => evaCard('centre_admin'))
+        const dialog = await openDialog(user)
+
+        const pass = await within(dialog).findByRole('checkbox', {
+          name: /Keep the value of the passes without a name/,
+        })
+        expect(
+          within(dialog).getByText(
+            /The value of CZK\s450 stays on record without a name, and nobody can use it any more\./u,
+          ),
+        ).toBeInTheDocument()
+        await user.click(pass)
+        expect(within(dialog).getByRole('button', { name: 'Anonymise' })).toBeDisabled()
+
+        await user.click(within(dialog).getByRole('checkbox', { name: /Keep the balance without a name/ }))
+        await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
+
+        await waitFor(() => {
+          expect(bodies).toEqual([{ acceptDebt: false, acceptCredit: true, acceptPass: true }])
+        })
+      })
+
+      it('refuses while a payment runs: the balance is its own blocker, this one no tick can pass', async () => {
+        server.use(
+          erasurePreviewHandler(() => erasurePreview({ creditMinor: 124000, blockers: ['credit', 'pending_payment'] })),
+        )
+        const user = renderCard(() => evaCard('centre_admin'))
+        const dialog = await openDialog(user)
+
+        expect(
+          await within(dialog).findByText('The customer has a payment in progress. Wait until it finishes.'),
+        ).toBeInTheDocument()
+        expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
+        expect(within(dialog).getByRole('button', { name: 'Anonymise' })).toBeDisabled()
       })
     })
 
@@ -203,7 +331,7 @@ describe('anonymising and downloading from the card', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Anonymise' }))
       await waitFor(() => {
         expect(within(dialog).getByRole('alert')).toHaveTextContent(
-          'Upcoming bookings or an unpaid fee must be dealt with first.',
+          'Upcoming bookings, an unpaid fee, credit, a pass or a running payment must be dealt with first.',
         )
       })
     })

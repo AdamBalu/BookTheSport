@@ -228,6 +228,15 @@
       "api/src/sales/credit/**",
       "api/src/sales/ledger/balances.ts"
     ],
+    "credit-erasure.spec.ts": [
+      "web/src/components/credit/PayoutDialog*",
+      "web/src/features/account/DeleteAccount*",
+      "web/src/features/customers/card/AnonymiseCustomerDialog*",
+      "web/src/features/customers/card/KeepFigure*",
+      "api/src/customer-data/erasure/**",
+      "api/src/payments/credit/**",
+      "e2e/web/support/customer-data.ts"
+    ],
     "credit-wallet.spec.ts": [
       "web/src/features/wallet/**",
       "web/src/components/credit/**",

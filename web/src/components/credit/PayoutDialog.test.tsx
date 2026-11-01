@@ -1,71 +1,59 @@
-import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { creditHandlers } from 'src/test/mocks/credit.mock'
-import { isAuthorized, unauthorized } from 'src/test/mocks/respond'
+import { useCustomerCreditGet } from 'src/api/endpoints/credit/credit'
+import { creditHandlers, creditOf } from 'src/test/mocks/credit.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { mockViewport } from 'src/test/viewport'
 
 import { PayoutDialog } from './PayoutDialog'
 
-import type { DeskPaymentPreviewReqDto, DeskPayoutReqDto, DeskTopUpReqDto, RestoreExpiredReqDto } from 'src/api/model'
+import type { DeskPayoutReqDto, DeskTopUpReqDto, RestoreExpiredReqDto } from 'src/api/model'
 
 const CUSTOMER = 'c0000000-0000-4000-8000-0000000000e1'
 
 type Payout = NonNullable<NonNullable<Parameters<typeof creditHandlers>[0]>['payout']>
 
-// The server's rounding, deliberately not the page's: a figure the page could not work out itself.
-const roundingPreview = (roundedMinor: number) =>
-  http.post('http://localhost/api/reception/payments/preview', async ({ request }) => {
-    if (!isAuthorized(request)) return unauthorized()
-    const { tenders } = (await request.json()) as DeskPaymentPreviewReqDto
-    const dueMinor = tenders[0]?.amountMinor ?? 0
-    return HttpResponse.json({
-      totalMinor: dueMinor,
-      tenders: [
-        {
-          tender: 'cash',
-          dueMinor,
-          amountMinor: roundedMinor,
-          roundingMinor: roundedMinor - dueMinor,
-          changeMinor: null,
-        },
-      ],
-    })
-  })
+// The drawer's read feeds the dialog, as it does on the card; its cash sum is the server's, not the page's own sum.
+const Wired = ({ onClose }: { onClose: () => void }) => {
+  const credit = useCustomerCreditGet(CUSTOMER).data
+  return credit ? (
+    <PayoutDialog
+      open
+      customerId={CUSTOMER}
+      customerName="Jana Nováková"
+      availableMinor={credit.availableMinor}
+      payoutCashMinor={credit.payoutCashMinor}
+      onClose={onClose}
+    />
+  ) : null
+}
 
-const open = (payout?: Payout, availableMinor = 124050) => {
+const open = async (payout?: Payout, answers = [{ availableMinor: 124050, payoutCashMinor: 124100 }]) => {
   const seen = {
     topUps: [] as DeskTopUpReqDto[],
     payouts: [] as DeskPayoutReqDto[],
     restores: [] as RestoreExpiredReqDto[],
   }
   mockViewport('desktop')
-  server.use(...creditHandlers({ seen, payout }), roundingPreview(124100))
+  let reads = 0
+  const credit = () => creditOf(answers[Math.min(reads++, answers.length - 1)])
+  server.use(...creditHandlers({ seen, payout, credit }))
   const onClose = vi.fn()
-  renderWithProviders(
-    <PayoutDialog
-      open
-      customerId={CUSTOMER}
-      customerName="Jana Nováková"
-      availableMinor={availableMinor}
-      onClose={onClose}
-    />,
-  )
+  renderWithProviders(<Wired onClose={onClose} />)
   return {
     seen,
     onClose,
     user: userEvent.setup(),
-    inside: within(screen.getByRole('dialog', { name: 'Pay out credit' })),
+    inside: within(await screen.findByRole('dialog', { name: 'Pay out credit' })),
   }
 }
 
 describe('PayoutDialog (G-KC6)', () => {
   it('cash: the balance, then the rounded sum and its rounding from the server, with no field to type in', async () => {
-    const { inside } = open()
+    const { inside } = await open()
 
     expect(inside.getByText(/CZK\s1,240\.50/u)).toBeInTheDocument()
     expect(await inside.findByRole('button', { name: /Pay out CZK\s1,241/u })).toBeEnabled()
@@ -74,7 +62,7 @@ describe('PayoutDialog (G-KC6)', () => {
   })
 
   it('terminal: no rounding, the exact balance and its caption', async () => {
-    const { inside, user } = open()
+    const { inside, user } = await open()
     await inside.findByRole('button', { name: /Pay out CZK\s1,241/u })
 
     await user.click(inside.getByRole('radio', { name: 'Terminal' }))
@@ -87,7 +75,7 @@ describe('PayoutDialog (G-KC6)', () => {
   })
 
   it('a double tap sends one request, with the figure shown and not the rounded sum', async () => {
-    const { inside, user, seen, onClose } = open()
+    const { inside, user, seen, onClose } = await open()
     const button = await inside.findByRole('button', { name: /Pay out CZK\s1,241/u })
 
     await user.dblClick(button)
@@ -100,16 +88,22 @@ describe('PayoutDialog (G-KC6)', () => {
   })
 
   it('CREDIT_CHANGED: says so and shows the new figure, and nothing is sent again by itself', async () => {
-    const { inside, user, seen } = open(() => ({ status: 409, code: 'CREDIT_CHANGED', details: ['80000'] }))
+    const { inside, user, seen } = await open(
+      () => ({ status: 409, code: 'CREDIT_CHANGED', details: ['80000'] }),
+      [
+        { availableMinor: 124050, payoutCashMinor: 124100 },
+        { availableMinor: 80000, payoutCashMinor: 80000 },
+      ],
+    )
     await user.click(await inside.findByRole('button', { name: /Pay out CZK\s1,241/u }))
 
     expect(await inside.findByText(/The credit has changed/u)).toBeInTheDocument()
-    expect(inside.getByText(/CZK\s800/u)).toBeInTheDocument()
+    expect(await inside.findByRole('button', { name: /Pay out CZK\s800/u })).toBeEnabled()
     expect(seen.payouts).toHaveLength(1)
   })
 
   it('CREDIT_TEST_MONEY: says why, and only the way out stays', async () => {
-    const { inside, user } = open(() => ({ status: 409, code: 'CREDIT_TEST_MONEY' }))
+    const { inside, user } = await open(() => ({ status: 409, code: 'CREDIT_TEST_MONEY' }))
     await user.click(await inside.findByRole('button', { name: /Pay out CZK\s1,241/u }))
 
     expect(
@@ -119,7 +113,7 @@ describe('PayoutDialog (G-KC6)', () => {
   })
 
   it('CREDIT_PAYOUT_OFF: says nothing was recorded, and only the way out stays', async () => {
-    const { inside, user } = open(() => ({ status: 409, code: 'CREDIT_PAYOUT_OFF' }))
+    const { inside, user } = await open(() => ({ status: 409, code: 'CREDIT_PAYOUT_OFF' }))
     await user.click(await inside.findByRole('button', { name: /Pay out CZK\s1,241/u }))
 
     expect(await inside.findByText(/Nothing was recorded/iu)).toBeInTheDocument()

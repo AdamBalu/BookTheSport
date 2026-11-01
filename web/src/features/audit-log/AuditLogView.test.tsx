@@ -196,6 +196,21 @@ describe('AuditLogView', () => {
     await act(() => getI18n().changeLanguage('en'))
   })
 
+  it('names what the switch to live took back', async () => {
+    const live: AuditLogRowDto = {
+      ...settingsRow,
+      id: 'audit:8',
+      action: 'PaymentGatewayAccount.changed',
+      changes: [
+        { field: 'testMode', kind: 'boolean', from: 'true', to: 'false' },
+        { field: 'testCreditVoidedMinor', kind: 'money', from: null, to: '75000' },
+      ],
+    }
+    renderView(() => ({ rows: [live] }))
+
+    expect(await screen.findByText(/^Test mode: yes → no · and 1 more$/)).toBeInTheDocument()
+  })
+
   it('labels an unknown field by a humanised name, and never shows an id', async () => {
     const withId: AuditLogRowDto = {
       ...settingsRow,

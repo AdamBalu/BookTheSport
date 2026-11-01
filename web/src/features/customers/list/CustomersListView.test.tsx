@@ -100,7 +100,7 @@ describe('CustomersListView', () => {
     if (!eva) throw new Error('no Eva row')
     expect(within(eva).getByRole('link', { name: 'Eva Svobodová' })).toBeInTheDocument()
     expect(within(eva).getByText('+420 605 987 654')).toBeInTheDocument()
-    expect(within(eva).getByText('Online booking limited')).toBeInTheDocument()
+    expect(within(eva).getByText('Booking only with a deposit')).toBeInTheDocument()
     expect(within(eva).getByText(/^Owes/)).toBeInTheDocument()
     expect(within(eva).getByText(/^Studenti until/)).toBeInTheDocument()
     expect(within(eva).getByText('Today')).toBeInTheDocument()

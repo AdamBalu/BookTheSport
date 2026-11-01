@@ -75,6 +75,35 @@ describe('MergeDialog', () => {
     expect(asked).toEqual([`${tomas.id}>${tomasLater.id}`, `${tomasLater.id}>${tomas.id}`])
   })
 
+  it("shows the products' counts and the credit that moves, a zero row included", async () => {
+    server.use(
+      previewHandler(() =>
+        preview(tomas, tomasLater, {
+          moves: {
+            bookings: 1,
+            memberships: 0,
+            notes: 0,
+            watches: 0,
+            passes: 2,
+            productMemberships: 1,
+            vouchers: 0,
+            codeRedemptions: 3,
+            creditMinor: 63050,
+          },
+        }),
+      ),
+    )
+    renderDialog([tomas, tomasLater])
+    const dialog = await screen.findByRole('dialog', { name: 'Merge profiles' })
+    const row = async (name: string) => (await within(dialog).findByText(name)).parentElement
+
+    expect(await row('Passes')).toHaveTextContent(/2$/)
+    expect(await row('Memberships')).toHaveTextContent(/1$/)
+    expect(await row('Vouchers bought')).toHaveTextContent(/0$/)
+    expect(await row('Discount codes used')).toHaveTextContent(/3$/)
+    expect(await row('Credit')).toHaveTextContent(/CZK\s630\.50$/u)
+  })
+
   it('lists the revoked membership and the carried block only when they apply', async () => {
     server.use(previewHandler(() => preview(tomas, tomasLater, { revokedMemberships: 1, carriesBlock: true })))
     renderDialog([tomas, tomasLater])

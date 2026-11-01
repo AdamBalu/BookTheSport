@@ -1,17 +1,22 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useMoney } from 'src/centre/useMoney'
 import { CaptionNote } from 'src/components/CaptionNote'
 import {
   AlertIcon,
   BellIcon,
   CalendarIcon,
+  CardIcon,
   EditIcon,
   InfoIcon,
   LockIcon,
   MailIcon,
   PhoneIcon,
   StudentIcon,
+  TagIcon,
+  TicketIcon,
+  WalletIcon,
 } from 'src/components/icons/icons'
 import { InfoNote } from 'src/components/InfoNote'
 import { ListSurface } from 'src/components/ListSurface.styles'
@@ -30,6 +35,10 @@ const MOVE_ROWS: { key: string; icon: ReactNode }[] = [
   { key: 'watches', icon: <BellIcon /> },
   { key: 'memberships', icon: <StudentIcon /> },
   { key: 'notes', icon: <EditIcon /> },
+  { key: 'passes', icon: <TicketIcon /> },
+  { key: 'productMemberships', icon: <CardIcon /> },
+  { key: 'vouchers', icon: <TicketIcon /> },
+  { key: 'codeRedemptions', icon: <TagIcon /> },
 ]
 
 type MergeOutcomeProps = { preview: MergePreviewDto; survivor: string; duplicate: string }
@@ -50,6 +59,7 @@ const Change = ({ icon, title, caption }: { icon: ReactNode; title: string; capt
 // stays, and that it cannot be undone.
 export const MergeOutcome = ({ preview, survivor, duplicate }: MergeOutcomeProps) => {
   const { t } = useTranslation()
+  const money = useMoney()
   const names = { survivor, duplicate }
   const from = preview.duplicate
   const changes = [
@@ -104,6 +114,15 @@ export const MergeOutcome = ({ preview, survivor, duplicate }: MergeOutcomeProps
               </Typography>
             </Item>
           ))}
+          <Item>
+            <WalletIcon />
+            <Typography variant="body1" className="grow">
+              {t('customerMerge.move.creditMinor')}
+            </Typography>
+            <Typography variant="subtitle1" className="count">
+              {money(preview.moves.creditMinor ?? 0)}
+            </Typography>
+          </Item>
         </ListSurface>
       </Section>
       {changes.length > 0 && (

@@ -90,6 +90,8 @@ describe('BookingRulesView', () => {
     expect(cell('No-show fee')).toHaveValue('100 %')
     expect(cell('Count')).toHaveValue('2')
     expect(cell('Period')).toHaveValue('90 days')
+    expect(screen.getByText('Then books online only with a deposit on credit')).toBeInTheDocument()
+    expect(screen.queryByText(/Until credit can be topped up/)).not.toBeInTheDocument()
     expect(cell('Deposit')).toHaveValue('CZK 1,000')
   })
 

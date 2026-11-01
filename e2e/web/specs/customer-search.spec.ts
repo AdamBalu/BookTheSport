@@ -166,7 +166,7 @@ test('every identifier finds its customer: phone, fragment, e-mail, number, QR, 
   await typeQuery(page, 'SVOBODOVA')
   const panel = resultPanel(page)
   const eva = hitRow(panel, 'Eva Svobodová')
-  await expect(eva).toContainText('Omezená online rezervace')
+  await expect(eva).toContainText('Rezervace jen se zálohou')
   await expect(eva).toContainText('Dluh 150 Kč')
   await expectThemeColour(eva.getByText('Dluh 150 Kč'), 'color', 'palette-warning-main')
 

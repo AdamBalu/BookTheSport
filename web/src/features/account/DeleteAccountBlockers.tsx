@@ -26,9 +26,9 @@ const BlockerText = ({ centre, blocker }: { centre: ErasureCentreDto; blocker: E
   if (blocker === 'credit')
     return (
       <Trans
-        i18nKey="account.data.blocker.credit"
+        i18nKey={centre.payoutAllowed ? 'account.data.blocker.creditPayout' : 'account.data.blocker.credit'}
         values={{ amount: formatMoney(centre.creditMinor, centre.currency, i18n.language) }}
-        components={{ b: <b /> }}
+        components={{ b: <b className="tnum" /> }}
       />
     )
   if (blocker === 'pass')

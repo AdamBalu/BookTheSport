@@ -187,6 +187,20 @@ describe('DeleteAccountDialog', () => {
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled()
   })
 
+  it.each([
+    [true, /You have credit of CZK\s1,240\. Use it up first, or have it paid out at reception\./u],
+    [false, /You have credit of CZK\s1,240\. Use it up first, or talk to reception\./u],
+  ])('the credit sentence follows the setting, payout %s', async (payoutAllowed, sentence) => {
+    const { dialog } = await openDialog(
+      erasurePreview({
+        centres: [{ ...jihErasureCentre, creditMinor: 124000, payoutAllowed, blockers: ['credit'] }],
+      }),
+    )
+
+    expect(within(dialog).getByText(/You have credit of/)).toHaveTextContent(sentence)
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled()
+  })
+
   it('does its own arithmetic on nothing: figures without a blocker show no blocker', async () => {
     const { dialog } = await openDialog(
       erasurePreview({ centres: [{ ...jihErasureCentre, upcomingBookings: 3, debtMinor: 5000, blockers: [] }] }),

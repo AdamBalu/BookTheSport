@@ -10,8 +10,8 @@ import { useStandingActions } from './useStandingActions'
 
 import type { CustomerCardDto } from 'src/api/model'
 
-// G-C7: the BKG-7 strikes in the centre's window against its count, limited or not, and the lift for staff; a lift
-// says when. With the rule off the card is hidden. No deposit is promised: credit is not in v1.
+// G-C7: the BKG-7 strikes in the centre's window against its count, the deposit it asks for, and the lift for staff; a
+// lift says when. With the rule off the card is hidden.
 export const LimitCard = ({ card }: { card: CustomerCardDto }) => {
   const copy = useCardCopy()
   const { t } = copy
@@ -19,6 +19,7 @@ export const LimitCard = ({ card }: { card: CustomerCardDto }) => {
   const { limit } = card
   if (!limit.enabled) return null
   const days = t('customerCard.limit.window', { count: limit.periodDays })
+  const deposit = copy.money(limit.depositMinor)
   return (
     <StackCard component="section" aria-label={t('customerCard.limit.title')}>
       <Between>
@@ -32,11 +33,11 @@ export const LimitCard = ({ card }: { card: CustomerCardDto }) => {
       <Typography variant="caption" component="p">
         {limit.limited
           ? t('customerCard.limit.limitedCaption', { window: days })
-          : t('customerCard.limit.caption', { window: days, count: limit.count })}
+          : t('customerCard.limit.caption', { window: days, count: limit.count, deposit })}
       </Typography>
       <Between>
         <StatusBadge tone={limit.limited ? 'pending' : 'done'}>
-          {t(limit.limited ? 'customers.badge.limited' : 'customerCard.limit.free')}
+          {limit.limited ? t('customerCard.limit.limitedBadge', { amount: deposit }) : t('customerCard.limit.free')}
         </StatusBadge>
         <Typography variant="caption" component="p">
           {t('customerCard.limit.counts', { noShows: limit.noShows, lateCancels: limit.lateCancels })}
