@@ -142,6 +142,18 @@ describe('the booking detail, paying from credit', () => {
     expect(await screen.findByRole('button', { name: `Pay from credit ${czk(32000)}` })).toBeInTheDocument()
   })
 
+  it('offers no payment at all when the order has nothing left to pay, whatever the booking shows', async () => {
+    server.use(
+      fullWalletHandler(() => walletOf({ availableMinor: 20000, balanceMinor: 20000 })),
+      orderHandler(() => 0),
+    )
+    renderDetail({ ...unpaid, orderPayableMinor: 0, payment: { ...unpaid.payment, outstandingMinor: 40000 } })
+
+    expect(await screen.findByRole('button', { name: 'Add to calendar' })).toBeInTheDocument()
+    // Both buttons wait for their own requests: give them the time to come.
+    await expect(screen.findByRole('button', { name: /^Pay (online|from credit)/ }, { timeout: 500 })).rejects.toThrow()
+  })
+
   it('has no credit button with no credit, and the online one stays filled', async () => {
     server.use(
       fullWalletHandler(() => walletOf({ availableMinor: 0, balanceMinor: 0 })),
