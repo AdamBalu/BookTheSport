@@ -5,20 +5,21 @@ import {
   priceListsCreateBodyRowsItemCellsItemAmountMinorMax,
   PriceListsReplaceBody,
 } from 'src/api/zod/price-lists/price-lists.zod'
-import { moneyInput, parseMoney } from 'src/utils/money'
+import { amountIssue, moneyInput, parseMoney } from 'src/utils/money'
 import { plainName } from 'src/utils/plainText'
 
+import type { FieldErrors } from 'react-hook-form'
 import type { CourtSurface, PriceListDto, SavePriceListDto } from 'src/api/model'
 
 const ROW = PriceListsReplaceBody.shape.rows.element
 const SURCHARGE = PriceListsReplaceBody.shape.surcharges.element
 
 // A cell is typed in the centre currency; empty = that group pays the default price ("—").
-const priceText = z.string().refine((text) => {
-  if (text.trim() === '') return true
-  const minor = parseMoney(text)
-  return minor !== null && minor <= priceListsCreateBodyRowsItemCellsItemAmountMinorMax
-}, 'priceLists.grid.priceInvalid')
+const priceText = z.string().superRefine((text, context) => {
+  const issue = amountIssue(text, priceListsCreateBodyRowsItemCellsItemAmountMinorMax)
+  if (issue === 'malformed') context.addIssue({ code: 'custom', message: 'priceLists.grid.priceInvalid' })
+  if (issue === 'tooLarge') context.addIssue({ code: 'custom', message: 'priceLists.grid.priceTooLarge' })
+})
 
 const ANY = 'any'
 export const INDOOR_CHOICES = [ANY, 'indoor', 'outdoor'] as const
@@ -47,6 +48,14 @@ export const priceListSchema = z
 export type PriceListValues = z.input<typeof priceListSchema>
 export type RowValues = PriceListValues['rows'][number]
 export type SurchargeValues = PriceListValues['surcharges'][number]
+
+// The grid's one message: what is wrong with its cells, each kind of problem once.
+export const priceProblems = (rows: FieldErrors<PriceListValues>['rows']) => {
+  const cells = Array.isArray(rows) ? (rows as (FieldErrors<RowValues> | undefined)[]) : []
+  const keys = cells.flatMap((row) => Object.values(row?.cells ?? {}).map((cell) => cell?.message))
+  const problems = [...new Set(keys.filter((key) => typeof key === 'string'))]
+  return problems.length > 0 ? problems : ['priceLists.grid.priceInvalid']
+}
 
 export const indoorChoice = (indoor: boolean | null): IndoorChoice =>
   indoor === null ? ANY : indoor ? 'indoor' : 'outdoor'

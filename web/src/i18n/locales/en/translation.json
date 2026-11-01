@@ -1612,7 +1612,8 @@
       "cell": "{{row}}, {{group}}",
       "editRow": "Edit band {{row}}",
       "noPrice": "—",
-      "priceInvalid": "Enter a price like 300 or 12.50."
+      "priceInvalid": "Enter a price like 300 or 12.50.",
+      "priceTooLarge": "The price can be at most {{limit}}."
     },
     "fill": {
       "title": "Fill column {{group}}",

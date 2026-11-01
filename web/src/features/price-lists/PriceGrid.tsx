@@ -3,7 +3,9 @@ import { type Control, type UseFormSetValue, useFormState, useWatch } from 'reac
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { priceListsCreateBodyRowsItemCellsItemAmountMinorMax } from 'src/api/zod/price-lists/price-lists.zod'
 import { useCentre } from 'src/centre/useCentre'
+import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { TableFrame } from 'src/components/DataTable.styles'
 import { ErrorText } from 'src/components/form/FormTextField.styles'
@@ -13,6 +15,7 @@ import { currencySymbol } from 'src/utils/money'
 
 import { PriceCellInput } from './PriceCellInput'
 import { PriceColumnFill } from './PriceColumnFill'
+import { priceProblems } from './priceList.schema'
 import { GridActions, GridColumn, PriceTable, RowLabel } from './PriceListsView.styles'
 
 import type { PriceListValues, RowValues } from './priceList.schema'
@@ -57,6 +60,7 @@ export const PriceGrid = ({
 }: PriceGridProps) => {
   const { t, i18n } = useTranslation()
   const { currency } = useCentre()
+  const money = useMoney()
   const rows = useWatch({ control, name: 'rows' })
   const { errors } = useFormState({ control, name: 'rows' })
   const errorId = useId()
@@ -147,7 +151,9 @@ export const PriceGrid = ({
       </TableFrame>
       {priceInvalid && (
         <ErrorText id={errorId} role="alert">
-          {t('priceLists.grid.priceInvalid')}
+          {priceProblems(errors.rows)
+            .map((problem) => t(problem, { limit: money(priceListsCreateBodyRowsItemCellsItemAmountMinorMax) }))
+            .join(' ')}
         </ErrorText>
       )}
       <GridActions>

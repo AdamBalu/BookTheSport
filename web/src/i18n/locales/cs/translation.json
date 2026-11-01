@@ -1648,7 +1648,8 @@
       "cell": "{{row}}, {{group}}",
       "editRow": "Upravit pásmo {{row}}",
       "noPrice": "—",
-      "priceInvalid": "Zadejte cenu jako 300 nebo 12,50."
+      "priceInvalid": "Zadejte cenu jako 300 nebo 12,50.",
+      "priceTooLarge": "Cena může být nejvýš {{limit}}."
     },
     "fill": {
       "title": "Vyplnit sloupec {{group}}",

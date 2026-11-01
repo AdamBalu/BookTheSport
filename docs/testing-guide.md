@@ -79,6 +79,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
   - the closure dialog uses date pickers, and the picker opens quickly.
 - [ ] **Ceníky** (price lists):
   - pick a sport, edit prices in the grid, add a time band or a surcharge (try "Svátky" = public holidays);
+  - type 480022323 in a price and save: the line under the grid says "Cena může být nejvýš 100 000 Kč."; type abc and it asks for a price like 300 or 12,50;
   - the preview on the right shows the price for a chosen time and group;
   - tap a group's column header (Studenti, not Všichni): "Vyplnit sloupec" with 20 % fills it from the Všichni prices, rounded to whole koruna (in a EUR centre such as sever, to cents), and the cells stay editable; a row with no Všichni price stays as it was, and the popover says how many filled prices it replaces;
   - publish, replace a list from today, archive it;

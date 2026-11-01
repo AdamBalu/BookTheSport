@@ -59,6 +59,28 @@ describe('price list states', () => {
     expect(price).toHaveFocus()
   })
 
+  it('names the limit for a price that is too high, and each problem once when cells differ', async () => {
+    const { user } = renderPriceLists(priceListsStore([squash2027]))
+    expect(await screen.findByText(FIGURE)).toBeInTheDocument()
+    const price = screen.getByRole('textbox', { name: 'Mon–Fri 7–15, Všichni' })
+    const other = screen.getByRole('textbox', { name: 'Mon–Fri 15–22, Všichni' })
+
+    await user.clear(price)
+    await user.type(price, '480022323')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    const message = await screen.findByText(/^The price can be at most CZK\s100,000(\.00)?\.$/)
+    expect(price).toHaveAttribute('aria-describedby', message.id)
+    expect(screen.queryByText(/Enter a price like/)).not.toBeInTheDocument()
+
+    await user.clear(other)
+    await user.type(other, 'abc')
+
+    expect(
+      await screen.findByText(/^The price can be at most CZK\s100,000(\.00)?\. Enter a price like 300 or 12\.50\.$/),
+    ).toBeInTheDocument()
+  })
+
   describe('filling a column from a percentage', () => {
     const fillStudents = async (user: User, percent: string) => {
       await user.click(await screen.findByRole('button', { name: 'Fill column Studenti' }))
