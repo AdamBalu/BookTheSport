@@ -5,6 +5,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import {
   ADMIN,
   BENEFIT,
+  creditTileOff,
   CUSTOMER,
   customerOnly,
   declareCards,
@@ -38,6 +39,7 @@ import {
   squashKurt,
 } from '../support/booking.ts'
 import {
+  addDays,
   type CentreClient,
   centreClient,
   centreInstant,
@@ -47,6 +49,7 @@ import {
   QE_PREFIX,
   SEED,
 } from '../support/catalogue.ts'
+import { K, serverNow } from '../support/check-in.ts'
 import { qeLastName } from '../support/customers.ts'
 import { psql } from '../support/db.ts'
 import { deleteAccount, newCustomer } from '../support/notifications.ts'
@@ -55,7 +58,6 @@ import {
   bookingPanel,
   cancelDesk,
   dayGrid,
-  dayOf,
   deskBook,
   markPaid,
   openCalendar,
@@ -71,7 +73,8 @@ import { centreUrl, hostApi, signInStaff, signInThroughKeycloak } from '../suppo
 
 // Benefit cards (BEN-1–BEN-5, BKG-13, CAL-7, CHK-0, XC-3, XC-8; docs/superpowers/specs/2026-10-31-benefit-cards-design.md,
 // plan docs/superpowers/plans/2026-10-31-benefit-cards.md, frames G-B1–G-B13) on the real stack, with real sign-ins, over
-// the seed of design §9. Run the seed between 8:00 and 20:00: C3 and C4 are timed from "now".
+// the seed of design §9. The seed times C3, C4 and Filip's K3 from "now", which at night is another day and too early to
+// check in, so a test that needs them first moves them next to the api's clock (`toTheDesk`); no test leans on the hour.
 
 const ROUTE = '/admin/benefit-cards'
 
@@ -198,7 +201,9 @@ test.describe('The admin screen (BEN-1, BEN-5, G-B1, G-B2)', () => {
     expect((await providersOf(admin)).providers.find((provider) => provider.name === name)?.enabled).toBe(false)
   })
 
-  test("last month's report: the plan's figures, sub-rows, an empty month, the CSV", async ({ page }) => {
+  test("last month's report: the plan's figures, sub-rows, an empty month, the CSV", async ({ page, request }) => {
+    // This month's unclosed visit is C3, whatever the hour and whichever day of the month.
+    await toTheDesk(await centreClient(request, RECEPTION), { c3Ended: true })
     await openAdmin(page)
     const month = lastMonth()
     const report = page.getByRole('region', { name: 'Měsíční přehled návštěv' })
@@ -658,17 +663,41 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
   })
 })
 
-// The customer's latest unpaid booking on `activityId` today, from the calendar's day.
-const bookingOf = async (desk: CentreClient, customer: string, activityId: string) => {
-  const today = await desk.json<{
-    bookings: { id: string; customerName: string; status: string; startMinute: number }[]
-  }>('GET', `/reception/calendar/day?activityId=${activityId}&date=${centreToday()}`, 200)
-  const found = today.bookings
-    .filter((booking) => booking.customerName === customer && booking.status === 'confirmed_unpaid')
-    .sort((a, b) => a.startMinute - b.startMinute)
-    .at(-1)
-  if (!found) throw new Error(`${customer} has no unpaid ${activityId} booking today: run the seed`)
-  return found.id
+const MINUTE_MS = 60_000
+
+// Today's C3 (on court now, or with `c3Ended` just over and waiting in "Karty k dořešení"), C4 right after it and Filip's K3
+// on the desk's list at any hour: all inside the check-in window and inside the centre's today, by the api's own clock.
+// Check-in only asks that a booking is near; these rows are the seed's and the database a throwaway one.
+const toTheDesk = async (desk: CentreClient, { c3Ended = false } = {}) => {
+  const now = await serverNow(desk, SEED.padel)
+  const date = centreToday(now)
+  const dayStart = new Date(centreInstant(date, 0)).getTime()
+  const dayEnd = new Date(centreInstant(addDays(date, 1), 0)).getTime()
+  const pivot = Math.min(Math.max(now.getTime(), dayStart + 30 * MINUTE_MS), dayEnd - 31 * MINUTE_MS)
+  const c3 = c3Ended
+    ? { from: Math.max(dayStart, now.getTime() - 60 * MINUTE_MS), to: now.getTime() - 1000 }
+    : { from: pivot - 30 * MINUTE_MS, to: pivot + 30 * MINUTE_MS }
+  const c4 = { from: pivot + 30 * MINUTE_MS, to: pivot + 90 * MINUTE_MS }
+  const places = [
+    { id: BENEFIT.c3, ...c3 },
+    { id: BENEFIT.c4Kurt1, ...c4 },
+    { id: BENEFIT.c4Kurt2, ...c4 },
+    { id: K.k3, ...c4 },
+  ]
+  const write = (id: string, from: number, to: number) =>
+    `UPDATE booking SET starts_at = '${new Date(from).toISOString()}', ends_at = '${new Date(to).toISOString()}',
+       updated_at = now() WHERE id = '${id}';`
+  // Out of each other's way first: the exclusion constraint checks row by row.
+  const YEARS_AWAY = 3_650 * 86_400_000
+  psql(
+    [
+      ...places.map(({ id }, index) => {
+        const away = now.getTime() + YEARS_AWAY + index * 120 * MINUTE_MS
+        return write(id, away, away + 60 * MINUTE_MS)
+      }),
+      ...places.map(({ id, from, to }) => write(id, from, to)),
+    ].join('\n'),
+  )
 }
 
 const openDesk = async (page: Page) => {
@@ -711,6 +740,7 @@ test.describe('At the desk (BEN-3, CHK-0, G-B9–G-B11)', () => {
     request,
   }) => {
     const desk = await centreClient(request, RECEPTION)
+    await toTheDesk(desk)
     const id = BENEFIT.c3
     const visitsNow = async () =>
       (
@@ -800,6 +830,7 @@ test.describe('At the desk (BEN-3, CHK-0, G-B9–G-B11)', () => {
     request,
   }) => {
     const desk = await centreClient(request, RECEPTION)
+    await toTheDesk(desk)
     await openDesk(page)
     await openBooking(page, 'Radek Beneš', /Radek Beneš Kurt 1 · 4× MultiSport/)
     const undoBoth = async () => {
@@ -848,7 +879,8 @@ test.describe('At the desk (BEN-3, CHK-0, G-B9–G-B11)', () => {
     const admin = await centreClient(request, ADMIN)
     const desk = await centreClient(request, RECEPTION)
     const provider = await multiSport(admin)
-    const filip = await bookingOf(desk, 'Filip Novotný', SEED.badminton)
+    await toTheDesk(desk)
+    const filip = K.k3
     await openDesk(page)
     await openBooking(page, 'Filip Novotný', /Filip Novotný Kurt 3/)
     try {
@@ -1033,9 +1065,7 @@ test.describe('Cards that never reached the desk (BEN-4, BKG-13, G-B12)', () => 
       await signInThroughKeycloak(page, customer.email, { password: customer.password })
       await page.waitForURL(/\/bookings$/)
       await page.goto(bookUrl(SQUASH, date, 'calendar'))
-      await expect(
-        page.getByText(`Dlužíte ${money(feeMinor)}. Online rezervovat můžete po zaplacení na recepci.`),
-      ).toBeVisible()
+      await expect(page.getByText(`Dlužíte ${money(feeMinor)}. Online rezervovat můžete po zaplacení.`)).toBeVisible()
     } finally {
       restore()
       await cancelDesk(desk, [booked.id])
@@ -1100,8 +1130,20 @@ test.describe('In the calendar (CAL-7, G-B13)', () => {
     request,
   }) => {
     const desk = await centreClient(request, RECEPTION)
-    const provider = await multiSport(await centreClient(request, ADMIN))
+    const admin = await centreClient(request, ADMIN)
+    const provider = await multiSport(admin)
+    await toTheDesk(desk)
     const date = dateOf(BENEFIT.c3)
+    // Outside opening hours would win over both marks (design §2.2), so its court is open all day for this test.
+    const { resource } = await panelOf(desk, BENEFIT.c3)
+    const allDay = await admin.json<{ id: string }>('POST', '/opening-hours/exceptions', 201, {
+      resourceId: resource.id,
+      kind: 'changed_hours',
+      dateFrom: date,
+      dateTo: date,
+      range: { opensMinute: 0, closesMinute: 1440 },
+      reason: `${QE_PREFIX}celý den`,
+    })
     const blockOf = async () =>
       (
         await desk.json<{ bookings: { id: string; attention: string | null; benefitMark: string | null }[] }>(
@@ -1110,20 +1152,26 @@ test.describe('In the calendar (CAL-7, G-B13)', () => {
           200,
         )
       ).bookings.find((booking) => booking.id === BENEFIT.c3)
-    expect(await blockOf()).toMatchObject({ attention: 'verify_benefit', benefitMark: 'MS' })
-    const { version } = await panelOf(desk, BENEFIT.c3)
-    const view = await desk.json<{ version: number }>('POST', `/reception/bookings/${BENEFIT.c3}/check-in`, 200, {
-      expectedVersion: version,
-      via: 'manual',
-      siblings: [],
-      benefitCards: [{ bookingId: BENEFIT.c3, providerId: provider.id, cardsUsed: 1 }],
-    })
     try {
-      expect(await blockOf()).toMatchObject({ attention: 'unpaid', benefitMark: null })
+      expect(await blockOf()).toMatchObject({ attention: 'verify_benefit', benefitMark: 'MS' })
+      const { version } = await panelOf(desk, BENEFIT.c3)
+      const view = await desk.json<{ version: number }>('POST', `/reception/bookings/${BENEFIT.c3}/check-in`, 200, {
+        expectedVersion: version,
+        via: 'manual',
+        siblings: [],
+        benefitCards: [{ bookingId: BENEFIT.c3, providerId: provider.id, cardsUsed: 1 }],
+      })
+      try {
+        expect(await blockOf()).toMatchObject({ attention: 'unpaid', benefitMark: null })
+      } finally {
+        await desk.json('POST', `/reception/bookings/${BENEFIT.c3}/check-in/undo`, 200, {
+          expectedVersion: view.version,
+        })
+      }
+      expect(await blockOf()).toMatchObject({ attention: 'verify_benefit', benefitMark: 'MS' })
     } finally {
-      await desk.json('POST', `/reception/bookings/${BENEFIT.c3}/check-in/undo`, 200, { expectedVersion: view.version })
+      await admin.send('DELETE', `/opening-hours/exceptions/${allDay.id}`)
     }
-    expect(await blockOf()).toMatchObject({ attention: 'verify_benefit', benefitMark: 'MS' })
   })
 })
 
@@ -1192,10 +1240,7 @@ test.describe('The tablet and who may do what (CHK-0, XC-3, §11.1)', () => {
   test('a kiosk refuses a booking with cards waiting: only the desk confirms them', async ({ request }) => {
     const desk = await centreClient(request, RECEPTION)
     const admin = await centreClient(request, ADMIN)
-    // C4 is the seeded booking still open longest; after its end a tablet says only that it is over.
-    const shown = await panelOf(desk, BENEFIT.c4Kurt1)
-    const { serverNow } = await dayOf(desk, shown.date, SEED.padel)
-    test.skip(shown.endsAt <= serverNow, 'C4 has ended: rerun the seed')
+    await toTheDesk(desk)
     const kiosk = await desk.json<{ id: string; token: string }>('POST', '/reception/check-in/kiosks', 201)
     try {
       const { url, headers } = hostApi('jih.localhost', '/self-check-in')
@@ -1221,6 +1266,7 @@ test.describe('The tablet and who may do what (CHK-0, XC-3, §11.1)', () => {
     const jihAdmin = await centreClient(request, ADMIN)
     const jihDesk = await centreClient(request, RECEPTION)
     const severDesk = await centreClient(request, SEVER_RECEPTION, 'sever')
+    await toTheDesk(jihDesk)
     const provider = await multiSport(jihAdmin)
     const severProvider = psql(
       `SELECT id FROM benefit_provider WHERE centre_id = (SELECT id FROM centre WHERE slug = 'sever') ORDER BY created_at LIMIT 1`,
@@ -1383,6 +1429,7 @@ test.describe('The 8-item checklist (strict; 360 and 1440 px, light and dark)', 
         await page.getByRole('button', { name: 'Pokračovat' }).click()
         await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
         orderId = page.url().split('/').pop() ?? ''
+        await creditTileOff(page)
         await pickMultiSport(page)
         await expect(page.getByText('1 karta', { exact: true })).toBeVisible()
         const label = page.getByText('Doplatit', { exact: true })
@@ -1406,6 +1453,7 @@ test.describe('The 8-item checklist (strict; 360 and 1440 px, light and dark)', 
     request,
   }) => {
     const desk = await centreClient(request, RECEPTION)
+    await toTheDesk(desk)
     await openDesk(page)
     try {
       for (const look of LOOKS) {
@@ -1507,6 +1555,7 @@ test.describe('The history and the provider card', () => {
 
 test('on a phone the next code takes the place of a remainder', async ({ page, request }) => {
   const desk = await centreClient(request, RECEPTION)
+  await toTheDesk(desk)
   await openDesk(page)
   await applyLook(page, LOOKS[0])
   await openC3(page)
@@ -1535,6 +1584,7 @@ test('on a phone a remainder stays after "Odbavit" until it is dismissed; the ro
   request,
 }) => {
   const desk = await centreClient(request, RECEPTION)
+  await toTheDesk(desk)
   await openDesk(page)
   await applyLook(page, LOOKS[0])
   await openC3(page)
