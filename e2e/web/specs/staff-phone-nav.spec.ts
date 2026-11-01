@@ -16,6 +16,7 @@ const ADMIN_LINKS = [
   'Ceníky',
   'Skupiny zákazníků',
   'Pravidla rezervací',
+  'Produkty',
   'Benefitní karty',
   'Vzhled',
   'Firma a platby',

@@ -351,7 +351,9 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await page.goto(LOG_URL)
     await expect(shownCount(page)).toBeVisible()
     await chip(page, 'Nastavení').click()
-    await logRows(page).filter({ hasText: 'Deaktivováno: ne → ano' }).first().getByRole('link').click()
+    const staffRow = logRows(page).filter({ hasText: 'Deaktivováno: ne → ano' })
+    await reveal(page, staffRow)
+    await staffRow.first().getByRole('link').click()
     await page.waitForURL(STAFF_URL)
 
     await page.goto(LOG_URL)

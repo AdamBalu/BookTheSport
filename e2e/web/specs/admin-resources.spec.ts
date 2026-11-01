@@ -110,7 +110,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
     await openResources(page)
     const main = page.getByRole('main')
     await expect(main.getByRole('heading', { level: 1, name: 'Sporty a kurty' })).toBeVisible()
-    await expect(main.getByText('6 sportů · 19 kurtů', { exact: true })).toBeVisible()
+    await expect(main.getByText('7 sportů · 19 kurtů', { exact: true })).toBeVisible()
 
     const sports = main.getByRole('radiogroup', { name: 'Sporty' }).getByRole('radio')
     await expectNames(sports, [
@@ -120,6 +120,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
       'Tenis 5 kurtů · slot 60 min',
       'Beach volejbal 2 kurty · sezóna 1. 5.–30. 9.',
       'Nohejbal 1 kurt · slot 60 min',
+      'Sauna Bez rezervací',
     ])
 
     await selectSport(page, 'Tenis')
@@ -253,7 +254,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
       .getByRole('region', { name: 'Kurty pro tenis' })
       .getByRole('button', { name: `${name} Víceúčelový · sezóna 1. 4.–31. 10. Sezónní Tenis Nohejbal` })
     await expect(row).toBeVisible()
-    await expect(page.getByText('6 sportů · 20 kurtů', { exact: true })).toBeVisible()
+    await expect(page.getByText('7 sportů · 20 kurtů', { exact: true })).toBeVisible()
     await selectSport(page, 'Nohejbal')
     await expect(page.getByRole('region', { name: 'Kurty pro nohejbal' }).getByRole('button', { name })).toBeVisible()
 
@@ -270,7 +271,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
     await edit.getByRole('button', { name: 'Archivovat' }).click()
     await expect(page.getByText(`Kurt ${name} je archivovaný.`)).toBeVisible()
     await expect(row).toBeHidden()
-    await expect(page.getByText('6 sportů · 19 kurtů', { exact: true })).toBeVisible()
+    await expect(page.getByText('7 sportů · 19 kurtů', { exact: true })).toBeVisible()
     // Archived, never deleted: still readable by id.
     const archived = await api.json<Resource & { archivedAt: string | null }>(
       'GET',
@@ -345,7 +346,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
     // Selected, with the create defaults (design §2.1) and the empty courts and add-ons cards.
     await expect(page.getByRole('radio', { name: new RegExp(`^${name} `) })).toBeChecked()
     await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible()
-    await expect(page.getByText('7 sportů · 19 kurtů', { exact: true })).toBeVisible()
+    await expect(page.getByText('8 sportů · 19 kurtů', { exact: true })).toBeVisible()
     await expect(page.getByText('Tento sport zatím nemá žádný kurt.')).toBeVisible()
     await expect(page.getByText('Zatím žádné doplňky.')).toBeVisible()
     for (const label of ['Délka slotu: 30 min', 'Nejkratší rezervace: 30 min', 'Nejdelší rezervace: 120 min'])
@@ -361,7 +362,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
     await page.getByRole('button', { name: `Další akce · ${name}` }).click()
     await page.getByRole('menuitem', { name: 'Archivovat' }).click()
     await expect(page.getByText(`Sport ${name} je archivovaný.`)).toBeVisible()
-    await expect(page.getByText('6 sportů · 19 kurtů', { exact: true })).toBeVisible()
+    await expect(page.getByText('7 sportů · 19 kurtů', { exact: true })).toBeVisible()
     const api = await centreClient(request, ADMIN)
     const archived = (
       await api.json<Page200<Activity & { archivedAt: string | null }>>(
@@ -401,6 +402,7 @@ test.describe('catalogue api on the real stack (design §10.1)', () => {
       'Tenis',
       'Beach volejbal',
       'Nohejbal',
+      'Sauna',
     ])
     expect(list.data.find((a) => a.name === 'Tenis')).toMatchObject({ surfaces: ['clay', 'carpet', 'concrete'] })
     expect(list.data.find((a) => a.name === 'Squash')).toMatchObject({ surfaces: ['wood'] })
