@@ -1538,7 +1538,7 @@ input {
   }
 }
 
-/* Dev only: the "?" test-account panel (bts-test-guide.ftl; the web's "Jak testovat" launcher, TestGuide.styles.ts).
+/* Dev only: the "?" test-account panel (bts-test-guide.ftl).
    Bottom right, a 44 px round surface button in accent ink with the popover shadow; the panel opens above it. */
 .bts-guide-launcher {
   position: fixed;

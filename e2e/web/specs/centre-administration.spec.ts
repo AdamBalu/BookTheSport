@@ -69,8 +69,6 @@ const expectTotal = (page: Page, total: number) =>
     total > 50 ? new RegExp(`^1–50 z ${czech(total)}$`) : new RegExp(`^${String(total)} z ${String(total)} záznam`),
   )
 const nextPage = (page: Page) => page.getByRole('button', { name: 'Další stránka' })
-// The dev-only "Jak testovat" button floats over the end of the pager; it is no part of the product.
-const hideGuide = (page: Page) => page.addStyleTag({ content: '[aria-label="Jak testovat"] { display: none }' })
 const logRows = (page: Page) => page.getByRole('table', { name: 'Audit log' }).locator('tbody tr')
 const chip = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Kategorie' }).getByRole('button', { name, exact: true })
@@ -78,7 +76,6 @@ const chip = (page: Page, name: string) =>
 const reveal = async (page: Page, row: Locator) => {
   const next = nextPage(page)
   await expect(shownCount(page)).toBeVisible()
-  await hideGuide(page)
   await expect(async () => {
     if (!(await row.first().isVisible())) {
       if (await next.isEnabled()) await next.click()
@@ -170,7 +167,6 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
       .getByRole('navigation', { name: 'Stránkování' })
       .locator('[aria-current="page"]')
       .innerText()
-    await hideGuide(page)
     await nextPage(page).click()
     const from = Number(onPage) * 50 + 1
     await expect(shownCount(page)).toHaveText(new RegExp(`^${czech(from)}–\\d+[\\s\\d]* z ${czech(total)}$`))
@@ -638,8 +634,6 @@ test.describe('the authenticator reset (design §2.4, G-A2)', () => {
   test('the dialog fits a phone, in both themes, and offers every target at 44 px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await signInAt(page, STAFF_URL, ADMIN)
-    // The dev-only "Jak testovat" button floats over a row's menu; it is no part of the product.
-    await page.addStyleTag({ content: '[aria-label="Jak testovat"] { display: none }' })
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })
       // Only opening it: never press it on a `test-*` user.
@@ -1104,7 +1098,6 @@ test.describe('strict fidelity (CLAUDE.md "FE visual fidelity")', () => {
         }
 
         // 7 Copy: no key or raw token on the screen, over every page of the list.
-        await hideGuide(page)
         for (;;) {
           const text = await page.locator('main').innerText()
           expect(text).not.toMatch(/auditLog\.|View\.|Booking\.|[A-Z][a-z]+\.(changed|created|deleted)|Minor\b/)

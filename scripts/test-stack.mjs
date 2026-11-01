@@ -272,21 +272,17 @@ const buildCheckout = ({ preview }) =>
     if (preview) {
       stamped(
         'web',
-        [
-          join(WEB, 'src'),
-          join(WEB, 'public'),
-          join(WEB, 'index.html'),
-          join(WEB, 'vite.config.ts'),
-          join(ROOT, 'docs', 'testing-guide.md'),
-        ],
+        [join(WEB, 'src'), join(WEB, 'public'), join(WEB, 'index.html'), join(WEB, 'vite.config.ts')],
         join(WEB, 'dist', 'index.html'),
         () => {
-          runTool(
-            'vite build',
-            WEB,
-            [join('node_modules', 'vite', 'bin', 'vite.js'), 'build', '--configLoader', 'runner', '--logLevel', 'warn'],
-            { VITE_TEST_GUIDE: 'true' },
-          )
+          runTool('vite build', WEB, [
+            join('node_modules', 'vite', 'bin', 'vite.js'),
+            'build',
+            '--configLoader',
+            'runner',
+            '--logLevel',
+            'warn',
+          ])
         },
       )
     }

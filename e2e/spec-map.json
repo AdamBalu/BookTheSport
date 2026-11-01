@@ -95,7 +95,6 @@
     "api/test/**",
     "web/src/test/**",
     "web/src/features/dev-showcase/**",
-    "web/src/features/dev-test-guide/**",
     "e2e/spec-map.json",
     "e2e/spec-durations.json",
     "e2e/eslint.scripts.config.mjs",

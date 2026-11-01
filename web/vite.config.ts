@@ -6,8 +6,6 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 const DEFAULT_API_PROXY_TARGET = 'http://localhost:8080'
-// The dev-only testing-guide panel imports docs/testing-guide.md raw; a file entry never matches its `?raw` id.
-const DOCS = fileURLToPath(new URL('../docs', import.meta.url))
 // A worktree's node_modules can be a link to another checkout's: fonts are served from where it really lives.
 const NODE_MODULES = fileURLToPath(new URL('./node_modules', import.meta.url))
 const MODULES_DIR = existsSync(NODE_MODULES) ? realpathSync(NODE_MODULES) : NODE_MODULES
@@ -31,7 +29,7 @@ export default defineConfig(({ mode }) => {
     // scripts/test-stack.mjs: one cache per stack, never inside a node_modules shared between worktrees.
     ...(VITE_CACHE_DIR ? { cacheDir: VITE_CACHE_DIR } : {}),
     resolve: { tsconfigPaths: true },
-    server: { ...server, fs: { allow: [searchForWorkspaceRoot(process.cwd()), DOCS, MODULES_DIR] } },
+    server: { ...server, fs: { allow: [searchForWorkspaceRoot(process.cwd()), MODULES_DIR] } },
     preview: server,
     test: {
       environment: 'jsdom',

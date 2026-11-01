@@ -10,7 +10,6 @@ import { flagTwoFactorRequired } from 'src/auth/twoFactor'
 import { ApplyCentreLookContext, CurrentCentreContext } from 'src/centre/useCentre'
 import { ErrorView } from 'src/components/ErrorView'
 
-import { TestGuideLauncher } from './TestGuideLauncher'
 import { ToastProvider } from './ToastProvider'
 
 import type { Theme } from '@mui/material/styles'
@@ -33,10 +32,7 @@ export const ShellProviders = ({ theme, i18n, children }: BootInstances) => (
   <ThemeProvider theme={theme}>
     <CssBaseline />
     <I18nextProvider i18n={i18n}>
-      <Sentry.ErrorBoundary fallback={<ErrorView />}>
-        {children}
-        <TestGuideLauncher />
-      </Sentry.ErrorBoundary>
+      <Sentry.ErrorBoundary fallback={<ErrorView />}>{children}</Sentry.ErrorBoundary>
     </I18nextProvider>
   </ThemeProvider>
 )

@@ -1,4 +1,4 @@
-<#-- Dev only: the "?" test-account panel of the sign-in pages (the web's "Jak testovat" launcher, shortened). template.ftl
+<#-- Dev only: the "?" test-account panel of the sign-in pages. template.ftl
      includes it only when the realm attribute btsTestGuide is "true", which only keycloak/realm-export.json (the dev
      realm) sets. It renders hidden; js/test-guide.js shows it only on a local dev host (localhost, 127.0.0.1, *.localhost,
      *.test) and removes it anywhere else. The accounts come from bts-test-accounts.ftl, generated from
