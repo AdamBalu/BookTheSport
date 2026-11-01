@@ -314,7 +314,7 @@ const main = async () => {
     })
   }
 
-  let exitCode = 1
+  let exitCode
   const results = []
   const failedStacks = []
   const failed = (shard, error) => {

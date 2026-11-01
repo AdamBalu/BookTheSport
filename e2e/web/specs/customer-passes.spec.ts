@@ -220,6 +220,11 @@ test.describe('buying through the gateway', () => {
     await openPasses(page, 'test-customer')
     await buyRow(page, 'Mix 8').click()
     await expect(page.getByText('5× squash, 2× tenis, 1× sauna')).toBeVisible()
+    // Credit that covers the price is chosen for the customer, one that pays a part is not, and other specs on the stack
+    // move test-customer's balance: this purchase says itself that credit stays out of it.
+    const credit = page.getByRole('checkbox', { name: /^Kredit · zůstatek/ })
+    if (await credit.isChecked()) await credit.locator('..').click()
+    await expect(credit).not.toBeChecked()
     await page.getByRole('button', { name: /^Zaplatit 1\s800\sKč$/ }).click()
     await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()

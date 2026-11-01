@@ -6,6 +6,7 @@ import { signInCustomerAt } from '../support/booking.ts'
 import { centreClient, expectThemeColour } from '../support/catalogue.ts'
 import { qeLastName, qeWalkIn, sweepWalkIns } from '../support/customers.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+import { deskBook, H, quietWeekday, squash } from '../support/reception.ts'
 import { centreUrl, signInStaff } from '../support/stack.ts'
 
 // Credit settings and the credit figures on staff lists (credit design §11, G-KC6, G-KC7, G-KC8), on the seeded figures.
@@ -215,9 +216,23 @@ test.describe('credit on staff lists', () => {
     await expectNoHorizontalScroll(page)
   })
 
-  test('the panel names the credit of the booking’s customer', async ({ page }) => {
-    const route = '/calendar?booking=cc500000-0000-4000-8000-000000000004'
-    await page.goto(centreUrl('jih', route))
+  test('the panel names the credit of the booking’s customer', async ({ page, request }) => {
+    // Their own customer, balance and court: other specs on the stack spend and top up the seeded people's credit.
+    const admin = await adminClient(request)
+    const desk = await centreClient(request, 'test-reception')
+    const walkIn = await qeWalkIn(admin, qeLastName('Panel'))
+    await desk.json('POST', `/reception/customers/${walkIn.id}/credit/top-ups`, 201, {
+      clientRequestId: randomUUID(),
+      amountMinor: 124000,
+      tender: 'cash',
+    })
+    const court = await deskBook(desk, {
+      day: await quietWeekday(desk, 14),
+      minute: H(10),
+      courts: [squash(1)],
+      customerProfileId: walkIn.id,
+    })
+    await page.goto(centreUrl('jih', `/calendar?booking=${court.id}`))
     await signInStaff(page, 'test-reception')
     const panel = page.getByRole('complementary', { name: 'Rezervace' })
     await expect(panel.getByRole('link').first()).toContainText(/kredit\s1\s240\sKč/)

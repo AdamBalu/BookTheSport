@@ -32,7 +32,7 @@ test.describe('the wallet', () => {
     await page.setViewportSize({ width: 375, height: 800 })
     await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))
     await expect(page.getByRole('heading', { name: 'Kredit', exact: true })).toBeVisible()
-    await expect(money(page, balanceMinor).first()).toBeVisible()
+    await expect(money(page, balanceMinor).locator('visible=true').first()).toBeVisible()
     await expect(page.getByRole('group', { name: 'Dobít' }).getByRole('button')).toHaveCount(4)
     await expect(page.getByRole('button', { name: /2\s000\sKč/ }).first()).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText(/^Od 100\sKč do 20\s000\sKč$/)).toBeVisible()
@@ -50,9 +50,10 @@ test.describe('the wallet', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })
-      expect(await usesToken(page, 'button:has-text("Dobít")', 'backgroundColor', '--mui-palette-primary-main')).toBe(
-        true,
-      )
+      // The button's own background-color transition takes 0.3 s after a scheme change: read it once settled.
+      await expect
+        .poll(() => usesToken(page, 'button:has-text("Dobít")', 'backgroundColor', '--mui-palette-primary-main'))
+        .toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     }
   })
