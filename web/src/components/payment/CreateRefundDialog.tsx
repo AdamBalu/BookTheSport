@@ -133,7 +133,13 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
               onError: (error) => {
                 refresh()
                 const refundable = Number(apiErrorDetails(error)[0])
-                if (apiErrorCode(error) === 'REFUND_TOO_LARGE' && Number.isInteger(refundable)) {
+                const code = apiErrorCode(error)
+                if (code === 'REFUND_TOO_LARGE' && Number.isInteger(refundable)) {
+                  setLimitMinor(refundable)
+                  return
+                }
+                // Part of a payment in test money: the real part is the limit. None of it: the message says why.
+                if (code === 'REFUND_TEST_MONEY' && refundable > 0) {
                   setLimitMinor(refundable)
                   return
                 }

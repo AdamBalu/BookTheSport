@@ -4,11 +4,13 @@ import { Skeleton, Typography } from '@mui/material'
 import { usePaymentGatewayPreviewLive } from 'src/api/endpoints/payment-gateway/payment-gateway'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
+import { PaperButton } from 'src/components/PaperButton'
 
 type GoLiveDialogProps = { open: boolean; onClose: () => void; onConfirm: () => void }
 
 // G-P7 "Přepnout na ostrý provoz?": what the switch takes back, read from the switch itself (GET .../mode/preview), each
-// time the dialog opens. One sentence with the counts; a figure that fails to load keeps the switch closed.
+// time the dialog opens. One sentence with the counts; a figure that fails to load keeps the switch closed, says so, and
+// can be asked again. Going live is one-way, so nothing here goes ahead on a guess.
 export const GoLiveDialog = ({ open, onClose, onConfirm }: GoLiveDialogProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -33,7 +35,17 @@ export const GoLiveDialog = ({ open, onClose, onConfirm }: GoLiveDialogProps) =>
       }}
     >
       {preview.isError && !preview.isFetching && (
-        <Typography color="error">{t('company.gateway.goLiveDialog.failed')}</Typography>
+        <>
+          <Typography color="error">{t('company.gateway.goLiveDialog.failed')}</Typography>
+          <PaperButton
+            size="small"
+            onClick={() => {
+              void preview.refetch()
+            }}
+          >
+            {t('common.action.reload')}
+          </PaperButton>
+        </>
       )}
       {preview.isFetching && <Skeleton variant="text" />}
       {figures && (

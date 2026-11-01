@@ -22,9 +22,9 @@ import type { PaymentGatewayDto } from 'src/api/model'
 // The mode the account has may have changed under this row (a change of keys), so a tap always saves.
 const neverSame = () => false
 
-// "Režim" (G-P7): the switch saves by itself, the way to live after the confirmation of what it takes back. Until the
-// security review the deployment allows no live payments, so the way to live is off and says so; a live account can always
-// go back to test.
+// "Režim" (G-P7): the switch saves by itself, after the confirmation of what it takes back. Until the security review the
+// deployment allows no live payments, so the way to live is off and says so. Going live is one-way: once live, the row only
+// says so.
 export const GatewayModeRow = ({ testMode, liveAllowed }: { testMode: boolean; liveAllowed: boolean }) => {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -54,19 +54,25 @@ export const GatewayModeRow = ({ testMode, liveAllowed }: { testMode: boolean; l
             {t('company.gateway.liveNotAllowed')}
           </Typography>
         )}
+        {!testMode && (
+          <Typography variant="caption" component="p">
+            {t('company.gateway.wentLive')}
+          </Typography>
+        )}
       </div>
       <FieldSaveAnchor>
-        <PaperButton
-          ref={button}
-          size="small"
-          disabled={blocked}
-          onClick={() => {
-            if (testMode) setConfirming(true)
-            else save.commit(true)
-          }}
-        >
-          {t(testMode ? 'company.gateway.toLive' : 'company.gateway.toTest')}
-        </PaperButton>
+        {testMode && (
+          <PaperButton
+            ref={button}
+            size="small"
+            disabled={blocked}
+            onClick={() => {
+              setConfirming(true)
+            }}
+          >
+            {t('company.gateway.toLive')}
+          </PaperButton>
+        )}
         <FieldSaveStatus
           status={save.status}
           onAction={() => {

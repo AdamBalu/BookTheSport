@@ -270,8 +270,11 @@ describe('CompanyView', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Switch to live' }))
 
-    expect(await screen.findByRole('button', { name: 'Switch to test' })).toBeEnabled()
+    expect(await screen.findByText('The gateway is live. It can no longer go back to test.')).toBeInTheDocument()
     expect(screen.getByText('Live')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Switch to live' })).not.toBeInTheDocument()
+    })
     expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toEqual([{ testMode: false }])
   })
 
@@ -297,20 +300,35 @@ describe('CompanyView', () => {
     expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toHaveLength(0)
   })
 
-  it('goes back to test with no dialog', async () => {
+  it('asks again when the figures failed to load, and the switch opens once they do', async () => {
+    const { user, store } = renderCompany({ gateway: { ...testGateway, liveAllowed: true } })
+    await page()
+    store.control.previewFails = true
+
+    await user.click(screen.getByRole('button', { name: 'Switch to live' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Switch to live?' })
+    await within(dialog).findByText('Could not load what will be taken back. Please try again.')
+    expect(within(dialog).getByRole('button', { name: 'Switch to live' })).toBeDisabled()
+
+    store.control.previewFails = false
+    await user.click(within(dialog).getByRole('button', { name: 'Reload' }))
+
+    await within(dialog).findByText(/^Test payments are taken back/)
+    expect(within(dialog).getByRole('button', { name: 'Switch to live' })).toBeEnabled()
+    expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toHaveLength(0)
+  })
+
+  it('a live gateway only says so: there is no way back to test', async () => {
     const live = {
       ...testGateway,
       liveAllowed: true,
       account: testGateway.account && { ...testGateway.account, testMode: false },
     }
-    const { user, store } = renderCompany({ gateway: live })
+    renderCompany({ gateway: live })
     await page()
 
-    await user.click(screen.getByRole('button', { name: 'Switch to test' }))
-
-    expect(await screen.findByRole('button', { name: 'Switch to live' })).toBeEnabled()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toEqual([{ testMode: true }])
+    expect(screen.getByText('The gateway is live. It can no longer go back to test.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Switch to/ })).not.toBeInTheDocument()
   })
 
   it('verifies the credentials together, shows only the mask afterwards, and asks Comgate again', async () => {
