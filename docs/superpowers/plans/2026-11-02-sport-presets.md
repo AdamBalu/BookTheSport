@@ -388,8 +388,12 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 ### Design decisions
 
 - Design: the card's "Stolní tenis at Jih" seed is not added, as specs pin Jih's sports. The preset is proven by the picker (§13).
+- T1: `matchSportPreset` gives `doubtful` for any non-exact key holding aliases of one preset, so a repeat with no other word ("squash skvos") suggests that preset rather than going custom. §7.1 names only the case with other words. Two presets within one edit of a key give `custom`, as §7.1's "exactly one" reads for containing.
+- T1: `matchSurface` reads the eight enum keys before the aliases, case-sensitively, so `artificial_grass` is `exact` and `Clay` is an alias match. §7.2's `artificial_grass` alias can never be reached through `plainWords`, so the table omits it. The custom name is the text trimmed, and blank text gives `other` with no name, as the column's CHECK refuses an empty name. T10 skips an empty cell before calling it (§11.2).
 
 ### Deviations
+
+- T1: the SQL came from `prisma migrate diff --from-config-datasource --to-schema --script` on stack 100, not `migrate dev --create-only`, which refuses a non-interactive shell (the Credit plan's note). Same generator; the two CHECKs were appended by hand. Timestamp `20261102001500`, from the clock at generation.
 
 ### Tradeoffs
 

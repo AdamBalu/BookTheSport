@@ -199,6 +199,8 @@ These are expensive to add later and apply to every feature.
 - **RES-4 (P1)** Booking granularity per activity: slot length (15, 30 or 60 minutes), minimum and maximum booking length (a game can be as short as 30 minutes, owner), the lengths offered to customers (e.g. 30, 60, 90, 120 min), and how far ahead customers may book. Staff are not limited by the booking horizon.
 - **RES-5 (P1)** Optional add-ons per activity, such as racket hire, balls or floodlights, with a price, chosen during booking or added at the desk. No stock is kept (the warehouse is P5).
 - **RES-6 (P4)** Resources that combine or split, such as one hall that is also two courts, where booking the hall blocks both courts.
+- **RES-9 (after P3)** Sport presets. A centre picks a sport from a fixed list, each with its icon and racket mark, or adds its own with a generic icon and a racket switch. The display name stays editable and keeps the sport.
+- **RES-10 (after P3)** A court's surface comes from a fixed list with icons; "other" may carry a name, shown beside the court, which pricing and filters treat as "other".
 
 ### 4.4 Pricing (PRC)
 

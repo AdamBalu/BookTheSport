@@ -192,6 +192,36 @@ describe('Catalogue constraints (resources-opening-hours)', () => {
       )
     })
 
+    it('catalogue_activity_racket_custom: only a custom sport carries the racket mark (sport presets design §4.1)', async () => {
+      const racket = 'catalogue_activity_racket_custom'
+      await expectRejected(
+        (tx) => tx.activity.create({ data: activityData({ sportPreset: 'tennis', customRacket: true }) }),
+        racket,
+      )
+      await expectRejected(
+        (tx) =>
+          tx.$executeRaw`UPDATE catalogue_activity SET sport_preset = 'bowling', custom_racket = true WHERE id = ${fixture.activityId}::uuid`,
+        racket,
+      )
+      await inJih((tx) => tx.activity.create({ data: activityData({ sportPreset: null, customRacket: true }) }))
+      await inJih((tx) => tx.activity.create({ data: activityData({ sportPreset: 'tennis', customRacket: false }) }))
+    })
+
+    it('catalogue_resource_surface_name: a name of 1-40 characters, only on the surface other (sport presets design §4.1)', async () => {
+      const surfaceName = 'catalogue_resource_surface_name'
+      const setRaw = (tx: OwnerTx, surface: string | null, name: string) =>
+        tx.$executeRaw`UPDATE catalogue_resource SET surface = ${surface}::court_surface, surface_name = ${name} WHERE id = ${fixture.resourceId}::uuid`
+      await expectRejected((tx) => setRaw(tx, 'clay', 'Tartan'), surfaceName)
+      await expectRejected((tx) => setRaw(tx, null, 'Tartan'), surfaceName)
+      await expectRejected((tx) => setRaw(tx, 'other', ''), surfaceName)
+      await expectRejected((tx) => setRaw(tx, 'other', 'x'.repeat(41)), surfaceName)
+      await inJih((tx) => tx.resource.create({ data: resourceData({ surface: 'other', surfaceName: 'x'.repeat(40) }) }))
+      await inJih((tx) => tx.resource.create({ data: resourceData({ surface: 'other', surfaceName: 'Tartan' }) }))
+      await inJih((tx) => tx.resource.create({ data: resourceData({ surface: 'other' }) }))
+      await inJih((tx) => tx.resource.create({ data: resourceData({ surface: 'clay' }) }))
+      await inJih((tx) => tx.resource.create({ data: resourceData() }))
+    })
+
     it('catalogue_resource_season: both null, or two valid MMDD values (0229 allowed)', async () => {
       const season = 'catalogue_resource_season'
       await expectRejected((tx) => tx.resource.create({ data: resourceData({ seasonStartMmdd: 501 }) }), season)

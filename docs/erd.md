@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-01 — chosen-start-date
+Last updated: 2026-11-02 — sport-presets
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -250,6 +250,8 @@ erDiagram
     uuid centreId FK
     uuid cancellationPolicyId FK "pending: per-activity policies (not v1)"
     string name "UK among non-archived, case-insensitive"
+    SportPreset sportPreset "nullable = custom; never renames"
+    bool customRacket "custom only (CHECK)"
     int slotMinutes "15, 30 or 60"
     int minMinutes
     int maxMinutes
@@ -267,6 +269,7 @@ erDiagram
     uuid id PK
     uuid centreId FK
     CourtSurface surface "nullable = not stated"
+    string surfaceName "nullable; only with surface other (CHECK)"
     bool indoor
     bool floodlights
     int seasonStartMmdd "nullable = all year; start > end wraps the year"
@@ -991,8 +994,8 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CustomerDuplicateDismissal | `customer_duplicate_dismissal` | A pair of profiles staff marked as not duplicates, so the suggestion does not return. | CUS-4 |
 | AuditLogEntry | `audit_log_entry` | Append-only log of staff and platform actions on bookings, money, customers and settings, with old and new values. A null `centre_id` means a platform action (seen by platform admins only). | ADM-5, XC-26, XC-11 |
 | NotificationOutbox | `notification_outbox` | E-mails written in the same transaction as their cause and sent by a worker. The dedupe key allows one row per event (for example one closure e-mail per booking); a crash can repeat a send, with the same `Message-ID`. The payload holds ids, instants and amounts only; the address and look are read at send time. Sign-up and reset e-mails are Keycloak's. | NOT-1–3, RES-7, BKG-16, CRD-5, STU-2, MEM-2 |
-| Activity | `catalogue_activity` | A bookable sport. Holds the granularity (slot, min/max, offered lengths), the customer horizon and the pick modes; payment methods, pay-later, cancellation policy and desk-only flag arrive with their cards. Archived, never deleted. | RES-1, RES-4, BKG-14, BKG-3, BKG-5, PAS-1 |
-| Resource | `catalogue_resource` | A court or lane: attributes (surface, indoor, floodlights) and a yearly season as MMDD bounds that may wrap the year. Name unique among non-archived resources sharing an activity. Archived, never deleted. | RES-1, RES-3, RES-8 |
+| Activity | `catalogue_activity` | A bookable sport. Holds the granularity (slot, min/max, offered lengths), the customer horizon and the pick modes; payment methods, pay-later, cancellation policy and desk-only flag arrive with their cards. Which sport it is (`sportPreset`, icon and racket flag; null = custom), independent of its name. Archived, never deleted. | RES-1, RES-4, RES-9, BKG-14, BKG-3, BKG-5, PAS-1 |
+| Resource | `catalogue_resource` | A court or lane: attributes (surface, indoor, floodlights) and a yearly season as MMDD bounds that may wrap the year. The name of an `other` surface, a label only. Name unique among non-archived resources sharing an activity. Archived, never deleted. | RES-1, RES-3, RES-8, RES-10 |
 | ResourceActivity | `catalogue_resource_activity` | Join table: which activities a resource serves (a multi-purpose court serves several). | RES-1 |
 | OpeningSchedule | `catalogue_opening_schedule` | One version of the weekly hours for the centre or one resource, in force from `validFrom` until the next version; a resource version can defer to the centre's hours. Past versions are immutable. | RES-2, XC-26 |
 | OpeningHours | `catalogue_opening_hours` | One range of one weekday in a schedule version, in minutes of the local day (24:00 = 1440). A weekday without rows is closed. | RES-2 |
@@ -1066,6 +1069,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `BookingPickMode`: `calendar`, `time_slots`
 - `PaymentMethod`: `gateway`, `credit`, `pass`, `voucher`, `benefit_card`
 - `CourtSurface`: `clay`, `carpet`, `concrete`, `hard`, `artificial_grass`, `wood`, `sand`, `other`
+- `SportPreset`: `squash`, `badminton`, `tennis`, `padel`, `table_tennis`, `pickleball`, `volleyball`, `beach_volleyball`, `nohejbal`, `basketball`, `football`, `floorball`, `handball`, `bowling`, `billiards`, `climbing`, `fitness`, `group_class`, `swimming`, `ice_skating`, `sauna`, `wellness`, `massage`, `kids_club`
 - `OpeningExceptionKind`: `public_holiday`, `closed_day`, `changed_hours`
 - `ClosureReasonKind`: `repair`, `tournament`, `other`
 - `ChargeUnit`: `per_booking`, `per_hour`
@@ -1236,6 +1240,10 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 119. **`ImportBatch.startedByAccountId` is nullable, set to null when the account is removed.** Alternative: required with a restricting key, as the design's diagram reads. Why: the batch outlives its operator, and a restricting key would make that person's own erasure fail at its last step; `supportGrantId` still records who was let in.
 120. **`CentreSettings.creditExpiryChangedAt`: when the expiry rule last changed.** A rule changed and changed back gives the same date, so a warning sent before it must prove nothing (credit design §2.8, Credit plan's running notes). Alternatives: `updatedAt`, which any settings edit moves, so every edit would give every warned customer another 30 days; the audit log, which a money job would then have to read and which has its own retention. Why: one column, read with the rules.
 121. **A chosen start lives on what was sold, not on a table of its own.** `Product.startChoice` and `Product.startChoiceDays` are the admin's setting (CHECK `product_start_choice`: never on a voucher or beside a fixed end); the day itself is `Pass.validFrom` or `Membership.startsOn`, frozen until `PAID` in `Payment.checkoutSnapshot.soldTerms`. Alternative: a separate start column on the holding. Why: those columns already say when a holding starts, and everything that reads them keeps working.
+122. **A preset names the sport, never the activity.** `name` stays the display text. Alternative: derive the name from the preset. Why: everything already reads `name`.
+123. **The racket flag of a preset is in code.** Alternative: a column on every row. Why: one truth; rows carry only `customRacket`.
+124. **A surface name sits beside `other`.** Alternative: per-centre surface rows. Why: pricing, filters and fingerprints read the enum and need not change.
+125. **Old names matched once, by exact normalised alias; `name` untouched; doubtful stays custom.** Alternative: fuzzy matching in the migration. Why: a wrong guess is worse than a generic icon.
 
 ## Notes for implementation
 

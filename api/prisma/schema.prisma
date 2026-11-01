@@ -756,6 +756,36 @@ enum CourtSurface {
   @@map("court_surface")
 }
 
+/// RES-9: which sport an activity is, with its icon and racket mark in code (`SPORT_PRESETS`). Never its name.
+enum SportPreset {
+  squash
+  badminton
+  tennis
+  padel
+  table_tennis
+  pickleball
+  volleyball
+  beach_volleyball
+  nohejbal
+  basketball
+  football
+  floorball
+  handball
+  bowling
+  billiards
+  climbing
+  fitness
+  group_class
+  swimming
+  ice_skating
+  sauna
+  wellness
+  massage
+  kids_club
+
+  @@map("sport_preset")
+}
+
 enum ChargeUnit {
   per_booking
   per_hour
@@ -781,11 +811,16 @@ enum ClosureReasonKind {
 
 /// Tenant-scoped (ADR-0004): a bookable sport with its granularity, customer horizon and pick modes (RES-1, RES-4,
 /// BKG-14). Archived, never deleted (ADR-0006). Columns owned by later cards arrive with them (ERD Choice 33).
-/// Hand-SQL: CHECKs on slot, lengths, horizon and pick modes; partial unique on lower(name) among non-archived.
+/// Hand-SQL: CHECKs on slot, lengths, horizon, pick modes and the custom racket mark; partial unique on lower(name)
+/// among non-archived.
 model Activity {
   id                   String             @id @default(uuid(7)) @db.Uuid
   centreId             String             @map("centre_id") @db.Uuid
   name                 String
+  /// Null: a custom sport with the generic icon. Which sport it is, never its name: `name` stays the admin's text.
+  sportPreset          SportPreset?       @map("sport_preset")
+  /// A custom sport the admin marked as a racket sport. Always false on a preset, whose flag is in `SPORT_PRESETS`.
+  customRacket         Boolean            @default(false) @map("custom_racket")
   sortOrder            Int                @map("sort_order")
   slotMinutes          Int                @map("slot_minutes")
   minMinutes           Int                @map("min_minutes")
@@ -828,13 +863,15 @@ model Activity {
 /// Tenant-scoped (ADR-0004): a court or lane with its attributes and yearly season as MMDD bounds; a start after the
 /// end wraps the year (RES-1, RES-3, RES-8). Archived, never deleted. The name rule (unique among non-archived
 /// resources sharing an activity) is a service check, not an index: Squash "Kurt 4" and Tenis "Kurt 4" coexist.
-/// Hand-SQL CHECK: the season is both null or two valid MMDD values.
+/// Hand-SQL CHECKs: the season is both null or two valid MMDD values; a surface name only on the surface `other`.
 model Resource {
   id              String             @id @default(uuid(7)) @db.Uuid
   centreId        String             @map("centre_id") @db.Uuid
   name            String
   sortOrder       Int                @map("sort_order")
   surface         CourtSurface?
+  /// What an `other` surface is called (1–40 characters). A label only: pricing and filters read `surface`.
+  surfaceName     String?            @map("surface_name")
   indoor          Boolean
   floodlights     Boolean            @default(false)
   seasonStartMmdd Int?               @map("season_start_mmdd")

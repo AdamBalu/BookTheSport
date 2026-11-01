@@ -181,12 +181,20 @@ module.exports = {
     {
       name: 'catalogue-public-surface',
       comment:
-        'resources-opening-hours design §7: outside src/catalogue/ only the module, the availability service and types, the closure-impact port and its binding module, and (pricing design §6, ADR-0047) the local-time conversions are reachable (AppModule imports the module).',
+        'resources-opening-hours design §7: outside src/catalogue/ only the module, the availability service and types, the closure-impact port and its binding module, (pricing design §6, ADR-0047) the local-time conversions, and (sport presets design §4.2) the pure presets are reachable (AppModule imports the module).',
       severity: 'error',
       from: { path: '^src/(?!catalogue/|app\\.module\\.ts$)' },
       to: {
-        path: '^src/catalogue/(?!(catalogue\\.module|availability/(availability\\.(service|types)|local-time)|closures/closure-impact\\.(port|module))\\.ts$)',
+        path: '^src/catalogue/(?!(catalogue\\.module|availability/(availability\\.(service|types)|local-time)|closures/closure-impact\\.(port|module)|presets/(sport-presets|preset-match))\\.ts$)',
       },
+    },
+    {
+      name: 'catalogue-presets-pure',
+      comment:
+        'sport presets design §4.2: the preset list and the matcher are pure: no Nest and nothing outside src/catalogue/presets/ but the generated enums, so the backfill spec, the import and every reader share them.',
+      severity: 'error',
+      from: { path: '^src/catalogue/presets/' },
+      to: { path: '^(src/(?!catalogue/presets/)|node_modules/@nestjs)' },
     },
     {
       name: 'local-time-only-in-catalogue',
