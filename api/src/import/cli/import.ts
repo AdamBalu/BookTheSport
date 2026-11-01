@@ -4,21 +4,31 @@ import { dirname, join, resolve } from 'node:path'
 import { adapt } from '../adapt/adapt'
 import { AdaptError } from '../adapt/profile'
 import { renderTemplates } from '../format/render-templates'
+import { parseArgs, ParsedCommand, requiredFlag, UsageError } from './args'
+import { COMMANDS, usage } from './commands'
 
 /** `npm run` starts in `api/`, so the published guide is one level up. */
 const DEFAULT_TEMPLATES_DIR = '../docs/import'
-const USAGE = `Usage: npm run import -- templates [--out <dir>]
-       npm run import -- adapt --profile <json> --in <dir> --out <dir>
-`
 
-const flagValue = (args: readonly string[], name: string): string | undefined => {
-  const index = args.indexOf(`--${name}`)
-  return index === -1 ? undefined : args[index + 1]
+const parsedCommandLine = (): ParsedCommand | null => {
+  try {
+    return parseArgs(process.argv.slice(2))
+  } catch (err) {
+    if (!(err instanceof UsageError)) throw err
+    process.stderr.write(`${err.message}\n${usage()}`)
+    process.exitCode = 1
+    return null
+  }
 }
 
-const usageError = (): void => {
-  process.stderr.write(USAGE)
-  process.exitCode = 1
+/** Loaded here, not on top: the module validates the env as it loads, and `adapt` and `templates` need none. */
+const runOnDatabase = async (): Promise<void> => {
+  const [{ runTask }, { ImportCliModule }, { ImportCliTask }] = await Promise.all([
+    import('../../cron/utils/run-task'),
+    import('./import-cli.module'),
+    import('./import-cli.task'),
+  ])
+  await runTask(ImportCliModule, ImportCliTask)
 }
 
 const writeTemplates = (out: string): void => {
@@ -52,19 +62,22 @@ const runAdapt = async (profile: string, input: string, out: string): Promise<vo
  * they need no env file and no database.
  */
 const main = async (): Promise<void> => {
-  const [command, ...args] = process.argv.slice(2)
-  const out = flagValue(args, 'out')
-  if (command === 'templates' && (out !== undefined || !args.includes('--out'))) {
-    writeTemplates(out ?? DEFAULT_TEMPLATES_DIR)
+  const parsed = parsedCommandLine()
+  if (!parsed) return
+  if (parsed.command === 'templates') {
+    writeTemplates(parsed.flags.out ?? DEFAULT_TEMPLATES_DIR)
     return
   }
-  const profile = flagValue(args, 'profile')
-  const input = flagValue(args, 'in')
-  if (command === 'adapt' && profile && input && out) {
-    await runAdapt(profile, input, out)
+  if (parsed.command === 'adapt') {
+    await runAdapt(requiredFlag(parsed, 'profile'), requiredFlag(parsed, 'in'), requiredFlag(parsed, 'out'))
     return
   }
-  usageError()
+  if (COMMANDS[parsed.command].runs === 'not_built') {
+    process.stderr.write(`${parsed.command} is not built yet.\n`)
+    process.exitCode = 1
+    return
+  }
+  await runOnDatabase()
 }
 
 void main()

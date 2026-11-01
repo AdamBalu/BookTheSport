@@ -22,7 +22,8 @@ export async function runTask<T extends Task>(rootModule: Type, token: Type<T>):
     await task.run()
 
     await application.close()
-    process.exit(0)
+    // No code: 0, unless the task set `process.exitCode` for an answer that is no failure (the import tool's refusals).
+    process.exit()
   } catch (err: unknown) {
     logger.errorWithCapture({ message: 'Cron task failed', code: 'CRON_TASK_FAILED', task: token.name }, err)
     await application?.close()

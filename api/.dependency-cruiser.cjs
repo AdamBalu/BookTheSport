@@ -148,17 +148,17 @@ module.exports = {
     {
       name: 'platform-db-private',
       comment:
-        'platform-administration design §3 (ADR-0031 draft): the bts_platform client (BYPASSRLS) and PlatformDb are reachable from the platform module only.',
+        'platform-administration design §3 (ADR-0031 draft): the bts_platform client (BYPASSRLS) and PlatformDb are reachable from the platform module only, and from ImportDb, which drops to bts_import (data migration plan P14).',
       severity: 'error',
-      from: { path: '^src/(?!platform/)' },
+      from: { path: '^src/(?!platform/|import/db/)' },
       to: { path: '^src/platform/db/' },
     },
     {
       name: 'platform-module-leaf',
       comment:
-        'platform-administration design §3: the platform module is a leaf; outside src/platform/ only AppModule and cron jobs import it.',
+        'platform-administration design §3: the platform module is a leaf; outside src/platform/ only AppModule, cron jobs and the import tool (data migration plan P14, through import-platform-surface) import it.',
       severity: 'error',
-      from: { path: '^src/(?!platform/|app\\.module\\.ts$|cron/)' },
+      from: { path: '^src/(?!platform/|app\\.module\\.ts$|cron/|import/)' },
       to: { path: '^src/platform/' },
     },
     {
@@ -591,6 +591,18 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/app\\.module\\.ts$' },
       to: { path: '^src/import/cli/' },
+    },
+    {
+      name: 'import-platform-surface',
+      comment:
+        'data migration plan P6, P14: of the platform module the tool reaches only its client and the snapshot core, never the routes, the boot sweep or the console services.',
+      severity: 'error',
+      from: { path: '^src/import/' },
+      to: {
+        path: '^src/platform/',
+        pathNot:
+          '^src/platform/(db/|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|data-job\\.runner)\\.ts$)',
+      },
     },
     {
       name: 'import-db-private',
