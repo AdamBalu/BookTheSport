@@ -207,6 +207,12 @@ export enum ErrorCodeEnum {
   PRODUCT_INVALID = 'PRODUCT_INVALID',
   // passes design §7: archived, past its date, or naming a group or an activity since archived.
   PRODUCT_NOT_ON_SALE = 'PRODUCT_NOT_ON_SALE',
+  // A chosen start: not offered on this product; before today; past how far ahead the customer may choose (details: the
+  // last day); past the product's own last day (details: that day).
+  VALID_FROM_NOT_ALLOWED = 'VALID_FROM_NOT_ALLOWED',
+  VALID_FROM_IN_PAST = 'VALID_FROM_IN_PAST',
+  VALID_FROM_TOO_FAR = 'VALID_FROM_TOO_FAR',
+  VALID_FROM_AFTER_END = 'VALID_FROM_AFTER_END',
   // passes design §7: a pass that does not fit, a use that needs a booking, a voided holding, figures that moved.
   PASS_NOT_APPLICABLE = 'PASS_NOT_APPLICABLE',
   PASS_USE_NEEDS_BOOKING = 'PASS_USE_NEEDS_BOOKING',

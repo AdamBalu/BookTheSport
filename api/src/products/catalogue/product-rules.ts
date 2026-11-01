@@ -25,6 +25,9 @@ export function assertKindColumns(kind: ProductKind, settings: ProductSettings):
   if (settings.validityMonths !== null && settings.validUntilDate !== null) {
     throw productInvalid('A product is valid for some months or until a date, not both.')
   }
+  if (settings.startChoice && (kind === ProductKind.gift_voucher || settings.validUntilDate !== null)) {
+    throw productInvalid('Only a pass or a membership with no fixed last day lets the customer choose its start.')
+  }
   if (kind !== ProductKind.membership) {
     if (hasMembershipColumns(settings)) {
       throw productInvalid('Only a membership has a period, a customer group, a horizon or free time.')
@@ -39,6 +42,13 @@ export function assertKindColumns(kind: ProductKind, settings: ProductSettings):
   }
   if ((settings.freeTimeActivityId === null) !== (settings.freeMinutesPerPeriod === null)) {
     throw productInvalid('A membership’s free time needs both an activity and its minutes.')
+  }
+}
+
+/** A gift voucher has no start to choose. */
+export function assertNoVoucherStart(kind: ProductKind, startChoiceDays: number | undefined): void {
+  if (kind === ProductKind.gift_voucher && startChoiceDays !== undefined) {
+    throw productInvalid('A gift voucher has no start to choose.')
   }
 }
 

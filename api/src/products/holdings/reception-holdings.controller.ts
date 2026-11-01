@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Param, ParseUUIDPipe, StreamableFile, UseInterceptors } from '@nestjs/common'
+import { Controller, Get, Header, Param, ParseUUIDPipe, Query, StreamableFile, UseInterceptors } from '@nestjs/common'
 import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger'
 
 import { Access } from '../../auth/authorization/access.decorator'
@@ -9,6 +9,8 @@ import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction
 import {
   CUSTOMER_PARAM,
   HOLDINGS_TAG,
+  PRODUCT_DATES_PATH,
+  PRODUCT_PARAM,
   RECEPTION_CUSTOMER_HOLDINGS_PATH,
   RECEPTION_PATH,
   SHOP_PATH,
@@ -16,7 +18,7 @@ import {
   VOUCHER_PDF_PATH,
 } from '../config'
 import { VoucherFilesService } from '../vouchers/voucher-files.service'
-import { HoldingsDto, ShopProductDto } from './holdings.dto'
+import { DeskProductDatesQuery, HoldingsDto, ProductDatesDto, ShopProductDto } from './holdings.dto'
 import { HoldingsService } from './holdings.service'
 
 /** PAS-3: what the desk sells, and what a customer holds on their card (passes design §7). */
@@ -34,6 +36,17 @@ export class ReceptionHoldingsController {
   @ApiOkResponse({ type: [ShopProductDto] })
   getShop(): Promise<ShopProductDto[]> {
     return this.holdingsService.getDeskShop()
+  }
+
+  @Get(PRODUCT_DATES_PATH)
+  @ApiOkResponse({ type: ProductDatesDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  getDeskDates(
+    @Param(PRODUCT_PARAM, ParseUUIDPipe) productId: string,
+    @Query() query: DeskProductDatesQuery,
+  ): Promise<ProductDatesDto> {
+    return this.holdingsService.getDeskDates(productId, query.customerId, query.validFrom)
   }
 
   @Get(RECEPTION_CUSTOMER_HOLDINGS_PATH)

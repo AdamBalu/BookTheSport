@@ -1,6 +1,8 @@
 /** What a sold pass reads as (passes design §7). */
 export enum HoldingPassStateEnum {
   USABLE = 'usable',
+  /** Before its first day: nothing can be drawn from it yet. */
+  UPCOMING = 'upcoming',
   EXPIRED = 'expired',
   USED_UP = 'used_up',
   VOID = 'void',

@@ -14,9 +14,25 @@ import { GroupMembershipsService } from '../../pricing/customer-groups/group-mem
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { LedgerService } from '../../sales/ledger/ledger.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
-import { membershipDates } from '../memberships/membership-dates'
-import { isOnSale, SOLD_PRODUCT, SoldProduct } from '../sales/sold-product'
-import { HoldingMembershipDto, HoldingPassDto, HoldingsDto, HoldingVoucherDto, ShopProductDto } from './holdings.dto'
+import { membershipDates, startedSpans } from '../memberships/membership-dates'
+import {
+  assertStartChoice,
+  isOnSale,
+  notOnSale,
+  SOLD_PRODUCT,
+  SoldProduct,
+  startChoiceOf,
+  StartChooser,
+  validUntilOf,
+} from '../sales/sold-product'
+import {
+  HoldingMembershipDto,
+  HoldingPassDto,
+  HoldingsDto,
+  HoldingVoucherDto,
+  ProductDatesDto,
+  ShopProductDto,
+} from './holdings.dto'
 import { HELD_MEMBERSHIP, HELD_PASS, HELD_VOUCHER, HoldingsMapper } from './holdings.mapper'
 
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
@@ -121,6 +137,7 @@ export class HoldingsService {
           renewsMembershipId:
             groupId === null ? null : (memberships.find((row) => row.product.grantsGroupId === groupId)?.id ?? null),
           dates: await this.datesIfBought(tx, product, profileId, today),
+          startChoice: startChoiceOf(product, today, 'customer'),
         }),
       )
     }
@@ -134,13 +151,49 @@ export class HoldingsService {
     const dates = (product: SoldProduct) =>
       product.periodMonths === null ? null : membershipDates(today, null, product.periodMonths)
     return products.map((product) =>
-      this.mapper.mapShopProductToDto(product, { renewsMembershipId: null, dates: dates(product) }),
+      this.mapper.mapShopProductToDto(product, {
+        renewsMembershipId: null,
+        dates: dates(product),
+        startChoice: startChoiceOf(product, today, 'staff'),
+      }),
     )
+  }
+
+  /** `GET /me/products/:productId/dates`: what a start on this day gives the caller, refused as the sale would refuse it. */
+  async getMyDates(productId: string, validFrom: LocalDate): Promise<ProductDatesDto> {
+    return this.datesFrom(productId, await this.requireOwnProfile(), validFrom, 'soldOnline', 'customer')
+  }
+
+  /** `GET /reception/products/:productId/dates`: the same for the customer on the card. */
+  getDeskDates(productId: string, customerId: string, validFrom: LocalDate): Promise<ProductDatesDto> {
+    return this.datesFrom(productId, customerId, validFrom, 'soldAtDesk', 'staff')
+  }
+
+  private async datesFrom(
+    productId: string,
+    profileId: string,
+    validFrom: LocalDate,
+    channel: SaleChannel,
+    chooser: StartChooser,
+  ): Promise<ProductDatesDto> {
+    const tx = this.txHost.tx
+    const product = await tx.product.findUniqueOrThrow({ where: { id: productId }, include: SOLD_PRODUCT })
+    const today = this.today()
+    if (!product[channel] || !isOnSale(product, today)) throw notOnSale()
+    assertStartChoice(product, validFrom, today, chooser)
+    if (product.grantsGroupId === null || product.periodMonths === null) {
+      const endsOn = validUntilOf(product, validFrom)
+      return { startsOn: validFrom, endsOn: endsOn === null ? null : toLocalDate(endsOn), laterThanChosen: false }
+    }
+    const latestEnd = await this.groups.latestEndOf(tx, profileId, product.grantsGroupId)
+    const { startsOn, endsOn } = membershipDates(validFrom, latestEnd, product.periodMonths)
+    return { startsOn, endsOn, laterThanChosen: startsOn !== validFrom }
   }
 
   /**
    * What the customer's memberships add to the horizon (MEM-1): those not voided and not over, with a horizon of their
-   * own. A later period counts, since a renewal follows without a gap; `effectiveLastDate` takes it from here.
+   * own. A later period that follows without a gap counts; one that starts later, after a gap, counts from its start
+   * (`startedSpans`). `effectiveLastDate` takes it from here.
    */
   async membershipHorizons(
     tx: TenantTx,
@@ -152,12 +205,17 @@ export class HoldingsService {
         customerProfileId: { in: [profileId, ...(await mergedProfileIds(tx, profileId))] },
         voidedAt: null,
         endsOn: { gte: fromLocalDate(today) },
-        horizonDays: { not: null },
       },
-      select: { horizonDays: true, endsOn: true },
+      select: { horizonDays: true, startsOn: true, endsOn: true, product: { select: { grantsGroupId: true } } },
     })
-    return rows.flatMap(({ horizonDays, endsOn }) =>
-      horizonDays === null ? [] : [{ horizonDays, endsOn: toLocalDate(endsOn) }],
+    const spans = rows.map((row) => ({
+      horizonDays: row.horizonDays,
+      groupId: row.product.grantsGroupId,
+      startsOn: toLocalDate(row.startsOn),
+      endsOn: toLocalDate(row.endsOn),
+    }))
+    return startedSpans(spans, today).flatMap(({ horizonDays, endsOn }) =>
+      horizonDays === null ? [] : [{ horizonDays, endsOn }],
     )
   }
 

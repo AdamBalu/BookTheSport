@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-01 — credit-independent-review
+Last updated: 2026-11-01 — chosen-start-date
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -1235,6 +1235,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 118. **No strikes on imported events.** Amends Choice 15. Why: rules a customer never agreed to here should not count against them (XC-26's spirit), and the old system's counts are unknowable.
 119. **`ImportBatch.startedByAccountId` is nullable, set to null when the account is removed.** Alternative: required with a restricting key, as the design's diagram reads. Why: the batch outlives its operator, and a restricting key would make that person's own erasure fail at its last step; `supportGrantId` still records who was let in.
 120. **`CentreSettings.creditExpiryChangedAt`: when the expiry rule last changed.** A rule changed and changed back gives the same date, so a warning sent before it must prove nothing (credit design §2.8, Credit plan's running notes). Alternatives: `updatedAt`, which any settings edit moves, so every edit would give every warned customer another 30 days; the audit log, which a money job would then have to read and which has its own retention. Why: one column, read with the rules.
+121. **A chosen start lives on what was sold, not on a table of its own.** `Product.startChoice` and `Product.startChoiceDays` are the admin's setting (CHECK `product_start_choice`: never on a voucher or beside a fixed end); the day itself is `Pass.validFrom` or `Membership.startsOn`, frozen until `PAID` in `Payment.checkoutSnapshot.soldTerms`. Alternative: a separate start column on the holding. Why: those columns already say when a holding starts, and everything that reads them keeps working.
 
 ## Notes for implementation
 

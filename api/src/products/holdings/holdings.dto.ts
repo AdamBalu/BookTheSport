@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger'
 import { IsEnum, IsInt, IsUUID, Max, Min, NotEquals } from 'class-validator'
 
 import { PassAdjustReason } from '../../../generated/prisma'
+import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
 import { ProductItemDto } from '../catalogue/products.dto'
 import { ProductKindEnum } from '../catalogue/products.enum'
 import { HoldingMembershipStateEnum, HoldingPassStateEnum, HoldingVoucherStateEnum } from './holdings.enum'
@@ -177,6 +178,42 @@ export class HoldingsDto {
   vouchers: HoldingVoucherDto[]
 }
 
+/** The days a start can be chosen from, by the centre's calendar. */
+export class StartChoiceDto {
+  @ApiProperty({ format: 'date', example: '2026-11-02' })
+  earliest: string
+
+  /** Null: staff, on a product with no last day of its own, have no limit. */
+  @ApiProperty({ type: String, nullable: true, format: 'date', example: '2027-01-31' })
+  latest: string | null
+}
+
+export class ProductDatesQuery {
+  @ApiProperty({ format: 'date' })
+  @IsLocalDate()
+  validFrom: string
+}
+
+export class DeskProductDatesQuery extends ProductDatesQuery {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  customerId: string
+}
+
+/** What a purchase starting on the chosen day gives this customer. The browser computes no validity of its own. */
+export class ProductDatesDto {
+  @ApiProperty({ format: 'date', example: '2026-12-01' })
+  startsOn: string
+
+  /** Null: a pass with no limit. */
+  @ApiProperty({ type: String, nullable: true, format: 'date', example: '2027-05-31' })
+  endsOn: string | null
+
+  /** A membership that has to wait for the group's running one, so `startsOn` is later than the day chosen. */
+  @ApiProperty()
+  laterThanChosen: boolean
+}
+
 export class ShopProductDto {
   @ApiProperty()
   id: string
@@ -219,6 +256,10 @@ export class ShopProductDto {
   /** The caller's membership of this group that a purchase would follow; always null at the desk, which names no customer. */
   @ApiProperty({ type: String, nullable: true })
   renewsMembershipId: string | null
+
+  /** Null: its start can't be chosen here. */
+  @ApiProperty({ type: StartChoiceDto, nullable: true })
+  startChoice: StartChoiceDto | null
 
   /** A membership's dates if bought today; null for the other kinds. */
   @ApiProperty({ type: String, nullable: true, example: '2026-11-02' })

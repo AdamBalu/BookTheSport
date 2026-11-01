@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Param, ParseUUIDPipe, StreamableFile, UseInterceptors } from '@nestjs/common'
+import { Controller, Get, Header, Param, ParseUUIDPipe, Query, StreamableFile, UseInterceptors } from '@nestjs/common'
 import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger'
 
 import { AuthenticatedUser } from '../../auth/authentication/jwt.types'
@@ -7,9 +7,17 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
-import { HOLDINGS_PATH, HOLDINGS_TAG, ME_PATH, VOUCHER_PARAM, VOUCHER_PDF_PATH } from '../config'
+import {
+  HOLDINGS_PATH,
+  HOLDINGS_TAG,
+  ME_PATH,
+  PRODUCT_DATES_PATH,
+  PRODUCT_PARAM,
+  VOUCHER_PARAM,
+  VOUCHER_PDF_PATH,
+} from '../config'
 import { VoucherFilesService } from '../vouchers/voucher-files.service'
-import { HoldingsDto } from './holdings.dto'
+import { HoldingsDto, ProductDatesDto, ProductDatesQuery } from './holdings.dto'
 import { HoldingsService } from './holdings.service'
 
 /** PAS-3, MEM-1, VOU-1: what the signed-in customer holds (passes design §7). Always their own (XC-3). */
@@ -28,6 +36,17 @@ export class MyHoldingsController {
   @ApiConflictResponse({ type: ErrorDto })
   getMine(): Promise<HoldingsDto> {
     return this.holdingsService.getMine()
+  }
+
+  @Get(PRODUCT_DATES_PATH)
+  @ApiOkResponse({ type: ProductDatesDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  getMyDates(
+    @Param(PRODUCT_PARAM, ParseUUIDPipe) productId: string,
+    @Query() query: ProductDatesQuery,
+  ): Promise<ProductDatesDto> {
+    return this.holdingsService.getMyDates(productId, query.validFrom)
   }
 
   @ManualTenantTransaction()

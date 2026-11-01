@@ -3,7 +3,7 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { DuePartPurpose, OrderLineKind, Prisma, Product, ProductKind } from '../../../generated/prisma'
-import { fromLocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
+import { fromLocalDate, LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { GroupMembershipsService } from '../../pricing/customer-groups/group-memberships.service'
@@ -15,6 +15,7 @@ import { issueMembership } from '../memberships/membership-issue'
 import { issuePass } from '../passes/pass-issue'
 import { issueVoucher } from '../vouchers/voucher-issue'
 import {
+  assertStartChoice,
   isOnSale,
   IssuedProduct,
   notOnSale,
@@ -76,11 +77,19 @@ export class ProductSalesService {
 
   /**
    * The order, one `product` line named and priced as sold, one `charge` part due now. Refused with 409
-   * `PRODUCT_NOT_ON_SALE` when it can't be sold today. Which channel sells it is the caller's check.
+   * `PRODUCT_NOT_ON_SALE` when it can't be sold today, or with a `VALID_FROM_*` code when the start chosen for it can't
+   * be: only staff sell, so a sale with no staff id is the customer's choice. Which channel sells it is the caller's check.
    */
   async createOrder(
     tx: TenantTx,
-    input: { profileId: string; product: Product; staffId: string | null; updatedBy: string | null; now: Date },
+    input: {
+      profileId: string
+      product: Product
+      staffId: string | null
+      updatedBy: string | null
+      now: Date
+      validFrom?: LocalDate
+    },
   ): Promise<{ orderId: string; lineId: string; duePartId: string; amountMinor: number; terms: SoldTerms }> {
     const { profileId, now } = input
     const product = await tx.product.findUniqueOrThrow({ where: { id: input.product.id }, include: SOLD_PRODUCT })
@@ -88,7 +97,10 @@ export class ProductSalesService {
       where: { id: product.centreId },
       select: { currency: true, timezone: true },
     })
-    if (!isOnSale(product, todayIn(centre.timezone, now))) throw notOnSale()
+    const today = todayIn(centre.timezone, now)
+    if (!isOnSale(product, today)) throw notOnSale()
+    const validFrom = input.validFrom ?? null
+    if (validFrom !== null) assertStartChoice(product, validFrom, today, input.staffId === null ? 'customer' : 'staff')
     if (product.grantsGroupId !== null && (await this.groups.hasOpenEnded(tx, profileId, product.grantsGroupId)))
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -107,7 +119,7 @@ export class ProductSalesService {
       dueAt: now,
       updatedBy: input.updatedBy,
     })
-    return { ...order, amountMinor: product.priceMinor, terms: soldTermsOf(product) }
+    return { ...order, amountMinor: product.priceMinor, terms: soldTermsOf(product, validFrom) }
   }
 
   /** Whether the order's product line already has its holding. */
@@ -199,6 +211,8 @@ export class ProductSalesService {
   ): Promise<SoldHolding> {
     const { centreId } = product
     const { lineId, amountMinor, profileId, today } = sold
+    // A chosen day stands even when the money comes after it: the customer paid in time.
+    const start = product.chosenStart ?? today
     switch (product.kind) {
       case ProductKind.pass:
         return {
@@ -209,8 +223,8 @@ export class ProductSalesService {
             holderProfileId: profileId,
             orderLineId: lineId,
             membershipId: null,
-            validFrom: fromLocalDate(today),
-            validUntil: validUntilOf(product, today),
+            validFrom: fromLocalDate(start),
+            validUntil: validUntilOf(product, start),
             priceMinor: amountMinor,
             allowances: product.items,
           }),
@@ -233,7 +247,7 @@ export class ProductSalesService {
           product,
           profileId,
           orderLineId: lineId,
-          today,
+          from: start,
           updatedBy: sold.updatedBy,
         })
         return { kind: 'membership' }

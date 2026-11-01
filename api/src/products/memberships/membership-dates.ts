@@ -12,17 +12,36 @@ export function periodEnd(from: LocalDate, months: number): LocalDate {
 }
 
 /**
- * A membership's dates (passes design §2.3), centre-local. It starts today, or the day after the group's latest live row
- * ends, whichever is later: buying early extends without an overlap.
+ * A membership's dates (passes design §2.3), centre-local. It starts on `from` (today, or the day the buyer chose), or
+ * the day after the group's latest live row ends, whichever is later: buying early extends without an overlap.
  */
 export function membershipDates(
-  today: LocalDate,
+  from: LocalDate,
   latestEnd: LocalDate | null,
   periodMonths: number,
 ): { startsOn: LocalDate; endsOn: LocalDate } {
-  const next = latestEnd === null ? today : addDays(latestEnd, 1)
-  const startsOn = next > today ? next : today
+  const next = latestEnd === null ? from : addDays(latestEnd, 1)
+  const startsOn = next > from ? next : from
   return { startsOn, endsOn: periodEnd(startsOn, periodMonths) }
+}
+
+/**
+ * Of a customer's live memberships, those that reach the horizon today: ones already started, and a later period that
+ * follows one of these without a gap. One that starts later, after a gap, counts from its start.
+ */
+export function startedSpans<T extends { groupId: string | null; startsOn: LocalDate; endsOn: LocalDate }>(
+  rows: readonly T[],
+  today: LocalDate,
+): T[] {
+  const reached = new Map<string | null, LocalDate>()
+  const started: T[] = []
+  for (const row of [...rows].sort((a, b) => a.startsOn.localeCompare(b.startsOn))) {
+    const until = reached.get(row.groupId)
+    if (row.startsOn > today && (until === undefined || row.startsOn > addDays(until, 1))) continue
+    started.push(row)
+    if (until === undefined || row.endsOn > until) reached.set(row.groupId, row.endsOn)
+  }
+  return started
 }
 
 /** The months a sold period spans, read from its own dates: a later edit of the product changes nothing sold (XC-26). */

@@ -21,16 +21,17 @@ export async function issueMembership(
     product: IssuedProduct
     profileId: string
     orderLineId: string
-    today: LocalDate
+    /** Today, or the day the buyer chose. */
+    from: LocalDate
     updatedBy: string | null
   },
 ): Promise<void> {
-  const { product, profileId, today } = input
+  const { product, profileId, from } = input
   const { centreId, grantsGroupId, periodMonths } = product
   if (grantsGroupId === null || periodMonths === null)
     throw new Error('A membership product has its group and period (CHECK product_kind_columns).')
   const latestEnd = await groups.latestEndOf(tx, profileId, grantsGroupId)
-  const { startsOn, endsOn } = membershipDates(today, latestEnd, periodMonths)
+  const { startsOn, endsOn } = membershipDates(from, latestEnd, periodMonths)
   const validFrom = fromLocalDate(startsOn)
   const validUntil = fromLocalDate(endsOn)
   const { id: membershipId } = await tx.membership.create({

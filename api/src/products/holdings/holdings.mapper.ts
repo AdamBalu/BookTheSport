@@ -111,7 +111,11 @@ export class HoldingsMapper {
 
   mapShopProductToDto(
     product: SoldProduct,
-    extra: { renewsMembershipId: string | null; dates: { startsOn: LocalDate; endsOn: LocalDate } | null },
+    extra: {
+      renewsMembershipId: string | null
+      dates: { startsOn: LocalDate; endsOn: LocalDate } | null
+      startChoice: { earliest: LocalDate; latest: LocalDate | null } | null
+    },
   ): ShopProductDto {
     return {
       id: product.id,
@@ -132,6 +136,7 @@ export class HoldingsMapper {
       freeMinutes: product.freeMinutesPerPeriod,
       voucherValueMinor: product.voucherValueMinor,
       renewsMembershipId: extra.renewsMembershipId,
+      startChoice: extra.startChoice,
       startsOnIfBought: extra.dates?.startsOn ?? null,
       endsOnIfBought: extra.dates?.endsOn ?? null,
     }
@@ -150,6 +155,7 @@ export class HoldingsMapper {
       remaining: allowance.uses.reduce((sum, use) => sum + use.delta, allowance.usesGranted),
       minutesPerUse: allowance.minutesPerUse,
     }))
+    const validFrom = toLocalDate(pass.validFrom)
     const validUntil = dateOrNull(pass.validUntil)
     const usedUp = allowances.every((allowance) => allowance.remaining === 0)
     const state = pass.voidedAt
@@ -158,7 +164,9 @@ export class HoldingsMapper {
         ? HoldingPassStateEnum.USED_UP
         : validUntil !== null && validUntil < today
           ? HoldingPassStateEnum.EXPIRED
-          : HoldingPassStateEnum.USABLE
+          : validFrom > today
+            ? HoldingPassStateEnum.UPCOMING
+            : HoldingPassStateEnum.USABLE
     const lastUse = pass.allowances
       .flatMap((allowance) => allowance.uses.map((use) => use.createdAt.getTime()))
       .reduce((latest, at) => Math.max(latest, at), pass.createdAt.getTime())
@@ -166,7 +174,7 @@ export class HoldingsMapper {
       dto: {
         id: pass.id,
         name: nameOf(pass),
-        validFrom: toLocalDate(pass.validFrom),
+        validFrom,
         validUntil,
         state,
         fromMembership: pass.membershipId !== null,
@@ -177,7 +185,7 @@ export class HoldingsMapper {
           (passBalances.get(pass.id) ?? 0) > 0,
         allowances,
       },
-      live: state === HoldingPassStateEnum.USABLE,
+      live: state === HoldingPassStateEnum.USABLE || state === HoldingPassStateEnum.UPCOMING,
       end: pass.voidedAt
         ? localPartsOf(pass.voidedAt, tz).date
         : state === HoldingPassStateEnum.USED_UP

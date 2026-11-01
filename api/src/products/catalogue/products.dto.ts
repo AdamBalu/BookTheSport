@@ -35,6 +35,8 @@ const PERIOD_MONTHS_MIN = 1
 const PERIOD_MONTHS_MAX = 36
 const HORIZON_MAX = 365
 const FREE_MINUTES_MAX = 100_000
+export const START_CHOICE_DAYS_DEFAULT = 90
+const START_CHOICE_DAYS_MAX = 365
 
 /** Absent = untouched, `null` = explicitly none; any other value must pass the rest. */
 const WhenGiven = () => ValidateIf((_dto, value) => value !== undefined && value !== null)
@@ -121,6 +123,14 @@ export class ProductDto {
   /** A gift voucher's face value: its price. */
   @ApiProperty({ type: Number, nullable: true })
   voucherValueMinor: number | null
+
+  /** Whether a customer may choose when it starts. */
+  @ApiProperty()
+  startChoice: boolean
+
+  /** How many days ahead of today that start may be. */
+  @ApiProperty({ type: 'integer' })
+  startChoiceDays: number
 
   @ApiProperty({ type: [ProductItemDto] })
   items: ProductItemDto[]
@@ -296,6 +306,19 @@ export class UpdateProductDto {
   @Min(1)
   @Max(FREE_MINUTES_MAX)
   freeMinutesPerPeriod?: number | null
+
+  /** A pass or membership with no fixed last day only: the customer may choose its start. */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  startChoice?: boolean
+
+  @ApiProperty({ required: false, type: 'integer', minimum: 1, maximum: START_CHOICE_DAYS_MAX })
+  @NotRequired()
+  @IsInt()
+  @Min(1)
+  @Max(START_CHOICE_DAYS_MAX)
+  startChoiceDays?: number
 }
 
 /** The whole list of a pass's services; replaces what was there. */

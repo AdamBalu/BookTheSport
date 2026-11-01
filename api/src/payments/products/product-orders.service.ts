@@ -184,16 +184,17 @@ export class ProductOrdersService {
         'Fill in the company details and the number series first.',
       )
     const now = new Date()
-    const { orderId, lineId, duePartId, amountMinor } = await this.sales.createOrder(tx, {
+    const { orderId, lineId, duePartId, amountMinor, terms } = await this.sales.createOrder(tx, {
       profileId,
       product,
       staffId: null,
       updatedBy: accountId,
       now,
+      ...(body.validFrom === undefined ? {} : { validFrom: body.validFrom }),
     })
     await this.lockedDraw(tx, profileId, product, product.priceMinor, now)
     const actor = { kind: ActorKind.customer, staffId: null }
-    await this.sales.fulfil(tx, { orderId, lineId, actor, now })
+    await this.sales.fulfil(tx, { orderId, lineId, terms, actor, now })
     const payment = await this.creditSpend.spendOnline(tx, {
       profileId,
       parts: [{ orderId, orderDuePartId: duePartId, bookingId: null, amountMinor }],
@@ -232,6 +233,7 @@ export class ProductOrdersService {
       staffId: null,
       updatedBy: accountId,
       now,
+      ...(body.validFrom === undefined ? {} : { validFrom: body.validFrom }),
     })
     const creditReservedMinor =
       credit === undefined ? 0 : await this.lockedDraw(tx, profileId, product, credit.expectedMinor, now)

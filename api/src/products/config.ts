@@ -12,6 +12,7 @@ export const HOLDINGS_TAG = 'holdings'
 export const ME_PATH = 'me'
 export const RECEPTION_PATH = 'reception'
 export const SHOP_PATH = 'products'
+export const PRODUCT_DATES_PATH = `products/:${PRODUCT_PARAM}/dates`
 export const HOLDINGS_PATH = 'holdings'
 export const CUSTOMER_PARAM = 'customerId'
 export const RECEPTION_CUSTOMER_HOLDINGS_PATH = `customers/:${CUSTOMER_PARAM}/${HOLDINGS_PATH}`

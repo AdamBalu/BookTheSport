@@ -161,6 +161,7 @@ describe('ProductSalesController', () => {
           kind: 'pass',
           priceMinor: 180_000,
           orderId: res.body.orderId,
+          validFrom: null,
           customerProfileId: CUSTOMER,
         },
       })

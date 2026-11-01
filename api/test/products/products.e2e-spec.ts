@@ -174,6 +174,8 @@ describe('ProductsController', () => {
         freeTimeActivityId: null,
         freeMinutesPerPeriod: null,
         voucherValueMinor: null,
+        startChoice: false,
+        startChoiceDays: 90,
         items: [
           { activityId: ACT.squash, activityName: 'Squash', uses: 5, minutesPerUse: 30 },
           { activityId: ACT.tenis, activityName: 'Tenis', uses: 3, minutesPerUse: 60 },

@@ -7657,6 +7657,65 @@
         ]
       }
     },
+    "/me/products/{productId}/dates": {
+      "get": {
+        "operationId": "MyHoldings_getMyDates",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "validFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDatesDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
     "/me/vouchers/{voucherId}/pdf": {
       "get": {
         "operationId": "MyHoldings_getVoucherPdf",
@@ -7722,6 +7781,74 @@
                   "items": {
                     "$ref": "#/components/schemas/ShopProductDto"
                   }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
+    "/reception/products/{productId}/dates": {
+      "get": {
+        "operationId": "ReceptionHoldings_getDeskDates",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "validFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDatesDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
                 }
               }
             }
@@ -15180,6 +15307,10 @@
           "INVOICE_NOT_AVAILABLE",
           "PRODUCT_INVALID",
           "PRODUCT_NOT_ON_SALE",
+          "VALID_FROM_NOT_ALLOWED",
+          "VALID_FROM_IN_PAST",
+          "VALID_FROM_TOO_FAR",
+          "VALID_FROM_AFTER_END",
           "PASS_NOT_APPLICABLE",
           "PASS_USE_NEEDS_BOOKING",
           "HOLDING_VOID",
@@ -25094,6 +25225,12 @@
             "type": "number",
             "nullable": true
           },
+          "startChoice": {
+            "type": "boolean"
+          },
+          "startChoiceDays": {
+            "type": "integer"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -25119,6 +25256,8 @@
           "freeTimeActivityId",
           "freeMinutesPerPeriod",
           "voucherValueMinor",
+          "startChoice",
+          "startChoiceDays",
           "items"
         ]
       },
@@ -25284,6 +25423,14 @@
             "minimum": 1,
             "maximum": 100000,
             "nullable": true
+          },
+          "startChoice": {
+            "type": "boolean"
+          },
+          "startChoiceDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
           }
         }
       },
@@ -25446,6 +25593,7 @@
         "type": "string",
         "enum": [
           "usable",
+          "upcoming",
           "expired",
           "used_up",
           "void"
@@ -25684,6 +25832,50 @@
           "vouchers"
         ]
       },
+      "ProductDatesDto": {
+        "type": "object",
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-01"
+          },
+          "endsOn": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": "2027-05-31"
+          },
+          "laterThanChosen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "startsOn",
+          "endsOn",
+          "laterThanChosen"
+        ]
+      },
+      "StartChoiceDto": {
+        "type": "object",
+        "properties": {
+          "earliest": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-11-02"
+          },
+          "latest": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": "2027-01-31"
+          }
+        },
+        "required": [
+          "earliest",
+          "latest"
+        ]
+      },
       "ShopProductDto": {
         "type": "object",
         "properties": {
@@ -25742,6 +25934,15 @@
             "type": "string",
             "nullable": true
           },
+          "startChoice": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartChoiceDto"
+              }
+            ]
+          },
           "startsOnIfBought": {
             "type": "string",
             "nullable": true,
@@ -25767,6 +25968,7 @@
           "freeMinutes",
           "voucherValueMinor",
           "renewsMembershipId",
+          "startChoice",
           "startsOnIfBought",
           "endsOnIfBought"
         ]
@@ -27998,6 +28200,15 @@
             "type": "string",
             "nullable": true
           },
+          "startChoice": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartChoiceDto"
+              }
+            ]
+          },
           "startsOnIfBought": {
             "type": "string",
             "nullable": true,
@@ -28030,6 +28241,7 @@
           "freeMinutes",
           "voucherValueMinor",
           "renewsMembershipId",
+          "startChoice",
           "startsOnIfBought",
           "endsOnIfBought",
           "creditDrawMinor",
@@ -28069,6 +28281,10 @@
           },
           "credit": {
             "$ref": "#/components/schemas/CreditSpendReqDto"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
           }
         },
         "required": [
@@ -28383,6 +28599,10 @@
             "items": {
               "$ref": "#/components/schemas/ProductSaleTenderDto"
             }
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
           }
         },
         "required": [

@@ -2515,6 +2515,10 @@ model Product {
   voucherValueMinor    Int?              @map("voucher_value_minor")
   soldOnline           Boolean           @default(true) @map("sold_online")
   soldAtDesk           Boolean           @default(true) @map("sold_at_desk")
+  /// Whether a customer may choose when a pass or membership starts (CHECK product_start_choice); staff always may.
+  startChoice          Boolean           @default(false) @map("start_choice")
+  /// How many days ahead of today that start may be, 1 to 365.
+  startChoiceDays      Int               @default(90) @map("start_choice_days")
   centre               Centre            @relation(fields: [centreId], references: [id], onDelete: Restrict)
   grantsGroup          CustomerGroup?    @relation(fields: [centreId, grantsGroupId], references: [centreId, id], onDelete: Restrict)
   freeTimeActivity     Activity?         @relation(fields: [centreId, freeTimeActivityId], references: [centreId, id], onDelete: Restrict)

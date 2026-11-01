@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 
 import { Prisma, Product, ProductKind, ProductStatus } from '../../../generated/prisma'
 import { fromLocalDate, toLocalDate } from '../../catalogue/availability/local-time'
-import { CreateProductDto, ProductDto, UpdateProductDto } from './products.dto'
+import { CreateProductDto, ProductDto, START_CHOICE_DAYS_DEFAULT, UpdateProductDto } from './products.dto'
 import { ProductKindEnum, ProductStatusEnum } from './products.enum'
 
 /** A product with its items and what it has sold, as every route answers it. */
@@ -32,6 +32,8 @@ export type ProductSettings = Pick<
   | 'freeTimeActivityId'
   | 'freeMinutesPerPeriod'
   | 'voucherValueMinor'
+  | 'startChoice'
+  | 'startChoiceDays'
 >
 
 const KINDS: Record<ProductKind, ProductKindEnum> = {
@@ -81,6 +83,8 @@ export class ProductsMapper {
       freeTimeActivityId: product.freeTimeActivityId,
       freeMinutesPerPeriod: product.freeMinutesPerPeriod,
       voucherValueMinor: product.voucherValueMinor,
+      startChoice: product.startChoice,
+      startChoiceDays: product.startChoiceDays,
       items: product.items.map((item) => ({
         activityId: item.activityId,
         activityName: item.activity.name,
@@ -110,6 +114,8 @@ export class ProductsMapper {
       freeTimeActivityId: dto.freeTimeActivityId ?? null,
       freeMinutesPerPeriod: dto.freeMinutesPerPeriod ?? null,
       voucherValueMinor: dto.kind === ProductKindEnum.GIFT_VOUCHER ? dto.priceMinor : null,
+      startChoice: false,
+      startChoiceDays: START_CHOICE_DAYS_DEFAULT,
     }
   }
 
@@ -132,6 +138,9 @@ export class ProductsMapper {
       freeTimeActivityId: orCurrent(dto.freeTimeActivityId, product.freeTimeActivityId),
       freeMinutesPerPeriod: orCurrent(dto.freeMinutesPerPeriod, product.freeMinutesPerPeriod),
       voucherValueMinor: product.kind === ProductKind.gift_voucher ? priceMinor : null,
+      // A fixed last day leaves no start to choose, so setting one turns the choice off.
+      startChoice: dto.startChoice ?? (validUntilDate ? false : product.startChoice),
+      startChoiceDays: dto.startChoiceDays ?? product.startChoiceDays,
     }
   }
 }

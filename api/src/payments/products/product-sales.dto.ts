@@ -14,6 +14,7 @@ import {
 } from 'class-validator'
 
 import { PaymentChannelEnum } from '../../booking/bookings/booking-payment.service'
+import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import {
   HoldingMembershipDto,
@@ -75,6 +76,12 @@ export class RecordProductSaleDto {
   @ValidateNested({ each: true })
   @Type(() => ProductSaleTenderDto)
   tenders: ProductSaleTenderDto[]
+
+  /** The day a pass or a membership starts: today or later. Absent is today. */
+  @ApiProperty({ required: false, format: 'date' })
+  @NotRequired()
+  @IsLocalDate()
+  validFrom?: string
 }
 
 /** `POST /me/product-orders` (passes design §7). What it costs comes from the server (XC-8). */
@@ -105,6 +112,12 @@ export class ProductOrderReqDto {
   @ValidateNested()
   @Type(() => CreditSpendReqDto)
   credit?: CreditSpendReqDto
+
+  /** The day it starts, where the product lets the customer choose: from today to its `startChoice.latest`. */
+  @ApiProperty({ required: false, format: 'date' })
+  @NotRequired()
+  @IsLocalDate()
+  validFrom?: string
 }
 
 /** `GET /me/products`: a product with how this customer can pay for it, now. */

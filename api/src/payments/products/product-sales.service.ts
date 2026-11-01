@@ -116,11 +116,13 @@ export class DeskProductSalesService {
       staffId: staff.staffMemberId,
       updatedBy: staff.userAccountId,
       now,
+      ...(body.validFrom === undefined ? {} : { validFrom: body.validFrom }),
     })
     if (byCredit) await this.credit.lock(tx, body.customerId)
     await this.sales.fulfil(tx, {
       orderId: sold.orderId,
       lineId: sold.lineId,
+      terms: sold.terms,
       actor: { kind: ActorKind.staff, staffId: staff.staffMemberId },
       now,
     })
@@ -133,6 +135,7 @@ export class DeskProductSalesService {
         kind: product.kind,
         priceMinor: product.priceMinor,
         orderId: sold.orderId,
+        validFrom: body.validFrom ?? null,
       },
       anchors: { customerProfileId: body.customerId },
     })

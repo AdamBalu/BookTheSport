@@ -11,7 +11,13 @@ import { isVatRateOf } from '../../pricing/vat-rates'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
-import { assertItemCount, assertKindColumns, assertNoVoucherVat, productInvalid } from './product-rules'
+import {
+  assertItemCount,
+  assertKindColumns,
+  assertNoVoucherStart,
+  assertNoVoucherVat,
+  productInvalid,
+} from './product-rules'
 import {
   CreateProductDto,
   ProductDto,
@@ -37,6 +43,8 @@ const AUDITED_FIELDS = [
   'freeTimeActivityId',
   'freeMinutesPerPeriod',
   'voucherValueMinor',
+  'startChoice',
+  'startChoiceDays',
 ] as const satisfies readonly (keyof ProductSettings)[]
 
 interface ItemRow {
@@ -126,6 +134,7 @@ export class ProductsService {
     await this.scope.lock()
     const product = await this.findEditable(productId)
     assertNoVoucherVat(product.kind, dto.vatRateBp)
+    assertNoVoucherStart(product.kind, dto.startChoiceDays)
     const settings = this.mapper.patchProductFromDto(dto, product)
     assertKindColumns(product.kind, settings)
     if (dto.vatRateBp !== undefined) this.assertVatRate(product.kind, dto.vatRateBp)

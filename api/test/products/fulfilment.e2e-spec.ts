@@ -317,6 +317,7 @@ describe('Fulfilment and holdings', () => {
         remainingMinor: 100_000,
         validUntil: null,
         state: 'preparing',
+        hasPdf: false,
       })
       await f.onJih((tx) =>
         tx.giftVoucher.updateMany({
@@ -460,6 +461,7 @@ describe('Fulfilment and holdings', () => {
         freeMinutes: null,
         voucherValueMinor: null,
         renewsMembershipId: null,
+        startChoice: null,
         startsOnIfBought: null,
         endsOnIfBought: null,
         creditDrawMinor: 0,

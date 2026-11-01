@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 
 import { PassAdjustReason, PassUseKind, Prisma } from '../../../generated/prisma'
-import { LocalDate, toLocalDate } from '../../catalogue/availability/local-time'
+import { LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { LedgerService } from '../../sales/ledger/ledger.service'
@@ -17,6 +17,7 @@ const LOCKED_PASS = {
   validFrom: true,
   validUntil: true,
   voidedAt: true,
+  centre: { select: { timezone: true } },
   holder: { select: { mergedIntoId: true } },
   allowances: {
     select: {
@@ -41,6 +42,13 @@ export const remainingOf = (allowance: { usesGranted: number; uses: readonly { d
 /** Whether the date falls within a pass's validity, by local dates only (passes design §15 case 12). */
 export const validOn = (pass: Pick<LockedPass, 'validFrom' | 'validUntil'>, date: LocalDate): boolean =>
   toLocalDate(pass.validFrom) <= date && (pass.validUntil === null || date <= toLocalDate(pass.validUntil))
+
+/**
+ * Whether a pass has reached its first day by the centre's calendar. Until it has, nothing is drawn from it, not even for
+ * a date of play inside its validity. A use already on it was drawn after this day, so a move doesn't ask again.
+ */
+export const hasStarted = (pass: { validFrom: Date; centre: { timezone: string } }, now: Date): boolean =>
+  toLocalDate(pass.validFrom) <= todayIn(pass.centre.timezone, now)
 
 export const passNotApplicable = (message: string) =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.PASS_NOT_APPLICABLE, message)
