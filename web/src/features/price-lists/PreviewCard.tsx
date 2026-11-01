@@ -6,7 +6,9 @@ import { tokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { FieldFrame } from 'src/components/form/FieldFrame'
 import { SearchIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { StackCard } from 'src/components/StackCard'
 import { errorMessageKey } from 'src/utils/apiError'
@@ -64,6 +66,7 @@ export const PreviewCard = ({ activity, courts, groups, body, basis, today }: Pr
   }
   const priced = request !== null && data !== undefined && total !== null
   const unpriced = request === null || (!priced && preview.isFetched)
+  const holding = useSkeletonHold(!priced && !unpriced)
   const caption = priced ? previewCaption(data, slot.minutes, money, i18n.language, t) : unpricedReason()
   const figure = priced ? money(total) : t('priceLists.preview.unpriced')
 
@@ -97,10 +100,15 @@ export const PreviewCard = ({ activity, courts, groups, body, basis, today }: Pr
         <Typography variant="caption" component="p">
           {t('priceLists.preview.pays')}
         </Typography>
-        {!priced && !unpriced && (
-          <Skeleton variant="text" width="50%" height={tokens.type.figure.size * tokens.type.figure.lineHeight} />
+        {holding && (
+          <LateSkeleton>
+            <Skeleton variant="text" width="50%" height={tokens.type.figure.size * tokens.type.figure.lineHeight} />
+            <Typography variant="caption" component="p">
+              <Skeleton variant="text" width="80%" />
+            </Typography>
+          </LateSkeleton>
         )}
-        {(priced || unpriced) && (
+        {!holding && (priced || unpriced) && (
           <>
             <Typography variant="figure" aria-hidden className={priced && !busy ? undefined : 'muted'}>
               {priced ? <NumberGlide value={total} format={money} step={MINOR_PER_MAJOR} /> : figure}

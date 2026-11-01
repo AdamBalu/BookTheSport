@@ -64,7 +64,11 @@ export const Tile = styled(TapCardLink, { shouldForwardProp: (prop) => prop !== 
   }),
 )
 
-export const SkeletonTile = styled(Card)(({ theme }) => tileLayout(theme))
+// On a phone a tile's two lines of text make it this tall, over its least height.
+export const SkeletonTile = styled(Card)(({ theme }) => ({
+  ...tileLayout(theme),
+  minHeight: publicHome.tileHeightSkeleton,
+}))
 
 const iconBox = {
   width: publicHome.tileIcon,

@@ -7,6 +7,7 @@ import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { AlertIcon, BuildingIcon, CourtIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { SectionCard } from 'src/components/SectionCard'
 import { StateView } from 'src/components/StateView'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -28,8 +29,9 @@ export const ClosuresCard = ({ courts, today }: { courts: Courts; today: string 
   const closures = useResourceClosuresGetAll({ pageSize: LIST_PAGE_SIZE })
   const [dialog, setDialog] = useState<DialogState>({ open: false })
   const context = { language: i18n.language, today }
+  const holding = useSkeletonHold(closures.isPending)
 
-  if (closures.isPending)
+  if (holding || closures.isPending)
     return (
       <LateSkeleton>
         <ListCardSkeleton rows={CLOSURE_SKELETON_ROWS} />

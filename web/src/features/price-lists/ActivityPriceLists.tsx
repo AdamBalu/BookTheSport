@@ -7,6 +7,7 @@ import { useCentre } from 'src/centre/useCentre'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { StateView } from 'src/components/StateView'
 import { centreToday } from 'src/utils/localTime'
 
@@ -47,6 +48,9 @@ export const ActivityPriceLists = ({ activity, activities, courts, groups, onAct
   // A list just created is chosen by its id even before the sport's lists are re-read.
   const selectedId = listId ?? defaultList(summaries, today)?.id
   const list = usePriceListsGet(selectedId ?? '', { query: { enabled: selectedId !== undefined } })
+  const holding = useSkeletonHold(
+    !list.isSuccess && !list.isError && !lists.isError && !(lists.isSuccess && selectedId === undefined),
+  )
   const sportSelect = <SportSelect activities={activities} value={activity.id} onChange={onActivity} />
   const newDialog = (
     <NewPriceListDialog
@@ -106,7 +110,7 @@ export const ActivityPriceLists = ({ activity, activities, courts, groups, onAct
         {newDialog}
       </>
     )
-  if (!list.isSuccess)
+  if (holding || !list.isSuccess)
     return (
       <>
         <PriceListsHeader publish={{ disabled: true, pending: false, onPublish: () => undefined }} />

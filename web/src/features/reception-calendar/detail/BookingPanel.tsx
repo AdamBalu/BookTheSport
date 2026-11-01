@@ -10,6 +10,7 @@ import { benefitPending } from 'src/components/booking-fees/benefitState'
 import { Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { CloseIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { useElementSize } from 'src/components/useElementSize'
 
@@ -65,7 +66,9 @@ const PanelSkeleton = () => (
       <Skeleton variant="text" />
       <Skeleton variant="text" />
     </Tight>
-    <Skeleton variant="rounded" height={space.listItemHeight * 2} />
+    {cal.panelSkeletonBlocks.map((height, block) => (
+      <Skeleton key={block} variant="rounded" height={height} />
+    ))}
   </>
 )
 
@@ -95,7 +98,8 @@ export const BookingPanel = ({
   const { shownId, leaving, swapped } = useBookingSwap(bookingId)
   const query = useReceptionBookingsGet(bookingId, { query: { refetchOnWindowFocus: false } })
   const shown = useReceptionBookingsGet(shownId, { query: { enabled: false } })
-  const booking = shown.data
+  const holding = useSkeletonHold(!shown.data && !query.isError)
+  const booking = holding ? undefined : shown.data
   const [dialog, setDialog] = useState<{ bookingId: string; kind: PanelDialog } | null>(null)
   const body = () => {
     if (booking)

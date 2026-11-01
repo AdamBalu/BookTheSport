@@ -6,6 +6,7 @@ import { useQueries } from '@tanstack/react-query'
 import { getReceptionBookingsGetQueryOptions } from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatBookingWhen } from 'src/utils/bookingFormat'
 
 import { UpcomingLinks } from './Holdings.styles'
@@ -23,19 +24,19 @@ export const UpcomingUsesNote = ({ bookingIds }: { bookingIds: readonly string[]
       <UpcomingLinks>
         {bookings.map(({ data }, index) => (
           <li key={bookingIds[index]}>
-            {data ? (
-              <Link
-                to={`${RECEPTION_CALENDAR_ROUTE}?${new URLSearchParams({
-                  booking: data.id,
-                  date: data.date,
-                  activity: data.activity.id,
-                }).toString()}`}
-              >
-                {`${formatBookingWhen(data.date, data.startMinute, data.endMinute, i18n.language)} · ${data.resource.name}`}
-              </Link>
-            ) : (
-              <Skeleton variant="text" width="60%" />
-            )}
+            <LoadSwap inline loading={!data} skeleton={<Skeleton variant="text" width="60%" />}>
+              {data && (
+                <Link
+                  to={`${RECEPTION_CALENDAR_ROUTE}?${new URLSearchParams({
+                    booking: data.id,
+                    date: data.date,
+                    activity: data.activity.id,
+                  }).toString()}`}
+                >
+                  {`${formatBookingWhen(data.date, data.startMinute, data.endMinute, i18n.language)} · ${data.resource.name}`}
+                </Link>
+              )}
+            </LoadSwap>
           </li>
         ))}
       </UpcomingLinks>

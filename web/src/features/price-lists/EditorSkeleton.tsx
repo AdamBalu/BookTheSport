@@ -1,49 +1,34 @@
 import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@mui/material'
 
-import { mockupTokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
+import { CardBone } from 'src/components/CardBone'
 import { SectionColumn } from 'src/components/SectionColumn'
-import { StackCard } from 'src/components/StackCard'
-import { TableSkeleton } from 'src/components/TableSkeleton'
 
-import { Cols, ListBarRow, PriceTable } from './PriceListsView.styles'
+import { Cols, ListBarRow } from './PriceListsView.styles'
 
-const { space } = mockupTokens
-const GRID_ROWS = 4
-const GROUP_COLUMNS = 4
-// The header card's two field rows and its unit row, the preview's fields and figure, in list-row heights.
-const HEADER_ROWS = 3
-const PREVIEW_ROWS = 4
+const { cardBones, headerBones, space } = mockupTokens
 
-// A list's shape while it loads: the list row, the header card, the grid, the surcharges and the preview.
+// A list's shape while it loads: the list row, then the header card, the grid, the surcharges and the preview.
 export const EditorSkeleton = () => {
   const { t } = useTranslation()
   return (
-    <SectionColumn role="status" aria-busy="true" aria-label={t('common.loading')}>
+    <>
       <ListBarRow>
-        <Skeleton variant="rounded" width="40%" height={space.controlHeight} />
+        <Skeleton variant="rounded" width={headerBones.priceBarName} height={space.controlHeight} />
+        <Skeleton variant="rounded" width={headerBones.priceBarBadge} height={space.badgeHeight} />
+        <Skeleton variant="rounded" width={headerBones.priceBarNew} height={tokens.space.minTarget} />
+        <Skeleton variant="circular" width={tokens.space.minTarget} height={tokens.space.minTarget} />
       </ListBarRow>
-      <Cols>
-        <SectionColumn>
-          <StackCard>
-            <Skeleton variant="rounded" height={space.listItemHeight * HEADER_ROWS} />
-          </StackCard>
-          <TableSkeleton
-            rows={GRID_ROWS}
-            columns={GROUP_COLUMNS}
-            table={PriceTable}
-            lead={<Skeleton variant="text" width="60%" />}
-          />
-          <StackCard>
-            <Skeleton variant="text" width="30%" />
-            <Skeleton variant="text" width="80%" />
-          </StackCard>
-        </SectionColumn>
-        <StackCard>
-          <Skeleton variant="text" width="40%" />
-          <Skeleton variant="rounded" height={space.listItemHeight * PREVIEW_ROWS} />
-        </StackCard>
+      <Cols role="status" aria-busy="true" aria-label={t('common.loading')}>
+        {[cardBones.priceEditor, cardBones.pricePreview].map((cards, column) => (
+          <SectionColumn key={column}>
+            {cards.map((size, card) => (
+              <CardBone key={card} size={size} />
+            ))}
+          </SectionColumn>
+        ))}
       </Cols>
-    </SectionColumn>
+    </>
   )
 }

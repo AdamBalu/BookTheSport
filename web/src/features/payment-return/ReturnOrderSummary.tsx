@@ -6,6 +6,8 @@ import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { BenefitCardIcon, CalendarIcon, CourtIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { DetailText } from 'src/components/order-confirmation/OrderConfirmation.styles'
 import { formatBookingDay, formatBookingWhen } from 'src/utils/bookingFormat'
 
@@ -24,11 +26,14 @@ export const ReturnOrderSummary = ({ payment, stacked = false, hideAmount = fals
   const orderId = paymentOrderId(payment)
   const order = useMyOrdersGet(orderId ?? '', { query: { enabled: orderId !== null, retry: false } })
   const amount = money(payment.amountMinor)
-  if (orderId === null) return null
   const [first] = order.data?.bookings ?? []
-  if (!first)
-    return order.isError ? null : (
-      <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight * (stacked ? 1 : hideAmount ? 2 : 3)} />
+  const holding = useSkeletonHold(orderId !== null && !first && !order.isError)
+  if (orderId === null) return null
+  if (holding || !first)
+    return order.isError && !holding ? null : (
+      <LateSkeleton>
+        <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight * (stacked ? 1 : hideAmount ? 2 : 3)} />
+      </LateSkeleton>
     )
   const bookings = order.data?.bookings ?? []
   const shared = bookings.every(

@@ -4,6 +4,8 @@ import { Skeleton, Typography } from '@mui/material'
 import { usePaymentGatewayPreviewLive } from 'src/api/endpoints/payment-gateway/payment-gateway'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { PaperButton } from 'src/components/PaperButton'
 
 type GoLiveDialogProps = { open: boolean; onClose: () => void; onConfirm: () => void }
@@ -19,6 +21,7 @@ export const GoLiveDialog = ({ open, onClose, onConfirm }: GoLiveDialogProps) =>
   })
   // Only this opening's answer: what an earlier one read may have changed.
   const figures = preview.isFetching || preview.isError ? undefined : preview.data
+  const waiting = useSkeletonHold(preview.isFetching)
   return (
     <AppDialog
       open={open}
@@ -47,8 +50,12 @@ export const GoLiveDialog = ({ open, onClose, onConfirm }: GoLiveDialogProps) =>
           </PaperButton>
         </>
       )}
-      {preview.isFetching && <Skeleton variant="text" />}
-      {figures && (
+      {waiting && (
+        <LateSkeleton>
+          <Skeleton variant="text" />
+        </LateSkeleton>
+      )}
+      {figures && !waiting && (
         <Typography>
           {t('company.gateway.goLiveDialog.body', {
             bookings: figures.futureBookingCount,

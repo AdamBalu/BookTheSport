@@ -6,6 +6,8 @@ import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { EmptyLine, Section } from 'src/components/payment/TakePayment.styles'
 import { TakePaymentSaved } from 'src/components/payment/TakePaymentSaved'
 import { useOpenKey } from 'src/components/useOpenKey'
@@ -83,13 +85,16 @@ const Body = ({ open, customerId, customerName, creditMinor, onClose }: SellProd
   const { saved, product } = sale
   const nothing = sale.shop.isSuccess && sale.products.length === 0
   const finished = saved !== null || nothing || sale.shop.isError
+  const holding = useSkeletonHold(sale.shop.isPending)
   const content = () => {
     if (saved) return <Saved sale={sale} product={product} />
-    if (sale.shop.isPending)
+    if (holding)
       return (
-        <Section aria-hidden>
-          <Skeleton variant="rounded" height={72} />
-        </Section>
+        <LateSkeleton>
+          <Section aria-hidden>
+            <Skeleton variant="rounded" height={72} />
+          </Section>
+        </LateSkeleton>
       )
     if (sale.shop.isError) return <WarnNote>{t('productSale.loadFailed')}</WarnNote>
     if (nothing) return <EmptyLine>{t('productSale.nothing')}</EmptyLine>

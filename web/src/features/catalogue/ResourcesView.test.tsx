@@ -53,7 +53,7 @@ describe('ResourcesView', () => {
     const { user } = renderResources()
 
     await page()
-    expect(screen.getByText('6 sports · 19 courts')).toBeInTheDocument()
+    expect(await screen.findByText('6 sports · 19 courts')).toBeInTheDocument()
     expect(sport('Squash')).toBeChecked()
     expect(sport('Squash')).toHaveAccessibleName('Squash 6 courts · slot 30 min')
     expect(sport('Beach volejbal')).toHaveAccessibleName('Beach volejbal 2 courts · season 1. 5.–30. 9.')

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Skeleton, Typography } from '@mui/material'
 
 import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
-import { tokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
@@ -23,16 +23,22 @@ import {
   BalanceCard,
   BalanceSkeleton,
   Columns,
+  DockAction,
+  DockAmount,
+  DockBalance,
+  DockNote,
   FirstColumn,
   Group,
   ReadOnlyChips,
   TopUpCard,
+  TopUpDock,
 } from './WalletView.styles'
 
 import type { ReactNode } from 'react'
 import type { WalletDto } from 'src/api/model'
 
 const CHIP_SKELETONS = 4
+const RULE_LINES = ['100%', '96%', '92%', '60%']
 
 const BalanceBlock = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation()
@@ -127,8 +133,28 @@ const WalletSkeleton = () => {
                 />
               ))}
             </ReadOnlyChips>
+            <Skeleton variant="rounded" height={mockupTokens.wallet.skeletonAmountField} />
           </Group>
+          <TopUpDock aria-hidden>
+            <DockAmount>
+              <Skeleton variant="text" width="30%" />
+            </DockAmount>
+            <DockBalance>
+              <Skeleton variant="text" width={mockupTokens.wallet.skeletonDockBalance} />
+            </DockBalance>
+            <DockAction>
+              <Skeleton variant="rounded" height={tokens.space.buttonHeight} />
+            </DockAction>
+            <DockNote>
+              <Skeleton variant="text" />
+            </DockNote>
+          </TopUpDock>
         </TopUpCard>
+        <Typography variant="caption" component="div" aria-hidden>
+          {RULE_LINES.map((width) => (
+            <Skeleton key={width} variant="text" width={width} />
+          ))}
+        </Typography>
       </FirstColumn>
       <Group>
         <Typography variant="groupLabel" component="p">

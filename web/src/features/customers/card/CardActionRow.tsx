@@ -4,12 +4,14 @@ import { useNavigate } from 'react-router'
 
 import { useCustomerCreditGet } from 'src/api/endpoints/credit/credit'
 import { TopUpDialog } from 'src/components/credit/TopUpDialog'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
 
 import { cardActions } from './cardActions'
 import { CheckInAction } from './CheckInAction'
-import { ActionRow } from './CustomerCardView.styles'
+import { ActionBone, ActionRow } from './CustomerCardView.styles'
 
 import type { CustomerCardDto } from 'src/api/model'
 
@@ -21,8 +23,12 @@ export const CardActionRow = ({ card, onSell }: CardActionRowProps) => {
   const navigate = useNavigate()
   const [paying, setPaying] = useState(false)
   const [toppingUp, setToppingUp] = useState(false)
-  const { data: credit } = useCustomerCreditGet(card.id, { query: { enabled: !card.viewer.support } })
-  const actions = card.viewer.support ? [] : cardActions.filter((action) => action.visible(card, credit))
+  const reading = useCustomerCreditGet(card.id, { query: { enabled: !card.viewer.support } })
+  const { data: credit } = reading
+  const holding = useSkeletonHold(reading.isPending && !card.viewer.support)
+  const actions = card.viewer.support
+    ? []
+    : cardActions.filter((action) => action.visible(card, holding ? undefined : credit))
   if (actions.length === 0) return null
   return (
     <ActionRow>
@@ -48,6 +54,11 @@ export const CardActionRow = ({ card, onSell }: CardActionRowProps) => {
           {t(action.labelKey)}
         </CardPaperButton>
       ))}
+      {holding && (
+        <LateSkeleton>
+          <ActionBone variant="rounded" />
+        </LateSkeleton>
+      )}
       <TakePaymentDialog
         query={paying ? { customerId: card.id } : null}
         onClose={() => {

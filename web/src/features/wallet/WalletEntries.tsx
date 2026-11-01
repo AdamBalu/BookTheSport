@@ -19,7 +19,7 @@ import { EmptyCard, EntryAmount, EntryDocument, EntryRow, EntryText, Group } fro
 
 import type { CreditEntryDto, MyBookingSummaryDto } from 'src/api/model'
 
-const SKELETON_ROWS = 4
+const SKELETON_ROWS = 5
 
 export const EntriesSkeleton = () => {
   const { t } = useTranslation()
@@ -28,8 +28,12 @@ export const EntriesSkeleton = () => {
       {Array.from({ length: SKELETON_ROWS }, (_, index) => (
         <EntryRow key={index} aria-hidden>
           <EntryText>
-            <Skeleton variant="text" width="50%" />
-            <Skeleton variant="text" width="30%" />
+            <Typography variant="body1" component="div">
+              <Skeleton variant="text" width="50%" />
+            </Typography>
+            <Typography variant="caption" component="div">
+              <Skeleton variant="text" width="30%" />
+            </Typography>
           </EntryText>
           <Skeleton variant="text" width={mockupTokens.space.listItemHeight} />
         </EntryRow>

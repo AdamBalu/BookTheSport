@@ -161,7 +161,8 @@ The owner disliked two things: a skeleton flashing for a moment and then snappin
 
 - **When it runs:** on arriving at a screen and on first load, also a fast one. Not on a background refetch, a tab or filter change inside a screen, rows updating, or a dialog opening (dialogs have their own motion). Tabs by route count as one screen.
 - **A skeleton that showed** crossfades to the content: opacity only, no second entrance on top. A cached page appears with the arrival's entrance only, and a later fast load in the same place shows no motion.
-- **Skeletons match** the real content's size and position, so nothing jumps; they reuse the real styles and typography.
+- **Skeletons match** the real content's size and position, so nothing jumps; they reuse the real styles and typography. Text that needs no data (a page's title and caption, the calendar's legend) is the real text in the skeleton. Where length varies, a card keeps its usual height (`CardBone`) and a list a stable guess at its rows. A block that exists only with data (the duplicates banner) gets no reserved room.
+- **A skeleton in a branch of its own** (`LateSkeleton`, when the content has its own motion) has the same delay and, through `useSkeletonHold` on the branch's condition, the same minimum, so an answer just after the delay can't flash it.
 - **Content is clickable from the first frame.** Nothing waits for the animation.
 - A block holding a fixed layer (the court map, the floating summary) only fades, since a transform would move that layer while it plays.
 - `prefers-reduced-motion`: none of it. Content simply appears.

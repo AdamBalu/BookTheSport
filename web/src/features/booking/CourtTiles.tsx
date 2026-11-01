@@ -3,6 +3,7 @@ import { Button, Typography } from '@mui/material'
 
 import { CheckIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { capitalize } from 'src/utils/capitalize'
 
 import { CourtDrawing } from './CourtDrawing'
@@ -24,6 +25,7 @@ type CourtTilesProps = {
 // The map's courts under Uvnitř and Venku (no heading when there is one group), each a toggle with its surface in words.
 export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }: CourtTilesProps) => {
   const { t, i18n } = useTranslation()
+  const holding = useSkeletonHold(!courts && !failed)
   if (failed)
     return (
       <DayRetry>
@@ -33,7 +35,7 @@ export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }:
         <Button onClick={onRetry}>{t('common.action.reload')}</Button>
       </DayRetry>
     )
-  if (!courts)
+  if (holding || !courts)
     return (
       <LateSkeleton>
         <Tiles>

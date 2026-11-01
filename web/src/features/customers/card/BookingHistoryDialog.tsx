@@ -7,6 +7,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { Frame, Header } from 'src/components/AppDialog.styles'
 import { CloseIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 
 import { BookingRow } from './BookingRow'
@@ -70,42 +71,46 @@ export const BookingHistoryDialog = ({ card, open, onClose }: BookingHistoryDial
           }}
           onSurface
         />
-        {history.isPending && (
-          <ListSurface aria-busy="true" aria-label={t('common.loading')}>
-            {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <Skeleton key={index} variant="rectangular" height={mockupTokens.space.listItemHeight} />
-            ))}
-          </ListSurface>
-        )}
-        {history.isError && (
-          <Typography variant="caption" component="p">
-            {t('customerCard.history.failed')}
-          </Typography>
-        )}
-        {history.isSuccess && rows.length === 0 && (
-          <Typography variant="caption" component="p">
-            {t(`customerCard.history.empty.${scope}`)}
-          </Typography>
-        )}
-        {rows.length > 0 && (
-          <ListSurface>
-            {rows.map((booking) => (
-              <BookingRow key={booking.id} booking={booking} wide />
-            ))}
-          </ListSurface>
-        )}
-        {history.data && history.data.total > rows.length && (
-          <Button
-            variant="text"
-            className="more"
-            loading={history.isFetching}
-            onClick={() => {
-              setPages(pages + 1)
-            }}
-          >
-            {t('customerCard.history.more')}
-          </Button>
-        )}
+        <LoadSwap
+          loading={history.isPending}
+          skeleton={
+            <ListSurface aria-busy="true" aria-label={t('common.loading')}>
+              {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                <Skeleton key={index} variant="rectangular" height={mockupTokens.space.listItemHeight} />
+              ))}
+            </ListSurface>
+          }
+        >
+          {history.isError && (
+            <Typography variant="caption" component="p">
+              {t('customerCard.history.failed')}
+            </Typography>
+          )}
+          {history.isSuccess && rows.length === 0 && (
+            <Typography variant="caption" component="p">
+              {t(`customerCard.history.empty.${scope}`)}
+            </Typography>
+          )}
+          {rows.length > 0 && (
+            <ListSurface>
+              {rows.map((booking) => (
+                <BookingRow key={booking.id} booking={booking} wide />
+              ))}
+            </ListSurface>
+          )}
+          {history.data && history.data.total > rows.length && (
+            <Button
+              variant="text"
+              className="more"
+              loading={history.isFetching}
+              onClick={() => {
+                setPages(pages + 1)
+              }}
+            >
+              {t('customerCard.history.more')}
+            </Button>
+          )}
+        </LoadSwap>
       </DialogBody>
     </Frame>
   )

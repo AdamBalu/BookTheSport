@@ -3,6 +3,7 @@ import { Button, Skeleton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { AlertIcon, CheckIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { Notice } from 'src/components/Notice'
 import { ReadRow } from 'src/components/ReadRow'
 import { SectionCard } from 'src/components/SectionCard'
@@ -55,42 +56,46 @@ export const GatewayMethodsCard = ({ connected }: { connected: boolean }) => {
         </Button>
       }
     >
-      {test.isPending && (
-        <div role="status" aria-busy="true" aria-label={t('common.loading')}>
-          {Array.from({ length: LOADING_ROWS }, (_, row) => (
-            <ReadRow key={row}>
-              <Skeleton variant="text" width="45%" />
-            </ReadRow>
-          ))}
-        </div>
-      )}
-      {failure && (
-        <Notice tone="caution" role="alert">
-          <AlertIcon />
-          <span>{t(failure)}</span>
-        </Notice>
-      )}
-      {methods && (
-        <>
-          <div>
-            {methods.known.map((group) => (
-              <ReadRow key={group}>
-                <span>{t(`company.methods.${group}`)}</span>
-                <OfferedIcon />
-              </ReadRow>
-            ))}
-            {methods.other.map((id) => (
-              <ReadRow key={id}>
-                <span>{id}</span>
-                <OfferedIcon />
+      <LoadSwap
+        loading={test.isPending}
+        skeleton={
+          <div role="status" aria-busy="true" aria-label={t('common.loading')}>
+            {Array.from({ length: LOADING_ROWS }, (_, row) => (
+              <ReadRow key={row}>
+                <Skeleton variant="text" width="45%" />
               </ReadRow>
             ))}
           </div>
-          <Typography variant="caption" component="p">
-            {t('company.methods.caption')}
-          </Typography>
-        </>
-      )}
+        }
+      >
+        {failure && (
+          <Notice tone="caution" role="alert">
+            <AlertIcon />
+            <span>{t(failure)}</span>
+          </Notice>
+        )}
+        {methods && (
+          <>
+            <div>
+              {methods.known.map((group) => (
+                <ReadRow key={group}>
+                  <span>{t(`company.methods.${group}`)}</span>
+                  <OfferedIcon />
+                </ReadRow>
+              ))}
+              {methods.other.map((id) => (
+                <ReadRow key={id}>
+                  <span>{id}</span>
+                  <OfferedIcon />
+                </ReadRow>
+              ))}
+            </div>
+            <Typography variant="caption" component="p">
+              {t('company.methods.caption')}
+            </Typography>
+          </>
+        )}
+      </LoadSwap>
     </SectionCard>
   )
 }

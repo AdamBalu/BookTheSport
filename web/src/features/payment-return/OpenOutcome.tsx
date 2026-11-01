@@ -8,6 +8,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { HoldCountdown } from 'src/components/hold/HoldCountdown'
 import { useHoldClock } from 'src/components/hold/useHoldClock'
 import { AlertIcon, CloseIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 
 import { ReturnLayout } from './ReturnLayout'
 import { ReturnOrderSummary } from './ReturnOrderSummary'
@@ -59,12 +60,14 @@ export const OpenOutcome = ({ payment, outcome }: OpenOutcomeProps) => {
       message={message}
       actions={button()}
     >
-      {live &&
-        (order.data ? (
-          <HeldCountdown order={order.data} answeredAt={order.dataUpdatedAt} />
-        ) : (
-          <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
-        ))}
+      {live && (
+        <LoadSwap
+          loading={!order.data}
+          skeleton={<Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />}
+        >
+          {order.data && <HeldCountdown order={order.data} answeredAt={order.dataUpdatedAt} />}
+        </LoadSwap>
+      )}
       <ReturnOrderSummary payment={payment} hideAmount />
     </ReturnLayout>
   )

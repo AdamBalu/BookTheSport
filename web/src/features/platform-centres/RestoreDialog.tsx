@@ -10,7 +10,7 @@ import { AppDialog } from 'src/components/AppDialog'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { AlertIcon, HistoryIcon } from 'src/components/icons/icons'
 import { InfoNote } from 'src/components/InfoNote'
-import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 import { errorMessageKey } from 'src/utils/apiError'
 
@@ -91,39 +91,36 @@ export const RestoreDialog = ({ centre: subject, onClose }: RestoreDialogProps) 
       <Typography variant="caption" component="p">
         {t('platform.restore.caption')}
       </Typography>
-      {snapshots.isPending && (
-        <LateSkeleton>
-          <SnapshotsSkeleton />
-        </LateSkeleton>
-      )}
-      {snapshots.isError && (
-        <InfoNote tone="warning">
-          <AlertIcon />
-          <Typography variant="caption" component="p">
-            {t('platform.restore.loadError')} {t('common.error.retryLater')}
-          </Typography>
-        </InfoNote>
-      )}
-      {snapshots.isSuccess &&
-        centre &&
-        (ready.length === 0 ? (
-          <InfoNote tone="muted">
-            <HistoryIcon />
+      <LoadSwap loading={snapshots.isPending} skeleton={<SnapshotsSkeleton />}>
+        {snapshots.isError && (
+          <InfoNote tone="warning">
+            <AlertIcon />
             <Typography variant="caption" component="p">
-              {t('platform.restore.empty')}
+              {t('platform.restore.loadError')} {t('common.error.retryLater')}
             </Typography>
           </InfoNote>
-        ) : (
-          <ChoiceGroup
-            name="snapshot"
-            label={t('platform.restore.list')}
-            srOnlyLabel
-            stacked
-            options={ready.map((snapshot) => snapshotChoice(snapshot, centre, i18n.language, t))}
-            value={selected}
-            onChange={setChosen}
-          />
-        ))}
+        )}
+        {snapshots.isSuccess &&
+          centre &&
+          (ready.length === 0 ? (
+            <InfoNote tone="muted">
+              <HistoryIcon />
+              <Typography variant="caption" component="p">
+                {t('platform.restore.empty')}
+              </Typography>
+            </InfoNote>
+          ) : (
+            <ChoiceGroup
+              name="snapshot"
+              label={t('platform.restore.list')}
+              srOnlyLabel
+              stacked
+              options={ready.map((snapshot) => snapshotChoice(snapshot, centre, i18n.language, t))}
+              value={selected}
+              onChange={setChosen}
+            />
+          ))}
+      </LoadSwap>
       <InfoNote tone="warning">
         <AlertIcon />
         <Typography variant="caption" component="p">

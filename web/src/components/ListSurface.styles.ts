@@ -33,6 +33,14 @@ export const ListRow = styled('div')(({ theme }) => ({
   padding: theme.spacing(1, 2, 1, layout.card),
 }))
 
+// A row button's shape in a skeleton: its padding, with nothing to press.
+export const ListRowBone = styled('div')(({ theme }) => ({
+  ...itemBase,
+  justifyContent: 'flex-start',
+  gap: theme.spacing(6),
+  padding: theme.spacing(7, layout.card),
+}))
+
 const rowAction = (theme: Theme) =>
   ({
     ...itemBase,

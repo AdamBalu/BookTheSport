@@ -8,6 +8,8 @@ import { useMoney } from 'src/centre/useMoney'
 import { Avatar } from 'src/components/Avatar'
 import { leftToPay } from 'src/components/booking-fees/benefitState'
 import { AlertIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatWindow } from 'src/utils/bookingFormat'
 import { telHref } from 'src/utils/contactLinks'
@@ -21,10 +23,10 @@ import {
   Divider,
   FlagNote,
   GrowIn,
-  LateStandIn,
   NoteList,
   Row,
   Rows,
+  StandIn,
   Who,
 } from './BookingHoverCard.styles'
 import { hoverRows } from './hoverRows'
@@ -43,13 +45,17 @@ const { receptionCalendar: cal } = mockupTokens
 
 // A value the summary brings: nothing while it is on its way, a stand-in of its size only if it is really late.
 const Value = ({ late, failed, children }: { late: boolean; failed: boolean; children: ReactNode }) => {
+  const holding = useSkeletonHold(children === null && !failed)
+  if (holding)
+    return (
+      <LateSkeleton inline>
+        <StandIn>
+          <Skeleton variant="text" width={cal.hoverStandIn} />
+        </StandIn>
+      </LateSkeleton>
+    )
   if (children !== null) return late ? <Arrived>{children}</Arrived> : children
-  if (failed) return null
-  return (
-    <LateStandIn>
-      <Skeleton variant="text" width={cal.hoverStandIn} />
-    </LateStandIn>
-  )
+  return null
 }
 
 // A part only some bookings have takes its height when it arrives; one already there is simply there.

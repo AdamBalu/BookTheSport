@@ -10,6 +10,7 @@ import { type AddOnItem, AddOnsList } from 'src/components/add-ons/AddOnsList'
 import { AppDialog } from 'src/components/AppDialog'
 import { AlertIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { Notice } from 'src/components/Notice'
 import { formatBookingWhen, formatCourtNames, formatWindow } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
@@ -62,6 +63,7 @@ export const NewBookingForm = ({ open, target, onClose, onCreated }: NewBookingF
   })
 
   const { activity, day, addOns: offered, failed, retry } = useNewBookingDay(target.activityId, date)
+  const holding = useSkeletonHold(!activity || !day)
   const start = day && deskStarts(day).find((row) => row.startsAt === startsAt)
   // In the activity's display order, whatever order they were picked in.
   const picked = activity?.resources.filter((entry) => resourceIds.includes(entry.id)) ?? []
@@ -158,7 +160,7 @@ export const NewBookingForm = ({ open, target, onClose, onCreated }: NewBookingF
       done={beat.done}
       closeDisabled={pending || beat.done}
     >
-      {!activity || !day ? (
+      {holding || !activity || !day ? (
         <LateSkeleton>
           <NewBookingSkeleton failed={failed} onRetry={retry} />
         </LateSkeleton>

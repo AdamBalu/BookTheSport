@@ -6,6 +6,7 @@ import { useOpeningExceptionsGetAll } from 'src/api/endpoints/opening-hours/open
 import { AlertIcon, CalendarIcon, PlusIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { SectionCard } from 'src/components/SectionCard'
 import { StateView } from 'src/components/StateView'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -27,8 +28,9 @@ export const ExceptionsCard = ({ courts, today }: { courts: Courts; today: strin
   const exceptions = useOpeningExceptionsGetAll({ pageSize: LIST_PAGE_SIZE })
   const [dialog, setDialog] = useState<DialogState>({ open: false })
   const context = { language: i18n.language, today }
+  const holding = useSkeletonHold(exceptions.isPending)
 
-  if (exceptions.isPending)
+  if (holding || exceptions.isPending)
     return (
       <LateSkeleton>
         <ListCardSkeleton rows={EXCEPTION_SKELETON_ROWS} />

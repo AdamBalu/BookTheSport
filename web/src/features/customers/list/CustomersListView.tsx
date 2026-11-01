@@ -12,6 +12,7 @@ import { CaptionNote } from 'src/components/CaptionNote'
 import { NewCustomerDialog } from 'src/components/customer-search/NewCustomerDialog'
 import { searchQueryOf } from 'src/components/customer-search/useCustomerSearch'
 import { LockIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { useItemDialog } from 'src/components/useItemDialog'
@@ -58,11 +59,13 @@ export const CustomersListView = () => {
         <TitleBlock>
           <Typography variant="h1">{t('customers.title')}</Typography>
           <Typography variant="caption" component="p">
-            {centreTotal === undefined ? (
-              <Skeleton variant="text" width={mockupTokens.customersList.skeletonTotal} />
-            ) : (
-              t('customersList.total', { count: centreTotal })
-            )}
+            <LoadSwap
+              inline
+              loading={centreTotal === undefined}
+              skeleton={<Skeleton variant="text" width={mockupTokens.customersList.skeletonTotal} />}
+            >
+              {t('customersList.total', { count: centreTotal })}
+            </LoadSwap>
           </Typography>
         </TitleBlock>
         {canExport && <ExportButton groupId={groupId} />}

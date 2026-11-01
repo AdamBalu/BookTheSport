@@ -58,6 +58,12 @@ export const TimelineSkeleton = () => {
   )
 }
 
+const ModeBone = styled(Skeleton)(({ theme }) => ({
+  width: booking.skeletonMode,
+  height: booking.skeletonModeHeight,
+  [theme.breakpoints.down('sm')]: { width: '100%' },
+}))
+
 // The picker's shape before its sport is known: the title, the week of chips and the calendar.
 export const PickerSkeleton = () => (
   <Page>
@@ -74,6 +80,7 @@ export const PickerSkeleton = () => (
               ))}
             </ChipRow>
           </ChipsBlock>
+          <ModeBone variant="rounded" />
         </Between>
       </Controls>
       <TimelineSkeleton />

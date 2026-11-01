@@ -3,6 +3,7 @@ import { Skeleton, Stack, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
@@ -82,11 +83,15 @@ export const PriceRow = ({ window, walkIn, groupNames, quote, courts, minutes, e
                   {t('receptionBooking.new.courtPrice', { court: court.name, minutes })}
                 </Typography>
                 <CourtAmount>
-                  {amount === undefined ? (
-                    <Skeleton width={mockupTokens.newBooking.priceSkeleton} aria-label={t('common.loading')} />
-                  ) : (
-                    money(amount)
-                  )}
+                  <LoadSwap
+                    inline
+                    loading={amount === undefined}
+                    skeleton={
+                      <Skeleton width={mockupTokens.newBooking.priceSkeleton} aria-label={t('common.loading')} />
+                    }
+                  >
+                    {amount !== undefined && money(amount)}
+                  </LoadSwap>
                 </CourtAmount>
               </Row>
             )
@@ -105,11 +110,13 @@ export const PriceRow = ({ window, walkIn, groupNames, quote, courts, minutes, e
           )}
         </div>
         <Typography variant="figure" className="figure" aria-live="polite">
-          {quote ? (
-            <NumberGlide value={quote.totalMinor} format={money} step={MINOR_PER_MAJOR} />
-          ) : (
-            <Skeleton width={mockupTokens.newBooking.priceSkeleton} aria-label={t('common.loading')} />
-          )}
+          <LoadSwap
+            inline
+            loading={!quote}
+            skeleton={<Skeleton width={mockupTokens.newBooking.priceSkeleton} aria-label={t('common.loading')} />}
+          >
+            {quote && <NumberGlide value={quote.totalMinor} format={money} step={MINOR_PER_MAJOR} />}
+          </LoadSwap>
         </Typography>
       </Row>
     </>

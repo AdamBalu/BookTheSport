@@ -1,11 +1,34 @@
 import { useTranslation } from 'react-i18next'
 import { Card, Skeleton, Typography } from '@mui/material'
+import { styled } from '@mui/material/styles'
 
-import { tokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
 import { BookingRow, Grow, MainColumn, Page, SideCard, Summary } from 'src/components/payment/Checkout.styles'
 import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 
-// Checkout's shape while the price check and the hold load: the countdown, the booking, the payment card, the
+const { checkoutBones: bones } = mockupTokens
+
+// On a phone the countdown stands first, above the booking.
+const CountdownBone = styled(Skeleton)(({ theme }) => ({
+  order: -1,
+  flexShrink: 0,
+  [theme.breakpoints.up('md')]: { order: 0 },
+}))
+
+const SummaryBone = styled(Summary)(({ theme }) => ({
+  minHeight: bones.summary,
+  [theme.breakpoints.down('md')]: { minHeight: bones.summaryPhone },
+}))
+
+const NoteBone = styled(Card)({ minHeight: bones.note })
+
+const Block = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(5),
+}))
+
+// Checkout's shape while the price check and the hold load: the countdown, the booking, the payment blocks, the
 // summary and the button.
 export const CheckoutSkeleton = ({ pickerTo }: { pickerTo: string }) => {
   const { t } = useTranslation()
@@ -24,16 +47,28 @@ export const CheckoutSkeleton = ({ pickerTo }: { pickerTo: string }) => {
           </Grow>
           <Skeleton variant="text" width="15%" />
         </BookingRow>
-        <Card>
+        <Block>
+          <Typography variant="subtitle1" component="p">
+            <Skeleton variant="text" width="30%" />
+          </Typography>
+          <Skeleton variant="rounded" height={bones.methods} />
+        </Block>
+        <Block>
+          <Typography variant="subtitle1" component="p">
+            <Skeleton variant="text" width="30%" />
+          </Typography>
+          <Skeleton variant="rounded" height={bones.tenders} />
+        </Block>
+        <NoteBone>
           <Skeleton variant="text" width="60%" />
-        </Card>
+        </NoteBone>
       </MainColumn>
       <SideCard>
-        <Skeleton variant="rounded" height={tokens.space.minTarget} />
-        <Summary>
+        <CountdownBone variant="rounded" height={tokens.space.minTarget} />
+        <SummaryBone>
           <Skeleton variant="text" width="80%" />
           <Skeleton variant="text" width="40%" />
-        </Summary>
+        </SummaryBone>
         <Skeleton variant="rounded" height={tokens.space.buttonHeight} />
       </SideCard>
     </Page>

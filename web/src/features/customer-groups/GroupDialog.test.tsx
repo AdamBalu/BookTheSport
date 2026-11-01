@@ -265,7 +265,7 @@ describe('GroupDialog', () => {
     }
     await pickYearly(user, '31. 8.')
 
-    expect(dialog().getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+    expect(await dialog().findByRole('status', { name: 'Loading' })).toBeInTheDocument()
     expect(dialog().queryByText(/All 612/)).not.toBeInTheDocument()
     expect(recompute()).toBeDisabled()
     release()
@@ -288,7 +288,7 @@ describe('GroupDialog', () => {
     await openEdit(user, clenove.name)
     await pickKind(user, 'Every year until')
     await pickYearly(user, '31. 8.')
-    expect(dialog().getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+    expect(await dialog().findByRole('status', { name: 'Loading' })).toBeInTheDocument()
     expect(dialog().queryByText(/All 140/)).not.toBeInTheDocument()
     expect(dialog().getByText('Affects 148 customers in the group')).toBeInTheDocument()
     next.release()

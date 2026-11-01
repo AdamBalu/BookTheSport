@@ -1,4 +1,4 @@
-import { Card } from '@mui/material'
+import { Card, Skeleton } from '@mui/material'
 import { styled, type Theme } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -15,6 +15,8 @@ export const HeaderRow = styled('div')(({ theme }) => ({
   '& > button': { marginLeft: 'auto', flex: '0 0 auto' },
   [theme.breakpoints.down('sm')]: { flexWrap: 'wrap' },
 }))
+
+export const NewBookingBone = styled(Skeleton)({ marginLeft: 'auto', flex: '0 0 auto' })
 
 // Mockup .row.wrap: ‹ the day ›, "Dnes" and the stale line on the left; the sport, the court and Den / Týden right.
 export const DateRow = styled('div')(({ theme }) => ({

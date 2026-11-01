@@ -23,6 +23,8 @@ import { CaptionError } from 'src/components/CaptionError'
 import { PayoutDialog } from 'src/components/credit/PayoutDialog'
 import { SelectableCard } from 'src/components/form/SelectableCard'
 import { AlertIcon, TicketIcon, WalletIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { mayRefund } from 'src/components/payment/mayRefund'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { errorMessageKey, isTransientError } from 'src/utils/apiError'
@@ -56,6 +58,7 @@ export const AnonymiseCustomerDialog = ({ card, open, onClose }: AnonymiseCustom
     defaultValues: { keepDebt: false, keepCredit: false, keepPass: false },
   })
   const facts = preview.isFetching ? undefined : preview.data
+  const waiting = useSkeletonHold(preview.isFetching)
   const paymentRunning = facts?.blockers.includes('pending_payment') ?? false
   const refused = (facts?.upcomingBookings ?? 0) > 0 || paymentRunning
   const debtMinor = facts?.debtMinor ?? 0
@@ -135,20 +138,22 @@ export const AnonymiseCustomerDialog = ({ card, open, onClose }: AnonymiseCustom
             </Typography>
           </Grow>
         </FlatCard>
-        {preview.isFetching && (
-          <SkeletonLines aria-busy>
-            <Skeleton width="100%" />
-            <Skeleton width="88%" />
-            <Skeleton width="48%" />
-          </SkeletonLines>
+        {waiting && (
+          <LateSkeleton>
+            <SkeletonLines aria-busy>
+              <Skeleton width="100%" />
+              <Skeleton width="88%" />
+              <Skeleton width="48%" />
+            </SkeletonLines>
+          </LateSkeleton>
         )}
-        {!preview.isFetching && preview.isError && (
+        {!waiting && preview.isError && (
           <CaptionError role="alert">
             <AlertIcon />
             {t('customers.anonymise.previewFailed')}
           </CaptionError>
         )}
-        {facts && refused && (
+        {!waiting && facts && refused && (
           <DebtSurface>
             {facts.upcomingBookings > 0 && (
               <IconRow>
@@ -168,7 +173,7 @@ export const AnonymiseCustomerDialog = ({ card, open, onClose }: AnonymiseCustom
             )}
           </DebtSurface>
         )}
-        {facts && !refused && (
+        {!waiting && facts && !refused && (
           <>
             <Typography variant="body1">{t('customers.anonymise.body')}</Typography>
             {debtMinor > 0 && (

@@ -7,6 +7,8 @@ import { NoShowDialog } from 'src/components/booking-fees/NoShowDialog'
 import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
 import { ChevronRightIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 
 import { ActionText } from './CheckInPanel.styles'
 import { useCheckInRefresh } from './useCheckInRefresh'
@@ -24,16 +26,19 @@ export const NoShowAction = ({ view, lookup }: NoShowActionProps) => {
   const refresh = useCheckInRefresh()
   const [open, setOpen] = useState(false)
   const { data: booking } = useReceptionBookingsGet(view.bookingId)
-  if (!booking)
+  const holding = useSkeletonHold(!booking)
+  if (holding || !booking)
     return (
-      <ListSurface aria-hidden>
-        <ListRow>
-          <ActionText>
-            <Skeleton variant="text" />
-            <Skeleton variant="text" />
-          </ActionText>
-        </ListRow>
-      </ListSurface>
+      <LateSkeleton>
+        <ListSurface aria-hidden>
+          <ListRow>
+            <ActionText>
+              <Skeleton variant="text" />
+              <Skeleton variant="text" />
+            </ActionText>
+          </ListRow>
+        </ListSurface>
+      </LateSkeleton>
     )
   const { noShow } = booking.actions
   const text = (

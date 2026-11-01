@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { useStaffGetAll } from 'src/api/endpoints/staff/staff'
+import { mockupTokens } from 'src/app/tokens'
 import { useMe } from 'src/auth/useMe'
 import { AlertIcon, MailIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
-import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
+import { CaptionBone, PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 
 import { StaffDialog } from './StaffDialog'
@@ -35,11 +36,18 @@ export const StaffView = () => {
       <PageHeader>
         <TitleBlock>
           <Typography variant="h1">{t('staff.title')}</Typography>
-          {staff.isSuccess && (
+          {!staff.isError && (
             <Typography variant="caption" component="p">
-              {t('staff.summary', { count: staff.data.total })}
-              {staff.data.total > staff.data.data.length &&
-                ` ${t('staff.shown', { shown: staff.data.data.length, total: staff.data.total })}`}
+              <LoadSwap
+                inline
+                loading={staff.isPending}
+                skeleton={<CaptionBone variant="text" phone={mockupTokens.headerBones.staffCaptionPhone} />}
+              >
+                {staff.isSuccess && t('staff.summary', { count: staff.data.total })}
+                {staff.isSuccess &&
+                  staff.data.total > staff.data.data.length &&
+                  ` ${t('staff.shown', { shown: staff.data.data.length, total: staff.data.total })}`}
+              </LoadSwap>
             </Typography>
           )}
         </TitleBlock>

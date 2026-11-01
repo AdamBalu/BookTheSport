@@ -4,7 +4,7 @@ import { Button, useMediaQuery } from '@mui/material'
 
 import { useCalendarGetActivities } from 'src/api/endpoints/reception-calendar/reception-calendar'
 import { px } from 'src/app/theme'
-import { mockupTokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
 import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { PlusIcon } from 'src/components/icons/icons'
@@ -14,18 +14,18 @@ import { PageStack } from 'src/components/PageStack'
 import { TakePaymentDialog } from 'src/components/payment/TakePaymentDialog'
 import { HiddenText } from 'src/components/visuallyHidden'
 
+import { CalendarSkeleton } from './CalendarSkeleton'
 import { CalendarError, NoActivity } from './CalendarStates'
 import { DayView } from './day/DayView'
 import { BookingPanel } from './detail/BookingPanel'
 import { CalendarCheckInDialog } from './detail/CalendarCheckInDialog'
 import { usePanelPresence } from './detail/usePanelPresence'
-import { GridSkeleton } from './grid/GridSkeleton'
 import { MoveConfirmDialog } from './move/MoveConfirmDialog'
 import { MoveNote } from './move/MoveNote'
 import { useMoveMode } from './move/useMoveMode'
 import { NewBookingDialog } from './new/NewBookingDialog'
 import { PickCustomerNotice } from './PickCustomerNotice'
-import { HeaderRow } from './ReceptionCalendarView.styles'
+import { HeaderRow, NewBookingBone } from './ReceptionCalendarView.styles'
 import { useCalendarParams } from './useCalendarParams'
 import { usePickCustomer } from './usePickCustomer'
 import { WeekView } from './week/WeekView'
@@ -145,22 +145,40 @@ export const ReceptionCalendarView = () => {
       <HiddenText as="h1">{t('receptionCalendar.heading')}</HiddenText>
       <HeaderRow>
         <CustomerSearchField />
-        {activity && (
-          <Button
-            size="small"
-            startIcon={<PlusIcon />}
-            onClick={() => {
-              // A past day takes no new booking (G-R6): the dialog starts on today, where the grid has its "+".
-              openNew({ activityId: activity.id, date: params.date < params.today ? params.today : params.date })
-            }}
-          >
-            {t('receptionCalendar.newBooking')}
-          </Button>
-        )}
+        <LoadSwap
+          loading={activities.isPending}
+          skeleton={
+            <NewBookingBone
+              variant="rounded"
+              width={mockupTokens.receptionCalendar.skeletonNewBooking}
+              height={tokens.space.minTarget}
+            />
+          }
+        >
+          {activity && (
+            <Button
+              size="small"
+              startIcon={<PlusIcon />}
+              onClick={() => {
+                // A past day takes no new booking (G-R6): the dialog starts on today, where the grid has its "+".
+                openNew({ activityId: activity.id, date: params.date < params.today ? params.today : params.date })
+              }}
+            >
+              {t('receptionCalendar.newBooking')}
+            </Button>
+          )}
+        </LoadSwap>
       </HeaderRow>
       <LoadSwap
         loading={activities.isPending}
-        skeleton={<GridSkeleton columns={mockupTokens.receptionCalendar.skeletonColumns} />}
+        skeleton={
+          <CalendarSkeleton
+            view={params.view === 'week' ? 'week' : 'day'}
+            onView={(view) => {
+              params.update({ view })
+            }}
+          />
+        }
       >
         {body()}
       </LoadSwap>

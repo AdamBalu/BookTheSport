@@ -1,29 +1,18 @@
 import { useTranslation } from 'react-i18next'
-import { Skeleton, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCreditSettingsGet } from 'src/api/endpoints/credit-settings/credit-settings'
-import { tokens } from 'src/app/tokens'
+import { mockupTokens } from 'src/app/tokens'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { CardBone } from 'src/components/CardBone'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
 import { ProductTabs } from 'src/components/product-tabs/ProductTabs'
-import { StackCard } from 'src/components/StackCard'
 
-import { Cards, Fields } from './CreditSettings.styles'
+import { Cards } from './CreditSettings.styles'
 import { ExpiryCard } from './ExpiryCard'
 import { TopUpCard } from './TopUpCard'
-
-const CardSkeleton = () => (
-  <StackCard aria-hidden>
-    <Skeleton variant="text" width="50%" />
-    <Fields>
-      <Skeleton variant="rounded" height={tokens.space.minTarget} />
-      <Skeleton variant="rounded" height={tokens.space.minTarget} />
-      <Skeleton variant="rounded" height={tokens.space.minTarget} />
-    </Fields>
-  </StackCard>
-)
 
 // screen-admin-products, the tab "Kredit" (G-KC7): nothing to confirm, each field saves itself.
 export const CreditSettingsView = () => {
@@ -42,8 +31,9 @@ export const CreditSettingsView = () => {
         loading={settings.isPending}
         skeleton={
           <Cards stackOnPhone aria-busy="true">
-            <CardSkeleton />
-            <CardSkeleton />
+            {mockupTokens.cardBones.credit.map((size, card) => (
+              <CardBone key={card} size={size} />
+            ))}
           </Cards>
         }
       >

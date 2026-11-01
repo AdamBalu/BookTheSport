@@ -6,6 +6,7 @@ import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 import { useOpenKey } from 'src/components/useOpenKey'
 
@@ -35,9 +36,10 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
   const empty = pay.due.data !== undefined && pay.items.length === 0 && saved === null
   const finished = saved !== null || empty
   const name = customer?.anonymised ? t('takePayment.anonymised') : customer?.name
+  const holding = useSkeletonHold(pay.due.isPending)
   const content = () => {
     if (saved) return <TakePaymentSaved saved={saved} />
-    if (pay.due.isPending)
+    if (holding)
       return (
         <LateSkeleton>
           <TakePaymentSkeleton />

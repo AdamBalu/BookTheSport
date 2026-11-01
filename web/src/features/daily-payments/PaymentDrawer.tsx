@@ -11,6 +11,7 @@ import { MoneyLine } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { formatDate } from 'src/components/date/dateFormat'
 import { dayjs } from 'src/components/date/dayjs'
 import { CloseIcon } from 'src/components/icons/icons'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { CreateRefundDialog } from 'src/components/payment/CreateRefundDialog'
 import { DeskInvoiceDialog } from 'src/components/payment/DeskInvoiceDialog'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
@@ -117,7 +118,9 @@ export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
         <PanelHead>
           <div>
             <Typography variant="h2" component="h2" className="tnum">
-              {payment ? money(payment.amountMinor) : <Skeleton variant="text" width={96} />}
+              <LoadSwap inline loading={!payment} skeleton={<Skeleton variant="text" width={96} />}>
+                {payment && money(payment.amountMinor)}
+              </LoadSwap>
             </Typography>
             <Typography variant="caption" component="p">
               {customer}
@@ -127,20 +130,20 @@ export const PaymentDrawer = ({ row, onClose }: PaymentDrawerProps) => {
             <CloseIcon />
           </IconButton>
         </PanelHead>
-        {payment ? (
-          <PaymentDetail
-            row={shown}
-            payment={payment}
-            onRefund={() => {
-              setRefundOf(paymentId)
-            }}
-            onInvoice={() => {
-              setInvoice(({ opens }) => ({ open: true, opens: opens + 1 }))
-            }}
-          />
-        ) : (
-          <DetailSkeleton />
-        )}
+        <LoadSwap loading={!payment} skeleton={<DetailSkeleton />}>
+          {payment && (
+            <PaymentDetail
+              row={shown}
+              payment={payment}
+              onRefund={() => {
+                setRefundOf(paymentId)
+              }}
+              onInvoice={() => {
+                setInvoice(({ opens }) => ({ open: true, opens: opens + 1 }))
+              }}
+            />
+          )}
+        </LoadSwap>
       </SidePanel>
       <CreateRefundDialog
         request={refundOf === null ? null : { paymentId: refundOf }}

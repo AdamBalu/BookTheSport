@@ -7,7 +7,7 @@ import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { entryLabel } from 'src/components/credit/creditEntryLabel'
 import { PayoutDialog } from 'src/components/credit/PayoutDialog'
 import { CloseIcon } from 'src/components/icons/icons'
-import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
 import { mayRefund } from 'src/components/payment/mayRefund'
 import { SidePanel } from 'src/components/surface/SidePanel'
@@ -67,31 +67,28 @@ export const CreditDrawer = ({ card, credit, open, onClose }: CreditDrawerProps)
           <Typography variant="subtitle1" component="h3">
             {t('wallet.entries')}
           </Typography>
-          {entries.isPending && (
-            <LateSkeleton>
-              <EntriesSkeleton />
-            </LateSkeleton>
-          )}
-          {entries.isError && <Typography variant="caption">{t('wallet.entriesError')}</Typography>}
-          {entries.isSuccess && rows.length === 0 && <Typography variant="caption">{t('wallet.empty')}</Typography>}
-          {rows.length > 0 && (
-            <EntryLines>
-              {rows.map((entry) => (
-                <EntryRow key={entry.id}>
-                  <div>
-                    <Typography variant="body1">{entryLabel(entry, t)}</Typography>
-                    <Typography variant="caption" component="p" className="tnum">
-                      {copy.instantDate(entry.at)}
-                    </Typography>
-                    {entry.document && <DocumentDownload document={entry.document} />}
-                  </div>
-                  <EntryAmount in={entry.amountMinor > 0}>
-                    {`${entry.amountMinor > 0 ? '+' : '−'}${copy.money(Math.abs(entry.amountMinor))}`}
-                  </EntryAmount>
-                </EntryRow>
-              ))}
-            </EntryLines>
-          )}
+          <LoadSwap loading={entries.isPending} skeleton={<EntriesSkeleton />}>
+            {entries.isError && <Typography variant="caption">{t('wallet.entriesError')}</Typography>}
+            {entries.isSuccess && rows.length === 0 && <Typography variant="caption">{t('wallet.empty')}</Typography>}
+            {rows.length > 0 && (
+              <EntryLines>
+                {rows.map((entry) => (
+                  <EntryRow key={entry.id}>
+                    <div>
+                      <Typography variant="body1">{entryLabel(entry, t)}</Typography>
+                      <Typography variant="caption" component="p" className="tnum">
+                        {copy.instantDate(entry.at)}
+                      </Typography>
+                      {entry.document && <DocumentDownload document={entry.document} />}
+                    </div>
+                    <EntryAmount in={entry.amountMinor > 0}>
+                      {`${entry.amountMinor > 0 ? '+' : '−'}${copy.money(Math.abs(entry.amountMinor))}`}
+                    </EntryAmount>
+                  </EntryRow>
+                ))}
+              </EntryLines>
+            )}
+          </LoadSwap>
           {entries.hasNextPage && (
             <Button
               variant="text"

@@ -13,6 +13,8 @@ import {
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 
@@ -112,10 +114,13 @@ const RetentionField = ({ retention }: { retention: RetentionDto }) => {
 // G-D4, a centre admin's: when inactive customers are anonymised and how many the next run takes.
 export const RetentionCaption = () => {
   const retention = useRetentionGet()
-  if (retention.isPending) {
+  const holding = useSkeletonHold(retention.isPending)
+  if (holding || retention.isPending) {
     return (
       <Typography variant="caption" component="p" aria-busy>
-        <Skeleton width="60%" />
+        <LateSkeleton inline>
+          <Skeleton width="60%" />
+        </LateSkeleton>
       </Typography>
     )
   }

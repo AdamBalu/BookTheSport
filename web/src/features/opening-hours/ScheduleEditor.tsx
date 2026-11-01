@@ -17,6 +17,7 @@ import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { DiscardChangesDialog } from 'src/components/DiscardChangesDialog'
 import { AlertIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { StateView } from 'src/components/StateView'
 import { errorMessageKey } from 'src/utils/apiError'
@@ -124,6 +125,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
   }
 
   const failed = schedules.isError || centreSchedules.isError
+  const holding = useSkeletonHold(!loaded && !failed)
   return (
     <>
       <PageHeader>
@@ -155,7 +157,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
         }}
       />
       <ColumnsGrid>
-        {loaded && (
+        {loaded && !holding && (
           <WeeklyScheduleCard
             formId={formId}
             control={control}
@@ -175,7 +177,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
             deleting={remove.isPending}
           />
         )}
-        {!loaded && failed && (
+        {!loaded && failed && !holding && (
           <StateView
             inline
             tone="warning"
@@ -194,7 +196,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
             }
           />
         )}
-        {!loaded && !failed && (
+        {holding && (
           <LateSkeleton>
             <WeekSkeleton />
           </LateSkeleton>

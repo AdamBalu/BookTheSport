@@ -1,17 +1,43 @@
 import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@mui/material'
+import { styled } from '@mui/material/styles'
 
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-import { Badges, Block, Columns, HeaderCard, HeaderRow, Identity } from './CustomerCardView.styles'
+import {
+  ActionBone,
+  ActionRow,
+  Badges,
+  Block,
+  Columns,
+  HeaderCard,
+  HeaderRow,
+  Identity,
+} from './CustomerCardView.styles'
 
 const { customerCard: card, space } = mockupTokens
 
 const ACTIONS = ['sell', 'check-in', 'pay', 'more']
+const ICON_BUTTONS = ['edit', 'menu']
+const LEFT_BLOCKS = [card.skeletonBlock, card.skeletonList, card.skeletonRow, card.skeletonList]
+const RIGHT_BLOCKS = [card.skeletonRow, card.skeletonRow, card.skeletonBlock, card.skeletonRow]
 
-const SkeletonBlock = ({ height }: { height: number }) => <Skeleton variant="rounded" height={height} />
+// On a phone the two icon buttons leave the name and the contact line a narrow column, where both wrap.
+const NameBone = styled(Skeleton)(({ theme }) => ({
+  maxWidth: '100%',
+  height: card.skeletonNameHeight,
+  [theme.breakpoints.down('sm')]: { height: card.skeletonNameHeightPhone },
+}))
 
-// G-C1: the card's shape while it loads: the header (avatar, name, contact line, two badges, the actions), then the columns.
+const ContactBone = styled(Skeleton)(({ theme }) => ({
+  height: card.skeletonContactHeight,
+  [theme.breakpoints.down('sm')]: { height: card.skeletonContactHeightPhone },
+}))
+
+const SecondBadge = styled(Skeleton)(({ theme }) => ({ [theme.breakpoints.down('sm')]: { display: 'none' } }))
+
+// G-C1: the card's shape while it loads: the header (avatar, name, contact line, the badges, the icon buttons, the
+// actions), then the columns' blocks at their usual heights.
 export const CardSkeleton = () => {
   const { t } = useTranslation()
   return (
@@ -20,32 +46,31 @@ export const CardSkeleton = () => {
         <HeaderRow>
           <Skeleton variant="circular" width={card.avatar} height={card.avatar} />
           <Identity>
-            <Skeleton variant="rounded" width={card.skeletonName} height={card.skeletonNameHeight} />
-            <Skeleton variant="text" width={card.skeletonLine} />
+            <NameBone variant="rounded" width={card.skeletonName} />
+            <ContactBone variant="rounded" width={card.skeletonLine} />
             <Badges>
-              <Skeleton variant="rounded" width={card.skeletonBadge} height={space.badgeHeight} />
               <Skeleton variant="rounded" width={card.skeletonBadgeShort} height={space.badgeHeight} />
+              <SecondBadge variant="rounded" width={card.skeletonBadgeShort} height={space.badgeHeight} />
             </Badges>
           </Identity>
-        </HeaderRow>
-        <Badges>
-          {ACTIONS.map((action) => (
-            <Skeleton key={action} variant="rounded" width={card.skeletonAction} height={tokens.space.minTarget} />
+          {ICON_BUTTONS.map((button) => (
+            <Skeleton key={button} variant="circular" width={tokens.space.minTarget} height={tokens.space.minTarget} />
           ))}
-        </Badges>
+        </HeaderRow>
+        <ActionRow>
+          {ACTIONS.map((action) => (
+            <ActionBone key={action} variant="rounded" />
+          ))}
+        </ActionRow>
       </HeaderCard>
       <Columns aria-hidden>
-        <Block>
-          <SkeletonBlock height={card.skeletonBlock} />
-          <Skeleton variant="text" width={card.skeletonLabel} />
-          <SkeletonBlock height={card.skeletonRow} />
-          <SkeletonBlock height={card.skeletonRow} />
-        </Block>
-        <Block>
-          <Skeleton variant="text" width={card.skeletonLabelWide} />
-          <SkeletonBlock height={card.skeletonRow} />
-          <SkeletonBlock height={card.skeletonBlock} />
-        </Block>
+        {[LEFT_BLOCKS, RIGHT_BLOCKS].map((blocks, column) => (
+          <Block key={column}>
+            {blocks.map((height, block) => (
+              <Skeleton key={block} variant="rounded" height={height} />
+            ))}
+          </Block>
+        ))}
       </Columns>
     </>
   )

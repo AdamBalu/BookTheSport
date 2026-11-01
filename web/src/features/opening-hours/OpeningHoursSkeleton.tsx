@@ -1,4 +1,5 @@
-import { Skeleton } from '@mui/material'
+import { useTranslation } from 'react-i18next'
+import { Skeleton, Typography } from '@mui/material'
 
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
@@ -9,22 +10,30 @@ import { ListCardSkeleton } from './ListCardSkeleton'
 import { CLOSURE_SKELETON_ROWS, EXCEPTION_SKELETON_ROWS } from './openingHours.constants'
 import { WeekSkeleton } from './WeekSkeleton'
 
-// The page's shape while the courts load: title row, the scope dropdown, the week and the two lists.
-export const OpeningHoursSkeleton = () => (
-  <>
-    <PageHeader>
-      <TitleBlock>
-        <Skeleton variant="text" width="30%" height={tokens.type.pageTitle.size * 1.5} />
-        <Skeleton variant="text" width="40%" />
-      </TitleBlock>
-    </PageHeader>
-    <Skeleton variant="rounded" width="100%" height={mockupTokens.space.controlHeight} />
-    <ColumnsGrid>
-      <WeekSkeleton />
-      <SectionColumn>
-        <ListCardSkeleton rows={EXCEPTION_SKELETON_ROWS} />
-        <ListCardSkeleton rows={CLOSURE_SKELETON_ROWS} />
-      </SectionColumn>
-    </ColumnsGrid>
-  </>
-)
+const { headerBones } = mockupTokens
+
+// The page's shape while the courts load: its real title, the scope dropdown, the week and the two lists.
+export const OpeningHoursSkeleton = () => {
+  const { t } = useTranslation()
+  return (
+    <>
+      <PageHeader>
+        <TitleBlock>
+          <Typography variant="h1">{t('openingHours.title')}</Typography>
+          <Typography variant="caption" component="p">
+            {t('openingHours.caption')}
+          </Typography>
+        </TitleBlock>
+        <Skeleton variant="rounded" width={headerBones.hoursSave} height={tokens.space.minTarget} />
+      </PageHeader>
+      <Skeleton variant="rounded" width={headerBones.hoursScope} height={mockupTokens.space.controlHeight} />
+      <ColumnsGrid>
+        <WeekSkeleton />
+        <SectionColumn>
+          <ListCardSkeleton rows={EXCEPTION_SKELETON_ROWS} />
+          <ListCardSkeleton rows={CLOSURE_SKELETON_ROWS} />
+        </SectionColumn>
+      </ColumnsGrid>
+    </>
+  )
+}

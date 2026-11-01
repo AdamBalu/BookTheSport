@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Skeleton, Typography } from '@mui/material'
+import { styled } from '@mui/material/styles'
 
 import { mockupTokens } from 'src/app/tokens'
 
@@ -12,6 +13,8 @@ import { PublicOpeningHoursSkeleton } from './PublicOpeningHoursSkeleton'
 
 const { publicHome, space } = mockupTokens
 const CONTACT_ROWS = 2
+
+const ThirdLine = styled(Skeleton)(({ theme }) => ({ [theme.breakpoints.up('md')]: { display: 'none' } }))
 
 // The page's shape while the details load: identity, the tiles, the photo, the description and the info card.
 export const PublicHomeSkeleton = () => {
@@ -44,7 +47,8 @@ export const PublicHomeSkeleton = () => {
       </PhotoBox>
       <Description as="div">
         <Skeleton variant="text" />
-        <Skeleton variant="text" width="70%" />
+        <Skeleton variant="text" width="90%" />
+        <ThirdLine variant="text" width="70%" />
       </Description>
       <InfoCard>
         <PublicOpeningHoursSkeleton />

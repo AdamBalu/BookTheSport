@@ -6,6 +6,8 @@ import { formatDate } from 'src/components/date/dateFormat'
 import { dayjs } from 'src/components/date/dayjs'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { AlertIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { ImpactSurface, ImpactTitle } from './GroupDialog.styles'
@@ -34,11 +36,17 @@ const outcomeKey = (rule: GroupValidityDto, impact: GroupValidityImpactDto) => {
 export const ImpactCard = ({ control, memberCount, rule, impact }: ImpactCardProps) => {
   const { t, i18n } = useTranslation()
   const { status, impact: answer } = impact
+  const holding = useSkeletonHold(status !== 'document' && status !== 'conflict' && status !== 'failed' && !answer)
   const recomputeCaption = () => {
     if (status === 'document') return t('customerGroups.impact.documentCaption')
     if (status === 'conflict') return t('customerGroups.impact.conflictCaption')
     if (status === 'failed') return t(errorMessageKey(impact.error, 'customerGroups.impact.loadError'))
-    if (!answer) return <Skeleton variant="text" role="status" aria-busy="true" aria-label={t('common.loading')} />
+    if (holding || !answer)
+      return (
+        <LateSkeleton inline>
+          <Skeleton variant="text" role="status" aria-busy="true" aria-label={t('common.loading')} />
+        </LateSkeleton>
+      )
     const count = answer.memberCount
     const outcome =
       answer.uniformValidUntil && count > 0

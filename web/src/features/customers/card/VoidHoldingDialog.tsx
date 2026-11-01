@@ -9,6 +9,8 @@ import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { CaptionError } from 'src/components/CaptionError'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
+import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { AmountField } from 'src/components/payment/AmountField'
 import { mayRefund } from 'src/components/payment/mayRefund'
 import { RefundFields } from 'src/components/payment/RefundFields'
@@ -58,12 +60,15 @@ const Body = ({ open, customerId, customerName, target, onClose }: BodyProps) =>
   const finished = refusal !== null
   const { preview } = holding
   const split = preview ? { ...preview.refundSplit, voucherMinor: 0 } : null
+  const waiting = useSkeletonHold(holding.reading.isPending)
   const form = () => {
-    if (holding.reading.isPending)
+    if (waiting)
       return (
-        <Section aria-hidden>
-          <Skeleton variant="rounded" height={72} />
-        </Section>
+        <LateSkeleton>
+          <Section aria-hidden>
+            <Skeleton variant="rounded" height={72} />
+          </Section>
+        </LateSkeleton>
       )
     if (holding.reading.isError)
       return <WarnNote>{t(errorMessageKey(holding.reading.error, 'holdings.void.loadFailed'))}</WarnNote>

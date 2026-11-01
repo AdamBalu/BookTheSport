@@ -1,7 +1,7 @@
 import { Popper } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { enterAnimation, fadeEnter, growEnter, lateEnter, motion, ms, reducedMotionQuery } from 'src/app/motion'
+import { enterAnimation, fadeEnter, growEnter, motion, ms, reducedMotionQuery } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { InfoNote } from 'src/components/InfoNote'
@@ -48,7 +48,7 @@ export const Card = styled('div')(({ theme }) => ({
 
 export const Arrived = styled('span')(fadeEnter())
 
-export const LateStandIn = styled('span')({ display: 'inline-block', verticalAlign: 'top', ...lateEnter() })
+export const StandIn = styled('span')({ display: 'inline-block', verticalAlign: 'top' })
 
 export const GrowIn = styled('div')(({ theme }) => growEnter(theme.spacing(layout.gap)))
 

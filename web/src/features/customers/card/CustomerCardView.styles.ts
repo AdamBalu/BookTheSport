@@ -1,4 +1,4 @@
-import { Button, Card, Typography } from '@mui/material'
+import { Button, Card, Skeleton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -33,6 +33,8 @@ export const HeaderRow = styled('div')(({ theme }) => ({
   alignItems: 'flex-start',
   gap: theme.spacing(layout.gap),
 }))
+
+export const ActionBone = styled(Skeleton)({ width: px(card.skeletonAction), height: tokens.space.minTarget })
 
 export const ActionRow = styled('div')(({ theme }) => ({
   display: 'flex',
