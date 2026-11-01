@@ -7,7 +7,7 @@ import { browserFileUrl } from '../files/config'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { BASE_DESIGN } from '../site/look/base-design'
 import { DEFAULT_FONT_PAIR } from '../site/look/site-look.enum'
-import { centreMailHost, webOriginOf } from '../utils/web-origin.utils'
+import { centreLinkHost, webOriginOf } from '../utils/web-origin.utils'
 import { MailCentre } from './notification-source.port'
 
 type TenantTx = TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>['tx']
@@ -43,7 +43,7 @@ export class MailCentreReader {
       },
     })
     const site = centre.site
-    const host = centreMailHost(centre, this.config.tenancy.centreBaseDomains, this.config.system.env)
+    const host = centreLinkHost(centre, this.config.tenancy.centreBaseDomains, this.config.system.env)
     const origin = webOriginOf(this.config.publicWeb, host)
     const town = [site?.addressPostalCode, site?.addressCity].filter(Boolean).join(' ')
     return {

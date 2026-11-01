@@ -7,7 +7,7 @@ import { MailMessage } from '../../src/notifications/mail/mail-sender.port'
 import { classifySmtpError, smtpResponseCode } from '../../src/notifications/mail/smtp-error'
 import { nodemailerMailOf, smtpTransportOptions } from '../../src/notifications/mail/smtp-mail-sender'
 import { MailCentre } from '../../src/notifications/notification-source.port'
-import { centreMailHost } from '../../src/utils/web-origin.utils'
+import { centreLinkHost } from '../../src/utils/web-origin.utils'
 import { smtpFailure } from '../utils/fake-mail-sender'
 import { STUB_CONTENT } from '../utils/notifications.utils'
 
@@ -160,18 +160,18 @@ describe('composeMail on the wire (design §2.5, §11.1)', () => {
   })
 })
 
-describe('centreMailHost (design §2.5)', () => {
+describe('centreLinkHost (design §2.5)', () => {
   const jih = { slug: 'jih', customDomain: 'sportcentrum-jih.test' }
   const sever = { slug: 'sever', customDomain: null }
 
   it('uses the custom domain only where it opens: stage and production', () => {
-    expect(centreMailHost(jih, ['Book.test', 'other.test'], 'production')).toBe('sportcentrum-jih.test')
-    expect(centreMailHost(jih, ['Book.test', 'other.test'], 'stage')).toBe('sportcentrum-jih.test')
-    expect(centreMailHost(jih, ['Book.test', 'other.test'], 'dev')).toBe('jih.book.test')
-    expect(centreMailHost(jih, ['Book.test', 'other.test'], 'test')).toBe('jih.book.test')
+    expect(centreLinkHost(jih, ['Book.test', 'other.test'], 'production')).toBe('sportcentrum-jih.test')
+    expect(centreLinkHost(jih, ['Book.test', 'other.test'], 'stage')).toBe('sportcentrum-jih.test')
+    expect(centreLinkHost(jih, ['Book.test', 'other.test'], 'dev')).toBe('jih.book.test')
+    expect(centreLinkHost(jih, ['Book.test', 'other.test'], 'test')).toBe('jih.book.test')
   })
 
   it('falls back to the first base domain without a custom domain', () => {
-    expect(centreMailHost(sever, ['book.test', 'other.test'], 'production')).toBe('sever.book.test')
+    expect(centreLinkHost(sever, ['book.test', 'other.test'], 'production')).toBe('sever.book.test')
   })
 })

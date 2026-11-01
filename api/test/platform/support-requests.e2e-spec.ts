@@ -5,6 +5,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { CENTRES_PATH } from '../../src/platform/centres/config'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { SUPPORT_REQUESTS_PATH } from '../../src/platform/support/support-requests.controller'
+import { SupportRequestModel, SupportRequestsMapper } from '../../src/platform/support/support-requests.mapper'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createCustomerTestApp } from '../customer/customer-app'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
@@ -83,7 +84,7 @@ describe('SupportRequestsController', () => {
           reason: REASON,
           requestedAt: AT,
           validUntil: null,
-          centreUrl: 'http://sportcentrum-jih.test',
+          centreUrl: 'http://jih.bookthesport.test',
         },
       })
       expect(
@@ -213,7 +214,7 @@ describe('SupportRequestsController', () => {
             reason: REASON,
             requestedAt: later(-2 * HOUR_MS),
             validUntil: later(23 * HOUR_MS),
-            centreUrl: 'http://sportcentrum-jih.test',
+            centreUrl: 'http://jih.bookthesport.test',
           },
           {
             id: expired,
@@ -227,6 +228,28 @@ describe('SupportRequestsController', () => {
         ],
       })
       expect(res.body.map((row: { id: string }) => row.id)).not.toContain(old)
+    })
+  })
+
+  describe('centreUrl', () => {
+    const urlIn = (env: string, customDomain: string | null) =>
+      new SupportRequestsMapper().mapSupportRequestToDto(
+        {
+          centre: { id: CENTRE_IDS.jih, slug: 'jih', name: 'Sportcentrum Jih', customDomain },
+        } as SupportRequestModel,
+        {
+          now: new Date(AT),
+          publicWeb: { scheme: 'https', port: undefined },
+          baseDomains: ['bookthesport.cz'],
+          env,
+        },
+      ).centreUrl
+
+    it('opens the custom domain in stage and production, the base domain elsewhere', () => {
+      expect(urlIn('production', 'sportcentrum-jih.cz')).toBe('https://sportcentrum-jih.cz')
+      expect(urlIn('stage', 'sportcentrum-jih.cz')).toBe('https://sportcentrum-jih.cz')
+      expect(urlIn('development', 'sportcentrum-jih.cz')).toBe('https://jih.bookthesport.cz')
+      expect(urlIn('production', null)).toBe('https://jih.bookthesport.cz')
     })
   })
 })

@@ -98,7 +98,11 @@ export class SupportRequestsService {
   }
 
   private extra(now: Date) {
-    const baseDomain = this.config.tenancy.centreBaseDomains[0]?.toLowerCase() ?? ''
-    return { now, publicWeb: this.config.publicWeb, baseDomain }
+    return {
+      now,
+      publicWeb: this.config.publicWeb,
+      baseDomains: this.config.tenancy.centreBaseDomains,
+      env: this.config.system.env,
+    }
   }
 }

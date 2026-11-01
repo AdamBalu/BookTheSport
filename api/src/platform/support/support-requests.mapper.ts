@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { Prisma } from '../../../generated/prisma'
 import { supportGrantState } from '../../auth/authorization/support-grant-state'
 import { PublicWebConfigData } from '../../config/app-config.service'
-import { webOriginOf } from '../../utils/web-origin.utils'
+import { centreLinkHost, webOriginOf } from '../../utils/web-origin.utils'
 import { PlatformSupportRequestDto } from './support-requests.dto'
 
 /** What `SupportRequestsService` reads of a request: its times and its centre's address. */
@@ -23,8 +23,8 @@ export type SupportRequestModel = Prisma.SupportGrantGetPayload<{ select: typeof
 export interface SupportRequestExtra {
   now: Date
   publicWeb: PublicWebConfigData
-  /** The first `CENTRE_BASE_DOMAINS` entry: a centre without a custom domain is served at `<slug>.<it>`. */
-  baseDomain: string
+  baseDomains: string[]
+  env: string
 }
 
 @Injectable()
@@ -38,7 +38,7 @@ export class SupportRequestsMapper {
       reason: request.reason,
       requestedAt: request.createdAt,
       validUntil: request.validUntil,
-      centreUrl: webOriginOf(extra.publicWeb, centre.customDomain ?? `${centre.slug}.${extra.baseDomain}`),
+      centreUrl: webOriginOf(extra.publicWeb, centreLinkHost(centre, extra.baseDomains, extra.env)),
     }
   }
 

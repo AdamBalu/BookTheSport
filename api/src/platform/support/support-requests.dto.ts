@@ -57,7 +57,7 @@ export class PlatformSupportRequestDto {
   @ApiProperty({ type: Date, nullable: true })
   validUntil: Date | null
 
-  /** The centre's web origin (custom domain first), where support signs in to read. */
+  /** The centre's web origin, where support signs in to read: its custom domain in stage and production. */
   @ApiProperty()
   centreUrl: string
 }

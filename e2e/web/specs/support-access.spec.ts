@@ -108,14 +108,14 @@ test('request, approve, read-only reads with the log, revoke, the ended state (X
   const grantId = grant?.id ?? ''
   await expectReads(support, 200)
 
-  // "Otevřít centrum" opens the customers on the centre's own host, where support signs in again.
+  // "Otevřít centrum" opens the customers on the centre's own host; Keycloak's session carries the sign-in over.
   await platform.reload()
   const row = platform.getByRole('table', { name: 'Moje žádosti' }).getByRole('row').filter({ hasText: 'Schváleno' })
   await expect(row.first()).toContainText('platí do')
-  await expect(row.first().getByRole('link', { name: 'Otevřít centrum' })).toHaveAttribute('href', /\/customers$/)
+  const openCentre = row.first().getByRole('link', { name: 'Otevřít centrum' })
+  await expect(openCentre).toHaveAttribute('href', centreUrl('jih', '/customers'))
 
-  await platform.goto(centreUrl('jih', '/customers'))
-  if (platform.url().includes('/realms/')) await signInStaff(platform, PLATFORM_ADMIN)
+  await openCentre.click()
   await expect(platform.getByText(/Přístup podpory · jen čtení · do /)).toBeVisible()
   await expect(platform.getByRole('heading', { level: 1, name: 'Zákazníci' })).toBeVisible()
   await expect(platform.getByText('Podpora BookTheSport')).toBeVisible()

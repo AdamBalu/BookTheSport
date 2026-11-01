@@ -17,10 +17,11 @@ export const centreWebHosts = (
 }
 
 /**
- * Notifications design §2.5: the host an e-mail links to. In stage and production the custom domain when set, otherwise
- * `<slug>.<first base domain>`; elsewhere always the latter, because a custom domain opens nowhere in dev.
+ * Notifications design §2.5: the host a link to a centre names, in an e-mail or in the console. In stage and production
+ * the custom domain when set, otherwise `<slug>.<first base domain>`; elsewhere always the latter, because a custom
+ * domain opens nowhere in dev.
  */
-export const centreMailHost = (
+export const centreLinkHost = (
   centre: { slug: string; customDomain: string | null },
   baseDomains: string[],
   env: string,
