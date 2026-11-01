@@ -13,7 +13,7 @@ import { StatusBadge } from 'src/components/StatusBadge'
 import { useElementSize } from 'src/components/useElementSize'
 
 import { PanelBadgeFade, PanelCard, PanelDrawer, PanelMorph, PanelSlot, PanelTitle } from './BookingPanel.styles'
-import { BookingPanelBody } from './BookingPanelBody'
+import { BookingPanelBody, type PanelDialog } from './BookingPanelBody'
 import { PanelFade } from './PanelFade'
 import { PanelSwap } from './PanelSwap'
 import { useBookingSwap } from './useBookingSwap'
@@ -95,12 +95,17 @@ export const BookingPanel = ({
   const query = useReceptionBookingsGet(bookingId, { query: { refetchOnWindowFocus: false } })
   const shown = useReceptionBookingsGet(shownId, { query: { enabled: false } })
   const booking = shown.data
+  const [dialog, setDialog] = useState<{ bookingId: string; kind: PanelDialog } | null>(null)
   const body = () => {
     if (booking)
       return (
         <BookingPanelBody
           key={shownId}
           booking={booking}
+          dialog={dialog?.bookingId === shownId ? dialog.kind : null}
+          setDialog={(kind) => {
+            setDialog(kind && { bookingId: shownId, kind })
+          }}
           reading={query.isFetching}
           changed={changed && !leaving}
           moving={moving && !leaving}

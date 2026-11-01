@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath } from 'react-router'
 import { Typography } from '@mui/material'
@@ -30,8 +29,13 @@ import { SiblingCourts } from './SiblingCourts'
 
 import type { ReceptionBookingDto } from 'src/api/model'
 
+export type PanelDialog = 'noShow' | 'cancel' | 'undoCheckIn' | 'takePayment' | 'returnUses'
+
 export type PanelBodyProps = {
   booking: ReceptionBookingDto
+  // The panel holds it: the body starts over when the panel moves into its drawer, and a dialog stays open across that.
+  dialog: PanelDialog | null
+  setDialog: (dialog: PanelDialog | null) => void
   // The panel is re-reading the booking.
   reading: boolean
   // BOOKING_CHANGED came back: the short note on top (G-R23).
@@ -56,6 +60,8 @@ const usePlaceNote = () => {
 // only who, when and "Vyberte nový termín" (G-R20).
 export const BookingPanelBody = ({
   booking,
+  dialog,
+  setDialog,
   reading,
   changed,
   moving,
@@ -67,7 +73,6 @@ export const BookingPanelBody = ({
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const placeNote = usePlaceNote()
-  const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | 'takePayment' | 'returnUses' | null>(null)
   const openCheckIn = useCheckInDialogStore((state) => state.open)
   const closeDialog = () => {
     setDialog(null)

@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router'
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { freezeDate } from 'src/test/clock'
@@ -342,6 +342,65 @@ describe('below 1100 px', () => {
 
     expect(await inPanel.findByText('Tomáš Dvořák')).toBeInTheDocument()
     expect(document.querySelector('.MuiDrawer-paper')).toContainElement(screen.getByRole('complementary'))
+  })
+
+  it('keeps a dialog open when the panel moves into its drawer and back', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    let wide = true
+    const listeners = new Set<() => void>()
+    const base = window.matchMedia.bind(window)
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
+      const list = base(query)
+      if (query.includes('prefers-reduced-motion')) return list
+      return Object.defineProperties(list, {
+        matches: { get: () => wide },
+        addEventListener: { value: (_type: string, listener: () => void) => listeners.add(listener) },
+        removeEventListener: { value: (_type: string, listener: () => void) => listeners.delete(listener) },
+      })
+    })
+    const resize = (next: boolean) => {
+      act(() => {
+        wide = next
+        listeners.forEach((listener) => {
+          listener()
+        })
+      })
+    }
+    open(() => panelBooking(ID))
+    const inPanel = await panel()
+
+    await userEvent.setup().click(await inPanel.findByRole('button', { name: /Cancel booking/ }))
+    expect(await screen.findByRole('dialog', { name: 'Cancel booking' })).toBeInTheDocument()
+
+    resize(false)
+    expect(await screen.findByRole('dialog', { name: 'Cancel booking' })).toBeInTheDocument()
+    expect(document.querySelector('.MuiDrawer-paper')).toBeInTheDocument()
+
+    resize(true)
+    expect(await screen.findByRole('dialog', { name: 'Cancel booking' })).toBeInTheDocument()
+    expect(document.querySelector('.MuiDrawer-paper')).not.toBeInTheDocument()
+  })
+})
+
+describe('the money caption', () => {
+  freezeDate(NOW)
+  beforeEach(() => {
+    mockViewport('desktop')
+  })
+
+  it("names only what is owed besides this booking, never this booking's own sum again", async () => {
+    open(() => panelBooking(ID, { customerDebtMinor: 37000, customerOtherDebtMinor: 0 }))
+    const inPanel = await panel()
+
+    expect(await inPanel.findByText('Tomáš Dvořák')).toBeInTheDocument()
+    expect(inPanel.queryByText(/plus a debt of/)).not.toBeInTheDocument()
+  })
+
+  it('names the rest when there is some', async () => {
+    open(() => panelBooking(ID, { customerDebtMinor: 55500, customerOtherDebtMinor: 18500 }))
+    const inPanel = await panel()
+
+    expect(await inPanel.findByText(/plus a debt of CZK\s185 on the customer's card/)).toBeInTheDocument()
   })
 })
 
