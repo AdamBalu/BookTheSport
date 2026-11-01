@@ -26252,6 +26252,33 @@
           "palette"
         ]
       },
+      "CentreOffersDto": {
+        "type": "object",
+        "properties": {
+          "passes": {
+            "type": "boolean"
+          },
+          "memberships": {
+            "type": "boolean"
+          },
+          "vouchers": {
+            "type": "boolean"
+          },
+          "voucherCodes": {
+            "type": "boolean"
+          },
+          "discountCodes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passes",
+          "memberships",
+          "vouchers",
+          "voucherCodes",
+          "discountCodes"
+        ]
+      },
       "CentreContextDto": {
         "type": "object",
         "properties": {
@@ -26302,6 +26329,9 @@
                 "$ref": "#/components/schemas/CentreLookDto"
               }
             ]
+          },
+          "offers": {
+            "$ref": "#/components/schemas/CentreOffersDto"
           }
         },
         "required": [
@@ -26314,7 +26344,8 @@
           "currency",
           "defaultLanguage",
           "timezone",
-          "look"
+          "look",
+          "offers"
         ]
       },
       "CreditSettingsDto": {

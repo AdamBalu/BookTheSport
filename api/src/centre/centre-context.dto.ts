@@ -3,6 +3,29 @@ import { ApiProperty } from '@nestjs/swagger'
 import { CentreLookDto } from '../site/look/site-look.dto'
 import { CentreStatusEnum, CurrencyEnum, LanguageEnum } from './centre-context.enum'
 
+/** What this centre has for its customers, read from its data. Holds nothing of any customer. */
+export class CentreOffersDto {
+  /** A live pass product, sold online or at the desk. */
+  @ApiProperty()
+  passes: boolean
+
+  /** A live membership product, sold online or at the desk. */
+  @ApiProperty()
+  memberships: boolean
+
+  /** A live gift voucher product, sold online or at the desk. */
+  @ApiProperty()
+  vouchers: boolean
+
+  /** A live gift voucher product, or a voucher that still holds money: a typed code can be a voucher. */
+  @ApiProperty()
+  voucherCodes: boolean
+
+  /** A discount code that has not ended and is not used up. */
+  @ApiProperty()
+  discountCodes: boolean
+}
+
 export class CentreContextDto {
   @ApiProperty()
   id: string
@@ -38,4 +61,8 @@ export class CentreContextDto {
   /** The centre's look with its derived palette (design §7); `null`: the base design. */
   @ApiProperty({ type: CentreLookDto, nullable: true })
   look: CentreLookDto | null
+
+  /** What customers are shown at all; a customer's own holdings are shown whatever this says. */
+  @ApiProperty({ type: CentreOffersDto })
+  offers: CentreOffersDto
 }

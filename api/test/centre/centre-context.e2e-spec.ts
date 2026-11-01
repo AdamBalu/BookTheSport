@@ -73,6 +73,8 @@ const SKRIPT_LOOK = {
   },
 }
 
+const NO_OFFERS = { passes: false, memberships: false, vouchers: false, voucherCodes: false, discountCodes: false }
+
 const JIH = {
   id: CENTRE_IDS.jih,
   slug: 'jih',
@@ -84,6 +86,7 @@ const JIH = {
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
   look: JIH_LOOK,
+  offers: NO_OFFERS,
 }
 
 const SEVER = {
@@ -97,6 +100,7 @@ const SEVER = {
   defaultLanguage: 'en',
   timezone: 'Europe/Bratislava',
   look: SEVER_LOOK,
+  offers: NO_OFFERS,
 }
 
 const SKRIPT = {
@@ -110,6 +114,7 @@ const SKRIPT = {
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
   look: SKRIPT_LOOK,
+  offers: NO_OFFERS,
 }
 
 const CENTRE_NOT_FOUND = { statusCode: 404, code: 'CENTRE_NOT_FOUND', message: 'No centre is served at this address.' }
@@ -266,6 +271,7 @@ describe('CentreContextController', () => {
         defaultLanguage: 'en',
         timezone: 'Europe/Prague',
         look: null,
+        offers: NO_OFFERS,
       })
     })
   })
@@ -284,7 +290,7 @@ describe('CentreContextController', () => {
         `${SCRIPT_PREFIX}{"id":"${CENTRE_IDS.skript}","slug":"skript",` +
           '"name":"Sportcentrum \\u003cscript\\u003ealert(1)\\u003c/script\\u003e","status":"active",' +
           '"suspended":false,"prelive":false,"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
-          `"look":${JSON.stringify(SKRIPT_LOOK)}};`,
+          `"look":${JSON.stringify(SKRIPT_LOOK)},"offers":${JSON.stringify(NO_OFFERS)}};`,
       )
       expect(res.text).not.toContain('</script')
       expect(JSON.parse(res.text.slice(SCRIPT_PREFIX.length, -1))).toEqual(SKRIPT)

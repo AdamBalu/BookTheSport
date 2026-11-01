@@ -97,6 +97,7 @@ describe('Suspended centre (PLT-2, design §5)', () => {
         defaultLanguage: 'cs',
         timezone: 'Europe/Prague',
         look: expect.objectContaining({ fontPair: 'manrope', logo: null }),
+        offers: { passes: false, memberships: false, vouchers: false, voucherCodes: false, discountCodes: false },
       })
     })
 
