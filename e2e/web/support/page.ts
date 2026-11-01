@@ -35,6 +35,18 @@ export const expectMinTarget = async (locator: Locator) => {
   expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET)
 }
 
+// The shell plays a 200 ms entrance on arrival (design language §5.3): a position read during it is not where the page
+// stands. Waits for every animation that ends; a looping one, such as a skeleton's, never would.
+export const pageSettled = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ).then(() => undefined),
+  )
+
 export const expectNoHorizontalScroll = async (page: Page) => {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

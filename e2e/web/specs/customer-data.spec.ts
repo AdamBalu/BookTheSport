@@ -27,7 +27,7 @@ import {
 import { ADMIN, qeLastName, qeWalkIn, RECEPTION, reseed } from '../support/customers.ts'
 import { centreFingerprint, psqlOwner } from '../support/db.ts'
 import { bookSomewhere, cancelMine, type Customer, runTask } from '../support/notifications.ts'
-import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+import { expectMinTarget, expectNoHorizontalScroll, pageSettled } from '../support/page.ts'
 import { platformApi } from '../support/platform.ts'
 import { openCalendar, panelOf, REFUND_RECEPTION } from '../support/reception.ts'
 import { centreUrl, KEYCLOAK_AUTH_URL, signInStaff, signInThroughKeycloak } from '../support/stack.ts'
@@ -1286,6 +1286,7 @@ test.describe('Fidelity, strict: 390 and 1440 px, light and dark (G-D1 to G-D5)'
           element = element.parentElement
         return element.getBoundingClientRect().top
       })
+    await pageSettled(page)
     expect(Math.abs((await columnTop('Rezervace')) - (await columnTop('Skupiny')))).toBeLessThanOrEqual(1)
     await expect(page.getByText('V žádné skupině', { exact: true })).toBeVisible()
     await expect(page.getByText('Žádné poznámky', { exact: true })).toBeVisible()

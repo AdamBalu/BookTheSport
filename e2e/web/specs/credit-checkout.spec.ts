@@ -297,6 +297,35 @@ const expectSharedEdges = async (page: Page, blocks: Locator, count: number) => 
   }
 }
 
+test('credit pays the add-on with the court: the sum drawn includes it (CRD-2)', async ({ page, request }) => {
+  const api = await client(request, 'test-customer')
+  const before = await api.json<Wallet>('GET', '/me/wallet', 200)
+  await openCheckout(page, 'test-customer', day(16), [5], 60)
+  const orderId = orderIdOf(page)
+  const pay = page.getByRole('button', { name: /^Zaplatit kreditem/ })
+  const crowns = async () => Number((await pay.innerText()).replace(/\D/g, ''))
+  await expect(pay).toBeVisible()
+  const court = await crowns()
+  await page.getByText('Míče', { exact: true }).first().click()
+  await expect.poll(crowns).toBe(court + 30)
+  const shown = await crowns()
+  await pay.click()
+  await page.waitForURL(/\/book\/confirmed\//)
+  const { bookings } = await api.json<{ bookings: Detail[] }>('GET', `/me/orders/${orderId}`, 200)
+  try {
+    expect(bookings[0]?.status).toBe('confirmed_paid')
+    expect(bookings[0]?.creditMinor).toBe(shown * 100)
+    expect(bookings[0]?.gatewayMinor).toBe(0)
+    const after = await api.json<Wallet>('GET', '/me/wallet', 200)
+    expect(before.balanceMinor - after.balanceMinor).toBe(shown * 100)
+  } finally {
+    await cancelBookings(
+      api,
+      bookings.map(({ id }) => id),
+    )
+  }
+})
+
 test.describe('the payment tiles', () => {
   test('a booking: credit, the methods, a lone benefit tile, its card and the remainder share both edges', async ({
     page,
@@ -311,6 +340,8 @@ test.describe('the payment tiles', () => {
       await page.getByText('MultiSport', { exact: true }).click()
       const howMany = page.locator('.MuiCard-root', { hasText: 'Kolik karet přinesete?' })
       await expect(howMany).toBeVisible()
+      // With credit off a remainder stands whatever other specs on the stack did to the balance.
+      await page.getByRole('checkbox', { name: /^Kredit/ }).uncheck({ force: true })
       await expect(page.getByRole('heading', { name: /^Doplatek / })).toBeVisible()
       const blocks = tiles(page, 'Platba').or(howMany).or(tiles(page, 'Doplatek'))
       await expectSharedEdges(page, blocks, 4)
@@ -322,6 +353,8 @@ test.describe('the payment tiles', () => {
   test('a product: credit and the methods share both edges', async ({ page }) => {
     await signInCustomerAt(page, 'test-customer', centreUrl('jih', `/credit/passes/buy/${MIX_8}`))
     await expect(tile(page)).toBeVisible()
+    // Credit that covers the price leaves no other method on screen; off, the gateway's tile stands beside it.
+    await page.getByRole('checkbox', { name: /^Kredit/ }).uncheck({ force: true })
     await expectSharedEdges(page, tiles(page, 'Platba'), 2)
   })
 })

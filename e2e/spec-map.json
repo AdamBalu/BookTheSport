@@ -208,6 +208,14 @@
       "e2e/web/support/check-in.ts"
     ],
     "check-in-security.spec.ts": ["api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "void-gateway.spec.ts": [
+      "web/src/features/customers/card/**",
+      "web/src/features/refunds/**",
+      "api/src/products/holdings/**",
+      "api/src/payments/products/**",
+      "api/src/payments/refunds/**",
+      "e2e/web/support/payments.ts"
+    ],
     "desk-passes.spec.ts": [
       "web/src/components/product-sale/**",
       "web/src/components/payment/**",

@@ -14,7 +14,7 @@ import { centreUrl } from './stack.ts'
 // simulator (api/test/mocks/fake-comgate), which its api calls and which pushes to its api: E2E_FAKE_COMGATE_URL.
 // Seed: jih takes payments on `fake-merchant-1` in test mode, sever has no gateway. Specs reseed in `afterAll`.
 
-const stackEnv = () => parseEnv(readFileSync(process.env.E2E_API_ENV_FILE ?? '', 'utf8'))
+export const stackEnv = () => parseEnv(readFileSync(process.env.E2E_API_ENV_FILE ?? '', 'utf8'))
 
 const fakeUrl = () => {
   const url = process.env.E2E_FAKE_COMGATE_URL

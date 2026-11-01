@@ -160,6 +160,13 @@ export const arrange = async (
   const ends = new Date(starts.getTime() + minutes * MINUTE_MS)
   psql(`UPDATE checkin_attendance SET deleted_at = now() WHERE booking_id IN (${inList(ids)}) AND deleted_at IS NULL`)
   for (const id of ids) {
+    // Whatever else stands on the court then, from the seed's evening or an earlier spec on this stack, moves a year on.
+    psql(
+      `UPDATE booking other SET starts_at = other.starts_at + interval '1 year', ends_at = other.ends_at + interval '1 year'
+         FROM booking mine WHERE mine.id = '${id}' AND other.resource_id = mine.resource_id
+           AND other.id NOT IN (${inList(ids)}) AND other.status NOT IN ('cancelled', 'expired')
+           AND tstzrange(other.starts_at, other.ends_at) && tstzrange('${starts.toISOString()}', '${ends.toISOString()}')`,
+    )
     psql(
       `UPDATE booking SET starts_at = '${starts.toISOString()}', ends_at = '${ends.toISOString()}',
          status = '${SEEDED_STATUS[id] ?? 'confirmed_paid'}', updated_at = now() WHERE id = '${id}'`,

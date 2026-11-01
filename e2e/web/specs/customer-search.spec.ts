@@ -16,7 +16,7 @@ import {
   sweepWalkIns,
 } from '../support/customers.ts'
 import { psql } from '../support/db.ts'
-import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+import { expectMinTarget, expectNoHorizontalScroll, pageSettled } from '../support/page.ts'
 import { centreUrl, signInStaff } from '../support/stack.ts'
 
 // The desk's customer search (spec §4.7 CUS-1, CUS-6, NFR-1, AUTH-5; design §2.2, §11; mockups
@@ -32,6 +32,7 @@ const typeQuery = async (page: Page, query: string) => {
 test('"/" focuses the search from the card and the panel floats over the page without moving it', async ({ page }) => {
   await openCardSignedIn(page, RECEPTION, PEOPLE.eva)
   const header = page.getByRole('heading', { name: 'Eva Svobodová' })
+  await pageSettled(page)
   const before = await header.boundingBox()
 
   await page.keyboard.press('/')

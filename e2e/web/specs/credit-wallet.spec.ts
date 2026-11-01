@@ -3,11 +3,11 @@ import { expect, type Page, test } from '@playwright/test'
 import { signInCustomerAt } from '../support/booking.ts'
 import { centreClient } from '../support/catalogue.ts'
 import { usesToken } from '../support/css-token.ts'
+import { reseed } from '../support/customers.ts'
 import { centreUrl } from '../support/stack.ts'
 
 // The customer's wallet and the top-up's return (credit design §11, G-KC1, G-KC2, G-KC4), on the seeded figures. The
-// money moves on the running stack, so it asserts what changed from what the api said first. A stack whose
-// test-customer-debt has already spent the seeded credit skips that case: reseed it.
+// money moves on the running stack, so it asserts what changed from what the api said first.
 
 const WALLET = '/credit'
 const customer = { staff: false }
@@ -102,8 +102,12 @@ test.describe('the wallet', () => {
   })
 
   test('a debt comes first, and credit pays what it can on a tap', async ({ page, request }) => {
+    // credit-checkout spends the same seeded credit on this shard: this case brings it back rather than skip.
+    const seeded = await walletOf(request, 'test-customer-debt')
+    if (seeded.availableMinor === 0 || seeded.debtMinor === 0) reseed()
     const before = await walletOf(request, 'test-customer-debt')
-    test.skip(before.availableMinor === 0 || before.debtMinor === 0, 'the seeded credit is spent: reseed the stack')
+    expect(before.availableMinor).toBeGreaterThan(0)
+    expect(before.debtMinor).toBeGreaterThan(0)
     const draw = Math.min(before.availableMinor, before.debtMinor)
     await signInCustomerAt(page, 'test-customer-debt', centreUrl('jih', WALLET))
     await expect(page.getByText(/^Dlužíte .* Online rezervovat můžete po zaplacení\.$/)).toBeVisible()

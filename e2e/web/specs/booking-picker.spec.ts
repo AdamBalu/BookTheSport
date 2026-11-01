@@ -270,9 +270,10 @@ test.describe('Day columns in the time slots', () => {
       await page.setViewportSize({ width, height: 900 })
       await expect
         .poll(async () => {
-          const bar = await boxOf(summary)
-          const float = await boxOf(page.locator('[data-open]'))
-          return bar.x + bar.width <= float.x
+          // A resize can take either off screen for a moment: that is a poll to repeat, not a failure.
+          const bar = await summary.boundingBox()
+          const float = await page.locator('[data-open]').boundingBox()
+          return bar !== null && float !== null && bar.x + bar.width <= float.x
         })
         .toBe(true)
     }

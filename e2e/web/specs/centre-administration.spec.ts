@@ -77,9 +77,16 @@ const reveal = async (page: Page, row: Locator) => {
   const next = nextPage(page)
   await expect(shownCount(page)).toBeVisible()
   for (;;) {
-    // A page still on its way shows the previous rows: look only once it is in.
+    // A page still on its way shows the previous rows, and the skeleton that says so waits 150 ms: give it time to come.
     await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0)
-    if (await row.first().isVisible()) return
+    const shown = await row
+      .first()
+      .waitFor({ state: 'visible', timeout: 1500 })
+      .then(
+        () => true,
+        () => false,
+      )
+    if (shown) return
     if ((await next.count()) === 0 || !(await next.isEnabled())) break
     const before = await shownCount(page).innerText()
     await next.click()
@@ -413,6 +420,7 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await expect(page.locator('main')).not.toContainText('draft → published')
     await chip(page, 'Zákazníci').click()
     const customerExport = logRows(page).filter({ hasText: 'Export zákazníků' }).first()
+    await reveal(page, customerExport)
     await expect(customerExport).toContainText(/CSV · \d+ řádk/)
     await expect(customerExport).not.toContainText('Format:')
   })

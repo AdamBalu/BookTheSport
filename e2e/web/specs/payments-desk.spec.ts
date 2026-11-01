@@ -383,16 +383,17 @@ test.describe('check-in', () => {
     const quiet = await quietWeekday(reception, 49)
     const from = new Date(Date.now() - 600_000)
     const to = new Date(Date.now() + 3_000_000)
-    // The seed times its check-in bookings from "now", so which court is free right now depends on the hour.
-    const free = [1, 2, 3, 4, 5, 6].find(
-      (court) =>
-        psql(
-          `SELECT 1 FROM booking WHERE resource_id = '${squash(court)}' AND status NOT IN ('cancelled', 'expired')
-           AND tstzrange(starts_at, ends_at) && tstzrange('${from.toISOString()}', '${to.toISOString()}') LIMIT 1`,
-        ) === '',
+    // The seed fills every Squash court on some evenings and times its check-in bookings from "now", so this test makes
+    // its own room on Kurt 1, a year on, and puts back what it moved.
+    const moved = psqlOwner(
+      `UPDATE booking SET starts_at = starts_at + interval '1 year', ends_at = ends_at + interval '1 year'
+       WHERE resource_id = '${squash(1)}' AND status NOT IN ('cancelled', 'expired')
+         AND tstzrange(starts_at, ends_at) && tstzrange('${from.toISOString()}', '${to.toISOString()}') RETURNING id`,
     )
-    if (free === undefined) throw new Error('No Squash court is free right now.')
-    const booking = await deskBook(reception, { day: quiet, minute: H(9), courts: [squash(free)] })
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => /^[0-9a-f-]{36}$/.test(line))
+    const booking = await deskBook(reception, { day: quiet, minute: H(9), courts: [squash(1)] })
     const past = await pastHour(reception, 9)
     const restore = shiftBooking(booking.id, from, to)
     try {
@@ -411,6 +412,10 @@ test.describe('check-in', () => {
       expect((await panelOf(reception, booking.id)).payment.state).toBe('paid')
     } finally {
       restore()
+      for (const id of moved)
+        psqlOwner(
+          `UPDATE booking SET starts_at = starts_at - interval '1 year', ends_at = ends_at - interval '1 year' WHERE id = '${id}'`,
+        )
     }
   })
 })

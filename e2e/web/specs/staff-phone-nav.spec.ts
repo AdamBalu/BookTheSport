@@ -41,6 +41,14 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: 375, height: 812 })
     })
 
+    test('the calendar with the staff menu open has no sideways scroll', async ({ page }) => {
+      await openAs(page, ADMIN, '/calendar')
+      await expectNoHorizontalScroll(page)
+      await menuButton(page).click()
+      await expect(sheet(page).getByRole('link', { name: 'Kalendář', exact: true })).toBeVisible()
+      await expectNoHorizontalScroll(page)
+    })
+
     test('centre admin: the page title sits under one bar, every link is in the sheet', async ({ page }) => {
       await openAs(page, ADMIN, '/admin/audit-log')
       await expect(page.getByRole('navigation')).toHaveCount(0)

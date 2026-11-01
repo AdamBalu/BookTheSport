@@ -1,8 +1,12 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+
 import { expect, type Page, test } from '@playwright/test'
 
 import { signInCustomerAt } from '../support/booking.ts'
 import { centreClient, QE_PREFIX } from '../support/catalogue.ts'
 import { usesToken } from '../support/css-token.ts'
+import { stackEnv } from '../support/payments.ts'
 import { GROUPS_PATH, validity } from '../support/pricing.ts'
 import { centreUrl } from '../support/stack.ts'
 
@@ -233,6 +237,33 @@ test.describe('buying through the gateway', () => {
     await page.getByRole('link', { name: 'Moje permanentky' }).click()
     await expect(page).toHaveURL(/\/credit\/passes$/)
     expect(count((await holdingsOf(request, 'test-customer')).passes, 'Mix 8')).toBe(before + 1)
+  })
+
+  test('a voucher online: paid, prepared by the worker, its PDF in the account (VOU-1)', async ({ page, request }) => {
+    test.setTimeout(120_000)
+    const before = (await holdingsOf(request, 'test-customer')).vouchers.length
+    await openPasses(page, 'test-customer')
+    await buyRow(page, 'Poukaz 500').click()
+    await page.getByRole('button', { name: /^Zaplatit 500\sKč$/ }).click()
+    await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()
+    await expect(page.getByText('PDF najdete v účtu, jakmile bude připravené.')).toBeVisible()
+    await expect.poll(async () => (await holdingsOf(request, 'test-customer')).vouchers.length).toBe(before + 1)
+
+    execFileSync('node', ['dist/cron/products-work.js'], {
+      cwd: process.env.E2E_API_DIR,
+      env: { ...process.env, ...stackEnv() },
+      stdio: 'pipe',
+    })
+    await page.goto(centreUrl('jih', PASSES))
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Stáhnout PDF' }).first().click()
+    const file = await download
+    expect(
+      readFileSync(await file.path())
+        .subarray(0, 4)
+        .toString(),
+    ).toBe('%PDF')
   })
 
   test('cancelled at the gateway: nothing was bought, and a new try is a new purchase', async ({ page, request }) => {

@@ -61,11 +61,13 @@ describe('Erasure rules', () => {
   const preview = (profileId: string) => api().get(customerUrl(ERASURE_PREVIEW_PATH, profileId)).set(admin())
 
   const freshProfile = () => onJih((tx) => deskProfile(tx, { firstName: 'Karel', lastName: 'Starý', phoneE164: null }))
-  /** A profile with a booking that ends tomorrow. */
+  /** A profile with a booking ahead, each on its own hour: they all share Kurt 4, and a random one can overlap. */
+  let upcomingHour = 24
   const withUpcoming = async () => {
     const profileId = await freshProfile()
+    upcomingHour += 2
     await onJih((tx) =>
-      cardBooking(tx, { profileId, startsAt: plusHours(now, 24 + Math.random() * 1000), status: 'confirmed_unpaid' }),
+      cardBooking(tx, { profileId, startsAt: plusHours(now, upcomingHour), status: 'confirmed_unpaid' }),
     )
     return profileId
   }
