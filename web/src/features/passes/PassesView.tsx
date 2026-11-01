@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { useMyHoldingsGetMine } from 'src/api/endpoints/holdings/holdings'
 import { useMyProductOrdersGetDeskShop, useMyProductOrdersGetShop } from 'src/api/endpoints/payments/payments'
 import { ListSurface } from 'src/components/ListSurface.styles'
@@ -9,6 +10,7 @@ import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { WalletHeader } from 'src/components/wallet-tabs/WalletHeader'
 
 import { BuyList } from './BuyList'
+import { DebtNote } from './DebtNote'
 import { EndedTail } from './EndedTail'
 import { MembershipCard, PassCard } from './HoldingCards'
 import { PassesSkeleton } from './PassesSkeleton'
@@ -19,17 +21,24 @@ import type { HoldingsDto, ShopProductDto } from 'src/api/model'
 
 const NOTHING: readonly ShopProductDto[] = []
 
-type PassesContentProps = { holdings: HoldingsDto; shop: readonly ShopProductDto[]; atDesk: readonly ShopProductDto[] }
+type PassesContentProps = {
+  holdings: HoldingsDto
+  shop: readonly ShopProductDto[]
+  atDesk: readonly ShopProductDto[]
+  debtMinor: number
+}
 
-const PassesContent = ({ holdings, shop, atDesk }: PassesContentProps) => {
+const PassesContent = ({ holdings, shop, atDesk, debtMinor }: PassesContentProps) => {
   const { t } = useTranslation()
   const passes = holdings.passes.filter(({ state }) => state === 'usable')
   const memberships = holdings.memberships.filter(({ state }) => state === 'active' || state === 'upcoming')
   const vouchers = holdings.vouchers.filter(({ state }) => state === 'usable' || state === 'preparing')
   const held = passes.length + memberships.length + vouchers.length
+  const owes = debtMinor > 0
   return (
     <Columns>
       <Column>
+        {owes && shop.length > 0 && <DebtNote debtMinor={debtMinor} />}
         {held === 0 && (
           <Typography component="p" color="textSecondary">
             {t('passes.empty')}
@@ -43,7 +52,7 @@ const PassesContent = ({ holdings, shop, atDesk }: PassesContentProps) => {
                 <PassCard key={pass.id} pass={pass} />
               ))}
             {memberships.map((membership) => (
-              <MembershipCard key={membership.id} membership={membership} shop={shop} />
+              <MembershipCard key={membership.id} membership={membership} shop={owes ? NOTHING : shop} />
             ))}
             {passes
               .filter(({ fromMembership }) => fromMembership)
@@ -70,18 +79,20 @@ const PassesContent = ({ holdings, shop, atDesk }: PassesContentProps) => {
           vouchers={holdings.vouchers.filter(({ state }) => state !== 'usable' && state !== 'preparing')}
         />
       </Column>
-      <BuyList products={shop} atDesk={atDesk} />
+      <BuyList products={shop} atDesk={atDesk} locked={owes} />
     </Columns>
   )
 }
 
-// screen-account-passes (G-V5): what the customer holds, what has ended, and "Koupit". Every figure is the server's.
+// screen-account-passes (G-V5): what the customer holds, what has ended, and "Koupit". Every figure is the server's. A
+// debtor reads the note and the products, and nothing opens a purchase that would be refused.
 export const PassesView = () => {
   const { t } = useTranslation()
   const holdings = useMyHoldingsGetMine({ query: { refetchOnMount: 'always' } })
   const shop = useMyProductOrdersGetShop({ query: { refetchOnMount: 'always' } })
   const desk = useMyProductOrdersGetDeskShop()
-  const pending = holdings.isPending || shop.isPending || desk.isPending
+  const wallet = useWalletGetWallet({ query: { refetchOnMount: 'always' } })
+  const pending = holdings.isPending || shop.isPending || desk.isPending || wallet.isPending
   const { showLoader } = useLoaderVisibility(pending)
   const content = () => {
     if (holdings.isError || shop.isError)
@@ -102,7 +113,14 @@ export const PassesView = () => {
         </Group>
       )
     if (holdings.data && shop.data && !pending && !showLoader)
-      return <PassesContent holdings={holdings.data} shop={shop.data} atDesk={desk.data ?? NOTHING} />
+      return (
+        <PassesContent
+          holdings={holdings.data}
+          shop={shop.data}
+          atDesk={desk.data ?? NOTHING}
+          debtMinor={wallet.data?.debtMinor ?? 0}
+        />
+      )
     return showLoader ? <PassesSkeleton /> : null
   }
   return (

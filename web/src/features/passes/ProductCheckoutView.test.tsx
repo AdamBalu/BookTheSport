@@ -4,7 +4,7 @@ import { vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { PAYMENT_RETURN_ROUTE, PRODUCT_CHECKOUT_ROUTE } from 'src/app/routes'
+import { PAYMENT_RETURN_ROUTE, PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
 import { MIX_ID, productOf, productOrderHandler, shopHandler } from 'src/test/mocks/passes.mock'
 import { GATEWAY_URL, PAYMENT_ID } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
@@ -27,9 +27,9 @@ const done = () => HttpResponse.json({ paymentId: PAYMENT_ID, redirectUrl: null,
 
 type Body = { clientRequestId: string; channel: string; acceptTermsVersion: number | null; credit?: unknown }
 
-const renderCheckout = (product: MyShopProductDto, answers: (() => Response)[] = [started]) => {
+const renderCheckout = (product: MyShopProductDto, answers: (() => Response)[] = [started], debtMinor = 0) => {
   const bodies: Body[] = []
-  server.use(shopHandler([product]), fullWalletHandler(walletOf()), productOrderHandler(answers, bodies))
+  server.use(shopHandler([product]), fullWalletHandler(walletOf({ debtMinor })), productOrderHandler(answers, bodies))
   const rendered = renderWithProviders(
     <Routes>
       <Route path={PRODUCT_CHECKOUT_ROUTE} element={<ProductCheckoutView />} />
@@ -174,6 +174,24 @@ describe('ProductCheckoutView', () => {
     expect(
       await screen.findByText('Online payment is paused for you right now. You can pay at the front desk.'),
     ).toBeInTheDocument()
+    expect(await payButton(/^Pay CZK.1,800$/)).toBeDisabled()
+  })
+
+  it('a debt read from the wallet: the note and the way to it before any tap, the button off', async () => {
+    const { bodies } = renderCheckout(productOf(), [started], 40000)
+
+    expect(await screen.findByText('You have an unpaid debt. You can buy online once it is paid.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Pay the debt CZK.400$/ })).toHaveAttribute('href', WALLET_ROUTE)
+    expect(await payButton(/^Pay CZK.1,800$/)).toBeDisabled()
+    expect(bodies).toHaveLength(0)
+  })
+
+  it('a debt the page did not know of: the refusal names it, and the button goes off', async () => {
+    const { user } = renderCheckout(productOf(), [() => failure(409, 'BOOKING_BLOCKED_DEBT', ['15000'])])
+
+    await user.click(await payButton(/^Pay CZK.1,800$/))
+
+    expect(await screen.findByRole('link', { name: /^Pay the debt CZK.150$/ })).toBeInTheDocument()
     expect(await payButton(/^Pay CZK.1,800$/)).toBeDisabled()
   })
 

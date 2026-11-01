@@ -288,6 +288,9 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Design decisions
 
+- W2 follow-up, decided by the coordinator: a debtor can't buy online. `POST /me/product-orders` answers 409 `BOOKING_BLOCKED_DEBT [owedMinor]` on all three paths, after a replay (the answer to a purchase already made stands) and before anything is written. The rule is `SETTLEMENT.owedPastDue`, as eligibility's; `debtRefusal` is the one refusal, reached through `BookingDepositService.assertNoDebt`, since `eligibility.service` is outside booking's public surface. `WalletDto.debtMinor` is the same figure, so the page reads what the route refuses on. Only the debt step applies: the late-cancel limit still doesn't stop a purchase.
+- W2 follow-up: a debtor on the passes page reads the note and "Zaplatit dluh {amount}" at the top; "Koupit" stays to read, opening nothing; no "Prodloužit". A checkout reached by a link has the note and the button off before any tap.
+
 - DV1 (G-V13): the voucher is one A4 page in G-P8's frame (`pd-head`, `pd-foot`): value, then the code on the accent tint, then the date and the how-to line. The centre's phone and e-mail in the footer, as on every document. The test watermark reads "TESTOVACÍ POUKAZ", after G-P8's "TESTOVACÍ DOKLAD". New section `screen-voucher-pdf`.
 - DV1 (G-V14): the mail follows the notice layout, with a "Moje permanentky" button to the account. Frames match the mail siblings: 390 px, 600 px, and sever in English at 600 px, light only. New section `screen-email-membership`.
 - DV2 (G-V1–G-V4): the phone frames are the siblings' 390 px, not the plan's 375 px, because `.phone` and every sibling are 390. W1's evidence still runs at the plan's widths.
@@ -420,10 +423,12 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Deviations
 
+- W2 follow-up (G-V6 blocked): the drawn note gains "Zaplatit dluh {amount}" to the wallet, patched into the frames. G-V5 gains a debtor's frame.
+
 - W2 (G-V5, G-V6): "klubové ceny" reads "ceny skupiny {group}" from `groupName`: the drawing's words came from a group called Klub, and a group's name is all the server says of its prices.
 - W2 (G-V6): items read in the server's order ("5× squash, 2× tenis, 1× sauna"); the drawing's "1× sauna, 2× tenis" was only an example.
 - W2 (G-V7): cancelled and failed say "Peníze se nepohnuly a produkt jste nezískali." (`paymentReturn.productPayment`, by the orchestrator) instead of the drawn "Nic jsme neprodali. Můžete to zkusit znovu."
-- W2 (G-V6 blocked): the note comes after the tap, because no read says the customer is blocked before `start` answers. `BOOKING_BLOCKED` is the staff block, so it reads `payOnline.blocked`; the drawn debt sentence stays for `BOOKING_BLOCKED_DEBT`, which this route doesn't answer today (open question below).
+- W2 (G-V6 blocked): the note comes after the tap, because no read says the customer is blocked before `start` answers. `BOOKING_BLOCKED` is the staff block, so it reads `payOnline.blocked`; the drawn debt sentence is for a debt, which the page reads beforehand (the W2 follow-up in Design decisions).
 - W2 (G-V6 consent): the consent shows after the first tap: `ShopProductDto` has no terms field, the version comes from 409 `TERMS_CONSENT_REQUIRED`.
 
 - M2 was wrong, and so is §15 case 1: **the hold already enforces the activity's horizon for every customer.** `assertWindowsBookable` resolves with `audience: customer`, whose `customerLastDate` empties `bookable` past the horizon, and `bookings.e2e-spec` has pinned it ("past, beyond the horizon, closed hours"); that test passes on `4b65bcb6`, before this task. So V4 adds no second check to `assertBookable`, and no existing test changes. What really stood in MEM-1's way is the opposite: that same cut would have refused a member's wider date. `AvailabilityQuery` gains `lastDate`, passed by the hold, the confirmation and the picker reads; `test/booking/horizon.e2e-spec.ts` pins both. `watches.service.ts` needed no change, since it goes through `getSlots`.
@@ -519,7 +524,6 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Open questions
 
-- W2, for the owner: a debtor can buy online. `test-customer-trusted`, owing 400 Kč, renewed for 4 800 Kč through the gateway on a real stack and the debt stayed. `POST /me/product-orders` refuses only the staff block (`payingCaller`); the brief's "BOOKING_BLOCKED until the debt is paid" isn't what the route does, and the G-V6 frame's wording assumes a debt block that doesn't exist. Either the route should refuse with `BOOKING_BLOCKED_DEBT` (the frame then works) or the frame's sentence goes.
 
 - V4, for V7, V9 and W2: `PRODUCT_NOT_ON_SALE` has no cs or en copy in `web/` yet (`errors.*`), because no route answers it until V7 and V9. Whichever web task first shows a sale adds it.
 

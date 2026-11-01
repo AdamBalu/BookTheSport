@@ -20,11 +20,10 @@ import type { ErrorCode, PaymentChannel } from 'src/api/model'
 const BAD_GATEWAY = 502
 const NOT_FOUND = 404
 
-export type ProductRefusal = 'blocked' | 'blockedDebt' | 'blockedLimit' | 'offSale' | 'overlap' | 'gatewayDown'
+export type ProductRefusal = 'blocked' | 'blockedLimit' | 'offSale' | 'overlap' | 'gatewayDown'
 
 const REFUSALS: Partial<Record<ErrorCode, ProductRefusal>> = {
   BOOKING_BLOCKED: 'blocked',
-  BOOKING_BLOCKED_DEBT: 'blockedDebt',
   BOOKING_BLOCKED_LIMIT: 'blockedLimit',
   PRODUCT_NOT_ON_SALE: 'offSale',
   GROUP_MEMBERSHIP_OVERLAP: 'overlap',
@@ -56,6 +55,7 @@ export const useProductOrder = () => {
   const [clientRequestId, setClientRequestId] = useState(() => crypto.randomUUID())
   const [refusal, setRefusal] = useState<ProductRefusal | null>(null)
   const [termsVersion, setTermsVersion] = useState<number | null>(null)
+  const [owedMinor, setOwedMinor] = useState(0)
   const refresh = (keys: readonly (readonly unknown[])[]) =>
     Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   const start = useMyProductOrdersStart({
@@ -86,6 +86,11 @@ export const useProductOrder = () => {
           setTermsVersion(Number(detail))
           return
         }
+        if (code === 'BOOKING_BLOCKED_DEBT') {
+          setOwedMinor(Number(detail))
+          await refresh([getWalletGetWalletQueryKey()])
+          return
+        }
         const known = code === null ? undefined : REFUSALS[code]
         if (known !== undefined || status === NOT_FOUND) {
           setRefusal(known ?? 'offSale')
@@ -101,6 +106,7 @@ export const useProductOrder = () => {
   return {
     refusal,
     termsVersion,
+    owedMinor,
     starting: start.isPending || leaving,
     buy: ({ productId, channel, acceptTermsVersion, creditMinor }: BuyOptions) => {
       setRefusal(null)

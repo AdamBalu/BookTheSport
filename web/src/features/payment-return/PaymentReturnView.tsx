@@ -9,7 +9,7 @@ import { ErrorView } from 'src/components/ErrorView'
 import { ClockIcon, HistoryIcon } from 'src/components/icons/icons'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { CardPaperButton } from 'src/components/PaperButton'
-import { isWholeSurplus } from 'src/features/account/myPayments.format'
+import { isWholeSurplus } from 'src/components/payment/isWholeSurplus'
 import { apiErrorStatus } from 'src/utils/apiError'
 import { leavePage } from 'src/utils/leavePage'
 

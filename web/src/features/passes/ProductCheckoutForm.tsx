@@ -30,6 +30,7 @@ import { TermsConsent } from 'src/components/payment/TermsConsent'
 import { useCheckoutMethod } from 'src/components/payment/useCheckoutMethod'
 import { useMethodOptions } from 'src/components/payment/useMethodOptions'
 
+import { DebtNote } from './DebtNote'
 import { OffSale } from './OffSale'
 import { ProductCard } from './ProductCard'
 import { ProductCreditTile } from './ProductCreditTile'
@@ -65,14 +66,10 @@ export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) 
   const whole = creditOn && covers
   const part = creditOn && !covers
   const payMinor = creditOn ? price - draw : price
-  const blocked = refusal === 'blocked' || refusal === 'blockedDebt' || refusal === 'blockedLimit'
+  const debtMinor = Math.max(wallet.data?.debtMinor ?? 0, order.owedMinor)
+  const blocked = refusal === 'blocked' || refusal === 'blockedLimit' || debtMinor > 0
 
   if (refusal === 'offSale') return <OffSale />
-
-  const blockedCopy = () => {
-    if (refusal === 'blockedLimit') return t('passes.checkout.blockedLimit')
-    return t(refusal === 'blockedDebt' ? 'passes.checkout.blockedDebt' : 'payOnline.blocked')
-  }
 
   const submit = () => {
     order.buy({
@@ -88,10 +85,11 @@ export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) 
       <CheckoutTitle to={PASSES_ROUTE} />
       <MainColumn>
         <ProductCard product={product} />
-        {blocked && (
+        {debtMinor > 0 && <DebtNote debtMinor={debtMinor} />}
+        {(refusal === 'blocked' || refusal === 'blockedLimit') && debtMinor === 0 && (
           <Notice tone="caution" role="status">
             <InfoIcon />
-            <span>{blockedCopy()}</span>
+            <span>{t(refusal === 'blocked' ? 'payOnline.blocked' : 'passes.checkout.blockedLimit')}</span>
           </Notice>
         )}
         {refusal === 'overlap' && (

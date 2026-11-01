@@ -7,6 +7,7 @@ import { CreditService } from '../../sales/credit/credit.service'
 import { topUpsOn } from '../../sales/credit/credit-rules'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { debtRefusal } from './debt-refusal'
 import { lateCancelRule, limitApplies, strikesOf, strikesSince } from './strikes'
 
 /** Why a customer may not book online now (CUS-7 staff block, BKG-13 debt, BKG-7 repeat late cancels). */
@@ -91,13 +92,7 @@ export class BookingEligibilityService {
         ErrorCodeEnum.BOOKING_BLOCKED,
         'Online booking is paused for you at this centre: please book at the reception.',
       )
-    if (block.reason === BookingBlockReasonEnum.DEBT)
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.BOOKING_BLOCKED_DEBT,
-        'You owe the centre money: book online again once it is paid at the reception.',
-        [String(block.owedMinor)],
-      )
+    if (block.reason === BookingBlockReasonEnum.DEBT) throw debtRefusal(block.owedMinor)
     throw new AppException(
       HttpStatus.CONFLICT,
       ErrorCodeEnum.BOOKING_BLOCKED_LIMIT,

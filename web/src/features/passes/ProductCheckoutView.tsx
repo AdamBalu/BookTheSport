@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
 import { Card, Skeleton } from '@mui/material'
 
+import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { useMyProductOrdersGetShop } from 'src/api/endpoints/payments/payments'
 import { PASSES_ROUTE } from 'src/app/routes'
 import { tokens } from 'src/app/tokens'
@@ -40,11 +41,13 @@ const CheckoutShape = () => {
 }
 
 // screen-product-checkout (G-V6): one product from the customer's own shop, so a figure here is what `start` compares
-// against. A product no longer on it reads as off sale, with nothing to pay for.
+// against. A product no longer on it reads as off sale, with nothing to pay for. The wallet says whether money is owed
+// before the button is offered.
 export const ProductCheckoutView = () => {
   const { productId = '' } = useParams()
   const shop = useMyProductOrdersGetShop({ query: { refetchOnMount: 'always' } })
-  if (shop.isPending) return <CheckoutShape />
+  const wallet = useWalletGetWallet({ query: { refetchOnMount: 'always' } })
+  if (shop.isPending || wallet.isPending) return <CheckoutShape />
   if (shop.isError) return <ErrorView />
   const product = shop.data.find(({ id }) => id === productId)
   return product ? <ProductCheckoutForm key={product.id} product={product} /> : <OffSale />

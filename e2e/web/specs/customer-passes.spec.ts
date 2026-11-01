@@ -11,6 +11,7 @@ import { centreUrl } from '../support/stack.ts'
 
 const PASSES = '/credit/passes'
 const customer = { staff: false }
+const MIX_8 = 'ab100000-0000-4000-8000-000000000001'
 
 const holdingsOf = async (request: Parameters<typeof centreClient>[0], user: string) => {
   const client = await centreClient(request, user, 'jih', customer)
@@ -99,6 +100,52 @@ test.describe('what the customer holds', () => {
     await expect(page.getByText('Tento produkt se teď neprodává.')).toBeVisible()
     await page.getByRole('link', { name: 'Zpět na permanentky' }).click()
     await expect(page).toHaveURL(/\/credit\/passes$/)
+  })
+})
+
+test.describe('a debtor', () => {
+  const USER = 'test-customer-trusted'
+  const debtOf = async (request: Parameters<typeof centreClient>[0]) => {
+    const client = await centreClient(request, USER, 'jih', customer)
+    return ((await (await client.send('GET', '/me/wallet')).json()) as { debtMinor: number }).debtMinor
+  }
+
+  test('reads why before any tap: no purchase opens, and the checkout has its button off', async ({
+    page,
+    request,
+  }) => {
+    test.skip((await debtOf(request)) === 0, 'the seeded debt is paid: reseed the stack')
+    await openPasses(page, USER)
+    await expect(page.getByText(/^Máte nezaplacený dluh\./)).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Zaplatit dluh 400\sKč$/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Prodloužit/ })).toHaveCount(0)
+    await expect(page.getByText('8 vstupů · platí 6 měsíců').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Mix 8/ })).toHaveCount(0)
+
+    await page.goto(centreUrl('jih', `${PASSES}/buy/${MIX_8}`))
+    await expect(page.getByText(/^Máte nezaplacený dluh\./)).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Zaplatit 1\s800\sKč$/ })).toBeDisabled()
+  })
+
+  test('pays the debt, then renews: the next period waits with its own dates', async ({ page, request }) => {
+    test.skip(!process.env.E2E_FAKE_COMGATE_URL, 'needs the stack to run the Comgate simulator')
+    await openPasses(page, USER)
+    if ((await debtOf(request)) > 0) {
+      await page.getByRole('link', { name: /^Zaplatit dluh/ }).click()
+      await page.getByRole('button', { name: /^Zaplatit online/ }).click()
+      await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()
+      await expect.poll(() => debtOf(request)).toBe(0)
+      await page.goto(centreUrl('jih', PASSES))
+    }
+    await expect(page.getByText(/^Máte nezaplacený dluh\./)).toHaveCount(0)
+    await page.getByRole('link', { name: /^Prodloužit o rok · 4\s800\sKč$/ }).click()
+    await expect(page.getByText(/^Platí od .* do /)).toBeVisible()
+    await page.getByRole('button', { name: /^Zaplatit 4\s800\sKč$/ }).click()
+    await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()
+    await page.getByRole('link', { name: 'Moje permanentky' }).click()
+    await expect(page.getByText(/platí od .* do /).first()).toBeVisible()
   })
 })
 

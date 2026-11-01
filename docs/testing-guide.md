@@ -448,7 +448,8 @@ After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč
 - [ ] **A voucher:** no credit tile. The return page says "PDF najdete v účtu, jakmile bude připravené."; on the page "Připravuje se" until `products-work` has run (up to 5 minutes), then its last four, "Stáhnout PDF", and the printed voucher.
 - [ ] **Cancelled at the gateway:** "Platba je zrušená", "Peníze se nepohnuly a produkt jste nezískali.", "Zpět na permanentky". Nothing new on the page.
 - [ ] **A live payment left open:** leave the gateway's page without an answer, buy again: the return page of the first payment with "Pokračovat v platbě".
-- [ ] **Renew:** `test-customer-trusted`: "Členství roční", "Končí za 7 dní", "Prodloužit o rok · 4 800 Kč". The checkout reads "Platí od … do …" from the day after it ends; paid, the next period waits on the page with its own dates, no badge and no button. Its free Squash reads as any other pass.
+- [ ] **A debt:** `test-customer-trusted` owes 400 Kč: at the top "Máte nezaplacený dluh. Online nakoupit můžete až po jeho zaplacení." and "Zaplatit dluh 400 Kč", which goes to Kredit. "Koupit" is there to read and opens nothing, and there is no "Prodloužit". The checkout's address opened directly has the same note and "Zaplatit" off.
+- [ ] **Renew:** `test-customer-trusted`, once their 400 Kč is paid: "Členství roční", "Končí za 7 dní", "Prodloužit o rok · 4 800 Kč". The checkout reads "Platí od … do …" from the day after it ends; paid, the next period waits on the page with its own dates, no badge and no button. Its free Squash reads as any other pass.
 - [ ] **A group already held:** `test-customer`, "Členství roční": "Členství v této skupině už máte."
 - [ ] **Blocked by staff:** block a customer on their card: after the tap "Online platba je pro vás teď pozastavená…", the button off.
 - [ ] **Sportcentrum Sever:** no gateway: "Koupit" lists Tenis 5× and Poukaz 20 €, "Koupíte na recepci", and they open nothing.
@@ -470,7 +471,7 @@ Discount codes: `LETO-4FX9M2KQ7T3H`, 10 % on Squash, works today, no limit. `JAR
 
 - [ ] **Voiding:** needs `test-reception-refund` or a centre admin. A reseed puts every pass and voucher back, and takes away anything bought or drawn since.
 - [ ] **A late cancellation:** `test-customer` has 1 strike, and 2 block online booking, so one late cancellation of a pass or voucher booking pauses online booking until the next reseed.
-- [ ] **Membership at `test-customer`:** they are a permanent member of Členové by hand, so buying a membership answers that the group is already held. Use `test-customer-trusted`.
+- [ ] **Membership at `test-customer`:** they are a permanent member of Členové by hand, so buying a membership answers that the group is already held. Use `test-customer-trusted`, once their 400 Kč is paid.
 
 ## 3. Coming next (not testable yet)
 

@@ -3,11 +3,12 @@ import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
+import { isWholeSurplus } from 'src/components/payment/isWholeSurplus'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
 import { MyPaymentDocuments } from './MyPaymentDocuments'
-import { isWholeSurplus, paymentLabel, refundBadge } from './myPayments.format'
+import { paymentLabel, refundBadge } from './myPayments.format'
 import { PaymentAmount, PaymentDocs, PaymentItem, PaymentSub, PaymentText, TextAction } from './MyPaymentsView.styles'
 
 import type { MyPaymentDto } from 'src/api/model'

@@ -4371,6 +4371,9 @@
       "blockedDebt": "You have an unpaid debt. You can buy online once it is paid.",
       "blockedLimit": "Because of repeated late cancellations, please buy at the reception for now.",
       "overlap": "You already have a membership in this group."
+    },
+    "debt": {
+      "action": "Pay the debt {{amount}}"
     }
   }
 }

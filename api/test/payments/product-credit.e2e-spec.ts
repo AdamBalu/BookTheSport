@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { Language, Product } from '../../generated/prisma'
+import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { MailCentre, OutboxRowView } from '../../src/notifications/notification-source.port'
@@ -34,9 +35,11 @@ import { jih, NOW } from '../products/code-fixtures'
 import { tenderFixtures } from '../products/tender-fixtures'
 import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
+import { jihAt, ownerBooking } from '../utils/booking.utils'
 import { seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
-import { freeTheCourts, JIH, seedBookingSpec } from '../utils/my-bookings.utils'
+import { postFixtureDebt } from '../utils/ledger.utils'
+import { court, freeTheCourts, JIH, seedBookingSpec } from '../utils/my-bookings.utils'
 
 const CUSTOMER = PEOPLE_IDS.jihCustomer
 const LIMITED = PEOPLE_IDS.jihLimited
@@ -832,6 +835,65 @@ describe('Credit buying a product', () => {
       expect(res.status).toBe(409)
       expect(res.body).not.toHaveProperty('paymentId')
       expect(await balance(LIMITED)).toBe(MIX)
+    })
+  })
+
+  describe('a debt (BKG-13, G-V6)', () => {
+    const DEBTOR = PEOPLE_IDS.jihDebt
+    const IDENTITY = 'test-customer-debt'
+    const OWED = 15_000
+    const ordersOfDebtor = () => f.onJih((tx) => tx.order.count({ where: { customerProfileId: DEBTOR } }))
+
+    beforeAll(async () => {
+      await f.onJih(async (tx) => {
+        const { orderId, bookingId } = await ownerBooking(tx, {
+          centreId: JIH,
+          profileId: DEBTOR,
+          activityId: CATALOGUE_IDS.activities.squash,
+          resourceId: court(5),
+          startsAt: jihAt('2026-11-05', '08:00'),
+          endsAt: jihAt('2026-11-05', '08:30'),
+          status: 'no_show',
+        })
+        const part = await tx.orderDuePart.create({
+          data: {
+            centreId: JIH,
+            orderId,
+            seq: 1,
+            purpose: 'fee',
+            amountMinor: OWED,
+            dueAt: jihAt('2026-11-05', '08:30'),
+          },
+        })
+        await postFixtureDebt(tx, part, bookingId)
+      })
+    })
+
+    const refused = async (credit: number | null) => {
+      const orders = await ordersOfDebtor()
+      const before = await balance(DEBTOR)
+      expectRefused(await buy(await f.mix8(), credit, IDENTITY), 409, 'BOOKING_BLOCKED_DEBT', [String(OWED)])
+      expect(await ordersOfDebtor()).toBe(orders)
+      expect(await balance(DEBTOR)).toBe(before)
+    }
+
+    it('through the gateway: 409 with what is owed, nothing written', async () => {
+      await refused(null)
+    })
+
+    it('part by credit: the same', async () => {
+      await setCredit(50_000, DEBTOR)
+      await refused(50_000)
+    })
+
+    it('whole by credit: the same, and the credit stays', async () => {
+      await setCredit(MIX, DEBTOR)
+      await refused(MIX)
+    })
+
+    it('the wallet reads the same figure the route refuses on', async () => {
+      const { body } = await request(server()).get(WALLET).set(getAuthHeader(IDENTITY)).expect(200)
+      expect((body as { debtMinor: number }).debtMinor).toBe(OWED)
     })
   })
 

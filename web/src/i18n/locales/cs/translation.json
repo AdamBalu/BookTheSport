@@ -4507,6 +4507,9 @@
       "blockedDebt": "Máte nezaplacený dluh. Online nakoupit můžete až po jeho zaplacení.",
       "blockedLimit": "Kvůli opakovaným pozdním stornům teď nakupujte na recepci.",
       "overlap": "Členství v této skupině už máte."
+    },
+    "debt": {
+      "action": "Zaplatit dluh {{amount}}"
     }
   }
 }

@@ -241,6 +241,8 @@
       "web/src/features/passes/**",
       "web/src/components/wallet-tabs/**",
       "web/src/components/payment/productKindIcon.ts",
+      "api/src/booking/bookings/booking-deposit.service.ts",
+      "api/src/booking/bookings/debt-refusal.ts",
       "web/src/features/payment-return/**",
       "api/src/products/holdings/**",
       "api/src/payments/products/**",

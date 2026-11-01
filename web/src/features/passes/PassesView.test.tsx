@@ -14,6 +14,7 @@ import {
   voucherOf,
 } from 'src/test/mocks/passes.mock'
 import { failure } from 'src/test/mocks/respond'
+import { fullWalletHandler, walletOf } from 'src/test/mocks/wallet.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -25,8 +26,14 @@ const renderPasses = (
   holdings: Partial<HoldingsDto> | Response = {},
   shop: MyShopProductDto[] = [],
   atDesk: ShopProductDto[] = [],
+  debtMinor = 0,
 ) => {
-  server.use(holdingsHandler(holdings), shopHandler(shop), deskShopHandler(atDesk))
+  server.use(
+    holdingsHandler(holdings),
+    shopHandler(shop),
+    deskShopHandler(atDesk),
+    fullWalletHandler(walletOf({ debtMinor })),
+  )
   return renderWithProviders(<PassesView />)
 }
 
@@ -129,6 +136,18 @@ describe('PassesView', () => {
     expect(await screen.findByText('Buy at the reception')).toBeInTheDocument()
     expect(screen.getByText('Tenis 5×')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Tenis/ })).not.toBeInTheDocument()
+  })
+
+  it('a debtor reads the note with the way to the debt; nothing opens a purchase, and no renewal is offered', async () => {
+    const renewal = productOf({ id: membershipOf().renewProductId ?? '', kind: 'membership', name: 'Členství' })
+    renderPasses({ memberships: [membershipOf()] }, [productOf(), renewal], [], 40000)
+
+    expect(await screen.findByText('You have an unpaid debt. You can buy online once it is paid.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Pay the debt CZK.400$/ })).toHaveAttribute('href', WALLET_ROUTE)
+    expect(screen.getByText('Mix 8')).toBeInTheDocument()
+    expect(screen.getByText('8 entries · valid for 6 months')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Mix 8/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Renew/ })).not.toBeInTheDocument()
   })
 
   it('says so when the page cannot load, with the way to try again', async () => {

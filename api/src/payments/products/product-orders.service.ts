@@ -99,7 +99,7 @@ export class ProductOrdersService {
 
   /**
    * The request's lock first, held to the commit, so a parallel repeat waits and then finds the payment, as at the desk
-   * (`product-sale:`). Then a replay; then credit alone, when that is what the customer was shown; else the gateway.
+   * (`product-sale:`). Then a replay; then a debt, which refuses every way of paying; then credit alone, when that is what the customer was shown; else the gateway.
    */
   private async written(
     tx: TenantTx,
@@ -109,6 +109,7 @@ export class ProductOrdersService {
     const caller = await this.payments.payingCaller(tx)
     const replay = await this.replayOf(tx, body.clientRequestId, caller.profileIds)
     if (replay !== null) return { answered: replay }
+    await this.deposits.assertNoDebt(tx, caller.profileId, new Date())
     const product = await this.sales.sellable(tx, body.productId, 'soldOnline')
     if (body.credit !== undefined) this.assertCreditBuys(product)
     if (body.credit?.expectedMinor === product.priceMinor) {

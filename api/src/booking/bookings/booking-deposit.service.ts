@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { debtRefusal } from './debt-refusal'
 import { lateCancelRule, strikesOf, strikesSince } from './strikes'
 
 /**
@@ -27,6 +28,15 @@ export class BookingDepositService {
     })
     const { strikes } = await strikesOf(tx, profileId, strikesSince(rule, bookingLimitLiftedAt, centre.timezone, now))
     return strikes >= rule.count ? rule.depositMinor : null
+  }
+
+  /**
+   * Eligibility's debt step for a route that sells online (BKG-13, G-V6): the same figure and the same refusal, so a
+   * purchase follows what a hold answers. The money routes reach booking here.
+   */
+  async assertNoDebt(tx: TenantTx, profileId: string, now: Date): Promise<void> {
+    const owedMinor = await this.settlement.owedPastDue(tx, profileId, now)
+    if (owedMinor > 0) throw debtRefusal(owedMinor)
   }
 
   /**

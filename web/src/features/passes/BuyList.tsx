@@ -43,11 +43,12 @@ const CardText = ({ product, caption }: EntryProps) => {
   )
 }
 
-type BuyListProps = { products: readonly ShopProductDto[]; atDesk: readonly ShopProductDto[] }
+type BuyListProps = { products: readonly ShopProductDto[]; atDesk: readonly ShopProductDto[]; locked: boolean }
 
 // "Koupit" (G-V5, G-V6): rows on the phone, cards on the desktop, each opening the product's checkout. Where the centre
-// takes no online payment, what the desk sells, to read. Nothing to buy: no block at all.
-export const BuyList = ({ products, atDesk }: BuyListProps) => {
+// takes no online payment, what the desk sells, to read; so too what is on sale while money is owed (`locked`). Nothing to
+// buy: no block at all.
+export const BuyList = ({ products, atDesk, locked }: BuyListProps) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const theme = useTheme()
@@ -55,7 +56,11 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
   if (products.length === 0 && atDesk.length === 0) return null
   const to = (productId: string) => generatePath(PRODUCT_CHECKOUT_ROUTE, { productId })
   const captionOf = (product: ShopProductDto) => buyCaption(product, i18n.language, t)
-  const deskCaption = t('passes.buy.atDesk')
+  const open = locked ? [] : products
+  const toRead = [
+    ...(locked ? products.map((product) => ({ product, caption: captionOf(product) })) : []),
+    ...atDesk.map((product) => ({ product, caption: t('passes.buy.atDesk') })),
+  ]
   return (
     <Group>
       <Typography variant="groupLabel" component="h2">
@@ -63,7 +68,7 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
       </Typography>
       {desktop ? (
         <Grid2>
-          {products.map((product) => {
+          {open.map((product) => {
             const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <BuyCard key={product.id} to={to(product.id)}>
@@ -72,19 +77,19 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
               </BuyCard>
             )
           })}
-          {atDesk.map((product) => {
+          {toRead.map(({ product, caption }) => {
             const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <DeskCard key={product.id}>
                 <Icon />
-                <CardText product={product} caption={deskCaption} />
+                <CardText product={product} caption={caption} />
               </DeskCard>
             )
           })}
         </Grid2>
       ) : (
         <ListSurface>
-          {products.map((product) => {
+          {open.map((product) => {
             const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <ListRowLink key={product.id} to={to(product.id)}>
@@ -95,12 +100,12 @@ export const BuyList = ({ products, atDesk }: BuyListProps) => {
               </ListRowLink>
             )
           })}
-          {atDesk.map((product) => {
+          {toRead.map(({ product, caption }) => {
             const Icon = PRODUCT_KIND_ICON[product.kind]
             return (
               <DeskRow key={product.id}>
                 <Icon />
-                <EntryText product={product} caption={deskCaption} />
+                <EntryText product={product} caption={caption} />
                 <RowFigure>{money(product.priceMinor)}</RowFigure>
               </DeskRow>
             )
