@@ -7,6 +7,7 @@ import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { MY_BOOKINGS_PATH } from '../../src/booking/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt, ownerBooking } from '../utils/booking.utils'
 import { invalid } from '../utils/catalogue-items.utils'
@@ -196,6 +197,7 @@ describe('MyBookingsController — lists and detail', () => {
           payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 32000 },
           fee: null,
           benefit: null,
+          orderPayableMinor: 32000,
         },
       ],
       pageSize: 1,
@@ -203,6 +205,20 @@ describe('MyBookingsController — lists and detail', () => {
       pageCount: 4,
       total: 4,
     })
+  })
+
+  it('reads what each order can be charged once for the page, not per row', async () => {
+    const settlement = app.get<Settlement>(SETTLEMENT)
+    const page = jest.spyOn(settlement, 'payableByOrder')
+    const single = jest.spyOn(settlement, 'payableOf')
+    const res = await get('test-customer', `${LIST}?scope=upcoming`).expect(200)
+    const rows = res.body.data as { orderId: string }[]
+
+    expect(rows.length).toBeGreaterThan(1)
+    expect(page).toHaveBeenCalledTimes(1)
+    expect(page.mock.calls[0]?.[1]).toEqual([...new Set(rows.map(({ orderId }) => orderId))])
+    expect(single).not.toHaveBeenCalled()
+    jest.restoreAllMocks()
   })
 
   it('validates the scope and the page (400)', async () => {

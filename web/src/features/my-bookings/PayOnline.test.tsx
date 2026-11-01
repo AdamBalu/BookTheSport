@@ -65,4 +65,11 @@ describe('an upcoming unpaid booking', () => {
     renderWithProviders(<BookingCard booking={settled} online />)
     expect(screen.queryByRole('button', { name: 'Pay online' })).not.toBeInTheDocument()
   })
+
+  it('has no action when its own outstanding stands above what the order can be charged', () => {
+    renderWithProviders(<BookingCard booking={{ ...unpaid, orderPayableMinor: 0 }} online />)
+
+    expect(screen.getByRole('link', { name: /Squash/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pay online' })).not.toBeInTheDocument()
+  })
 })

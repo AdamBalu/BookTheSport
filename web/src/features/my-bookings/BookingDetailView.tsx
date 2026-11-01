@@ -55,8 +55,7 @@ export const BookingDetailView = () => {
   const [sheet, setSheet] = useState({ open: false, key: 0 })
   const [downloading, setDownloading] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
-  // What the api charges is the order's figure: a booking's own outstanding can stand above it.
-  const payable = detail.data !== undefined && payableOnline(detail.data) && detail.data.orderPayableMinor > 0
+  const payable = detail.data !== undefined && payableOnline(detail.data)
   const online = useOnlinePayment(payable)
   const credit = usePayOrderFromCredit(
     {

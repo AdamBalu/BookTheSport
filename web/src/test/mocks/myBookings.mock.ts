@@ -105,6 +105,7 @@ export const summaryOf = (booking: MyBookingDto): MyBookingSummaryDto => ({
   totalMinor: booking.totalMinor,
   payment: booking.payment,
   fee: booking.fee,
+  orderPayableMinor: booking.orderPayableMinor,
 })
 
 const badminton = myBooking({

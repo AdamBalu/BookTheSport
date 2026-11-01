@@ -690,7 +690,14 @@ describe('Benefit cards at checkout', () => {
         .query({ scope: 'upcoming', pageSize: 10, pageNumber: 0 })
         .set(as('test-customer'))
         .expect(200)
-      expect(page.body.data.find((item: { id: string }) => item.id === booking?.id).benefit).toEqual(summary)
+      const row = page.body.data.find((item: { id: string }) => item.id === booking?.id)
+      expect(row.benefit).toEqual(summary)
+      // The cards wait for the desk: the booking's own outstanding stands, and nothing can be charged online.
+      expect(row.orderPayableMinor).toBe(detail.body.orderPayableMinor)
+      expect({ outstanding: row.payment.outstandingMinor > 0, payable: row.orderPayableMinor }).toEqual({
+        outstanding: true,
+        payable: 0,
+      })
     })
 
     it('shows a confirmed use’s own amount, not the declared cards', async () => {

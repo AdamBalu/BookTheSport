@@ -18577,6 +18577,9 @@
                 "$ref": "#/components/schemas/BookingBenefitDto"
               }
             ]
+          },
+          "orderPayableMinor": {
+            "type": "integer"
           }
         },
         "required": [
@@ -18596,7 +18599,8 @@
           "totalMinor",
           "payment",
           "fee",
-          "benefit"
+          "benefit",
+          "orderPayableMinor"
         ]
       },
       "MyBookingSummaryPage": {

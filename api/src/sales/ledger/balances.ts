@@ -188,13 +188,26 @@ export async function outstandingRows(
  * What the customer can pay online on one order (BKG-5, payments design §2.12): every share still owed, due or not, less
  * the charge of a booking whose cards the desk has yet to resolve (benefit-cards design §7.1).
  */
-export async function payableRows(tx: TenantTx, orderId: string): Promise<OutstandingRow[]> {
+export function payableRows(tx: TenantTx, orderId: string): Promise<OutstandingRow[]> {
+  return payableRowsOf(tx, [orderId])
+}
+
+/** `payableRows` summed per order, in one read (a page of bookings); every id is a key, 0 with nothing to pay. */
+export async function payableByOrder(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>> {
+  const payable = new Map(orderIds.map((id) => [id, 0]))
+  if (orderIds.length === 0) return payable
+  for (const { orderId, outstandingMinor } of await payableRowsOf(tx, orderIds))
+    payable.set(orderId, (payable.get(orderId) ?? 0) + outstandingMinor)
+  return payable
+}
+
+async function payableRowsOf(tx: TenantTx, orderIds: readonly string[]): Promise<OutstandingRow[]> {
   const rows = await tx.$queryRaw<(Omit<OutstandingRow, 'outstandingMinor'> & { sum: bigint })[]>`
     SELECT o.id AS "orderId", e.order_due_part_id AS "duePartId", e.booking_id AS "bookingId",
       SUM(e.amount_minor)::bigint AS sum
     FROM ${ORDER_ENTRIES} ${WITH_ORDER}
       JOIN sales_order_due_part p ON p.centre_id = e.centre_id AND p.id = e.order_due_part_id
-    WHERE ${OF_THE_CENTRE} AND o.id = ${orderId}::uuid AND ${NOT_AWAITING_CARDS}
+    WHERE ${OF_THE_CENTRE} AND o.id = ANY(${[...orderIds]}::uuid[]) AND ${NOT_AWAITING_CARDS}
     GROUP BY o.id, e.order_due_part_id, e.booking_id
     HAVING SUM(e.amount_minor) > 0
     ORDER BY o.id, e.order_due_part_id, e.booking_id`

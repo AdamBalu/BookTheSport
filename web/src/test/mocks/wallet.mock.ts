@@ -47,6 +47,7 @@ export const debtBooking = (change: Partial<MyBookingSummaryDto> = {}): MyBookin
   resource: { id: 'ca7a0000-0000-4000-8000-000000020005', name: 'Kurt 5', surface: 'wood', indoor: true },
   status: 'cancelled',
   orderId: '5a1e0000-0000-4000-8000-000000010013',
+  orderPayableMinor: 0,
   siblings: [],
   totalMinor: 37000,
   payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 18500 },

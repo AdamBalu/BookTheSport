@@ -247,6 +247,10 @@ export class MyBookingSummaryDto extends BookingWhenDto {
   /** This booking's cards; null without a use (benefit-cards design §4.2). */
   @ApiProperty({ type: BookingBenefitDto, nullable: true })
   benefit: BookingBenefitDto | null
+
+  /** What paying this booking online charges: all that its order owes, its other courts' too (BKG-5). */
+  @ApiProperty({ type: 'integer' })
+  orderPayableMinor: number
 }
 
 export class MyBookingsQuery extends PaginatedQuery {

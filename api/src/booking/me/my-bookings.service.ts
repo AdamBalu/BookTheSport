@@ -107,6 +107,7 @@ export class MyBookingsService {
         endedOutstanding,
         uses,
         passUses: await this.products.passUsesOf(tx, ids),
+        payableByOrder: await this.settlement.payableByOrder(tx, [...new Set(rows.map((row) => row.orderId))]),
         now,
       }),
       total,

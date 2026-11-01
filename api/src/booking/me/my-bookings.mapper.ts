@@ -94,6 +94,8 @@ export interface MyBookingSummaryExtra {
   use: BenefitUse | null
   /** What a pass drew for it, if anything. */
   passUse: HeldPassUse | null
+  /** What paying online would charge, for the whole order. */
+  orderPayableMinor: number
   now: Date
 }
 
@@ -104,8 +106,6 @@ export interface MyBookingExtra extends MyBookingSummaryExtra {
   /** What voucher money settled on it, net of refunds. */
   voucherMinor: number
   paidBy: PaidBy
-  /** What paying online would charge, for the whole order. */
-  orderPayableMinor: number
   /** What "Zaplatit z kreditu" would draw on the order; 0 where the route would refuse. */
   orderCreditDrawMinor: number
 }
@@ -207,16 +207,21 @@ export class MyBookingsMapper {
       ...this.moneyOf(row, extra.settledMinor, extra.endedOutstandingMinor),
       benefit: this.benefitOf(row, extra),
       passUse: extra.passUse,
+      orderPayableMinor: extra.orderPayableMinor,
     }
   }
 
   mapArrayMyBookingSummaryToDto(
     rows: readonly MyBookingSummaryRow[],
-    extra: Omit<MyBookingSummaryExtra, 'settledMinor' | 'endedOutstandingMinor' | 'use' | 'passUse'> & {
+    extra: Omit<
+      MyBookingSummaryExtra,
+      'settledMinor' | 'endedOutstandingMinor' | 'use' | 'passUse' | 'orderPayableMinor'
+    > & {
       settledByBooking: ReadonlyMap<string, number>
       endedOutstanding: ReadonlyMap<string, number>
       uses: ReadonlyMap<string, BenefitUse>
       passUses: ReadonlyMap<string, HeldPassUse>
+      payableByOrder: ReadonlyMap<string, number>
     },
   ): MyBookingSummaryDto[] {
     return rows.map((row) =>
@@ -226,6 +231,7 @@ export class MyBookingsMapper {
         endedOutstandingMinor: extra.endedOutstanding.get(row.id) ?? null,
         use: extra.uses.get(row.id) ?? null,
         passUse: extra.passUses.get(row.id) ?? null,
+        orderPayableMinor: extra.payableByOrder.get(row.orderId) ?? 0,
       }),
     )
   }
