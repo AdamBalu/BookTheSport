@@ -51,14 +51,16 @@ export const SideNavLink = styled(NavLink)(({ theme }) => ({
   ...focusRing(theme),
 }))
 
+// The sign-out target overhangs the row by its inner space and its own inner space is the gap before it, so the icon
+// meets the row's edge and the longest role ("Recepce · Refundace") stays on one line in the sidebar's width.
 export const Who = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
-  gap: theme.spacing(layout.gap),
+  gap: theme.spacing(4),
   marginLeft: 'auto',
-  padding: theme.spacing(layout.gap, 4),
+  padding: theme.spacing(layout.gap, 0),
   [theme.breakpoints.up('md')]: { marginLeft: 0, marginTop: 'auto' },
-  '& > button': { flex: '0 0 auto' },
+  '& > button': { flex: '0 0 auto', margin: theme.spacing(0, -6, 0, -4) },
 }))
 
 export const WhoText = styled('div')({ flex: 1, minWidth: 0 })
