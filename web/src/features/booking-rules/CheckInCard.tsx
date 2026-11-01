@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { getBookingRulesGetQueryKey } from 'src/api/endpoints/booking-rules/booking-rules'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
-import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
+import { FieldSaveSwitchAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { SectionCard } from 'src/components/SectionCard'
@@ -132,7 +132,7 @@ export const CheckInCard = ({ form, kiosks, offBlocked }: CheckInCardProps) => {
             {t('bookingRules.checkIn.self.caption')}
           </Typography>
         </div>
-        <FieldSaveAnchor>
+        <FieldSaveSwitchAnchor>
           <Controller
             control={control}
             name="selfCheckIn"
@@ -150,13 +150,12 @@ export const CheckInCard = ({ form, kiosks, offBlocked }: CheckInCardProps) => {
             )}
           />
           <FieldSaveStatus
-            place="label"
             status={toggleSave.status}
             onAction={() => {
               runFieldSaveAction(toggleSave.status, { retry: toggleSave.retry, fix: () => toggleRef.current?.focus() })
             }}
           />
-        </FieldSaveAnchor>
+        </FieldSaveSwitchAnchor>
       </RuleRow>
       {off && (
         <Typography variant="caption" component="p">

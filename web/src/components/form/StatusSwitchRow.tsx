@@ -5,7 +5,7 @@ import { styled } from '@mui/material/styles'
 import { layout } from 'src/app/theme'
 import { type FieldSaveState, runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
-import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
+import { FieldSaveSwitchAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { RowText } from 'src/components/SplitList.styles'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
@@ -54,7 +54,7 @@ export const StatusSwitchRow = ({
         </Typography>
         {caption !== undefined && <Typography variant="caption">{caption}</Typography>}
       </RowText>
-      <FieldSaveAnchor>
+      <FieldSaveSwitchAnchor>
         {lockedReason === undefined ? (
           control
         ) : (
@@ -63,13 +63,12 @@ export const StatusSwitchRow = ({
           </Tooltip>
         )}
         <FieldSaveStatus
-          place="label"
           status={status}
           onAction={() => {
             runFieldSaveAction(status, { retry, fix: () => toggle.current?.focus() })
           }}
         />
-      </FieldSaveAnchor>
+      </FieldSaveSwitchAnchor>
     </SwitchRow>
   )
 }

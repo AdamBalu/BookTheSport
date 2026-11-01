@@ -46,6 +46,10 @@ export const FieldSaveAnchor = styled('div')({
   minWidth: 0,
 })
 
+// The anchor of a switch beside text that may run up to it. The status stays out of flow, centred on the switch at every
+// width; the row always keeps this clear, so that it never lands on wrapped text and nothing reflows when it shows.
+export const FieldSaveSwitchAnchor = styled(FieldSaveAnchor)({ marginLeft: fieldSave.slotWidth })
+
 // A status takes no space (owner, 2026-10-31; the mockup's .fsave is a fixed slot): nothing moves when it shows, and
 // the control ends on the row's edge. Saving: a quarter arc turning (shown after the loader delay). Saved: the arc
 // closes into the ring in the success colour and the check draws, then all fades out. Error: the same close in the

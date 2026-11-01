@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
-import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
+import { FieldSaveSwitchAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { ReadRow } from 'src/components/ReadRow'
 import { StackCard } from 'src/components/StackCard'
@@ -48,7 +48,7 @@ export const VatCard = ({ company, writes }: { company: CompanyDto; writes: Comp
             {t(vatPayer ? 'company.vat.captionPayer' : 'company.vat.captionNonPayer', { currency: company.currency })}
           </Typography>
         </div>
-        <FieldSaveAnchor>
+        <FieldSaveSwitchAnchor>
           <ToggleSwitch
             edge="end"
             checked={vatPayer}
@@ -64,7 +64,7 @@ export const VatCard = ({ company, writes }: { company: CompanyDto; writes: Comp
               runFieldSaveAction(save.status, { retry: save.retry, fix: () => toggle.current?.focus() })
             }}
           />
-        </FieldSaveAnchor>
+        </FieldSaveSwitchAnchor>
       </TitleSwitchRow>
       {vatPayer && (
         <>
