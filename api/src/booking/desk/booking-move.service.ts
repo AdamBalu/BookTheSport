@@ -249,7 +249,7 @@ export class BookingMoveService {
     const revision = await this.appendRevision(tx, row, quote, updatedBy)
     const { duePartId } = await this.orders.replanCharge(tx, row.orderId, {
       amountMinor: await this.orderTotalOf(tx, row.orderId),
-      dueAt: row.payLater ? await this.lastEndOf(tx, row.orderId) : null,
+      dueAt: await this.lastEndOf(tx, row.orderId),
       updatedBy,
     })
     await this.cancellation.refund(

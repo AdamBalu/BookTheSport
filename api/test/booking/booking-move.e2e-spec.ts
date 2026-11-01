@@ -478,7 +478,7 @@ describe('ReceptionBookingsController', () => {
       expect({ status: again.status, body: again.body }).toEqual({ status: 409, body: bookingChanged(2) })
     })
 
-    it('moves a paid booking up (the difference is outstanding) and at the same price, keeping the due time', async () => {
+    it('moves a paid booking up (the difference is outstanding) and at the same price, the due time following', async () => {
       const from = jihAt(D, '9:00')
       const { bookingId } = await booking(from, { status: 'confirmed_paid', paid: true })
       const up = await previewAndMove(bookingId, { resourceId: KURT_5, startsAt: jihAt(D, '18:00') }, 0)
@@ -499,7 +499,7 @@ describe('ReceptionBookingsController', () => {
         refund: same.preview.body.refundMinor,
         payment: same.move.body.payment,
       }).toEqual({ difference: 0, refund: 0, payment: { state: 'paid', settledMinor: 30_000, outstandingMinor: 0 } })
-      // Re-priced even at the same price (BKG-8): revision 1, and the charge stays due when it was.
+      // Re-priced even at the same price (BKG-8): revision 1, and the charge falls due at the new end (payments §13.10).
       const row = await stored(other.bookingId)
       expect({ lines: row.orderLines, parts: row.order.dueParts }).toEqual({
         lines: [
@@ -507,7 +507,7 @@ describe('ReceptionBookingsController', () => {
           { kind: 'reversal', revision: 1, amountMinor: -30_000 },
           { kind: 'court_time', revision: 1, amountMinor: 30_000 },
         ],
-        parts: [{ purpose: 'charge', amountMinor: 30_000, dueAt: jihAt(D, '11:00') }],
+        parts: [{ purpose: 'charge', amountMinor: 30_000, dueAt: jihAt(D, '12:00') }],
       })
     })
 
@@ -521,7 +521,7 @@ describe('ReceptionBookingsController', () => {
       })
       expect(down.move.body.payment).toEqual({ state: 'unpaid', settledMinor: 0, outstandingMinor: 30_000 })
       expect((await stored(unpaid.bookingId)).order.dueParts).toEqual([
-        { purpose: 'charge', amountMinor: 30_000, dueAt: plusHours(evening, 1) },
+        { purpose: 'charge', amountMinor: 30_000, dueAt: jihAt(D, '10:00') },
       ])
 
       const paid = await booking(plusHours(evening, 1), { status: 'confirmed_paid', paid: true, priceMinor: 40_000 })

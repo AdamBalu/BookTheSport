@@ -106,6 +106,10 @@ export class ReceptionBookingsService {
       use,
       passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
       owedMinor: await this.settlement.owedPastDue(tx, row.bookerProfileId, now),
+      otherDebtMinor:
+        (await this.settlement.otherDebtMany(tx, [{ bookingId: row.id, profileId: row.bookerProfileId }], now)).get(
+          row.id,
+        ) ?? 0,
       creditMinor: await this.settlement.creditBalance(tx, row.bookerProfileId),
       attention,
       closure: await this.closureOf(tx, row, day),

@@ -139,6 +139,8 @@ export interface ReceptionBookingExtra {
   passUse: HeldPassUse | null
   /** `SETTLEMENT.owedPastDue` of the booker. */
   owedMinor: number
+  /** `SETTLEMENT.otherDebtMany`: `owedMinor` without this booking's own rows. */
+  otherDebtMinor: number
   /** `SETTLEMENT.creditBalance` of the booker. */
   creditMinor: number
   /** `attention.ts` on the court's day (design §2.2). */
@@ -297,6 +299,7 @@ export class ReceptionBookingMapper {
               court: coverageCourtOf(row, Math.max(0, extra.settledMinor - (use.coveredMinor ?? 0))),
             }),
       customerDebtMinor: extra.owedMinor,
+      customerOtherDebtMinor: extra.otherDebtMinor,
       actions: {
         move: { allowed: previews.move === null, reason: previews.move === null ? null : MOVE_BLOCKS[previews.move] },
         noShow: this.mapNoShowToDto(previews, row.cancellationPolicy.refundTarget),

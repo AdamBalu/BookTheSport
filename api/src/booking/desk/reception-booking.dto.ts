@@ -420,6 +420,10 @@ export class ReceptionBookingDto extends BookingWhenDto {
   @ApiProperty({ type: 'integer' })
   customerDebtMinor: number
 
+  /** The same debt without this booking's own rows: what the customer owes besides it (`SETTLEMENT.otherDebtMany`). */
+  @ApiProperty({ type: 'integer' })
+  customerOtherDebtMinor: number
+
   @ApiProperty({ type: ReceptionActionsDto })
   actions: ReceptionActionsDto
 

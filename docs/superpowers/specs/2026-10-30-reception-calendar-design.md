@@ -30,7 +30,7 @@ Card: `.wiki/features/reception-calendar.md`. Effective fidelity: **strict** (ca
 - The search overlay calendar (`rcal-search`) [customers]. Mobile screens (the client regenerates in `verify`).
 
 ### 1.1 What "without desk payments" means in v1 (architect's call 1, owner question Q1)
-- A desk booking is created `confirmed_unpaid` in every case. "Zaplatit později" sets `payLater = true` and the charge falls due at the end (ERD Choice 5); "Zaplatit teď" sets `payLater = false` and the charge falls due at once. In v1 both show "Nezaplaceno · Kč" until Payments records the money; Payments opens "Přijmout platbu" right after a "Zaplatit teď" create (seam §7.3).
+- A desk booking is created `confirmed_unpaid` in every case. "Zaplatit později" sets `payLater = true` and the charge falls due at the end (ERD Choice 5); "Zaplatit teď" sets `payLater = false` and the charge falls due at the end too (owner's change, payments design §13.10; it first fell due at once). In v1 both show "Nezaplaceno · Kč" until Payments records the money; Payments opens "Přijmout platbu" right after a "Zaplatit teď" create (seam §7.3).
 - Nothing becomes paid through the calendar. "Paid" is only `SETTLEMENT.settled`, which before Payments only the seed reaches (booking §1.1).
 - A move to a cheaper time of a paid booking, a no-show or cancellation that would refund money needs the refund seam; the interim binding answers `unsupported`, so those actions answer 409 `REFUND_UNAVAILABLE`. In v1 they can only happen to seeded paid bookings.
 
@@ -479,7 +479,7 @@ At most 3 in parallel. Phase A: T1. Phase B: T2 ∥ T3 ∥ T4. Phase C: T5 ∥ T
 2. **The reception day view's rows are 28 px (the drawn "fits about one screen"), below the 44 px touch target of NFR-5.** **Recommendation:** keep 28 px with a mouse and use 44 px on a touch screen (tablet), where the day scrolls vertically; desktop reception keeps the whole day on one screen.
 
 ### 15.1 Architect's calls (recorded, overrulable)
-1. v1 records no desk payment; desk bookings are `confirmed_unpaid`; "Zaplatit teď" only makes the charge due at once (§1.1).
+1. v1 records no desk payment; desk bookings are `confirmed_unpaid`; "Zaplatit teď" only opens the payment at once; the charge falls due at the end of the slot (§1.1, payments design §13.10).
 2. A walk-in is created in the booking's transaction, never before it.
 3. Desk lengths are any multiple of the slot between the activity's minimum and maximum.
 4. The desk books inside staff-bookable time (open minus closures, no horizon), from the slot that contains now.

@@ -19309,6 +19309,9 @@
           "customerDebtMinor": {
             "type": "integer"
           },
+          "customerOtherDebtMinor": {
+            "type": "integer"
+          },
           "actions": {
             "$ref": "#/components/schemas/ReceptionActionsDto"
           },
@@ -19346,6 +19349,7 @@
           "payment",
           "benefit",
           "customerDebtMinor",
+          "customerOtherDebtMinor",
           "actions",
           "history"
         ]

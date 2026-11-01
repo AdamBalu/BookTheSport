@@ -170,7 +170,7 @@ export class DeskBookingsService {
       payerProfileId: profileId,
       currency: centre.currency,
       createdByStaffId: staff.staffMemberId,
-      part: { purpose: DuePartPurpose.charge, amountMinor: order.totalMinor, dueAt: payLater ? endsAt : now },
+      part: { purpose: DuePartPurpose.charge, amountMinor: order.totalMinor, dueAt: endsAt },
       updatedBy,
     })
     const lines: OrderLineDraft[] = []

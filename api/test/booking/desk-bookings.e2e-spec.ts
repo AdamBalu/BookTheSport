@@ -8,10 +8,11 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { BookingEligibilityService } from '../../src/booking/bookings/eligibility.service'
-import { BOOKINGS_PATH, PAY_LATER_PATH, RECEPTION_PATH } from '../../src/booking/config'
+import { BOOKINGS_PATH, HOLD_PATH, ORDERS_PATH, PAY_LATER_PATH, RECEPTION_PATH } from '../../src/booking/config'
 import { DeskBookingsService } from '../../src/booking/desk/desk-bookings.service'
 import { OnlineStandingService } from '../../src/customer/online-standing'
 import { CustomerProfileLock } from '../../src/customer/profile-lock'
+import { WALLET_PATH } from '../../src/payments/config'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
@@ -228,7 +229,7 @@ describe('DeskBookingsController', () => {
       }
     })
 
-    it('books a walk-in at the desk price, confirmed unpaid and due at once, with the profile in one transaction', async () => {
+    it('books a walk-in at the desk price, confirmed unpaid and due at the end, with the profile in one transaction', async () => {
       const profilesBefore = await profileCount()
       const res = await create(await bodyFor(squash(2, '19:00'), { walkIn: WALK_IN }))
 
@@ -266,8 +267,9 @@ describe('DeskBookingsController', () => {
         totalMinor: 40000,
         payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 40000 },
         benefit: null,
-        // A walk-in's "Zaplatit teď" is due at once and unpaid: a debt from the first moment (payments design §13.10).
-        customerDebtMinor: 40_000,
+        // "Zaplatit teď" left unrecorded is due at the end of the slot, like "Zaplatit později" (payments design §13.10).
+        customerDebtMinor: 0,
+        customerOtherDebtMinor: 0,
         // The panel's previews (T4): a booking ahead moves, is not yet a no-show and cancels free (no tiers here).
         actions: {
           move: { allowed: true, reason: null },
@@ -335,7 +337,7 @@ describe('DeskBookingsController', () => {
         order: {
           customerProfileId: customer.id,
           createdByStaffId: receptionStaffId,
-          dueParts: [{ seq: 1, purpose: 'charge', amountMinor: 40000, dueAt: new Date(NOW) }],
+          dueParts: [{ seq: 1, purpose: 'charge', amountMinor: 40000, dueAt: jihAt(D, '20:00') }],
         },
         orderLines: [{ kind: 'court_time', revision: 0, amountMinor: 40000 }],
         participants: [{ person: { firstName: 'Martin', lastName: 'Šťastný', relation: 'self' } }],
@@ -711,6 +713,56 @@ describe('DeskBookingsController', () => {
         }),
       )
 
+    describe('"Zaplatit teď" left unrecorded (owner, payments design §13.10)', () => {
+      const wallet = () =>
+        request(server())
+          .get(url(`/${WALLET_PATH}`))
+          .set(getAuthHeader('test-customer'))
+          .expect(200)
+      const panel = async (id: string) => {
+        const res = await request(server())
+          .get(url(`${DESK}/${id}`))
+          .set(getAuthHeader('test-reception'))
+          .expect(200)
+        const { customerDebtMinor, customerOtherDebtMinor } = res.body as {
+          customerDebtMinor: number
+          customerOtherDebtMinor: number
+        }
+        return { customerDebtMinor, customerOtherDebtMinor }
+      }
+
+      it('a court not yet played is no debt, online booking stays open; once played it is, and only then', async () => {
+        const body = await bodyFor(squash(4, '19:00', 60, '2026-12-10'), { customerProfileId: PEOPLE_IDS.jihCustomer })
+        const { id, totalMinor: total } = (await create(body).expect(201)).body as { id: string; totalMinor: number }
+        expect(((await wallet()).body as { debtMinor: number }).debtMinor).toBe(0)
+        const held = await request(server())
+          .post(url(`/${BOOKINGS_PATH}`))
+          .set(getAuthHeader('test-customer'))
+          .send({ activityId: ACT.squash, resourceIds: [court(5)], startsAt: jihAt(D, '19:00'), minutes: 60 })
+        expect({ status: held.status, code: (held.body as { code?: string }).code }).toEqual({
+          status: 201,
+          code: undefined,
+        })
+        await request(server())
+          .delete(url(`/${BOOKINGS_PATH}/${ORDERS_PATH}/${(held.body as { orderId: string }).orderId}/${HOLD_PATH}`))
+          .set(getAuthHeader('test-customer'))
+          .expect(204)
+        expect(await panel(id)).toEqual({ customerDebtMinor: 0, customerOtherDebtMinor: 0 })
+
+        // Earlier tests' rows fall due on the way there too; only the last minute of play tells this one apart.
+        freezeDate('2026-12-10T18:59:00.000Z')
+        const before = await panel(id)
+        const debtBefore = ((await wallet()).body as { debtMinor: number }).debtMinor
+        freezeDate('2026-12-10T19:00:00.000Z')
+        expect(((await wallet()).body as { debtMinor: number }).debtMinor - debtBefore).toBe(total)
+        // The panel's "navíc dluh" is what is owed besides this booking, never its own sum again.
+        expect(await panel(id)).toEqual({
+          customerDebtMinor: before.customerDebtMinor + total,
+          customerOtherDebtMinor: before.customerOtherDebtMinor,
+        })
+      })
+    })
+
     it('books three courts for a customer: one order, per court a booking, lines, a participant and an event', async () => {
       const slot = squashCourts([4, 1, 2])
       const quote = await deskQuote(slot, PEOPLE_IDS.jihCustomer)
@@ -779,7 +831,7 @@ describe('DeskBookingsController', () => {
       )
       // One charge part for the order's total, one e-mail row for the order.
       expect((await stored(id)).order.dueParts).toEqual([
-        { seq: 1, purpose: 'charge', amountMinor: 96_000, dueAt: new Date(NOW) },
+        { seq: 1, purpose: 'charge', amountMinor: 96_000, dueAt: jihAt(D, '20:00') },
       ])
       const rows = await outboxOf(PEOPLE_IDS.jihCustomer)
       expect(

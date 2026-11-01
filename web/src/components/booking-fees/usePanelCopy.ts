@@ -127,8 +127,8 @@ export const usePanelCopy = () => {
           ? t(booking.payLater ? 'receptionBooking.panel.payLater' : 'receptionBooking.panel.payAtDesk')
           : null
       const debt =
-        booking.customerDebtMinor > 0
-          ? t('receptionBooking.panel.otherDebt', { amount: money(booking.customerDebtMinor) })
+        booking.customerOtherDebtMinor > 0
+          ? t('receptionBooking.panel.otherDebt', { amount: money(booking.customerOtherDebtMinor) })
           : null
       return join([way, debt]) || null
     },
