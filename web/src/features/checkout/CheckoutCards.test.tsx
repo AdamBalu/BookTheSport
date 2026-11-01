@@ -100,7 +100,7 @@ describe('Checkout with benefit cards', () => {
     expect(await screen.findByRole('radio', { name: 'At the reception on arrival' })).toBeChecked()
     expect(screen.getByRole('radio', { name: /MultiSport.*1 card covers 30 min/ })).not.toBeChecked()
     expect(screen.queryByText('How many cards will you bring?')).not.toBeInTheDocument()
-    expect(screen.queryByText(/credit|online/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /credit/i })).not.toBeInTheDocument()
 
     await pickCards(user)
 

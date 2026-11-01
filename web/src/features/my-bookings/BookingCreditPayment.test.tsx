@@ -165,6 +165,6 @@ describe('the booking detail, paying from credit', () => {
     await user.click(await screen.findByRole('button', { name: `Pay from credit ${czk(20000)}` }))
 
     expect(await screen.findByRole('button', { name: `Pay from credit ${czk(5000)}` })).toBeInTheDocument()
-    expect(within(document.body).getByText('Your credit balance has changed. Check the amount.')).toBeInTheDocument()
+    expect(within(document.body).getByText('The credit balance has changed. Check the amount.')).toBeInTheDocument()
   })
 })

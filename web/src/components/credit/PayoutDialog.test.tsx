@@ -97,7 +97,7 @@ describe('PayoutDialog (G-KC6)', () => {
     )
     await user.click(await inside.findByRole('button', { name: /Pay out CZK\s1,241/u }))
 
-    expect(await inside.findByText(/The credit has changed/u)).toBeInTheDocument()
+    expect(await inside.findByText(/The credit balance has changed/u)).toBeInTheDocument()
     expect(await inside.findByRole('button', { name: /Pay out CZK\s800/u })).toBeEnabled()
     expect(seen.payouts).toHaveLength(1)
   })

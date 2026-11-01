@@ -147,7 +147,7 @@ test('a stale figure is refused and the dialog shows the new one; on the termina
   })
   await send.click()
 
-  await expect(dialog.getByText('Kredit se mezitím změnil', { exact: false })).toBeVisible()
+  await expect(dialog.getByText('Zůstatek kreditu se změnil', { exact: false })).toBeVisible()
   await expect(dialog.getByRole('button', { name: /^Vyplatit 800\sKč$/ })).toBeEnabled()
   expect((await creditOf(page, ZDENEK)).balanceMinor).toBe(80000)
 

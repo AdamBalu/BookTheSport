@@ -292,7 +292,7 @@ describe('CheckoutView, paying with credit', () => {
 
     await user.click(await screen.findByRole('button', { name: `Pay ${czk(13000)}` }))
 
-    expect(await screen.findByText('Your credit balance has changed. Check the amount.')).toBeInTheDocument()
+    expect(await screen.findByText('The credit balance has changed. Check the amount.')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: `Pay ${czk(25000)}` })).toBeInTheDocument()
     expect(screen.getByText(`Uses ${plain(12000)}`)).toBeInTheDocument()
     expect(leavePage).not.toHaveBeenCalled()

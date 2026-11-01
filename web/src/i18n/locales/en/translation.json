@@ -419,7 +419,7 @@
     "CREDIT_INSUFFICIENT": "Only {{amount}} of credit is available.",
     "CREDIT_UNAVAILABLE": "The credit of an anonymised profile cannot be used.",
     "CREDIT_PAYOUT_OFF": "Credit payouts are off at this centre. Nothing was recorded.",
-    "CREDIT_CHANGED": "Your credit balance has changed. Check the amount.",
+    "CREDIT_CHANGED": "The credit balance has changed. Check the amount.",
     "ADD_ON_NAME_TAKEN": "This sport already has an add-on with this name.",
     "CATALOGUE_LIMIT_REACHED": "Limit reached: at most 50 sports, 200 courts and 30 add-ons per sport.",
     "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
