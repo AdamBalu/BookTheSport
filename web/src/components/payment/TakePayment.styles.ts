@@ -37,17 +37,36 @@ export const TenderGrid = styled('div')(({ theme }) => ({
   },
 }))
 
-// Mockup .pv-tiles4: four methods, two by two.
-export const TenderGrid4 = styled(TenderGrid)({ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' })
+// Mockup .pv-tiles4: four methods, two by two, every row as tall as the tallest.
+export const TenderGrid4 = styled(TenderGrid)({ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridAutoRows: '1fr' })
 
 // What such a tile holds, one under the other.
 export const TenderColumn = styled('span')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'flex-start',
-  gap: theme.spacing(1),
+  gap: theme.spacing(2),
   minWidth: 0,
   color: theme.vars.palette.text.primary,
+}))
+
+// Mockup .kc-tile-label: a tile's label and, on the same line, its figure. The dot sits in the gap between them, so
+// the clip takes it away when a figure too long for the line wraps under the label.
+export const TileLabel = styled('span')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  columnGap: theme.spacing(layout.gap),
+  minWidth: 0,
+  overflow: 'hidden',
+  '& > .tnum': { position: 'relative' },
+  '& > .tnum::before': {
+    content: '"·"',
+    position: 'absolute',
+    left: theme.spacing(-layout.gap),
+    width: theme.spacing(layout.gap),
+    textAlign: 'center',
+  },
 }))
 
 // Mockup .card.flat.stack: the refund section on the canvas fill.

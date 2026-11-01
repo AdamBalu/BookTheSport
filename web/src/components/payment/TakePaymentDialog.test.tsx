@@ -309,7 +309,7 @@ describe('TakePaymentDialog (G-P3)', () => {
       const inside = await dialog()
       await submit(inside, /Take CZK\s555/)
       expect(tile(inside)).not.toBeChecked()
-      expect(tile(inside).closest('label')).toHaveTextContent(/CZK\s240/)
+      expect(inside.getByText('Credit').parentElement).toHaveTextContent(/^Credit\s*CZK\s240$/)
 
       await user.click(tile(inside))
 

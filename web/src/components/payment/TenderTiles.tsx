@@ -6,7 +6,7 @@ import { Card, Check, HiddenInput } from 'src/components/form/SelectableCard.sty
 import { Grid2 } from 'src/components/Grid2'
 import { CheckIcon } from 'src/components/icons/icons'
 
-import { Section, TenderColumn, TenderGrid, TenderGrid4, TileLine } from './TakePayment.styles'
+import { Section, TenderColumn, TenderGrid, TenderGrid4, TileLabel, TileLine } from './TakePayment.styles'
 
 import type { DESK_TENDER_TILES } from './deskTenders'
 import type { DeskTender } from 'src/api/model'
@@ -20,7 +20,7 @@ type TenderTilesProps = {
 }
 
 // G-P3, G-KC5, G-V10: the methods as tiles, any of them. Two stand wide, three take three columns and four two by two,
-// each holding its icon and label over the server's figure.
+// each holding its icon over its label, the server's figure on the label's line.
 export const TenderTiles = ({ tiles, creditMinor, isPicked, onToggle }: TenderTilesProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -43,14 +43,16 @@ export const TenderTiles = ({ tiles, creditMinor, isPicked, onToggle }: TenderTi
             />
             <Inside>
               <Icon />
-              <Typography variant="subtitle1" component="span" className="grow">
-                {t(labelKey)}
-              </Typography>
-              {tender === 'credit' && (
-                <Typography variant="caption" component="span" className="tnum">
-                  {money(creditMinor ?? 0)}
+              <TileLabel className="grow">
+                <Typography variant="subtitle1" component="span">
+                  {t(labelKey)}
                 </Typography>
-              )}
+                {tender === 'credit' && (
+                  <Typography variant="caption" component="span" className="tnum">
+                    {money(creditMinor ?? 0)}
+                  </Typography>
+                )}
+              </TileLabel>
             </Inside>
             <Check round aria-hidden>
               <CheckIcon />
