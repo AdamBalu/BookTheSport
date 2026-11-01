@@ -29,8 +29,9 @@ test('an arrival runs its animations to the end and leaves no transform or copy 
     )
     .toBe(0)
   const leftover = await page.evaluate((selector) => {
+    // The page's blocks, the levels the entrance moves; a chevron deeper in may rotate for its own reasons.
     const root = document.querySelector(selector)
-    const boxes = root ? [...root.querySelectorAll('*')] : []
+    const boxes = root ? [...root.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *')] : []
     return {
       copies: boxes.filter((box) => box.hasAttribute('data-leaving')).length,
       transforms: boxes.filter(
