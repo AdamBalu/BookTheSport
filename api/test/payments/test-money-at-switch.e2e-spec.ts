@@ -314,7 +314,7 @@ describe('Test money at the switch to live', () => {
       expect(await ledgerSum()).toBe(0)
     })
 
-    it('a product bought with test money, refunded after the switch: no credit either', async () => {
+    it('a product bought with test money can no longer be voided for money after the switch: no credit either', async () => {
       const product = await f.mix8({ name: `Mix 8 ${String((slot += 1))}` })
       const paymentId = startedId(
         await post(`/${ME_PATH}/${MY_PRODUCT_ORDERS_PATH}`, 'test-customer').send({
@@ -329,12 +329,18 @@ describe('Test money at the switch to live', () => {
 
       const { orderId } = await onJih((tx) => tx.paymentPart.findFirstOrThrow({ where: { paymentId } }))
       const { id: passId } = await onJih((tx) => tx.pass.findFirstOrThrow({ where: { orderLine: { orderId } } }))
-      await post(`/reception/passes/${passId}/void`, 'test-reception-refund')
-        .send({ clientRequestId: randomUUID(), target: 'credit', reason: 'customer_request' })
-        .expect(200)
+      const refused = await post(`/reception/passes/${passId}/void`, 'test-reception-refund').send({
+        clientRequestId: randomUUID(),
+        target: 'credit',
+        reason: 'customer_request',
+      })
+      expect({ status: refused.status, code: (refused.body as { code: string }).code }).toEqual({
+        status: 409,
+        code: 'HOLDING_VOID',
+      })
 
       expect(await balanceOf()).toBe(0)
-      expect(await refundsOf(paymentId)).toEqual([expect.objectContaining({ target: 'original_method' })])
+      expect(await refundsOf(paymentId)).toEqual([])
     })
 
     it('a test top-up whose gateway refund fails after the switch gives no credit back', async () => {

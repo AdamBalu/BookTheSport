@@ -30,7 +30,9 @@ import {
   EntryDraft,
   LedgerActor,
   paymentEntries,
+  tenderPosting,
 } from '../ledger/posting'
+import { voucherRedeemEntries } from '../ledger/product-postings'
 import { RefundInitiator, RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
 import {
   capToShares,
@@ -131,11 +133,46 @@ const partition = <T>(rows: readonly T[], test: (row: T) => boolean): [T[], T[]]
 /** The tenders that can settle something with test money and be undone: a voucher or a pass is its own thing, not money. */
 const VOIDABLE_TENDERS: readonly Tender[] = [Tender.gateway, Tender.credit]
 
-/** A top-up voids itself (credit design §2.9); a product delivered stays delivered, with its own void route. */
+/** A top-up voids itself (credit design §2.9); a holding's sale goes through `TestHoldingVoids`, which decides it whole. */
 const NOT_VOIDED_LINES: readonly OrderLineKind[] = [OrderLineKind.credit_top_up, OrderLineKind.product]
 
-type TestPayment = Pick<Payment, 'id' | 'tender' | 'paidAt'> & {
+type TestPayment = Pick<Payment, 'id' | 'tender' | 'giftVoucherId'> & {
   customerProfile: { id: string; mergedIntoId: string | null }
+}
+
+/** What the switch took back from courts and debts: what `GET .../mode/preview` counts, and `syncPaid`'s bookings. */
+interface TestPaymentsVoided {
+  voidedMinor: number
+  voidedCount: number
+  courtBookingIds: string[]
+  debtCount: number
+  bookingIds: string[]
+}
+
+type BookingTimes = Map<string, { startsAt: Date; endsAt: Date }>
+
+/** A court still to come: not ended, not started. A part on no booking, or one already played, is not. */
+const toCome = (part: RemainingPart, timeOf: BookingTimes, now: Date): boolean => {
+  const time = part.bookingId === null ? undefined : timeOf.get(part.bookingId)
+  return time !== undefined && ACTIVE.includes(part.bookingStatus ?? BookingStatus.cancelled) && time.startsAt > now
+}
+
+interface UndonePart {
+  orderId: string
+  orderDuePartId: string
+  bookingId: string | null
+  amountMinor: number
+}
+
+/** The payment's own posting with opposite signs: each tender's money goes back where it came from. */
+const undoneEntries = (payment: TestPayment, undone: readonly UndonePart[], amountMinor: number): EntryDraft[] => {
+  const { customerProfile, giftVoucherId } = payment
+  if (payment.tender === Tender.credit)
+    return creditSpendEntries(customerProfile.mergedIntoId ?? customerProfile.id, undone)
+  if (payment.tender !== Tender.voucher)
+    return paymentEntries({ tender: payment.tender, amountMinor: 0 - amountMinor, roundingMinor: 0 }, undone)
+  if (giftVoucherId === null) throw new Error('A voucher payment names its voucher.')
+  return voucherRedeemEntries(giftVoucherId, undone)
 }
 
 type RefundAsk = Pick<RefundRequest, 'orderId' | 'amountMinor' | 'target' | 'initiator'> & { bookingId: string | null }
@@ -260,11 +297,7 @@ export class RefundsService {
    * unpaid, for the caller's `syncPaid`. Test documents stay as they are. A stamp keeps a later switch off a payment, and
    * takes it out of the refund walk.
    */
-  async voidTestPayments(
-    tx: TenantTx,
-    actor: LedgerActor,
-    now: Date,
-  ): Promise<{ voidedMinor: number; voidedCount: number; bookingIds: string[] }> {
+  async voidTestPayments(tx: TenantTx, actor: LedgerActor, now: Date): Promise<TestPaymentsVoided> {
     const payments = await tx.payment.findMany({
       where: {
         status: PaymentStatus.paid,
@@ -276,42 +309,143 @@ export class RefundsService {
       select: {
         id: true,
         tender: true,
+        giftVoucherId: true,
         paidAt: true,
         customerProfile: { select: { id: true, mergedIntoId: true } },
         parts: { select: { orderId: true } },
       },
       orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
     })
-    const orderIds = payments.flatMap((payment) => payment.parts.map((part) => part.orderId))
-    for (const orderId of [...new Set(orderIds)].sort())
-      await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+    await this.lockOrdersOf(tx, payments)
     const remaining = await this.remainingOf(tx, { paymentId: { in: payments.map((payment) => payment.id) } })
-    const times = await tx.booking.findMany({
-      where: { id: { in: remaining.flatMap((part) => (part.bookingId === null ? [] : [part.bookingId])) } },
-      select: { id: true, startsAt: true, endsAt: true },
-    })
-    const timeOf = new Map(times.map((row) => [row.id, row]))
+    const timeOf = await this.timesOf(tx, remaining)
     let voidedMinor = 0
     let voidedCount = 0
-    const bookingIds = new Set<string>()
+    const courtIds = new Set<string>()
+    const debts = new Map<string, string | null>()
     for (const payment of payments) {
-      const parts = remaining.filter((part) => {
-        if (part.paymentId !== payment.id) return false
+      const mine = remaining.filter((part) => part.paymentId === payment.id)
+      const courts = mine.filter((part) => toCome(part, timeOf, now))
+      const owed = mine.filter((part) => {
+        if (payment.tender !== Tender.gateway || courts.includes(part)) return false
         const time = part.bookingId === null ? undefined : timeOf.get(part.bookingId)
-        const toCome =
-          time !== undefined && ACTIVE.includes(part.bookingStatus ?? BookingStatus.cancelled) && time.startsAt > now
-        if (toCome) return true
-        if (payment.tender !== Tender.gateway) return false
         const playedBeforePaid = time !== undefined && payment.paidAt !== null && time.endsAt <= payment.paidAt
         return part.purpose === DuePartPurpose.fee || playedBeforePaid
       })
-      if (parts.length === 0) continue
-      voidedMinor += await this.postVoid(tx, payment, parts, actor, now)
+      if (courts.length + owed.length === 0) continue
+      voidedMinor += await this.postVoid(tx, payment, [...courts, ...owed], actor, now)
       voidedCount += 1
       await tx.payment.update({ where: { id: payment.id }, data: { testCreditVoidedAt: now } })
-      for (const { bookingId } of parts) if (bookingId !== null) bookingIds.add(bookingId)
+      for (const { bookingId } of courts) if (bookingId !== null) courtIds.add(bookingId)
+      for (const { orderDuePartId, bookingId } of owed) debts.set(`${orderDuePartId}|${bookingId ?? ''}`, bookingId)
     }
-    return { voidedMinor, voidedCount, bookingIds: [...bookingIds] }
+    const debtBookingIds = [...debts.values()].flatMap((bookingId) => (bookingId === null ? [] : [bookingId]))
+    return {
+      voidedMinor,
+      voidedCount,
+      courtBookingIds: [...courtIds],
+      debtCount: debts.size,
+      bookingIds: [...new Set([...courtIds, ...debtBookingIds])],
+    }
+  }
+
+  /**
+   * The money on a sale's order at the switch: what this test payment still has on it, and what else has, which is what
+   * decides whether its holding can be voided whole (`TestHoldingVoids`). The caller locked the order.
+   */
+  async testSaleMoneyOf(
+    tx: TenantTx,
+    paymentId: string,
+    orderId: string,
+  ): Promise<{ testMinor: number; besideMinor: number }> {
+    const [test, beside] = partition(await this.remainingOf(tx, { orderId }), (part) => part.paymentId === paymentId)
+    const sumOf = (rows: readonly RemainingPart[]) => rows.reduce((sum, part) => sum + part.remainingMinor, 0)
+    return { testMinor: sumOf(test), besideMinor: sumOf(beside) }
+  }
+
+  /**
+   * Up to `amountMinor` of a test gateway payment taken back from its order against `gateway_clearing`, and the stamp that
+   * takes all of the payment out of the refund walk: what is left of it stays settled, on what was already played.
+   */
+  async voidTestSale(
+    tx: TenantTx,
+    paymentId: string,
+    amountMinor: number,
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<number> {
+    const payment = await tx.payment.findUniqueOrThrow({
+      where: { id: paymentId },
+      select: {
+        id: true,
+        tender: true,
+        giftVoucherId: true,
+        customerProfile: { select: { id: true, mergedIntoId: true } },
+      },
+    })
+    let left = amountMinor
+    const parts = (await this.remainingOf(tx, { paymentId })).flatMap((part): RemainingPart[] => {
+      const remainingMinor = Math.min(left, part.remainingMinor)
+      left -= remainingMinor
+      return remainingMinor === 0 ? [] : [{ ...part, remainingMinor }]
+    })
+    const voidedMinor = parts.length === 0 ? 0 : await this.postVoid(tx, payment, parts, actor, now)
+    await tx.payment.update({ where: { id: paymentId }, data: { testCreditVoidedAt: now } })
+    return voidedMinor
+  }
+
+  /**
+   * A voucher bought with test money stops paying for what is to come (credit design §2.9): each draw on a court still to
+   * come goes back on the voucher, and that booking owes. A court already played stays settled. Every draw is stamped, also
+   * one with nothing to return, so no later refund can turn that money into credit. The caller holds the voucher's lock.
+   */
+  async voidTestVoucherDraws(
+    tx: TenantTx,
+    voucherId: string,
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<{ bookingIds: string[] }> {
+    const payments = await tx.payment.findMany({
+      where: {
+        status: PaymentStatus.paid,
+        tender: Tender.voucher,
+        giftVoucherId: voucherId,
+        testCreditVoidedAt: null,
+      },
+      select: {
+        id: true,
+        tender: true,
+        giftVoucherId: true,
+        customerProfile: { select: { id: true, mergedIntoId: true } },
+        parts: { select: { orderId: true } },
+      },
+      orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+    })
+    await this.lockOrdersOf(tx, payments)
+    const remaining = await this.remainingOf(tx, { paymentId: { in: payments.map((payment) => payment.id) } })
+    const timeOf = await this.timesOf(tx, remaining)
+    const bookingIds = new Set<string>()
+    for (const payment of payments) {
+      const courts = remaining.filter((part) => part.paymentId === payment.id && toCome(part, timeOf, now))
+      if (courts.length > 0) await this.postVoid(tx, payment, courts, actor, now)
+      await tx.payment.update({ where: { id: payment.id }, data: { testCreditVoidedAt: now } })
+      for (const { bookingId } of courts) if (bookingId !== null) bookingIds.add(bookingId)
+    }
+    return { bookingIds: [...bookingIds] }
+  }
+
+  private async lockOrdersOf(tx: TenantTx, payments: readonly { parts: { orderId: string }[] }[]): Promise<void> {
+    const orderIds = payments.flatMap((payment) => payment.parts.map((part) => part.orderId))
+    for (const orderId of [...new Set(orderIds)].sort())
+      await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+  }
+
+  private async timesOf(tx: TenantTx, parts: readonly RemainingPart[]): Promise<BookingTimes> {
+    const times = await tx.booking.findMany({
+      where: { id: { in: parts.flatMap((part) => (part.bookingId === null ? [] : [part.bookingId])) } },
+      select: { id: true, startsAt: true, endsAt: true },
+    })
+    return new Map(times.map((row) => [row.id, row]))
   }
 
   /** The payment's own kind with opposite signs on these parts, so the order owes them again; answers the sum. */
@@ -329,15 +463,11 @@ export class RefundsService {
       amountMinor: 0 - remainingMinor,
     }))
     const amountMinor = parts.reduce((sum, part) => sum + part.remainingMinor, 0)
-    const { customerProfile } = payment
     await this.ledger.post(tx, {
-      kind: payment.tender === Tender.credit ? LedgerTransactionKind.credit_spend : LedgerTransactionKind.payment,
+      kind: tenderPosting(payment.tender).kind,
       actor,
       occurredAt: now,
-      entries:
-        payment.tender === Tender.credit
-          ? creditSpendEntries(customerProfile.mergedIntoId ?? customerProfile.id, undone)
-          : paymentEntries({ tender: payment.tender, amountMinor: 0 - amountMinor, roundingMinor: 0 }, undone),
+      entries: undoneEntries(payment, undone, amountMinor),
     })
     return amountMinor
   }

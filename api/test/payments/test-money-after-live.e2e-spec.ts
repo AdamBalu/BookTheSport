@@ -407,8 +407,9 @@ describe('Test money landing after the switch to live', () => {
         await goLive()
         const before = await moneyFacts()
         const booking = started.bookingId === null ? null : await bookingOf(started.bookingId)
-        // The switch has dealt with it, once (test-money-at-switch): a court or a debt owes again, a product stays delivered.
-        const outcome = kind === 'product order' ? 'paid' : 'failed'
+        // The switch has dealt with it, once (test-money-at-switch, test-holdings-at-switch): a court or a debt owes again,
+        // a product is voided with no refund.
+        const outcome = 'failed'
         const bookingStatus = kind === 'debt' ? 'completed' : 'confirmed_unpaid'
         if (booking !== null) expect(booking.status).toBe(bookingStatus)
 

@@ -156,24 +156,74 @@ export class HoldingVoids {
       case 'voucher': {
         await this.vouchers.available(tx, ref.id, change.now)
         const amountMinor = await this.amountOf(tx, ref, change)
-        await this.post(tx, sale, { kind: 'gift_voucher', voucherId: ref.id }, amountMinor, change)
-        const { codeLast4 } = await tx.giftVoucher.update({
-          where: { id: ref.id },
-          data: { voidedAt: change.now },
-          select: { codeLast4: true },
-        })
-        await this.audit.record(tx, {
-          entityType: 'GiftVoucher',
-          entityId: ref.id,
-          oldValues: { voidedAt: null },
-          newValues: { voidedAt: change.now, last4: codeLast4, amountMinor },
-          anchors: { customerProfileId: sale.customerProfileId },
-        })
+        await this.endVoucher(tx, ref.id, sale, amountMinor, change)
         return amountMinor
       }
       case 'membership':
         return this.voidMembership(tx, ref, sale, change)
     }
+  }
+
+  /**
+   * Going live (credit design §2.9): the holding's row, and a membership's free-time passes, locked until commit. Under it
+   * a draw has either landed, so `courtsToCome` reads it, or waits and then reads the void.
+   */
+  async lockForSwitch(tx: TenantTx, ref: HoldingRef, now: Date): Promise<void> {
+    if (ref.kind === 'voucher') {
+      await this.vouchers.available(tx, ref.id, now)
+      return
+    }
+    for (const id of await this.passIdsOf(tx, ref)) await this.uses.lock(tx, id)
+  }
+
+  /** The bookings still to come that stand on this holding's uses. A court already played keeps its use. */
+  async courtsToCome(tx: TenantTx, ref: HoldingRef, now: Date): Promise<{ bookingId: string; orderId: string }[]> {
+    if (ref.kind === 'voucher') return []
+    const passIds = await this.passIdsOf(tx, ref)
+    const rows = await tx.booking.findMany({
+      where: {
+        status: { in: [...NOT_PLAYED] },
+        startsAt: { gt: now },
+        passUses: { some: { allowance: { passId: { in: passIds } } } },
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true, orderId: true },
+    })
+    return rows.map(({ id, orderId }) => ({ bookingId: id, orderId }))
+  }
+
+  /**
+   * The void of test money at the switch: what `void` does, less its refusals, since a switch can't stop on them. Nothing
+   * left on it voids at 0; a use on a court in play keeps its booking. The caller returned what is still to come, under
+   * `lockForSwitch`, and reverses the money. A membership gives back `change.amountMinor`; the others what they hold.
+   */
+  async voidAtSwitch(tx: TenantTx, ref: HoldingRef, sale: HoldingSale, change: HoldingVoid): Promise<number> {
+    switch (ref.kind) {
+      case 'pass': {
+        const pass = await this.uses.lock(tx, ref.id)
+        const amountMinor = (await this.ledger.passBalances(tx, [ref.id])).get(ref.id) ?? 0
+        await this.post(tx, sale, { kind: 'pass', passId: ref.id }, amountMinor, change)
+        await this.endPass(tx, pass, sale, amountMinor, change)
+        return amountMinor
+      }
+      case 'voucher': {
+        const amountMinor = (await this.ledger.voucherBalances(tx, [ref.id])).get(ref.id) ?? 0
+        await this.endVoucher(tx, ref.id, sale, amountMinor, change)
+        return amountMinor
+      }
+      case 'membership':
+        return this.voidMembership(tx, ref, sale, change)
+    }
+  }
+
+  private async passIdsOf(tx: TenantTx, ref: HoldingRef): Promise<string[]> {
+    if (ref.kind === 'pass') return [ref.id]
+    const passes = await tx.pass.findMany({
+      where: { membershipId: ref.id, voidedAt: null },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    })
+    return passes.map(({ id }) => id)
   }
 
   /**
@@ -244,6 +294,28 @@ export class HoldingVoids {
       actor,
       occurredAt: now,
       entries: voidEntries({ orderId: sale.orderId, orderDuePartId: sale.duePartId, holding, amountMinor }),
+    })
+  }
+
+  private async endVoucher(
+    tx: TenantTx,
+    voucherId: string,
+    sale: HoldingSale,
+    amountMinor: number,
+    change: HoldingVoid,
+  ): Promise<void> {
+    await this.post(tx, sale, { kind: 'gift_voucher', voucherId }, amountMinor, change)
+    const { codeLast4 } = await tx.giftVoucher.update({
+      where: { id: voucherId },
+      data: { voidedAt: change.now },
+      select: { codeLast4: true },
+    })
+    await this.audit.record(tx, {
+      entityType: 'GiftVoucher',
+      entityId: voucherId,
+      oldValues: { voidedAt: null },
+      newValues: { voidedAt: change.now, last4: codeLast4, amountMinor },
+      anchors: { customerProfileId: sale.customerProfileId },
     })
   }
 

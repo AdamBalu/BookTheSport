@@ -9863,6 +9863,37 @@
         ]
       }
     },
+    "/payment-gateway/mode/preview": {
+      "get": {
+        "operationId": "PaymentGateway_previewLive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentGatewayModePreviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payment-gateway"
+        ]
+      }
+    },
     "/payment-gateway/test": {
       "post": {
         "operationId": "PaymentGateway_test",
@@ -28033,6 +28064,29 @@
         },
         "required": [
           "testMode"
+        ]
+      },
+      "PaymentGatewayModePreviewDto": {
+        "type": "object",
+        "properties": {
+          "futureBookingCount": {
+            "type": "number"
+          },
+          "debtCount": {
+            "type": "number"
+          },
+          "creditMinor": {
+            "type": "number"
+          },
+          "holdingCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "futureBookingCount",
+          "debtCount",
+          "creditMinor",
+          "holdingCount"
         ]
       },
       "PaymentGatewayTestDto": {

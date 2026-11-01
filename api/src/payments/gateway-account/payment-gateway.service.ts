@@ -21,11 +21,13 @@ import { TenantDb } from '../../tenancy/tenant-db.service'
 import { webOriginOf } from '../../utils/web-origin.utils'
 import { COMGATE_NOTIFY_PATH } from '../config'
 import { GatewayCredentials, gatewayOf, PAYMENT_GATEWAYS, PaymentGateways } from '../gateway/payment-gateway.port'
+import { TestHoldingVoids } from '../products/test-holding-voids.service'
 import { GatewayCredentialsService } from './gateway-credentials.service'
 import { GatewaySecretCipher } from './gateway-secret.cipher'
 import {
   PatchPaymentGatewayModeDto,
   PaymentGatewayDto,
+  PaymentGatewayModePreviewDto,
   PaymentGatewayTestDto,
   PutPaymentGatewayDto,
 } from './payment-gateway.dto'
@@ -35,6 +37,25 @@ import { GatewayAccountFields, PaymentGatewayMapper } from './payment-gateway.ma
 const PROVIDER = PaymentProvider.comgate
 
 const ACCOUNT_SELECT = { id: true, provider: true, merchantId: true, testMode: true, createdAt: true } as const
+
+/** What one walk of `voidTestMoney` took back: the audit entry's sums, and the preview's figures. */
+interface TestMoneyTaken {
+  testCreditVoidedMinor: number
+  testCreditVoidedCount: number
+  testPaymentsVoidedMinor: number
+  testPaymentsVoidedCount: number
+  testHoldingsVoidedMinor: number
+  testHoldingsVoidedCount: number
+  testFutureBookingCount: number
+  testDebtCount: number
+}
+
+/** Carries the preview's answer out of the transaction it rolls back. */
+class PreviewRolledBack extends Error {
+  constructor(readonly taken: TestMoneyTaken | null) {
+    super('A preview of the switch changes nothing.')
+  }
+}
 
 const noAccount = () =>
   new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'The centre has no payment gateway connected.')
@@ -57,6 +78,7 @@ export class PaymentGatewayService {
     private readonly actors: ActorContextStore,
     private readonly topUps: CreditTopUpsService,
     private readonly refunds: RefundsService,
+    private readonly holdings: TestHoldingVoids,
     private readonly bookingSettlement: BookingSettlementService,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
@@ -98,11 +120,7 @@ export class PaymentGatewayService {
     const current = await this.findActive()
     if (!current) throw noAccount()
     if (current.testMode === dto.testMode) return this.toDto(current)
-    const saved = await this.txHost.tx.paymentGatewayAccount.update({
-      where: { id: current.id },
-      data: { testMode: dto.testMode, updatedBy: this.scope.updatedBy() },
-      select: ACCOUNT_SELECT,
-    })
+    const saved = await this.saveMode(current.id, dto.testMode)
     const voided = dto.testMode ? null : await this.voidTestMoney()
     await this.audit.record(this.txHost.tx, {
       entityType: 'PaymentGatewayAccount',
@@ -117,20 +135,59 @@ export class PaymentGatewayService {
   }
 
   /**
-   * Same transaction as the switch (credit design §2.9), after the row: a test payment landing now then voids itself. What
-   * paid for a court or a debt first, so the credit it drew is back on the balance for the voids that follow. The status
-   * change, by this admin, and the sums in this entry are what staff read: the bookings stay on the calendar, unpaid.
+   * What the switch to live would take back, for its dialog: the switch itself, in a transaction that rolls back, so the
+   * two can't disagree and credit's walk needs no second telling. It takes the switch's locks for that moment. A centre
+   * already live has nothing to take back.
    */
-  private async voidTestMoney(): Promise<Record<string, number>> {
+  async previewLive(): Promise<PaymentGatewayModePreviewDto> {
+    let taken: TestMoneyTaken | null
+    try {
+      await this.tenantDb.run(this.scope.centreId(), async () => {
+        await this.scope.lock()
+        const current = await this.findActive()
+        if (!current) throw noAccount()
+        if (!current.testMode) throw new PreviewRolledBack(null)
+        await this.saveMode(current.id, false)
+        throw new PreviewRolledBack(await this.voidTestMoney())
+      })
+      throw new Error('A preview always rolls back.')
+    } catch (err: unknown) {
+      if (!(err instanceof PreviewRolledBack)) throw err
+      ;({ taken } = err)
+    }
+    return {
+      futureBookingCount: taken?.testFutureBookingCount ?? 0,
+      debtCount: taken?.testDebtCount ?? 0,
+      creditMinor: taken?.testCreditVoidedMinor ?? 0,
+      holdingCount: taken?.testHoldingsVoidedCount ?? 0,
+    }
+  }
+
+  private saveMode(id: string, testMode: boolean) {
+    return this.txHost.tx.paymentGatewayAccount.update({
+      where: { id },
+      data: { testMode, updatedBy: this.scope.updatedBy() },
+      select: ACCOUNT_SELECT,
+    })
+  }
+
+  /**
+   * Same transaction as the switch (credit design §2.9), after the row: a test payment landing now then voids itself. What
+   * paid for a court or a debt first, then the holdings test money bought, so the credit a court drew is back on the balance
+   * for the voids that follow. The status change, by this admin, and the sums in this entry are what staff read: the
+   * bookings stay on the calendar, unpaid. Runs for the switch and for its preview, which rolls back.
+   */
+  private async voidTestMoney(): Promise<TestMoneyTaken> {
     const { staff } = this.actors.get()
     if (!staff) throw new Error('A configuration route needs a staff actor (Access.staff).')
     const tx = this.txHost.tx
     const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
     const now = new Date()
     const payments = await this.refunds.voidTestPayments(tx, actor, now)
+    const holdings = await this.holdings.voidAll(tx, { actor, updatedBy: staff.userAccountId, now })
     await this.bookingSettlement.syncPaid(
       tx,
-      payments.bookingIds,
+      [...payments.bookingIds, ...holdings.bookingIds],
       { kind: ActorKind.staff, accountId: staff.userAccountId },
       now,
     )
@@ -140,6 +197,10 @@ export class PaymentGatewayService {
       testCreditVoidedCount: credit.voidedCount,
       testPaymentsVoidedMinor: payments.voidedMinor,
       testPaymentsVoidedCount: payments.voidedCount,
+      testHoldingsVoidedMinor: holdings.voidedMinor,
+      testHoldingsVoidedCount: holdings.holdingCount,
+      testFutureBookingCount: new Set([...payments.courtBookingIds, ...holdings.bookingIds]).size,
+      testDebtCount: payments.debtCount + holdings.debtCount,
     }
   }
 

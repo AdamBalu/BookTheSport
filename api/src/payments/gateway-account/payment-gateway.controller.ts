@@ -15,10 +15,17 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { NoBodyLog } from '../../logging/no-body-log.decorator'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
-import { GATEWAY_MODE_PATH, GATEWAY_TEST_PATH, PAYMENT_GATEWAY_PATH, PAYMENT_GATEWAY_TAG } from '../config'
+import {
+  GATEWAY_MODE_PATH,
+  GATEWAY_MODE_PREVIEW_PATH,
+  GATEWAY_TEST_PATH,
+  PAYMENT_GATEWAY_PATH,
+  PAYMENT_GATEWAY_TAG,
+} from '../config'
 import {
   PatchPaymentGatewayModeDto,
   PaymentGatewayDto,
+  PaymentGatewayModePreviewDto,
   PaymentGatewayTestDto,
   PutPaymentGatewayDto,
 } from './payment-gateway.dto'
@@ -66,6 +73,14 @@ export class PaymentGatewayController {
   @HttpCode(200)
   patchMode(@Body() body: PatchPaymentGatewayModeDto): Promise<PaymentGatewayDto> {
     return this.paymentGatewayService.patchMode(body)
+  }
+
+  @ManualTenantTransaction()
+  @Get(GATEWAY_MODE_PREVIEW_PATH)
+  @ApiOkResponse({ type: PaymentGatewayModePreviewDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  previewLive(): Promise<PaymentGatewayModePreviewDto> {
+    return this.paymentGatewayService.previewLive()
   }
 
   @ManualTenantTransaction()

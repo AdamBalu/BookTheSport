@@ -38,6 +38,24 @@ export class PaymentGatewayDto {
   liveAllowed: boolean
 }
 
+/** What the switch to live would take back now (credit design §2.9): the switch itself, rolled back. */
+export class PaymentGatewayModePreviewDto {
+  /** Courts still to come that test money, or a holding bought with it, paid for: they go back to unpaid. */
+  @ApiProperty()
+  futureBookingCount: number
+
+  /** Debts test money settled, and the test share of a holding part-paid with real money: owed again. */
+  @ApiProperty()
+  debtCount: number
+
+  @ApiProperty()
+  creditMinor: number
+
+  /** Passes, vouchers and memberships bought with test money: voided. */
+  @ApiProperty()
+  holdingCount: number
+}
+
 export class PutPaymentGatewayDto {
   @IsString()
   @Matches(MERCHANT_ID)

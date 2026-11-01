@@ -52,15 +52,21 @@ const TEST_TOP_UP_SELECT = {
 type TestTopUp = Prisma.PaymentGetPayload<{ select: typeof TEST_TOP_UP_SELECT }>
 
 /**
- * A refund of test money that became credit, which nothing has voided yet (credit design §2.9). Gateway money only: a draw
- * on credit going back is the customer's own credit returning, and what of it was test money is its top-up's to void.
+ * A refund of test money that became credit, which nothing has voided yet (credit design §2.9). Gateway money, or a draw on
+ * a voucher the switch voided (it stamped that draw first): an expired voucher's money goes to credit. A draw on credit
+ * going back is the customer's own credit returning, and what of it was test money is its top-up's to void.
  */
 const UNVOIDED_TEST_REFUND = {
   target: RefundTarget.credit,
   status: RefundStatus.accepted,
   reversalTransactionId: null,
   testCreditVoidedAt: null,
-  payment: { testMode: true, tender: Tender.gateway },
+  payment: {
+    OR: [
+      { testMode: true, tender: Tender.gateway },
+      { tender: Tender.voucher, testCreditVoidedAt: { not: null } },
+    ],
+  },
 } satisfies Prisma.RefundWhereInput
 
 const TEST_REFUND_SELECT = {
