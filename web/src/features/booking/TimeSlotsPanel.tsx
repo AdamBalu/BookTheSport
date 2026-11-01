@@ -41,7 +41,7 @@ const NOTHING_CHOSEN: readonly Block[] = []
 
 // Time slots mode (screen-booking-timeslots): "Délka hry" and the surface filter (shown when the courts differ), then
 // day columns from the chosen date, as many as fit, each listing its times, with the court map when there are several
-// courts. One row is open at a time, and rows holding a chosen court stay open. One order is one day, so a tap on another day starts over there. The summary is the phone's dock or, from 1280 px, the floating bar. When
+// courts. One row is open at a time, and rows holding a chosen court stay open until their count button folds them. One order is one day, so a tap on another day starts over there. The summary is the phone's dock or, from 1280 px, the floating bar. When
 // nothing in the whole range can be booked, the first day's sold-out or closed card stands instead.
 export const TimeSlotsPanel = ({
   activity,
@@ -66,7 +66,7 @@ export const TimeSlotsPanel = ({
       ? params.minutes
       : activity.defaultMinutes
   const surface = params.surface !== null && activity.surfaces.includes(params.surface) ? params.surface : undefined
-  const { openStartOf, openRow } = useOpenRow(`${activity.id} ${String(minutes)} ${surface ?? ''}`)
+  const { openStartOf, isFolded, openRow, foldRow } = useOpenRow(`${activity.id} ${String(minutes)} ${surface ?? ''}`)
   const lastDay = addDays(today, activity.horizonDays)
   const days = columnDays(date, count, lastDay)
   const slotsOf = (day: string) =>
@@ -172,6 +172,7 @@ export const TimeSlotsPanel = ({
 
   const stableTap = useLatestCallback(tap)
   const stableOpen = useLatestCallback(openRow)
+  const stableFold = useLatestCallback(foldRow)
 
   const first = columns[0]?.data
   if (first && columns.every(({ data }) => data && data.state !== 'free'))
@@ -191,7 +192,9 @@ export const TimeSlotsPanel = ({
           limited={limited && day === selectionDay}
           step={settled ? null : index}
           openStart={openStartOf(day)}
+          isFolded={isFolded}
           onOpen={stableOpen}
+          onFold={stableFold}
           onTap={stableTap}
         />
       ))}

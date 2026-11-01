@@ -27,7 +27,9 @@ type DayColumnProps = {
   limited: boolean
   step: number | null
   openStart: number | null
+  isFolded: (day: string, start: number) => boolean
   onOpen: (day: string, start: number | null) => void
+  onFold: (day: string, start: number) => void
   onTap: (day: string, resourceId: string, start: number, courtLimit: number) => void
 }
 
@@ -46,7 +48,9 @@ export const DayColumn = ({
   limited,
   step,
   openStart,
+  isFolded,
   onOpen,
+  onFold,
   onTap,
 }: DayColumnProps) => {
   const { t, i18n } = useTranslation()
@@ -64,6 +68,12 @@ export const DayColumn = ({
       onOpen(day, start)
     },
     [onOpen, day],
+  )
+  const foldHere = useCallback(
+    (start: number) => {
+      onFold(day, start)
+    },
+    [onFold, day],
   )
   const tapHere = useCallback(
     (resourceId: string, start: number) => {
@@ -114,7 +124,9 @@ export const DayColumn = ({
               picks={picks}
               limited={limited}
               open={!stale && openStart === row.start}
+              folded={isFolded(day, row.start)}
               onOpen={openHere}
+              onFold={foldHere}
               onTap={tapHere}
             />
           ),

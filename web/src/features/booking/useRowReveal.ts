@@ -4,9 +4,10 @@ import { motion, reducedMotionQuery } from 'src/app/motion'
 
 const heightOf = (element: Element | null | undefined) => (element instanceof HTMLElement ? element.offsetHeight : 0)
 
-// A time row's swap between its count and its courts: the row eases to the content's height (a chip's check can wrap it
-// too, hence `contentKey`) and the new content fades in. Nothing runs on mount, on a day's new data, or when the map's
-// picks change (`picksKey`), which change every row at once. The returned function moves focus to the content of the next swap: the first usable chip, or the count button.
+// A time row's courts opening under its count button or closing: the row eases to the content's height (a chip's check can
+// wrap it too, hence `contentKey`) and the courts fade in. Nothing runs on mount, on a day's new data, or when the map's
+// picks change (`picksKey`), which change every row at once. The returned function moves focus at the next swap: to the
+// first usable chip when the row opens, to the count button when it closes.
 export const useRowReveal = (
   slot: RefObject<HTMLElement | null>,
   revealed: boolean,
@@ -43,13 +44,14 @@ export const useRowReveal = (
     const reduced = window.matchMedia(reducedMotionQuery).matches
 
     if (swapped) {
-      content.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: reduced ? motion.state / 2 : motion.state,
-        easing: motion.ease,
-      })
+      if (revealed)
+        content.lastElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: reduced ? motion.state / 2 : motion.state,
+          easing: motion.ease,
+        })
       if (focusPending.current) {
         focusPending.current = false
-        const target = content instanceof HTMLButtonElement ? content : content.querySelector('button:enabled')
+        const target = content.querySelector(revealed ? 'button[aria-pressed]:enabled' : 'button[aria-expanded]')
         if (target instanceof HTMLElement) target.focus()
       }
     }

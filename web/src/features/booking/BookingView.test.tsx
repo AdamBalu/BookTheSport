@@ -230,7 +230,9 @@ describe('BookingView', () => {
     )
     await reveal(COUNT_1800())
     const kurt2 = await screen.findByRole('button', { name: KURT2_1800 })
-    expect(within(screen.getByRole('group', { name: '18:00' })).getAllByRole('button')).toHaveLength(3)
+    expect(
+      within(screen.getByRole('group', { name: '18:00' })).getAllByRole('button', { pressed: false }),
+    ).toHaveLength(3)
     expect(kurt2).toHaveTextContent(/^Kurt 2$/)
     expect(kurt2).toHaveAttribute('data-resource-id', KURT(2))
     expect(screen.queryByRole('button', { name: /^Kurt 4,/ })).not.toBeInTheDocument()
@@ -790,6 +792,46 @@ describe('BookingView day columns (screen-booking-timeslots T1–T20)', () => {
     await reveal(COUNT_1800())
     await userEvent.click(await screen.findByRole('button', { name: KURT1_1800 }))
     await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: KURT1_1800 })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('toggles a row with its count button', async () => {
+    renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
+    const count = screen.getByRole('button', { name: COUNT_1800() })
+    expect(count).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByRole('button', { name: KURT1_1800 })).toBeInTheDocument()
+    await userEvent.click(count)
+    expect(count).toHaveAttribute('aria-expanded', 'false')
+    expect(count).toHaveFocus()
+    expect(screen.queryByRole('button', { name: KURT1_1800 })).not.toBeInTheDocument()
+    await userEvent.click(count)
+    expect(count).toHaveAttribute('aria-expanded', 'true')
+    expect(await screen.findByRole('button', { name: KURT1_1800 })).toHaveFocus()
+  })
+
+  it('closes the open row when another opens', async () => {
+    renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
+    await reveal(COUNT_1830())
+    expect(screen.getByRole('button', { name: COUNT_1800() })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: KURT1_1800 })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: COUNT_1830() })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('folds a row holding a chosen court, the choice surviving, and stays folded when another opens', async () => {
+    renderPicker({ route: slotsRoute })
+    await reveal(COUNT_1800())
+    await userEvent.click(await screen.findByRole('button', { name: KURT1_1800 }))
+    const count = screen.getByRole('button', { name: COUNT_1800() })
+    await userEvent.click(count)
+    expect(count).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: KURT1_1800 })).not.toBeInTheDocument()
+
+    await reveal(COUNT_1830())
+    expect(count).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(count)
     expect(screen.getByRole('button', { name: KURT1_1800 })).toHaveAttribute('aria-pressed', 'true')
   })
 

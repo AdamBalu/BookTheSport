@@ -88,18 +88,29 @@ export const DayTime = styled('span')(({ theme }) => ({
   [DENSE]: { fontSize: tokens.type.label.size, lineHeight: px(booking.dayChipHeight) },
 }))
 
-// What a time shows beside it; useRowReveal eases its height when the content swaps.
+// What a time shows beside it; useRowReveal eases its height when the courts open or close.
 export const RowSlot = styled('div')({ minWidth: 0 })
 
+// The count button, and under it the courts while the row is open.
+export const RowContent = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(booking.dayTouchChipGap / 2),
+  [DENSE]: { gap: theme.spacing(booking.dayChipGap / 2) },
+}))
+
+// On touch the chips wrap and share each line. Under a mouse they sit on a grid: lines of three of one size in court
+// order, from the row's left edge, so a wider column never leaves four and two.
 export const DayChips = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
   gap: theme.spacing(booking.dayTouchChipGap / 2),
   minWidth: 0,
   [DENSE]: {
+    display: 'grid',
+    gridTemplateColumns: `repeat(${String(booking.dayChipColumns)}, minmax(0, ${px(booking.dayChipMaxWidth)}))`,
+    gridAutoRows: '1fr',
     gap: theme.spacing(booking.dayChipGap / 2),
-    // Five or more share even lines of three; a wider column would leave four and two.
-    '&:has(> :nth-of-type(5))': { maxWidth: booking.dayChipsEvenWidth },
   },
 }))
 
@@ -143,7 +154,14 @@ export const CountButton = styled('button')(({ theme }) => ({
   gap: theme.spacing(2),
   width: '100%',
   whiteSpace: 'nowrap',
-  '& svg': { flex: 'none', fontSize: booking.dayTouchChevron, color: theme.vars.palette.text.secondary },
+  '& svg': {
+    flex: 'none',
+    fontSize: booking.dayTouchChevron,
+    color: theme.vars.palette.text.secondary,
+    transition: `transform ${ms(motion.state)} ${motion.ease}`,
+    [`@media ${reducedMotionQuery}`]: { transition: 'none' },
+  },
+  '&[aria-expanded="true"] svg': { transform: 'rotate(180deg)' },
   [DENSE]: { ...denseButton(theme), '& svg': { fontSize: booking.dayChipIcon } },
 }))
 
@@ -163,6 +181,7 @@ export const CourtChip = styled('button')(({ theme }) => ({
   '& svg': { position: 'absolute', top: booking.dayTouchCheckInset, right: booking.dayTouchCheckInset },
   [DENSE]: {
     ...denseButton(theme),
+    padding: theme.spacing(0, booking.dayChipCellPadding / 2),
     flex: '0 1 auto',
     minWidth: 0,
     overflowWrap: 'anywhere',
