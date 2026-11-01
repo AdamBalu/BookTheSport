@@ -12,12 +12,11 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { LedgerService } from '../../sales/ledger/ledger.service'
 import { OrdersService } from '../../sales/orders/orders.service'
 import { WriteOffDto } from './desk-payments.dto'
-import { WriteOffReasonEnum } from './desk-payments.enum'
 
 /**
  * `POST /due-parts/:duePartId/write-off` (payments design §2.11): the centre admin writes off what is outstanding of a due
  * part, whole. A `fee_waiver` posting, a `fee_waived` event per booking it names, and the audit. Free text never reaches
- * those append-only rows, so a note is checked and only its presence is recorded.
+ * those append-only rows, so the route takes none: no mutable row could hold it.
  */
 @Injectable()
 export class WriteOffService {
@@ -32,8 +31,6 @@ export class WriteOffService {
 
   @Transactional()
   async writeOff(duePartId: string, body: WriteOffDto): Promise<void> {
-    if (body.reason === WriteOffReasonEnum.OTHER && body.note === undefined)
-      throw new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.VALIDATION_FAILED, 'Say why, in a short note.')
     const tx = this.txHost.tx
     const { staff } = this.actors.get()
     if (!staff) throw new Error('A write-off needs a staff actor (Access.staff).')
@@ -69,7 +66,6 @@ export class WriteOffService {
       oldValues: null,
       newValues: {
         reason: body.reason,
-        hasNote: body.note !== undefined,
         amountMinor: shares.reduce((sum, share) => sum + share.outstandingMinor, 0),
         orderId: part.orderId,
       },

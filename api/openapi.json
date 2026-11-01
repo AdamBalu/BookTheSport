@@ -26690,10 +26690,6 @@
                 "$ref": "#/components/schemas/WriteOffReason"
               }
             ]
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 200
           }
         },
         "required": [

@@ -29,7 +29,6 @@ const TENDERS_MAX = 4
 const CODE_MAX = 64
 /** Beyond any desk sum, and well inside the columns' int4. */
 export const AMOUNT_MAX = 100_000_000
-const WRITE_OFF_NOTE_MAX = 200
 const COMPANY_NAME_MAX = 200
 const ADDRESS_LINE_MAX = 200
 const ADDRESS_LINES_MAX = 4
@@ -420,13 +419,4 @@ export class WriteOffDto {
   @ApiProperty({ enum: WriteOffReasonEnum, enumName: 'WriteOffReason' })
   @IsEnum(WriteOffReasonEnum)
   reason: WriteOffReasonEnum
-
-  /** Required with `other`. Free text never reaches an append-only row, so only that it was given is kept. */
-  @ApiProperty({ required: false, maxLength: WRITE_OFF_NOTE_MAX })
-  @NotRequired()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(WRITE_OFF_NOTE_MAX)
-  @NoControlCharacters()
-  note?: string
 }

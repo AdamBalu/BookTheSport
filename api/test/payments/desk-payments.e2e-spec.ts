@@ -732,7 +732,7 @@ describe('DeskPaymentsController', () => {
         tx.orderDuePart.update({ where: { id: fixture.duePartId }, data: { dueAt: new Date('2019-03-03T00:00:00Z') } }),
       )
       const before = await systemBalance('write_off')
-      await writeOff(fixture.duePartId, { reason: 'other', note: 'Dohoda s panem Novákem' }).expect(204)
+      await writeOff(fixture.duePartId, { reason: 'other' }).expect(204)
       expect(await orderBalance(fixture.orderId)).toBe(0)
       expect(await systemBalance('write_off')).toBe(before + 20500)
       expect(await ledgerSum()).toBe(0)
@@ -755,7 +755,6 @@ describe('DeskPaymentsController', () => {
       )
       expect(entry.newValues).toEqual({
         reason: 'other',
-        hasNote: true,
         amountMinor: 20500,
         orderId: fixture.orderId,
       })
@@ -763,7 +762,7 @@ describe('DeskPaymentsController', () => {
       expect(again.body.code).toBe('NOTHING_DUE')
     })
 
-    it('other asks for a note, and a played booking written off stops needing the desk', async () => {
+    it('takes no free text, and a played booking written off stops needing the desk', async () => {
       const fixture = await booking(12000)
       await onJih(async (tx) => {
         await tx.centreSettings.update({ where: { centreId: JIH }, data: { checkInMode: 'when_needed' } })
@@ -772,7 +771,7 @@ describe('DeskPaymentsController', () => {
           data: { startsAt: new Date('2021-05-05T10:00:00Z'), endsAt: new Date('2021-05-05T11:00:00Z') },
         })
       })
-      const refused = await writeOff(fixture.duePartId, { reason: 'other' }).expect(400)
+      const refused = await writeOff(fixture.duePartId, { reason: 'other', note: 'Dohoda s panem Novákem' }).expect(400)
       expect(refused.body.code).toBe('VALIDATION_FAILED')
       await writeOff(fixture.duePartId, { reason: 'goodwill' }).expect(204)
       expect(await statusOf(fixture.bookingId)).toBe('completed')

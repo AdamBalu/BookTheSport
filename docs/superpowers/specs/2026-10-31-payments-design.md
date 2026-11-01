@@ -497,7 +497,7 @@ Other diagrams: `CentreCompany` gains `string[] addressLines`, `Country country`
 | `POST /payments/:paymentId/refunds` | reception + `assertMayRefund` | `CreateRefundDto` | 201 `RefundDto[]` |
 | `GET /refunds` | reception + `assertMayRefund` | `status?`, page | 200 `Paginator<RefundDto>` |
 | `POST /refunds/:refundId/resolve` | reception + `assertMayRefund` | `{ outcome }` | 200 `RefundDto` |
-| `POST /due-parts/:duePartId/write-off` | centre_admin | `{ reason, note? }` | 204 |
+| `POST /due-parts/:duePartId/write-off` | centre_admin | `{ reason }` | 204 |
 | `GET`, `PATCH /company` | centre_admin | autosave one field | 200 `CompanyDto` |
 | `GET /number-series`; `PATCH /number-series/:kind` | centre_admin | `{ pattern?, nextNumber? }` | 200 |
 | `GET`, `PUT`, `DELETE /payment-gateway`; `PATCH …/mode`; `POST …/test` | centre_admin (`PUT`, `test` manual tx) | §2.10 | 200 `PaymentGatewayDto` / 204 |
