@@ -367,9 +367,20 @@ test.describe('check-in', () => {
   test('"Přijmout" on a check-in result opens the money dialog and records it', async ({ page, request }) => {
     const reception = await centreClient(request, RECEPTION)
     const quiet = await quietWeekday(reception, 49)
-    const booking = await deskBook(reception, { day: quiet, minute: H(9), courts: [squash(4)] })
+    const from = new Date(Date.now() - 600_000)
+    const to = new Date(Date.now() + 3_000_000)
+    // The seed times its check-in bookings from "now", so which court is free right now depends on the hour.
+    const free = [1, 2, 3, 4, 5, 6].find(
+      (court) =>
+        psql(
+          `SELECT 1 FROM booking WHERE resource_id = '${squash(court)}' AND status NOT IN ('cancelled', 'expired')
+           AND tstzrange(starts_at, ends_at) && tstzrange('${from.toISOString()}', '${to.toISOString()}') LIMIT 1`,
+        ) === '',
+    )
+    if (free === undefined) throw new Error('No Squash court is free right now.')
+    const booking = await deskBook(reception, { day: quiet, minute: H(9), courts: [squash(free)] })
     const past = await pastHour(reception, 9)
-    const restore = shiftBooking(booking.id, new Date(Date.now() - 600_000), new Date(Date.now() + 3_000_000))
+    const restore = shiftBooking(booking.id, from, to)
     try {
       await page.goto(centreUrl('jih', '/check-in'))
       await signInStaff(page, RECEPTION)
