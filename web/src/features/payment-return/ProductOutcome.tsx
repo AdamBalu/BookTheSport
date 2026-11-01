@@ -5,6 +5,7 @@ import { PASSES_ROUTE } from 'src/app/routes'
 import { Button } from 'src/components/Button'
 import { AlertIcon, CheckIcon, CloseIcon } from 'src/components/icons/icons'
 import { CardPaperButton } from 'src/components/PaperButton'
+import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 
 import { PaymentDocument } from './PaymentDocument'
 import { ProductPaidSummary, ProductSummary } from './ProductSummary'
@@ -17,6 +18,7 @@ import type { MyPaymentDto } from 'src/api/model'
 // will be. The URL says nothing: `outcome` is the server's answer.
 export const ProductOutcome = ({ payment }: { payment: MyPaymentDto }) => {
   const { t } = useTranslation()
+  const { vouchersOnly } = usePassesTab()
   if (payment.outcome === 'paid')
     return (
       <ReturnLayout
@@ -26,7 +28,7 @@ export const ProductOutcome = ({ payment }: { payment: MyPaymentDto }) => {
         message={payment.productKind === 'gift_voucher' ? t('paymentReturn.product.voucherLater') : undefined}
         actions={
           <CardPaperButton component={Link} to={PASSES_ROUTE}>
-            {t('paymentReturn.product.mine')}
+            {t(vouchersOnly ? 'paymentReturn.product.vouchersOnly.mine' : 'paymentReturn.product.mine')}
           </CardPaperButton>
         }
       >
@@ -43,7 +45,7 @@ export const ProductOutcome = ({ payment }: { payment: MyPaymentDto }) => {
       message={t('paymentReturn.productPayment')}
       actions={
         <Button component={Link} to={PASSES_ROUTE}>
-          {t('paymentReturn.product.back')}
+          {t(vouchersOnly ? 'paymentReturn.product.vouchersOnly.back' : 'paymentReturn.product.back')}
         </Button>
       }
     >

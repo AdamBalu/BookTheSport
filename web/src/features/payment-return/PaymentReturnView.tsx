@@ -10,6 +10,7 @@ import { ClockIcon, HistoryIcon } from 'src/components/icons/icons'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { isWholeSurplus } from 'src/components/payment/isWholeSurplus'
+import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 import { apiErrorStatus } from 'src/utils/apiError'
 import { leavePage } from 'src/utils/leavePage'
 
@@ -31,6 +32,7 @@ const NOT_FOUND = 404
 export const PaymentReturnView = () => {
   const { t } = useTranslation()
   const money = useMoney()
+  const { vouchersOnly } = usePassesTab()
   const { paymentId = '' } = useParams()
   const { payment, waitedOut } = usePaymentReturn(paymentId)
   if (!payment.data) {
@@ -62,7 +64,7 @@ export const PaymentReturnView = () => {
           <>
             {product ? (
               <Button component={Link} to={PASSES_ROUTE}>
-                {t('paymentReturn.product.back')}
+                {t(vouchersOnly ? 'paymentReturn.product.vouchersOnly.back' : 'paymentReturn.product.back')}
               </Button>
             ) : (
               <Button component={Link} to={BOOK_ROUTE}>

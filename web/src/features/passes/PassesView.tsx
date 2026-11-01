@@ -104,7 +104,7 @@ export const PassesView = () => {
       return (
         <Group>
           <Typography component="p" color="textSecondary">
-            {t('passes.loadError')}
+            {t(tab.vouchersOnly ? 'passes.vouchersOnly.loadError' : 'passes.loadError')}
           </Typography>
           <RenewButton
             loading={holdings.isFetching || shop.isFetching}
@@ -133,7 +133,7 @@ export const PassesView = () => {
   }
   return (
     <PageStack>
-      <WalletHeader title={t('passes.title')} />
+      <WalletHeader title={t(tab.vouchersOnly ? 'passes.vouchersOnly.title' : 'passes.title')} />
       {content()}
     </PageStack>
   )

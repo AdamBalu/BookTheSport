@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PASSES_ROUTE, PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
-import { jihCentre, noOffersCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, noOffersCentre, vouchersOnlyCentre } from 'src/test/fixtures/centre-context'
 import {
   deskShopHandler,
   holdingsHandler,
@@ -76,6 +76,29 @@ describe('PassesView at a centre that offers none of it', () => {
 
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(screen.queryByText('The wallet')).not.toBeInTheDocument()
+  })
+})
+
+describe('PassesView at a centre selling only vouchers', () => {
+  const renderAt = (holdings: Partial<HoldingsDto>) => {
+    server.use(holdingsHandler(holdings), shopHandler([]), deskShopHandler([]), fullWalletHandler(walletOf()))
+    return renderWithProviders(<PassesView />, { centre: vouchersOnlyCentre, route: PASSES_ROUTE })
+  }
+
+  it('names the page and the tab for vouchers, and nothing for passes', async () => {
+    renderAt({})
+
+    expect(await screen.findByText('You have nothing here yet.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Vouchers' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Vouchers' })).toHaveAttribute('href', PASSES_ROUTE)
+    expect(screen.queryByRole('link', { name: 'Passes' })).not.toBeInTheDocument()
+  })
+
+  it('stays "Passes" for a customer who holds one there', async () => {
+    renderAt({ passes: [passOf()] })
+
+    expect(await screen.findByRole('link', { name: 'Passes' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Passes' })).toBeInTheDocument()
   })
 })
 

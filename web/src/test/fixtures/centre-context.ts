@@ -40,6 +40,11 @@ export const jihCentre: CentreContextDto = {
 }
 
 // A centre with no products, no vouchers and no codes.
+export const vouchersOnlyCentre: CentreContextDto = {
+  ...jihCentre,
+  offers: { passes: false, memberships: false, vouchers: true, voucherCodes: false, discountCodes: false },
+}
+
 export const noOffersCentre: CentreContextDto = {
   ...jihCentre,
   offers: { passes: false, memberships: false, vouchers: false, voucherCodes: false, discountCodes: false },

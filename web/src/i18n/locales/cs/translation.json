@@ -4320,6 +4320,10 @@
     "product": {
       "mine": "Moje permanentky",
       "back": "Zpět na permanentky",
+      "vouchersOnly": {
+        "mine": "Moje poukazy",
+        "back": "Zpět na poukazy"
+      },
       "fromCredit": "Z kreditu",
       "paid": "Zaplaceno {{amount}}",
       "voucherLater": "PDF najdete v účtu, jakmile bude připravené."
@@ -4556,6 +4560,12 @@
     "title": "Permanentky",
     "loading": "Načítám permanentky",
     "loadError": "Permanentky se nepodařilo načíst.",
+    "vouchersOnly": {
+      "title": "Poukazy",
+      "loading": "Načítám poukazy",
+      "loadError": "Poukazy se nepodařilo načíst.",
+      "back": "Zpět na poukazy"
+    },
     "retry": "Zkusit znovu",
     "empty": "Zatím tu nic nemáte.",
     "until": "do {{date}}",

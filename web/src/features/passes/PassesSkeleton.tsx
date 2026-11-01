@@ -3,6 +3,7 @@ import { Skeleton } from '@mui/material'
 
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { StackCard } from 'src/components/StackCard'
+import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 
 import { BetweenRow, Column, Columns, RowText } from './PassesView.styles'
 
@@ -12,8 +13,9 @@ const ROW_SKELETONS = 2
 // G-V5 loading: shaped like the page.
 export const PassesSkeleton = () => {
   const { t } = useTranslation()
+  const { vouchersOnly } = usePassesTab()
   return (
-    <Columns role="status" aria-label={t('passes.loading')}>
+    <Columns role="status" aria-label={t(vouchersOnly ? 'passes.vouchersOnly.loading' : 'passes.loading')}>
       <Column aria-hidden>
         {Array.from({ length: CARD_SKELETONS }, (_, index) => (
           <StackCard key={index}>

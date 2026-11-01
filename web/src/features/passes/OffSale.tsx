@@ -8,10 +8,12 @@ import { Narrow } from 'src/components/order-confirmation/OrderConfirmation.styl
 import { PageStack } from 'src/components/PageStack'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
+import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 
 // G-V6: the product went off sale meanwhile, so there is nothing to pay for.
 export const OffSale = () => {
   const { t } = useTranslation()
+  const { vouchersOnly } = usePassesTab()
   return (
     <PageStack>
       <CheckoutTitle to={PASSES_ROUTE} />
@@ -21,7 +23,7 @@ export const OffSale = () => {
           <span>{t('errors.PRODUCT_NOT_ON_SALE')}</span>
         </Notice>
         <CardPaperButton component={Link} to={PASSES_ROUTE}>
-          {t('passes.checkout.back')}
+          {t(vouchersOnly ? 'passes.vouchersOnly.back' : 'passes.checkout.back')}
         </CardPaperButton>
       </Narrow>
     </PageStack>

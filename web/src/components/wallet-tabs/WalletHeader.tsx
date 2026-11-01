@@ -31,10 +31,10 @@ const Tab = styled(TabLink)(({ theme }) => ({
 })) as typeof TabLink
 
 // The account's two views of what a customer has: the drawn "Kredit | Permanentky" control (credit CP7, screen-account-passes).
-// With nothing to show under "Permanentky" there is no switch at all.
+// With nothing to show under "Permanentky" there is no switch at all; with vouchers alone it reads "Poukazy".
 export const WalletHeader = ({ title }: { title: string }) => {
   const { t } = useTranslation()
-  const { shown } = usePassesTab()
+  const { shown, vouchersOnly } = usePassesTab()
   return (
     <Header>
       <Title>
@@ -47,7 +47,7 @@ export const WalletHeader = ({ title }: { title: string }) => {
               {t('wallet.title')}
             </Tab>
             <Tab component={NavLink} to={PASSES_ROUTE}>
-              {t('passes.title')}
+              {t(vouchersOnly ? 'passes.vouchersOnly.title' : 'passes.title')}
             </Tab>
           </Track>
         </nav>

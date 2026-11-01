@@ -4194,6 +4194,10 @@
     "product": {
       "mine": "My passes",
       "back": "Back to passes",
+      "vouchersOnly": {
+        "mine": "My vouchers",
+        "back": "Back to vouchers"
+      },
       "fromCredit": "From credit",
       "paid": "Paid {{amount}}",
       "voucherLater": "You will find the PDF in your account once it is ready."
@@ -4424,6 +4428,12 @@
     "title": "Passes",
     "loading": "Loading your passes",
     "loadError": "We could not load your passes.",
+    "vouchersOnly": {
+      "title": "Vouchers",
+      "loading": "Loading your vouchers",
+      "loadError": "We could not load your vouchers.",
+      "back": "Back to vouchers"
+    },
     "retry": "Try again",
     "empty": "You have nothing here yet.",
     "until": "until {{date}}",
