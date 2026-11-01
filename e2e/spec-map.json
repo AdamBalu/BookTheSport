@@ -250,7 +250,6 @@
     "credit-settings.spec.ts": [
       "web/src/features/credit-settings/**",
       "web/src/features/catalogue/PaymentCard.tsx",
-      "web/src/features/catalogue/PaymentMethodRow.tsx",
       "web/src/features/customers/list/**",
       "web/src/features/daily-payments/**",
       "web/src/features/refunds/**",
