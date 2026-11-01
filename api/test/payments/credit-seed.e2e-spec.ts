@@ -191,6 +191,18 @@ describe('Credit seed', () => {
     ])
   })
 
+  it('gives a balance with no e-mail no expiry date, because nothing can warn or lapse it', async () => {
+    const creditOf = async (profileId: string) => {
+      const res = await api()
+        .get(centreUrl('jih', `/${CUSTOMERS_TAG}/${profileId}/credit`))
+        .set(getAuthHeader('test-reception'))
+        .expect(200)
+      return res.body as CustomerCreditDto
+    }
+    expect(await creditOf(I.noEmail)).toEqual(expect.objectContaining({ balanceMinor: 200 * KC, expiresOn: null }))
+    expect((await creditOf(I.warningDue)).expiresOn).toEqual(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u))
+  })
+
   it("shows Eva's 630 Kč on her card", async () => {
     const res = await api()
       .get(centreUrl('jih', `/${CUSTOMERS_TAG}/${P.evaSvobodova}/credit`))

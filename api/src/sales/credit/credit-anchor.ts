@@ -62,3 +62,19 @@ export async function expiryDateOf(
   const anchor = (await creditAnchors(tx, [profileId])).get(profileId) ?? null
   return anchor === null ? null : expiresOn(localPartsOf(anchor, timezone).date, months)
 }
+
+/**
+ * The date to show anyone: the expiry walk leaves out a profile with no e-mail, because lapsing needs a warning that was
+ * sent, so that balance has no date (credit design §2.8).
+ */
+export async function shownExpiryDateOf(
+  tx: TenantTx,
+  profileId: string,
+  rule: { months: number | null; timezone: string },
+): Promise<LocalDate | null> {
+  const profile = await tx.customerProfile.findUnique({
+    where: { id: profileId },
+    select: { emailNormalized: true },
+  })
+  return profile?.emailNormalized == null ? null : expiryDateOf(tx, profileId, rule)
+}

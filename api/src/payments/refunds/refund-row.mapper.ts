@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
-import { Prisma } from '../../../generated/prisma'
+import { BillingDocument, Prisma } from '../../../generated/prisma'
 import { DAILY_CUSTOMER_SELECT } from '../daily/daily-payments.mapper'
 import { DeskPaymentsMapper } from '../desk/desk-payments.mapper'
 import { REFUND_INCLUDE, RefundMapper } from './refund.mapper'
@@ -21,10 +21,11 @@ export class RefundRowMapper {
   ) {}
 
   /** The current name: a merged duplicate reads as its survivor, an anonymised profile as its fixed label. */
-  mapRowToDto(row: RefundRow): RefundRowDto {
+  mapRowToDto(row: RefundRow, document: BillingDocument | null): RefundRowDto {
     const profile = row.order.customerProfile
     return Object.assign(this.refunds.mapRefundToDto(row), {
       customer: this.desk.mapCustomerToDto(profile.mergedInto ?? profile),
+      document: document === null ? null : this.desk.mapDocumentToDto(document),
     })
   }
 }

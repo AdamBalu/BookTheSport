@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, Prisma, RefundStatus, Tender } from '../../../generated/prisma'
+import { ActorKind, BillingDocumentKind, Prisma, RefundReason, RefundStatus, Tender } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { assertMayRefund } from '../../auth/authorization/staff-permissions'
@@ -114,7 +114,20 @@ export class ManualRefundsService {
       take: query.pageSize,
       skip: query.pageNumber * query.pageSize,
     })
-    return { data: rows.map((row) => this.rowMapper.mapRowToDto(row)), total: await tx.refund.count({ where }) }
+    const documents = await this.payoutDocuments(rows)
+    return {
+      data: rows.map((row) => this.rowMapper.mapRowToDto(row, documents.get(row.orderId) ?? null)),
+      total: await tx.refund.count({ where }),
+    }
+  }
+
+  /** A payout is its own order, so that order's credit note is its document. */
+  private async payoutDocuments(rows: readonly { orderId: string; reason: RefundReason }[]) {
+    const orderIds = rows.filter((row) => row.reason === RefundReason.credit_payout).map((row) => row.orderId)
+    const documents = await this.txHost.tx.billingDocument.findMany({
+      where: { orderId: { in: orderIds }, kind: BillingDocumentKind.credit_note },
+    })
+    return new Map(documents.flatMap((document) => (document.orderId === null ? [] : [[document.orderId, document]])))
   }
 
   /** A `failed` refund asks for a person only while its payment has money left to send (G-P4). */

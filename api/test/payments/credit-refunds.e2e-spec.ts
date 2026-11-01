@@ -589,6 +589,27 @@ describe('Refunds of credit money and the payout', () => {
       expect(await f.creditOf(profile)).toBe(10000)
     })
 
+    it('reads in "Vrácení" with its credit note, and no other row has a document', async () => {
+      const profile = await withCredit(10000)
+      await setPayoutAllowed(true)
+      const { body } = await payout(profile, payoutBody(10000)).expect(201)
+      const { id } = body as { id: string }
+
+      const list = await request(f.app.getHttpServer())
+        .get(centreUrl('jih', '/refunds'))
+        .query({ section: 'other', pageSize: 50 })
+        .set(getAuthHeader('test-reception-refund'))
+        .expect(200)
+
+      const rows = (list.body as { data: { id: string; reason: string; document: { kind: string } | null }[] }).data
+      const row = rows.find((candidate) => candidate.id === id)
+      expect(row?.reason).toBe('credit_payout')
+      expect(row?.document?.kind).toBe('credit_note')
+      expect(rows.filter((other) => other.reason !== 'credit_payout').every((other) => other.document === null)).toBe(
+        true,
+      )
+    })
+
     it('with the setting off: 409 CREDIT_PAYOUT_OFF, nothing moves', async () => {
       const profile = await withCredit(10000)
       const res = await payout(profile, payoutBody(10000)).expect(409)

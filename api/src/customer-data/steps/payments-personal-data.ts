@@ -1,5 +1,5 @@
 import { LedgerAccountKind } from '../../../generated/prisma'
-import { expiryDateOf } from '../../sales/credit/credit-anchor'
+import { shownExpiryDateOf } from '../../sales/credit/credit-anchor'
 import { protectingPaymentWhere } from '../../sales/orders/orders.service'
 import { ErasureBlockerEnum } from '../erasure/erasure.enum'
 import { PersonalDataInput, PersonalDataStep, StepBlocker, TenantTx } from '../personal-data.port'
@@ -145,7 +145,7 @@ export class PaymentsPersonalData implements PersonalDataStep {
       select: { creditExpiryMonths: true },
     })
     const months = settings?.creditExpiryMonths ?? null
-    return expiryDateOf(tx, account.customerProfileId, { months, timezone })
+    return shownExpiryDateOf(tx, account.customerProfileId, { months, timezone })
   }
 
   async erase(tx: TenantTx, input: PersonalDataInput): Promise<Record<string, number>> {

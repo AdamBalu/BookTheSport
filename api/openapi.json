@@ -28334,6 +28334,15 @@
           },
           "customer": {
             "$ref": "#/components/schemas/DeskCustomerDto"
+          },
+          "document": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingDocumentDto"
+              }
+            ]
           }
         },
         "required": [
@@ -28347,7 +28356,8 @@
           "hasNote",
           "at",
           "staffName",
-          "customer"
+          "customer",
+          "document"
         ]
       },
       "RefundRowPage": {

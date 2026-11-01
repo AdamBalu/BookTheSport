@@ -5,7 +5,7 @@ import { IsArray, IsEnum } from 'class-validator'
 import { RefundStatus } from '../../../generated/prisma'
 import { GetPaginatedDto, PaginatedQuery } from '../../common/dto/paginator.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
-import { DeskCustomerDto } from '../desk/desk-payments.dto'
+import { BillingDocumentDto, DeskCustomerDto } from '../desk/desk-payments.dto'
 import { RefundDto } from './refunds.dto'
 
 /** The two blocks of "Vrácení" (G-P4). */
@@ -36,6 +36,10 @@ export class RefundsQuery extends PaginatedQuery {
 export class RefundRowDto extends RefundDto {
   @ApiProperty({ type: DeskCustomerDto })
   customer: DeskCustomerDto
+
+  /** A payout's credit note (G-KC8): no other row shows a document. */
+  @ApiProperty({ type: BillingDocumentDto, nullable: true })
+  document: BillingDocumentDto | null
 }
 
 export class RefundRowPage extends GetPaginatedDto(RefundRowDto) {}

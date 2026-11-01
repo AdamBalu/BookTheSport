@@ -19,7 +19,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { creditAvailable, creditBalance } from '../ledger/balances'
 import { creditExpiryEntries, postLedger } from '../ledger/posting'
 import type { TenantTx } from '../settlement/settlement.port'
-import { expiryDateOf } from './credit-anchor'
+import { shownExpiryDateOf } from './credit-anchor'
 import { TopUpRules } from './credit-rules'
 
 /** The centre's credit rules (`CentreSettings`, credit design §3.1). */
@@ -156,7 +156,7 @@ export class CreditService {
     profileId: string,
     { balanceMinor, months, timezone }: { balanceMinor: number; months: number | null; timezone: string },
   ): Promise<LocalDate | null> {
-    return balanceMinor <= 0 ? null : expiryDateOf(tx, profileId, { months, timezone })
+    return balanceMinor <= 0 ? null : shownExpiryDateOf(tx, profileId, { months, timezone })
   }
 
   /** A page of the account, newest first, with what labels it. A wallet row is one transaction (credit design §2.10). */
