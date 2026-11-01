@@ -9,7 +9,7 @@ import { centreUrl, signInStaff } from '../support/stack.ts'
 
 const RECEPTION = 'test-reception'
 const ADMIN = 'test-centre-admin'
-const DESK_LINKS = ['Kalendář', 'Zákazníci', 'Check-in']
+const DESK_LINKS = ['Kalendář', 'Zákazníci', 'Check-in', 'Platby dne']
 const ADMIN_LINKS = [
   'Sporty a kurty',
   'Otevírací doba',
@@ -18,6 +18,7 @@ const ADMIN_LINKS = [
   'Pravidla rezervací',
   'Benefitní karty',
   'Vzhled',
+  'Firma a platby',
   'Personál',
   'Přístup podpory',
   'Audit log',
