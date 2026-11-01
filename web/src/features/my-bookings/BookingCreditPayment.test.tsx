@@ -123,7 +123,7 @@ describe('the booking detail, paying from credit', () => {
         return HttpResponse.json({ id: 'p', amountMinor: 20000 }, { status: 201 })
       }),
     )
-    const user = renderDetail(unpaid)
+    const user = renderDetail({ ...unpaid, orderCreditDrawMinor: 20000 })
 
     await screen.findByRole('button', { name: `Pay online ${czk(32000)}` })
     await user.click(await screen.findByRole('button', { name: `Pay from credit ${czk(20000)}` }))
@@ -132,14 +132,15 @@ describe('the booking detail, paying from credit', () => {
     expect(bodies).toEqual([{ expectedMinor: 20000 }])
   })
 
-  it('draws at most what is due', async () => {
+  it("shows the server's figure and not the balance: the deposit stays on the credit", async () => {
     server.use(
-      fullWalletHandler(() => walletOf()),
+      fullWalletHandler(() => walletOf({ availableMinor: 120000, balanceMinor: 120000, depositMinor: 100000 })),
       orderHandler(() => 32000),
     )
-    renderDetail(unpaid)
+    renderDetail({ ...unpaid, orderCreditDrawMinor: 20000 })
 
-    expect(await screen.findByRole('button', { name: `Pay from credit ${czk(32000)}` })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: `Pay from credit ${czk(20000)}` })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Pay from credit ${czk(32000)}` })).not.toBeInTheDocument()
   })
 
   it('offers no payment at all when the order has nothing left to pay, whatever the booking shows', async () => {
@@ -154,9 +155,9 @@ describe('the booking detail, paying from credit', () => {
     await expect(screen.findByRole('button', { name: /^Pay (online|from credit)/ }, { timeout: 500 })).rejects.toThrow()
   })
 
-  it('has no credit button with no credit, and the online one stays filled', async () => {
+  it('has no credit button where the server draws nothing, whatever the balance, and the online one stays filled', async () => {
     server.use(
-      fullWalletHandler(() => walletOf({ availableMinor: 0, balanceMinor: 0 })),
+      fullWalletHandler(() => walletOf({ availableMinor: 120000, balanceMinor: 120000 })),
       orderHandler(() => 32000),
     )
     renderDetail(unpaid)
@@ -168,11 +169,10 @@ describe('the booking detail, paying from credit', () => {
   it('CREDIT_CHANGED: the next tap goes with the server’s figure', async () => {
     const bodies: CreditSpendReqDto[] = []
     server.use(
-      fullWalletHandler(() => walletOf({ availableMinor: 20000, balanceMinor: 20000 })),
       orderHandler(() => 32000),
       spendHandler(bodies, () => failure(409, 'CREDIT_CHANGED', ['5000'])),
     )
-    const user = renderDetail(unpaid)
+    const user = renderDetail({ ...unpaid, orderCreditDrawMinor: 20000 })
 
     await user.click(await screen.findByRole('button', { name: `Pay from credit ${czk(20000)}` }))
 

@@ -4032,6 +4032,7 @@
     "rest": "Zůstane k úhradě",
     "rounded": "Zaokrouhleno na celé koruny: {{amount}}",
     "terminalCaption": "Částku naúčtujte na terminálu recepce. Tady ji jen zapíšete.",
+      "cashNothing": "V hotovosti to vychází na 0 Kč. Vyplaťte to na terminálu.",
     "submit": "Přijmout {{amount}}",
     "submitPlain": "Přijmout",
     "done": "Přijato",

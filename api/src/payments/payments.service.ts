@@ -262,10 +262,13 @@ export class PaymentsService {
     })
   }
 
-  /** `POST /me/debts/payments`: every past-due row of the caller, no selection (BKG-13). */
+  /**
+   * `POST /me/debts/payments`: every past-due row of the caller, no selection (BKG-13). Clearing what is owed is no sale, so
+   * a staff block does not refuse it, as it does not refuse paying a debt from credit (Credit plan's running notes).
+   */
   startForDebts(body: PayOnlineDto): Promise<PaymentStartDto> {
     return this.startForOrder(async (tx) => {
-      const caller = await this.payingCaller(tx)
+      const caller = await this.callerHere(tx)
       const rows = await this.ledger.owedRows(tx, caller.profileIds, new Date())
       return this.payLaterStart(caller, rows, `Dluh ${(rows[0]?.orderId ?? '').slice(0, 8)}`, body)
     })
@@ -415,6 +418,22 @@ export class PaymentsService {
 
   /** The caller paying for themselves online: a staff block sends them to the desk (ADR-0064, CUS-7). */
   async payingCaller(tx: TenantTx): Promise<{ profileId: string; profileIds: string[]; accountId: string }> {
+    const caller = await this.callerHere(tx)
+    await this.assertOnlineAllowed(tx, caller.profileId)
+    return caller
+  }
+
+  /** The staff block's one refusal on an online sale (ADR-0064, CUS-7). */
+  async assertOnlineAllowed(tx: TenantTx, profileId: string): Promise<void> {
+    if (await this.standing.onlineBlocked(tx, profileId))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.BOOKING_BLOCKED,
+        'Online payment is paused for you at this centre: please pay at the reception.',
+      )
+  }
+
+  private async callerHere(tx: TenantTx): Promise<{ profileId: string; profileIds: string[]; accountId: string }> {
     const { subject } = this.actors.get()
     const account = await tx.userAccount.findUnique({ where: { keycloakSubject: subject }, select: { id: true } })
     const [profileId, ...merged] = await this.ownProfileIds(tx)
@@ -423,12 +442,6 @@ export class PaymentsService {
         HttpStatus.CONFLICT,
         ErrorCodeEnum.PROFILE_NOT_FOUND,
         'You have no profile at this centre yet.',
-      )
-    if (await this.standing.onlineBlocked(tx, profileId))
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.BOOKING_BLOCKED,
-        'Online payment is paused for you at this centre: please pay at the reception.',
       )
     return { profileId, profileIds: [profileId, ...merged], accountId: account.id }
   }

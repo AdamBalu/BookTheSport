@@ -31,7 +31,7 @@ import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.po
 import { createTestApp } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
-import { plantCredit } from '../sales/credit-fixtures'
+import { plantAnonymised, plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
@@ -501,6 +501,44 @@ describe('Topping up credit online', () => {
       expect(await creditOf(JANA)).toBe(before + 75000)
       expect(await refundsOf(paymentId)).toEqual([])
       expect(await orderBalance(orderId)).toBe(0)
+    })
+
+    describe('after the holder was anonymised', () => {
+      /** The attempt's order and payment on a profile an erasure left: the CHECK takes no name on one. */
+      const onAnonymised = (paymentId: string, orderId: string) =>
+        onJih(async (tx) => {
+          const ghost = await plantAnonymised(tx, JIH, new Date(NOW))
+          await tx.order.update({ where: { id: orderId }, data: { customerProfileId: ghost } })
+          await tx.payment.update({ where: { id: paymentId }, data: { customerProfileId: ghost } })
+          return ghost
+        })
+
+      it.each(['cancelled', 'failed'] as const)(
+        '`PAID` on a %s top-up credits nobody: the gateway money goes back by itself',
+        async (status) => {
+          const { paymentId, orderId, transId } = await started(75000)
+          await onJih((tx) => tx.payment.update({ where: { id: paymentId }, data: { status } }))
+          const ghost = await onAnonymised(paymentId, orderId)
+
+          comgateFake.pay(transId)
+          await app.get(PaymentConfirmer, { strict: false }).sync(JIH, paymentId, 'reconcile')
+
+          expect(await creditOf(ghost)).toBe(0)
+          expect(await refundsOf(paymentId)).toEqual([
+            expect.objectContaining({
+              reason: 'payment_too_late',
+              target: 'original_method',
+              tender: 'gateway',
+              amountMinor: 75000,
+            }),
+          ])
+          expect(await orderBalance(orderId)).toBe(0)
+          const charges = await onJih((tx) =>
+            tx.ledgerEntry.count({ where: { transaction: { kind: 'credit_top_up' }, account: { orderId } } }),
+          )
+          expect(charges).toBe(0)
+        },
+      )
     })
 
     it('a cancelled attempt leaves no account, owes 0, and blocks nothing', async () => {

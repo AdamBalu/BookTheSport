@@ -61,8 +61,10 @@ const RulesCaption = ({ wallet }: { wallet: WalletDto }) => {
 }
 
 const WalletContent = ({ wallet }: { wallet: WalletDto }) => {
+  const { t } = useTranslation()
   const money = useMoney()
   const indebted = wallet.debtMinor > 0
+  const heldMinor = wallet.balanceMinor - wallet.availableMinor
   const debts = useDebtBookings(indebted)
   return (
     <Columns>
@@ -72,6 +74,11 @@ const WalletContent = ({ wallet }: { wallet: WalletDto }) => {
           <Typography variant="figure">
             <NumberGlide value={wallet.balanceMinor} format={money} step={MINOR_PER_MAJOR} />
           </Typography>
+          {heldMinor > 0 && (
+            <Typography variant="caption" component="p" className="tnum">
+              {t('checkout.credit.resume', { price: money(heldMinor) })}
+            </Typography>
+          )}
         </BalanceBlock>
         {indebted ? (
           <DebtButtons wallet={wallet} />

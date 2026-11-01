@@ -1423,6 +1423,8 @@ model CentreSettings {
   creditCustomMaxMinor      Int?        @map("credit_custom_max_minor")
   /// CRD-5: null = credit never expires, else 3-120 months. Hand-SQL CHECK centre_settings_credit_expiry.
   creditExpiryMonths        Int?        @map("credit_expiry_months")
+  /// CRD-5: when an admin last changed creditExpiryMonths. A warning sent before it proves nothing (credit design §2.8).
+  creditExpiryChangedAt     DateTime?   @map("credit_expiry_changed_at") @db.Timestamptz(3)
   /// CRD-5: whether the desk may pay credit out.
   creditPayoutAllowed       Boolean     @default(false) @map("credit_payout_allowed")
   centre                    Centre      @relation(fields: [centreId], references: [id], onDelete: Restrict)

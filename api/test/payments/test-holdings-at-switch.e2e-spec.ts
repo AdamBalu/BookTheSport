@@ -491,6 +491,32 @@ describe('Holdings bought with test money at the switch to live', () => {
       expect(await ledgerSum()).toBe(0)
     })
 
+    it('money it gave to credit once it expired cannot leave the drawer before the switch', async () => {
+      const { voucherId, code } = await voucherBought()
+      const { bookingId } = await courtBy(1, { voucherCode: code })
+      await onJih((tx) =>
+        tx.giftVoucher.update({ where: { id: voucherId }, data: { validUntil: new Date('2026-11-09') } }),
+      )
+      await post(`/${ME_PATH}/bookings/${bookingId}/cancel`).send({ expectedFeeMinor: 0 }).expect(200)
+      expect(await balanceOf()).toBe(SQUASH_MINOR)
+      await onJih((tx) => tx.centreSettings.update({ where: { centreId: JIH }, data: { creditPayoutAllowed: true } }))
+      const before = await transactionCount()
+
+      const res = await post(`/reception/customers/${JANA}/credit/payouts`, 'test-reception-refund').send({
+        clientRequestId: randomUUID(),
+        expectedMinor: SQUASH_MINOR,
+        tender: 'cash',
+      })
+
+      expect({ status: res.status, code: (res.body as { code?: string }).code }).toEqual({
+        status: 409,
+        code: 'CREDIT_TEST_MONEY',
+      })
+      expect(await balanceOf()).toBe(SQUASH_MINOR)
+      expect(await transactionCount()).toBe(before)
+      await onJih((tx) => tx.centreSettings.update({ where: { centreId: JIH }, data: { creditPayoutAllowed: false } }))
+    })
+
     it('money it gave to credit once it expired goes too', async () => {
       const { voucherId, code } = await voucherBought()
       const { bookingId } = await courtBy(1, { voucherCode: code })

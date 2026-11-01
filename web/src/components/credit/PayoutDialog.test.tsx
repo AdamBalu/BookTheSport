@@ -52,6 +52,18 @@ const open = async (payout?: Payout, answers = [{ availableMinor: 124050, payout
 }
 
 describe('PayoutDialog (G-KC6)', () => {
+  it('offers no "0 Kč": under half a crown it opens on the terminal, and cash says why and has no button', async () => {
+    const { inside, seen, user } = await open(undefined, [{ availableMinor: 49, payoutCashMinor: 0 }])
+
+    const pay = await inside.findByRole('button', { name: /Pay out CZK\s0\.49/u })
+    expect(pay).toBeEnabled()
+
+    await user.click(inside.getByRole('radio', { name: /Cash/u }))
+    expect(inside.getByText('In cash this comes to nothing. Pay it out on the terminal.')).toBeInTheDocument()
+    expect(inside.queryByRole('button', { name: /Pay out/u })).not.toBeInTheDocument()
+    expect(seen.payouts).toEqual([])
+  })
+
   it('cash: the balance, then the rounded sum and its rounding from the server, with no field to type in', async () => {
     const { inside } = await open()
 

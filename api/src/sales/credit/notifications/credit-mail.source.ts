@@ -1,5 +1,5 @@
 import { Language, NotificationKind } from '../../../../generated/prisma'
-import type { LocalDate } from '../../../catalogue/availability/local-time'
+import { type LocalDate, todayIn } from '../../../catalogue/availability/local-time'
 import { LIVE_PROFILE } from '../../../customer/live-profile'
 import { mailDate, mailMoney } from '../../../notifications/mail/mail-format'
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../../notifications/notification-source.port'
 import { creditBalance } from '../../ledger/balances'
 import { expiryDateOf } from '../credit-anchor'
+import { lapsesOn } from '../credit-rules'
 
 /** The route of the wallet (credit design §11, `WALLET_ROUTE`). */
 const WALLET_PATH = '/credit'
@@ -52,7 +53,8 @@ const parsePayload = (payload: unknown): { expiresOn: LocalDate } | null => {
 /**
  * CRD-5, frame G-KC9 (credit design §2.8): true at send time only while a balance would lapse on the same date. A new visit
  * or movement changes the date, so the row ends `skipped / stale`, and it can never prove the old one. The amount is the
- * balance now, never the payload's: a retry cannot state an old fact. Injects nothing (ADR draft C), so the worker's own
+ * balance now, never the payload's: a retry cannot state an old fact. The date it states is the one the money really lapses
+ * on, counted from this send, because a late rule or an old anchor only starts the 30 days. Injects nothing (ADR draft C), so the worker's own
  * root module provides it.
  */
 export class CreditMailSource implements NotificationSource {
@@ -76,7 +78,8 @@ export class CreditMailSource implements NotificationSource {
     const lastDay = await expiryDateOf(tx, profileId, { months, timezone: centre.timezone })
     if (lastDay !== parsed.expiresOn) return null
     const copy = COPY[language]
-    const date = mailDate(lastDay, language)
+    const today = todayIn(centre.timezone, new Date())
+    const date = mailDate(lapsesOn(lastDay, today, today), language)
     return {
       subject: copy.subject(centre.name, date),
       heading: copy.heading,

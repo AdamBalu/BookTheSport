@@ -56,7 +56,12 @@ export class CreditSettingsService {
     assertRange(fields)
     const saved = await this.txHost.tx.centreSettings.update({
       where: { id },
-      data: { ...fields, updatedBy: this.scope.updatedBy() },
+      data: {
+        ...fields,
+        // A rule changed and changed back leaves the same date: a warning from before it proves nothing (credit design §2.8).
+        ...(fields.creditExpiryMonths === current.creditExpiryMonths ? {} : { creditExpiryChangedAt: new Date() }),
+        updatedBy: this.scope.updatedBy(),
+      },
       select: SETTINGS_SELECT,
     })
     await this.audit.record(this.txHost.tx, {

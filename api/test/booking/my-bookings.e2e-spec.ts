@@ -273,6 +273,7 @@ describe('MyBookingsController — lists and detail', () => {
       creditMinor: 0,
       gatewayMinor: 0,
       orderPayableMinor: 32000,
+      orderCreditDrawMinor: 0,
     })
   })
 

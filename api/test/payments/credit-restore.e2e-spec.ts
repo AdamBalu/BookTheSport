@@ -7,7 +7,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
-import { todayIn } from '../../src/catalogue/availability/local-time'
+import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { expiresOn } from '../../src/sales/credit/credit-rules'
 import { creditExpiryEntries, postLedger } from '../../src/sales/ledger/posting'
@@ -110,7 +110,27 @@ describe('DeskCreditController', () => {
 
       const res = await restore(JANA)
 
-      expect(res.body.expiresOn).toBe(expiresOn(todayIn('Europe/Prague', new Date()), 12))
+      expect(res.body.expiresOn).toBe(addDays(expiresOn(todayIn('Europe/Prague', new Date()), 12), 1))
+    })
+
+    it('reaches what lapsed on a merged duplicate, onto the survivor, once: it can never mint money', async () => {
+      await plantExpired(DUPLICATE)
+      await onJih((tx) =>
+        tx.customerProfile.update({ where: { id: DUPLICATE }, data: { mergedIntoId: JANA, mergedAt: new Date() } }),
+      )
+
+      const res = await restore(JANA)
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(expect.objectContaining({ balanceMinor: 50_000, restorableMinor: 0 }))
+      expect((await restore(JANA)).body).toMatchObject({ code: 'CREDIT_NOTHING_EXPIRED' })
+      const netOfExpiry = await onJih((tx) =>
+        tx.ledgerEntry.aggregate({
+          where: { centreId: JIH, transaction: { kind: 'credit_expiry' }, account: { kind: 'credit_breakage' } },
+          _sum: { amountMinor: true },
+        }),
+      )
+      expect(netOfExpiry._sum.amountMinor).toBe(0n)
     })
 
     it('answers 409 CREDIT_NOTHING_EXPIRED to a second call', async () => {

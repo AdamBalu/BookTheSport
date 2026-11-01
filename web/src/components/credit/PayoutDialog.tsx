@@ -34,7 +34,7 @@ const Body = ({ open, customerId, customerName, availableMinor, payoutCashMinor,
   const refresh = useCreditRefresh(customerId)
   const beat = useConfirmBeat()
   const [clientRequestId] = useState(() => crypto.randomUUID())
-  const [tender, setTender] = useState<DeskTopUpTender>('cash')
+  const [tender, setTender] = useState<DeskTopUpTender>(payoutCashMinor > 0 ? 'cash' : 'card_terminal')
   const [refusal, setRefusal] = useState<'changed' | 'off' | 'test_money' | null>(null)
   const inFlight = useRef(false)
   const payout = useDeskCreditPayout()
@@ -42,7 +42,9 @@ const Body = ({ open, customerId, customerName, availableMinor, payoutCashMinor,
   const payingMinor = cashTender ? payoutCashMinor : availableMinor
   const roundingMinor = payingMinor - availableMinor
   const refused = refusal === 'off' || refusal === 'test_money'
-  const nothing = availableMinor <= 0 || refused
+  // Below half a crown a drawer has nothing to hand over: only the terminal can pay it.
+  const cashNothing = cashTender && payoutCashMinor === 0
+  const nothing = availableMinor <= 0 || refused || cashNothing
   const submit = () => {
     if (nothing || inFlight.current || beat.done) return
     inFlight.current = true
@@ -111,15 +113,19 @@ const Body = ({ open, customerId, customerName, availableMinor, payoutCashMinor,
           {availableMinor > 0 && (
             <>
               <TenderChoice tender={tender} onChange={setTender} />
-              <MoneyLine>
-                <Typography variant="subtitle1" component="span">
-                  {t('creditDesk.payout.paying')}
-                </Typography>
-                <Typography variant="figure" className="tnum">
-                  {money(payingMinor)}
-                </Typography>
-              </MoneyLine>
-              {roundingMinor !== 0 && (
+              {cashNothing ? (
+                <WarnNote>{t('creditDesk.payout.cashNothing')}</WarnNote>
+              ) : (
+                <MoneyLine>
+                  <Typography variant="subtitle1" component="span">
+                    {t('creditDesk.payout.paying')}
+                  </Typography>
+                  <Typography variant="figure" className="tnum">
+                    {money(payingMinor)}
+                  </Typography>
+                </MoneyLine>
+              )}
+              {roundingMinor !== 0 && !cashNothing && (
                 <Typography variant="caption" component="p" className="tnum">
                   {t('takePayment.rounded', {
                     amount: `${roundingMinor < 0 ? '−' : '+'}${money(Math.abs(roundingMinor))}`,

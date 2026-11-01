@@ -21,6 +21,9 @@ const PLATFORM_ADMIN_ROLE = 'platform_admin'
 
 type AccountErasureStep = 'request' | 'strip' | 'erased' | 'remove'
 
+/** "Delete everywhere" before its request is accepted: the blockers count again, under each centre's locks. */
+const RECHECKED = { kind: 'everywhere', recheck: true } as const
+
 interface AccountErasureState {
   /** The centres with a live profile linked to this account. */
   centreIds: string[]
@@ -142,8 +145,10 @@ export class AccountErasureService {
   }
 
   /**
-   * `DELETE /me/account`. Every centre refuses or nothing changes (design §13.10); after that the request was accepted,
-   * so anything left finishes in the background, whatever a later check would say.
+   * `DELETE /me/account`. Every centre refuses or nothing changes (design §13.10). Then each centre checks again under its
+   * locks, because a balance or a booking can arrive between the check and the erasure (credit design §8.3), and a refusal
+   * there answers as the first check does. This centre goes last, with the request in its transaction: a refusal leaves no
+   * request behind, and once it commits the request was accepted, so anything left finishes in the background.
    */
   async eraseEverywhere(user: AuthenticatedUser): Promise<ErasureResultDto> {
     this.assertRecent(user)
@@ -158,13 +163,20 @@ export class AccountErasureService {
         ? LoginOutcomeEnum.KEPT_PLATFORM_ADMIN
         : null
     await this.assertNothingRefuses(account.id, state.centreIds)
-    if (kept) {
-      // This centre last: if another step fails, a retry here still finds a profile to start from.
-      await this.eraseProfiles(account.id, [...state.centreIds.filter((id) => id !== centreId), centreId])
-      return this.mapper.mapResultToDto(kept, { pending: false })
-    }
-    await this.here((tx) => mark(tx, account.id, 'request'))
-    return this.settle(this.here, account.id)
+    // This centre last: if another step fails, a retry here still finds a profile to start from.
+    await this.eraseProfiles(
+      account.id,
+      state.centreIds.filter((id) => id !== centreId),
+      RECHECKED,
+    )
+    const storageKeys = await this.here(async (tx) => {
+      const profileId = await linkedProfileId(tx, account.id, centreId)
+      const erased = profileId ? await this.erasure.erase(tx, profileId, RECHECKED, new Date()) : null
+      if (!kept) await mark(tx, account.id, 'request')
+      return erased?.storageKeys ?? []
+    })
+    await this.documents.removeFiles(storageKeys)
+    return kept ? this.mapper.mapResultToDto(kept, { pending: false }) : this.settle(this.here, account.id)
   }
 
   /**
@@ -262,12 +274,16 @@ export class AccountErasureService {
   }
 
   /** One tenant step per centre (design §6), then that centre's bytes. Already anonymised profiles are skipped. */
-  private async eraseProfiles(accountId: string, centreIds: readonly string[]): Promise<void> {
+  private async eraseProfiles(
+    accountId: string,
+    centreIds: readonly string[],
+    mode: { kind: 'everywhere'; recheck?: boolean } = { kind: 'everywhere' },
+  ): Promise<void> {
     for (const centreId of centreIds) {
       const storageKeys = await this.tenantDb.run(centreId, async (tx) => {
         const profileId = await linkedProfileId(tx, accountId, centreId)
         if (!profileId) return []
-        const erased = await this.erasure.erase(tx, profileId, { kind: 'everywhere' }, new Date())
+        const erased = await this.erasure.erase(tx, profileId, mode, new Date())
         return erased?.storageKeys ?? []
       })
       await this.documents.removeFiles(storageKeys)

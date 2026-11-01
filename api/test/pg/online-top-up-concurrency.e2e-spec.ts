@@ -86,6 +86,60 @@ describe('Online top-up concurrency on real PostgreSQL', () => {
     await app.close()
   })
 
+  it('an erasure that commits first: `PAID` waits behind its row lock, then the money goes back and credits nobody', async () => {
+    const { paymentId } = (await start().expect(201)).body as { paymentId: string }
+    // A nameless profile of its own: an erasure can't be undone for a seeded one.
+    const { id: ghost } = await inCentre(db, JIH, (tx) =>
+      tx.customerProfile.create({ data: { centreId: JIH, language: 'cs' }, select: { id: true } }),
+    )
+    const { providerTransactionId } = await inCentre(db, JIH, async (tx) => {
+      const row = await tx.payment.update({
+        where: { id: paymentId },
+        data: { status: 'cancelled', customerProfileId: ghost },
+        include: { parts: true },
+      })
+      await tx.order.update({ where: { id: row.parts[0]?.orderId ?? '' }, data: { customerProfileId: ghost } })
+      return row
+    })
+    comgateFake.pay(providerTransactionId ?? '')
+    let release: () => void = () => undefined
+    const released = new Promise<void>((resolve) => (release = resolve))
+    let ready: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (ready = resolve))
+    const erasure = db.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.centre_id', ${JIH}, true)`
+        await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${ghost}::uuid FOR UPDATE`
+        await tx.customerProfile.update({
+          where: { id: ghost },
+          data: { anonymisedAt: new Date(), deletedAt: new Date() },
+        })
+        ready()
+        await released
+      },
+      { timeout: 30_000 },
+    )
+    await held
+    const waiting = async () => {
+      const [row] = await db.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`
+      return row?.n ?? 0
+    }
+    const base = await waiting()
+    const paid = app.get(PaymentConfirmer, { strict: false }).sync(JIH, paymentId, 'reconcile')
+    for (let i = 0; i < 400 && (await waiting()) <= base; i++) await new Promise((resolve) => setTimeout(resolve, 25))
+    expect(await waiting()).toBeGreaterThan(base)
+    release()
+    await erasure
+
+    await paid
+
+    expect(await inCentre(db, JIH, (tx) => creditBalance(tx, ghost))).toBe(0)
+    const refunds = await inCentre(db, JIH, (tx) => tx.refund.findMany({ where: { paymentId } }))
+    expect(refunds).toEqual([expect.objectContaining({ reason: 'payment_too_late', tender: 'gateway' })])
+  })
+
   it('a push, a refresh and a sync in parallel: one charge, one payment, one receipt, no refund', async () => {
     const before = await creditOf()
     const { paymentId } = (await start().expect(201)).body as { paymentId: string }

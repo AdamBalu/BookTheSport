@@ -9,9 +9,11 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
 import { WALLET_ENTRIES_PATH, WALLET_PATH } from '../../src/payments/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CreditService } from '../../src/sales/credit/credit.service'
+import { expiresOn } from '../../src/sales/credit/credit-rules'
 import {
   creditExpiryEntries,
   creditPayoutEntries,
@@ -21,6 +23,7 @@ import {
   postLedger,
 } from '../../src/sales/ledger/posting'
 import { createTestApp } from '../create-app'
+import { plantWarning } from '../sales/credit-fixtures'
 import { getAuthHeader, platformAdminToken } from '../utils/auth.utils'
 import { ownerBooking } from '../utils/booking.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
@@ -696,13 +699,53 @@ describe('Credit wallet (CRD-3, CRD-6, credit design §2.2, §2.10, §4)', () =>
       expect((await asCustomer(WALLET).expect(200)).body.topUp.custom).toBeNull()
     })
 
-    it('dates the balance from the newest entry when nothing else moved it', async () => {
-      await onJih((tx) => plantTopUp(tx, { profileId: TRUSTED, amountMinor: 10_000, occurredAt: at(20) }))
+    it('states the real date of a rule switched on late: 30 days from now, not a date long past', async () => {
+      await onJih((tx) =>
+        plantTopUp(tx, { profileId: TRUSTED, amountMinor: 10_000, occurredAt: new Date('2020-01-15') }),
+      )
       await setRules({ creditExpiryMonths: 12 })
       const res = await asCustomer(WALLET, 'test-customer-trusted').expect(200)
-      expect(res.body).toMatchObject({ expiresOn: '2027-01-20', expiryMonths: 12 })
+      expect(res.body.expiresOn).toBe(addDays(todayIn('Europe/Prague', new Date()), 30))
+    })
+
+    it('counts from the warning once it went out', async () => {
+      await onJih((tx) =>
+        plantTopUp(tx, { profileId: TRUSTED, amountMinor: 10_000, occurredAt: new Date('2020-01-15') }),
+      )
+      await setRules({ creditExpiryMonths: 12 })
+      const today = todayIn('Europe/Prague', new Date())
+      await plantWarning(db, JIH, TRUSTED, '2021-01-15', {
+        status: 'sent',
+        sentAt: new Date(Date.now() - 10 * 86_400_000),
+      })
+      const res = await asCustomer(WALLET, 'test-customer-trusted').expect(200)
+      await onJih((tx) => tx.notificationOutbox.deleteMany({ where: { centreId: JIH, recipientProfileId: TRUSTED } }))
+      expect(res.body.expiresOn).toBe(addDays(today, 20))
+    })
+
+    it('dates the balance from the newest entry when nothing else moved it', async () => {
+      await onJih((tx) => plantTopUp(tx, { profileId: TRUSTED, amountMinor: 10_000, occurredAt: new Date() }))
+      await setRules({ creditExpiryMonths: 12 })
+      const lastDay = expiresOn(todayIn('Europe/Prague', new Date()), 12)
+      const res = await asCustomer(WALLET, 'test-customer-trusted').expect(200)
+      expect(res.body).toMatchObject({ expiresOn: addDays(lastDay, 1), expiryMonths: 12 })
       const desk = await asReception(customerCredit(TRUSTED)).expect(200)
-      expect(desk.body.expiresOn).toBe('2027-01-20')
+      expect(desk.body.expiresOn).toBe(addDays(lastDay, 1))
+    })
+
+    it('names no rule to someone with no e-mail: no warning can go out, so nothing lapses', async () => {
+      await onJih((tx) => plantTopUp(tx, { profileId: TRUSTED, amountMinor: 10_000, occurredAt: at(20) }))
+      await setRules({ creditExpiryMonths: 12 })
+      const { emailNormalized } = await onJih((tx) =>
+        tx.customerProfile.findUniqueOrThrow({ where: { id: TRUSTED }, select: { emailNormalized: true } }),
+      )
+      await onJih((tx) => tx.customerProfile.update({ where: { id: TRUSTED }, data: { emailNormalized: null } }))
+      try {
+        const res = await asCustomer(WALLET, 'test-customer-trusted').expect(200)
+        expect(res.body).toMatchObject({ expiresOn: null, expiryMonths: null })
+      } finally {
+        await onJih((tx) => tx.customerProfile.update({ where: { id: TRUSTED }, data: { emailNormalized } }))
+      }
     })
 
     it('gives no date with no balance, even with a rule', async () => {

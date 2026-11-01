@@ -188,7 +188,8 @@ export class PaymentConfirmer {
   /** Exactly once: the guarded update lets one caller through; the unique keys behind it are the second guard. */
   private async applyPaid(tx: TenantTx, payment: ConfirmablePayment): Promise<GatewayEventOutcome> {
     const now = new Date()
-    if (await this.isTestMoneyOnLive(tx, payment)) return this.refuseTestMoney(tx, payment, now)
+    const deadTopUp = payment.heldOrderId === null && (await this.topUpHolderGone(tx, payment))
+    if (await this.isTestMoneyOnLive(tx, payment, deadTopUp)) return this.refuseTestMoney(tx, payment, now)
     const { count } = await tx.payment.updateMany({
       where: { id: payment.id, status: { in: PAYABLE } },
       data: { status: PaymentStatus.paid, paidAt: now },
@@ -196,7 +197,7 @@ export class PaymentConfirmer {
     if (count === 0) return GatewayEventOutcome.duplicate
     // Named point (credit design §8.1, passes design §9): for a payment with no `heldOrderId`, what must exist before
     // the money is allocated goes here: a top-up's charge, a product's fulfilment.
-    const delivery = payment.heldOrderId === null ? await this.deliver(tx, payment, now) : null
+    const delivery = payment.heldOrderId === null ? await this.deliver(tx, payment, now, deadTopUp) : null
     const undelivered = delivery?.delivered === false
     const held =
       payment.heldOrderId === null
@@ -248,11 +249,11 @@ export class PaymentConfirmer {
   /**
    * A payment keeps the mode it started in (§3), so test money can land after the centre went live, and it pays for nothing
    * real. A top-up alone goes on: it moves no real thing and voids itself as it lands (credit design §2.9). It keeps its
-   * lock order, taking the account's lock after the posting.
+   * lock order, taking the account's lock after the posting. A top-up with nobody left to credit has nothing to void.
    */
-  private async isTestMoneyOnLive(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
+  private async isTestMoneyOnLive(tx: TenantTx, payment: ConfirmablePayment, deadTopUp: boolean): Promise<boolean> {
     if (!payment.testMode || payment.gatewayAccountId === null) return false
-    if (payment.heldOrderId === null && (await this.isTopUp(tx, payment))) return false
+    if (payment.heldOrderId === null && !deadTopUp && (await this.isTopUp(tx, payment))) return false
     return (await this.ledger.gatewayWentLive(tx)) !== null
   }
 
@@ -297,6 +298,22 @@ export class PaymentConfirmer {
   }
 
   /**
+   * A top-up whose holder was anonymised: money landing now would credit an account nobody can ever reach, so it goes back
+   * as late money does. Under the row lock an erasure takes: either it committed first and is seen here, or it waits, and
+   * then finds this balance as its blocker (credit design §8.3).
+   */
+  private async topUpHolderGone(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
+    if (!(await this.isTopUp(tx, payment))) return false
+    const profileId = await this.survivorOf(tx, payment.customerProfileId)
+    await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${profileId}::uuid FOR SHARE`
+    const { anonymisedAt } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      select: { anonymisedAt: true },
+    })
+    return anonymisedAt !== null
+  }
+
+  /**
    * The credit a payment with no hold reserved, before anything is written, as `confirmPaid` reads a held order's: when it
    * has fallen short (it lapsed with a local `cancelled` and was spent, or a restore or a direct write took it), nothing is
    * delivered and the whole gateway amount goes back. The payment is no longer live here, so it doesn't count against itself.
@@ -318,8 +335,8 @@ export class PaymentConfirmer {
    * What must exist before a payment with no hold is allocated: its charge or holding, then the credit it reserved.
    * `delivered: false` leaves none of that written, and the whole gateway amount goes back.
    */
-  private async deliver(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<Delivery> {
-    if (await this.reservedCreditShort(tx, payment, now)) return { delivered: false }
+  private async deliver(tx: TenantTx, payment: ConfirmablePayment, now: Date, deadTopUp: boolean): Promise<Delivery> {
+    if (deadTopUp || (await this.reservedCreditShort(tx, payment, now))) return { delivered: false }
     await this.chargeTopUp(tx, payment, now)
     if (!(await this.fulfilOrders(tx, payment, now))) return { delivered: false }
     return {
@@ -358,7 +375,7 @@ export class PaymentConfirmer {
   /**
    * A top-up owes nothing until its money is here, so its charge posts now (credit design §2.3). Before the surplus read:
    * otherwise the money finds nothing owed and goes back (Review Focus 2). It has no late money: nothing was held, so a
-   * `PAID` after a local `cancelled` simply credits the customer.
+   * `PAID` after a local `cancelled` simply credits the customer, while there is one (`topUpHolderGone`).
    */
   private async chargeTopUp(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<void> {
     const [part] = payment.parts

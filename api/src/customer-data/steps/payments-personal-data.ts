@@ -142,10 +142,13 @@ export class PaymentsPersonalData implements PersonalDataStep {
     if (account.customerProfileId === null) return null
     const settings = await tx.centreSettings.findUnique({
       where: { centreId: account.centreId },
-      select: { creditExpiryMonths: true },
+      select: { creditExpiryMonths: true, creditExpiryChangedAt: true },
     })
-    const months = settings?.creditExpiryMonths ?? null
-    return shownExpiryDateOf(tx, account.customerProfileId, { months, timezone })
+    return shownExpiryDateOf(tx, account.customerProfileId, {
+      months: settings?.creditExpiryMonths ?? null,
+      timezone,
+      changedAt: settings?.creditExpiryChangedAt ?? null,
+    })
   }
 
   async erase(tx: TenantTx, input: PersonalDataInput): Promise<Record<string, number>> {

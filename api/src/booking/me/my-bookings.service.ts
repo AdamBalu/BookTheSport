@@ -9,6 +9,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { ProductsTenders } from '../../products/tenders/products-tenders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
+import { BookingDepositService } from '../bookings/booking-deposit.service'
 import { isEnded } from '../bookings/booking-status'
 import { CANCELLATION_SELECT, CancellationService } from '../cancellation/cancellation.service'
 import { BookingCaller, BookingCallerService } from './booking-caller.service'
@@ -65,6 +66,7 @@ export class MyBookingsService {
     private readonly cancellation: CancellationService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
     private readonly benefitCards: BenefitCardUsesService,
+    private readonly deposits: BookingDepositService,
     private readonly mapper: MyBookingsMapper,
   ) {}
 
@@ -210,6 +212,7 @@ export class MyBookingsService {
       // One `booking_confirmed` row per order (design §18.4).
       where: { dedupeKey: `${NotificationKind.booking_confirmed}:${row.orderId}` },
     })
+    const orderPayableMinor = await this.settlement.payableOf(tx, row.orderId)
     return this.mapper.mapMyBookingToDto(row, {
       timezone: this.callers.centre().timezone,
       settledMinor,
@@ -220,7 +223,16 @@ export class MyBookingsService {
       passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
       voucherMinor: await this.products.voucherMinorOf(tx, row.id),
       paidBy: await this.settlement.paidByOf(tx, row.id),
-      orderPayableMinor: await this.settlement.payableOf(tx, row.orderId),
+      orderPayableMinor,
+      orderCreditDrawMinor:
+        row.status === BookingStatus.confirmed_unpaid
+          ? await this.deposits.orderCreditDraw(tx, {
+              orderId: row.orderId,
+              profileId: row.bookerProfileId,
+              payableMinor: orderPayableMinor,
+              now,
+            })
+          : 0,
       preview: await this.cancellation.preview(tx, row, settledMinor, now),
       emailQueued: emailQueued > 0,
       now,

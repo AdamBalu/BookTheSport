@@ -14,6 +14,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestTaskContext } from '../create-app'
 import { jihAt } from '../utils/booking.utils'
 import { inCentre, TEST_BASE_DOMAIN } from '../utils/centre.utils'
+import { freezeDate } from '../utils/clock.utils'
 import { FakeMailSender } from '../utils/fake-mail-sender'
 import { anchorFor, clearCredit, plantCredit, RULE_MONTHS } from './credit-fixtures'
 
@@ -80,6 +81,7 @@ describe('Credit expiry warning e-mail', () => {
   })
 
   beforeEach(async () => {
+    freezeDate(NOW.toISOString())
     await inCentre(db, JIH, async (tx) => {
       await tx.centreSettings.update({ where: { centreId: JIH }, data: { creditExpiryMonths: RULE_MONTHS } })
       await plantCredit(tx, JANA, 124_000, anchorFor(LAST_DAY))
@@ -87,6 +89,7 @@ describe('Credit expiry warning e-mail', () => {
   })
 
   afterEach(async () => {
+    jest.useRealTimers()
     await inCentre(db, JIH, async (tx) => {
       await tx.notificationOutbox.deleteMany({ where: { centreId: JIH } })
       await clearCredit(tx, JIH)
@@ -98,18 +101,30 @@ describe('Credit expiry warning e-mail', () => {
     await context.close()
   })
 
+  it('states the day the money really lapses: a rule switched on late starts the 30 days, it names no day long past', async () => {
+    await inCentre(db, JIH, async (tx) => {
+      await clearCredit(tx, JIH)
+      await plantCredit(tx, JANA, 124_000, new Date('2020-01-15T10:00:00.000Z'))
+    })
+    const message = await sentOf(await queue('cs', { expiresOn: '2021-01-15', balanceMinor: 124_000 }))
+
+    // Thirty days from the send: what the job acts on.
+    expect(message.subject).toContain('propadne 15. 7. 2027')
+    expect(message.subject).not.toContain('2021')
+  })
+
   it('cs: the frame, line by line, with no name in it', async () => {
     const message = await sentOf(await queue('cs'))
 
     const centre = await inCentre(db, JIH, (tx) =>
       tx.centre.findUniqueOrThrow({ where: { id: JIH }, select: { name: true, slug: true } }),
     )
-    expect(message.subject).toBe(`Kredit u ${centre.name} propadne 15. 7. 2027`)
+    expect(message.subject).toBe(`Kredit u ${centre.name} propadne 16. 7. 2027`)
     expect(plain(message.text)).toContain(
       [
         'Kredit brzy propadne',
         'Dobrý den,',
-        `Kredit 1 240 Kč u ${centre.name} propadne 15. 7. 2027.`,
+        `Kredit 1 240 Kč u ${centre.name} propadne 16. 7. 2027.`,
         'Propadnutí posune další návštěva nebo pohyb na kreditu.',
         `Otevřít kredit: http://${centre.slug}.${TEST_BASE_DOMAIN}/credit`,
       ].join('\n\n'),
@@ -124,12 +139,12 @@ describe('Credit expiry warning e-mail', () => {
     const { name } = await inCentre(db, JIH, (tx) =>
       tx.centre.findUniqueOrThrow({ where: { id: JIH }, select: { name: true } }),
     )
-    expect(message.subject).toBe(`Your credit at ${name} lapses on 15 Jul 2027`)
+    expect(message.subject).toBe(`Your credit at ${name} lapses on 16 Jul 2027`)
     expect(plain(message.text)).toContain(
       [
         'Your credit lapses soon',
         'Hello,',
-        `Your credit of CZK 1,240 at ${name} lapses on 15 Jul 2027.`,
+        `Your credit of CZK 1,240 at ${name} lapses on 16 Jul 2027.`,
         'Your next visit or a movement on your credit moves this date.',
       ].join('\n\n'),
     )

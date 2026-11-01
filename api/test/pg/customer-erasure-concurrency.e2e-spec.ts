@@ -8,12 +8,15 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { BOOKING_PATH, BOOKINGS_PATH, WATCHES_PATH } from '../../src/booking/config'
 import { ME_TAG, PROFILE_PATH } from '../../src/customer/config'
 import { ANONYMISE_PATH } from '../../src/customer-data/config'
+import { ProfileErasureService } from '../../src/customer-data/erasure/profile-erasure.service'
 import { MERGE_PATH, NOTES_PATH } from '../../src/customer-desk/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { deskProfile } from '../customer-desk/card-fixtures'
 import { customerUrl } from '../customer-desk/desk-fixtures'
 import { keycloakAdminFake } from '../mocks/keycloak-admin.mock'
 import { readPgSmokeRun } from '../pg-db'
+import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
@@ -150,6 +153,30 @@ describe('Customer erasure concurrency on real PostgreSQL (§6)', () => {
   })
 
   describe('hold ∥ erase (§2.3 step 2)', () => {
+    it('"delete everywhere": a balance that commits first refuses under the lock, though the check before it passed', async () => {
+      const profileId = await fresh()
+      const holder = holding(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM customer_profile WHERE id = ${profileId}::uuid FOR UPDATE`
+        await plantCredit(tx, profileId, 40_000, new Date(NOW))
+      })
+      await holder.held
+      const base = await waiting()
+      const erasing = app
+        .get(TenantDb, { strict: false })
+        .run(JIH, (tx) =>
+          app
+            .get(ProfileErasureService, { strict: false })
+            .erase(tx, profileId, { kind: 'everywhere', recheck: true }, new Date(NOW)),
+        )
+        .catch((err: unknown) => err)
+      await untilWaiting(base + 1)
+      holder.release()
+      await holder.done
+
+      expect(await erasing).toMatchObject({ code: 'ERASURE_BLOCKED' })
+      expect(await anonymisedAtOf(profileId)).toBeNull()
+    })
+
     it('a hold that commits first counts as a blocker: the erasure refuses and the profile stays', async () => {
       const profileId = PEOPLE_IDS.jihTrusted
       const [held, erased] = await race(

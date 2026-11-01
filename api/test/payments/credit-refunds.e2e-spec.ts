@@ -574,6 +574,18 @@ describe('Refunds of credit money and the payout', () => {
       expect(await f.creditOf(profile)).toBe(10000)
     })
 
+    it('refuses cash that rounds to nothing, and the balance stays; the terminal pays it', async () => {
+      const profile = await withCredit(49)
+      await setPayoutAllowed(true)
+
+      const refused = await payout(profile, payoutBody(49, 'cash')).expect(400)
+      expect(refused.body).toMatchObject({ code: 'PAYMENT_AMOUNT_MISMATCH' })
+      expect(await f.creditOf(profile)).toBe(49)
+
+      await payout(profile, payoutBody(49, 'card_terminal')).expect(201)
+      expect(await f.creditOf(profile)).toBe(0)
+    })
+
     it('whitelists its body: no gateway tender, no amount of a client’s own, a whole positive figure', async () => {
       const profile = await withCredit(10000)
       await setPayoutAllowed(true)

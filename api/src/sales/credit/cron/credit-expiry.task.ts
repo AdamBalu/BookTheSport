@@ -8,10 +8,9 @@ import {
   Language,
   LedgerTransactionKind,
   NotificationKind,
-  OutboxStatus,
   Prisma,
 } from '../../../../generated/prisma'
-import { LocalDate, localPartsOf, todayIn } from '../../../catalogue/availability/local-time'
+import { localPartsOf, todayIn } from '../../../catalogue/availability/local-time'
 import { LIVE_PROFILE } from '../../../customer/live-profile'
 import { CustomLogger } from '../../../logging/logger.service'
 import { outboxRow } from '../../../notifications/outbox'
@@ -20,7 +19,7 @@ import { TenantDb } from '../../../tenancy/tenant-db.service'
 import { creditExpiryEntries, postLedger } from '../../ledger/posting'
 import type { TenantTx } from '../../settlement/settlement.port'
 import { CreditService } from '../credit.service'
-import { creditAnchors, expiryDateOf } from '../credit-anchor'
+import { creditAnchors, expiryDateOf, warningStatesOf } from '../credit-anchor'
 import { expiresOn, expiryAction } from '../credit-rules'
 
 /** Credit design §2.8: what one run of one centre may do, warnings and expiries together. */
@@ -51,20 +50,9 @@ interface Page {
 
 const NOTHING: Page = { warned: 0, due: [], acted: 0, next: null }
 
-const warningKey = (profileId: string, lastDay: LocalDate): string => [KIND, profileId, lastDay].join(':')
-
-/** A sent row, as the centre-local day it went out; any other row proves nothing (credit design §2.8). */
-const warningOf = (
-  row: { status: OutboxStatus; sentAt: Date | null } | undefined,
-  timezone: string,
-): { sentOn: LocalDate | null } | null => {
-  if (row === undefined) return null
-  return { sentOn: row.status === OutboxStatus.sent && row.sentAt ? localPartsOf(row.sentAt, timezone).date : null }
-}
-
 /**
  * CRD-5 (credit design §2.8): writes the warning that a balance will lapse, and lapses it only on a warning really sent at
- * least 30 days ago for the current date, so no path posts on a date alone. Active centres with a rule only: a suspended
+ * least 30 days ago for the current date and after that date last moved, so no path posts on a date alone. Active centres with a rule only: a suspended
  * one waits. Each step is its own `TenantDb.run`, a lapse its own transaction under the credit lock, which reads anchor
  * and balance again, so a top-up in the same moment wins. A centre takes at most 500 actions per run; an account acted on
  * needs nothing the next night, so the walk then passes it and reaches the rest with no stored cursor. A centre that fails
@@ -138,7 +126,7 @@ export class CreditExpiryTask {
 
   /** One page of positive balances by account id, in a fixed number of reads: writes the warnings, names what is due. */
   private async page(tx: TenantTx, centre: Centre, now: Date, after: string | null, room: number): Promise<Page> {
-    const { expiryMonths: months } = await this.credit.rules(tx)
+    const { expiryMonths: months, expiryChangedAt: changedAt } = await this.credit.rules(tx)
     if (months === null) return NOTHING
     const accounts = await this.positiveAccounts(tx, after)
     const anchors = await creditAnchors(
@@ -150,28 +138,27 @@ export class CreditExpiryTask {
       if (anchor === null) return []
       return [{ ...account, lastDay: expiresOn(localPartsOf(anchor, centre.timezone).date, months) }]
     })
-    const warnings = await this.warningsOf(
-      tx,
-      dated.map(({ profileId, lastDay }) => warningKey(profileId, lastDay)),
-    )
+    const states = await warningStatesOf(tx, dated, { timezone: centre.timezone, changedAt })
     const today = todayIn(centre.timezone, now)
     const acting = dated
       .map((account) => {
-        const warning = warningOf(warnings.get(warningKey(account.profileId, account.lastDay)), centre.timezone)
-        return { ...account, action: expiryAction({ today, expiresOn: account.lastDay, warning }) }
+        const state = states.get(account.profileId)
+        const warning = state?.warning ?? null
+        const dedupeIds = state?.dedupeIds ?? [account.profileId, account.lastDay]
+        return { ...account, dedupeIds, action: expiryAction({ today, expiresOn: account.lastDay, warning }) }
       })
       .filter(({ action }) => action !== 'none')
       .slice(0, room)
     const { count: warned } = await tx.notificationOutbox.createMany({
       data: acting
         .filter(({ action }) => action === 'warn')
-        .map(({ profileId, language, lastDay, balanceMinor }) =>
+        .map(({ profileId, language, lastDay, balanceMinor, dedupeIds }) =>
           outboxRow({
             centreId: centre.id,
             recipientProfileId: profileId,
             language,
             kind: KIND,
-            dedupeIds: [profileId, lastDay],
+            dedupeIds,
             payload: { expiresOn: lastDay, balanceMinor: Number(balanceMinor) },
             sendAfter: now,
           }),
@@ -197,11 +184,12 @@ export class CreditExpiryTask {
       select: { id: true },
     })
     if (live === null) return false
-    const { expiryMonths: months } = await this.credit.rules(tx)
-    const lastDay = await expiryDateOf(tx, profileId, { months, timezone: centre.timezone })
+    const { expiryMonths: months, expiryChangedAt: changedAt } = await this.credit.rules(tx)
+    const { timezone } = centre
+    const lastDay = await expiryDateOf(tx, profileId, { months, timezone })
     if (lastDay === null) return false
-    const key = warningKey(profileId, lastDay)
-    const warning = warningOf((await this.warningsOf(tx, [key])).get(key), centre.timezone)
+    const states = await warningStatesOf(tx, [{ profileId, lastDay }], { timezone, changedAt })
+    const warning = states.get(profileId)?.warning ?? null
     if (expiryAction({ today: todayIn(centre.timezone, now), expiresOn: lastDay, warning }) !== 'expire') return false
     const amountMinor = await this.credit.available(tx, profileId, now)
     const posted = await postLedger(tx, {
@@ -229,13 +217,5 @@ export class CreditExpiryTask {
       HAVING SUM(e.amount_minor) < 0
       ORDER BY a.id
       LIMIT ${ACCOUNTS_PER_PAGE}`
-  }
-
-  private async warningsOf(tx: TenantTx, keys: readonly string[]) {
-    const rows = await tx.notificationOutbox.findMany({
-      where: { dedupeKey: { in: [...keys] } },
-      select: { dedupeKey: true, status: true, sentAt: true },
-    })
-    return new Map(rows.map(({ dedupeKey, ...row }) => [dedupeKey, row]))
   }
 }

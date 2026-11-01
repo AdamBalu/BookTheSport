@@ -225,7 +225,7 @@ describe('Paying later online', () => {
       await post(DEBT_PAYMENTS).send({ channel: 'cash' }).expect(400)
     })
 
-    it('a staff block refuses both routes: the customer is served at the desk (ADR-0064)', async () => {
+    it('a staff block refuses paying an order, and no debt: clearing what is owed is no sale (Credit plan)', async () => {
       const { orderId } = await booked()
       await onJih(async (tx) => {
         const { id: blockedByStaffId } = await tx.staffMember.findFirstOrThrow({ where: { centreId: JIH } })
@@ -235,7 +235,8 @@ describe('Paying later online', () => {
         })
       })
       expectRefused(await payOrder(orderId), 409, 'BOOKING_BLOCKED')
-      expectRefused(await payDebts(), 409, 'BOOKING_BLOCKED')
+      // Past the block: with nothing past due, the route says so.
+      expectRefused(await payDebts(), 409, 'NOTHING_DUE')
     })
   })
 

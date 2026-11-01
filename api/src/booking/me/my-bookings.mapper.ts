@@ -106,6 +106,8 @@ export interface MyBookingExtra extends MyBookingSummaryExtra {
   paidBy: PaidBy
   /** What paying online would charge, for the whole order. */
   orderPayableMinor: number
+  /** What "Zaplatit z kreditu" would draw on the order; 0 where the route would refuse. */
+  orderCreditDrawMinor: number
 }
 
 export const STATUSES: Record<BookingStatusValue, BookingStatusEnum> = {
@@ -238,6 +240,7 @@ export class MyBookingsMapper {
       creditMinor: extra.paidBy.creditMinor,
       gatewayMinor: extra.paidBy.gatewayMinor,
       orderPayableMinor: extra.orderPayableMinor,
+      orderCreditDrawMinor: extra.orderCreditDrawMinor,
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       lines: this.mapLines(row),
       ...this.orderOf(row, extra.now),

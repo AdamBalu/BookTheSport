@@ -50,6 +50,17 @@ export function expiresOn(anchorDate: LocalDate, months: number): LocalDate {
   return subtractMonths(anchorDate, -months)
 }
 
+/**
+ * The day the money really lapses, the one date the job, the mail and the wallet state (credit design §2.8, as corrected in
+ * the Credit plan): the day after the last day, but never sooner than 30 days after the warning went out. A warning not
+ * sent yet can go out today at the earliest.
+ */
+export function lapsesOn(lastDay: LocalDate, sentOn: LocalDate | null, today: LocalDate): LocalDate {
+  const dayAfter = addDays(lastDay, 1)
+  const warned = addDays(sentOn ?? today, WARNING_DAYS)
+  return dayAfter > warned ? dayAfter : warned
+}
+
 /** The warning for this `expiresOn`, if one was written; `sentOn` is the centre-local day it really went out, or null. */
 interface ExpiryInput {
   today: LocalDate
@@ -65,5 +76,5 @@ export function expiryAction({ today, expiresOn: lastDay, warning }: ExpiryInput
   if (lastDay === null) return 'none'
   if (warning === null) return today >= addDays(lastDay, -WARNING_DAYS) ? 'warn' : 'none'
   const { sentOn } = warning
-  return today > lastDay && sentOn !== null && addDays(sentOn, WARNING_DAYS) <= today ? 'expire' : 'none'
+  return sentOn !== null && today >= lapsesOn(lastDay, sentOn, today) ? 'expire' : 'none'
 }

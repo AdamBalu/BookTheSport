@@ -115,6 +115,13 @@ describe('Online credit', () => {
       await plantCredit(tx, profileId, amountMinor - current, new Date(NOW))
     })
   const balanceOf = (profileId: string = CUSTOMER) => onJih((tx) => creditBalance(tx, profileId))
+  const detail = async (bookingId: string, identity: TestUsername = 'test-customer') => {
+    const res = await request(app.getHttpServer())
+      .get(url(`/me/bookings/${bookingId}`))
+      .set(getAuthHeader(identity))
+      .expect(200)
+    return res.body as { orderCreditDrawMinor: number }
+  }
   const wallet = async (identity: TestUsername = 'test-customer') => {
     const res = await request(server())
       .get(url(`/${WALLET_PATH}`))
@@ -928,15 +935,26 @@ describe('Online credit', () => {
       expect(await balanceOf(LIMITED)).toBe(DEPOSIT - 40_000)
     })
 
-    it('an unpaid booking ignores it too', async () => {
+    it('an unpaid booking leaves it there: a court not yet played is no debt (§2.4 as corrected in the plan)', async () => {
       await setCredit(LIMITED, DEPOSIT)
       const held = await holdFor(IDENTITY)
       await trusted(LIMITED, true)
       await confirm(held, 'pay_later', {}, IDENTITY).expect(200)
       await trusted(LIMITED, false)
       await limitRuleOn(LIMITED)
-      await post(orderSpend(held.orderId), IDENTITY).send({ expectedMinor: held.price.totalMinor }).expect(201)
-      expect(await balanceOf(LIMITED)).toBe(DEPOSIT - held.price.totalMinor)
+      const refused = await post(orderSpend(held.orderId), IDENTITY).send({ expectedMinor: held.price.totalMinor })
+      expect({ status: refused.status, body: refused.body as unknown }).toMatchObject({
+        status: 409,
+        body: { code: 'CREDIT_CHANGED', details: ['0'] },
+      })
+      expect(await balanceOf(LIMITED)).toBe(DEPOSIT)
+      const [court] = await bookingsOf(held.orderId)
+      expect((await detail(court?.id ?? '', IDENTITY)).orderCreditDrawMinor).toBe(0)
+
+      await setCredit(LIMITED, DEPOSIT + 100)
+      expect((await detail(court?.id ?? '', IDENTITY)).orderCreditDrawMinor).toBe(100)
+      await post(orderSpend(held.orderId), IDENTITY).send({ expectedMinor: 100 }).expect(201)
+      expect(await balanceOf(LIMITED)).toBe(DEPOSIT)
     })
   })
 
@@ -977,6 +995,71 @@ describe('Online credit', () => {
 
       const nothing = await post(orderSpend(held.orderId)).send({ expectedMinor: 1 }).expect(409)
       expect((nothing.body as { code: string }).code).toBe('NOTHING_DUE')
+    })
+
+    describe('what stands in its way, and not in the way of a debt', () => {
+      const unpaidWithDebt = async () => {
+        const held = await holdFor('test-customer')
+        await confirm(held, 'pay_later').expect(200)
+        const [court] = await bookingsOf(held.orderId)
+        await setCredit(CUSTOMER, 1_000)
+        return { orderId: held.orderId, courtId: court?.id ?? '' }
+      }
+      const expectCode = (res: request.Response, code: string) => {
+        expect({ status: res.status, code: (res.body as { code?: string }).code }).toEqual({ status: 409, code })
+      }
+
+      it('the figure on the detail is the one the route draws', async () => {
+        const { orderId, courtId } = await unpaidWithDebt()
+        expect((await detail(courtId)).orderCreditDrawMinor).toBe(1_000)
+        await post(orderSpend(orderId)).send({ expectedMinor: 1_000 }).expect(201)
+      })
+
+      it("an activity's credit off refuses the order and hides the figure; a debt stays payable from credit", async () => {
+        const { orderId, courtId } = await unpaidWithDebt()
+        await onJih((tx) => tx.activity.update({ where: { id: ACT.squash }, data: { paymentMethods: ['gateway'] } }))
+        try {
+          expectCode(await post(orderSpend(orderId)).send({ expectedMinor: 1_000 }), 'PAYMENT_METHOD_UNAVAILABLE')
+          expect((await detail(courtId)).orderCreditDrawMinor).toBe(0)
+          expect(await balanceOf()).toBe(1_000)
+          await feeOn(orderId, 500, 3)
+          await post(debts).send({ expectedMinor: 500 }).expect(201)
+          expect(await balanceOf()).toBe(500)
+        } finally {
+          await onJih((tx) =>
+            tx.activity.update({
+              where: { id: ACT.squash },
+              data: { paymentMethods: ['gateway', 'credit', 'pass', 'voucher'] },
+            }),
+          )
+        }
+      })
+
+      it('a staff block refuses the order and hides the figure; a debt stays payable from credit', async () => {
+        const { orderId, courtId } = await unpaidWithDebt()
+        await onJih(async (tx) => {
+          const { id: blockedByStaffId } = await tx.staffMember.findFirstOrThrow({ where: { centreId: JIH } })
+          await tx.customerProfile.update({
+            where: { id: CUSTOMER },
+            data: { blockedAt: new Date(NOW), blockReason: 'Testing.', blockedByStaffId },
+          })
+        })
+        try {
+          expectCode(await post(orderSpend(orderId)).send({ expectedMinor: 1_000 }), 'BOOKING_BLOCKED')
+          expect((await detail(courtId)).orderCreditDrawMinor).toBe(0)
+          expect(await balanceOf()).toBe(1_000)
+          await feeOn(orderId, 500, 3)
+          await post(debts).send({ expectedMinor: 500 }).expect(201)
+          expect(await balanceOf()).toBe(500)
+        } finally {
+          await onJih((tx) =>
+            tx.customerProfile.update({
+              where: { id: CUSTOMER },
+              data: { blockedAt: null, blockReason: null, blockedByStaffId: null },
+            }),
+          )
+        }
+      })
     })
 
     it('a held order has nothing to spend on yet', async () => {

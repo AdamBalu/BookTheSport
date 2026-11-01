@@ -736,6 +736,7 @@ describe('BookingsController', () => {
             creditMinor: 0,
             gatewayMinor: 0,
             orderPayableMinor: 37000,
+            orderCreditDrawMinor: 0,
           },
         ],
         totalMinor: 37000,

@@ -15,6 +15,7 @@ import {
 } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { roundCash } from '../ledger/cash-rounding'
 import { LedgerService } from '../ledger/ledger.service'
 import {
   creditPayoutEntries,
@@ -199,7 +200,8 @@ export class CreditTopUpsService {
   /**
    * Hands back all that is available (credit design §2.7, worked example F): a new order with one `credit_payout` line,
    * `credit_payout` and `refund` on it, so it nets 0. What a live payment reserves stays. A stale `expectedMinor` is 409
-   * `CREDIT_CHANGED [availableMinor]`. The caller issues the credit note, last in the transaction (§6).
+   * `CREDIT_CHANGED [availableMinor]`. A sum that rounds to nothing in cash is refused: a drawer can't hand it over, and the
+   * balance must not go for nothing; the terminal can pay it. The caller issues the credit note, last in the transaction (§6).
    */
   async payout(
     tx: TenantTx,
@@ -222,6 +224,13 @@ export class CreditTopUpsService {
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CREDIT_CHANGED, 'The credit available has changed.', [
         String(availableMinor),
       ])
+    const { id: centreId, currency } = await currentCentre(tx)
+    if (input.tender === Tender.cash && roundCash(amountMinor, currency).amountMinor === 0)
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        ErrorCodeEnum.PAYMENT_AMOUNT_MISMATCH,
+        'This sum rounds to nothing in cash.',
+      )
     const { orderId, duePartId } = await this.orderOf(tx, OrderLineKind.credit_payout, {
       profileId,
       amountMinor,
@@ -235,7 +244,6 @@ export class CreditTopUpsService {
       occurredAt: now,
       entries: creditPayoutEntries(orderId, duePartId, profileId, amountMinor),
     })
-    const { id: centreId, currency } = await currentCentre(tx)
     return this.refunds.write(
       tx,
       {
@@ -387,12 +395,41 @@ export class CreditTopUpsService {
     const refunds = await tx.refund.count({
       where: { ...UNVOIDED_TEST_REFUND, payment: { ...UNVOIDED_TEST_REFUND.payment, customerProfile } },
     })
-    if (topUps + refunds > 0)
+    if (topUps + refunds + (await this.deadTestVoucherRefunds(tx, customerProfile)) > 0)
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.CREDIT_TEST_MONEY,
         'This credit holds test money, which cannot be paid out.',
       )
+  }
+
+  /**
+   * Refunds to credit of a draw on a voucher test money bought, which went to credit because the voucher had died. The switch
+   * stamps such draws and voids these, so until then nothing else marks them. Only before the switch: after it, what the walk
+   * left is real money.
+   */
+  private async deadTestVoucherRefunds(
+    tx: TenantTx,
+    customerProfile: Prisma.CustomerProfileWhereInput,
+  ): Promise<number> {
+    if ((await this.ledger.gatewayWentLive(tx)) !== null) return 0
+    return tx.refund.count({
+      where: {
+        target: RefundTarget.credit,
+        status: RefundStatus.accepted,
+        reversalTransactionId: null,
+        testCreditVoidedAt: null,
+        payment: {
+          customerProfile,
+          tender: Tender.voucher,
+          giftVoucher: {
+            orderLine: {
+              order: { paymentParts: { some: { payment: { status: PaymentStatus.paid, testMode: true } } } },
+            },
+          },
+        },
+      },
+    })
   }
 
   /**

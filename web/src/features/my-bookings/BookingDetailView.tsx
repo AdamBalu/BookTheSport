@@ -59,7 +59,11 @@ export const BookingDetailView = () => {
   const payable = detail.data !== undefined && payableOnline(detail.data) && detail.data.orderPayableMinor > 0
   const online = useOnlinePayment(payable)
   const credit = usePayOrderFromCredit(
-    { id: bookingId, orderId: detail.data?.orderId ?? '', orderPayableMinor: detail.data?.orderPayableMinor ?? 0 },
+    {
+      id: bookingId,
+      orderId: detail.data?.orderId ?? '',
+      orderCreditDrawMinor: detail.data?.orderCreditDrawMinor ?? 0,
+    },
     payable,
   )
   if (detail.isError)

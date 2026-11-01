@@ -14,11 +14,13 @@ import {
   ME_ERASURE_PREVIEW_PATH,
 } from '../../src/customer-data/config'
 import { AccountErasureService } from '../../src/customer-data/erasure/account-erasure.service'
+import { ProfileErasureService } from '../../src/customer-data/erasure/profile-erasure.service'
 import { CustomLogger } from '../../src/logging/logger.service'
 import { AccountErasureFinishTask } from '../../src/platform/cron/account-erasure-finish.task'
 import { PlatformCronModule } from '../../src/platform/cron/platform-cron.module'
 import { PlatformDb } from '../../src/platform/db/platform-db.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { postLedger } from '../../src/sales/ledger/posting'
 import { STAFF_TAG } from '../../src/staff/config'
 import { createTestTaskContext } from '../create-app'
 import { cardBooking, createCardTestApp, plusHours } from '../customer-desk/card-fixtures'
@@ -496,6 +498,61 @@ describe('Account erasure', () => {
       expect(await anonymisedAtOf('sever', sever)).toBeNull()
       expect(await mirror(who.subject)).toMatchObject({ email: who.email, erasureRequestedAt: null })
       expect(keycloakAdminFake.users.has(who.subject)).toBe(true)
+    })
+
+    describe('a balance that arrives after the check (credit design §8.3)', () => {
+      const landingOn = (centreOf: Record<string, Centre>) => {
+        const erasure = app.get(ProfileErasureService, { strict: false })
+        const real = erasure.erase.bind(erasure)
+        return jest.spyOn(erasure, 'erase').mockImplementation(async (tx, profileId, mode, now) => {
+          if (centreOf[profileId])
+            await postLedger(tx, {
+              kind: 'opening_balance',
+              actor: { kind: 'import', staffId: null },
+              occurredAt: now,
+              entries: [
+                { account: { kind: 'system', system: 'migration_equity' }, amountMinor: 40_000 },
+                { account: { kind: 'customer_credit', profileId }, amountMinor: -40_000 },
+              ],
+            })
+          return real(tx, profileId, mode, now)
+        })
+      }
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      it('at this centre: 409 as the first check answers, nobody erased here, no request, and the login stays', async () => {
+        const who = await person(['jih', 'sever'])
+        const jih = await requireProfile('jih', who.accountId)
+        landingOn({ [jih]: 'jih' })
+
+        const res = await del('jih', ME_ACCOUNT, who)
+
+        expect({ status: res.status, code: (res.body as { code: string }).code }).toEqual({
+          status: 409,
+          code: 'ERASURE_BLOCKED',
+        })
+        expect((res.body as { details: string[] }).details).toEqual([expect.any(String), 'credit'])
+        expect(await anonymisedAtOf('jih', jih)).toBeNull()
+        expect(await mirror(who.subject)).toMatchObject({ erasureRequestedAt: null })
+        expect(keycloakAdminFake.users.has(who.subject)).toBe(true)
+      })
+
+      it('at another centre: refused there and here, with the request not made', async () => {
+        const who = await person(['jih', 'sever'])
+        const jih = await requireProfile('jih', who.accountId)
+        const sever = await requireProfile('sever', who.accountId)
+        landingOn({ [sever]: 'sever' })
+
+        const res = await del('jih', ME_ACCOUNT, who)
+
+        expect(res.status).toBe(409)
+        expect(await anonymisedAtOf('sever', sever)).toBeNull()
+        expect(await anonymisedAtOf('jih', jih)).toBeNull()
+        expect(await mirror(who.subject)).toMatchObject({ erasureRequestedAt: null })
+      })
     })
 
     it('every profile, then the login', async () => {

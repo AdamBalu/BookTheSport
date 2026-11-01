@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-01 — a-membership-period-is-a-number
+Last updated: 2026-11-01 — credit-independent-review
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -99,6 +99,7 @@ erDiagram
     int creditCustomMinMinor "nullable"
     int creditCustomMaxMinor "nullable"
     int creditExpiryMonths "nullable = never; 3-120"
+    timestamptz creditExpiryChangedAt "nullable; a warning sent before it proves nothing"
     bool creditPayoutAllowed
     int anonymiseAfterMonths "default 36; 12–120"
   }
@@ -1233,6 +1234,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 117. **Tombstones beside `ExternalRef`.** Alternative: keep refs on anonymised targets. Why: a source id identifies a person, and GDPR §7.4 requires its removal.
 118. **No strikes on imported events.** Amends Choice 15. Why: rules a customer never agreed to here should not count against them (XC-26's spirit), and the old system's counts are unknowable.
 119. **`ImportBatch.startedByAccountId` is nullable, set to null when the account is removed.** Alternative: required with a restricting key, as the design's diagram reads. Why: the batch outlives its operator, and a restricting key would make that person's own erasure fail at its last step; `supportGrantId` still records who was let in.
+120. **`CentreSettings.creditExpiryChangedAt`: when the expiry rule last changed.** A rule changed and changed back gives the same date, so a warning sent before it must prove nothing (credit design §2.8, Credit plan's running notes). Alternatives: `updatedAt`, which any settings edit moves, so every edit would give every warned customer another 30 days; the audit log, which a money job would then have to read and which has its own retention. Why: one column, read with the rules.
 
 ## Notes for implementation
 

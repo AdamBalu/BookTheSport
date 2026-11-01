@@ -153,6 +153,17 @@ describe('WalletView', () => {
     expect(screen.queryByText('You can top up your credit at reception.')).not.toBeInTheDocument()
   })
 
+  it('says what a live payment holds, from the available figure', async () => {
+    renderWallet(walletOf({ balanceMinor: 124000, availableMinor: 94000 }))
+    expect(await screen.findByText(/We use CZK\s300 of credit once the payment goes through\./u)).toBeInTheDocument()
+  })
+
+  it('says nothing of the kind when nothing is held', async () => {
+    renderWallet(walletOf({ balanceMinor: 124000, availableMinor: 124000 }))
+    await screen.findByText(/Credit can only|We pay out/u)
+    expect(screen.queryByText(/once the payment goes through/u)).not.toBeInTheDocument()
+  })
+
   it.each([
     [{ expiryMonths: null, payoutAllowed: false }, null, "Credit can only be used for the centre's services."],
     [{ expiryMonths: null, payoutAllowed: true }, null, 'We pay out unused credit at reception.'],

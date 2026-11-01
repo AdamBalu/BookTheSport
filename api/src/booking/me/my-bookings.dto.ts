@@ -174,6 +174,14 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: 'integer' })
   orderPayableMinor: number
 
+  /**
+   * What paying the order from credit draws: what the server will take, the deposit left behind (credit design §2.4 as
+   * corrected in the Credit plan). 0 where it is not on offer: credit off for the activity, the customer blocked, nothing
+   * to spend.
+   */
+  @ApiProperty({ type: 'integer' })
+  orderCreditDrawMinor: number
+
   /** The check-in code (CHK-1): only while the booking is upcoming and active; never logged, never in a URL. */
   @ApiProperty({ type: String, nullable: true })
   qrToken: string | null

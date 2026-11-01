@@ -4000,7 +4000,8 @@
       "paying": "Pay out",
       "submit": "Pay out {{amount}}",
       "done": "Paid out",
-      "terminalCaption": "Return the amount on the reception terminal. Here you only record it."
+      "terminalCaption": "Return the amount on the reception terminal. Here you only record it.",
+      "cashNothing": "In cash this comes to nothing. Pay it out on the terminal."
     },
     "restore": {
       "action": "Restore expired credit {{amount}}",

@@ -15,11 +15,12 @@ import { ErasureBlockerEnum } from './erasure.enum'
 
 /**
  * Who asks, which decides what refuses (design §2.3.1) and what the `CustomerErasure` entry says. `everywhere`: the
- * blocker check already passed at every centre (§2.4). `resume`: a re-apply after a restore, which writes no second entry.
+ * blocker check already passed at every centre (§2.4); `recheck` while the request is not yet accepted, so the check runs
+ * again under the locks. `resume`: a re-apply after a restore, which writes no second entry.
  */
 type ErasureMode =
   | { kind: 'customer' }
-  | { kind: 'everywhere' }
+  | { kind: 'everywhere'; recheck?: boolean }
   | { kind: 'staff'; acceptDebt: boolean; acceptCredit: boolean; acceptPass: boolean }
   | { kind: 'inactivity' }
   | { kind: 'resume' }
@@ -225,7 +226,7 @@ export class ProfileErasureService {
 
   /** §2.3.1: 409 `ERASURE_BLOCKED` with `[centreName, blocker]` by pair (ADR-0014). */
   private async assertAllowed(tx: TenantTx, subject: ErasureSubject, mode: ErasureMode): Promise<void> {
-    if (mode.kind !== 'customer' && mode.kind !== 'staff') return
+    if (mode.kind !== 'customer' && mode.kind !== 'staff' && !(mode.kind === 'everywhere' && mode.recheck)) return
     const { blockers } = await this.blockersOf(tx, subject)
     const accepted = (blocker: ErasureBlockerEnum): boolean =>
       mode.kind === 'staff' &&

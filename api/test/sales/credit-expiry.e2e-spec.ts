@@ -344,6 +344,122 @@ describe('CreditExpiryTask', () => {
     })
   })
 
+  describe('a date that moved and fell back (§2.8: the old warning no longer proves anything)', () => {
+    /** The date the first warning was for: three days ago, and it went out 30 days before that. */
+    const FIRST = day(-3)
+    const WARNED = { status: 'sent' as const, sentAt: jihAt(day(-33), '09:00') }
+    const BACK_AT = jihAt(day(0), '09:00')
+    const planted = () =>
+      onJih((tx) =>
+        ownerBooking(tx, {
+          centreId: JIH,
+          profileId: JANA,
+          activityId: CATALOGUE_IDS.activities.squash,
+          resourceId: CATALOGUE_IDS.resources.squashKurt4,
+          startsAt: jihAt(day(17), '10:00'),
+          endsAt: jihAt(day(17), '11:00'),
+          status: 'confirmed_unpaid',
+          createdAt: jihAt(day(-8), '09:00'),
+        }),
+      )
+    const warned = async () => {
+      await plant(JANA, 50_000, anchorFor(FIRST))
+      await plantWarning(db, JIH, JANA, FIRST, WARNED)
+    }
+    const setBooking = (id: string, data: { status: 'cancelled' | 'no_show' | 'expired'; updatedAt: Date }) =>
+      onJih((tx) => tx.booking.update({ where: { id }, data }))
+    const markSent = (key: string, sentAt: Date) =>
+      onJih((tx) =>
+        tx.notificationOutbox.updateMany({
+          where: { centreId: JIH, dedupeKey: key },
+          data: { status: 'sent', sentAt },
+        }),
+      )
+
+    it.each([
+      ['cancelled', 'cancelled' as const],
+      ['a no-show', 'no_show' as const],
+    ])('a booking %s: no lapse on the old warning, a fresh one, and a fresh 30 days', async (_name, status) => {
+      await warned()
+      const { bookingId } = await planted()
+      await task.run(jihAt(day(-8), '12:00'))
+      expect(await keys()).toEqual([warningKey(JANA, FIRST)])
+      await setBooking(bookingId, { status, updatedAt: BACK_AT })
+
+      await task.run(NOW)
+      await task.run(NOW)
+
+      expect(await expiries(JANA)).toEqual([])
+      const fresh = `${warningKey(JANA, FIRST)}:${String(BACK_AT.getTime())}`
+      expect(await keys()).toEqual([warningKey(JANA, FIRST), fresh])
+
+      await markSent(fresh, NOW)
+      await task.run(jihAt(day(29), '12:00'))
+      expect(await balance(JANA)).toBe(50_000)
+      await task.run(jihAt(day(30), '12:00'))
+      expect(await balance(JANA)).toBe(0)
+    })
+
+    it('a rule changed and changed back: a fresh warning, and the money stays', async () => {
+      await warned()
+      await inCentre(db, JIH, (tx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data: { creditExpiryChangedAt: BACK_AT } }),
+      )
+
+      await task.run(NOW)
+
+      expect(await expiries(JANA)).toEqual([])
+      expect(await keys()).toEqual([warningKey(JANA, FIRST), `${warningKey(JANA, FIRST)}:${String(BACK_AT.getTime())}`])
+      await inCentre(db, JIH, (tx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data: { creditExpiryChangedAt: null } }),
+      )
+    })
+
+    it('a warning that ended stale while the date stood elsewhere does not block the fresh one', async () => {
+      await plant(JANA, 50_000, anchorFor(FIRST))
+      await plantWarning(db, JIH, JANA, FIRST, { status: 'skipped', outcome: 'stale' })
+      const { bookingId } = await planted()
+      // After the row was written, whatever the wall clock of this run says.
+      const after = new Date(Date.now() + 60_000)
+      await setBooking(bookingId, { status: 'cancelled', updatedAt: after })
+
+      await task.run(NOW)
+
+      expect(await keys()).toEqual([warningKey(JANA, FIRST), `${warningKey(JANA, FIRST)}:${String(after.getTime())}`])
+      expect(await expiries(JANA)).toEqual([])
+    })
+
+    it('nothing moved: the warning stands and the money lapses, past bookings and a rule change before it aside', async () => {
+      await warned()
+      const { bookingId } = await planted()
+      await setBooking(bookingId, { status: 'cancelled', updatedAt: jihAt(day(-40), '09:00') })
+      await inCentre(db, JIH, (tx) =>
+        tx.centreSettings.update({
+          where: { centreId: JIH },
+          data: { creditExpiryChangedAt: jihAt(day(-40), '09:00') },
+        }),
+      )
+
+      await task.run(NOW)
+
+      expect(await expiries(JANA)).toEqual(POSTED(50_000))
+      expect(await keys()).toEqual([warningKey(JANA, FIRST)])
+      await inCentre(db, JIH, (tx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data: { creditExpiryChangedAt: null } }),
+      )
+    })
+
+    it('a hold that never confirmed moved nothing: it voids no warning', async () => {
+      await warned()
+      const { bookingId } = await planted()
+      await setBooking(bookingId, { status: 'expired', updatedAt: BACK_AT })
+
+      await task.run(NOW)
+
+      expect(await expiries(JANA)).toEqual(POSTED(50_000))
+    })
+  })
+
   describe('a rule', () => {
     it('switched on gives the 30 days: the warning first, the money only 30 days after it was sent', async () => {
       await setRule(null)

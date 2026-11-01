@@ -248,6 +248,26 @@ describe('CheckoutView, paying with credit', () => {
     expect(await screen.findByRole('button', { name: `Pay ${czk(7000)}` })).toBeInTheDocument()
   })
 
+  it('during a reservation: names what can be spent, not the balance', async () => {
+    renderCheckout({
+      credit: creditOf({ balanceMinor: 50000, spendableMinor: 20000, drawMinor: 20000 }),
+      methods: ['gateway', 'pay_later'],
+    })
+
+    expect(await tile(new RegExp(`available ${czk(20000)}`))).toBeEnabled()
+    expect(screen.queryByText(new RegExp(`balance ${czk(50000)}`))).not.toBeInTheDocument()
+  })
+
+  it('all of it held by a live payment: the tile is off and says why', async () => {
+    renderCheckout({
+      credit: creditOf({ balanceMinor: 50000, spendableMinor: 0, drawMinor: 0 }),
+      methods: ['gateway', 'pay_later'],
+    })
+
+    expect(await tile(new RegExp(`available ${czk(0)}`))).toBeDisabled()
+    expect(screen.getByText(`We use ${plain(50000)} of credit once the payment goes through.`)).toBeInTheDocument()
+  })
+
   it('a balance at the deposit: nothing to spend, the tile cannot be chosen', async () => {
     renderCheckout({
       credit: creditOf({ balanceMinor: 100000, spendableMinor: 0, depositMinor: 100000, drawMinor: 0 }),

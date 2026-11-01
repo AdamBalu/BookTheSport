@@ -12,7 +12,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { LIVE_PROFILE } from '../../customer/live-profile'
 import { ownProfileId } from '../../customer/own-profile'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { CreditService } from '../../sales/credit/credit.service'
+import { CreditRules, CreditService } from '../../sales/credit/credit.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { CreditEntryDto, CustomerCreditDto, RestoreExpiredReqDto, WalletDto } from './credit.dto'
@@ -47,15 +47,11 @@ export class WalletService {
     const profileId = await this.ownProfile()
     const rules = await this.credit.rules(tx)
     const balanceMinor = await this.credit.balance(tx, profileId)
-    return this.mapper.mapWalletToDto(rules, {
+    return this.mapper.mapWalletToDto(await this.rulesFor(profileId, rules), {
       balanceMinor,
       availableMinor: await this.credit.available(tx, profileId, now),
       currency: centre.currency,
-      expiresOn: await this.credit.expiryDate(tx, profileId, {
-        balanceMinor,
-        months: rules.expiryMonths,
-        timezone: centre.timezone,
-      }),
+      expiresOn: await this.credit.expiryDate(tx, profileId, { balanceMinor, rules, timezone: centre.timezone }),
       depositMinor: await this.deposits.requiredOf(tx, profileId, now),
       debtMinor: await this.settlement.owedPastDue(tx, profileId, now),
       online: await this.canPayOnline(profileId),
@@ -79,11 +75,7 @@ export class WalletService {
       balanceMinor,
       availableMinor: await this.credit.available(tx, customerId, new Date()),
       currency: centre.currency,
-      expiresOn: await this.credit.expiryDate(tx, customerId, {
-        balanceMinor,
-        months: rules.expiryMonths,
-        timezone: centre.timezone,
-      }),
+      expiresOn: await this.credit.expiryDate(tx, customerId, { balanceMinor, rules, timezone: centre.timezone }),
       lastTopUp: await this.credit.lastTopUp(tx, customerId),
       restorableMinor: await this.credit.restorable(tx, customerId),
     })
@@ -163,6 +155,15 @@ export class WalletService {
         'This customer was merged into another profile.',
         [mergedIntoId],
       )
+  }
+
+  /** The rule as it holds for this person: with no e-mail no warning can go out, so their credit does not lapse (§2.8). */
+  private async rulesFor(profileId: string, rules: CreditRules): Promise<CreditRules> {
+    const { emailNormalized } = await this.txHost.tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      select: { emailNormalized: true },
+    })
+    return emailNormalized === null ? { ...rules, expiryMonths: null } : rules
   }
 
   /** What `gateway` needs (credit design §4): an active account, the company gate, an e-mail or phone to send it to. */

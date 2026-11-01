@@ -25,6 +25,8 @@ import { TopUpRules } from './credit-rules'
 /** The centre's credit rules (`CentreSettings`, credit design §3.1). */
 export interface CreditRules extends TopUpRules {
   expiryMonths: number | null
+  /** When an admin last changed `expiryMonths` (credit design §2.8): a warning from before it proves nothing. */
+  expiryChangedAt: Date | null
   payoutAllowed: boolean
 }
 
@@ -137,6 +139,7 @@ export class CreditService {
         creditCustomMinMinor: true,
         creditCustomMaxMinor: true,
         creditExpiryMonths: true,
+        creditExpiryChangedAt: true,
         creditPayoutAllowed: true,
       },
     })
@@ -146,17 +149,19 @@ export class CreditService {
       customMinMinor: settings.creditCustomMinMinor,
       customMaxMinor: settings.creditCustomMaxMinor,
       expiryMonths: settings.creditExpiryMonths,
+      expiryChangedAt: settings.creditExpiryChangedAt,
       payoutAllowed: settings.creditPayoutAllowed,
     }
   }
 
-  /** The one expiry date of the balance (credit design §2.8); null with no rule or nothing to lapse. */
+  /** The day the balance really lapses (credit design §2.8); null with no rule or nothing to lapse. */
   async expiryDate(
     tx: TenantTx,
     profileId: string,
-    { balanceMinor, months, timezone }: { balanceMinor: number; months: number | null; timezone: string },
+    { balanceMinor, rules, timezone }: { balanceMinor: number; rules: CreditRules; timezone: string },
   ): Promise<LocalDate | null> {
-    return balanceMinor <= 0 ? null : shownExpiryDateOf(tx, profileId, { months, timezone })
+    if (balanceMinor <= 0) return null
+    return shownExpiryDateOf(tx, profileId, { months: rules.expiryMonths, timezone, changedAt: rules.expiryChangedAt })
   }
 
   /** A page of the account, newest first, with what labels it. A wallet row is one transaction (credit design §2.10). */
@@ -201,12 +206,21 @@ export class CreditService {
     return { at: row.at, amountMinor: row.amountMinor, tender: payment?.tender ?? null }
   }
 
-  /** What expiry took and nothing has put back: all a restore can return (credit design §2.8). */
+  /**
+   * What expiry took and nothing has put back: all a restore can return (credit design §2.8). A merge moves the balance and
+   * leaves the rows, so what lapsed on a merged duplicate counts here too. It is one net: a restore on the survivor brings
+   * the whole of it to 0, so it can never give the same money twice.
+   */
   async restorable(tx: TenantTx, profileId: string): Promise<number> {
     const [row] = await tx.$queryRaw<{ sum: bigint | null }[]>`
       SELECT SUM(e.amount_minor)::bigint AS sum
       FROM ${ACCOUNT_ENTRIES}
-      WHERE e.centre_id = app_current_centre_id() AND a.customer_profile_id = ${profileId}::uuid
+      WHERE e.centre_id = app_current_centre_id()
+        AND a.customer_profile_id IN (
+          SELECT p.id FROM customer_profile p
+          WHERE p.centre_id = app_current_centre_id()
+            AND (p.id = ${profileId}::uuid OR p.merged_into_id = ${profileId}::uuid)
+        )
         AND t.kind = 'credit_expiry'`
     return Math.max(0, minorOf(row?.sum ?? null))
   }

@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common'
 
+import { PaymentMethod } from '../../../generated/prisma'
+import { CompanyService } from '../../centre/company/company.service'
+import { OnlineStandingService } from '../../customer/online-standing'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { debtRefusal } from './debt-refusal'
@@ -14,6 +17,8 @@ export class BookingDepositService {
   constructor(
     private readonly centres: CentreContextStore,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly company: CompanyService,
+    private readonly standing: OnlineStandingService,
   ) {}
 
   /** The deposit while the profile's strikes reach the centre's rule, whatever the credit; null otherwise. */
@@ -51,5 +56,28 @@ export class BookingDepositService {
     const availableMinor = await this.settlement.creditAvailable(tx, profileId, now)
     const depositMinor = await this.requiredOf(tx, profileId, now)
     return { spendableMinor: Math.max(0, availableMinor - (depositMinor ?? 0)), depositMinor }
+  }
+
+  /** Whether every activity of the order takes credit: the activity's switch, as a checkout reads it (credit design §2.4). */
+  async creditAcceptedOn(tx: TenantTx, orderId: string): Promise<boolean> {
+    const bookings = await tx.booking.findMany({
+      where: { orderId },
+      select: { activity: { select: { paymentMethods: true } } },
+    })
+    return bookings.every(({ activity }) => activity.paymentMethods.includes(PaymentMethod.credit))
+  }
+
+  /**
+   * What "Zaplatit z kreditu" on an unpaid order draws, 0 where the route would refuse: the same figure the spend reads under
+   * the lock, so the screen shows what the server will take. A court not yet played is no debt, so the deposit stays.
+   */
+  async orderCreditDraw(
+    tx: TenantTx,
+    { orderId, profileId, payableMinor, now }: { orderId: string; profileId: string; payableMinor: number; now: Date },
+  ): Promise<number> {
+    if (payableMinor === 0 || (await this.standing.onlineBlocked(tx, profileId))) return 0
+    if (!(await this.creditAcceptedOn(tx, orderId)) || !(await this.company.isComplete(tx))) return 0
+    const { spendableMinor } = await this.spendableOnline(tx, profileId, now)
+    return Math.min(spendableMinor, payableMinor)
   }
 }

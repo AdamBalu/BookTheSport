@@ -4,6 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { ActorKind, Payment } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { BookingDepositService } from '../../booking/bookings/booking-deposit.service'
 import { BookingSettlementService } from '../../booking/settlement/booking-settlement.service'
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -20,6 +21,7 @@ import { OutstandingRow, TenantTx } from '../../sales/settlement/settlement.port
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { MY_PAYMENT_SELECT, PaymentMapper } from '../payment.mapper'
 import { MyPaymentDto } from '../payments.dto'
+import { PaymentsService } from '../payments.service'
 import { CreditSpendReqDto } from './credit.dto'
 
 const conflict = (code: ErrorCodeEnum, message: string, details?: string[]) =>
@@ -50,9 +52,10 @@ function partsPerOrder(rows: readonly OutstandingRow[], amountMinor: number): Al
 const sumOf = (parts: readonly AllocatedPart[]): number => parts.reduce((total, part) => total + part.amountMinor, 0)
 
 /**
- * Credit drawn by the customer's own tap on what they owe (credit design §2.4, §2.6): `min(available, outstanding)`, the
- * deposit does not protect it, because settling a fee is what a deposit is for. Nothing is ever drawn on its own (Q5). A
- * different figure than the customer saw is 409 CREDIT_CHANGED [drawMinor]. Orders are locked first, then the credit
+ * Credit drawn by the customer's own tap (credit design §2.4, §2.6, as corrected in the Credit plan). On a debt it is
+ * `min(available, outstanding)`: settling a fee is what a deposit is for, and neither a staff block nor an activity's switch
+ * stands in the way of clearing what is owed. On an unpaid order it is an online sale: a court not yet played is no debt, so
+ * the deposit stays, and the block and the activity's switch hold. Nothing is ever drawn on its own (Q5). A different figure than the customer saw is 409 CREDIT_CHANGED [drawMinor]. Orders are locked first, then the credit
  * account, then the bookings by version, and the receipts come last (§6).
  */
 @Injectable()
@@ -65,6 +68,8 @@ export class MeCreditSpendService {
     private readonly orders: OrdersService,
     private readonly ledger: LedgerService,
     private readonly credit: CreditService,
+    private readonly deposits: BookingDepositService,
+    private readonly payments: PaymentsService,
     private readonly creditSpend: CreditSpendService,
     private readonly billing: BillingService,
     private readonly settlement: BookingSettlementService,
@@ -77,6 +82,7 @@ export class MeCreditSpendService {
     const tx = this.txHost.tx
     const caller = await this.caller(tx)
     if (caller === null) throw orderNotFound()
+    await this.payments.assertOnlineAllowed(tx, caller.profileId)
     const merged = await tx.customerProfile.findMany({
       where: { mergedIntoId: caller.profileId },
       select: { id: true },
@@ -87,8 +93,13 @@ export class MeCreditSpendService {
     })
     if (owner === null) throw orderNotFound()
     await this.lockOrders(tx, [orderId])
+    if (!(await this.deposits.creditAcceptedOn(tx, orderId)))
+      throw conflict(ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, 'This activity cannot be paid from credit.')
     const rows = await this.payableInDisplayOrder(tx, orderId)
-    const [payment] = await this.spend(tx, caller, rows, body.expectedMinor)
+    const [payment] = await this.spend(tx, caller, rows, body.expectedMinor, async (now) => {
+      const { spendableMinor } = await this.deposits.spendableOnline(tx, caller.profileId, now)
+      return spendableMinor
+    })
     if (payment === undefined) throw new Error('A draw above 0 writes a payment.')
     return payment
   }
@@ -112,7 +123,7 @@ export class MeCreditSpendService {
           a.duePartId.localeCompare(b.duePartId) ||
           (a.bookingId ?? '').localeCompare(b.bookingId ?? ''),
       )
-    return this.spend(tx, caller, rows, body.expectedMinor)
+    return this.spend(tx, caller, rows, body.expectedMinor, (at) => this.credit.available(tx, caller.profileId, at))
   }
 
   /** The orders in id order, with no gateway payment on its way over them: the same money could arrive twice. */
@@ -145,6 +156,7 @@ export class MeCreditSpendService {
     caller: Caller,
     rows: readonly OutstandingRow[],
     expectedMinor: number,
+    spendableAt: (now: Date) => Promise<number>,
   ): Promise<MyPaymentDto[]> {
     const outstandingMinor = rows.reduce((total, row) => total + row.outstandingMinor, 0)
     if (outstandingMinor === 0) throw conflict(ErrorCodeEnum.NOTHING_DUE, 'Nothing is due on this any more.')
@@ -152,7 +164,7 @@ export class MeCreditSpendService {
       throw conflict(ErrorCodeEnum.COMPANY_INCOMPLETE, 'Fill in the company details and the number series first.')
     const now = new Date()
     await this.credit.lock(tx, caller.profileId)
-    const drawMinor = Math.min(await this.credit.available(tx, caller.profileId, now), outstandingMinor)
+    const drawMinor = Math.min(await spendableAt(now), outstandingMinor)
     if (drawMinor !== expectedMinor)
       throw conflict(ErrorCodeEnum.CREDIT_CHANGED, 'What credit can pay has changed since it was shown.', [
         String(drawMinor),

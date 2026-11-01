@@ -135,6 +135,24 @@ describe('CreditSettingsController', () => {
       expect(await auditEntries()).toEqual([])
     })
 
+    it('stamps when the expiry rule changed, and only then: a warning from before it proves nothing', async () => {
+      const stampOf = async () =>
+        (
+          await inCentre(db, JIH, (tx) =>
+            tx.centreSettings.findUniqueOrThrow({ where: { centreId: JIH }, select: { creditExpiryChangedAt: true } }),
+          )
+        ).creditExpiryChangedAt
+      await patch({ expiryMonths: 12 }).expect(200)
+      const first = await stampOf()
+      expect(first).toEqual(expect.any(Date))
+      await patch({ payoutAllowed: true }).expect(200)
+      await patch({ expiryMonths: 12 }).expect(200)
+      expect(await stampOf()).toEqual(first)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      await patch({ expiryMonths: 24 }).expect(200)
+      expect((await stampOf())?.getTime()).toBeGreaterThan(first?.getTime() ?? 0)
+    })
+
     it('clears the expiry rule with null', async () => {
       await patch({ expiryMonths: 3 }).expect(200)
       expect((await patch({ expiryMonths: null }).expect(200)).body).toEqual(OFF)

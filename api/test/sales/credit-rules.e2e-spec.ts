@@ -1,5 +1,11 @@
 import { localPartsOf } from '../../src/catalogue/availability/local-time'
-import { creditDefaults, expiresOn, expiryAction, validTopUpAmount } from '../../src/sales/credit/credit-rules'
+import {
+  creditDefaults,
+  expiresOn,
+  expiryAction,
+  lapsesOn,
+  validTopUpAmount,
+} from '../../src/sales/credit/credit-rules'
 
 const OFF = { presetsMinor: [], customAllowed: false, customMinMinor: null, customMaxMinor: null }
 const PRESETS = { ...OFF, presetsMinor: [50_000, 100_000, 200_000] }
@@ -75,6 +81,32 @@ describe('credit rules', () => {
       ['2026-07-31T22:30:00.000Z', '2027-08-01'],
     ])('runs from the centre-local date of %s, over DST', (instant, expected) => {
       expect(expiresOn(localPartsOf(new Date(instant), 'Europe/Prague').date, 12)).toBe(expected)
+    })
+  })
+
+  describe('lapsesOn', () => {
+    it.each([
+      ['the day after the last day, with a warning in time', '2027-06-30', '2027-05-31', '2027-06-01', '2027-07-01'],
+      ['30 days after a warning sent late', '2027-06-30', '2027-06-20', '2027-06-25', '2027-07-20'],
+      ['30 days after a warning sent on the last day', '2027-06-30', '2027-06-30', '2027-06-30', '2027-07-30'],
+      ['30 days from today with no warning sent, a date long past', '2026-01-01', null, '2027-06-15', '2027-07-15'],
+      ['the day after the last day with no warning due yet', '2027-12-31', null, '2027-06-15', '2028-01-01'],
+    ])('%s', (_name, lastDay, sentOn, today, expected) => {
+      expect(lapsesOn(lastDay, sentOn, today)).toBe(expected)
+    })
+
+    it('is the day the job acts on, not a day sooner', () => {
+      for (const [lastDay, sentOn] of [
+        ['2027-06-30', '2027-05-31'],
+        ['2027-06-30', '2027-06-20'],
+        ['2026-01-01', '2027-06-15'],
+      ] as const) {
+        const date = lapsesOn(lastDay, sentOn, sentOn)
+        const warning = { sentOn }
+        expect(expiryAction({ today: date, expiresOn: lastDay, warning })).toBe('expire')
+        const dayBefore = new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10)
+        expect(expiryAction({ today: dayBefore, expiresOn: lastDay, warning })).toBe('none')
+      }
     })
   })
 
