@@ -282,7 +282,33 @@ test.describe('Day columns in the time slots', () => {
     for (const width of FLOATING_WIDTHS) await clear(width)
   })
 
-  test('the summary has two zones: the rows, then the total over a full-width button, clear of the minimise', async ({
+  test('one court is one band: the figure beside the button, no zones (both modes)', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 })
+    const blocks = blocksParam([[squashKurt(2), H(18), 60]])
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, day(11), 'calendar', blocks))
+    for (const mode of ['calendar', 'time_slots'] as const) {
+      await page.goto(bookUrl(SQUASH, day(11), mode, blocks))
+      const summary = page.getByRole('region', { name: 'Vaše rezervace' })
+      const proceed = summary.getByRole('button', { name: 'Pokračovat' })
+      const figure = summary.getByText(/^\d[\d\s]*Kč$/)
+      await expect(figure).toBeVisible()
+      await expect(summary.getByText('Celkem', { exact: true })).toHaveCount(0)
+      await expectMinTarget(proceed)
+      const [bar, button, price, corner] = await Promise.all([
+        boxOf(summary),
+        boxOf(proceed),
+        boxOf(figure),
+        boxOf(page.getByRole('button', { name: 'Sbalit' })),
+      ])
+      expect(bar.height).toBeCloseTo(116, 0)
+      expect(price.x + price.width).toBeLessThanOrEqual(button.x)
+      expect(price.y).toBeGreaterThanOrEqual(button.y)
+      expect(price.y + price.height).toBeLessThanOrEqual(button.y + button.height)
+      expect(button.y).toBeGreaterThanOrEqual(corner.y + corner.height)
+    }
+  })
+
+  test('two courts have two zones: the rows, then the total over the button, clear of the minimise', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1920, height: 1000 })
@@ -308,6 +334,7 @@ test.describe('Day columns in the time slots', () => {
     expect(button.x).toBeGreaterThan(remove.x + remove.width)
     expect(total.x).toBeCloseTo(button.x, 0)
     expect(bar.x + bar.width - (button.x + button.width)).toBeLessThanOrEqual(corner.width)
+    expect(button.width).toBeLessThan(bar.width / 4)
   })
 
   test('minimised is remembered over a reload, the picks stay, and Escape works only inside (T21)', async ({

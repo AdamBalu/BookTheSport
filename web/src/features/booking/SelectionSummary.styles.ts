@@ -103,33 +103,48 @@ export const TotalRow = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// The bar's total on one line: "Celkem" and the figure at the right edge. It keeps its height while the price loads.
-export const BarTotal = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'baseline',
-  gap: theme.spacing(4),
-  minHeight: px(calendar.floatTotalRow),
-  '& > :last-child': { marginLeft: 'auto' },
-}))
-
-// The bar's right zone (owner 2026-11-01), after a hairline: the total over a full-width "Pokračovat". They sit at the
-// bottom, so the button stays put as rows are added; the top padding clears the minimise button in the corner.
-export const BarEnd = styled('div')(({ theme }) => ({
-  flex: `0 0 ${px(calendar.floatZone)}`,
-  alignSelf: 'stretch',
-  display: 'flex',
-  flexDirection: 'column',
-  justifyContent: 'flex-end',
-  gap: theme.spacing(4),
-  paddingTop: px(tokens.space.minTarget - tokens.space.cardPadding),
-  paddingLeft: theme.spacing(12),
-  borderLeft: `${px(space.hairline)} solid ${theme.vars.palette.divider}`,
+const barSizes = (theme: Theme) => ({
   '& .MuiTypography-h2': { fontSize: px(calendar.floatTotal) },
   '& button': {
     height: px(calendar.floatActionHeight),
     paddingInline: theme.spacing(14),
     fontSize: px(calendar.floatActionFont),
   },
+})
+
+// One court, the usual case: the figure and a larger "Pokračovat", at the bottom right under the minimise button.
+export const BarEnd = styled('div')(({ theme }) => ({
+  flex: 'none',
+  alignSelf: 'flex-end',
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(8),
+  ...barSizes(theme),
+}))
+
+// Two courts and more (owner 2026-11-01): after a hairline, the total on one line over "Pokračovat", as wide as the
+// button needs. They sit at the bottom, where one court has its button, so it stays put as courts are added.
+export const BarZone = styled('div')(({ theme }) => ({
+  flex: 'none',
+  alignSelf: 'stretch',
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'flex-end',
+  gap: theme.spacing(4),
+  marginLeft: theme.spacing(4),
+  paddingTop: px(tokens.space.minTarget - tokens.space.cardPadding),
+  paddingLeft: theme.spacing(12),
+  borderLeft: `${px(space.hairline)} solid ${theme.vars.palette.divider}`,
+  ...barSizes(theme),
+}))
+
+// The zone's total. It keeps its height while the price loads.
+export const BarTotal = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'baseline',
+  gap: theme.spacing(4),
+  minHeight: px(calendar.floatTotalRow),
+  '& > :last-child': { marginLeft: 'auto' },
 }))
 
 const barWidth = (theme: Theme) => `min(${px(calendar.floatWidth)}, calc(100vw - ${theme.spacing(layout.card * 2)}))`
@@ -182,8 +197,9 @@ export const Expanded = styled('div')(({ theme }) => ({
   '& > section': {
     flex: 1,
     minWidth: 0,
-    alignItems: 'flex-start',
-    gap: theme.spacing(12),
+    // Room for the minimise button above "Pokračovat", so neither target covers the other.
+    minHeight: px(tokens.space.minTarget + calendar.floatActionHeight + tokens.space.cardPadding),
+    gap: theme.spacing(8),
     padding: theme.spacing(layout.card, 12),
     borderRadius: 0,
     backgroundColor: 'transparent',

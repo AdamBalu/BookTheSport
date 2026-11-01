@@ -8,8 +8,8 @@ import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { formatBookingDay, formatWindow } from 'src/utils/bookingFormat'
 
 import {
-  BarEnd,
   BarTotal,
+  BarZone,
   BlockRow,
   BlockRows,
   Dock,
@@ -91,15 +91,15 @@ export const BlocksSummary = ({ picked, place, content, limitNote = null, onRemo
           {rows}
           {note}
         </Grow>
-        <BarEnd>
+        <BarZone>
           <BarTotal>
             <Typography variant="caption">{t('booking.summary.total')}</Typography>
             <Typography variant="h2" component="span">
               <Figure>{total}</Figure>
             </Typography>
           </BarTotal>
-          {action(true)}
-        </BarEnd>
+          {action(false)}
+        </BarZone>
       </Dock>
     )
 

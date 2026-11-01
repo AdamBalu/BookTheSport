@@ -3,7 +3,7 @@ import { Button, Typography } from '@mui/material'
 
 import { formatBookingDay, formatWindow } from 'src/utils/bookingFormat'
 
-import { BarEnd, BarTotal, Dock, Figure, Grow, Hint } from './SelectionSummary.styles'
+import { BarEnd, Dock, Figure, Grow, Hint } from './SelectionSummary.styles'
 
 import type { PickedSelection } from './pickedSelection'
 import type { SummaryContent } from './useSummaryContent'
@@ -34,7 +34,7 @@ export const SelectionSummary = ({ picked, place, content }: SelectionSummaryPro
   // G34/G35 phone dock: a row with the button beside; a column with a full-width one under a note.
   const column = place === 'phone' && (content.onboarding || signInNote !== null || hint !== null || refusal !== null)
   const action = (
-    <Button fullWidth={column || place === 'dock'} disabled={content.disabled} onClick={proceed}>
+    <Button fullWidth={column} disabled={content.disabled} onClick={proceed}>
       {label}
     </Button>
   )
@@ -64,13 +64,11 @@ export const SelectionSummary = ({ picked, place, content }: SelectionSummaryPro
       </Grow>
       {place === 'dock' ? (
         <BarEnd>
-          <BarTotal>
-            {total && (
-              <Typography variant="h2" component="span">
-                <Figure>{total}</Figure>
-              </Typography>
-            )}
-          </BarTotal>
+          {total && (
+            <Typography variant="h2" component="span">
+              <Figure>{total}</Figure>
+            </Typography>
+          )}
           {action}
         </BarEnd>
       ) : (

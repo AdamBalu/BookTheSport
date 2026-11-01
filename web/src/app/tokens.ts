@@ -398,7 +398,6 @@ export const mockupTokens = {
     floatWidth: 820,
     floatTotal: 22,
     floatTotalRow: 30,
-    floatZone: 320,
     floatActionHeight: 56,
     floatActionFont: 17,
     floatBottom: 70,
