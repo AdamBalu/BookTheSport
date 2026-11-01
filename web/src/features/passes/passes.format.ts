@@ -1,7 +1,13 @@
 import { formatLocalDate } from 'src/utils/localTime'
 
 import type { TFunction } from 'i18next'
-import type { HoldingMembershipDto, HoldingPassDto, HoldingVoucherDto, ShopProductDto } from 'src/api/model'
+import type {
+  HoldingMembershipDto,
+  HoldingPassDto,
+  HoldingVoucherDto,
+  ProductDatesDto,
+  ShopProductDto,
+} from 'src/api/model'
 
 type Money = (amountMinor: number) => string
 
@@ -53,7 +59,16 @@ export const buyCaption = (product: ShopProductDto, language: string, t: TFuncti
   return parts.filter(present).join(' · ') || t('passes.noLimit')
 }
 
-const membershipLines = (product: ShopProductDto, language: string, t: TFunction) => {
+// The server's answer for the chosen day, in the words of the card.
+const datesLine = ({ startsOn, endsOn }: ProductDatesDto, language: string, t: TFunction) =>
+  endsOn === null
+    ? t('passes.checkout.startsOn', { date: formatLocalDate(startsOn, language, true) })
+    : t('passes.checkout.dates', {
+        from: formatLocalDate(startsOn, language, true),
+        to: formatLocalDate(endsOn, language, true),
+      })
+
+const membershipLines = (product: ShopProductDto, dates: ProductDatesDto | null, language: string, t: TFunction) => {
   const { startsOnIfBought, endsOnIfBought, grantsGroupName, horizonDays, freeMinutes } = product
   const free = () => {
     if (freeMinutes === null) return null
@@ -62,12 +77,11 @@ const membershipLines = (product: ShopProductDto, language: string, t: TFunction
       : t('passes.membership.freeMinutes', { count: freeMinutes })
   }
   return [
-    startsOnIfBought && endsOnIfBought
-      ? t('passes.checkout.dates', {
-          from: formatLocalDate(startsOnIfBought, language, true),
-          to: formatLocalDate(endsOnIfBought, language, true),
-        })
-      : null,
+    dates !== null
+      ? datesLine(dates, language, t)
+      : startsOnIfBought && endsOnIfBought
+        ? datesLine({ startsOn: startsOnIfBought, endsOn: endsOnIfBought, laterThanChosen: false }, language, t)
+        : null,
     [
       grantsGroupName === null ? null : t('passes.checkout.group', { group: grantsGroupName }),
       horizonDays === null ? null : t('passes.membership.horizon', { count: horizonDays }),
@@ -78,10 +92,16 @@ const membershipLines = (product: ShopProductDto, language: string, t: TFunction
   ]
 }
 
-// The product's card at checkout (G-V6): each kind's two lines.
-export const checkoutLines = (product: ShopProductDto, language: string, t: TFunction) => {
-  if (product.kind === 'membership') return membershipLines(product, language, t).filter(present)
+// The product's card at checkout (G-V6): each kind's two lines. `dates` is the server's for a chosen start.
+export const checkoutLines = (
+  product: ShopProductDto,
+  language: string,
+  t: TFunction,
+  dates: ProductDatesDto | null = null,
+) => {
+  if (product.kind === 'membership') return membershipLines(product, dates, language, t).filter(present)
   const lasts = () => {
+    if (dates !== null) return datesLine(dates, language, t)
     if (product.validUntilDate !== null)
       return t('passes.checkout.validUntil', { date: formatLocalDate(product.validUntilDate, language, true) })
     return product.validityMonths === null

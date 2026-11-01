@@ -53,9 +53,11 @@ export const PassCard = ({ pass }: { pass: HoldingPassDto }) => {
           {pass.name}
         </Typography>
         <Typography variant="caption" className="tnum">
-          {pass.validUntil
-            ? t('passes.until', { date: formatLocalDate(pass.validUntil, i18n.language, true) })
-            : t('passes.noLimit')}
+          {pass.state === 'upcoming'
+            ? t('passes.startsOn', { date: formatLocalDate(pass.validFrom, i18n.language, true) })
+            : pass.validUntil
+              ? t('passes.until', { date: formatLocalDate(pass.validUntil, i18n.language, true) })
+              : t('passes.noLimit')}
         </Typography>
       </BetweenRow>
       {pass.allowances.map((allowance) => (

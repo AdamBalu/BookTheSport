@@ -32,7 +32,7 @@ const Saved = ({ sale, product }: { sale: ProductSale; product: ShopProductDto |
   const copy = useProductCopy()
   const { saved, holdings } = sale
   if (saved === null) return null
-  const { membership, voucher } = saved
+  const { membership, pass, voucher } = saved
   const current = holdings?.vouchers.find(({ id }) => id === voucher?.id) ?? voucher
   const ready = current?.state !== 'preparing' && current?.hasPdf === true
   return (
@@ -50,6 +50,16 @@ const Saved = ({ sale, product }: { sale: ProductSale; product: ShopProductDto |
           <MoneyLine>
             <span className="muted">{t('productSale.saved.valid')}</span>
             <span className="tnum">{`${copy.date(membership.startsOn)} – ${copy.date(membership.endsOn)}`}</span>
+          </MoneyLine>
+        )}
+        {pass?.state === 'upcoming' && (
+          <MoneyLine>
+            <span className="muted">{t('productSale.saved.valid')}</span>
+            <span className="tnum">
+              {pass.validUntil === null
+                ? t('productSale.startsOn', { date: copy.date(pass.validFrom) })
+                : `${copy.date(pass.validFrom)} – ${copy.date(pass.validUntil)}`}
+            </span>
           </MoneyLine>
         )}
       </Tight>

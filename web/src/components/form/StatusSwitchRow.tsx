@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Typography } from '@mui/material'
+import { Tooltip, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
@@ -20,12 +20,32 @@ type StatusSwitchRowProps = {
   status: FieldSaveState
   retry: () => void
   onChange: (checked: boolean) => void
+  // Off and out of reach, with the reason in its tooltip.
+  lockedReason?: string
 }
 
 // The row of a switch with its save status (mockup .list .item with .py-beside). The X's tooltip has the reason and returns
 // to the switch. Its owner decides what a change saves; `AutosaveSwitchRow` is the usual one. Put it in a ListSurface.
-export const StatusSwitchRow = ({ label, caption, checked, status, retry, onChange }: StatusSwitchRowProps) => {
+export const StatusSwitchRow = ({
+  label,
+  caption,
+  checked,
+  status,
+  retry,
+  onChange,
+  lockedReason,
+}: StatusSwitchRowProps) => {
   const toggle = useRef<HTMLInputElement>(null)
+  const control = (
+    <ToggleSwitch
+      checked={checked}
+      disabled={lockedReason !== undefined}
+      onChange={(_, next) => {
+        onChange(next)
+      }}
+      slotProps={{ input: { 'aria-label': label, ref: toggle } }}
+    />
+  )
   return (
     <SwitchRow>
       <RowText>
@@ -35,13 +55,13 @@ export const StatusSwitchRow = ({ label, caption, checked, status, retry, onChan
         {caption !== undefined && <Typography variant="caption">{caption}</Typography>}
       </RowText>
       <FieldSaveAnchor>
-        <ToggleSwitch
-          checked={checked}
-          onChange={(_, next) => {
-            onChange(next)
-          }}
-          slotProps={{ input: { 'aria-label': label, ref: toggle } }}
-        />
+        {lockedReason === undefined ? (
+          control
+        ) : (
+          <Tooltip title={lockedReason}>
+            <span>{control}</span>
+          </Tooltip>
+        )}
         <FieldSaveStatus
           place="label"
           status={status}

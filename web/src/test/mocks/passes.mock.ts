@@ -8,6 +8,7 @@ import type {
   HoldingsDto,
   HoldingVoucherDto,
   MyShopProductDto,
+  ProductDatesDto,
   ShopProductDto,
 } from 'src/api/model'
 
@@ -88,6 +89,7 @@ export const productOf = (change: Partial<MyShopProductDto> = {}): MyShopProduct
   horizonDays: null,
   freeMinutes: null,
   voucherValueMinor: null,
+  startChoice: null,
   renewsMembershipId: null,
   startsOnIfBought: null,
   endsOnIfBought: null,
@@ -107,6 +109,15 @@ export const shopHandler = (products: MyShopProductDto[]) =>
   http.get(`${API}/me/products`, ({ request }) =>
     isAuthorized(request) ? HttpResponse.json(products) : unauthorized(),
   )
+
+/** GET .../products/:productId/dates, online or at the desk: the answer, and the days it was asked about. */
+export const datesHandler = (answer: (validFrom: string) => ProductDatesDto, asked: string[] = []) =>
+  http.get(`${API}/*/products/:productId/dates`, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const validFrom = new URL(request.url).searchParams.get('validFrom') ?? ''
+    asked.push(validFrom)
+    return HttpResponse.json(answer(validFrom))
+  })
 
 export const deskShopHandler = (products: ShopProductDto[]) =>
   http.get(`${API}/me/products/at-desk`, ({ request }) =>

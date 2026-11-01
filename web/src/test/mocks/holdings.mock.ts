@@ -105,6 +105,7 @@ export const shopMix8: ShopProductDto = {
   horizonDays: null,
   freeMinutes: null,
   voucherValueMinor: null,
+  startChoice: null,
   renewsMembershipId: null,
   startsOnIfBought: null,
   endsOnIfBought: null,
@@ -135,6 +136,7 @@ export const shopVoucher: ShopProductDto = {
   validityMonths: 12,
   items: [],
   voucherValueMinor: 100000,
+  startChoice: null,
 }
 
 export const soldPass = (extra: Partial<ProductSaleDto> = {}): ProductSaleDto => ({

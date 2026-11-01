@@ -266,4 +266,17 @@ describe('the holdings on the customer card (G-V9)', () => {
       expect(inside.queryByRole('button', { name: 'Refund and void' })).not.toBeInTheDocument()
     })
   })
+
+  it('a pass that has not started reads "Valid from", with no draw until then', async () => {
+    open({
+      holdings: () => ({
+        ...noHoldings,
+        passes: [{ ...mix8, state: 'upcoming', validFrom: '2030-01-10', validUntil: '2030-07-09' }],
+      }),
+    })
+
+    expect(await screen.findByText('Valid from 10/01/2030')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Draw/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ended/ })).not.toBeInTheDocument()
+  })
 })

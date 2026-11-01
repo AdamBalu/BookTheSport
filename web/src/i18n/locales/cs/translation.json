@@ -514,7 +514,11 @@
     "CODE_ATTEMPTS_BLOCKED": "Příliš mnoho pokusů. Zkuste to prosím za chvíli.",
     "VOUCHER_EMPTY": "Na tomto poukazu už nic nezbývá.",
     "VOUCHER_NOT_READY": "Tento poukaz ještě není připravený. Zkuste to prosím za chvíli.",
-    "DISCOUNT_NOT_WITH_PASS": "Slevový kód nejde použít spolu s permanentkou."
+    "DISCOUNT_NOT_WITH_PASS": "Slevový kód nejde použít spolu s permanentkou.",
+    "VALID_FROM_NOT_ALLOWED": "U tohoto produktu nejde začátek platnosti zvolit.",
+    "VALID_FROM_IN_PAST": "Začátek platnosti nemůže být v minulosti.",
+    "VALID_FROM_TOO_FAR": "Tak daleko dopředu začátek platnosti zvolit nejde.",
+    "VALID_FROM_AFTER_END": "Začátek platnosti je až po konci platnosti produktu."
   },
   "components": {
     "select": {
@@ -1127,6 +1131,15 @@
       "archiveTitle": "Archivovat kód?",
       "archiveText": "Kód přestane platit. Rezervace, které ho už použily, si slevu nechají.",
       "archived": "Kód je v archivu."
+    },
+    "startChoice": {
+      "label": "Zákazník si může zvolit začátek platnosti",
+      "on": "Při koupi online vybere den, od kterého platí",
+      "off": "Platí ode dne koupě",
+      "fixedEnd": "U produktu s pevným koncem platnosti začátek zvolit nejde.",
+      "days": "Jak daleko dopředu",
+      "daysInvalid": "Zadejte počet dnů od 1 do 365.",
+      "daysUnit": "dnů"
     }
   },
   "platform": {
@@ -4609,11 +4622,15 @@
       "payByCredit": "Zaplatit kreditem {{price}}",
       "blockedDebt": "Máte nezaplacený dluh. Online nakoupit můžete až po jeho zaplacení.",
       "blockedLimit": "Kvůli opakovaným pozdním stornům teď nakupujte na recepci.",
-      "overlap": "Členství v této skupině už máte."
+      "overlap": "Členství v této skupině už máte.",
+      "validFromLabel": "Platí od",
+      "startsOn": "Platí od {{date}}",
+      "startsLater": "Začne až {{date}}, po konci toho současného."
     },
     "debt": {
       "action": "Zaplatit dluh {{amount}}"
-    }
+    },
+    "startsOn": "Platí od {{date}}"
   },
   "productSale": {
     "title": "Prodat produkt",
@@ -4647,7 +4664,10 @@
     "saved": {
       "valid": "Platí",
       "preparing": "Poukaz se připravuje."
-    }
+    },
+    "validFrom": "Platí od",
+    "startsOn": "Platí od {{date}}",
+    "startsLater": "Začne až {{date}}, po konci toho současného."
   },
   "holdings": {
     "title": "Permanentky a členství",
@@ -4735,6 +4755,7 @@
         "void": "Tato položka je už zrušená.",
         "unavailable": "Peníze teď nejde vrátit, nic jsme nezměnili. Zkontrolujte firemní údaje a platby za tuto položku."
       }
-    }
+    },
+    "startsOn": "Platí od {{date}}"
   }
 }

@@ -40,6 +40,7 @@ type BuyOptions = {
   channel: PaymentChannel
   acceptTermsVersion: number | null
   creditMinor: number | null
+  validFrom: string | null
 }
 
 // The button of a product's checkout (passes design §8.3): one id per purchase meant, minted when the page opens and kept
@@ -98,6 +99,8 @@ export const useProductOrder = () => {
         }
         if (code === 'CREDIT_CHANGED')
           await refresh([getMyProductOrdersGetShopQueryKey(), getWalletGetWalletQueryKey()])
+        // The setting changed, or midnight passed, while the page stood open: the shop has the days as they are now.
+        if (code?.startsWith('VALID_FROM_') === true) await refresh([getMyProductOrdersGetShopQueryKey()])
         const copy = code === null ? undefined : TOASTS[code]
         enqueueSnackbar(t(copy ?? errorMessageKey(error, 'common.error.retryLater')), { variant: 'error' })
       },
@@ -108,7 +111,7 @@ export const useProductOrder = () => {
     termsVersion,
     owedMinor,
     starting: start.isPending || leaving,
-    buy: ({ productId, channel, acceptTermsVersion, creditMinor }: BuyOptions) => {
+    buy: ({ productId, channel, acceptTermsVersion, creditMinor, validFrom }: BuyOptions) => {
       setRefusal(null)
       start.mutate({
         data: {
@@ -117,6 +120,7 @@ export const useProductOrder = () => {
           channel,
           acceptTermsVersion,
           ...(creditMinor !== null && { credit: { expectedMinor: creditMinor } }),
+          ...(validFrom !== null && { validFrom }),
         },
       })
     },

@@ -125,6 +125,7 @@
     "accounts-sign-in.spec.ts": ["web/src/features/account/**"],
     "admin-booking-rules.spec.ts": ["web/src/features/booking-rules/**", "api/src/booking/**"],
     "admin-customer-groups.spec.ts": ["web/src/features/customer-groups/**", "api/src/pricing/**"],
+    "product-start-date.spec.ts": ["web/src/features/passes/**", "web/src/components/product-sale/**", "api/src/products/sales/**", "api/src/products/holdings/**"],
     "admin-products.spec.ts": ["web/src/features/products/**", "web/src/components/product-tabs/**", "api/src/products/catalogue/**", "api/src/products/discounts/**"],
     "admin-opening-hours.spec.ts": ["web/src/features/opening-hours/**", "api/src/catalogue/**"],
     "admin-price-lists.spec.ts": ["web/src/features/price-lists/**", "api/src/pricing/**", "e2e/web/support/pricing.ts"],

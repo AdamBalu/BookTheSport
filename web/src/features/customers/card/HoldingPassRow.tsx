@@ -18,6 +18,7 @@ type HoldingPassRowProps = { card: CustomerCardDto; pass: HoldingPassDto; onDial
 export const HoldingPassRow = ({ card, pass, onDialog }: HoldingPassRowProps) => {
   const { t, date } = useCardCopy()
   const admin = card.viewer.role !== null && hasStaffRole(card.viewer.role, 'centre_admin')
+  const upcoming = pass.state === 'upcoming'
   const [only] = pass.allowances
   const single = pass.allowances.length === 1 && only?.bookable === true ? only : null
   const remaining = pass.allowances.reduce((sum, row) => sum + row.remaining, 0)
@@ -28,17 +29,23 @@ export const HoldingPassRow = ({ card, pass, onDialog }: HoldingPassRowProps) =>
       <HoldingText>
         <div>
           <Typography variant="subtitle1">{pass.name}</Typography>
-          {pass.validUntil && (
+          {upcoming ? (
             <Typography variant="caption" component="p" className="tnum">
-              {t('holdings.validUntil', { date: date(pass.validUntil) })}
+              {t('holdings.startsOn', { date: date(pass.validFrom) })}
             </Typography>
+          ) : (
+            pass.validUntil && (
+              <Typography variant="caption" component="p" className="tnum">
+                {t('holdings.validUntil', { date: date(pass.validUntil) })}
+              </Typography>
+            )
           )}
         </div>
         {!single &&
           pass.allowances.map((allowance) => (
-            <AllowanceLine key={allowance.id} action={!allowance.bookable && allowance.remaining > 0}>
+            <AllowanceLine key={allowance.id} action={!upcoming && !allowance.bookable && allowance.remaining > 0}>
               <span className="grow">{allowance.activityName}</span>
-              {!allowance.bookable && allowance.remaining > 0 && (
+              {!upcoming && !allowance.bookable && allowance.remaining > 0 && (
                 <Button
                   variant="text"
                   size="small"

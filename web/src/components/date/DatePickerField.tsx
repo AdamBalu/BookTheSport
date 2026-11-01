@@ -16,6 +16,7 @@ type DatePickerFieldProps = {
   value: string
   onChange: (date: string) => void
   minDate?: string
+  maxDate?: string
   timezone?: string
   hiddenLabel?: boolean
   onSurface?: boolean
@@ -36,6 +37,7 @@ export const DatePickerField = ({
   value,
   onChange,
   minDate,
+  maxDate,
   timezone,
   hiddenLabel = false,
   onSurface = false,
@@ -72,6 +74,7 @@ export const DatePickerField = ({
       decorate={noDecoration}
       timezone={timezone}
       minDate={minDate === undefined ? undefined : dayjs(minDate)}
+      maxDate={maxDate === undefined ? undefined : dayjs(maxDate)}
       referenceDate={minDate === undefined ? (selected ?? (yearless ? thisMonth() : undefined)) : dayjs(minDate)}
       yearless={yearless}
     />

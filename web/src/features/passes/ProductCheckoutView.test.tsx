@@ -5,7 +5,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PAYMENT_RETURN_ROUTE, PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
-import { MIX_ID, productOf, productOrderHandler, shopHandler } from 'src/test/mocks/passes.mock'
+import { datesHandler, MIX_ID, productOf, productOrderHandler, shopHandler } from 'src/test/mocks/passes.mock'
 import { GATEWAY_URL, PAYMENT_ID } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
 import { fullWalletHandler, walletOf } from 'src/test/mocks/wallet.mock'
@@ -230,5 +230,44 @@ describe('ProductCheckoutView', () => {
     await user.click(await payButton(/^Pay CZK.1,800$/))
 
     expect(await screen.findByText('The return page')).toBeInTheDocument()
+  })
+
+  describe('"Valid from" (G-V6)', () => {
+    const choice = { earliest: '2030-01-10', latest: '2030-04-10' }
+
+    it('has no field where the start cannot be chosen, and sends no day', async () => {
+      const { user, bodies } = renderCheckout(productOf())
+      await payButton(/^Pay CZK.1,800$/)
+      expect(screen.queryByRole('button', { name: /^Valid from/ })).not.toBeInTheDocument()
+      await user.click(await payButton(/^Pay CZK.1,800$/))
+      await waitFor(() => {
+        expect(bodies).toHaveLength(1)
+      })
+      expect(bodies[0]).not.toHaveProperty('validFrom')
+    })
+
+    it('defaults to the first day, reads the dates from the server, and buys from that day', async () => {
+      const asked: string[] = []
+      server.use(
+        datesHandler((validFrom) => ({ startsOn: validFrom, endsOn: '2030-07-09', laterThanChosen: false }), asked),
+      )
+      const { user, bodies } = renderCheckout(productOf({ startChoice: choice }))
+
+      expect(await screen.findByText('Valid from 10/01/2030 to 09/07/2030')).toBeInTheDocument()
+      expect(screen.queryByText('Valid for 6 months from purchase')).not.toBeInTheDocument()
+      expect(asked).toContain('2030-01-10')
+      await user.click(await payButton(/^Pay CZK.1,800$/))
+      await waitFor(() => {
+        expect(bodies).toHaveLength(1)
+      })
+      expect(bodies[0]).toMatchObject({ validFrom: '2030-01-10' })
+    })
+
+    it('says so when the membership has to wait for the running one', async () => {
+      server.use(datesHandler(() => ({ startsOn: '2030-03-01', endsOn: '2031-02-28', laterThanChosen: true })))
+      renderCheckout(productOf({ kind: 'membership', periodMonths: 12, startChoice: choice }))
+
+      expect(await screen.findByText('It starts on 01/03/2030, after the current one ends.')).toBeInTheDocument()
+    })
   })
 })

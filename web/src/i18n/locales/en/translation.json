@@ -510,7 +510,11 @@
     "CODE_ATTEMPTS_BLOCKED": "Too many attempts. Please try again in a moment.",
     "VOUCHER_EMPTY": "There is nothing left on this voucher.",
     "VOUCHER_NOT_READY": "This voucher isn't ready yet. Please try again in a moment.",
-    "DISCOUNT_NOT_WITH_PASS": "A discount code cannot be used together with a pass."
+    "DISCOUNT_NOT_WITH_PASS": "A discount code cannot be used together with a pass.",
+    "VALID_FROM_NOT_ALLOWED": "This product doesn’t let you choose its start.",
+    "VALID_FROM_IN_PAST": "The start can’t be in the past.",
+    "VALID_FROM_TOO_FAR": "That start is further ahead than this product allows.",
+    "VALID_FROM_AFTER_END": "That start is after the product’s last day."
   },
   "components": {
     "select": {
@@ -1105,6 +1109,15 @@
       "archiveTitle": "Archive the code?",
       "archiveText": "The code stops working. Bookings that have used it keep their discount.",
       "archived": "The code is archived."
+    },
+    "startChoice": {
+      "label": "Customers can choose when it starts",
+      "on": "When buying online they pick the day it starts",
+      "off": "Valid from the day of purchase",
+      "fixedEnd": "A product with a fixed end date can’t have its start chosen.",
+      "days": "How far ahead",
+      "daysInvalid": "Enter a number of days from 1 to 365.",
+      "daysUnit": "days"
     }
   },
   "platform": {
@@ -4469,11 +4482,15 @@
       "payByCredit": "Pay with credit {{price}}",
       "blockedDebt": "You have an unpaid debt. You can buy online once it is paid.",
       "blockedLimit": "Because of repeated late cancellations, please buy at the reception for now.",
-      "overlap": "You already have a membership in this group."
+      "overlap": "You already have a membership in this group.",
+      "validFromLabel": "Valid from",
+      "startsOn": "Valid from {{date}}",
+      "startsLater": "It starts on {{date}}, after the current one ends."
     },
     "debt": {
       "action": "Pay the debt {{amount}}"
-    }
+    },
+    "startsOn": "Valid from {{date}}"
   },
   "productSale": {
     "title": "Sell a product",
@@ -4503,7 +4520,10 @@
     "saved": {
       "valid": "Valid",
       "preparing": "The voucher is being prepared."
-    }
+    },
+    "validFrom": "Valid from",
+    "startsOn": "Valid from {{date}}",
+    "startsLater": "It starts on {{date}}, after the current one ends."
   },
   "holdings": {
     "title": "Passes and memberships",
@@ -4583,6 +4603,7 @@
         "void": "This item has already been voided.",
         "unavailable": "The money can't be returned right now and nothing changed. Check the company details and this item's payments."
       }
-    }
+    },
+    "startsOn": "Valid from {{date}}"
   }
 }

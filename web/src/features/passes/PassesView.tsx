@@ -30,7 +30,7 @@ type PassesContentProps = {
 
 const PassesContent = ({ holdings, shop, atDesk, debtMinor }: PassesContentProps) => {
   const { t } = useTranslation()
-  const passes = holdings.passes.filter(({ state }) => state === 'usable')
+  const passes = holdings.passes.filter(({ state }) => state === 'usable' || state === 'upcoming')
   const memberships = holdings.memberships.filter(({ state }) => state === 'active' || state === 'upcoming')
   const vouchers = holdings.vouchers.filter(({ state }) => state === 'usable' || state === 'preparing')
   const held = passes.length + memberships.length + vouchers.length
@@ -74,7 +74,7 @@ const PassesContent = ({ holdings, shop, atDesk, debtMinor }: PassesContentProps
           </Group>
         )}
         <EndedTail
-          passes={holdings.passes.filter(({ state }) => state !== 'usable')}
+          passes={holdings.passes.filter(({ state }) => state !== 'usable' && state !== 'upcoming')}
           memberships={holdings.memberships.filter(({ state }) => state === 'ended' || state === 'void')}
           vouchers={holdings.vouchers.filter(({ state }) => state !== 'usable' && state !== 'preparing')}
         />

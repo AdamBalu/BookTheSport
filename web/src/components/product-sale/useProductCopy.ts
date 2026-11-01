@@ -6,7 +6,7 @@ import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { formatLocalDate } from 'src/utils/localTime'
 
-import type { HoldingsDto, ProductKind, ShopProductDto } from 'src/api/model'
+import type { HoldingsDto, ProductDatesDto, ProductKind, ShopProductDto } from 'src/api/model'
 
 const MINUTES_PER_HOUR = 60
 const SEPARATOR = ' · '
@@ -49,10 +49,17 @@ export const useProductCopy = () => {
           group: t(`productSale.group.${product.kind}`),
           adornment: createElement(Typography, { variant: 'caption', className: 'tnum' }, money(product.priceMinor)),
         })),
-    // What the chosen product gives, as G-V9 draws it. The list reads a membership's dates as if bought today, so one
-    // that would follow a running membership says only that: its true dates come with the sale's answer.
-    lines: (product: ShopProductDto, holdings: HoldingsDto | null) => {
+    // What the chosen product gives, as G-V9 draws it. With a start offered the server has answered for that day and
+    // this customer; a voucher has neither, and reads its own validity.
+    lines: (product: ShopProductDto, holdings: HoldingsDto | null, chosen: ProductDatesDto | null) => {
+      const chosenDates =
+        chosen === null
+          ? null
+          : chosen.endsOn === null
+            ? t('productSale.startsOn', { date: date(chosen.startsOn) })
+            : t('productSale.membershipDates', { from: date(chosen.startsOn), to: date(chosen.endsOn) })
       if (product.kind === 'membership') {
+        if (chosenDates !== null) return [chosenDates, perks(product.horizonDays, product.freeMinutes)]
         const running = holdings?.memberships
           .filter(
             ({ groupName, state }) =>
@@ -75,7 +82,7 @@ export const useProductCopy = () => {
       const items = product.items
         .map(({ uses, activityName }) => `${String(uses)}× ${activityName.toLocaleLowerCase(i18n.language)}`)
         .join(', ')
-      return [items, validity(product)].filter((line) => line !== null && line !== '')
+      return [items, chosenDates ?? validity(product)].filter((line) => line !== null && line !== '')
     },
   }
 }

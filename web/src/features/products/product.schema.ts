@@ -8,6 +8,7 @@ import {
   productsCreateBodyNameMax,
   productsCreateBodyPeriodMonthsMax,
   productsCreateBodyPriceMinorMax,
+  productsUpdateBodyStartChoiceDaysMax,
 } from 'src/api/zod/products/products.zod'
 import { parseMoney } from 'src/utils/money'
 import { plainName } from 'src/utils/plainText'
@@ -74,6 +75,14 @@ export const horizonSchema = z.string().transform((text, context) => {
   const days = WHOLE_NUMBER.test(text.trim()) ? Number(text.trim()) : 0
   if (days >= 1 && days <= productsCreateBodyHorizonDaysMax) return days
   context.addIssue({ code: 'custom', message: 'products.membership.horizonInvalid' })
+  return z.NEVER
+})
+
+// How far ahead a customer may choose a start.
+export const startChoiceDaysSchema = z.string().transform((text, context) => {
+  const days = WHOLE_NUMBER.test(text.trim()) ? Number(text.trim()) : 0
+  if (days >= 1 && days <= productsUpdateBodyStartChoiceDaysMax) return days
+  context.addIssue({ code: 'custom', message: 'products.startChoice.daysInvalid' })
   return z.NEVER
 })
 

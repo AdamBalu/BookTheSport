@@ -168,4 +168,12 @@ describe('PassesView', () => {
     expect(await screen.findByText('We could not load your passes.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
+
+  it('a pass that has not started reads "Valid from", and is not among what has ended', async () => {
+    renderPasses({ passes: [passOf({ state: 'upcoming', validFrom: '2030-01-10', validUntil: '2030-07-09' })] })
+
+    expect(await screen.findByText('Valid from 10/01/2030')).toBeInTheDocument()
+    expect(screen.queryByText('until 09/07/2030')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ended/ })).not.toBeInTheDocument()
+  })
 })

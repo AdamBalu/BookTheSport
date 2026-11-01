@@ -38,6 +38,8 @@ const product = (n: number, name: string, fields: Partial<ProductDto>): ProductD
   freeTimeActivityId: null,
   freeMinutesPerPeriod: null,
   voucherValueMinor: null,
+  startChoice: false,
+  startChoiceDays: 90,
   items: [],
   ...fields,
 })
@@ -89,6 +91,8 @@ const voucher1000 = product(20, 'Poukaz 1 000 Kč', {
   kind: 'gift_voucher',
   priceMinor: 100_000,
   voucherValueMinor: 100_000,
+  startChoice: false,
+  startChoiceDays: 90,
   vatRateBp: 0,
   soldCount: 23,
   validityMonths: 12,

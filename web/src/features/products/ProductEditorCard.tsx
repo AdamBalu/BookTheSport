@@ -11,7 +11,7 @@ import { StackCard } from 'src/components/StackCard'
 import { StatusBadge } from 'src/components/StatusBadge'
 
 import { ArchiveDialog } from './ArchiveProductDialog'
-import { productNameSchema } from './product.schema'
+import { productNameSchema, startChoiceDaysSchema } from './product.schema'
 import { isOnSale, KIND_KEY } from './products.format'
 import { EditorFooter, EditorTitle } from './ProductsView.styles'
 import { useProductsRefresh } from './useProductWrites'
@@ -39,6 +39,7 @@ export const ProductEditorCard = ({ product, writes, onArchived, children }: Pro
   const [asking, setAsking] = useState(false)
   const key = KIND_KEY[product.kind]
   const onSale = isOnSale(product)
+  const fixedEnd = product.validUntilDate !== null
   return (
     <StackCard component="section" aria-labelledby={titleId}>
       <EditorTitle>
@@ -75,7 +76,30 @@ export const ProductEditorCard = ({ product, writes, onArchived, children }: Pro
           save={(soldAtDesk) => writes.patch(product.id, { soldAtDesk })}
           describe={writes.describe}
         />
+        {product.kind !== 'gift_voucher' && (
+          <AutosaveSwitchRow
+            // A fixed end set elsewhere on the page turns it off, and the row follows.
+            key={String(fixedEnd)}
+            label={t('products.startChoice.label')}
+            caption={(on) => t(on ? 'products.startChoice.on' : 'products.startChoice.off')}
+            initial={product.startChoice}
+            save={(startChoice) => writes.patch(product.id, { startChoice })}
+            describe={writes.describe}
+            lockedReason={fixedEnd ? t('products.startChoice.fixedEnd') : undefined}
+          />
+        )}
       </ListSurface>
+      {product.kind !== 'gift_voucher' && product.startChoice && (
+        <AutosaveField
+          label={t('products.startChoice.days')}
+          number={{ kind: 'whole', unit: t('products.startChoice.daysUnit') }}
+          initial={String(product.startChoiceDays)}
+          schema={startChoiceDaysSchema}
+          format={String}
+          save={(startChoiceDays) => writes.patch(product.id, { startChoiceDays })}
+          describe={writes.describe}
+        />
+      )}
       <EditorFooter>
         <Typography variant="caption">{t('products.futureSales')}</Typography>
         <DangerTextButton

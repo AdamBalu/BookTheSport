@@ -461,4 +461,34 @@ describe('ProductsView', () => {
       expect(screen.queryByRole('button', { name: /^Restore/ })).not.toBeInTheDocument()
     })
   })
+
+  describe('choosing the start', () => {
+    const LABEL = 'Customers can choose when it starts'
+
+    it('off by default; on, it saves, and then asks how far ahead', async () => {
+      const { user, store } = renderProducts()
+      const toggle = await screen.findByRole('switch', { name: LABEL })
+      expect(toggle).not.toBeChecked()
+      expect(screen.queryByRole('textbox', { name: 'How far ahead' })).not.toBeInTheDocument()
+
+      await user.click(toggle)
+      await waitFor(() => {
+        expect(store.writes('PATCH', PRODUCT(mix8.id))).toEqual([{ startChoice: true }])
+      })
+      const days = await screen.findByRole('textbox', { name: 'How far ahead' })
+      expect(days).toHaveValue('90')
+      await user.clear(days)
+      await user.type(days, '30')
+      await user.tab()
+      await waitFor(() => {
+        expect(store.writes('PATCH', PRODUCT(mix8.id))).toEqual([{ startChoice: true }, { startChoiceDays: 30 }])
+      })
+    })
+
+    it('a voucher has neither', async () => {
+      renderProducts({ tab: 'vouchers' })
+      await screen.findByRole('switch', { name: 'Sell online' })
+      expect(screen.queryByRole('switch', { name: LABEL })).not.toBeInTheDocument()
+    })
+  })
 })

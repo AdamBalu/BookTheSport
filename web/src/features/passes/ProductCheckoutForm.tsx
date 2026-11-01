@@ -7,7 +7,9 @@ import { Button, Typography } from '@mui/material'
 
 import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { PASSES_ROUTE } from 'src/app/routes'
+import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
+import { DatePickerField } from 'src/components/date/DatePickerField'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { InfoIcon, LockIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
@@ -29,11 +31,13 @@ import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 import { TermsConsent } from 'src/components/payment/TermsConsent'
 import { useCheckoutMethod } from 'src/components/payment/useCheckoutMethod'
 import { useMethodOptions } from 'src/components/payment/useMethodOptions'
+import { formatLocalDate } from 'src/utils/localTime'
 
 import { DebtNote } from './DebtNote'
 import { OffSale } from './OffSale'
 import { ProductCard } from './ProductCard'
 import { ProductCreditTile } from './ProductCreditTile'
+import { useChosenStart } from './useChosenStart'
 import { useProductOrder } from './useProductOrder'
 
 import type { MyShopProductDto, PaymentChannel } from 'src/api/model'
@@ -47,8 +51,10 @@ const ANY_CHANNEL: PaymentChannel = 'all'
 // where credit can pay: not chosen while it pays a part, chosen when it pays it all, and then no other method is needed.
 // What is left is display only; the server compares the draw (409 CREDIT_CHANGED) and takes its own figure.
 export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const money = useMoney()
+  const { timezone } = useCentre()
+  const start = useChosenStart(product)
   const wallet = useWalletGetWallet()
   const order = useProductOrder()
   const { creditDrawMinor: draw, priceMinor: price, gatewayOffered } = product
@@ -77,6 +83,7 @@ export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) 
       channel: method.channel ?? ANY_CHANNEL,
       acceptTermsVersion: termsVersion,
       creditMinor: creditOn ? draw : null,
+      validFrom: start.validFrom,
     })
   }
 
@@ -84,7 +91,26 @@ export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) 
     <FormPage noValidate onSubmit={(event) => void handleSubmit(submit)(event)}>
       <CheckoutTitle to={PASSES_ROUTE} />
       <MainColumn>
-        <ProductCard product={product} />
+        <ProductCard product={product} dates={start.dates} />
+        {product.startChoice && start.validFrom !== null && (
+          <Section>
+            <DatePickerField
+              label={t('passes.checkout.validFromLabel')}
+              value={start.validFrom}
+              minDate={product.startChoice.earliest}
+              maxDate={product.startChoice.latest ?? undefined}
+              timezone={timezone}
+              onChange={start.pick}
+            />
+            {start.dates?.laterThanChosen === true && (
+              <Typography variant="caption" component="p" className="tnum">
+                {t('passes.checkout.startsLater', {
+                  date: formatLocalDate(start.dates.startsOn, i18n.language, true),
+                })}
+              </Typography>
+            )}
+          </Section>
+        )}
         {debtMinor > 0 && <DebtNote debtMinor={debtMinor} />}
         {(refusal === 'blocked' || refusal === 'blockedLimit') && debtMinor === 0 && (
           <Notice tone="caution" role="status">

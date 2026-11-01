@@ -13,6 +13,7 @@ import {
   voucher1000,
   yearly,
 } from 'src/test/mocks/holdings.mock'
+import { datesHandler } from 'src/test/mocks/passes.mock'
 import { deskDue, previewOf, recordedPayment, takePaymentHandlers } from 'src/test/mocks/takePayment.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -233,6 +234,37 @@ describe('SellProductDialog (G-V9)', () => {
     await inside.findByText('This product is not on sale right now.')
     await waitFor(() => {
       expect(inside.getByRole('button', { name: /^Sell$/ })).toBeDisabled()
+    })
+  })
+
+  describe('"Valid from" (G-V9)', () => {
+    const startChoice = { earliest: '2030-01-10', latest: null }
+
+    it('offers the day on a pass, reads the dates from the server and sells from that day', async () => {
+      const asked: string[] = []
+      server.use(
+        datesHandler((validFrom) => ({ startsOn: validFrom, endsOn: '2030-07-09', laterThanChosen: false }), asked),
+      )
+      const { seen, user } = open({ shop: () => [{ ...shopMix8, startChoice }] })
+      const inside = await dialog()
+      await choose(user, /Mix 8/)
+
+      expect(await inside.findByText('Valid from 10/01/2030 to 09/07/2030')).toBeInTheDocument()
+      expect(inside.getByRole('button', { name: /^Valid from/ })).toBeInTheDocument()
+      await user.type(inside.getByLabelText('Cash received'), '2000')
+      await inside.findByText(/CZK\s200/u)
+      await user.click(inside.getByRole('button', { name: /^Sell/ }))
+      await waitFor(() => {
+        expect(seen.sales).toHaveLength(1)
+      })
+      expect(seen.sales[0]).toMatchObject({ validFrom: '2030-01-10' })
+    })
+
+    it('a voucher has no such field, and sends no day', async () => {
+      const { user } = open()
+      const inside = await dialog()
+      await choose(user, /Poukaz/)
+      expect(inside.queryByRole('button', { name: /^Valid from/ })).not.toBeInTheDocument()
     })
   })
 })

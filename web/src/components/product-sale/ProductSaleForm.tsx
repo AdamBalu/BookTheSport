@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { MoneyLine } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { CaptionError } from 'src/components/CaptionError'
+import { DatePickerField } from 'src/components/date/DatePickerField'
 import { FieldFrame } from 'src/components/form/FieldFrame'
 import { AmountField } from 'src/components/payment/AmountField'
 import { CashFigures } from 'src/components/payment/CashFigures'
@@ -24,6 +26,7 @@ export const ProductSaleForm = ({ sale, creditMinor }: ProductSaleFormProps) => 
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const copy = useProductCopy()
+  const { timezone } = useCentre()
   const unit = currencySymbol(copy.currency, i18n.language)
   const { product } = sale
   const several = sale.tenders.length > 1
@@ -44,12 +47,28 @@ export const ProductSaleForm = ({ sale, creditMinor }: ProductSaleFormProps) => 
       </FieldFrame>
       {product && (
         <>
+          {product.startChoice && sale.validFrom !== null && (
+            <DatePickerField
+              onSurface
+              label={t('productSale.validFrom')}
+              value={sale.validFrom}
+              minDate={product.startChoice.earliest}
+              maxDate={product.startChoice.latest ?? undefined}
+              timezone={timezone}
+              onChange={sale.pickStart}
+            />
+          )}
           <RefundCard>
-            {copy.lines(product, sale.holdings).map((line) => (
+            {copy.lines(product, sale.holdings, sale.dates).map((line) => (
               <Typography key={line} variant="caption" component="p" className="tnum">
                 {line}
               </Typography>
             ))}
+            {sale.dates?.laterThanChosen === true && (
+              <Typography variant="caption" component="p" className="tnum">
+                {t('productSale.startsLater', { date: copy.date(sale.dates.startsOn) })}
+              </Typography>
+            )}
           </RefundCard>
           <TenderTiles
             tiles={sale.tiles}

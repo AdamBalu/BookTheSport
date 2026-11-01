@@ -27,7 +27,7 @@ export const useEndedRows = () => {
   const { t, date, join } = useCardCopy()
   return ({ passes, memberships, vouchers }: HoldingsDto) => [
     ...passes
-      .filter(({ state }) => state !== 'usable')
+      .filter(({ state }) => state !== 'usable' && state !== 'upcoming')
       .map((pass) => {
         const remaining = pass.allowances.reduce((sum, allowance) => sum + allowance.remaining, 0)
         const granted = pass.allowances.reduce((sum, allowance) => sum + allowance.usesGranted, 0)

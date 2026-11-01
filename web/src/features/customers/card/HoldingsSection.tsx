@@ -38,7 +38,7 @@ export const HoldingsSection = ({ card }: { card: CustomerCardDto }) => {
       </Block>
     )
   const { passes, memberships, vouchers } = reading.data
-  const livePasses = passes.filter(({ state }) => state === 'usable')
+  const livePasses = passes.filter(({ state }) => state === 'usable' || state === 'upcoming')
   const liveMemberships = memberships.filter(({ state }) => state === 'active' || state === 'upcoming')
   const liveVouchers = vouchers.filter(({ state }) => state === 'usable' || state === 'preparing')
   const ended = endedRows(reading.data)

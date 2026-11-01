@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
 
 import {
   getReceptionHoldingsGetOfCustomerQueryKey,
+  useReceptionHoldingsGetDeskDates,
   useReceptionHoldingsGetOfCustomer,
   useReceptionHoldingsGetShop,
 } from 'src/api/endpoints/holdings/holdings'
@@ -38,6 +39,7 @@ export const useProductSale = ({ open, customerId, creditMinor }: ProductSaleOpt
   const refreshCredit = useCreditRefresh(customerId)
   const [clientRequestId] = useState(() => crypto.randomUUID())
   const [chosenId, setChosenId] = useState<string | null>(null)
+  const [pickedStart, setPickedStart] = useState<string | null>(null)
   const [picked, setPicked] = useState<ReadonlySet<DeskTender>>(new Set(['cash']))
   const [edits, setEdits] = useState<readonly AmountEdit[]>([])
   const [tendered, setTendered] = useState('')
@@ -48,6 +50,13 @@ export const useProductSale = ({ open, customerId, creditMinor }: ProductSaleOpt
   const shop = useReceptionHoldingsGetShop({ query: { enabled: open, refetchOnMount: 'always' } })
   const products = shop.data ?? []
   const product = products.find(({ id }) => id === chosenId) ?? null
+  // "Platí od": today unless staff pick another day. A voucher has none.
+  const validFrom = product?.startChoice ? (pickedStart ?? product.startChoice.earliest) : null
+  const dates = useReceptionHoldingsGetDeskDates(
+    product?.id ?? '',
+    { validFrom: validFrom ?? '', customerId },
+    { query: { enabled: validFrom !== null, placeholderData: keepPreviousData } },
+  )
 
   const sell = useProductSalesSell()
   const saved = sell.data ?? null
@@ -105,8 +114,12 @@ export const useProductSale = ({ open, customerId, creditMinor }: ProductSaleOpt
     products,
     product,
     holdings: holdings.data ?? null,
+    validFrom,
+    dates: validFrom === null ? null : (dates.data ?? null),
+    pickStart: setPickedStart,
     choose: (productId: string) => {
       setChosenId(productId)
+      setPickedStart(null)
       clearDraft()
       setRefusal(null)
       setCreditShortMinor(null)
@@ -154,6 +167,7 @@ export const useProductSale = ({ open, customerId, creditMinor }: ProductSaleOpt
             customerId,
             productId: product.id,
             tenders: saleTenders,
+            ...(validFrom !== null && { validFrom }),
           },
         },
         {
