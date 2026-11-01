@@ -21,7 +21,6 @@ type CourtTilesProps = {
 }
 
 // The map's courts under Uvnitř and Venku (no heading when there is one group), each a toggle with its surface in words.
-// Time slots and the calendar share it.
 export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }: CourtTilesProps) => {
   const { t, i18n } = useTranslation()
   if (failed)

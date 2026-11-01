@@ -20,7 +20,7 @@ type CourtMapWindowProps = {
   children: ReactNode
 }
 
-// screen-booking-timeslots T21, T26, T28: the court map floating at the bottom right, in both modes. It is no dialog: it
+// screen-booking-timeslots T21, T28: the court map floating at the bottom right. It is no dialog: it
 // traps nothing and takes focus only when asked to open or minimise. One surface takes the measured size of what it holds,
 // the window or the big button, so one grows into the other. The page reads its size from the root (floatingRoom).
 export const CourtMapWindow = ({ open, onOpenChange, count, onClear, children }: CourtMapWindowProps) => {

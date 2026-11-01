@@ -3,7 +3,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ACTIVITY_ROUTE } from 'src/app/routes'
-import { mockupTokens } from 'src/app/tokens'
 import { badminton, BADMINTON_ID, bookingHandlers, KURT, slotsOf, squash, SQUASH_ID } from 'src/test/mocks/booking.mock'
 import { customerMe, meHandler } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -13,7 +12,7 @@ import { pickerPath } from 'src/utils/bookingPaths'
 
 import { applyChange, readParams } from './booking.params'
 import { BookingView } from './BookingView'
-import { courtGroups, courtRule, courtsUnder, picksRule } from './courtHighlight'
+import { courtGroups, courtRule, courtsUnder } from './courtHighlight'
 import { columnsFrom } from './dayColumns.model'
 
 import type { BookingResourceRefDto } from 'src/api/model'
@@ -200,7 +199,7 @@ describe('The court map in time slots (screen-booking-timeslots T21-T25)', () =>
 
     fireEvent.pointerOver(tile)
     await waitFor(() => {
-      expect(litRule()).toContain(`[data-resource-id="${KURT(1)}"]`)
+      expect(litRule()).toContain(`[data-court-tile="${KURT(1)}"]`)
     })
 
     await userEvent.click(tile)
@@ -346,17 +345,7 @@ describe('The court map in time slots (screen-booking-timeslots T21-T25)', () =>
 })
 
 // Under the window's width and over a phone's: every other query answers as a desktop.
-const mockTablet = () => {
-  const base = window.matchMedia.bind(window)
-  vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
-    Object.assign(base(query), {
-      matches:
-        !query.includes('prefers-reduced-motion') && !query.includes(`${String(mockupTokens.courtMap.windowFrom)}px`),
-    }),
-  )
-}
-
-describe('The floating window (screen-booking-timeslots T21, T26, T28)', () => {
+describe('The floating window (screen-booking-timeslots T21, T28)', () => {
   const MAP_KEY = 'bts-court-map-open-time_slots'
   const fab = (name: string | RegExp = /^Court map/) => screen.findByRole('button', { name })
   const minimise = () => screen.findByRole('button', { name: 'Minimise the court map' })
@@ -401,21 +390,14 @@ describe('The floating window (screen-booking-timeslots T21, T26, T28)', () => {
     expect(await fab('Court map · 1')).toHaveFocus()
   })
 
-  it('remembers open or minimised per device and per mode', async () => {
+  it('remembers open or minimised per device', async () => {
     const first = renderPicker()
     await userEvent.click(await minimise())
     expect(window.localStorage.getItem(MAP_KEY)).toBe('minimised')
     first.unmount()
 
-    const second = renderPicker()
+    renderPicker()
     expect(await fab()).toBeInTheDocument()
-    second.unmount()
-
-    renderPicker({ mode: 'calendar' })
-    await userEvent.click(await fab())
-    expect(await minimise()).toBeInTheDocument()
-    expect(window.localStorage.getItem('bts-court-map-open-calendar')).toBe('open')
-    expect(window.localStorage.getItem(MAP_KEY)).toBe('minimised')
   })
 
   it('renders from its default when the storage throws', async () => {
@@ -431,178 +413,58 @@ describe('The floating window (screen-booking-timeslots T21, T26, T28)', () => {
 
     expect(await fab()).toBeInTheDocument()
   })
-
-  it('stays minimised in the calendar, where it opens to the same tiles and clears inside', async () => {
-    renderPicker({ mode: 'calendar', extra: `&pick=${KURT(2)}` })
-
-    await userEvent.click(await fab('Court map · 1'))
-    expect(await tileOf(2)).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(litRule()).toContain(`[data-resource-id="${KURT(2)}"]`)
-
-    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
-
-    await waitFor(() => {
-      expect(search()).not.toContain('pick=')
-    })
-    expect(litRule()).toBeUndefined()
-  })
 })
 
-describe('The court map in the calendar (T12, T26, T27)', () => {
-  const openMap = async () => {
-    await userEvent.click(await screen.findByRole('button', { name: /^Court map/ }))
-    return screen.findByRole('dialog', { name: 'Court map' })
-  }
-  const pickKurt2 = async (map: HTMLElement) => {
-    await userEvent.click(await within(map).findByRole('button', { name: /^Kurt 2/ }))
-    await waitFor(() => {
-      expect(search()).toContain(`pick=${KURT(2)}`)
+describe('The calendar has no court map (owner 2026-11-01)', () => {
+  const slots = vi.fn()
+  const counting = () =>
+    bookingHandlers({
+      slots: (date, minutes) => {
+        slots()
+        return { ...slotsOf(date, minutes, []), resources: THREE }
+      },
     })
-  }
-  const kept = () => `[data-resource-id="${KURT(2)}"]`
 
   beforeEach(() => {
     window.localStorage.clear()
+    slots.mockClear()
+    server.use(
+      meHandler(() => customerMe),
+      ...counting(),
+    )
+  })
+
+  it.each(['desktop', 'phone'] as const)('shows none on a %s and fetches nothing for one', async (viewport) => {
+    mockViewport(viewport)
+    renderPicker({ mode: 'calendar', extra: `&pick=${KURT(2)}` })
+
+    await screen.findByRole('radio', { name: CALENDAR })
+    await screen.findAllByRole('button', { name: /^Free \d/ })
+    expect(screen.queryByRole('button', { name: /^Court map/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Court map' })).not.toBeInTheDocument()
+    expect(slots).not.toHaveBeenCalled()
+  })
+
+  it('closes the map on the switch and keeps its picks for the way back', async () => {
+    mockViewport('desktop')
     server.use(
       meHandler(() => customerMe),
       ...handlers(THREE),
     )
-    mockTablet()
-  })
-
-  it('picks several courts, and the button counts them', async () => {
-    renderPicker({ mode: 'calendar' })
-    const map = await openMap()
-
-    await pickKurt2(map)
-    await userEvent.click(await within(map).findByRole('button', { name: /^Kurt 3/ }))
-
-    expect(await screen.findByRole('button', { name: 'Court map · 2' })).toBeInTheDocument()
-    expect(litRule()).toContain(kept())
-    expect(litRule()).toContain(`[data-resource-id="${KURT(3)}"]`)
-    expect(screen.queryByRole('button', { name: /Continue/ })).not.toBeInTheDocument()
-  })
-
-  it.each([
-    [
-      'the X',
-      async (map: HTMLElement) => {
-        await userEvent.click(within(map).getByRole('button', { name: 'Close' }))
-      },
-    ],
-    [
-      'Escape',
-      async () => {
-        await userEvent.keyboard('{Escape}')
-      },
-    ],
-    [
-      'the button',
-      async () => {
-        await userEvent.click(screen.getByRole('button', { name: 'Court map · 1' }))
-      },
-    ],
-  ])('keeps the pick and its mark when %s closes the map', async (_, close) => {
-    renderPicker({ mode: 'calendar' })
-    const map = await openMap()
-    await pickKurt2(map)
-    await screen.findByRole('button', { name: 'Court map · 1' })
-
-    await close(map)
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Court map' })).not.toBeInTheDocument()
-    })
-    expect(litRule()).toContain(kept())
-    expect(search()).toContain(`pick=${KURT(2)}`)
-  })
-
-  it('on a phone the sheet stays open on a tap and closing it keeps the mark, also past the next tap anywhere', async () => {
-    vi.restoreAllMocks()
-    Element.prototype.scrollIntoView = vi.fn()
-    mockViewport('phone')
-    renderPicker({ mode: 'calendar' })
-    const map = await openMap()
-
-    await pickKurt2(map)
-    await userEvent.click(await within(map).findByRole('button', { name: /^Kurt 3/ }))
-    expect(screen.getByRole('dialog', { name: 'Court map' })).toBeInTheDocument()
-
-    await userEvent.click(within(map).getByRole('button', { name: 'Close' }))
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Court map' })).not.toBeInTheDocument()
-    })
-    await userEvent.click(document.body)
-
-    expect(litRule()).toContain(kept())
-    expect(await screen.findByRole('button', { name: 'Court map · 2' })).toBeInTheDocument()
-  })
-
-  it('on a phone scrolls to the last court picked only after the sheet has given focus back', async () => {
-    vi.restoreAllMocks()
-    const focusAtScroll: (Element | null)[] = []
-    Element.prototype.scrollIntoView = vi.fn(() => {
-      focusAtScroll.push(document.activeElement)
-    })
-    mockViewport('phone')
-    renderPicker({ mode: 'calendar' })
-    const map = await openMap()
-    await pickKurt2(map)
-    await userEvent.click(within(map).getByRole('button', { name: 'Close' }))
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Court map' })).not.toBeInTheDocument()
-    })
-    expect(focusAtScroll).toHaveLength(1)
-    expect(focusAtScroll[0]?.textContent).toContain('Court map')
-  })
-
-  it('clears from beside the button without opening the map, and by toggling a tile off', async () => {
-    renderPicker({ mode: 'calendar', extra: `&pick=${KURT(2)}` })
-    await screen.findByRole('button', { name: 'Court map · 1' })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
-
-    await waitFor(() => {
-      expect(litRule()).toBeUndefined()
-    })
-    expect(await screen.findByRole('button', { name: 'Court map' })).toBeInTheDocument()
-    expect(search()).not.toContain('pick=')
-
-    const map = await openMap()
-    await pickKurt2(map)
-    await userEvent.click(await within(map).findByRole('button', { name: /^Kurt 2/ }))
-    await waitFor(() => {
-      expect(search()).not.toContain('pick=')
-    })
-    expect(litRule()).toBeUndefined()
-  })
-
-  it('carries the picks across the switch to time slots and back', async () => {
-    renderPicker({ mode: 'calendar', extra: `&pick=${KURT(2)}` })
-    await screen.findByRole('button', { name: 'Court map · 1' })
-
-    await userEvent.click(screen.getByRole('radio', { name: TIMES }))
-
-    expect(await screen.findByRole('button', { name: /^Kurt 2Clay/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(search()).toContain(`pick=${KURT(2)}`)
+    renderPicker({ extra: `&pick=${KURT(2)}` })
+    expect(await tileOf(2)).toHaveAttribute('aria-pressed', 'true')
 
     await userEvent.click(screen.getByRole('radio', { name: CALENDAR }))
 
-    expect(await screen.findByRole('button', { name: 'Court map · 1' })).toBeInTheDocument()
-  })
-
-  it('previews with the pointer from a tile and from a chip while it is open, over the picks', async () => {
-    renderPicker({ mode: 'calendar', extra: `&pick=${KURT(2)}` })
-    const map = await openMap()
-    const tile = await within(map).findByRole('button', { name: /^Kurt 1/ })
-
-    fireEvent.pointerOver(tile)
     await waitFor(() => {
-      expect(litRule()).toContain(`[data-resource-id="${KURT(1)}"]`)
+      expect(screen.queryByRole('region', { name: 'Court map' })).not.toBeInTheDocument()
     })
-    expect(litRule()).toContain(kept())
+    expect(search()).toContain(`pick=${KURT(2)}`)
+
+    await userEvent.click(screen.getByRole('radio', { name: TIMES }))
+
+    expect(await tileOf(2)).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('region', { name: 'Court map' })).toBeInTheDocument()
   })
 })
 
@@ -613,13 +475,6 @@ describe('The highlight rule', () => {
     expect(rule).not.toContain('aria-expanded')
     expect(rule).not.toContain(`[data-resource-ids~="${KURT(2)}"]{`)
     expect(rule).toContain(`[data-resource-ids]:not([data-resource-ids~="${KURT(2)}"]){opacity:`)
-  })
-
-  it('marks the picked courts and quietens nothing', () => {
-    expect(picksRule([], FILL)).toBe('')
-    const rule = picksRule([KURT(1), KURT(2)], FILL)
-    expect(rule).toContain(`[data-resource-id="${KURT(1)}"],[data-resource-id="${KURT(2)}"]{--court-lit-fill:F`)
-    expect(rule).not.toContain('opacity')
   })
 
   it('reads the courts under the pointer: a tile, a chip before its row, a row', () => {

@@ -48,8 +48,8 @@ export const CourtPicker = ({ courts, count, failed, onRetry, picked, picks, chi
   const host = useRef<HTMLDivElement>(null)
   const shown = useStripShown(sentinel)
   const floating = useFloatingMap()
-  const [open, setOpen] = useMapOpen('time_slots', true)
-  const style = useCourtHighlight({ active: !floating || open, kept: [], preview: picked.length === 0 })
+  const [open, setOpen] = useMapOpen()
+  const style = useCourtHighlight({ active: !floating || open, preview: picked.length === 0 })
   const picksKey = picked.join(' ')
   const holdAnchor = useRowAnchor(host, picksKey)
   // After the anchor's own effect, which still moves the rows.

@@ -1,10 +1,9 @@
-import { ButtonBase, Popper, Skeleton } from '@mui/material'
+import { ButtonBase, Skeleton } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
-import { enterAnimation, fadeEnter, markFade, motion, ms, pressable, reducedMotionQuery } from 'src/app/motion'
-import { focusRing, layout, px } from 'src/app/theme'
+import { fadeEnter, markFade, motion, ms, pressable, reducedMotionQuery } from 'src/app/motion'
+import { focusRing, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
-import { PaperButton } from 'src/components/PaperButton'
 
 import { COURT_LIT_FILL } from './courtHighlight'
 
@@ -17,49 +16,12 @@ const TILE_COLUMNS = '--court-tile-columns'
 const TILE_MIN_HEIGHT = '--court-tile-min-height'
 const PLAN_HEIGHT = '--court-plan-height'
 
-// Mockup .cm-btn: as tall as the mode toggle beside it.
-export const MapButton = styled(PaperButton)(({ theme }) => ({
-  flex: 'none',
-  height: courtMap.buttonHeight,
-  minHeight: tokens.space.minTarget,
-  padding: theme.spacing(0, 8),
-  gap: theme.spacing(3),
-  fontSize: tokens.type.label.size,
-  fontWeight: tokens.type.label.weight,
-  whiteSpace: 'nowrap',
-  '& .MuiButton-startIcon': { margin: 0 },
-}))
-
-export const PanelPopper = styled(Popper)({ zIndex: courtMap.layer })
-
-// Mockup .cm-pop: raised, and scrolling inside itself when the viewport is shorter than the map.
-export const Panel = styled('div')(({ theme }) => ({
-  width: courtMap.panelWidth,
-  maxWidth: `calc(100vw - ${px(courtMap.panelEdge * 2)})`,
-  maxHeight: `calc(100dvh - ${px(courtMap.panelEdge * 2)})`,
-  overflowY: 'auto',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
-  padding: theme.spacing(8),
-  borderRadius: courtMap.panelRadius,
-  backgroundColor: theme.vars.palette.raised,
-  boxShadow: theme.vars.palette.shadow.raised,
-  ...enterAnimation(motion.rise),
-}))
-
 export const PanelHead = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: theme.spacing(4),
   minHeight: tokens.space.minTarget,
-}))
-
-export const PanelActions = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.spacing(2),
 }))
 
 // Mockup .cm-clear: a small text action.
@@ -77,14 +39,6 @@ export const ClearButton = styled('button')(({ theme }) => ({
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   ...focusRing(theme),
-}))
-
-export const SheetClear = styled(ClearButton)({ alignSelf: 'flex-end' })
-
-export const MapBody = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(layout.gap),
 }))
 
 // Mockup .cm-win, .cm-fab: one surface at the bottom right, under dialogs and above the page, that takes the measured size
@@ -124,7 +78,7 @@ export const MapWindow = styled('section')(({ theme }) => ({
 
 export const MapHead = styled(PanelHead)({ flex: 'none' })
 
-export const MapActions = styled(PanelActions)({ gap: 0 })
+export const MapActions = styled('div')({ display: 'flex', alignItems: 'center' })
 
 // The surface clips, so its focus ring goes inside, in the colour of the label.
 export const MapFab = styled(ButtonBase)(({ theme }) => ({

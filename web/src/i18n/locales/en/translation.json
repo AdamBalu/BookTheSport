@@ -2331,49 +2331,8 @@
       "titleCount": "Court map · {{count}}",
       "clear": "Clear selection",
       "minimise": "Minimise the court map",
-      "note": "A schematic, not the real layout. Pick courts to highlight their times.",
       "noteSlots": "A schematic, not the real layout. Picked courts show their times right in the rows.",
       "error": "The courts could not be loaded."
-    },
-    "help": {
-      "title": "How to choose a time",
-      "days": "The days at the top and Other date: change the day.",
-      "oneDay": "A selection is for one day: on another day it starts again.",
-      "modes": "Calendar and Times: change the view.",
-      "calendar": {
-        "map": "Court map: highlights the courts you choose in the calendar.",
-        "mouse": {
-          "pick": "Click a free time: starts a selection on that court.",
-          "adjust": "Another click on the same court: makes the selection longer or shorter.",
-          "remove": "A click on the start of a selection, or a right click on it: removes it.",
-          "drag": "Dragging along a court: selects the whole stretch.",
-          "more": "A click on another court: adds another selection, at another time too.",
-          "keys": "Tab and arrows: move through the free times, Enter selects."
-        },
-        "touch": {
-          "pick": "Tap a free time: starts a selection on that court.",
-          "adjust": "Another tap on the same court: makes the selection longer or shorter.",
-          "remove": "A tap on the start of a selection: removes it.",
-          "more": "A tap on another court: adds another selection, at another time too."
-        }
-      },
-      "slots": {
-        "length": "Length: shows the times for that length.",
-        "map": "Court map: shows the courts you choose right in the rows.",
-        "mouse": {
-          "open": "Click a time: shows its free courts.",
-          "pick": "Click a court: selects it, another click removes it.",
-          "more": "A click on another court: adds it to the selection, at another time too.",
-          "move": "A click on another time of the same court: moves the selection there.",
-          "keys": "Tab and Enter: open a time and select a court, Esc closes the time."
-        },
-        "touch": {
-          "open": "Tap a time: shows its free courts.",
-          "pick": "Tap a court: selects it, another tap removes it.",
-          "more": "A tap on another court: adds it to the selection, at another time too.",
-          "move": "A tap on another time of the same court: moves the selection there."
-        }
-      }
     },
     "modes": {
       "label": "View",
@@ -2400,7 +2359,7 @@
     },
     "timeline": {
       "heading": "{{day}} · {{window}}",
-      "hint": "Click a free time. Another tap on the same court extends or shortens the booking, a tap on its start removes it. Another court starts another booking, at any time.",
+      "hint": "Click a free time. Another click on the same court extends or shortens the booking, a click on its start or a right click removes it. Dragging along a court selects the whole stretch. Another court starts another booking, at any time.",
       "cell": "Free {{time}}, {{resource}}",
       "grid": "Free court times",
       "selected": "Selected {{window}}, {{courts}}",

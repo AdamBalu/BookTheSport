@@ -1,8 +1,8 @@
-import { Card, IconButton, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
-import { mockupTokens, tokens } from 'src/app/tokens'
+import { mockupTokens } from 'src/app/tokens'
 import { SignInButton } from 'src/auth/SignInButton'
 import { FLOAT_ROOM } from 'src/components/floatingRoom'
 import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
@@ -37,40 +37,11 @@ export const Controls = styled('div')(({ theme }) => ({
 }))
 
 // Mockup h1.bk-sport: the heading holds the sport's dropdown, which truncates a long name.
-export const SportHeading = styled(Typography)({
+export const SportHeading = styled(Typography)(({ theme }) => ({
   display: 'flex',
   minWidth: 0,
-})
-
-// The title with the help at its far end. `spaced`, added to the Controls gap: the sport's dropdown stands as far from
-// the days as the days from the calendar.
-export const TitleRow = styled('div', { shouldForwardProp: (prop) => prop !== 'spaced' })<{ spaced: boolean }>(
-  ({ theme, spaced }) => ({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.spacing(layout.gap),
-    minWidth: 0,
-    marginBottom: spaced ? theme.spacing(layout.section - layout.gap) : 0,
-  }),
-)
-
-// Quiet, and its negative margins keep a one-sport title row exactly as tall as the heading alone.
-export const HelpButton = styled(IconButton)(({ theme }) => ({
-  flexShrink: 0,
-  marginBlock: px(-tokens.space.minTarget / 2),
-  color: theme.vars.palette.text.secondary,
-}))
-
-export const HelpLines = styled('ul')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(3),
-  maxWidth: px(mockupTokens.booking.helpWidth),
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
-  ...theme.typography.body1,
+  // Added to the Controls gap: the dropdown stands as far from the days as the days from the calendar.
+  marginBottom: theme.spacing(layout.section - layout.gap),
 }))
 
 // Mockup .row.between.wrap: the chips and the mode toggle.
@@ -83,7 +54,7 @@ export const Between = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// Mockup .cm-row: the mode toggle and "Mapa kurtů", one row on the phone that wraps when both do not fit.
+// Mockup .cm-row: the mode toggle's row.
 export const ModeRow = styled('div')(({ theme }) => ({
   flex: '1 1 100%',
   display: 'flex',
@@ -94,15 +65,13 @@ export const ModeRow = styled('div')(({ theme }) => ({
   [theme.breakpoints.up('md')]: { flex: '0 0 auto' },
 }))
 
-// The mode toggle takes the phone's room left by the map button (mockup .seg.full) and hugs its labels on the desktop,
-// after the button.
+// The mode toggle takes the phone's width (mockup .seg.full) and hugs its labels on the desktop.
 export const ToggleBox = styled('div')(({ theme }) => ({
   flex: `1 1 ${px(mockupTokens.courtMap.toggleMin)}`,
   minWidth: 0,
   '& .MuiButtonBase-root': { paddingInline: theme.spacing(2) },
   [theme.breakpoints.up('md')]: {
     flex: '0 0 auto',
-    order: 1,
     '& .MuiButtonBase-root': { paddingInline: theme.spacing(8) },
     [`& .${SEGMENTED_TRACK_CLASS}`]: { display: 'inline-flex' },
   },

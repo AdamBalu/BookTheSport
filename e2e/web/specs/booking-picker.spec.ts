@@ -600,80 +600,31 @@ test.describe('Free blocks on several courts', () => {
   })
 })
 
-test.describe('The court map in the calendar (T26, T27)', () => {
-  const marked = (page: Page) =>
-    expect.poll(() =>
-      page
-        .locator(`[data-resource-id="${squashKurt(2)}"]`)
-        .first()
-        .evaluate((element) => getComputedStyle(element).getPropertyValue('--court-lit-fill').trim() !== ''),
-    )
+test.describe('The calendar has no court map (owner 2026-11-01)', () => {
+  const map = (page: Page) => page.getByRole('region', { name: 'Mapa kurtů' })
 
-  test('the window starts minimised, a pick outlives it, and only a clear ends it', async ({ page }) => {
+  test('the map stays in Časy, and its picks outlive the switch to Kalendář and back', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto(bookUrl(SQUASH, day(10), 'calendar'))
-    await page.getByRole('button', { name: 'Mapa kurtů', exact: true }).click()
-    const map = page.getByRole('region', { name: 'Mapa kurtů' })
-    await map.getByRole('button', { name: /^Kurt 2/ }).click()
-    await marked(page).toBe(true)
+    await page.goto(bookUrl(SQUASH, day(10), 'time_slots'))
+    await map(page)
+      .getByRole('button', { name: /^Kurt 2/ })
+      .click()
+    await expect(page).toHaveURL(/pick=/)
 
-    await page.getByRole('button', { name: 'Minimalizovat mapu kurtů' }).click()
-    const fab = page.getByRole('button', { name: 'Mapa kurtů · 1' })
-    await expect(fab).toBeVisible()
-    await expect(map).toHaveCount(0)
-    await marked(page).toBe(true)
+    await page.getByRole('radio', { name: 'Kalendář' }).click()
+    await expect(map(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Mapa kurtů/ })).toHaveCount(0)
 
     await page.getByRole('radio', { name: 'Časy' }).click()
-    await expect(map.getByRole('button', { name: /^Kurt 2/ })).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('radio', { name: 'Kalendář' }).click()
-    await expect(map).toHaveCount(0)
-    await fab.click()
-
-    await page.getByRole('button', { name: 'Zrušit výběr' }).click()
-    await marked(page).toBe(false)
-    await expect(page).not.toHaveURL(/pick=/)
+    await expect(map(page).getByRole('button', { name: /^Kurt 2/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('below the window width the popup still outlives its picks, by the X and by Escape', async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 1024 })
-    await page.goto(bookUrl(SQUASH, day(10), 'calendar'))
-    const button = page.getByRole('button', { name: /^Mapa kurtů/ })
-    await button.click()
-    const map = page.getByRole('dialog', { name: 'Mapa kurtů' })
-    await map.getByRole('button', { name: /^Kurt 2/ }).click()
-    await expect(page.getByRole('button', { name: 'Mapa kurtů · 1' })).toBeVisible()
-
-    await map.getByRole('button', { name: 'Zavřít' }).click()
-    await expect(map).toHaveCount(0)
-    await marked(page).toBe(true)
-
-    await button.click()
-    await page.keyboard.press('Escape')
-    await expect(map).toHaveCount(0)
-    await marked(page).toBe(true)
-
-    await page.getByRole('button', { name: 'Zrušit výběr' }).click()
-    await expect(page.getByRole('button', { name: 'Mapa kurtů', exact: true })).toBeVisible()
-    await marked(page).toBe(false)
-    await expect(page).not.toHaveURL(/pick=/)
-  })
-
-  test('on a touch phone the sheet stays open on a tap and closing it keeps the pick past the next tap', async ({
-    browser,
-  }) => {
+  test('on a phone Kalendář has no map button either', async ({ browser }) => {
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
     const page = await context.newPage()
     await page.goto(bookUrl(SQUASH, day(10), 'calendar'))
-    await page.getByRole('button', { name: /^Mapa kurtů/ }).tap()
-    const sheet = page.getByRole('dialog', { name: 'Mapa kurtů' })
-    await sheet.getByRole('button', { name: /^Kurt 2/ }).tap()
-    await sheet.getByRole('button', { name: /^Kurt 3/ }).tap()
-    await expect(sheet).toBeVisible()
-    await sheet.getByRole('button', { name: 'Zavřít' }).tap()
-    await expect(sheet).toHaveCount(0)
-    await page.touchscreen.tap(195, 60)
-    await expect(page.getByRole('button', { name: 'Mapa kurtů · 2' })).toBeVisible()
-    await marked(page).toBe(true)
+    await expect(page.getByRole('radio', { name: 'Kalendář' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Mapa kurtů/ })).toHaveCount(0)
     await context.close()
   })
 })

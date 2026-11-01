@@ -163,16 +163,16 @@ describe('BookingView quick taps', () => {
   })
 
   it('keeps the mode when the picks are cleared right after switching it', async () => {
-    renderPicker('time_slots', `&pick=${KURT(2)}`)
-    await screen.findByRole('button', { name: chip(2) })
+    renderPicker('calendar', `&pick=${KURT(2)}`)
+    await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ })
 
     await quickly(() => {
-      fireEvent.click(screen.getByRole('radio', { name: 'Calendar' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Times' }))
     }, tap('Clear selection'))
 
     await waitFor(() => {
       expect(search().has('pick')).toBe(false)
     })
-    expect(search().get('mode')).toBe('calendar')
+    expect(search().get('mode')).toBe('time_slots')
   })
 })
