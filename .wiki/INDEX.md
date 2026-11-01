@@ -30,6 +30,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 | [Passes, memberships and vouchers](features/passes-memberships-vouchers.md) | R1 (P3) | Done | §4.11, PAS-1–PAS-3, MEM-1–MEM-2, VOU-1–VOU-3 | software-architect, api-dev, web-dev |
 | [Data migration](features/data-migration.md) | R1 (P3) | Implementation | XC-27, XC-6, XC-20, GDPR-1–GDPR-4 | software-architect, api-dev, web-dev |
 | [Centre modules](features/centre-modules.md) | TBD (after P3) | Discovery | [REQUESTED — not yet in spec] | software-architect, api-dev, web-dev |
+| [Sport and surface presets](features/sport-presets.md) | TBD (after P3) | Discovery | [REQUESTED — not yet in spec] | software-architect, api-dev, web-dev |
 
 ## Pages
 
