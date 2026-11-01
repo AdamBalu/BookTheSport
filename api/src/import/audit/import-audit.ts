@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common'
 
-import { ActorKind } from '../../../generated/prisma'
+import { ActorKind, CentreStatus } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { TenantTx } from '../db/import-db.service'
 
 /** What a command did. Later commands add theirs. */
-export type ImportAuditAction = 'grant_check'
+export type ImportAuditAction = 'grant_check' | 'stage'
 
 export interface ImportAuditScope {
   centreId: string
@@ -33,6 +33,33 @@ export class ImportAudit {
       scope.centreId,
       // Empty old values read as a change of the batch: only the command that creates one has none.
       { entityType: 'ImportBatch', entityId: scope.batchId, oldValues: {}, newValues: { action, ...counts } },
+      ActorKind.import,
+      scope.actorAccountId,
+    )
+  }
+
+  /** The command that creates the batch: no old values, so it reads as `ImportBatch.created`. */
+  recordCreated(
+    tx: TenantTx,
+    scope: ImportAuditScope,
+    action: ImportAuditAction,
+    counts: Readonly<Record<string, number>>,
+  ): Promise<void> {
+    return this.audit.recordAs(
+      tx,
+      scope.centreId,
+      { entityType: 'ImportBatch', entityId: scope.batchId, oldValues: null, newValues: { action, ...counts } },
+      ActorKind.import,
+      scope.actorAccountId,
+    )
+  }
+
+  /** Design §8.5: the centre's own status changed because of a batch, with the shape of the console's own entry. */
+  recordCentreStatus(tx: TenantTx, scope: ImportAuditScope, from: CentreStatus, to: CentreStatus): Promise<void> {
+    return this.audit.recordAs(
+      tx,
+      scope.centreId,
+      { entityType: 'Centre', entityId: scope.centreId, oldValues: { status: from }, newValues: { status: to } },
       ActorKind.import,
       scope.actorAccountId,
     )

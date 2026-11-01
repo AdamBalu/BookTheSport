@@ -28,7 +28,8 @@
   "setupFilesAfterEnv": [
     "<rootDir>/config/msw.setup.ts",
     "<rootDir>/config/document-store.setup.ts",
-    "<rootDir>/config/snapshot-store.setup.ts"
+    "<rootDir>/config/snapshot-store.setup.ts",
+    "<rootDir>/config/import-store.setup.ts"
   ],
   "transform": { "^.+\\.ts$": ["ts-jest", { "tsconfig": "tsconfig.test.json" }] },
   "reporters": ["default", "jest-summary-reporter"]

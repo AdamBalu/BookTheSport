@@ -18,7 +18,7 @@ interface ControlTotals {
   remainingVoucherValue?: string
 }
 
-interface Manifest {
+export interface Manifest {
   formatVersion: number
   sourceLabel: string
   exportedAt: string

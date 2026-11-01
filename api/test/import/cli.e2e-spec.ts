@@ -81,9 +81,9 @@ describe('The import CLI', () => {
     }, 120_000)
 
     it('a command not yet built says so and exits non-zero, with no env and no database', () => {
-      const run = cli('stage', '--centre', 'jih', '--source', 'fake', '--grant', 'g', '--dir', 'd')
+      const run = cli('verify', '--batch', BATCH)
       expect(run.status).toBe(1)
-      expect(run.stderr).toContain('stage is not built yet.')
+      expect(run.stderr).toContain('verify is not built yet.')
     }, 120_000)
   })
 
@@ -100,7 +100,7 @@ describe('The import CLI', () => {
     it.each([
       ['an inherited name is no command', ['constructor'], 'Unknown command.'],
       ['an inherited name is no flag', ['check', '--batch', BATCH, '--constructor', 'x'], 'Unknown flag for check.'],
-      ['a flag of another command', ['check', '--batch', BATCH, '--grant', 'x'], 'Unknown flag for check.'],
+      ['a flag of another command', ['check', '--batch', BATCH, '--centre', 'x'], 'Unknown flag for check.'],
       ['a required flag missing', ['check'], 'check needs --batch.'],
       ['a value missing at the end', ['check', '--batch'], '--batch needs a value.'],
       ['a flag where a value belongs', ['templates', '--out', '--out'], '--out needs a value.'],

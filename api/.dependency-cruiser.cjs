@@ -166,7 +166,8 @@ module.exports = {
       comment:
         'platform-administration design §3 (ADR-0034 draft): only SnapshotService and the store itself touch the encrypted snapshot store.',
       severity: 'error',
-      from: { path: '^src/(?!platform/snapshots/snapshot\\.service\\.ts$|platform/snapshots/store/)' },
+      // data migration design §15.5: src/import/files/ uses the same driver in a separate directory, for the encrypted source files.
+      from: { path: '^src/(?!platform/snapshots/snapshot\\.service\\.ts$|platform/snapshots/store/|import/files/)' },
       to: { path: '^src/platform/snapshots/store/' },
     },
     {
@@ -601,7 +602,7 @@ module.exports = {
       to: {
         path: '^src/platform/',
         pathNot:
-          '^src/platform/(db/|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|data-job\\.runner)\\.ts$)',
+          '^src/platform/(db/|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|data-job\\.runner|store/filesystem\\.driver)\\.ts$)',
       },
     },
     {

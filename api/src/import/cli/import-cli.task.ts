@@ -8,6 +8,7 @@ import { ImportAudit } from '../audit/import-audit'
 import { ImportDb } from '../db/import-db.service'
 import { ImportGrantService } from '../grant/import-grant.service'
 import { ImportRefusal } from '../refusal'
+import { StageService } from '../stage/stage.service'
 import { parseArgs, ParsedCommand, requiredFlag } from './args'
 
 const batchNotFound = () => new ImportRefusal('BATCH_NOT_FOUND', 'No import batch has this id.')
@@ -23,6 +24,7 @@ export class ImportCliTask implements Task {
     private readonly db: ImportDb,
     private readonly grants: ImportGrantService,
     private readonly audit: ImportAudit,
+    private readonly stageService: StageService,
   ) {}
 
   async run(): Promise<void> {
@@ -38,7 +40,23 @@ export class ImportCliTask implements Task {
 
   execute(parsed: ParsedCommand): Promise<void> {
     if (parsed.command === 'grant-check') return this.grantCheck(requiredFlag(parsed, 'batch'))
+    if (parsed.command === 'stage') return this.stage(parsed)
     throw new Error(`${parsed.command} does not run on the database.`)
+  }
+
+  /** Counts and ids only (design §6). Plan P12: a status change reaches the api through its 60 s cache. */
+  private async stage(parsed: ParsedCommand): Promise<void> {
+    const { batchId, counts, movedToPrelive, centreStatus } = await this.stageService.run({
+      centreSlug: requiredFlag(parsed, 'centre'),
+      sourceLabel: requiredFlag(parsed, 'source'),
+      grantId: requiredFlag(parsed, 'grant'),
+      dir: requiredFlag(parsed, 'dir'),
+    })
+    const out = (line: string): void => void process.stdout.write(`${line}\n`)
+    out(`Batch ${batchId}`)
+    for (const [file, rows] of Object.entries(counts)) out(`${file}: ${String(rows)} rows`)
+    if (movedToPrelive) out('The centre is now prelive. The change reaches the public site within a minute.')
+    else out(`The centre stays ${centreStatus}.`)
   }
 
   /**

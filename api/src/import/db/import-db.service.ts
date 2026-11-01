@@ -29,9 +29,11 @@ export class ImportDb {
 
   /**
    * On the platform client as itself, BYPASSRLS, for what `bts_import` may not do or can't yet name a centre for (plan P4):
-   * finding a centre or a batch, writing `import_source`, `import_batch` and staging. Never a live table.
+   * finding a centre or a batch, writing `import_source`, `import_batch` and staging. Never a live table, apart from
+   * `stage` moving a new centre's status (design §8.5). `'long'` takes a data job's limits for a statement over many rows;
+   * by default Prisma's 5 s stand.
    */
-  platform<T>(fn: (tx: PlatformTx) => Promise<T>): Promise<T> {
-    return this.platformDb.run(fn)
+  platform<T>(fn: (tx: PlatformTx) => Promise<T>, limits: 'short' | 'long' = 'short'): Promise<T> {
+    return this.platformDb.run(fn, limits === 'long' ? this.runner.step : {})
   }
 }
