@@ -61,19 +61,27 @@ type Page50 = { data: Row[]; total: number }
 type Actor = { accountId: string; name: string | null; deactivated: boolean }
 type Member = { id: string; email: string; deactivatedAt: string | null; twoFactorActive: boolean }
 
-const shownCount = (page: Page) => page.getByText(/^\d+ z \d+ záznam/)
+// "1–50 z 248" over the pager, "2 z 2 záznamů" for a list of one page.
+const shownCount = (page: Page) => page.getByText(/^(\d+–\d+ z [\d\s]+|\d+ z \d+ záznam.*)$/)
+const czech = (value: number) => value.toLocaleString('cs-CZ').replace(/\s/gu, '\\s')
 const expectTotal = (page: Page, total: number) =>
-  expect(shownCount(page)).toHaveText(new RegExp(`^${String(Math.min(total, 50))} z ${String(total)} záznam`))
+  expect(shownCount(page)).toHaveText(
+    total > 50 ? new RegExp(`^1–50 z ${czech(total)}$`) : new RegExp(`^${String(total)} z ${String(total)} záznam`),
+  )
+const nextPage = (page: Page) => page.getByRole('button', { name: 'Další stránka' })
+// The dev-only "Jak testovat" button floats over the end of the pager; it is no part of the product.
+const hideGuide = (page: Page) => page.addStyleTag({ content: '[aria-label="Jak testovat"] { display: none }' })
 const logRows = (page: Page) => page.getByRole('table', { name: 'Audit log' }).locator('tbody tr')
 const chip = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Kategorie' }).getByRole('button', { name, exact: true })
 // The newest rows come first and this run's own writes push the seeded rows down: pages on until `row` is there.
 const reveal = async (page: Page, row: Locator) => {
-  const more = page.getByRole('button', { name: 'Načíst další' })
+  const next = nextPage(page)
   await expect(shownCount(page)).toBeVisible()
+  await hideGuide(page)
   await expect(async () => {
     if (!(await row.first().isVisible())) {
-      if (await more.isVisible()) await more.click()
+      if (await next.isEnabled()) await next.click()
       await expect(row.first()).toBeVisible({ timeout: 1000 })
     }
   }).toPass()
@@ -158,10 +166,15 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
     await expect(price).toContainText('Test C.')
     await expect(price.locator('td').first()).toHaveText(/^\d{1,2}\. \d{1,2}\. \d{1,2}:\d{2}$/)
 
-    const before = await logRows(page).count()
-    await page.getByRole('button', { name: 'Načíst další' }).click()
-    await expect(logRows(page)).toHaveCount(before + 50)
-    await expect(shownCount(page)).toHaveText(new RegExp(`^${String(before + 50)} z ${String(total)} záznam`))
+    const onPage = await page
+      .getByRole('navigation', { name: 'Stránkování' })
+      .locator('[aria-current="page"]')
+      .innerText()
+    await hideGuide(page)
+    await nextPage(page).click()
+    const from = Number(onPage) * 50 + 1
+    await expect(shownCount(page)).toHaveText(new RegExp(`^${czech(from)}–\\d+[\\s\\d]* z ${czech(total)}$`))
+    await expect(logRows(page)).not.toHaveCount(0)
 
     // Review focus 5: a filter change starts the list again from its first page, with the new count.
     const money = await rowsOf(client, 'category=money')
@@ -1070,7 +1083,7 @@ test.describe('strict fidelity (CLAUDE.md "FE visual fidelity")', () => {
           staffSelect(page),
           page.getByRole('combobox', { name: 'Hledat zákazníka' }).locator('xpath=..'),
           page.getByRole('button', { name: 'Stáhnout' }),
-          page.getByRole('button', { name: 'Načíst další' }),
+          nextPage(page),
         ]
         for (const name of ['Vše', 'Rezervace', 'Peníze', 'Zákazníci', 'Nastavení']) controls.push(chip(page, name))
         for (const control of controls) await expectMinTarget(control)
@@ -1091,14 +1104,15 @@ test.describe('strict fidelity (CLAUDE.md "FE visual fidelity")', () => {
         }
 
         // 7 Copy: no key or raw token on the screen, over every page of the list.
-        const more = page.getByRole('button', { name: 'Načíst další' })
-        while (await more.isVisible()) {
-          await more.click()
+        await hideGuide(page)
+        for (;;) {
+          const text = await page.locator('main').innerText()
+          expect(text).not.toMatch(/auditLog\.|View\.|Booking\.|[A-Z][a-z]+\.(changed|created|deleted)|Minor\b/)
+          expect(text).not.toMatch(/\brows\.\d|undefined|null\b/)
+          if (!(await nextPage(page).isEnabled())) break
+          await nextPage(page).click()
           await page.waitForTimeout(400)
         }
-        const text = await page.locator('main').innerText()
-        expect(text).not.toMatch(/auditLog\.|View\.|Booking\.|[A-Z][a-z]+\.(changed|created|deleted)|Minor\b/)
-        expect(text).not.toMatch(/\brows\.\d|undefined|null\b/)
         await expectNoHorizontalScroll(page)
       })
     }

@@ -329,7 +329,14 @@
       "date": "{{date}} {{time}}"
     },
     "shownOf": "Zobrazeno {{shown}} z {{total}}",
-    "loadMore": "Načíst další"
+    "loadMore": "Načíst další",
+    "range": "{{from, number}}–{{to, number}} z {{total, number}}",
+    "pager": {
+      "label": "Stránkování",
+      "previous": "Předchozí stránka",
+      "next": "Další stránka",
+      "page": "Strana {{page}}"
+    }
   },
   "errors": {
     "BENEFIT_CARDS_UNCONFIRMED": "Karty téhle rezervace ještě nejsou potvrzené. Načetli jsme aktuální stav.",
@@ -2929,13 +2936,6 @@
       "none": "Zatím tu nejsou žádní zákazníci",
       "clearGroup": "Zrušit filtr skupiny"
     },
-    "range": "{{from, number}}–{{to, number}} z {{total, number}}",
-    "pager": {
-      "label": "Stránkování",
-      "previous": "Předchozí stránka",
-      "next": "Další stránka",
-      "page": "Strana {{page}}"
-    },
     "forQuery_one": "{{count, number}} zákazník pro „{{query}}“",
     "forQuery_few": "{{count, number}} zákazníci pro „{{query}}“",
     "forQuery_many": "{{count, number}} zákazníků pro „{{query}}“",
@@ -3041,7 +3041,6 @@
     "shown_few": "{{shown}} z {{count}} záznamů",
     "shown_many": "{{shown}} z {{count}} záznamů",
     "shown_other": "{{shown}} z {{count}} záznamů",
-    "more": "Načíst další",
     "actor": {
       "deleted": "Smazaný účet",
       "platform_admin": "Podpora BookTheSport",

@@ -326,7 +326,14 @@
       "date": "{{date}} {{time}}"
     },
     "shownOf": "Showing {{shown}} of {{total}}",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "range": "{{from, number}}–{{to, number}} of {{total, number}}",
+    "pager": {
+      "label": "Pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {{page}}"
+    }
   },
   "errors": {
     "BENEFIT_CARDS_UNCONFIRMED": "This booking's cards are not confirmed yet. Showing the current state.",
@@ -2840,13 +2847,6 @@
       "none": "No customers yet",
       "clearGroup": "Clear the group filter"
     },
-    "range": "{{from, number}}–{{to, number}} of {{total, number}}",
-    "pager": {
-      "label": "Pages",
-      "previous": "Previous page",
-      "next": "Next page",
-      "page": "Page {{page}}"
-    },
     "forQuery_one": "{{count, number}} customer for “{{query}}”",
     "forQuery_other": "{{count, number}} customers for “{{query}}”",
     "loadError": "The customer list could not be loaded.",
@@ -2946,7 +2946,6 @@
     },
     "shown_one": "{{shown}} of {{count}} record",
     "shown_other": "{{shown}} of {{count}} records",
-    "more": "Load more",
     "actor": {
       "deleted": "Deleted account",
       "platform_admin": "BookTheSport support",

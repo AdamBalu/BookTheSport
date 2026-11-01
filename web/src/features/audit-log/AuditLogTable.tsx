@@ -8,12 +8,12 @@ import { useAuditRowText } from './useAuditRowText'
 import type { AuditLogRowDto } from 'src/api/model'
 
 // The table of screen-admin-audit-log: a row with somewhere to go opens it through its object's link.
-export const AuditLogTable = ({ rows }: { rows: readonly AuditLogRowDto[] }) => {
+export const AuditLogTable = ({ rows, busy }: { rows: readonly AuditLogRowDto[]; busy: boolean }) => {
   const { t } = useTranslation()
   const textOf = useAuditRowText()
   return (
     <TableFrame>
-      <LogTable aria-label={t('auditLog.title')}>
+      <LogTable aria-label={t('auditLog.title')} aria-busy={busy}>
         <thead>
           <tr>
             <th scope="col">{t('auditLog.column.time')}</th>

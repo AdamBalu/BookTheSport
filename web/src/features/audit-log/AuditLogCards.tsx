@@ -10,10 +10,10 @@ const Row = ({ to, children }: { to: string | null; children: ReactNode }) =>
   to ? <CardRowLink to={to}>{children}</CardRowLink> : <CardRow>{children}</CardRow>
 
 // G-A1 on a phone: each row a card of the list, the whole of it the link.
-export const AuditLogCards = ({ rows }: { rows: readonly AuditLogRowDto[] }) => {
+export const AuditLogCards = ({ rows, busy }: { rows: readonly AuditLogRowDto[]; busy: boolean }) => {
   const textOf = useAuditRowText()
   return (
-    <CardList>
+    <CardList aria-busy={busy}>
       {rows.map((row) => {
         const { time, actor, action, Icon, detail, object, to } = textOf(row)
         return (

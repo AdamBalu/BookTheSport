@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { Pagination } from '@mui/material'
 import { styled, type Theme } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -71,4 +72,39 @@ export const Pager = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   '& > p': { flex: 1, fontVariantNumeric: 'tabular-nums' },
+}))
+
+// Mockup .pg with .btn.text.sm: 44 px targets, the current page on the accent tint.
+export const PageNumbers = styled(Pagination)(({ theme }) => ({
+  '& ul': { flexWrap: 'nowrap', gap: theme.spacing(1) },
+  '& .MuiPaginationItem-root': {
+    ...theme.typography.body2,
+    minWidth: space.controlHeight,
+    height: space.controlHeight,
+    margin: 0,
+    padding: 0,
+    borderRadius: space.controlRadius,
+    color: theme.vars.palette.primary.main,
+    fontVariantNumeric: 'tabular-nums',
+    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  },
+  '& .MuiPaginationItem-ellipsis': {
+    color: theme.vars.palette.text.secondary,
+    lineHeight: px(space.controlHeight),
+    height: space.controlHeight,
+  },
+  '& .MuiPaginationItem-root.Mui-selected': {
+    backgroundColor: theme.vars.palette.accentTint,
+    '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  },
+  '& .MuiPaginationItem-root.Mui-disabled': { color: theme.vars.palette.text.secondary },
+}))
+
+// The table or cards with the pager under them, the page's gap between them; a page move lands here.
+export const ResultStack = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.section),
+  minWidth: 0,
+  scrollMarginTop: theme.spacing(layout.section),
 }))

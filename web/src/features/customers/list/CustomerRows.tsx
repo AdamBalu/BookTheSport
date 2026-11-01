@@ -3,17 +3,17 @@ import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router'
 import { Button, Card, Skeleton, Typography } from '@mui/material'
 
-import { Pager } from 'src/components/DataTable.styles'
+import { Pager, ResultStack } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
+import { NumberedPager } from 'src/components/NumberedPager'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { StateView } from 'src/components/StateView'
 import { TableSkeleton } from 'src/components/TableSkeleton'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 import { errorMessageKey } from 'src/utils/apiError'
 
-import { CustomerPager } from './CustomerPager'
-import { ResultStack, Table } from './CustomersListView.styles'
+import { Table } from './CustomersListView.styles'
 import { CustomersTable } from './CustomersTable'
 
 import type { useCustomerListPlace } from './useCustomerListPlace'
@@ -125,7 +125,7 @@ export const CustomerRows = ({
     <ResultStack ref={top}>
       <CustomersTable rows={items} busy={rows.isFetching} />
       {pageCount > 1 ? (
-        <CustomerPager
+        <NumberedPager
           pageNumber={pageNumber}
           pageCount={pageCount}
           pageSize={pageSize}

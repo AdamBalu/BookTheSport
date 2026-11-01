@@ -13,7 +13,8 @@ const dayRangeSchema = z.object({ from: z.string(), to: z.string() })
 const customerSchema = z.object({ id: z.string(), name: z.string() })
 
 // The list's place, kept in this history entry so Back returns to it. Never the URL: a customer's id stays out of what
-// can be shared (XC-16). An entry may hold an older shape, so it is read, not trusted.
+// can be shared (XC-16), and the page stays with it, because a page number without its filter would open another list.
+// An entry may hold an older shape, so it is read, not trusted.
 const auditPlaceSchema = z.object({
   visit: z.string(),
   range: dayRangeSchema,
@@ -21,7 +22,7 @@ const auditPlaceSchema = z.object({
   category: z.enum(AuditCategory).nullable(),
   actorAccountId: z.string().nullable(),
   customer: customerSchema.nullable(),
-  pages: z.number().int().positive(),
+  pageNumber: z.number().int().nonnegative(),
 })
 
 type AuditPlace = z.infer<typeof auditPlaceSchema>
@@ -45,7 +46,14 @@ export const useAuditFilters = (timezone: string) => {
   const location = useLocation()
   const navigate = useNavigate()
   const [initial] = useState(() => defaultRange(timezone))
-  const defaults = { range: initial, applied: initial, category: null, actorAccountId: null, customer: null, pages: 1 }
+  const defaults = {
+    range: initial,
+    applied: initial,
+    category: null,
+    actorAccountId: null,
+    customer: null,
+    pageNumber: 0,
+  }
   const held = auditPlaceSchema.safeParse(location.state)
   const place: AuditPlace = held.success ? held.data : { visit: location.key, ...defaults }
   const { range, applied, category, actorAccountId, customer } = place
@@ -70,23 +78,24 @@ export const useAuditFilters = (timezone: string) => {
     customer,
     filter,
     visit: place.visit,
-    pages: place.pages,
+    pageNumber: place.pageNumber,
     activeCount: [rangeChanged, category !== null, actorAccountId !== null, customer !== null].filter(Boolean).length,
     changeRange: (next: DayRange) => {
-      save({ range: next, ...(rangeProblem(next) === null && { applied: next, pages: 1 }) })
+      save({ range: next, ...(rangeProblem(next) === null && { applied: next, pageNumber: 0 }) })
     },
     setCategory: (next: AuditCategory | null) => {
-      save({ category: next, pages: 1 })
+      save({ category: next, pageNumber: 0 })
     },
     setActorAccountId: (next: string | null) => {
-      save({ actorAccountId: next, pages: 1 })
+      save({ actorAccountId: next, pageNumber: 0 })
     },
     setCustomer: (next: AuditCustomer | null) => {
-      save({ customer: next, pages: 1 })
+      save({ customer: next, pageNumber: 0 })
     },
-    setPages: (next: number) => {
-      save({ pages: next })
+    goToPage: (next: number) => {
+      void navigate(location.pathname, { state: { ...place, pageNumber: next } })
     },
+    targetForPage: (next: number) => ({ to: location.pathname, state: { ...place, pageNumber: next } }),
     clear: () => {
       save(defaults)
     },

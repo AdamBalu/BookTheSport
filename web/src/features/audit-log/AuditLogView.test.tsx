@@ -54,6 +54,7 @@ describe('AuditLogView', () => {
   freezeDate(AUDIT_NOW)
   beforeEach(() => {
     mockViewport('desktop')
+    Element.prototype.scrollIntoView = vi.fn()
   })
 
   it('reads the rows as G-A1 draws them (cs)', async () => {
@@ -334,28 +335,84 @@ describe('AuditLogView', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('restarts from the first page with the new count when a filter changes after "Load more"', async () => {
-    const answer = (params: URLSearchParams): AuditAnswer => {
-      if (params.get('category') === 'money') return { rows: [waiverRow], total: 1 }
-      return params.get('pageNumber') === '1'
-        ? { rows: [roleRow, priceRow], total: 70 }
-        : { rows: [priceRow], total: 70 }
-    }
-    const { user, requests } = renderView(answer)
+  describe('pager (G-A1)', () => {
+    const pager = () => screen.findByRole('navigation', { name: 'Pages' })
 
-    await screen.findByText('1 of 70 records')
-    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    it('shows the range and the page numbers, and asks for the page clicked', async () => {
+      const answer = (params: URLSearchParams): AuditAnswer => ({
+        rows: [params.get('pageNumber') === '1' ? roleRow : priceRow],
+        total: 70,
+      })
+      const { user, requests } = renderView(answer)
 
-    expect(await screen.findByText('Staff member change')).toBeInTheDocument()
-    expect(screen.getByText('2 of 70 records')).toBeInTheDocument()
-    expect(screen.getAllByText('Price list change')).toHaveLength(1)
+      expect(await screen.findByText('1–50 of 70')).toBeInTheDocument()
+      const nav = await pager()
+      expect(within(nav).getByRole('button', { name: 'Previous page' })).toBeDisabled()
+      expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Money' }))
+      await user.click(within(nav).getByRole('button', { name: 'Page 2' }))
 
-    expect(await screen.findByText('1 of 1 record')).toBeInTheDocument()
-    expect(requests.at(-1)?.get('pageNumber')).toBe('0')
-    expect(screen.queryByText('Staff member change')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+      expect(await screen.findByText('Staff member change')).toBeInTheDocument()
+      expect(screen.getByText('51–70 of 70')).toBeInTheDocument()
+      expect(screen.queryByText('Price list change')).not.toBeInTheDocument()
+      expect(within(nav).getByRole('button', { name: 'Next page' })).toBeDisabled()
+      expect(requests.at(-1)?.get('pageNumber')).toBe('1')
+      expect(requests.at(-1)?.get('pageSize')).toBe('50')
+    })
+
+    it('has no pager for a list of one page, only its count', async () => {
+      renderView(() => ({ rows: [priceRow], total: 1 }))
+
+      expect(await screen.findByText('1 of 1 record')).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument()
+    })
+
+    it('keeps the previous page on screen, marked busy, until the next one is in', async () => {
+      let release: () => void = () => undefined
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const answer = (params: URLSearchParams): AuditAnswer =>
+        params.get('pageNumber') === '1' ? { rows: [roleRow], total: 70, held } : { rows: [priceRow], total: 70 }
+      const { user } = renderView(answer)
+      await user.click(within(await pager()).getByRole('button', { name: 'Next page' }))
+
+      expect(await screen.findByText('51–70 of 70')).toBeInTheDocument()
+      expect(screen.getByText('Price list change')).toBeInTheDocument()
+      expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+
+      release()
+
+      expect(await screen.findByText('Staff member change')).toBeInTheDocument()
+      expect(screen.queryByText('Price list change')).not.toBeInTheDocument()
+      await waitFor(() => {
+        expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false')
+      })
+    })
+
+    it('restarts from the first page with the new count when a filter changes, the old rows gone at once', async () => {
+      let release: () => void = () => undefined
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const answer = (params: URLSearchParams): AuditAnswer => {
+        if (params.get('category') === 'money') return { rows: [waiverRow], total: 1, held }
+        return { rows: [params.get('pageNumber') === '1' ? roleRow : priceRow], total: 70 }
+      }
+      const { user, requests } = renderView(answer)
+      await user.click(within(await pager()).getByRole('button', { name: 'Page 2' }))
+      await screen.findByText('Staff member change')
+
+      await user.click(screen.getByRole('button', { name: 'Money' }))
+
+      await waitFor(() => {
+        expect(screen.queryByText('Staff member change')).not.toBeInTheDocument()
+      })
+      release()
+      expect(await screen.findByText('1 of 1 record')).toBeInTheDocument()
+      expect(requests.at(-1)?.get('pageNumber')).toBe('0')
+      expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument()
+    })
   })
 
   it('ignores an answer held back for the old filter', async () => {
@@ -428,7 +485,10 @@ describe('AuditLogView', () => {
     const pagedAnswer = (params: URLSearchParams): AuditAnswer => {
       if (params.get('category') === 'money') return { rows: [waiverRow], total: 1 }
       const pageRows = [priceRow, roleRow, settingsRow]
-      return { rows: [pageRows[Number(params.get('pageNumber'))] ?? priceRow], total: 130 }
+      return {
+        rows: pageRows.slice(Number(params.get('pageNumber')), Number(params.get('pageNumber')) + 1),
+        total: 130,
+      }
     }
 
     const Elsewhere = () => {
@@ -489,35 +549,66 @@ describe('AuditLogView', () => {
         category: null,
         actorAccountId: null,
         customer: null,
-        pages: 1,
+        pageNumber: 0,
         ...fields,
       },
     })
 
-    it('returns with Back to the filters and the pages it left', async () => {
-      const { user, requests } = renderInRoutes()
-      await screen.findByText('1 of 130 records')
-      await pickCustomer(user)
-      await screen.findByText('1 of 130 records')
-      await user.click(screen.getByRole('button', { name: 'Load more' }))
-      await screen.findByText('2 of 130 records')
+    const goToPage = async (user: ReturnType<typeof userEvent.setup>, page: number) => {
+      const nav = await screen.findByRole('navigation', { name: 'Pages' })
+      await user.click(within(nav).getByRole('button', { name: `Page ${String(page)}` }))
+    }
 
-      await user.click(screen.getByRole('link', { name: 'Squash · Zima 2026/27' }))
+    it('returns with Back to the filters and the page it left', async () => {
+      const { user, requests } = renderInRoutes()
+      await screen.findByText('1–50 of 130')
+      await pickCustomer(user)
+      await screen.findByText('1–50 of 130')
+      await goToPage(user, 2)
+      await screen.findByText('51–100 of 130')
+
+      await user.click(await screen.findByRole('link', { name: 'Lenka D.' }))
       await user.click(await screen.findByRole('button', { name: 'Go back' }))
 
-      expect(await screen.findByText('2 of 130 records')).toBeInTheDocument()
+      expect(await screen.findByText('51–100 of 130')).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Lenka D.' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
       expect(screen.getByRole('textbox', { name: 'Customer' })).toHaveValue('Jana Nováková')
       expect(screen.getByRole('button', { name: 'Clear filters (1)' })).toBeInTheDocument()
       expect(requests.at(-1)?.get('customerId')).toBe('c0000000-0000-4000-8000-000000000317')
+      expect(requests.at(-1)?.get('pageNumber')).toBe('1')
     })
 
-    it('loads every page again when the cache no longer holds them, once each', async () => {
-      const { requests } = renderInRoutes(place({ pages: 3, category: 'settings' }))
+    it('steps back through the pages with Back, the filter unchanged', async () => {
+      const { user } = renderInRoutes(place({ category: 'settings' }))
+      await screen.findByText('1–50 of 130')
+      await goToPage(user, 3)
+      await screen.findByText('101–130 of 130')
 
-      expect(await screen.findByText('3 of 130 records')).toBeInTheDocument()
+      await act(async () => {
+        window.history.back()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
       expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'true')
-      expect(requests.map((params) => params.get('pageNumber'))).toEqual(['0', '1', '2'])
+    })
+
+    it('loads only the page it left when the cache no longer holds it', async () => {
+      const { requests } = renderInRoutes(place({ pageNumber: 2, category: 'settings' }))
+
+      expect(await screen.findByText('101–130 of 130')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'true')
+      expect(requests.map((params) => params.get('pageNumber'))).toEqual(['2'])
       expect(requests.every((params) => params.get('category') === 'settings')).toBe(true)
+    })
+
+    it('lands on the last page from a page past the end, with no entry left behind to return to', async () => {
+      const { requests } = renderInRoutes(place({ pageNumber: 9, category: 'settings' }))
+
+      expect(await screen.findByText('101–130 of 130')).toBeInTheDocument()
+      expect(requests.map((params) => params.get('pageNumber'))).toEqual(['9', '2'])
+      expect(screen.getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page')
+      expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('ignores a held answer of the restored list once a filter changes', async () => {
@@ -527,7 +618,7 @@ describe('AuditLogView', () => {
       })
       const answer = (params: URLSearchParams): AuditAnswer =>
         params.get('category') === 'money' ? { rows: [waiverRow] } : { rows: [roleRow], total: 130, held }
-      const { user } = renderInRoutes(place({ pages: 2, category: 'settings' }), answer)
+      const { user } = renderInRoutes(place({ pageNumber: 1, category: 'settings' }), answer)
 
       await user.click(await screen.findByRole('button', { name: 'Money' }))
       expect(await screen.findByText('Fee waived')).toBeInTheDocument()
@@ -539,57 +630,62 @@ describe('AuditLogView', () => {
       expect(screen.queryByText('Staff member change')).not.toBeInTheDocument()
     })
 
-    it('starts with the defaults on a fresh visit from the nav, cached pages or not', async () => {
+    it('starts with the defaults on a fresh visit from the nav, and asks again', async () => {
       const { user, requests } = renderInRoutes()
-      await screen.findByText('1 of 130 records')
-      await user.click(screen.getByRole('button', { name: 'Load more' }))
-      await screen.findByText('2 of 130 records')
+      await screen.findByText('1–50 of 130')
+      await goToPage(user, 2)
+      await screen.findByText('51–100 of 130')
       await pickCustomer(user)
+      await screen.findByText('1–50 of 130')
       await user.click(screen.getByRole('link', { name: 'Squash · Zima 2026/27' }))
       await screen.findByRole('button', { name: 'Go back' })
+      requests.length = 0
 
       await user.click(screen.getByRole('link', { name: 'Nav to the log' }))
 
-      expect(await screen.findByText('1 of 130 records')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Load more' })).toBeInTheDocument()
+      expect(await screen.findByText('1–50 of 130')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page')
       expect(screen.getByPlaceholderText('Search for a customer')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Clear filters/ })).not.toBeInTheDocument()
+      await waitFor(() => {
+        expect(requests.at(-1)?.get('pageNumber')).toBe('0')
+      })
       expect(requests.at(-1)?.get('customerId')).toBeNull()
     })
 
     it('starts with the defaults when the nav is clicked on the log itself', async () => {
       const { user } = renderInRoutes()
-      await screen.findByText('1 of 130 records')
-      await user.click(screen.getByRole('button', { name: 'Load more' }))
-      await screen.findByText('2 of 130 records')
+      await screen.findByText('1–50 of 130')
+      await goToPage(user, 2)
+      await screen.findByText('51–100 of 130')
       await user.click(screen.getByRole('button', { name: 'Settings' }))
-      await screen.findByText('1 of 130 records')
+      await screen.findByText('1–50 of 130')
 
       await user.click(screen.getByRole('link', { name: 'Nav to the log' }))
 
-      expect(await screen.findByText('1 of 130 records')).toBeInTheDocument()
+      expect(await screen.findByText('1–50 of 130')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.queryByRole('button', { name: /Clear filters/ })).not.toBeInTheDocument()
     })
 
     it('ignores a history entry it cannot read', async () => {
-      const { requests } = renderInRoutes(place({ pages: 'many', category: 'nonsense' }))
+      const { requests } = renderInRoutes(place({ pageNumber: 'many', category: 'nonsense' }))
 
-      expect(await screen.findByText('1 of 130 records')).toBeInTheDocument()
+      expect(await screen.findByText('1–50 of 130')).toBeInTheDocument()
       expect(requests).toHaveLength(1)
       expect(requests[0]?.get('category')).toBeNull()
     })
 
-    it('never puts the filters in the URL', async () => {
+    it('never puts the filters or the page in the URL', async () => {
       const { user, requests } = renderInRoutes()
-      await screen.findByText('1 of 130 records')
+      await screen.findByText('1–50 of 130')
 
       await pickCustomer(user)
       await waitFor(() => {
         expect(requests.at(-1)?.get('customerId')).toBe('c0000000-0000-4000-8000-000000000317')
       })
-      await user.click(await screen.findByRole('button', { name: 'Load more' }))
-      await screen.findByText('2 of 130 records')
+      await goToPage(user, 2)
+      await screen.findByText('51–100 of 130')
 
       expect(requests.filter((params) => params.has('customerId')).map((params) => params.get('pageNumber'))).toEqual([
         '0',
@@ -602,14 +698,14 @@ describe('AuditLogView', () => {
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
       const { user } = renderInRoutes('/elsewhere')
       await user.click(screen.getByRole('link', { name: 'Nav to the log' }))
-      await screen.findByText('1 of 130 records')
+      await screen.findByText('1–50 of 130')
       vi.spyOn(window, 'scrollY', 'get').mockReturnValue(640)
 
       await user.click(screen.getByRole('link', { name: 'Squash · Zima 2026/27' }))
       expect(scrollTo).not.toHaveBeenCalled()
       await user.click(await screen.findByRole('button', { name: 'Go back' }))
 
-      await screen.findByText('1 of 130 records')
+      await screen.findByText('1–50 of 130')
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 640)
       vi.restoreAllMocks()
     })
@@ -678,6 +774,24 @@ describe('AuditLogView', () => {
   })
 
   describe('on a phone', () => {
+    it('keeps the pager under the cards, the current page alone between the ends', async () => {
+      vi.restoreAllMocks()
+      mockViewport('phone')
+      const answer = (params: URLSearchParams): AuditAnswer => ({
+        rows: params.get('pageNumber') === '1' ? [roleRow] : [priceRow],
+        total: 5_000,
+      })
+      const { user } = renderView(answer)
+      const nav = await screen.findByRole('navigation', { name: 'Pages' })
+
+      await user.click(within(nav).getByRole('button', { name: 'Next page' }))
+
+      expect(await screen.findByText('51–100 of 5,000')).toBeInTheDocument()
+      expect(within(nav).getAllByRole('button').length).toBeLessThanOrEqual(7)
+      expect(within(nav).getByRole('button', { name: 'Page 100' })).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+
     it('reads each row as a card, the whole of it the link', async () => {
       vi.restoreAllMocks()
       mockViewport('phone')

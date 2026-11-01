@@ -21,11 +21,8 @@ export const AuditLogView = () => {
   const { t } = useTranslation()
   const { timezone } = useCentre()
   const filters = useAuditFilters(timezone)
-  const rows = useAuditRows(filters.filter, filters)
-  useReturnScroll(
-    filters.visit,
-    rows.data !== undefined && (!rows.hasNextPage || rows.data.pages.length >= filters.pages),
-  )
+  const rows = useAuditRows(filters.filter, filters.pageNumber)
+  useReturnScroll(filters.visit, rows.data !== undefined)
   const { download, downloading, done } = useAuditDownload(filters.filter)
   return (
     <PageStack>
@@ -43,9 +40,11 @@ export const AuditLogView = () => {
       <AuditLogFilters filters={filters} />
       <AuditLogRows
         rows={rows}
+        pageNumber={filters.pageNumber}
+        targetForPage={filters.targetForPage}
+        onPage={filters.goToPage}
         filtered={filters.activeCount > 0}
         onClearFilters={filters.clear}
-        onMorePages={filters.setPages}
       />
     </PageStack>
   )

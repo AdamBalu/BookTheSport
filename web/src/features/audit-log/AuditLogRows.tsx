@@ -1,30 +1,45 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, Typography } from '@mui/material'
+import { Navigate } from 'react-router'
+import { Card, Typography } from '@mui/material'
 
-import { Pager } from 'src/components/DataTable.styles'
+import { Pager, ResultStack } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, SearchIcon } from 'src/components/icons/icons'
+import { NumberedPager } from 'src/components/NumberedPager'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { StateIcon } from 'src/components/StateIcon'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
-import { distinctRows, type useAuditRows } from './auditLog.queries'
 import { AuditLogCards } from './AuditLogCards'
 import { AuditLogSkeleton } from './AuditLogSkeleton'
 import { AuditLogTable } from './AuditLogTable'
 
+import type { useAuditRows } from './auditLog.queries'
+import type { AuditFilters } from './useAuditFilters'
+
 type AuditLogRowsProps = {
   rows: ReturnType<typeof useAuditRows>
+  pageNumber: number
+  targetForPage: AuditFilters['targetForPage']
+  onPage: (pageNumber: number) => void
   filtered: boolean
   onClearFilters: () => void
-  onMorePages: (pages: number) => void
 }
 
 // The log's result area (G-A1): the skeleton after 300 ms, the failed load, the empty result with its one action, the
-// rows with "7 z 248 záznamů" and "Načíst další".
-export const AuditLogRows = ({ rows, filtered, onClearFilters, onMorePages }: AuditLogRowsProps) => {
+// rows with the pager, and a page past the end handing over to the last page.
+export const AuditLogRows = ({
+  rows,
+  pageNumber,
+  targetForPage,
+  onPage,
+  filtered,
+  onClearFilters,
+}: AuditLogRowsProps) => {
   const { t } = useTranslation()
+  const top = useRef<HTMLDivElement>(null)
   const sheet = useSheetLayout()
   const { showLoader } = useLoaderVisibility(rows.isPending)
   if (rows.isError && !rows.data)
@@ -48,9 +63,17 @@ export const AuditLogRows = ({ rows, filtered, onClearFilters, onMorePages }: Au
     )
   if (!rows.data) return showLoader ? <AuditLogSkeleton /> : null
 
-  const loadedPages = rows.data.pages.length
-  const items = distinctRows(rows.data.pages)
-  const total = rows.data.pages[0]?.total ?? 0
+  const { data: items, total, pageCount, pageSize } = rows.data
+  if (items.length === 0 && (pageNumber > 0 || rows.data.pageNumber > 0)) {
+    if (rows.isPlaceholderData) return <AuditLogSkeleton />
+    const { to, state } = targetForPage(Math.max(pageCount - 1, 0))
+    return (
+      <>
+        <Navigate to={to} state={state} replace />
+        <AuditLogSkeleton />
+      </>
+    )
+  }
   if (items.length === 0)
     return (
       <Card>
@@ -66,26 +89,30 @@ export const AuditLogRows = ({ rows, filtered, onClearFilters, onMorePages }: Au
       </Card>
     )
   return (
-    <>
-      {sheet ? <AuditLogCards rows={items} /> : <AuditLogTable rows={items} />}
-      <Pager>
-        <Typography variant="caption" component="p">
-          {t('auditLog.shown', { shown: items.length, count: total })}
-        </Typography>
-        {rows.hasNextPage && (
-          <Button
-            variant="text"
-            size="small"
-            loading={rows.isFetchingNextPage}
-            onClick={() => {
-              onMorePages(loadedPages + 1)
-              void rows.fetchNextPage()
-            }}
-          >
-            {t('auditLog.more')}
-          </Button>
-        )}
-      </Pager>
-    </>
+    <ResultStack ref={top}>
+      {sheet ? (
+        <AuditLogCards rows={items} busy={rows.isFetching} />
+      ) : (
+        <AuditLogTable rows={items} busy={rows.isFetching} />
+      )}
+      {pageCount > 1 ? (
+        <NumberedPager
+          pageNumber={pageNumber}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          total={total}
+          onPage={(next) => {
+            onPage(next)
+            top.current?.scrollIntoView({ block: 'start' })
+          }}
+        />
+      ) : (
+        <Pager>
+          <Typography variant="caption" component="p">
+            {t('auditLog.shown', { shown: items.length, count: total })}
+          </Typography>
+        </Pager>
+      )}
+    </ResultStack>
   )
 }
