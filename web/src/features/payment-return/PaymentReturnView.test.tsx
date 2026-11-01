@@ -127,6 +127,15 @@ describe('PaymentReturnView', () => {
     expect(screen.queryByRole('timer')).not.toBeInTheDocument()
   })
 
+  it('a product has its own line, not the one about a booking', async () => {
+    renderReturn([
+      myPayment({ status: 'paid', outcome: 'failed', heldOrderId: null, holdExpiresAt: null, productName: 'Mix 8' }),
+    ])
+
+    expect(await screen.findByText('No money moved and you did not get the product.')).toBeInTheDocument()
+    expect(screen.queryByText(/from your booking/)).not.toBeInTheDocument()
+  })
+
   it('says the money is going back, never that it went back, when it came too late', async () => {
     renderReturn([myPayment({ status: 'paid', outcome: 'returned', holdExpiresAt: null })], confirmedOrder(37000))
 

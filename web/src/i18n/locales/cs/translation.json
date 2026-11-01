@@ -1712,6 +1712,11 @@
       "liveNotAllowed": "Ostrý provoz zatím není povolen",
       "toLive": "Přepnout na ostrý provoz",
       "toTest": "Přepnout na test",
+      "goLiveDialog": {
+        "title": "Přepnout na ostrý provoz?",
+        "body": "Testovací platby se vezmou zpět: budoucí rezervace znovu k zaplacení {{bookings}}, dluhy znovu k úhradě {{debts}}, odebraný kredit {{credit}}, zrušené permanentky, poukazy a členství {{holdings}}.",
+        "failed": "Nepodařilo se načíst, co se vezme zpět. Zkuste to znovu."
+      },
       "changeKeys": "Změnit klíče",
       "disconnect": "Odpojit",
       "disconnectDialog": {
@@ -3885,6 +3890,7 @@
     "bookAgain": "Rezervovat znovu",
     "holdGone": "Termín už nedržíme. Vyberte ho prosím znovu.",
     "laterPayment": "Peníze se nepohnuly. Zaplatit můžete znovu u své rezervace.",
+    "productPayment": "Peníze se nepohnuly a produkt jste nezískali.",
     "waiting": {
       "title": "Čekáme na potvrzení platby",
       "body": "Stránku nemusíte obnovovat, výsledek se tu ukáže sám.",

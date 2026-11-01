@@ -9,6 +9,7 @@ import type {
   PatchCompanyDto,
   PatchNumberSeriesDto,
   PaymentGatewayDto,
+  PaymentGatewayModePreviewDto,
   PaymentGatewayTestDto,
   PutPaymentGatewayDto,
 } from 'src/api/model'
@@ -87,7 +88,9 @@ export const companyStore = ({
   const control: {
     refuseNextCredentials?: { status: number; code: ErrorCode }
     holdCredentials?: Promise<void>
-  } = {}
+    preview: PaymentGatewayModePreviewDto
+    previewFails?: boolean
+  } = { preview: { futureBookingCount: 0, debtCount: 0, creditMinor: 0, holdingCount: 0 } }
   const record = async (request: Request) => {
     const body: unknown = await request.json().catch(() => null)
     requests.push({ method: request.method, url: new URL(request.url).pathname, body })
@@ -139,6 +142,11 @@ export const companyStore = ({
       await record(request)
       db.gateway = { ...db.gateway, account: null }
       return new HttpResponse(null, { status: 204 })
+    }),
+    http.get(`${GATEWAY_URL}/mode/preview`, ({ request }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      if (control.previewFails) return failure(502, 'GATEWAY_UNAVAILABLE')
+      return HttpResponse.json(control.preview)
     }),
     http.patch(`${GATEWAY_URL}/mode`, async ({ request }) => {
       if (!isAuthorized(request)) return unauthorized()

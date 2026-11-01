@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
@@ -15,14 +15,16 @@ import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { PaperButton } from 'src/components/PaperButton'
 
 import { ModeRow } from './CompanyView.styles'
+import { GoLiveDialog } from './GoLiveDialog'
 
 import type { PaymentGatewayDto } from 'src/api/model'
 
 // The mode the account has may have changed under this row (a change of keys), so a tap always saves.
 const neverSame = () => false
 
-// "Režim" (G-P7): the switch saves by itself. Until the security review the deployment allows no live payments, so the
-// way to live is off and says so; a live account can always go back to test.
+// "Režim" (G-P7): the switch saves by itself, the way to live after the confirmation of what it takes back. Until the
+// security review the deployment allows no live payments, so the way to live is off and says so; a live account can always
+// go back to test.
 export const GatewayModeRow = ({ testMode, liveAllowed }: { testMode: boolean; liveAllowed: boolean }) => {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -41,6 +43,7 @@ export const GatewayModeRow = ({ testMode, liveAllowed }: { testMode: boolean; l
     describe: (error) => describeSaveError(t, error),
   })
   const blocked = testMode && !liveAllowed
+  const [confirming, setConfirming] = useState(false)
 
   return (
     <ModeRow>
@@ -58,7 +61,8 @@ export const GatewayModeRow = ({ testMode, liveAllowed }: { testMode: boolean; l
           size="small"
           disabled={blocked}
           onClick={() => {
-            save.commit(!testMode)
+            if (testMode) setConfirming(true)
+            else save.commit(true)
           }}
         >
           {t(testMode ? 'company.gateway.toLive' : 'company.gateway.toTest')}
@@ -70,6 +74,15 @@ export const GatewayModeRow = ({ testMode, liveAllowed }: { testMode: boolean; l
           }}
         />
       </FieldSaveAnchor>
+      <GoLiveDialog
+        open={confirming}
+        onClose={() => {
+          setConfirming(false)
+        }}
+        onConfirm={() => {
+          save.commit(false)
+        }}
+      />
     </ModeRow>
   )
 }

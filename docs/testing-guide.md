@@ -229,6 +229,7 @@ The gateway here is the local simulator of Comgate, with its own page instead of
 - [ ] "Číselné řady" has three series. Change a pattern or raise a next number and "Další:" follows. A lower number shows an X with the reason, and a pattern without `{N…}` is refused too.
 - [ ] "Plátce DPH" off hides the rates; the rates themselves can't be edited.
 - [ ] "Platební brána Comgate" on `jih` reads "Testovací režim" with a masked merchant id, and "Přepnout na ostrý provoz" is off with "Ostrý provoz zatím není povolen".
+- [ ] Only on a copy with `PAYMENTS_LIVE_ALLOWED=true`: "Přepnout na ostrý provoz" opens a dialog with one sentence of counts: bookings to pay again, debts owed again, credit removed, passes, vouchers and memberships voided. "Zrušit" changes nothing. Confirming switches, and each figure then shows: a pass or voucher bought online in test mode can no longer be used, and a court drawn from it reads as unpaid on the calendar. Holdings sold at the desk stay. "Přepnout na test" has no dialog.
 - [ ] "Změnit klíče": a wrong secret keeps the old keys and says Comgate refused them. `fake-merchant-2` with `fake-secret-2-not-real` is accepted; after a reload only the mask shows.
 - [ ] "Odpojit" asks once. The portal block with the address and IP stays, with copy buttons, and "Nabízené platební metody" waits for the next connection. `sever` starts this way.
 - [ ] "Nabízené platební metody" has no switches: it reads Comgate's answer, and "Ověřit znovu" asks again.

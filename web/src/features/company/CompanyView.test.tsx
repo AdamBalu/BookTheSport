@@ -253,15 +253,64 @@ describe('CompanyView', () => {
     expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toHaveLength(0)
   })
 
-  it('switches mode on its own where live is allowed', async () => {
+  it('says what going live takes back, in one sentence, and switches only once confirmed', async () => {
     const { user, store } = renderCompany({ gateway: { ...testGateway, liveAllowed: true } })
     await page()
+    store.control.preview = { futureBookingCount: 2, debtCount: 1, creditMinor: 75000, holdingCount: 3 }
 
     await user.click(screen.getByRole('button', { name: 'Switch to live' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Switch to live?' })
+    expect(
+      await within(dialog).findByText(
+        /^Test payments are taken back: upcoming bookings to pay again 2, debts owed again 1, credit removed .*750.*, passes, vouchers and memberships voided 3.$/,
+      ),
+    ).toBeInTheDocument()
+    expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toHaveLength(0)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Switch to live' }))
 
     expect(await screen.findByRole('button', { name: 'Switch to test' })).toBeEnabled()
     expect(screen.getByText('Live')).toBeInTheDocument()
     expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toEqual([{ testMode: false }])
+  })
+
+  it('does not switch when going live is cancelled, nor when the figures fail to load', async () => {
+    const { user, store } = renderCompany({ gateway: { ...testGateway, liveAllowed: true } })
+    await page()
+
+    await user.click(screen.getByRole('button', { name: 'Switch to live' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Switch to live?' })
+    await within(dialog).findByText(/^Test payments are taken back/)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    store.control.previewFails = true
+    await user.click(screen.getByRole('button', { name: 'Switch to live' }))
+    const failed = await screen.findByRole('dialog', { name: 'Switch to live?' })
+    expect(
+      await within(failed).findByText('Could not load what will be taken back. Please try again.'),
+    ).toBeInTheDocument()
+    expect(within(failed).getByRole('button', { name: 'Switch to live' })).toBeDisabled()
+    expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toHaveLength(0)
+  })
+
+  it('goes back to test with no dialog', async () => {
+    const live = {
+      ...testGateway,
+      liveAllowed: true,
+      account: testGateway.account && { ...testGateway.account, testMode: false },
+    }
+    const { user, store } = renderCompany({ gateway: live })
+    await page()
+
+    await user.click(screen.getByRole('button', { name: 'Switch to test' }))
+
+    expect(await screen.findByRole('button', { name: 'Switch to live' })).toBeEnabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(writes(store, 'PATCH', '/api/payment-gateway/mode')).toEqual([{ testMode: true }])
   })
 
   it('verifies the credentials together, shows only the mask afterwards, and asks Comgate again', async () => {
