@@ -11,6 +11,7 @@ import { apiErrorCode } from 'src/utils/apiError'
 import { mustPrepay } from 'src/utils/mustPrepay'
 
 import type { StartSelection } from './checkout.selection'
+import type { TenderChoice } from './useCheckoutTenders'
 import type { QueryClient } from '@tanstack/react-query'
 import type {
   BenefitCardsReqDto,
@@ -56,11 +57,15 @@ export const priceQuery = (request: BookingPriceRequestDto) =>
 export const invalidatePrices = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: getBookingAvailabilityGetPriceMutationKey() })
 
-// The order's quote request in `courts` form (§18.3), the courts in the order's display order, with the chosen cards.
+const NO_TENDERS: TenderChoice = { passId: null, discountCode: null, voucherCode: null }
+
+// The order's quote request in `courts` form (§18.3), the courts in the order's display order, with the chosen cards,
+// the pass and the codes.
 const orderPriceRequest = (
   order: HeldOrderDto,
   addOns: OrderAddOns,
   cards: BenefitCardsReqDto | null = null,
+  { passId, discountCode, voucherCode }: TenderChoice = NO_TENDERS,
 ): BookingPriceRequestDto => ({
   activityId: order.activity.id,
   startsAt: order.startsAt,
@@ -72,6 +77,9 @@ const orderPriceRequest = (
     addOns: addOns[id] ?? [],
   })),
   ...(cards && { benefitCards: cards }),
+  ...(passId !== null && { passId }),
+  ...(discountCode !== null && { discountCode }),
+  ...(voucherCode !== null && { voucherCode }),
 })
 
 // The deadline is on this device's clock, from the api's own `serverNow`, so a skewed clock does not matter.
@@ -136,16 +144,21 @@ export const useCheckout = (orderId: string) => {
   return { checkout, settle }
 }
 
-// The quote for the chosen add-ons and cards, asked 200 ms after the last change; meanwhile the last answer stays (the
-// total glides from it). `request` is the current choice, the one a confirmation must price; `current` says the query
-// is on that choice and `answered` that its answer is in, not an older one kept on screen.
-export const useCheckoutPrice = (order: HeldOrderDto, addOns: OrderAddOns, cards: BenefitCardsReqDto | null) => {
-  const request = orderPriceRequest(order, addOns, cards)
-  const choice = JSON.stringify({ addOns, cards })
+// The quote for the chosen add-ons, cards, pass and codes, asked 200 ms after the last change; meanwhile the last answer
+// stays (the total glides from it). `request` is the current choice, the one a confirmation must price; `current` says
+// the query is on that choice and `answered` that its answer is in, not an older one kept on screen.
+export const useCheckoutPrice = (
+  order: HeldOrderDto,
+  addOns: OrderAddOns,
+  cards: BenefitCardsReqDto | null,
+  tenders: TenderChoice,
+) => {
+  const request = orderPriceRequest(order, addOns, cards, tenders)
+  const choice = JSON.stringify({ addOns, cards, tenders })
   const settled = useDebouncedValue(choice, PRICE_DEBOUNCE_MS)
-  const asked = JSON.parse(settled) as { addOns: OrderAddOns; cards: BenefitCardsReqDto | null }
+  const asked = JSON.parse(settled) as { addOns: OrderAddOns; cards: BenefitCardsReqDto | null; tenders: TenderChoice }
   const query = useQuery({
-    ...priceQuery(orderPriceRequest(order, asked.addOns, asked.cards)),
+    ...priceQuery(orderPriceRequest(order, asked.addOns, asked.cards, asked.tenders)),
     placeholderData: keepPreviousData,
   })
   const current = choice === settled

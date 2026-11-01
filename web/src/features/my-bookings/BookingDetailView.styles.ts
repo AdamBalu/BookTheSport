@@ -1,3 +1,4 @@
+import { Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
@@ -77,6 +78,9 @@ export const Actions = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
   [theme.breakpoints.up('md')]: { marginTop: 0 },
 }))
+
+// Under the pay buttons: what they pay is the whole order, not only this court.
+export const WholeOrderNote = styled(Typography)<{ component: 'p' }>({ textAlign: 'center' })
 
 // Mockup .btn.danger: the calendar button's surfaces with the danger text.
 export const CancelButton = styled(CardPaperButton)(({ theme }) => ({

@@ -220,6 +220,7 @@ export class MyBookingsService {
       passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
       voucherMinor: await this.products.voucherMinorOf(tx, row.id),
       paidBy: await this.settlement.paidByOf(tx, row.id),
+      orderPayableMinor: await this.settlement.payableOf(tx, row.orderId),
       preview: await this.cancellation.preview(tx, row, settledMinor, now),
       emailQueued: emailQueued > 0,
       now,

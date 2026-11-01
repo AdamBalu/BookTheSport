@@ -17668,6 +17668,9 @@
           "gatewayMinor": {
             "type": "integer"
           },
+          "orderPayableMinor": {
+            "type": "integer"
+          },
           "qrToken": {
             "type": "string",
             "nullable": true
@@ -17708,6 +17711,7 @@
           "voucherMinor",
           "creditMinor",
           "gatewayMinor",
+          "orderPayableMinor",
           "qrToken",
           "cancellation",
           "emailQueued"

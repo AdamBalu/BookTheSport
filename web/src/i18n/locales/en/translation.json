@@ -509,7 +509,8 @@
     "CODE_NOT_FOR_ACTIVITY": "This code doesn't apply to this service.",
     "CODE_ATTEMPTS_BLOCKED": "Too many attempts. Please try again in a moment.",
     "VOUCHER_EMPTY": "There is nothing left on this voucher.",
-    "VOUCHER_NOT_READY": "This voucher isn't ready yet. Please try again in a moment."
+    "VOUCHER_NOT_READY": "This voucher isn't ready yet. Please try again in a moment.",
+    "DISCOUNT_NOT_WITH_PASS": "A discount code cannot be used together with a pass."
   },
   "components": {
     "select": {
@@ -2179,6 +2180,41 @@
       "restAtDesk": "You pay the rest at the reception on arrival.",
       "restRefused": "The remaining {{price}} can't be paid right now. Turn credit off, or book at the reception.",
       "resume": "We use {{price}} of credit once the payment goes through."
+    },
+    "pass": {
+      "title": "{{name}} pass",
+      "left_one": "{{remaining}} of {{count}} use left",
+      "left_other": "{{remaining}} of {{count}} uses left",
+      "uses": "takes {{count}}",
+      "usesCount_one": "{{count}} use",
+      "usesCount_other": "{{count}} uses",
+      "rest": "{{price}} to pay",
+      "line": "Pass · {{uses}}",
+      "lineCourts": "Pass · {{courts}} · {{uses}}"
+    },
+    "code": {
+      "label": "Discount code or gift voucher",
+      "apply": "Apply",
+      "remove": "Remove",
+      "removeDiscount": "Remove the discount code",
+      "removeVoucher": "Remove the voucher",
+      "discount": "Discount",
+      "discountLabel": "Discount {{label}}",
+      "discountApplied": "{{name}}, −{{price}}",
+      "voucherApplied": "Voucher ••••{{last4}}, uses {{price}}",
+      "voucherAppliedPlain": "Voucher, uses {{price}}",
+      "leftOn": "{{price}} stays on it",
+      "reserved": "Part of it is held by a payment in progress.",
+      "secondDiscount": "A discount code is already applied. Remove it first.",
+      "secondVoucher": "A voucher is already applied. Remove it first.",
+      "voucherOff": "This sport cannot be paid by voucher."
+    },
+    "tender": {
+      "off": "−{{price}}",
+      "voucher": "Voucher",
+      "nothingLeft": "To pay",
+      "onlyVoucher": "Online you can only pay here by voucher. Otherwise book at the reception.",
+      "restRefused": "The remaining {{price}} cannot be paid online here. Book at the reception."
     }
   },
   "myBookings": {
@@ -2262,7 +2298,10 @@
       "confirmFee": "Cancel and record the {{price}} fee",
       "cancelled": "Cancelled",
       "keep": "Keep the booking",
-      "done": "The booking is cancelled."
+      "done": "The booking is cancelled.",
+      "usesBack": "The pass uses ({{count}}) come back.",
+      "usesKept": "The pass uses ({{count}}) do not come back.",
+      "toCredit": "{{amount}} to your credit"
     },
     "tiers": {
       "when": "Cancelling",
@@ -3987,7 +4026,9 @@
     "actionAmount": "Pay online {{price}}",
     "nothingDue": "There is nothing left to pay here.",
     "blocked": "Online payment is paused for you right now. You can pay at the front desk.",
-    "unavailable": "Online payment is not available here right now. You can pay at the front desk."
+    "unavailable": "Online payment is not available here right now. You can pay at the front desk.",
+    "wholeOrder": "This pays the whole order.",
+    "wholeOrderWith": "This pays the whole order, {{courts}} too."
   },
   "credit": {
     "topUp": {

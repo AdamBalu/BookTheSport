@@ -21,6 +21,7 @@ const FEE_LABEL: Partial<Record<MyBookingDto['status'], string>> = {
 // Mockup .list: Hráč, Doplňky and Platba of an active booking; the player, the payment and the fee of a past one
 // (G25); "Rezervováno spolu s …" per other court of the order (G43). With cards (G-B8) their rows replace "Platba",
 // and "Doplňky" shows only when there are any. `online`: what is due can be paid here, so it isn't "Na recepci" (G-P6).
+// A pass and a voucher are lines of their own (G-V11), and "Platba" stays only for what else was paid or is due.
 export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; online: boolean }) => {
   const { t } = useTranslation()
   const { money } = useBookingCopy()
@@ -29,7 +30,9 @@ export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; 
   const addOns = booking.lines
     .filter((line) => line.kind === 'add_on')
     .map((line) => t('myBookings.detail.addOn', { name: line.label ?? '', count: line.quantity }))
-  const { fee, benefit } = booking
+  const { fee, benefit, passUse, voucherMinor, creditMinor, gatewayMinor, payment } = booking
+  const tendered = passUse !== null || voucherMinor > 0
+  const otherMoney = creditMinor > 0 || gatewayMinor > 0 || payment.outstandingMinor > 0
   const feeLabel = FEE_LABEL[booking.status]
   return (
     <ListSurface>
@@ -44,7 +47,19 @@ export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; 
         </DetailRow>
       )}
       {benefit && <BookingBenefitRows booking={booking} benefit={benefit} />}
-      {paysBooking && !benefit && (
+      {passUse && (
+        <DetailRow>
+          <Label>{t('checkout.pass.title', { name: passUse.passName })}</Label>
+          <StatusBadge tone="accent">{t('checkout.pass.usesCount', { count: passUse.uses })}</StatusBadge>
+        </DetailRow>
+      )}
+      {voucherMinor > 0 && (
+        <DetailRow>
+          <Label>{t('checkout.tender.voucher')}</Label>
+          <Value>{money(voucherMinor)}</Value>
+        </DetailRow>
+      )}
+      {paysBooking && !benefit && (!tendered || otherMoney) && (
         <DetailRow>
           <Label>{t('myBookings.detail.payment')}</Label>
           <BookingPaymentBadges booking={booking} online={online} />

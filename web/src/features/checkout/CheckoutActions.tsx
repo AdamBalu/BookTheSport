@@ -14,6 +14,8 @@ type CheckoutActionsProps = {
   payMinor: number | null
   // What credit draws, and whether that is all of it (G-KC3).
   credit: { drawMinor: number; restMinor: number; whole: boolean } | null
+  // Nothing goes to the desk: nothing is left (G-V8), or nothing can take it online.
+  quiet: boolean
   prepayRefused: boolean
   newSelection: { to: string; onLeave: () => void } | null
   loading: boolean
@@ -28,6 +30,7 @@ export const CheckoutActions = ({
   benefit,
   payMinor,
   credit,
+  quiet,
   prepayRefused,
   newSelection,
   loading,
@@ -38,6 +41,7 @@ export const CheckoutActions = ({
   const atMaximum = benefit?.cards === benefit?.maxCards
   const price = money(credit ? credit.restMinor : (benefit?.remainderMinor ?? 0))
   const note = () => {
+    if (quiet) return null
     if (credit?.whole) return benefit ? t('checkout.benefit.nothingLeft') : null
     if (credit) return benefit ? t('checkout.benefit.remainderAtDesk', { price }) : t('checkout.credit.restAtDesk')
     if (!benefit) return t('checkout.payAtDeskNote')

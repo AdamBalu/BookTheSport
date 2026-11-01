@@ -75,6 +75,8 @@ export interface Settlement {
   settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
   /** "Zaplaceno kreditem" and "Zaplaceno online" (credit design §11). */
   paidByOf(tx: TenantTx, bookingId: string): Promise<PaidBy>
+  /** What the customer can pay online on one order: the sum `POST /me/orders/:orderId/payments` charges (BKG-5). */
+  payableOf(tx: TenantTx, orderId: string): Promise<number>
   /**
    * What a booking still owes (payments design §2.2): max(0, Σ all its entries), so exact after a write-down. Only for
    * ended bookings; an active booking's outstanding is total − settled, which equals it. Every requested id is a key.

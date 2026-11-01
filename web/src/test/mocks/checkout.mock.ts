@@ -152,6 +152,7 @@ const confirmedBooking = (resourceId: string, amountMinor: number): MyBookingDto
   voucherMinor: 0,
   creditMinor: 0,
   gatewayMinor: 0,
+  orderPayableMinor: amountMinor,
   status: 'confirmed_unpaid',
   activity: { id: SQUASH_ID, name: 'Squash' },
   resource: resource(resourceId),

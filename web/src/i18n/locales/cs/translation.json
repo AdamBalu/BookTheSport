@@ -509,11 +509,12 @@
     "CREDIT_TEST_MONEY": "Zůstatek zahrnuje testovací peníze, proto ho teď nelze vyplatit.",
     "CODE_NOT_VALID": "Tento kód neznáme.",
     "CODE_EXPIRED": "Platnost tohoto kódu skončila.",
-    "CODE_USED_UP": "Tento kód už je vyčerpaný.",
-    "CODE_NOT_FOR_ACTIVITY": "Tento kód na tuto službu neplatí.",
+    "CODE_USED_UP": "Tento kód je už vyčerpaný.",
+    "CODE_NOT_FOR_ACTIVITY": "Tento kód na tento sport neplatí.",
     "CODE_ATTEMPTS_BLOCKED": "Příliš mnoho pokusů. Zkuste to prosím za chvíli.",
     "VOUCHER_EMPTY": "Na tomto poukazu už nic nezbývá.",
-    "VOUCHER_NOT_READY": "Tento poukaz ještě není připravený. Zkuste to prosím za chvíli."
+    "VOUCHER_NOT_READY": "Tento poukaz ještě není připravený. Zkuste to prosím za chvíli.",
+    "DISCOUNT_NOT_WITH_PASS": "Slevový kód nejde použít spolu s permanentkou."
   },
   "components": {
     "select": {
@@ -2229,6 +2230,45 @@
       "restAtDesk": "Zbytek zaplatíte na recepci při příchodu.",
       "restRefused": "Zbytek {{price}} teď nejde zaplatit. Vypněte kredit, nebo rezervujte na recepci.",
       "resume": "Kredit {{price}} použijeme, až platba proběhne."
+    },
+    "pass": {
+      "title": "Permanentka {{name}}",
+      "left_one": "zbývá {{remaining}} z {{count}} vstupu",
+      "left_few": "zbývá {{remaining}} z {{count}} vstupů",
+      "left_many": "zbývá {{remaining}} z {{count}} vstupů",
+      "left_other": "zbývá {{remaining}} z {{count}} vstupů",
+      "uses": "použije {{count}}",
+      "usesCount_one": "{{count}} vstup",
+      "usesCount_few": "{{count}} vstupy",
+      "usesCount_many": "{{count}} vstupů",
+      "usesCount_other": "{{count}} vstupů",
+      "rest": "doplatek {{price}}",
+      "line": "Permanentka · {{uses}}",
+      "lineCourts": "Permanentka · {{courts}} · {{uses}}"
+    },
+    "code": {
+      "label": "Slevový kód nebo dárkový poukaz",
+      "apply": "Použít",
+      "remove": "Odebrat",
+      "removeDiscount": "Odebrat slevový kód",
+      "removeVoucher": "Odebrat poukaz",
+      "discount": "Sleva",
+      "discountLabel": "Sleva {{label}}",
+      "discountApplied": "{{name}}, −{{price}}",
+      "voucherApplied": "Poukaz ••••{{last4}}, použije se {{price}}",
+      "voucherAppliedPlain": "Poukaz, použije se {{price}}",
+      "leftOn": "Zbude {{price}}",
+      "reserved": "Část je právě rezervovaná v rozpracované platbě.",
+      "secondDiscount": "Jeden slevový kód už je použitý. Nejdřív ho odeberte.",
+      "secondVoucher": "Jeden poukaz už je použitý. Nejdřív ho odeberte.",
+      "voucherOff": "Poukazem tento sport zaplatit nejde."
+    },
+    "tender": {
+      "off": "−{{price}}",
+      "voucher": "Poukaz",
+      "nothingLeft": "Doplatit",
+      "onlyVoucher": "Online tu zaplatíte jen poukazem. Jinak rezervujte přímo na recepci.",
+      "restRefused": "Zbytek {{price}} tu online zaplatit nejde. Rezervujte přímo na recepci."
     }
   },
   "myBookings": {
@@ -2317,7 +2357,10 @@
       "confirmFee": "Zrušit a zapsat poplatek {{price}}",
       "cancelled": "Zrušeno",
       "keep": "Ponechat rezervaci",
-      "done": "Rezervace je zrušená."
+      "done": "Rezervace je zrušená.",
+      "usesBack": "Vstupy z permanentky ({{count}}) se vrátí.",
+      "usesKept": "Vstupy z permanentky ({{count}}) se nevrací.",
+      "toCredit": "{{amount}} na váš kredit"
     },
     "tiers": {
       "when": "Zrušení",
@@ -4105,7 +4148,9 @@
     "actionAmount": "Zaplatit online {{price}}",
     "nothingDue": "Už tu není co platit.",
     "blocked": "Online platba je pro vás teď pozastavená. Zaplatit můžete na recepci.",
-    "unavailable": "Online platba tu teď není k dispozici. Zaplatit můžete na recepci."
+    "unavailable": "Online platba tu teď není k dispozici. Zaplatit můžete na recepci.",
+    "wholeOrder": "Zaplatíte celou objednávku.",
+    "wholeOrderWith": "Zaplatíte celou objednávku, tedy i {{courts}}."
   },
   "credit": {
     "topUp": {

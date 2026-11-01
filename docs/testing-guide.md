@@ -485,6 +485,25 @@ After `npm run seed`, on Sportcentrum Jih. On sale online: Mix 8 (1 800 Kč), Mi
 
 Discount codes: `LETO-4FX9M2KQ7T3H`, 10 % on Squash, works today, no limit. `JARO20-7KQ4M2XP9T3H`, 20 % on Badminton, was valid last March, 49 of 50 used.
 
+### Permanentka, slevový kód a poukaz at checkout
+
+As `test-customer`, Squash on any day a week or more ahead, up to the booking window. Run the cases with money on a fresh seed: the seeded credit and voucher are spent by what you pay.
+
+- [ ] **The pass offered:** "Platba" starts with "Permanentka Mix 8", "zbývá 3 z 5 vstupů · použije 1", not chosen. With 90 minutes it says "použije 2". MultiSport sits right under it where it is on: one tap picks one of them and leaves the other.
+- [ ] **The pass covers all:** the other tiles and the code field go, the summary reads "Permanentka · 2 vstupy −480 Kč" and "Doplatit 0 Kč", the button "Potvrdit rezervaci". Tapping the tile off brings them back. After confirming, the pass reads 1 of 5 in "Moje rezervace" and the booking's detail has "Permanentka Mix 8 · 2 vstupy" and no "Platba".
+- [ ] **One of two courts:** a court is covered whole or not at all. With 1 use left, Kurt 2 for 90 minutes and Kurt 3 for 60: "Permanentka · Kurt 3 · 1 vstup", "Zbývá doplatit 480 Kč", and the methods stay.
+- [ ] **A discount code:** `LETO-4FX9M2KQ7T3H`: "Sleva 10 %, −32 Kč" under the field with "Odebrat", the summary and "Zaplatit 288 Kč" follow. The gateway takes 288 Kč.
+- [ ] **A voucher:** `TEST-2026-DEV0-1000`: "Poukaz ••••1000, použije se 320 Kč", "Zbude 280 Kč". Covering everything it leaves no method and "Potvrdit rezervaci".
+- [ ] **Everything at once:** pass, voucher, credit, the rest through the gateway, in that order in the summary. Four courts for two hours show voucher, credit and "Zaplatit 720 Kč" on a fresh seed.
+- [ ] **What the field refuses, keeping what was typed:** anything made up "Tento kód neznáme.", `JARO20-7KQ4M2XP9T3H` "Platnost tohoto kódu skončila.", a second code of a kind "Jeden slevový kód už je použitý. Nejdřív ho odeberte.", a discount with a pass on, either way round, "Slevový kód nejde použít spolu s permanentkou." Ten wrong codes in a row: "Příliš mnoho pokusů. Zkuste to prosím za chvíli.", for 15 minutes for that account and address.
+- [ ] **Never kept:** back from the gateway the pass is still on and the code has to be typed again. It appears in no address, and not in the browser's storage.
+- [ ] **Sever:** no gateway and no paying at the desk online, so the page reads "Online tu zaplatíte jen poukazem. Jinak rezervujte přímo na recepci." with the field, and the button sleeps until a voucher covers it all. The seed has no voucher at Sever: sell one at the desk first.
+- [ ] **The customer's cancel:** "Vstupy z permanentky (2) se vrátí." with no fee, "Vstupy z permanentky (2) se nevrací." with one. Paid by voucher and card: "… na kartu přes Comgate" or "… na váš kredit" as the centre refunds, and "… se vrátí na poukaz."; then the voucher reads what it had.
+
+### Paying a booking of several courts online
+
+- [ ] **The whole order:** book two courts and pay at the desk. On either court's detail "Zaplatit online" states the sum of both, with "Zaplatíte celou objednávku, tedy i Kurt 2." under it, and the gateway takes that sum. On a single court there is no such line.
+
 - [ ] **Voiding:** needs `test-reception-refund` or a centre admin. A reseed puts every pass and voucher back, and takes away anything bought or drawn since.
 - [ ] **A late cancellation:** `test-customer` has 1 strike, and 2 block online booking, so one late cancellation of a pass or voucher booking pauses online booking until the next reseed.
 - [ ] **Membership at `test-customer`:** they are a permanent member of Členové by hand, so buying a membership answers that the group is already held. Use `test-customer-trusted`, once their 400 Kč is paid.

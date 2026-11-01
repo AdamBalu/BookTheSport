@@ -104,6 +104,8 @@ export interface MyBookingExtra extends MyBookingSummaryExtra {
   /** What voucher money settled on it, net of refunds. */
   voucherMinor: number
   paidBy: PaidBy
+  /** What paying online would charge, for the whole order. */
+  orderPayableMinor: number
 }
 
 export const STATUSES: Record<BookingStatusValue, BookingStatusEnum> = {
@@ -235,6 +237,7 @@ export class MyBookingsMapper {
       voucherMinor: extra.voucherMinor,
       creditMinor: extra.paidBy.creditMinor,
       gatewayMinor: extra.paidBy.gatewayMinor,
+      orderPayableMinor: extra.orderPayableMinor,
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       lines: this.mapLines(row),
       ...this.orderOf(row, extra.now),

@@ -7,6 +7,7 @@ import { leadTime } from 'src/utils/bookingFormat'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
 import { FeeCard, FeeLine } from './CancelSheet.styles'
+import { CancelTenderLines } from './CancelTenderLines'
 import { useBookingCopy } from './useBookingCopy'
 
 import type { CancellationPreviewDto, MyBookingDto } from 'src/api/model'
@@ -37,6 +38,7 @@ export const CancelFeeCard = ({ booking, preview, readAt }: CancelFeeCardProps) 
         <Typography variant="caption" component="p">
           {t('myBookings.detail.freeAlways')}
         </Typography>
+        <CancelTenderLines booking={booking} preview={preview} />
         {staysLine}
       </FeeCard>
     )
@@ -68,6 +70,7 @@ export const CancelFeeCard = ({ booking, preview, readAt }: CancelFeeCardProps) 
           {t('myBookings.cancel.debt', { price: copy.money(debtMinor) })}
         </FeeLine>
       )}
+      <CancelTenderLines booking={booking} preview={preview} />
       {staysLine}
     </FeeCard>
   )

@@ -4,9 +4,10 @@ import { useSnackbar } from 'notistack'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useBookingsConfirm } from 'src/api/endpoints/bookings/bookings'
+import { getMyHoldingsGetMineQueryKey } from 'src/api/endpoints/holdings/holdings'
 import { getMyOrdersGetQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
 import { useOrderPaymentsPay } from 'src/api/endpoints/payments/payments'
-import { invalidateAvailability } from 'src/common/invalidateAvailability'
+import { useWalletRefresh } from 'src/components/credit/useWalletRefresh'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { leavePage } from 'src/utils/leavePage'
 
@@ -23,13 +24,16 @@ import {
 import { type CheckoutValues, chosenAddOns } from './checkout.schema'
 
 import type { useCheckoutCards } from './useCheckoutCards'
+import type { CheckoutTendersState } from './useCheckoutTenders'
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form'
+import type { BookingPriceDto, RemainderMethod } from 'src/api/model'
 import type { CheckoutMethodState } from 'src/components/payment/useCheckoutMethod'
 
 type CheckoutSubmitOptions = {
   checkout: Checkout
   cards: ReturnType<typeof useCheckoutCards>
   method: CheckoutMethodState
+  tenders: CheckoutTendersState
   creditOn: boolean
   getValues: UseFormGetValues<CheckoutValues>
   setValue: UseFormSetValue<CheckoutValues>
@@ -38,6 +42,14 @@ type CheckoutSubmitOptions = {
 
 const goneKey = (bookingId: string, addOnId: string) => `${bookingId}:${addOnId}`
 
+// How a confirmation settles what the quote leaves: nothing left is `none` (passes design §4.1), credit paying all of it
+// is `credit`, and the desk takes the rest.
+const remainderOf = (quote: BookingPriceDto, creditOn: boolean): RemainderMethod => {
+  const methods = payableMethods(quote.checkout, creditOn)
+  if (methods.includes('credit')) return 'credit'
+  return quote.remainderMinor === 0 && methods.includes('none') ? 'none' : 'pay_later'
+}
+
 // What the button does (design §18.4, payments design §10): the fresh quote, then the confirmation or the start of a
 // payment, and what a refusal changes on the page. Paying leaves the page: `paying` and the choice are written first,
 // so neither of the page's two ways of leaving lets the hold go, and the way back finds what was chosen.
@@ -45,6 +57,7 @@ export const useCheckoutSubmit = ({
   checkout,
   cards,
   method,
+  tenders,
   creditOn,
   getValues,
   setValue,
@@ -60,9 +73,11 @@ export const useCheckoutSubmit = ({
   const [goneNotice, setGoneNotice] = useState<string[]>([])
   const [gatewayDown, setGatewayDown] = useState(false)
   const [creditChanged, setCreditChanged] = useState(false)
+  const [tendersChanged, setTendersChanged] = useState(false)
   const [checking, setChecking] = useState(false)
   const confirm = useBookingsConfirm()
   const pay = useOrderPaymentsPay()
+  const { refreshMoney } = useWalletRefresh()
 
   const dropGone = async () => {
     const removed = await goneAddOns(queryClient, order, chosenAddOns(getValues('addOns')))
@@ -83,7 +98,12 @@ export const useCheckoutSubmit = ({
   const fail = async (error: unknown) => {
     const code = apiErrorCode(error)
     if (await cards.refused(error)) return
-    if (code === 'PRICE_CHANGED') {
+    if (tenders.refused(error)) {
+      await invalidatePrices(queryClient)
+    } else if (code === 'TENDERS_CHANGED') {
+      setTendersChanged(true)
+      await invalidatePrices(queryClient)
+    } else if (code === 'PRICE_CHANGED') {
       setChangedTotal(Number(apiErrorDetails(error)[0]))
       await queryClient.invalidateQueries({ queryKey: priceQuery(cards.request).queryKey })
     } else if (code === 'HOLD_EXPIRED' || code === 'BOOKING_NOT_HELD') {
@@ -100,6 +120,9 @@ export const useCheckoutSubmit = ({
       await invalidatePrices(queryClient)
     } else if (code === 'PAYMENT_IN_PROGRESS') {
       await queryClient.invalidateQueries({ queryKey: checkoutQuery(order.orderId).queryKey })
+    } else if (code === 'PAYMENT_METHOD_UNAVAILABLE') {
+      await invalidatePrices(queryClient)
+      enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
     } else if (!(await dropGone())) {
       enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
     }
@@ -110,11 +133,14 @@ export const useCheckoutSubmit = ({
     setGoneNotice([])
     setGatewayDown(false)
     setCreditChanged(false)
+    setTendersChanged(false)
     cards.clearNotes()
     setChecking(true)
     try {
       const quote = await queryClient.query(priceQuery(cards.request))
       const expectedMinor = creditDrawOf(quote.checkout, creditOn)
+      const { discountCode, voucherCode } = tenders.choice
+      const voucherSpent = voucherCode !== null && (quote.voucher?.amountMinor ?? 0) > 0
       const choices = {
         addOns: Object.entries(chosenAddOns(getValues('addOns'))).flatMap(([bookingId, addOns]) =>
           addOns.map((addOn) => ({ bookingId, ...addOn })),
@@ -128,6 +154,10 @@ export const useCheckoutSubmit = ({
           },
         }),
         ...(expectedMinor > 0 && { credit: { expectedMinor } }),
+        ...(discountCode !== null && { discountCode }),
+        ...(voucherSpent && { voucherCode }),
+        ...(quote.pass && { pass: { passId: quote.pass.passId, expectedUses: quote.pass.usesNeeded } }),
+        ...((discountCode !== null || voucherSpent || quote.pass) && { expectedRemainderMinor: quote.remainderMinor }),
       }
       if (method.channel) {
         const { redirectUrl } = await pay.mutateAsync({
@@ -138,6 +168,7 @@ export const useCheckoutSubmit = ({
           orderId: order.orderId,
           method: method.channel,
           cards: cards.chosen,
+          passId: tenders.choice.passId,
           credit: creditOn,
           addOns: getValues('addOns'),
         })
@@ -149,11 +180,12 @@ export const useCheckoutSubmit = ({
         orderId: order.orderId,
         data: {
           ...choices,
-          remainder: payableMethods(quote.checkout, creditOn).includes('credit') ? 'credit' : 'pay_later',
+          remainder: remainderOf(quote, creditOn),
         },
       })
       queryClient.setQueryData(getMyOrdersGetQueryKey(order.orderId), confirmed)
-      invalidateAvailability(queryClient)
+      refreshMoney()
+      void queryClient.invalidateQueries({ queryKey: getMyHoldingsGetMineQueryKey() })
       onSettle({ confirmed: true })
     } catch (error) {
       await fail(error)
@@ -162,5 +194,5 @@ export const useCheckoutSubmit = ({
     }
   }
 
-  return { submit, termsVersion, changedTotal, gone, goneNotice, gatewayDown, creditChanged, checking }
+  return { submit, termsVersion, changedTotal, gone, goneNotice, gatewayDown, creditChanged, tendersChanged, checking }
 }

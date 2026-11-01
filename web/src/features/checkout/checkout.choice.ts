@@ -11,6 +11,7 @@ const choiceSchema = z.object({
   orderId: z.string(),
   method: z.enum([...Object.values(PaymentChannel), RemainderMethod.pay_later]),
   cards: z.object({ providerId: z.string(), cards: z.int().min(1) }).nullable(),
+  passId: z.string().nullable(),
   credit: z.boolean(),
   addOns: checkoutSchema.shape.addOns,
 })
@@ -20,7 +21,8 @@ type CheckoutChoice = z.infer<typeof choiceSchema>
 
 // What was chosen when the page left for the gateway, for the way back: the page starts over from the order, and the
 // api does not answer the choice while no payment is live. One order on one device, overwritten by the next, and read
-// only for that order. A convenience: without it the checkout opens with its defaults.
+// only for that order. A convenience: without it the checkout opens with its defaults. No code ever comes here: back from
+// the gateway a discount code or a voucher is typed again (G-V8).
 export const storeChoice = (choice: CheckoutChoice) => {
   writeDevice(CHOICE_KEY, JSON.stringify(choice))
 }

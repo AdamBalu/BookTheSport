@@ -10,6 +10,7 @@ import {
   outstandingByBooking,
   owedRows,
   paidByOf,
+  payableRows,
   settledByBooking,
   settledByOrder,
 } from '../ledger/balances'
@@ -67,6 +68,10 @@ export class LedgerSettlement implements Settlement {
 
   paidByOf(tx: TenantTx, bookingId: string): Promise<PaidBy> {
     return paidByOf(tx, bookingId)
+  }
+
+  async payableOf(tx: TenantTx, orderId: string): Promise<number> {
+    return (await payableRows(tx, orderId)).reduce((sum, row) => sum + row.outstandingMinor, 0)
   }
 
   outstandingByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {

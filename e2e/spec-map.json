@@ -228,6 +228,16 @@
       "api/src/sales/credit/**",
       "e2e/web/support/customers.ts"
     ],
+    "checkout-tenders.spec.ts": [
+      "web/src/features/checkout/**",
+      "web/src/features/my-bookings/**",
+      "web/src/utils/mustPrepay.ts",
+      "e2e/web/support/css-token.ts",
+      "api/src/booking/bookings/**",
+      "api/src/booking/cancellation/**",
+      "api/src/products/codes/**",
+      "api/src/products/tenders/**"
+    ],
     "credit-checkout.spec.ts": [
       "web/src/features/checkout/**",
       "web/src/features/my-bookings/**",

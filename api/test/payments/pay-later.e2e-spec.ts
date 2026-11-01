@@ -164,6 +164,24 @@ describe('Paying later online', () => {
       await expectSignedIn(app, 'post', url(DEBT_PAYMENTS))
     })
 
+    it("a court's detail states what paying it charges: all that its order owes", async () => {
+      const first = await bookViaApi(app, JANA, { ...squashAt(1, D, '21:00'), resourceIds: [court(1), court(2)] })
+      const { orderId } = await onJih((tx) =>
+        tx.booking.findUniqueOrThrow({ where: { id: first }, select: { orderId: true } }),
+      )
+      const detail = await request(server())
+        .get(url(`/${ME_PATH}/bookings/${first}`))
+        .set(getAuthHeader(JANA))
+        .expect(200)
+      const { payment, orderPayableMinor } = detail.body as {
+        payment: { outstandingMinor: number }
+        orderPayableMinor: number
+      }
+      expect(orderPayableMinor).toBe(2 * payment.outstandingMinor)
+      const paid = await paymentOf(startedId(await payOrder(orderId)))
+      expect(paid.amountMinor).toBe(orderPayableMinor)
+    })
+
     it("404 on another customer's order", async () => {
       const { orderId } = await booked()
       expectRefused(await payOrder(orderId, 'test-customer'), 404, 'NOT_FOUND')

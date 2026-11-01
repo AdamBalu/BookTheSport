@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { Children, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
@@ -24,6 +24,7 @@ type PaymentMethodsProps = {
   cardsChosen: boolean
   onLeaveCards: () => void
   onCards: (offer: BookingBenefitOfferDto) => void
+  passes?: ReactNode
   credit?: ReactNode
   children?: ReactNode
 }
@@ -32,8 +33,9 @@ type PaymentMethodsProps = {
 // provider's name, or as "Benefitní karta" when there are several to pick from (G-B3, G-B7). With cards chosen the
 // remainder has its own group below (`RemainderMethods`), so here only the way back stays; before Payments, and where
 // a centre has no gateway, that way back is the desk. A customer who must prepay has only the benefit method (G-B4).
-// `credit`: its tile above them, with no tiles beneath when it covers everything (G-KC3). `children`: what happened to a
-// method (G-B5).
+// `credit`: its tile above them, with no tiles beneath when it covers everything (G-KC3). `passes`: their tiles on top,
+// with the benefit method right under them, since one tap picks one of them (G-V8). `children`: what happened to a method
+// (G-B5). With nothing to choose, as when a voucher covers everything, the block goes.
 export const PaymentMethods = ({
   method,
   atDesk,
@@ -42,6 +44,7 @@ export const PaymentMethods = ({
   cardsChosen,
   onLeaveCards,
   onCards,
+  passes,
   credit,
   children,
 }: PaymentMethodsProps) => {
@@ -65,12 +68,18 @@ export const PaymentMethods = ({
       return [{ value: WITHOUT_CARDS, title: t('checkout.withoutCards'), caption: null, icon: <CloseIcon /> }]
     return atDesk ? [{ value: PAY_AT_DESK, title: t('checkout.payAtDesk'), caption: null, icon: <CashIcon /> }] : []
   }
-  const options = cardsChosen ? [...wayBack(), ...cardsOption] : [...methodOptions, ...cardsOption]
+  const options = cardsChosen
+    ? [...wayBack(), ...cardsOption]
+    : passes
+      ? [...cardsOption, ...methodOptions]
+      : [...methodOptions, ...cardsOption]
+  if (!passes && !credit && options.length === 0 && Children.count(Children.toArray(children)) === 0) return null
   return (
     <Section aria-labelledby={headingId}>
       <Typography id={headingId} variant="subtitle1" component="h2">
         {t('checkout.payment')}
       </Typography>
+      {passes}
       {credit}
       {options.length > 0 && (
         <ChoiceGroup

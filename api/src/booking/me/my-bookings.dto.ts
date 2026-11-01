@@ -170,6 +170,10 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: 'integer' })
   gatewayMinor: number
 
+  /** What paying this booking online charges: all that its order owes, its other courts' too (BKG-5). */
+  @ApiProperty({ type: 'integer' })
+  orderPayableMinor: number
+
   /** The check-in code (CHK-1): only while the booking is upcoming and active; never logged, never in a URL. */
   @ApiProperty({ type: String, nullable: true })
   qrToken: string | null

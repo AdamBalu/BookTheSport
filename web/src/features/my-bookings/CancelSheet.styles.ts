@@ -32,6 +32,15 @@ export const FeeLine = styled('p', { shouldForwardProp: (prop) => prop !== 'warn
   }),
 )
 
+// Mockup .py-lines: what goes where, muted.
+export const TenderLines = styled('div')(({ theme }) => ({
+  ...theme.typography.caption,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(2),
+  color: theme.vars.palette.text.secondary,
+}))
+
 // Mockup .table without its shadow inside the sheet; the current tier row on the accent tint (.cu-row-now).
 export const TiersTable = styled(DataTable)(({ theme }) => ({
   borderRadius: tokens.space.radius,

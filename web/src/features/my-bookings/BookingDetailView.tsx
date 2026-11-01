@@ -29,6 +29,7 @@ import {
   SideCard,
   TitleRow,
   TitleText,
+  WholeOrderNote,
 } from './BookingDetailView.styles'
 import { BookingPolicyNote } from './BookingPolicyNote'
 import { CancelSheet } from './CancelSheet'
@@ -56,7 +57,10 @@ export const BookingDetailView = () => {
   const title = useRef<HTMLHeadingElement>(null)
   const payable = detail.data !== undefined && payableOnline(detail.data)
   const online = useOnlinePayment(payable)
-  const credit = usePayOrderFromCredit({ id: bookingId, orderId: detail.data?.orderId ?? '' }, payable)
+  const credit = usePayOrderFromCredit(
+    { id: bookingId, orderId: detail.data?.orderId ?? '', orderPayableMinor: detail.data?.orderPayableMinor ?? 0 },
+    payable,
+  )
   if (detail.isError)
     return NO_SUCH_BOOKING.includes(apiErrorStatus(detail.error) ?? 0) ? <NotFoundView /> : <ErrorView inline />
   if (!detail.data) return <BookingDetailSkeleton />
@@ -123,8 +127,17 @@ export const BookingDetailView = () => {
                   filled={credit.drawMinor === 0}
                   disabled={credit.spending}
                   orderId={booking.orderId}
-                  label={t('payOnline.actionAmount', { price: copy.money(booking.payment.outstandingMinor) })}
+                  label={t('payOnline.actionAmount', { price: copy.money(booking.orderPayableMinor) })}
                 />
+              )}
+              {payable && booking.orderPayableMinor !== booking.payment.outstandingMinor && (
+                <WholeOrderNote variant="caption" component="p">
+                  {booking.siblings.length > 0
+                    ? t('payOnline.wholeOrderWith', {
+                        courts: copy.courts(booking.siblings.map((s) => s.resourceName)),
+                      })
+                    : t('payOnline.wholeOrder')}
+                </WholeOrderNote>
               )}
               <CardPaperButton
                 fullWidth

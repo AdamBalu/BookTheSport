@@ -421,6 +421,15 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - W1: a limit below the uses so far is refused in the field before the api: "Limit nemůže být nižší, než kolikrát už byl kód použitý." `GET /catalogue/activities` is filtered by `bookable` in the court dialog, the price lists and the pay-later dialogs.
 - W1: `customerGroups.joinCaption.membership`, `.joinOptionCaption.membership` and `.validity.membership` ("Podle členství") added. The list reads the validity from the rule, since the api keeps such a group `permanent`.
 
+- W3: the pass tiles sit above credit's tile with the benefit method right under them only when a pass is on offer (G-V8); with none the methods keep the G-B3 order. The tile is a checkbox like credit's, because it can be tapped off; passes exclude each other in state, and a tap on another moves the choice.
+- W3: `/codes/check` runs first, then a quote asks with the code. So what a code is, a second of a kind, a discount beside a pass and a voucher where the sport takes none are refused before any price moves, and only the check's own attempts count. A code the quote or the confirmation stops taking comes off and goes back to the field with its reason. The api names the code, not which one, so with both applied a `CODE_*` takes both off.
+- W3: a tap on a pass with a discount applied refuses with the field's copy rather than taking the discount off (G-V8's "never silently replaced").
+- W3: the confirm button now waits for the quote of the last choice in every state, not only for a gateway payment or a draw (`cards.waiting` is gone). It also closes the QE note from Payments W2, where a label could be read before the quote refreshed.
+- W3: the voucher's code is sent only when the quote says it spends something: with a pass covering everything the row and the code stay out of the confirmation, so an expired voucher can't refuse an order it pays nothing of.
+- W3: the customer's cancel states the refund's tenders only when a voucher paid part (`booking.voucherMinor > 0`), as G-V11 draws; a booking paid by card alone keeps the sheet it had. Where the centre refunds to credit, everything but voucher money reads "na váš kredit".
+- W3: "Platba" on the detail stays only for credit, gateway or money due beside a pass or voucher. With a pass there is no figure for what it settled, so other money there (a desk add-on) shows no line.
+- W3, the owner's bug: `MyBookingDto.orderPayableMinor` is `payableRows` summed, the sum `POST /me/orders/:id/payments` charges (and `me-credit-spend` draws from), through `Settlement.payableOf`. "Zaplatit online" and "Zaplatit z kreditu" on the detail both read it, so `usePayOrderFromCredit` no longer reads the order.
+
 ### Deviations
 
 - W2 follow-up (G-V6 blocked): the drawn note gains "Zaplatit dluh {amount}" to the wallet, patched into the frames. G-V5 gains a debtor's frame.
@@ -430,6 +439,10 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - W2 (G-V7): cancelled and failed say "Peníze se nepohnuly a produkt jste nezískali." (`paymentReturn.productPayment`, by the orchestrator) instead of the drawn "Nic jsme neprodali. Můžete to zkusit znovu."
 - W2 (G-V6 blocked): the note comes after the tap, because no read says the customer is blocked before `start` answers. `BOOKING_BLOCKED` is the staff block, so it reads `payOnline.blocked`; the drawn debt sentence is for a debt, which the page reads beforehand (the W2 follow-up in Design decisions).
 - W2 (G-V6 consent): the consent shows after the first tap: `ShopProductDto` has no terms field, the version comes from 409 `TERMS_CONSENT_REQUIRED`.
+- W3, strict, the owner's request: on the booking detail a caption under the pay buttons, "Zaplatíte celou objednávku, tedy i {courts}.", shown when the order's sum differs from the court's. Not drawn on G-P6.
+- W3, not drawn: "Jeden poukaz už je použitý. Nejdřív ho odeberte." beside the drawn line for a discount code, "Poukazem tento sport zaplatit nejde." for a sport that takes no voucher, and "{amount} na váš kredit" on the customer's cancel (the staff frame's is "na kredit zákazníka").
+- W3: D3 shipped, the field has no example placeholder.
+- W3: G-V8 draws the refusal under the field, so a discount refused from a tap on a pass tile shows there, below the methods; on a phone it may need a scroll.
 
 - M2 was wrong, and so is §15 case 1: **the hold already enforces the activity's horizon for every customer.** `assertWindowsBookable` resolves with `audience: customer`, whose `customerLastDate` empties `bookable` past the horizon, and `bookings.e2e-spec` has pinned it ("past, beyond the horizon, closed hours"); that test passes on `4b65bcb6`, before this task. So V4 adds no second check to `assertBookable`, and no existing test changes. What really stood in MEM-1's way is the opposite: that same cut would have refused a member's wider date. `AvailabilityQuery` gains `lastDate`, passed by the hold, the confirmation and the picker reads; `test/booking/horizon.e2e-spec.ts` pins both. `watches.service.ts` needed no change, since it goes through `getSlots`.
 
@@ -535,6 +548,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 ### Open questions
 
+- W3, for the owner: a customer who must prepay, with a pass on offer and nothing chosen, sees the tile and a sleeping button with no line saying why. G-V8 draws the note only for "voucher only". A tap on the tile wakes it.
+- W3, for QE: Sever's frames are covered by component tests only: the seed sells no voucher there and the shop is desk only.
 
 - V4, for V7, V9 and W2: `PRODUCT_NOT_ON_SALE` has no cs or en copy in `web/` yet (`errors.*`), because no route answers it until V7 and V9. Whichever web task first shows a sale adds it.
 

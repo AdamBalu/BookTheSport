@@ -166,6 +166,9 @@ describe('Checkout with benefit cards', () => {
     expect(screen.queryByText('How many cards will you bring?')).not.toBeInTheDocument()
     expect(screen.getByText('Total')).toBeInTheDocument()
     expect(screen.getByText('You pay at the reception on arrival.')).toBeInTheDocument()
+    await waitFor(async () => {
+      expect(await confirmButton()).toBeEnabled()
+    })
     await user.click(await confirmButton())
     await waitFor(() => {
       expect(confirms).toHaveLength(1)
