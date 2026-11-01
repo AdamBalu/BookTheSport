@@ -1,6 +1,8 @@
 {
   "nav": {
     "label": "Hlavní navigace",
+    "collapse": "Sbalit nabídku",
+    "expand": "Rozbalit nabídku",
     "home": "{{centre}} – úvodní stránka",
     "profile": "Profil",
     "staff": "Personál",

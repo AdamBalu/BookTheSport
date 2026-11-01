@@ -6,7 +6,7 @@ import { focusRing, layout } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { CentreHomeLink } from 'src/components/CentreHomeLink'
 
-const { calendar, space, type } = mockupTokens
+const { calendar, customerNav, space, type } = mockupTokens
 
 export const Shell = styled('div')(({ theme }) => ({
   minHeight: '100dvh',
@@ -15,16 +15,22 @@ export const Shell = styled('div')(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
 }))
 
-// Desktop top bar (mockup .cd-top); the phone uses the bottom tab bar instead.
+// Desktop top bar (mockup .cd-top, screen-customer-nav N1): a floating card on the page's own side edges, which stops
+// with the widest page; the phone uses the bottom tab bar instead.
 export const TopBar = styled('header')(({ theme }) => ({
   display: 'none',
   [theme.breakpoints.up('md')]: {
     display: 'flex',
     alignItems: 'center',
     gap: theme.spacing(layout.gap),
-    padding: theme.spacing(layout.gap, 12),
+    alignSelf: 'center',
+    width: `calc(100% - ${theme.spacing(layout.pageInset * 2)})`,
+    maxWidth: calendar.pageMaxWidth - 2 * customerNav.pageInset,
+    marginTop: customerNav.edge,
+    padding: theme.spacing(4, 6),
+    borderRadius: tokens.space.radiusContainer,
     backgroundColor: theme.vars.palette.background.paper,
-    boxShadow: `0 ${String(space.hairline)}px 0 ${theme.vars.palette.divider}`,
+    boxShadow: theme.vars.palette.shadow.container,
   },
 }))
 
@@ -65,7 +71,7 @@ export const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'page
     [theme.breakpoints.up('md')]: {
       maxWidth: page === 'column' ? space.contentMaxWidth : calendar.pageMaxWidth,
       margin: '0 auto',
-      padding: theme.spacing(14, 12, 18),
+      padding: theme.spacing(14, layout.pageInset, 18),
     },
     ...(page === 'home' && {
       [theme.breakpoints.up(calendar.horizontalFrom)]: { padding: theme.spacing(16, 16, 20) },

@@ -40,7 +40,8 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   - a whole tile, a muted one too, opens that sport's picker;
   - on a phone the photo comes after the tiles; on a wide screen it sits beside them and ends on the same line, up to 660 px tall;
   - an odd number of sports leaves no half row empty: the last tile takes the whole row;
-  - on a very wide screen (2560 px) the page stops at the calendar's width and is centred, while the top bar stays full width.
+  - on a very wide screen (2560 px) the page stops at the calendar's width and is centred, and the navigation stops or moves with it (below).
+- [ ] The desktop navigation is a floating rounded bar on the page's own edges. From 2529 px of window (a maximised browser on a 2560 px screen at 100% scaling) it is a floating card in the left margin, on every customer page. "Sbalit nabídku" narrows it to icons, the page does not move, a name shows on hover and on keyboard focus, and a reload keeps the choice. A phone keeps its bottom tabs.
 - [ ] Photos: the "1 / 3" counter and the arrows in the corner move the photos, and the press effect is subtle.
 - [ ] One info card holds hours, address and contact (three columns on a wide screen). "Celý týden" opens with an animation, and "Navigovat" beside the map thumbnail opens directions.
 - [ ] Documents close the page as quiet text links: Obchodní podmínky, Provozní řád, Ochrana osobních údajů.

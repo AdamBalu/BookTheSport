@@ -78,6 +78,7 @@ export const layout = {
   card: tokens.space.cardPadding / SPACING_UNIT,
   chipY: tokens.space.gap / SPACING_UNIT,
   chipX: (tokens.space.cardPadding * 0.8) / SPACING_UNIT,
+  pageInset: mockupTokens.customerNav.pageInset / SPACING_UNIT,
 } as const
 
 export const px = (value: number) => `${value.toString()}px`

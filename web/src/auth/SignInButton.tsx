@@ -1,25 +1,14 @@
 import { useTranslation } from 'react-i18next'
-import { useSnackbar } from 'notistack'
 import { Button } from '@mui/material'
 
-import { useAuthActions } from './useAuthActions'
+import { useSignIn } from './useSignIn'
 
-// The guest's "Přihlásit se" (screen-public-home app bar); sign-in returns to the start page, which picks the shell.
+// The guest's "Přihlásit se" (screen-public-home app bar).
 export const SignInButton = ({ className }: { className?: string }) => {
   const { t } = useTranslation()
-  const { signIn } = useAuthActions()
-  const { enqueueSnackbar } = useSnackbar()
+  const signIn = useSignIn()
   return (
-    <Button
-      className={className}
-      variant="text"
-      size="small"
-      onClick={() => {
-        signIn().catch(() => {
-          enqueueSnackbar(t('auth.signInUnavailable'), { variant: 'error' })
-        })
-      }}
-    >
+    <Button className={className} variant="text" size="small" onClick={signIn}>
       {t('auth.signIn')}
     </Button>
   )

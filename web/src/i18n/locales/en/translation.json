@@ -1,6 +1,8 @@
 {
   "nav": {
     "label": "Main navigation",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
     "home": "{{centre}} – home page",
     "profile": "Profile",
     "staff": "Staff",

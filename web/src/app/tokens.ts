@@ -347,6 +347,18 @@ export const mockupTokens = {
     dockLayer: 6,
     foldFrom: 3,
   },
+  // The customer's desktop navigation (screen-customer-nav). `pageInset` is the page's side padding; `scrollbarRoom` is
+  // the widest classic scrollbar, which a window's width includes and the centred page's margin does not.
+  customerNav: {
+    sideWidth: 208,
+    railWidth: 60,
+    edge: 16,
+    gap: 16,
+    pageInset: 24,
+    scrollbarRoom: 17,
+    morph: 180,
+    label: 120,
+  },
   calendar: {
     horizontalFrom: 1280,
     wideFrom: 1800,
