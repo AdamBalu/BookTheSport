@@ -4,23 +4,12 @@ import { matchPath, useLocation } from 'react-router'
 
 import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
-import { Avatar } from 'src/components/Avatar'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
-import { initials } from 'src/utils/initials'
 
-import {
-  AccountLink,
-  Main,
-  Shell,
-  TabBar,
-  TabLink,
-  TopBar,
-  TopBarLogo,
-  TopNav,
-  TopNavLink,
-} from './CustomerLayout.styles'
+import { AccountMenu } from './AccountMenu'
+import { Main, Shell, TabBar, TabLink, TopBar, TopBarLogo, TopNav, TopNavLink } from './CustomerLayout.styles'
 import { CustomerSideNav } from './CustomerSideNav'
 import {
   BOOK_ACTIVITY_ROUTE,
@@ -35,8 +24,8 @@ import { useSideNavFits } from './useSideNav'
 
 // Customer shell (screen-customer-nav, screen-account-profile): phone bottom tab bar; desktop floating top bar, or the
 // side navigation where the page's left margin holds it. A guest (the public pages, screen-public-home) gets
-// "Přihlásit se" and no tab bar. The desktop reaches the profile through the avatar alone (owner 2026-10-31); the phone
-// keeps its tab.
+// "Přihlásit se" and no tab bar. The desktop reaches the profile through the account menu alone (owner 2026-11-01); the
+// phone keeps its tab.
 export const CustomerLayout = () => {
   const { t } = useTranslation()
   const auth = useAuth()
@@ -54,7 +43,7 @@ export const CustomerLayout = () => {
   return (
     <Shell>
       {sideNavFits ? (
-        <CustomerSideNav items={desktopItems} profile={profile} guest={guest} />
+        <CustomerSideNav items={desktopItems} guest={guest} />
       ) : (
         <TopBar>
           <TopBarLogo />
@@ -66,11 +55,7 @@ export const CustomerLayout = () => {
               </TopNavLink>
             ))}
           </TopNav>
-          {profile && (
-            <AccountLink to={PROFILE_ROUTE} aria-label={t('nav.account')}>
-              <Avatar aria-hidden>{initials(profile.firstName, profile.lastName)}</Avatar>
-            </AccountLink>
-          )}
+          <AccountMenu placement="bar" />
           {guest && <SignInButton />}
         </TopBar>
       )}

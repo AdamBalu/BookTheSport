@@ -360,6 +360,11 @@ export const mockupTokens = {
     scrollbarRoom: 17,
     morph: 180,
     label: 120,
+    accountMinWidth: 96,
+    accountShrink: 1000,
+    accountMaxWidth: 200,
+    accountMenuWidth: 330,
+    accountMenuEnter: 150,
   },
   calendar: {
     horizontalFrom: 1280,

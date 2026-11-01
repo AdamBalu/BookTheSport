@@ -122,7 +122,7 @@
   ],
   "specs": {
     "accounts-sign-in.spec.ts": ["web/src/features/account/**"],
-    "customer-nav.spec.ts": ["web/src/app/CustomerLayout*", "web/src/app/CustomerSideNav*", "web/src/app/useSideNav.ts", "web/src/app/useCustomerNavItems.tsx"],
+    "customer-nav.spec.ts": ["web/src/app/CustomerLayout*", "web/src/app/CustomerSideNav*", "web/src/app/AccountMenu*", "web/src/app/useSideNav.ts", "web/src/app/useCustomerNavItems.tsx"],
     "admin-booking-rules.spec.ts": ["web/src/features/booking-rules/**", "api/src/booking/**"],
     "admin-customer-groups.spec.ts": ["web/src/features/customer-groups/**", "api/src/pricing/**"],
     "product-start-date.spec.ts": ["web/src/features/passes/**", "web/src/components/product-sale/**", "api/src/products/sales/**", "api/src/products/holdings/**"],

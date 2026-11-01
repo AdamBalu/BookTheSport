@@ -11,7 +11,7 @@ import { mockupTokens, tokens } from './tokens'
 
 const { customerNav, space } = mockupTokens
 
-const RAIL = '[data-collapsed="true"]'
+export const RAIL = '[data-collapsed="true"]'
 const ITEM = ':is(a, button)'
 
 // Mockup .cn-side: fixed in the page's empty left margin, so collapsing it moves nothing else.
@@ -61,10 +61,14 @@ export const SideLink = styled(NavLink)(({ theme }) => sideItem(theme))
 
 export const SideButton = styled(ButtonBase)(({ theme }) => ({ ...sideItem(theme), justifyContent: 'flex-start' }))
 
-export const SideAccountLink = styled(NavLink)(({ theme }) => ({
+export const SideAccountButton = styled(ButtonBase)(({ theme }) => ({
   ...sideItem(theme),
+  justifyContent: 'flex-start',
   gap: theme.spacing(3),
-  paddingInline: theme.spacing(2, 5),
+  paddingInline: theme.spacing(2, 3),
+  '&[aria-expanded="true"]': { backgroundColor: theme.vars.palette.accentTint },
+  // The chevron narrows with the card as it morphs out of the rail, rather than sticking out of it.
+  '& > svg': { flexShrink: 1, minWidth: 0 },
 }))
 
 export const SideHomeLink = styled(Link)(({ theme }) => ({

@@ -45,17 +45,6 @@ export const TopNavLink = styled(NavLink)(({ theme }) => ({
   ...focusRing(theme),
 }))
 
-export const AccountLink = styled(NavLink)(({ theme }) => ({
-  width: tokens.space.minTarget,
-  height: tokens.space.minTarget,
-  borderRadius: space.controlRadius,
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  textDecoration: 'none',
-  ...focusRing(theme),
-}))
-
 type MainPage = 'column' | 'wide' | 'home'
 
 // The booking picker breaks out of the 1120 px customer column up to 2080 px, centred (screen-booking-calendar C9);

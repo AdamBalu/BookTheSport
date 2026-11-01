@@ -379,7 +379,9 @@ describe('ProfileView', () => {
 
       expect(await screen.findByText('Your details are saved.')).toBeInTheDocument()
       expect(body).toEqual({ firstName: 'Jana', lastName: 'Nováková', phone: null })
-      expect(await screen.findByText('test-customer@example.com')).toBeInTheDocument()
+      expect(
+        await within(screen.getByRole('main', { hidden: true })).findByText('test-customer@example.com'),
+      ).toBeInTheDocument()
     })
 
     it('shows the api error copy and keeps the dialog open', async () => {

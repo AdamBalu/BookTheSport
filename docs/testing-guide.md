@@ -42,6 +42,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   - an odd number of sports leaves no half row empty: the last tile takes the whole row;
   - on a very wide screen (2560 px) the page stops at the calendar's width and is centred, and the navigation stops or moves with it (below).
 - [ ] The desktop navigation is a floating rounded bar on the page's own edges. From 2529 px of window (a maximised browser on a 2560 px screen at 100% scaling) it is a floating card in the left margin, on every customer page. "Sbalit nabídku" narrows it to icons, the page does not move, a name shows on hover and on keyboard focus, and a reload keeps the choice. A phone keeps its bottom tabs.
+- [ ] **Account menu (desktop only):** the bar shows your e-mail and your credit here, also "0 Kč". A click opens a menu on the raised surface with the e-mail in full, Motiv, Jazyk and "Nastavení profilu". Theme and language apply at once and match Profil both ways. Esc, a click outside and any navigation close it. On the collapsed rail only the avatar shows, and the menu opens beside it.
 - [ ] Photos: the "1 / 3" counter and the arrows in the corner move the photos, and the press effect is subtle.
 - [ ] One info card holds hours, address and contact (three columns on a wide screen). "Celý týden" opens with an animation, and "Navigovat" beside the map thumbnail opens directions.
 - [ ] Documents close the page as quiet text links: Obchodní podmínky, Provozní řád, Ochrana osobních údajů.

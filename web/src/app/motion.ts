@@ -33,7 +33,7 @@ const rise = (distance: number) => keyframes`from { opacity: 0; transform: trans
 
 export const enterAnimation = (distance: number, delay = 0, duration: number = motion.enter): CSSObject => ({
   animation: `${rise(distance)} ${ms(duration)} ${motion.ease} ${ms(delay)} backwards`,
-  [reducedMotion]: { animation: `${fade} ${ms(motion.enter / 2)} linear ${ms(delay / 2)} backwards` },
+  [reducedMotion]: { animation: `${fade} ${ms(duration / 2)} linear ${ms(delay / 2)} backwards` },
 })
 
 // The step-th item of a sequence rises after the ones before it; from the cap on, together with the last staggered one.
