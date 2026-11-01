@@ -64,6 +64,19 @@ const IS_MONEY = Prisma.sql`(
   OR COALESCE((details->>'refundMinor')::numeric, 0) > 0
 )`
 
+const LOG_ORDER = Prisma.sql`created_at DESC, source, id DESC`
+
+/** One row of the union per source; the first names the columns. */
+const AUDIT_COLUMNS = Prisma.sql`'audit'::text AS source, id, created_at, actor_account_id, actor_kind::text AS actor_kind,
+  entity_type AS kind, entity_id AS object_id, old_values, new_values,
+  NULL::text AS to_status, false AS money, NULL::uuid AS support_grant_id`
+const EVENT_COLUMNS = Prisma.sql`'event'::text, id, created_at, actor_account_id, actor_kind::text,
+  kind::text, booking_id::text, NULL::jsonb, details,
+  to_status::text, ${IS_MONEY}, NULL::uuid`
+const VIEW_COLUMNS = Prisma.sql`'view'::text, id, created_at, actor_account_id, NULL::text,
+  kind::text, customer_profile_id::text, NULL::jsonb, NULL::jsonb,
+  NULL::text, false, support_grant_id`
+
 const toCount = (value: bigint): number => {
   const count = Number(value)
   if (!Number.isSafeInteger(count)) throw new Error(`The log total ${value.toString()} is not a safe integer.`)
@@ -83,7 +96,7 @@ export class AuditLogRepository {
     filter: ResolvedFilter,
     page: { limit: number; offset: number },
   ): Promise<{ rows: RawLogRow[]; total: number }> {
-    const rows = await this.read(tx, filter, page.limit, page.offset)
+    const rows = await this.readPage(tx, filter, page.limit, page.offset)
     const [count] = await tx.$queryRaw<{ total: bigint }[]>`
       SELECT
         (SELECT count(*) FROM audit_log_entry WHERE ${this.auditWhere(filter)})
@@ -93,39 +106,67 @@ export class AuditLogRepository {
     return { rows, total: toCount(count.total) }
   }
 
+  /**
+   * The newest `cap` rows in full. Each branch stops at its own `cap` through its index. A file reads every row it sorts,
+   * so going through the keys first only adds the second lookup: 4.0 s against 3.3 s for 50 000 rows.
+   */
   all(tx: TenantTx, filter: ResolvedFilter, cap: number): Promise<RawLogRow[]> {
-    return this.read(tx, filter, cap, 0)
+    return tx.$queryRaw<RawLogRow[]>`
+      SELECT * FROM (
+        (SELECT ${AUDIT_COLUMNS}
+         FROM ${this.matching(Prisma.sql`audit_log_entry`, this.auditWhere(filter), filter)}
+         ORDER BY created_at DESC, id DESC LIMIT ${cap})
+        UNION ALL
+        (SELECT ${EVENT_COLUMNS}
+         FROM ${this.matching(Prisma.sql`booking_event`, this.eventWhere(filter), filter)}
+         ORDER BY created_at DESC, id DESC LIMIT ${cap})
+        UNION ALL
+        (SELECT ${VIEW_COLUMNS}
+         FROM ${this.matching(Prisma.sql`audit_personal_data_access`, this.viewWhere(filter), filter)}
+         ORDER BY created_at DESC, id DESC LIMIT ${cap})
+      ) AS log
+      ORDER BY ${LOG_ORDER}
+      LIMIT ${cap}`
   }
 
   /**
-   * Each branch stops at its own `limit + offset` newest rows through its index, which is all the outer page can need.
-   * The order is total: equal instants fall back on the source and the id, so a page boundary neither repeats nor loses
-   * a row (Review Focus 1).
+   * One page, sorted on the keys alone: each branch stops at its own `limit + offset` newest keys, which is all the outer
+   * page can need, and only the page's own rows are read in full. An offset is reached by walking every row above it, so
+   * the keys must come from the index without the heap: `(centre_id, created_at, id, …)` holds them and the plain filters
+   * (1 700 ms → 160 ms in the branches for 457 000 rows). The order is total: equal instants fall back on the source
+   * and the id, so a page boundary neither repeats nor loses a row (Review Focus 1).
    */
-  private read(tx: TenantTx, filter: ResolvedFilter, limit: number, offset: number): Promise<RawLogRow[]> {
+  private readPage(tx: TenantTx, filter: ResolvedFilter, limit: number, offset: number): Promise<RawLogRow[]> {
     const branch = limit + offset
     return tx.$queryRaw<RawLogRow[]>`
+      WITH page AS MATERIALIZED (
+        SELECT source, id, created_at FROM (
+          (SELECT 'audit'::text AS source, id, created_at
+           FROM ${this.matching(Prisma.sql`audit_log_entry`, this.auditWhere(filter), filter)}
+           ORDER BY created_at DESC, id DESC LIMIT ${branch})
+          UNION ALL
+          (SELECT 'event', id, created_at
+           FROM ${this.matching(Prisma.sql`booking_event`, this.eventWhere(filter), filter)}
+           ORDER BY created_at DESC, id DESC LIMIT ${branch})
+          UNION ALL
+          (SELECT 'view', id, created_at
+           FROM ${this.matching(Prisma.sql`audit_personal_data_access`, this.viewWhere(filter), filter)}
+           ORDER BY created_at DESC, id DESC LIMIT ${branch})
+        ) AS keys
+        ORDER BY ${LOG_ORDER}
+        LIMIT ${limit} OFFSET ${offset}
+      )
       SELECT * FROM (
-        (SELECT 'audit' AS source, id, created_at, actor_account_id, actor_kind::text AS actor_kind,
-           entity_type AS kind, entity_id AS object_id, old_values, new_values,
-           NULL::text AS to_status, false AS money, NULL::uuid AS support_grant_id
-         FROM ${this.matching(Prisma.sql`audit_log_entry`, this.auditWhere(filter), filter)}
-         ORDER BY created_at DESC, id DESC LIMIT ${branch})
+        (SELECT ${AUDIT_COLUMNS} FROM audit_log_entry
+         WHERE centre_id = app_current_centre_id() AND id IN (SELECT id FROM page WHERE source = 'audit'))
         UNION ALL
-        (SELECT 'event', id, created_at, actor_account_id, actor_kind::text,
-           kind::text, booking_id::text, NULL::jsonb, details,
-           to_status::text, ${IS_MONEY}, NULL::uuid
-         FROM ${this.matching(Prisma.sql`booking_event`, this.eventWhere(filter), filter)}
-         ORDER BY created_at DESC, id DESC LIMIT ${branch})
+        (SELECT ${EVENT_COLUMNS} FROM booking_event
+         WHERE centre_id = app_current_centre_id() AND id IN (SELECT id FROM page WHERE source = 'event'))
         UNION ALL
-        (SELECT 'view', id, created_at, actor_account_id, NULL::text,
-           kind::text, customer_profile_id::text, NULL::jsonb, NULL::jsonb,
-           NULL::text, false, support_grant_id
-         FROM ${this.matching(Prisma.sql`audit_personal_data_access`, this.viewWhere(filter), filter)}
-         ORDER BY created_at DESC, id DESC LIMIT ${branch})
+        (SELECT ${VIEW_COLUMNS} FROM audit_personal_data_access
+         WHERE centre_id = app_current_centre_id() AND id IN (SELECT id FROM page WHERE source = 'view'))
       ) AS log
-      ORDER BY created_at DESC, source, id DESC
-      LIMIT ${limit} OFFSET ${offset}`
+      ORDER BY ${LOG_ORDER}`
   }
 
   /**

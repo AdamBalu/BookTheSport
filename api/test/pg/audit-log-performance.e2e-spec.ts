@@ -25,6 +25,8 @@ const PROFILES = 5_000
 const BOOKINGS = 20_000
 const WEB_PAGE_SIZE = 50
 const DEEP_REQUESTS = 20
+/** A page of the 92-day list at this scale, the middle or the end: a log only grows, and the transaction ends at 5 s. */
+const DEEP_BUDGET_MS = 1_000
 const WARM_UP = 5
 const REQUESTS = 40
 /** Design §4: p95 for a 30-day window at 1 000 000 rows in the centre. */
@@ -193,30 +195,36 @@ describe('Audit log performance (ADM-5)', () => {
   }, 900_000)
 
   // The pager reaches the last page in one click. It is the deepest offset a list has: each branch reads the whole list.
-  it('reaches the last page of a long list within the tenant transaction', async () => {
+  it(`reaches any page of the longest list within ${String(DEEP_BUDGET_MS)} ms`, async () => {
     const to = todayIn(TZ)
-    const mix: [string, Record<string, string | number>][] = [
-      ['30 days', {}],
-      ['30 days, bookings', { category: 'bookings' }],
-      ['30 days, staff', { actorAccountId: reception }],
-      ['92 days', { from: addDays(to, -91), to }],
+    const days30 = {}
+    const days92 = { from: addDays(to, -91), to }
+    const mix: [string, Record<string, string | number>, number][] = [
+      ['30 days, last', days30, 1],
+      ['30 days, bookings', { category: 'bookings' }, 1],
+      ['30 days, staff', { actorAccountId: reception }, 1],
+      ['92 days, first', days92, 0],
+      ['92 days, middle', days92, 0.5],
+      ['92 days, last', days92, 1],
     ]
     const report: string[] = []
-    let slowest = 0
-    for (const [name, query] of mix) {
+    const failures: string[] = []
+    for (const [name, query, depth] of mix) {
       const { body } = await timed(query)
-      const deepest = { ...query, pageSize: WEB_PAGE_SIZE, pageNumber: Math.ceil(body.total / WEB_PAGE_SIZE) - 1 }
-      expect((await timed(deepest)).body.data.length).toBeGreaterThan(0)
+      const pages = Math.ceil(body.total / WEB_PAGE_SIZE)
+      const pageNumber = Math.round((pages - 1) * depth)
+      const page = { ...query, pageSize: WEB_PAGE_SIZE, pageNumber }
+      expect((await timed(page)).body.data.length).toBeGreaterThan(0)
       const samples: number[] = []
-      for (let i = 0; i < DEEP_REQUESTS; i += 1) samples.push((await timed(deepest)).ms)
+      for (let i = 0; i < DEEP_REQUESTS; i += 1) samples.push((await timed(page)).ms)
       const { p50, p95, max } = summary(samples)
-      slowest = Math.max(slowest, max)
       report.push(
         `    ${name.padEnd(18)} total ${String(body.total).padStart(7)}  p50 ${p50.toFixed(1)} ms  p95 ${p95.toFixed(1)} ms  max ${max.toFixed(1)} ms`,
       )
+      if (max > DEEP_BUDGET_MS) failures.push(`${name}: max ${max.toFixed(1)} ms`)
     }
-    process.stdout.write(`\n  GET /audit-log, last page, ${String(DEEP_REQUESTS)} requests:\n${report.join('\n')}\n`)
-    expect(slowest).toBeLessThan(EXPORT_BUDGET_MS)
+    process.stdout.write(`\n  GET /audit-log, deep pages, ${String(DEEP_REQUESTS)} requests:\n${report.join('\n')}\n`)
+    expect(failures).toEqual([])
   }, 900_000)
 
   it('answers the actors list within the budget', async () => {

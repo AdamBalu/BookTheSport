@@ -373,7 +373,7 @@ model AuditLogEntry {
 
   @@unique([centreId, id])
   @@index([centreId, entityType, entityId, createdAt])
-  @@index([centreId, createdAt])
+  @@index([centreId, createdAt, id, entityType])
   @@index([centreId, actorAccountId, createdAt])
   @@map("audit_log_entry")
 }
@@ -640,7 +640,7 @@ model PersonalDataAccess {
   @@unique([centreId, id])
   @@index([centreId, customerProfileId, createdAt])
   @@index([centreId, actorAccountId, customerProfileId, createdAt])
-  @@index([centreId, createdAt])
+  @@index([centreId, createdAt, id, kind, actorAccountId])
   @@map("audit_personal_data_access")
 }
 
@@ -1712,7 +1712,7 @@ model BookingEvent {
 
   @@unique([centreId, id])
   @@index([centreId, bookingId])
-  @@index([centreId, createdAt])
+  @@index([centreId, createdAt, id, actorKind])
   @@index([centreId, actorAccountId, createdAt])
   @@map("booking_event")
 }

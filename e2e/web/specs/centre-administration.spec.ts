@@ -76,12 +76,16 @@ const chip = (page: Page, name: string) =>
 const reveal = async (page: Page, row: Locator) => {
   const next = nextPage(page)
   await expect(shownCount(page)).toBeVisible()
-  await expect(async () => {
-    if (!(await row.first().isVisible())) {
-      if (await next.isEnabled()) await next.click()
-      await expect(row.first()).toBeVisible({ timeout: 1000 })
-    }
-  }).toPass()
+  for (;;) {
+    // A page still on its way shows the previous rows: look only once it is in.
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0)
+    if (await row.first().isVisible()) return
+    if ((await next.count()) === 0 || !(await next.isEnabled())) break
+    const before = await shownCount(page).innerText()
+    await next.click()
+    await expect(shownCount(page)).not.toHaveText(before)
+  }
+  await expect(row.first()).toBeVisible()
 }
 const staffSelect = (page: Page) => page.getByRole('button', { name: /^Personál:/ })
 const clearFilters = (page: Page) => page.getByRole('button', { name: /^Zrušit filtry \(\d+\)$/ })
