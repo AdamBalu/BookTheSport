@@ -335,6 +335,7 @@
     "platform-foundation.spec.ts": ["web/src/platform/**", "api/src/platform/**"],
     "platform-snapshots.spec.ts": ["web/src/platform/**", "api/src/platform/**"],
     "pricing-api.spec.ts": ["api/src/pricing/**", "e2e/web/support/pricing.ts"],
+    "page-entrance.spec.ts": ["web/src/components/motion/**", "web/src/components/ShellOutlet.tsx", "web/src/app/motion.ts"],
     "public-opening-hours.spec.ts": [
       "web/src/features/public-site/**",
       "web/src/features/opening-hours/**",

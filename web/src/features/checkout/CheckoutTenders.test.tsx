@@ -741,7 +741,7 @@ describe('CheckoutView, passes and codes', () => {
     it('no voucher and no pass where the sport takes none: the prepay state', async () => {
       renderCheckout({ methods: [], voucherAccepted: false })
 
-      expect(await screen.findByRole('link', { name: /Choose|Back|time/i })).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Choose again' })).toBeInTheDocument()
       expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument()
     })
   })
