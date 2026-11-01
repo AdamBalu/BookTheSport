@@ -174,6 +174,7 @@ test('selling a pass for cash with change, then using it in "Přijmout platbu": 
 
   await panel.getByRole('button', { name: 'Vrátit vstupy' }).click()
   const giveBack = page.getByRole('dialog', { name: 'Vrátit vstupy' })
+  await expect(page.getByRole('dialog', { name: 'Vrátit vstupy' }).getByText('Zbude zaplatit')).toBeVisible()
   await expect(giveBack.getByText('Vstupy z permanentky (1) se vrátí.')).toBeVisible()
   await shoot(page, 'return-uses', DESKTOP)
   await giveBack.getByRole('button', { name: 'Vrátit vstupy' }).click()
