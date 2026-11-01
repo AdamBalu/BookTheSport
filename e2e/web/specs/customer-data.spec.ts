@@ -1277,9 +1277,16 @@ test.describe('Fidelity, strict: 390 and 1440 px, light and dark (G-D1 to G-D5)'
     await page.goto(centreUrl('jih', `/customers/${DESK.anonymised}`))
     await signInStaff(page, ADMIN)
     await expect(page.getByRole('heading', { level: 1, name: 'Anonymizovaný profil' })).toBeVisible()
-    const left = await page.getByText('Rezervace', { exact: true }).first().boundingBox()
-    const right = await page.getByText('Skupiny', { exact: true }).last().boundingBox()
-    expect(Math.abs((left?.y ?? 0) - (right?.y ?? 0))).toBeLessThanOrEqual(1)
+    // This profile keeps a debt, and its card opens the left column above "Rezervace", as on any card (G-C13): what stays
+    // level is the top of the two columns, the children of the grid.
+    const columnTop = (name: string) =>
+      page.getByRole('heading', { name, exact: true }).evaluate((heading) => {
+        let element: Element = heading
+        while (element.parentElement && getComputedStyle(element.parentElement).display !== 'grid')
+          element = element.parentElement
+        return element.getBoundingClientRect().top
+      })
+    expect(Math.abs((await columnTop('Rezervace')) - (await columnTop('Skupiny')))).toBeLessThanOrEqual(1)
     await expect(page.getByText('V žádné skupině', { exact: true })).toBeVisible()
     await expect(page.getByText('Žádné poznámky', { exact: true })).toBeVisible()
     await expect(page.getByText(/Zatím/)).toHaveCount(0)

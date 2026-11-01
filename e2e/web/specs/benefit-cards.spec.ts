@@ -1437,7 +1437,8 @@ test.describe('The 8-item checklist (strict; 360 and 1440 px, light and dark)', 
         await expectThemeColour(toPay(page).locator('span').last(), 'color', 'palette-text-primary')
         await expectMinTarget(fewer(page))
         await expectMinTarget(more(page))
-        await expectMinTarget(confirmButton(page))
+        // The card, on a centre with a gateway, so the button reads "Zaplatit" and not "Potvrdit rezervaci".
+        await expectMinTarget(page.getByRole('button', { name: /^Zaplatit \d/ }))
         await expect(fewer(page)).toBeDisabled()
         await expectNoHorizontalScroll(page)
         await expectNoRawKeys(page)
