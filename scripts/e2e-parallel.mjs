@@ -201,7 +201,8 @@ const mergeResults = (results) => {
 
 const minutes = (ms) => `${(ms / 60_000).toFixed(1)} min`
 
-const summaryText = (merged, totalMs) => {
+// `failedStacks`: { n, shard, message } of a stack that never ran its shard; `runnerError`: the run itself stopped early.
+export const summaryText = (merged, totalMs, failedStacks = [], runnerError = null) => {
   const sum = (key) => merged.reduce((total, shard) => total + shard[key], 0)
   const failures = merged.flatMap((shard) =>
     shard.tests
@@ -213,7 +214,12 @@ const summaryText = (merged, totalMs) => {
   )
   const crashed = merged.filter((shard) => shard.reportMissing || (shard.exitCode !== 0 && shard.failed === 0))
   const ok =
-    sum('failed') === 0 && sum('flaky') === 0 && crashed.length === 0 && merged.every((shard) => !shard.stackDied)
+    sum('failed') === 0 &&
+    sum('flaky') === 0 &&
+    crashed.length === 0 &&
+    merged.every((shard) => !shard.stackDied) &&
+    failedStacks.length === 0 &&
+    runnerError === null
   return {
     ok,
     text: [
@@ -222,6 +228,10 @@ const summaryText = (merged, totalMs) => {
         (shard) =>
           `  shard ${String(shard.shard)} (stack ${String(shard.stack)}): ${String(shard.passed)} passed, ${String(shard.failed)} failed, ${String(shard.skipped)} skipped, ${minutes(shard.wallMs)}, exit ${String(shard.exitCode)}, ${shard.specs.length.toString()} specs, log ${shard.log}`,
       ),
+      ...failedStacks.map(
+        ({ n, shard, message }) => `  shard ${String(shard)} did not run, stack ${String(n)} failed: ${message}`,
+      ),
+      ...(runnerError === null ? [] : [`  The run stopped early: ${runnerError}`]),
       ...crashed.map((shard) => `  shard ${String(shard.shard)} ended without a complete report: read its log.`),
       ...merged
         .filter((shard) => shard.stackDied)
@@ -305,30 +315,57 @@ const main = async () => {
   }
 
   let exitCode = 1
+  const results = []
+  const failedStacks = []
+  const failed = (shard, error) => {
+    const message = error instanceof Error ? error.message : String(error)
+    failedStacks.push({ n: shard.n, shard: shard.index, message })
+    console.error(`[shard ${String(shard.index)}] ${message}`)
+  }
+  let runnerError = null
   try {
     // Builds and the template once, before the stacks start at the same moment.
     const prepared = stackCommand('prepare', ...(preview ? ['--preview'] : []))
     if (prepared.status !== 0) throw new Error(`prepare failed:\n${prepared.stdout}\n${prepared.stderr}`)
-    await Promise.all(shards.map((shard) => startStack(shard.n, preview)))
-    console.log(`${String(shards.length)} stacks up in ${minutes(Date.now() - started)}`)
+    // Every start is waited for: stopping a stack another process is still bringing up would leave its servers behind.
+    const starts = await Promise.allSettled(shards.map((shard) => startStack(shard.n, preview)))
+    const up = shards.filter((shard, index) => {
+      const start = starts[index]
+      if (start.status === 'rejected') failed(shard, start.reason)
+      return start.status === 'fulfilled'
+    })
+    console.log(`${String(up.length)} of ${String(shards.length)} stacks up in ${minutes(Date.now() - started)}`)
 
-    const results = await Promise.all(shards.map((shard) => runShard(shard, reportDir)))
+    const runs = await Promise.allSettled(up.map((shard) => runShard(shard, reportDir)))
+    runs.forEach((run, index) => {
+      if (run.status === 'fulfilled') results.push(run.value)
+      else failed(up[index], run.reason)
+    })
     if (budget) {
       budget.started = true
-      await startStack(budget.n, true)
-      results.push(await runShard(budget, reportDir))
+      try {
+        await startStack(budget.n, true)
+        results.push(await runShard(budget, reportDir))
+      } catch (error) {
+        failed(budget, error)
+      }
     }
+  } catch (error) {
+    runnerError = error instanceof Error ? error.message : String(error)
+    console.error(runnerError)
+  } finally {
+    // What the shards that ran found is the report, whatever else went wrong; then everything started here stops.
     const merged = mergeResults(results)
     const totalMs = Date.now() - started
-    const { ok, text } = summaryText(merged, totalMs)
-    writeFileSync(join(reportDir, 'merged.json'), JSON.stringify({ ok, totalMs, shards: merged }, null, 2))
+    const { ok, text } = summaryText(merged, totalMs, failedStacks, runnerError)
+    writeFileSync(
+      join(reportDir, 'merged.json'),
+      JSON.stringify({ ok, totalMs, failedStacks, runnerError, shards: merged }, null, 2),
+    )
     writeFileSync(join(reportDir, 'summary.txt'), `${text}\n`)
     console.log(`\n${text}\nReport: ${reportDir}`)
-    if (args.includes('--record-durations')) recordDurations(merged.slice(0, shards.length))
+    if (args.includes('--record-durations')) recordDurations(merged.filter((shard) => shard.shard <= shards.length))
     exitCode = ok ? 0 : 1
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error))
-  } finally {
     stopStacks()
   }
   process.exit(exitCode)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { findMapProblems, globToRegExp, selectSpecs } from './e2e-affected.mjs'
-import { flattenReport, planShards } from './e2e-parallel.mjs'
+import { flattenReport, planShards, summaryText } from './e2e-parallel.mjs'
 import { addressesOf, stackDatabase } from './test-stack.mjs'
 
 const MAP = {
@@ -85,6 +85,32 @@ test('shards balance by duration and keep a sameShard group together', () => {
 
 test('a run of fewer specs than shards uses only the shards it needs', () => {
   assert.equal(planShards(['a'], { a: 1 }, [{ specs: ['z', 'y'] }], 4).length, 1)
+})
+
+test('a stack that did not start fails the summary, which still has what the others found', () => {
+  const shard = {
+    shard: 1,
+    stack: 41,
+    specs: ['a.spec.ts'],
+    exitCode: 0,
+    wallMs: 1000,
+    log: 'shard-1.log',
+    reportMissing: false,
+    stackDied: null,
+    restarts: [],
+    passed: 3,
+    failed: 0,
+    flaky: 0,
+    skipped: 0,
+    tests: [],
+  }
+  assert.equal(summaryText([shard], 1000).ok, true)
+  const { ok, text } = summaryText([shard], 1000, [{ n: 45, shard: 5, message: 'Stack 45 did not start: boom' }])
+  assert.equal(ok, false)
+  assert.match(text, /3 passed/)
+  assert.match(text, /shard 5 did not run, stack 45 failed: Stack 45 did not start: boom/)
+  assert.equal(summaryText([], 1000, [], 'prepare failed').ok, false)
+  assert.match(summaryText([], 1000, [], 'prepare failed').text, /The run stopped early: prepare failed/)
 })
 
 test('the report is flattened with file names and the first error line', () => {

@@ -436,7 +436,13 @@ const commandLineOf = (pid) => {
 // A process id can be reused after a reboot: stop it only while its command line is still the one started here.
 const stopProcess = async ({ pid, marker, name }) => {
   if (!isAlive(pid)) return
-  if (!toPosix(commandLineOf(pid)).includes(marker)) {
+  // An empty answer under load (PowerShell started for every question) is no answer: ask again, or a server stays behind.
+  let commandLine = commandLineOf(pid)
+  for (let i = 0; i < 3 && commandLine.trim() === '' && isAlive(pid); i += 1) {
+    await sleep(500)
+    commandLine = commandLineOf(pid)
+  }
+  if (!toPosix(commandLine).includes(marker)) {
     log(`left ${String(pid)} alone: it is no longer this stack's ${name}`)
     return
   }
