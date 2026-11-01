@@ -18,8 +18,9 @@ const startOf = ({ providerId, maxCards }: BookingBenefitOfferDto, payable: bool
 // The cards of a checkout, and the quote for them. The hold's answer says whether anything takes a remainder at all:
 // a quote with cards says [pay_later] for anyone whose cards cover everything (§2.4). Every figure is the quote's;
 // `answered` means it belongs to the last choice, the only one a confirmation may go on. `restored`: the cards chosen
-// before the page left for the gateway. `creditOn`: the credit tile, which can be what takes the remainder. A pass or a
-// voucher can also finish an order nothing else takes, so with one on offer no card is pressed on the customer (G-V8).
+// before the page left for the gateway. `creditOn`: the credit tile, which can be what takes the remainder. A pass can
+// also finish an order nothing else takes, so with one on offer no card is pressed on the customer; a voucher keeps the
+// checkout open where nothing else does (G-V8).
 export const useCheckoutCards = (
   order: HeldOrderDto,
   addOns: OrderAddOns,
@@ -31,12 +32,12 @@ export const useCheckoutCards = (
   const held = order.price.checkout
   const heldMethods = payableMethods(held)
   const payable = heldMethods.length > 0 || payableMethods(held, true).length > 0
-  const tendersOpen = (held?.passOffers.length ?? 0) > 0 || (held?.voucherAccepted ?? false)
-  const cardsOnly = !payable && !tendersOpen
+  const passOnOffer = (held?.passOffers.length ?? 0) > 0
+  const cardsFirst = !payable && !passOnOffer
   const [chosen, setChosen] = useState<BenefitCardsReqDto | null>(() => {
     if (restored) return restored
     const [first] = held?.benefitOffers ?? []
-    return cardsOnly && first ? startOf(first, payable) : null
+    return cardsFirst && first ? startOf(first, payable) : null
   })
   const [gone, setGone] = useState<{ ids: string[]; name: string | null }>({ ids: [], name: null })
   const [change, setChange] = useState<'less' | 'more' | null>(null)
@@ -60,7 +61,7 @@ export const useCheckoutCards = (
   if (chosen && refusal === 'BENEFIT_CARDS_TOO_MANY')
     setChosen({ ...chosen, cards: Number(apiErrorDetails(query.error)[0]) })
   const [next] = offers
-  if (!chosen && cardsOnly && next) setChosen(startOf(next, payable))
+  if (!chosen && cardsFirst && next) setChosen(startOf(next, payable))
 
   const choose = (cards: BenefitCardsReqDto | null) => {
     setChosen(cards)
@@ -100,7 +101,7 @@ export const useCheckoutCards = (
     quoteError: current ? query.error : null,
     prepayRefused:
       chosen !== null && answered && query.isSuccess && payableMethods(price.checkout, creditOn).length === 0,
-    noMethod: cardsOnly && !chosen && offers.length === 0,
+    noMethod: cardsFirst && !(held?.voucherAccepted ?? false) && !chosen && offers.length === 0,
     choose,
     pick: (offer: BookingBenefitOfferDto) => {
       if (offer.providerId !== chosen?.providerId) choose(startOf(offer, payable))

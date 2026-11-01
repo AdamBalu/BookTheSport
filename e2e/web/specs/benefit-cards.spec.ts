@@ -306,11 +306,9 @@ const priceBody = (date: string, resourceId: string, providerId: string, cards: 
 test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
   // Who must prepay can pay online where the centre takes it, so G-B4 needs the sport without the gateway.
   let squashOffline = false
-  const takeSquashOffline = async (admin: CentreClient) => {
+  const takeSquashOffline = async (admin: CentreClient, paymentMethods = ['credit', 'pass', 'voucher']) => {
     squashOffline = true
-    await admin.json('PATCH', `/catalogue/activities/${SEED.squash}`, 200, {
-      paymentMethods: ['credit', 'pass', 'voucher'],
-    })
+    await admin.json('PATCH', `/catalogue/activities/${SEED.squash}`, 200, { paymentMethods })
   }
   test.afterEach(async ({ request }) => {
     if (!squashOffline) return
@@ -515,7 +513,8 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
   }) => {
     await restoringSquash(request, async (admin, provider) => {
       await setEnabled(admin, provider.id, false)
-      await takeSquashOffline(admin)
+      // A voucher could still finish it (G-V8), so the sport takes none here.
+      await takeSquashOffline(admin, ['credit', 'pass'])
       await signInCustomerAt(page, WATCH, bookUrl(SQUASH, day(14), 'calendar'))
       await freeCell(page, '11:00', 'Kurt 3').click()
       await freeCell(page, '11:30', 'Kurt 3').click()
@@ -629,6 +628,7 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
         await pickMultiSport(page)
         await more(page).click()
         await expect(page.getByText('2 karty', { exact: true })).toBeVisible()
+        await expect(confirmButton(page)).toBeEnabled()
         await setCoverage(admin, provider.id, SEED.squash, 60)
         await confirmButton(page).click()
         await expect(page.getByText('1 karta', { exact: true })).toBeVisible()

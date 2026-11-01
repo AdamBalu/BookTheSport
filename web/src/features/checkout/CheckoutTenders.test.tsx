@@ -661,6 +661,14 @@ describe('CheckoutView, passes and codes', () => {
       expect(confirms[0]).toMatchObject({ remainder: 'none' })
     })
 
+    it('with cards on offer they come first, and the voucher field stays', async () => {
+      renderCheckout({ methods: [], benefitOffers: [MULTISPORT] })
+
+      expect(await screen.findByText('How many cards will you bring?')).toBeInTheDocument()
+      expect(screen.getByLabelText(FIELD)).toBeInTheDocument()
+      expect(screen.queryByText(/Online you can only pay/)).not.toBeInTheDocument()
+    })
+
     it('no voucher and no pass where the sport takes none: the prepay state', async () => {
       renderCheckout({ methods: [], voucherAccepted: false })
 

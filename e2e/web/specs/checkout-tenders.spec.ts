@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 
+import { releaseHold } from '../support/benefit.ts'
 import {
   blocksParam,
   bookUrl,
@@ -241,8 +242,9 @@ test.describe('passes, codes and vouchers at checkout', () => {
     expect(voucherLeft(await holdingsOf(api))).toBe(before)
   })
 
-  test('the refusals read in the field, the code never in the address or in storage', async ({ page }) => {
+  test('the refusals read in the field, the code never in the address or in storage', async ({ page, request }) => {
     await openCheckout(page, [2], 60)
+    const orderId = orderIdOf(page)
 
     await applyCode(page, EXPIRED)
     await expect(page.getByRole('alert')).toHaveText('Platnost tohoto kódu skončila.')
@@ -271,10 +273,12 @@ test.describe('passes, codes and vouchers at checkout', () => {
       { discount: DISCOUNT, voucher: VOUCHER },
     )
     expect(leaks).toEqual([])
+    await releaseHold(request, 'test-customer', orderId)
   })
 
-  test('ten wrong codes: blocked, in the field', async ({ page }) => {
+  test('ten wrong codes: blocked, in the field', async ({ page, request }) => {
     await openCheckout(page, [2], 60)
+    const orderId = orderIdOf(page)
     try {
       for (let attempt = 1; attempt <= WRONG_TRIES; attempt += 1) {
         await applyCode(page, `WRONG-CODE-${String(attempt)}`)
@@ -286,6 +290,7 @@ test.describe('passes, codes and vouchers at checkout', () => {
       await expect(page.getByRole('alert')).toHaveText('Příliš mnoho pokusů. Zkuste to prosím za chvíli.')
     } finally {
       psqlOwner('DELETE FROM product_code_attempt;')
+      await releaseHold(request, 'test-customer', orderId)
     }
   })
 })
