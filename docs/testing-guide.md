@@ -475,7 +475,7 @@ After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč
 - [ ] **Money back on a voucher:** as `test-reception-refund`, `test-customer`'s Badminton in eleven days: "Zrušit rezervaci" reads "400 Kč se vrátí na poukaz." with no "Kam vrátit". The voucher then holds 1 000 Kč.
 - [ ] **Uses in the dialogs:** cancelling a booking on a pass: "Vstupy z permanentky (1) se vrátí." with no fee, "… se nevrací." with one. A move to a time the pass still fits: "Permanentka po přesunu", "Zbude zaplatit".
 - [ ] **Paid beside a pass:** a booking on a pass with a paid add-on shows "Zaplaceno" for the add-on only, in the panel and in "Zrušit rezervaci". "Vrátit vstupy" reads "Zbude zaplatit" with what becomes payable.
-- [ ] **A waiver with money on a voucher:** as a centre admin, cancelling at a fee a booking paid part by voucher: turn on "Odpustit poplatek" and pick "Na kredit": the voucher's part still reads "se vrátí na poukaz", the rest "na kredit zákazníka".
+- [ ] **A waiver with money on a voucher:** as a centre admin, cancelling at a fee a booking paid part by voucher: turn on "Prominout poplatek" and pick "Na kredit": the voucher's part still reads "se vrátí na poukaz", the rest "na kredit zákazníka".
 - [ ] **A pass that has ended:** a finished booking on a pass since voided, or past its last day, marked as a no-show at no fee: the dialog reads "Vstupy z permanentky (1) se nevrací." The pass's balance does not move, and no use comes back.
 - [ ] **Upravit vstupy:** the step stops at what was granted. Adding uses as "Vstřícnost" adds no money: with nothing paid left on the pass, "Vrátit a zrušit" is gone even though it shows uses. "Chyba při zápisu" after a mistaken "Odečíst vstup" puts its value back.
 

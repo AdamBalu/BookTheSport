@@ -206,13 +206,20 @@ describe('Locks of passes, vouchers and codes on real PostgreSQL', () => {
       const { orderId } = await f.as('test-customer').checkout([{ n: 1 }], { passId }, 'none')
       const booking = await f.onJih((tx) => tx.booking.findFirstOrThrow({ where: { orderId }, select: { id: true } }))
       const cancelled = await whileHolding(holdCredit, async () => {
+        let answered = false
         const answer = request(server())
           .post(jih(`/${MY_BOOKINGS_PATH}/${booking.id}/${CANCEL_PATH}`))
           .set(auth())
           .send({ expectedFeeMinor: 0 })
-          .then((res) => res)
+          .then((res) => {
+            answered = true
+            return res
+          })
         await pause()
-        expect(await stillFree('product_pass', passId)).toBe(true)
+        expect({ answered, passFree: await stillFree('product_pass', passId) }).toEqual({
+          answered: false,
+          passFree: true,
+        })
         return { answer }
       })
       expect((await cancelled.answer).status).toBe(200)
@@ -222,13 +229,20 @@ describe('Locks of passes, vouchers and codes on real PostgreSQL', () => {
       await planted()
       const passId = await f.passOf(await f.mix8(), CUSTOMER)
       const voided = await whileHolding(holdCredit, async () => {
+        let answered = false
         const answer = request(server())
           .post(jih(`/reception/passes/${passId}/void`))
           .set(getAuthHeader('test-reception-refund'))
           .send({ target: 'original_method', reason: 'customer_request', clientRequestId: randomUUID() })
-          .then((res) => res)
+          .then((res) => {
+            answered = true
+            return res
+          })
         await pause()
-        expect(await stillFree('product_pass', passId)).toBe(true)
+        expect({ answered, passFree: await stillFree('product_pass', passId) }).toEqual({
+          answered: false,
+          passFree: true,
+        })
         return { answer }
       })
       expect((await voided.answer).status).toBe(200)
