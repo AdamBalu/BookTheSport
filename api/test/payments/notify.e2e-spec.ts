@@ -307,8 +307,8 @@ describe('POST /payments/comgate/notify', () => {
       ])
     })
 
-    it('a payment keeps its own mode: a test payment after the account went live is asked and applied as test', async () => {
-      const { paymentId, transId } = await started()
+    it('a payment keeps its own mode: a test payment after the account went live is asked as test, and refused', async () => {
+      const { orderId, paymentId, transId } = await started()
       const note = paidNote(transId)
       await onJih((tx) =>
         tx.paymentGatewayAccount.updateMany({ where: { archivedAt: null }, data: { testMode: false } }),
@@ -320,7 +320,11 @@ describe('POST /payments/comgate/notify', () => {
           tx.paymentGatewayAccount.updateMany({ where: { archivedAt: null }, data: { testMode: true } }),
         )
       }
-      expect(await paymentOf(paymentId)).toMatchObject({ status: 'paid', testMode: true })
+      // Asked as test: a live question would read as a mismatch. The whole answer is in test-money-after-live.
+      expect(await eventsOf(transId)).toEqual([expect.objectContaining({ outcome: 'processed' })])
+      expect(await paymentOf(paymentId)).toMatchObject({ status: 'failed', testMode: true })
+      expect(await bookingStatus(orderId)).toBe('expired')
+      expect(await moneyOf(paymentId)).toEqual({ transactions: 0, documents: 0 })
     })
 
     it('a cancelled payment: cancelled, and a later forged CANCELLED after PAID changes nothing', async () => {

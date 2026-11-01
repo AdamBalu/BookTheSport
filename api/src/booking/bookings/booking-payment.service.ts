@@ -16,6 +16,7 @@ import { PayOrderDto } from './bookings.dto'
 import { BookingsService, PaymentDraft } from './bookings.service'
 import { CheckoutSnapshot, reservationOf, snapshotOf, TenderReservation, tenderShares } from './checkout-snapshot'
 import { CheckoutTendersService, TenderContext, TendersToApply } from './checkout-tenders.service'
+import { HoldExpiryService, holdLost } from './hold-expiry.service'
 import { bookingConfirmedRow, confirmedEvent } from './order-confirmed'
 
 export { PaymentChannelEnum, PayOrderDto } from './bookings.dto'
@@ -82,6 +83,7 @@ export class BookingPaymentService {
     private readonly creditSpend: CreditSpendService,
     private readonly tenders: CheckoutTendersService,
     private readonly codes: CodeGate,
+    private readonly holds: HoldExpiryService,
     private readonly logger: CustomLogger,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
   ) {}
@@ -259,6 +261,19 @@ export class BookingPaymentService {
       testMode: payment.testMode,
       paidAt: now,
     })
+  }
+
+  /**
+   * The payment that kept this hold can never confirm it: the order's held courts end now and their time is free. The
+   * caller locked the order, so no writer moves a version under this; a court no longer held is left as it is.
+   */
+  async loseHold(tx: TenantTx, orderId: string, now: Date): Promise<void> {
+    const held = await tx.booking.findMany({
+      where: { orderId, status: BookingStatus.held },
+      select: { id: true, version: true, bookerProfile: { select: { centre: { select: { timezone: true } } } } },
+    })
+    for (const { id, version, bookerProfile } of held)
+      await this.holds.endHold(tx, id, version, holdLost(bookerProfile.centre.timezone), now)
   }
 
   /** Cancelled at the gateway: the hold keeps at most a short time, enough to retry or pick the desk (§2.5). */

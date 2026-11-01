@@ -220,21 +220,13 @@ export class CreditTopUpsService {
 
   /**
    * Test money that arrives after the switch was in no walk: a payment keeps the mode it started in (payments design §3).
-   * It is voided as it lands, so the pinned account going live cannot leave a hole. `FOR SHARE` makes a switch running now
-   * either see this payment as paid, or be seen as live here. The caller locked the order and posted the money.
+   * It is voided as it lands, so the account going live cannot leave a hole. The caller read that it went live, holding
+   * the account's lock until commit, so a switch running now sees this payment as paid or was seen as live; it also
+   * locked the order and posted the money.
    */
-  async voidIfAccountWentLive(
-    tx: TenantTx,
-    payment: { id: string; gatewayAccountId: string | null },
-    actor: LedgerActor,
-    now: Date,
-  ): Promise<void> {
-    if (payment.gatewayAccountId === null) return
-    const [account] = await tx.$queryRaw<{ test_mode: boolean }[]>`
-      SELECT test_mode FROM payment_gateway_account WHERE id = ${payment.gatewayAccountId}::uuid FOR SHARE`
-    if (account?.test_mode !== false) return
+  async voidTestTopUp(tx: TenantTx, paymentId: string, actor: LedgerActor, now: Date): Promise<void> {
     const topUp = await tx.payment.findFirst({
-      where: { id: payment.id, ...UNVOIDED_TEST_TOP_UP },
+      where: { id: paymentId, ...UNVOIDED_TEST_TOP_UP },
       select: TEST_TOP_UP_SELECT,
     })
     if (topUp !== null) await this.voidTopUp(tx, topUp, actor, now)

@@ -214,6 +214,9 @@ const LEFT: HoldEnd = {
   staleOnly: true,
 }
 
+/** A hold a payment can no longer keep: ended now, whatever time it had left, and told as one that ran out. */
+export const holdLost = (timezone: string): HoldEnd => ({ ...TIMED_OUT, watchTimezone: timezone, staleOnly: false })
+
 const expiredRow = (hold: HoldRow & { bookerProfile: { language: Language } }, now: Date) =>
   outboxRow({
     centreId: hold.centreId,

@@ -61,6 +61,9 @@ const PAYABLE: PaymentStatus[] = [
   PaymentStatus.failed,
 ]
 
+/** What test money landing on a live centre can still fail: a payment already `paid` landed before it went live. */
+const REFUSABLE: PaymentStatus[] = [PaymentStatus.created, PaymentStatus.pending, PaymentStatus.cancelled]
+
 /** Who asked the gateway; the log names it, nothing else depends on it. */
 export type SyncSource = 'notification' | 'reconcile' | 'return'
 
@@ -123,7 +126,8 @@ export class PaymentConfirmer {
 
   /**
    * One transaction. The status was asked for by the stored transaction id, so the reference is matched by that; amount,
-   * currency and above all `test` must equal the payment's, because a test payment must never confirm a live booking.
+   * currency and above all `test` must equal the payment's. That keeps a gateway's wrong answer out; `applyPaid` keeps out
+   * the right answer about a test payment on a centre gone live. Neither lets a test payment confirm a live booking.
    */
   async applyState(
     tx: TenantTx,
@@ -168,6 +172,7 @@ export class PaymentConfirmer {
   /** Exactly once: the guarded update lets one caller through; the unique keys behind it are the second guard. */
   private async applyPaid(tx: TenantTx, payment: ConfirmablePayment): Promise<GatewayEventOutcome> {
     const now = new Date()
+    if (await this.isTestMoneyOnLive(tx, payment)) return this.refuseTestMoney(tx, payment, now)
     const { count } = await tx.payment.updateMany({
       where: { id: payment.id, status: { in: PAYABLE } },
       data: { status: PaymentStatus.paid, paidAt: now },
@@ -184,8 +189,11 @@ export class PaymentConfirmer {
     // Read before the posting, after the named point: what was settled meanwhile, at the desk, is surplus here.
     const surplus = payment.heldOrderId === null && !creditShort ? await this.surplusOf(tx, payment) : []
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
-    if (payment.heldOrderId === null && payment.testMode)
-      await this.topUps.voidIfAccountWentLive(tx, payment, SYSTEM, now)
+    // Past the check above, only a top-up can still be test money on a live centre.
+    if (payment.heldOrderId === null && payment.testMode && payment.gatewayAccountId !== null) {
+      if (await this.credentials.wentLive(tx, payment.gatewayAccountId))
+        await this.topUps.voidTestTopUp(tx, payment.id, SYSTEM, now)
+    }
     const confirmed = held?.outcome === 'confirmed' ? held : null
     if (surplus.length > 0)
       await this.refunds.requestSystemForPayment(
@@ -218,6 +226,44 @@ export class PaymentConfirmer {
     for (const other of [...(confirmed?.payments ?? []), ...(creditPayment === null ? [] : [creditPayment])])
       await this.billing.issueReceipt(tx, other)
     await this.billing.issueReceipt(tx, payment)
+    return GatewayEventOutcome.processed
+  }
+
+  /**
+   * A payment keeps the mode it started in (§3), so test money can land after the centre went live, and it pays for nothing
+   * real. A top-up alone goes on: it moves no real thing and voids itself as it lands (credit design §2.9). It keeps its
+   * lock order, taking the account's lock after the posting.
+   */
+  private async isTestMoneyOnLive(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
+    if (!payment.testMode || payment.gatewayAccountId === null) return false
+    if (payment.heldOrderId === null && (await this.isTopUp(tx, payment))) return false
+    return this.credentials.wentLive(tx, payment.gatewayAccountId)
+  }
+
+  private async isTopUp(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
+    const lines = await tx.orderLine.count({
+      where: { orderId: { in: payment.parts.map((part) => part.orderId) }, kind: OrderLineKind.credit_top_up },
+    })
+    return lines > 0
+  }
+
+  /**
+   * Nothing real happened, so nothing is recorded: no posting, no document, no refund of money that never existed. The
+   * payment reads as failed, which also frees what it reserved, and a hold it was keeping is lost. A later payment, a debt
+   * or a product simply stays owed. Repeating it, or a payment already `paid` before the switch, changes nothing.
+   */
+  private async refuseTestMoney(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<GatewayEventOutcome> {
+    const { count } = await tx.payment.updateMany({
+      where: { id: payment.id, status: { in: REFUSABLE } },
+      data: { status: PaymentStatus.failed },
+    })
+    if (count === 0) return GatewayEventOutcome.duplicate
+    this.logger.warn({
+      message: 'A test payment landed after the centre went live. Nothing was applied.',
+      code: 'PAYMENT_TEST_AFTER_LIVE',
+      paymentId: payment.id,
+    })
+    if (payment.heldOrderId !== null) await this.bookingPayments.loseHold(tx, payment.heldOrderId, now)
     return GatewayEventOutcome.processed
   }
 
