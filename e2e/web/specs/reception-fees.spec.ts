@@ -12,6 +12,7 @@ import {
 import { ADMIN, RECEPTION, reseed, sweepWalkIns } from '../support/customers.ts'
 import { psql } from '../support/db.ts'
 import { expectMinTarget } from '../support/page.ts'
+import { payAtDesk } from '../support/payments.ts'
 import {
   block,
   bookingPanel,
@@ -21,7 +22,6 @@ import {
   dayOf,
   deskBook,
   H,
-  markPaid,
   openCalendar,
   type Panel,
   panelOf,
@@ -323,7 +323,7 @@ test.describe('QE bookings', () => {
     const quiet = await quietWeekday(client, 33)
     const booking = await deskBook(client, { day: quiet, minute: H(9), courts: [squash(5)] })
     walkIns.push(booking.customer.id)
-    markPaid(booking.id)
+    await payAtDesk(client, booking.id)
     const past = await pastHour(client, 9)
     const restore = shiftBooking(booking.id, past.startsAt, past.endsAt)
     try {
@@ -337,7 +337,7 @@ test.describe('QE bookings', () => {
       expect(strikes(booking.id)).toBe(1)
     } finally {
       restore()
-      // Settled for good in the interim settlement, so a status closes it rather than the api.
+      // It keeps its money and its fee, so a status closes this QE booking rather than the api.
       setStatus(booking.id, 'cancelled')
     }
   })

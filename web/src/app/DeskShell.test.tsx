@@ -80,7 +80,7 @@ describe('DeskShell', () => {
     renderDesk(() => staffMe('reception'))
 
     expect(await screen.findByText('Customers page')).toBeInTheDocument()
-    expect(screen.getByText('Reception')).toBeInTheDocument()
+    expect(screen.getByText(/^Reception/)).toBeInTheDocument()
     expect(screen.queryByText(/read-only/)).not.toBeInTheDocument()
   })
 })

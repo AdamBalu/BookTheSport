@@ -26,6 +26,8 @@ const JIH = CENTRE_IDS.jih
 const PROFILE = PEOPLE_IDS.jihCustomer
 const [ACCOUNT] = FAKE_COMGATE_ACCOUNTS
 const court = (n: number) => `ca7a0000-0000-4000-8000-0000000${String(20000 + n)}`
+// Not Kurt 4: the seeded closure stands on it every next Wednesday, which D+3 is on a Sunday.
+const OPEN_COURTS = [1, 2, 3, 5, 6]
 
 interface Held {
   orderId: string
@@ -53,7 +55,7 @@ describe('Online credit concurrency on real PostgreSQL', () => {
       .set(getAuthHeader('test-customer'))
       .send({
         activityId: CATALOGUE_IDS.activities.squash,
-        resourceIds: [court(1 + (hour % 6))],
+        resourceIds: [court(OPEN_COURTS[hour % OPEN_COURTS.length] ?? 1)],
         startsAt: jihAt(
           addDays(todayIn(PRAGUE), 3 + Math.floor(hour / 14)),
           `${String(7 + (hour % 14)).padStart(2, '0')}:00`,
@@ -154,6 +156,50 @@ describe('Online credit concurrency on real PostgreSQL', () => {
       }),
     )
     expect(reservations).toEqual([{ creditReservedMinor: 5_000 }])
+  })
+
+  it('two parallel later payments of one profile: one live payment, the other PAYMENT_IN_PROGRESS, never a 500', async () => {
+    await setCredit(0)
+    for (let round = 0; round < 4; round += 1) {
+      await inCentre(db, JIH, (tx) =>
+        tx.booking.updateMany({ where: { status: 'held' }, data: { status: 'expired', holdExpiresAt: null } }),
+      )
+      const payLater = async () => {
+        const held = await hold()
+        await request(server())
+          .post(orderUrl(held.orderId, CONFIRM_PATH))
+          .set(getAuthHeader('test-customer'))
+          .send({
+            addOns: [],
+            expectedFingerprint: held.price.fingerprint,
+            acceptTermsVersion: null,
+            remainder: 'pay_later',
+          })
+          .expect(200)
+        return held
+      }
+      const first = await payLater()
+      const second = await payLater()
+      const later = (held: Held) =>
+        request(server())
+          .post(centreUrl('jih', `/me/orders/${held.orderId}/payments`))
+          .set(getAuthHeader('test-customer'))
+          .send({ channel: 'all' })
+      const answers = await Promise.all([later(first), later(second)])
+      expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409])
+      expect(answers.find((answer) => answer.status === 409)?.body).toMatchObject({ code: 'PAYMENT_IN_PROGRESS' })
+      await inCentre(db, JIH, async (tx) => {
+        const live = await tx.payment.findMany({
+          where: { customerProfileId: PROFILE, status: { in: ['created', 'pending'] } },
+          select: { id: true },
+        })
+        expect(live).toHaveLength(1)
+        await tx.payment.updateMany({
+          where: { customerProfileId: PROFILE, status: { in: ['created', 'pending'] } },
+          data: { status: 'cancelled' },
+        })
+      })
+    }
   })
 
   it('a checkout and `/pay` in parallel, with the deposit on: exactly one takes what is above it', async () => {

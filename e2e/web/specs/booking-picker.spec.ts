@@ -736,16 +736,26 @@ test.describe('Who cannot book online', () => {
     request,
   }) => {
     // MultiSport covers Squash since the benefit-cards seed, and a card would let this customer finish (design §2.4).
+    // jih takes online payment since Payments, so the sport goes offline for this too.
     await restoringSquash(request, async (admin, provider) => {
       await setEnabled(admin, provider.id, false)
-      await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
-      await revealCourts(page, '9:00')
-      await page
-        .getByRole('button', { name: /^Kurt 1, 9:00/ })
-        .first()
-        .click()
-      await expect(page.getByText(/potřeba zaplatit předem/)).toBeVisible()
-      await blocked(request, NO_GROUP, 409, 'ONLINE_PAYMENT_UNAVAILABLE')
+      await admin.json('PATCH', `/catalogue/activities/${SEED.squash}`, 200, {
+        paymentMethods: [],
+      })
+      try {
+        await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
+        await revealCourts(page, '9:00')
+        await page
+          .getByRole('button', { name: /^Kurt 1, 9:00/ })
+          .first()
+          .click()
+        await expect(page.getByText(/potřeba zaplatit předem/)).toBeVisible()
+        await blocked(request, NO_GROUP, 409, 'ONLINE_PAYMENT_UNAVAILABLE')
+      } finally {
+        await admin.json('PATCH', `/catalogue/activities/${SEED.squash}`, 200, {
+          paymentMethods: ['gateway', 'credit', 'pass', 'voucher'],
+        })
+      }
     })
   })
 

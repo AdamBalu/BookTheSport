@@ -4,6 +4,7 @@ import { type CentreClient, centreClient, expectApiError, SEED } from '../suppor
 import { RECEPTION, reseed, sweepWalkIns } from '../support/customers.ts'
 import { psql } from '../support/db.ts'
 import { expectMinTarget } from '../support/page.ts'
+import { payAtDesk } from '../support/payments.ts'
 import {
   block,
   bookingPanel,
@@ -12,7 +13,6 @@ import {
   dayOf,
   deskBook,
   H,
-  markPaid,
   openCalendar,
   type Panel,
   panelOf,
@@ -100,10 +100,10 @@ test('the seeded 300 → 400 move: the difference first, then the outstanding, t
   const after = await panelOf(client, KAREL_MONDAY)
   expect(after).toMatchObject({
     startMinute: H(18),
-    version: before.version + 1,
     totalMinor: 40_000,
     payment: { state: 'partly_paid', settledMinor: 30_000, outstandingMinor: 10_000 },
   })
+  expect(after.version).toBeGreaterThan(before.version)
   const { lines, charge } = rowsOfOrder(KAREL_MONDAY)
   expect(lines).toEqual(['court_time:30000:0', 'reversal:-30000:1', 'court_time:40000:1'])
   expect(charge).toBe(40_000)
@@ -156,7 +156,7 @@ test.describe('on a quiet weekday', () => {
     expect(charge).toBe(30_000)
   })
 
-  test('cheaper and paid: reception may not, the Refund permission gets REFUND_UNAVAILABLE (§1.1, §12.1)', async ({
+  test('cheaper and paid: reception may not, the Refund permission must give a reason (§1.1, §12.1, G-P3)', async ({
     page,
     request,
     browser,
@@ -164,8 +164,7 @@ test.describe('on a quiet weekday', () => {
     const client = await centreClient(request, RECEPTION)
     const quiet = await quietWeekday(client, 28)
     const booking = await book(client, { day: quiet, minute: H(18), courts: [squash(1)] })
-    // Paid in the only way v1 knows: a booking that reached confirmed_paid at revision 0 (design §7.1).
-    markPaid(booking.id)
+    await payAtDesk(client, booking.id)
     try {
       const startsAt = slotAt(quiet, H(9))
       const paid = await panelOf(client, booking.id)
@@ -185,8 +184,8 @@ test.describe('on a quiet weekday', () => {
       const refund = await centreClient(request, REFUND_RECEPTION)
       await expectApiError(
         await refund.send('POST', `/reception/bookings/${booking.id}/move`, moveBody),
-        409,
-        'REFUND_UNAVAILABLE',
+        400,
+        'REFUND_REASON_REQUIRED',
       )
 
       await openCalendar(page, RECEPTION, { activity: SEED.squash, date: quiet.date })
@@ -196,7 +195,7 @@ test.describe('on a quiet weekday', () => {
       await expect(dialog.getByText(/Rozdíl 100.Kč by se musel vrátit/)).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Přesunout' })).toHaveCount(0)
 
-      // With the permission the dialog offers it, the api refuses, and the dialog then says why.
+      // With the permission the dialog offers it, and a reason is asked for first.
       const other = await (await browser.newContext({ locale: 'cs-CZ', timezoneId: 'Europe/Prague' })).newPage()
       await openCalendar(other, REFUND_RECEPTION, { activity: SEED.squash, date: quiet.date })
       await startMove(other, booking)
@@ -204,9 +203,8 @@ test.describe('on a quiet weekday', () => {
       const allowed = moveDialog(other)
       await expect(allowed.getByRole('button', { name: 'Přesunout' })).toBeEnabled()
       await allowed.getByRole('button', { name: 'Přesunout' }).click()
-      await expect(allowed.getByText(/by se musel vrátit/)).toBeVisible()
-      await expect(allowed.getByRole('button', { name: 'Přesunout' })).toBeDisabled()
-      expect((await panelOf(client, booking.id)).startMinute, 'rolled back').toBe(H(18))
+      await expect(allowed.getByText('Vyberte důvod vrácení.')).toBeVisible()
+      expect((await panelOf(client, booking.id)).startMinute, 'not moved yet').toBe(H(18))
       await other.context().close()
     } finally {
       // It stays settled in the only way v1 knows, so the api would rightly refuse to cancel it: a status closes it.

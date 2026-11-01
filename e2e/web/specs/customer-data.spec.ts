@@ -361,7 +361,17 @@ const openAnonymise = async (page: Page) => {
   await expect(dialog.getByRole('button', { name: 'Anonymizovat', exact: true })).toBeVisible()
   return dialog
 }
-const previewKeys = ['blockers', 'currency', 'debtMinor', 'hasLogin', 'mergedProfiles', 'upcomingBookings']
+const previewKeys = [
+  'blockers',
+  'creditMinor',
+  'currency',
+  'debtMinor',
+  'hasLogin',
+  'mergedProfiles',
+  'passMinor',
+  'payoutAllowed',
+  'upcomingBookings',
+]
 const CARD_READY = 'Poznámky personálu'
 
 test.describe('Staff exports (XC-16, XC-3)', () => {
@@ -850,9 +860,13 @@ test.describe('The privacy guarantee (GDPR-1, GDPR-4, design §2.1)', () => {
       200,
     )
     await client.json('POST', `/me/bookings/${upcoming}/cancel`, 200, { expectedFeeMinor: cancellation?.feeMinor ?? 0 })
-    psqlOwner(
-      `DELETE FROM sales_order_due_part WHERE purpose = 'fee' AND order_id IN (SELECT order_id FROM booking WHERE booker_profile_id = '${ERIKA.jih}')`,
+    // The fee of that cancel is ledger money now: written off, so no debt blocks the erasure this test is about.
+    const feeParts = psqlOwner(
+      `SELECT id FROM sales_order_due_part WHERE purpose = 'fee' AND order_id IN (SELECT order_id FROM booking WHERE booker_profile_id = '${ERIKA.jih}')`,
     )
+    const writer = await centreClient(request, ADMIN)
+    for (const id of feeParts.split('\n').filter(Boolean))
+      await writer.send('POST', `/due-parts/${id}/write-off`, { reason: 'goodwill' }).catch(() => undefined)
 
     const sever = () => centreFingerprint(SEVER_ID)
     const severBefore = sever()
