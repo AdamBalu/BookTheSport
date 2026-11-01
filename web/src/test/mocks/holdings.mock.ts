@@ -170,7 +170,7 @@ const isRefusal = (answer: object): answer is Refusal => 'code' in answer
 
 export const voidPreviewOf = (refundableMinor: number, cashMinor = refundableMinor): VoidPreviewDto => ({
   refundableMinor,
-  refundSplit: { gatewayMinor: 0, cashMinor, terminalMinor: 0 },
+  refundSplit: { gatewayMinor: 0, cashMinor, terminalMinor: 0, creditMinor: 0 },
 })
 
 export const holdingsHandlers = ({

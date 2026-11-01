@@ -57,7 +57,7 @@ const Body = ({ open, customerId, customerName, target, onClose }: BodyProps) =>
   const membership = target.kind === 'membership'
   const finished = refusal !== null
   const { preview } = holding
-  const split = preview && { ...preview.refundSplit, voucherMinor: 0 }
+  const split = preview ? { ...preview.refundSplit, voucherMinor: 0 } : null
   const form = () => {
     if (holding.reading.isPending)
       return (

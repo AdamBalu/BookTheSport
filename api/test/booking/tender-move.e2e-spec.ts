@@ -10,7 +10,7 @@ import { COURT_MINOR, CUSTOMER, nextCode, RAKETA_MINOR, REASON, tenderEndFixture
 
 const D = '2026-11-12'
 const VALUE_PER_USE = 22_500
-const NO_SPLIT = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 }
+const NO_SPLIT = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 }
 const answered = (res: request.Response, status = 200) => {
   expect({ status: res.status, body: res.status === status ? null : res.body }).toEqual({ status, body: null })
 }

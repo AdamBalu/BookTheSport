@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, LedgerTransactionKind, PassUseKind } from '../../../generated/prisma'
+import { ActorKind, LedgerTransactionKind, PassAdjustReason, PassUseKind } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
@@ -15,6 +15,7 @@ import { LedgerService } from '../../sales/ledger/ledger.service'
 import { deskDrawEntries } from '../../sales/ledger/product-postings'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { adjustmentLedger } from '../passes/pass-coverage'
 import {
   holdingVoid,
   LockedAllowance,
@@ -74,7 +75,11 @@ export class PassDeskService {
     return this.holdings.getPass(passId)
   }
 
-  /** Same value rule as a draw, only the delta's value: down draws it, up gives it back. Never below what is reserved. */
+  /**
+   * Never below what is reserved, never above what was granted. Goodwill carries no value, so a void gives back only what
+   * paid, unplayed uses are worth: up gives value back only for what undoes a mistaken draw with no booking, and down takes
+   * uses with no value behind them first (`adjustmentLedger`).
+   */
   @Transactional()
   async adjust(passId: string, body: AdjustPassReqDto): Promise<HoldingPassDto> {
     const tx = this.txHost.tx
@@ -84,10 +89,9 @@ export class PassDeskService {
     const now = new Date()
     const available = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
     if (0 - body.delta > available) throw passNotApplicable('This pass has too few uses left.')
-    const valueMinor =
-      body.delta < 0
-        ? await this.uses.valueOfDraw(tx, pass, allowance, 0 - body.delta)
-        : 0 - body.delta * allowance.valuePerUseMinor
+    if (remainingOf(allowance) + body.delta > allowance.usesGranted)
+      throw passNotApplicable('This is more uses than the pass was granted.')
+    const valueMinor = await this.adjustmentValue(tx, pass, allowance, body)
     await this.move(tx, pass, allowance, {
       kind: PassUseKind.adjustment,
       delta: body.delta,
@@ -98,6 +102,22 @@ export class PassDeskService {
       now,
     })
     return this.holdings.getPass(passId)
+  }
+
+  private async adjustmentValue(
+    tx: TenantTx,
+    pass: LockedPass,
+    allowance: LockedAllowance,
+    { delta, reason }: AdjustPassReqDto,
+  ): Promise<number> {
+    const history = await tx.passUse.findMany({
+      where: { allowanceId: allowance.id },
+      orderBy: { id: 'asc' },
+      select: { kind: true, delta: true, reason: true },
+    })
+    const { unbacked, undoable } = adjustmentLedger(history)
+    if (delta < 0) return this.uses.valueOfDraw(tx, pass, allowance, 0 - delta, Math.max(0, 0 - delta - unbacked))
+    return reason === PassAdjustReason.recording_error ? 0 - Math.min(delta, undoable) * allowance.valuePerUseMinor : 0
   }
 
   /** The request's id is locked first, because a first draw leaves a double tap nothing else to wait on. */

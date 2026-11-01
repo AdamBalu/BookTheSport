@@ -35,7 +35,7 @@ const LOCKED_PASS = {
 export type LockedPass = Prisma.PassGetPayload<{ select: typeof LOCKED_PASS }>
 export type LockedAllowance = LockedPass['allowances'][number]
 
-export const remainingOf = (allowance: Pick<LockedAllowance, 'usesGranted' | 'uses'>): number =>
+export const remainingOf = (allowance: { usesGranted: number; uses: readonly { delta: number }[] }): number =>
   allowance.uses.reduce((sum, use) => sum + use.delta, allowance.usesGranted)
 
 /** Whether the date falls within a pass's validity, by local dates only (passes design §15 case 12). */
@@ -94,12 +94,21 @@ export class PassUsesService {
     )
   }
 
-  /** The value of drawing `uses`: per use, or what is left on the account when the whole pass reaches 0 (E18). */
-  async valueOfDraw(tx: TenantTx, pass: LockedPass, allowance: LockedAllowance, uses: number): Promise<number> {
+  /**
+   * The value of drawing `uses`, of which `valuedUses` have value behind them: per use, or what is left on the account when
+   * the whole pass reaches 0 (E18).
+   */
+  async valueOfDraw(
+    tx: TenantTx,
+    pass: LockedPass,
+    allowance: LockedAllowance,
+    uses: number,
+    valuedUses: number = uses,
+  ): Promise<number> {
     const usesLeft = pass.allowances.reduce((sum, row) => sum + remainingOf(row), 0)
     const balances = await this.ledger.passBalances(tx, [pass.id])
     return drawValue({
-      uses,
+      uses: valuedUses,
       valuePerUseMinor: allowance.valuePerUseMinor,
       usesLeftAfter: usesLeft - uses,
       balanceMinor: balances.get(pass.id) ?? 0,

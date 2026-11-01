@@ -66,11 +66,11 @@ export class VoidHoldingService {
     const refundableMinor =
       (await this.voids.refundable(tx, ref)) ?? (await this.refunds.refundableOfOrder(tx, orderId))
     if (amountMinor !== undefined && amountMinor > refundableMinor) throw tooLarge(refundableMinor)
-    const { gatewayMinor, cashMinor, terminalMinor } = await this.refunds.splitOfOrder(tx, {
+    const { gatewayMinor, cashMinor, terminalMinor, creditMinor } = await this.refunds.splitOfOrder(tx, {
       orderId,
       amountMinor: amountMinor ?? refundableMinor,
     })
-    return { refundableMinor, refundSplit: { gatewayMinor, cashMinor, terminalMinor } }
+    return { refundableMinor, refundSplit: { gatewayMinor, cashMinor, terminalMinor, creditMinor } }
   }
 
   private async voided(ref: HoldingRef, body: VoidHoldingDto, amountMinor: number | null): Promise<RefundDto[]> {

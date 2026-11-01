@@ -124,7 +124,7 @@ export interface ReceptionPreviews {
   noShow: NoShowPreview
   cancel: StaffCancelPreview
   /** What each refund is made of, read from the settlement (payments design §4). */
-  refunds: { noShow: RefundSplit; cancel: RefundSplit; creditAllowed: boolean }
+  refunds: { noShow: RefundSplit; cancel: RefundSplit; cancelIfWaived: RefundSplit; creditAllowed: boolean }
 }
 
 export interface ReceptionBookingExtra {
@@ -331,6 +331,7 @@ export class ReceptionBookingMapper {
     return {
       ...amounts,
       refundSplit: previews.refunds.cancel,
+      refundSplitIfWaived: previews.refunds.cancelIfWaived,
       refundCreditAllowed: previews.refunds.creditAllowed,
       reason: reason === null ? null : CANCEL_BLOCKS[reason],
       free: free === null ? null : FREE_REASONS[free],

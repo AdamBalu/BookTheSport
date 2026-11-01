@@ -104,8 +104,10 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
         paid={settled > 0 && booking.passUse === null ? money(settled) : null}
       />
       <PassUsesLine
-        returned={waived ? cancel.passUsesReturned + cancel.passUsesKept : cancel.passUsesReturned}
-        kept={waived ? 0 : cancel.passUsesKept}
+        returned={waived ? cancel.passUsesReturnedIfWaived : cancel.passUsesReturned}
+        kept={
+          waived ? cancel.passUsesReturned + cancel.passUsesKept - cancel.passUsesReturnedIfWaived : cancel.passUsesKept
+        }
       />
       {write.changedFee !== null && (
         <WarnNote>{t('receptionBooking.panel.feeChanged', { amount: money(write.changedFee) })}</WarnNote>
@@ -158,7 +160,7 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
         refund > 0 && (
           <RefundFields
             amountMinor={refund}
-            split={waived ? null : cancel.refundSplit}
+            split={waived ? cancel.refundSplitIfWaived : cancel.refundSplit}
             creditAllowed={cancel.refundCreditAllowed}
             choice={choice}
           />

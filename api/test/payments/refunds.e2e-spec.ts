@@ -133,6 +133,7 @@ describe('Refunds', () => {
         cashMinor: 300,
         terminalMinor: 0,
         voucherMinor: 0,
+        creditMinor: 0,
       })
     })
   })
@@ -218,7 +219,7 @@ describe('Refunds', () => {
         expect.objectContaining({
           refundMinor: 30000,
           refundCreditAllowed: false,
-          refundSplit: { gatewayMinor: 0, cashMinor: 30000, terminalMinor: 0, voucherMinor: 0 },
+          refundSplit: { gatewayMinor: 0, cashMinor: 30000, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
         }),
       )
       const refused = await f.act(fixture, 'cancel', { refund: CREDIT })
@@ -296,7 +297,7 @@ describe('Refunds', () => {
           actions: expect.objectContaining({
             cancel: expect.objectContaining({
               refundMinor: 15050,
-              refundSplit: { gatewayMinor: 0, cashMinor: 15050, terminalMinor: 0, voucherMinor: 0 },
+              refundSplit: { gatewayMinor: 0, cashMinor: 15050, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
             }),
           }),
         }),
@@ -334,7 +335,13 @@ describe('Refunds', () => {
       const newer = await f.pay(fixture, 'card_terminal', 20000)
       await withFee(5000, async () => {
         const { refundSplit } = (await f.panel(fixture.bookingId)).actions.cancel
-        expect(refundSplit).toEqual({ gatewayMinor: 0, cashMinor: 5000, terminalMinor: 20000, voucherMinor: 0 })
+        expect(refundSplit).toEqual({
+          gatewayMinor: 0,
+          cashMinor: 5000,
+          terminalMinor: 20000,
+          voucherMinor: 0,
+          creditMinor: 0,
+        })
         const res = await f.act(fixture, 'cancel', { refund: ORIGINAL, expectedFeeMinor: 5000 })
         expect(res.status).toBe(200)
       })

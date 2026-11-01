@@ -54,8 +54,10 @@ export interface RefundSplit {
   gatewayMinor: number
   cashMinor: number
   terminalMinor: number
-  /** Goes back on the voucher, whatever the target says. What no bucket names goes to credit. */
+  /** Goes back on the voucher, whatever the target says. */
   voucherMinor: number
+  /** Goes to credit whatever the target says: credit money, a dead voucher's, money from the old system. */
+  creditMinor: number
 }
 
 /** What credit and the gateway settled on a booking, each net of what its refunds took back. */

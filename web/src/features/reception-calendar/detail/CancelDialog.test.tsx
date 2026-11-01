@@ -27,7 +27,7 @@ const withCancel = (extra: Partial<StaffCancelPreviewDto>): ReceptionBookingDto 
       refundAllowed: true,
       refundCreditAllowed: true,
       refundTarget: 'original_method',
-      refundSplit: { gatewayMinor: 12000, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0 },
+      refundSplit: { gatewayMinor: 12000, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
       ...extra,
     },
   },
@@ -78,7 +78,14 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
 
   it('a waiver: the money the server says, and the kept uses come back too', async () => {
     const { inside, user } = openCancel(
-      onPass({ feeMinor: 18500, passUsesKept: 1, waivable: true, refundIfWaivedMinor: 5000 }),
+      onPass({
+        feeMinor: 18500,
+        passUsesKept: 1,
+        waivable: true,
+        refundIfWaivedMinor: 5000,
+        passUsesReturnedIfWaived: 1,
+        refundSplitIfWaived: { gatewayMinor: 0, cashMinor: 5000, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
+      }),
     )
     await user.click(inside.getByRole('switch', { name: 'Waive the fee' }))
 
@@ -90,7 +97,7 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
     const { inside, user } = openCancel(
       withCancel({
         refundMinor: 37000,
-        refundSplit: { gatewayMinor: 17000, cashMinor: 0, terminalMinor: 0, voucherMinor: 20000 },
+        refundSplit: { gatewayMinor: 17000, cashMinor: 0, terminalMinor: 0, voucherMinor: 20000, creditMinor: 0 },
       }),
     )
     expect(inside.getByText(/CZK\s170 to the card/u)).toBeInTheDocument()
@@ -106,7 +113,7 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
       withCancel({
         refundMinor: 40000,
         refundTarget: 'credit',
-        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 40000 },
+        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 40000, creditMinor: 0 },
       }),
     )
     expect(inside.getByText(/CZK\s400 goes back on the voucher\./u)).toBeInTheDocument()
@@ -121,10 +128,44 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
 
   it('the voucher has expired since: credit, and nothing to choose', () => {
     const { inside } = openCancel(
-      withCancel({ refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 } }),
+      withCancel({
+        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 20000 },
+      }),
     )
     expect(inside.getByText(/CZK\s200 to the customer’s credit/u)).toBeInTheDocument()
     expect(inside.queryByRole('radio', { name: 'To credit' })).not.toBeInTheDocument()
+  })
+
+  it('a waiver with "To credit" on a part-voucher booking: voucher money still goes back on the voucher', async () => {
+    const { inside, user } = openCancel(
+      withCancel({
+        feeMinor: 5000,
+        waivable: true,
+        refundMinor: 15000,
+        refundSplit: { gatewayMinor: 15000, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
+        refundIfWaivedMinor: 37000,
+        refundSplitIfWaived: {
+          gatewayMinor: 17000,
+          cashMinor: 0,
+          terminalMinor: 0,
+          voucherMinor: 20000,
+          creditMinor: 0,
+        },
+      }),
+    )
+    await user.click(inside.getByRole('switch', { name: 'Waive the fee' }))
+    await user.click(inside.getByRole('radio', { name: 'To credit' }))
+
+    expect(inside.getByText(/CZK\s170 to the customer’s credit/u)).toBeInTheDocument()
+    expect(inside.getByText(/CZK\s200 goes back on the voucher\./u)).toBeInTheDocument()
+  })
+
+  it('a waiver on a voided pass: the server says the use stays, so the dialog does', async () => {
+    const { inside, user } = openCancel(
+      onPass({ feeMinor: 18500, passUsesKept: 1, waivable: true, refundIfWaivedMinor: 0, passUsesReturnedIfWaived: 0 }),
+    )
+    await user.click(inside.getByRole('switch', { name: 'Waive the fee' }))
+    expect(inside.getByText('The pass uses (1) are not returned.')).toBeInTheDocument()
   })
 
   it('a no-show with its fee keeps the uses', () => {
@@ -147,9 +188,11 @@ describe('the refund section (G-P3)', () => {
     Element.prototype.scrollIntoView = vi.fn()
   })
 
-  it('credit-paid money: what the split leaves goes to credit whatever the target', () => {
+  it('credit-paid money: the split names what goes to credit whatever the target', () => {
     const { inside } = openCancel(
-      withCancel({ refundSplit: { gatewayMinor: 0, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0 } }),
+      withCancel({
+        refundSplit: { gatewayMinor: 0, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0, creditMinor: 12000 },
+      }),
     )
 
     expect(inside.getByText(/CZK\s80 in cash/u)).toBeInTheDocument()
@@ -246,7 +289,7 @@ describe('the refund section (G-P3)', () => {
       refundMinor: 20000,
       refundAllowed: true,
       refundCreditAllowed: true,
-      refundSplit: { gatewayMinor: 0, cashMinor: 20000, terminalMinor: 0, voucherMinor: 0 },
+      refundSplit: { gatewayMinor: 0, cashMinor: 20000, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
     })
     const booking = { ...paid, actions: { ...paid.actions, noShow: started } }
     const seen = { 'no-show': [], cancel: [], 'move-preview': [], move: [] } as Record<string, unknown[]>

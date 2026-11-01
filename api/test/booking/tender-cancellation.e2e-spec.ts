@@ -8,7 +8,7 @@ import { CANCEL_PATH, NO_SHOW_PATH } from '../../src/booking/config'
 import { PAYMENT_REFUNDS_PATH, PAYMENTS_PATH } from '../../src/payments/config'
 import { LedgerService } from '../../src/sales/ledger/ledger.service'
 import { mailWorkers } from '../payments/document-fixtures'
-import { jih } from '../products/code-fixtures'
+import { jih, NOW } from '../products/code-fixtures'
 import { anonymiseProfile } from '../utils/anonymised.utils'
 import { getAuthHeader } from '../utils/auth.utils'
 import { freezeDate } from '../utils/clock.utils'
@@ -28,7 +28,7 @@ import {
 
 const WATCH = PEOPLE_IDS.jihWatch
 const VALUE_PER_USE = 22_500
-const NO_SPLIT = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 }
+const NO_SPLIT = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 }
 const answered = (res: request.Response, status = 200) => {
   expect({ status: res.status, body: res.status === status ? null : res.body }).toEqual({ status, body: null })
 }
@@ -87,7 +87,7 @@ describe('Tenders when a booking ends', () => {
       ['no pass, no fee', 400, 0, 0, 400, 0, 0, 1, 0],
       ['nothing settled', 0, 100, 0, 0, 0, 0, 0, 1],
     ])('%s', (_name, settledMinor, feeMinor, passMinor, walk, returned, kept, usesBack, usesKept) => {
-      expect(endedTenders({ settledMinor, feeMinor, passMinor, passUses: 1 })).toMatchObject({
+      expect(endedTenders({ settledMinor, feeMinor, passMinor, passUses: 1, passDead: false })).toMatchObject({
         walkRefundMinor: walk,
         passReturnedMinor: returned,
         keptMinor: kept,
@@ -235,6 +235,7 @@ describe('Tenders when a booking ends', () => {
         waivable: true,
         refundMinor: 0,
         refundIfWaivedMinor: 0,
+        passUsesReturnedIfWaived: 1,
         passUsesKept: 1,
       })
       answered(await x.staffEnd(id, CANCEL_PATH, { waiveFee: true }, 'test-centre-admin'))
@@ -434,7 +435,7 @@ describe('Tenders when a booking ends', () => {
       expect((await x.myBooking(id)).cancellation).toMatchObject({
         allowed: true,
         refundMinor: COURT_MINOR,
-        refundSplit: NO_SPLIT,
+        refundSplit: { ...NO_SPLIT, creditMinor: COURT_MINOR },
       })
       const leftBefore = await x.voucherLeft(voucherId)
       answered(await x.cancelAsCustomer(id, 0))
@@ -550,6 +551,84 @@ describe('Tenders when a booking ends', () => {
         }),
       )
       expect(event.limitStrike).toBe(true)
+    })
+
+    describe('on a pass that can no longer take its uses back', () => {
+      const atNoFee = () =>
+        x.onJih((tx) =>
+          setJihTiers(tx, [
+            { beforeStart: null, beforeStartUnit: null, feeKind: FeeKind.percent, feeValue: 0, noShow: true },
+          ]),
+        )
+      /** Sold, drawn on a court, the court played and swept to `completed`, then the given change to the pass. */
+      const playedOn = async (data: object) => {
+        const passId = await mix8()
+        const { id } = await x.checkedOut({ passId }, 'none')
+        freezeDate(AFTER_START)
+        await x.onJih(async (tx) => {
+          await tx.booking.update({ where: { id }, data: { status: 'completed' } })
+          await tx.pass.update({ where: { id: passId }, data })
+        })
+        return { passId, id }
+      }
+      const expectUseStaysEarned = async (passId: string, id: string, balanceMinor: number) => {
+        expect((await x.panel(id)).actions.noShow).toMatchObject({
+          allowed: true,
+          feeMinor: 0,
+          refundMinor: 0,
+          passUsesReturned: 0,
+          passUsesKept: 1,
+        })
+        answered(await x.staffEnd(id, NO_SHOW_PATH, {}, 'test-reception'))
+        expect(await x.remainingOn(passId)).toBe(4)
+        expect(await x.passBalance(passId)).toBe(balanceMinor)
+        expect(await x.orderBalance(id)).toBe(0)
+        expect(await x.revenue()).toBe(0 - VALUE_PER_USE)
+        expect(await x.onJih((tx) => tx.passUse.count({ where: { bookingId: id, kind: 'return' } }))).toBe(0)
+      }
+
+      it('a no-show of a completed booking on a voided pass: the use stays earned, no value moves', async () => {
+        await atNoFee()
+        const { passId, id } = await playedOn({ voidedAt: new Date('2026-11-12T09:00:00.000Z') })
+        await expectUseStaysEarned(passId, id, 180_000 - VALUE_PER_USE)
+      })
+
+      it('the same on a pass past its last day', async () => {
+        await atNoFee()
+        const { passId, id } = await playedOn({ validUntil: new Date('2026-11-11T00:00:00.000Z') })
+        await expectUseStaysEarned(passId, id, 180_000 - VALUE_PER_USE)
+      })
+
+      it('its last day is still alive, by the centre’s date: the uses come back', async () => {
+        await atNoFee()
+        const { passId, id } = await playedOn({ validUntil: new Date('2026-11-12T00:00:00.000Z') })
+        expect((await x.panel(id)).actions.noShow).toMatchObject({ passUsesReturned: 1, passUsesKept: 0 })
+        answered(await x.staffEnd(id, NO_SHOW_PATH, {}, 'test-reception'))
+        expect(await x.remainingOn(passId)).toBe(5)
+      })
+
+      it('a free cancel on a voided pass, a free-time pass being the way there: the customer is told, the use stays', async () => {
+        const passId = await mix8()
+        const { id } = await x.checkedOut({ passId }, 'none')
+        await x.onJih((tx) => tx.pass.update({ where: { id: passId }, data: { voidedAt: new Date(NOW) } }))
+        const preview = (await x.myBooking(id)).cancellation
+        expect(preview).toMatchObject({ feeMinor: 0, refundMinor: 0, passUsesReturned: 0, passUsesKept: 1 })
+        answered(await x.cancelAsCustomer(id, 0))
+        expect(await x.remainingOn(passId)).toBe(4)
+        expect(await x.onJih((tx) => tx.passUse.count({ where: { bookingId: id, kind: 'return' } }))).toBe(0)
+        expect(await x.orderBalance(id)).toBe(0)
+      })
+
+      it('a waiver on a dead pass keeps the use too, and the preview says so', async () => {
+        const passId = await mix8()
+        const { id } = await x.checkedOut({ passId }, 'none')
+        freezeDate(AT_50_PERCENT)
+        await x.onJih((tx) => tx.pass.update({ where: { id: passId }, data: { voidedAt: new Date(NOW) } }))
+        const { actions } = await x.panel(id, 'test-centre-admin')
+        expect(actions.cancel).toMatchObject({ waivable: true, passUsesReturnedIfWaived: 0, passUsesKept: 1 })
+        answered(await x.staffEnd(id, CANCEL_PATH, { waiveFee: true }, 'test-centre-admin'))
+        expect(await x.remainingOn(passId)).toBe(4)
+      })
     })
 
     it('voucher and card: as a cancel', async () => {

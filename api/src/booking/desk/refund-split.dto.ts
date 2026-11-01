@@ -11,7 +11,11 @@ export class RefundSplitDto {
   @ApiProperty({ type: 'integer' })
   terminalMinor: number
 
-  /** Goes back on the voucher, whatever the target says. Nothing here and a refund above 0: it goes to credit. */
+  /** Goes back on the voucher, whatever the target says. */
   @ApiProperty({ type: 'integer' })
   voucherMinor: number
+
+  /** Goes to credit whatever the target says: credit money, a dead voucher's, money from the old system. */
+  @ApiProperty({ type: 'integer' })
+  creditMinor: number
 }

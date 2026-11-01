@@ -374,7 +374,7 @@ describe('ReceptionBookingsController', () => {
         outstandingAfterMinor: 40_000,
         passAfterMove: null,
         refundMinor: 0,
-        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 },
+        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
         refundTarget: 'credit',
         refundCreditAllowed: true,
         refundAllowed: false,
@@ -536,7 +536,7 @@ describe('ReceptionBookingsController', () => {
       }).toEqual({
         refund: 10_000,
         allowed: false,
-        split: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 10_000, voucherMinor: 0 },
+        split: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 10_000, voucherMinor: 0, creditMinor: 0 },
         target: 'credit',
         credit: true,
       })
@@ -616,7 +616,7 @@ describe('ReceptionBookingsController', () => {
       const preview = await post(paid.bookingId, MOVE_PREVIEW_PATH, target).expect(200)
       expect({ refund: preview.body.refundMinor, split: preview.body.refundSplit }).toEqual({
         refund: 10_000,
-        split: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 },
+        split: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 10_000 },
       })
 
       const moved = await post(

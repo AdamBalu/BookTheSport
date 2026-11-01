@@ -6,13 +6,13 @@ import { useBookingCopy } from './useBookingCopy'
 import type { CancellationPreviewDto, MyBookingDto } from 'src/api/model'
 
 // G-V11, the customer's cancel: what happens to the uses, said before confirming, and where the money goes when a voucher
-// paid part of it. The figures are the preview's; the split has no credit bucket, so what it leaves goes to credit, as does
-// everything but voucher money where the centre refunds to credit (passes design §5).
+// paid part of it. The figures are the preview's; everything but voucher money goes to credit where the centre refunds to
+// credit (passes design §5).
 export const CancelTenderLines = ({ booking, preview }: { booking: MyBookingDto; preview: CancellationPreviewDto }) => {
   const { t } = useTranslation()
   const { money } = useBookingCopy()
   const { refundMinor, refundSplit, refundTarget, passUsesReturned, passUsesKept } = preview
-  const { gatewayMinor, cashMinor, terminalMinor, voucherMinor } = refundSplit
+  const { gatewayMinor, cashMinor, terminalMinor, voucherMinor, creditMinor } = refundSplit
   const toOriginal = refundTarget === 'original_method'
   const lines =
     booking.voucherMinor > 0 && refundMinor > 0
@@ -22,7 +22,7 @@ export const CancelTenderLines = ({ booking, preview }: { booking: MyBookingDto;
           { minor: toOriginal ? terminalMinor : 0, key: 'refundFields.toTerminal' },
           { minor: voucherMinor, key: 'refundFields.toVoucher' },
           {
-            minor: refundMinor - voucherMinor - (toOriginal ? gatewayMinor + cashMinor + terminalMinor : 0),
+            minor: creditMinor + (toOriginal ? 0 : gatewayMinor + cashMinor + terminalMinor),
             key: 'myBookings.cancel.toCredit',
           },
         ]

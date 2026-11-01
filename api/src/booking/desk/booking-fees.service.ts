@@ -136,7 +136,7 @@ export class BookingFeesService {
    */
   @Transactional()
   async cancel(bookingId: string, body: StaffCancelDto): Promise<ReceptionBookingDto> {
-    const { tx, now, updatedBy, row, viewer, settledMinor, passMinor, passUses, previews } = await this.begin(
+    const { tx, now, updatedBy, row, viewer, settledMinor, passMinor, passUses, passDead, previews } = await this.begin(
       bookingId,
       body.expectedVersion,
     )
@@ -150,7 +150,7 @@ export class BookingFeesService {
     if (preview.feeMinor !== body.expectedFeeMinor) throw feeChanged(preview.feeMinor)
     const waivedFeeMinor = waive ? preview.feeMinor : 0
     const feeMinor = preview.feeMinor - waivedFeeMinor
-    const { walkRefundMinor: refundMinor } = endedTenders({ settledMinor, feeMinor, passMinor, passUses })
+    const { walkRefundMinor: refundMinor } = endedTenders({ settledMinor, feeMinor, passMinor, passUses, passDead })
     if (refundMinor > 0) assertMayRefund(this.staff())
     const refund = refundChoiceOf(refundMinor, body.refund)
 

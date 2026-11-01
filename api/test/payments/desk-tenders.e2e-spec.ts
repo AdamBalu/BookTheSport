@@ -769,6 +769,84 @@ describe('Desk tenders', () => {
       ])
     })
 
+    describe('an adjust gives no played use back as money (review M3)', () => {
+      const adjust = (passId: string, allowanceId: string, delta: number, reason: string) =>
+        request(server())
+          .post(passUrl(passId, ADJUST_PATH))
+          .set(staff('test-centre-admin'))
+          .send({ allowanceId, delta, reason, clientRequestId: randomUUID() })
+      const draw = (passId: string, allowanceId: string, uses: number) =>
+        request(server())
+          .post(passUrl(passId, DRAW_PATH))
+          .set(staff())
+          .send({ allowanceId, uses, clientRequestId: randomUUID() })
+      const voidPreview = (passId: string) =>
+        request(server())
+          .get(`${passUrl(passId, 'void')}/preview`)
+          .set(staff('test-reception-refund'))
+
+      it('stops at what was granted', async () => {
+        const { passId, allowanceId } = await saunaPass({ priceMinor: 80_000, uses: 8 })
+        const refused = await adjust(passId, allowanceId, 1, 'goodwill').expect(409)
+        expect(refused.body.code).toBe('PASS_NOT_APPLICABLE')
+        await draw(passId, allowanceId, 2).expect(200)
+        await adjust(passId, allowanceId, 3, 'goodwill').expect(409)
+        await adjust(passId, allowanceId, 2, 'goodwill').expect(200)
+      })
+
+      it('Mix 8 played fully, +8 goodwill: nothing to give back, and those uses still draw, at no value', async () => {
+        const { passId, allowanceId } = await saunaPass({ priceMinor: 180_000, uses: 8 })
+        await draw(passId, allowanceId, 8).expect(200)
+        expect(await f.balanceOf({ passId })).toBe(0)
+        const up = await adjust(passId, allowanceId, 8, 'goodwill').expect(200)
+        expect(remaining(up.body)).toBe(8)
+        expect(up.body.refundable).toBe(false)
+        expect(await f.balanceOf({ passId })).toBe(0)
+        const refused = await voidPreview(passId).expect(409)
+        expect(refused.body.code).toBe('HOLDING_NOT_REFUNDABLE')
+        await draw(passId, allowanceId, 3).expect(200)
+        expect(await f.balanceOf({ passId })).toBe(0)
+        await draw(passId, allowanceId, 5).expect(200)
+        expect(await f.balanceOf({ passId })).toBe(0)
+      })
+
+      it('half played, goodwill on top: a void gives back what the paid, unplayed uses are worth', async () => {
+        const { passId, allowanceId } = await saunaPass({ priceMinor: 100_000, uses: 10 })
+        await draw(passId, allowanceId, 5).expect(200)
+        await adjust(passId, allowanceId, 5, 'goodwill').expect(200)
+        expect(await f.balanceOf({ passId })).toBe(-50_000)
+        expect((await voidPreview(passId).expect(200)).body.refundableMinor).toBe(50_000)
+      })
+
+      it('a correction down takes uses with no value first: paid uses keep theirs', async () => {
+        const { passId, allowanceId } = await saunaPass({ priceMinor: 100_000, uses: 10 })
+        await draw(passId, allowanceId, 5).expect(200)
+        await adjust(passId, allowanceId, 2, 'goodwill').expect(200)
+        await adjust(passId, allowanceId, -3, 'recording_error').expect(200)
+        expect(await f.balanceOf({ passId })).toBe(-40_000)
+      })
+
+      it('recording_error up undoes a mistaken desk draw with its value, and only that', async () => {
+        const { passId, allowanceId } = await saunaPass({ priceMinor: 30_000, uses: 3 })
+        await draw(passId, allowanceId, 1).expect(200)
+        expect(await f.balanceOf({ passId })).toBe(-20_000)
+        await adjust(passId, allowanceId, 1, 'recording_error').expect(200)
+        expect(await f.balanceOf({ passId })).toBe(-30_000)
+      })
+
+      it('recording_error up on a played court brings no value: its use comes back through the booking, or not at all', async () => {
+        const pass = await soldPass()
+        const fixture = await f.booking(37000)
+        await apply(fixture.bookingId, pass.id).expect(200)
+        const before = await f.balanceOf({ passId: pass.id })
+        const { id: allowanceId } = await f.onJih((tx) =>
+          tx.passAllowance.findFirstOrThrow({ where: { passId: pass.id, uses: { some: {} } }, select: { id: true } }),
+        )
+        await adjust(pass.id, allowanceId, 1, 'recording_error').expect(200)
+        expect(await f.balanceOf({ passId: pass.id })).toBe(before)
+      })
+    })
+
     it('a pass of an anonymised holder is refused; a merged duplicate moves with its survivor', async () => {
       const { passId, allowanceId } = await saunaPass()
       const held = await f.onJih((tx) =>

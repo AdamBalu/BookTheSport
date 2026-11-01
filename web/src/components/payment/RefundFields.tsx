@@ -13,7 +13,7 @@ import type { RefundSplitDto } from 'src/api/model'
 
 type RefundFieldsProps = {
   amountMinor: number
-  // Null when the preview's split is not this amount (a waived fee returns more than it asked about).
+  // Null while the preview is on its way.
   split: RefundSplitDto | null
   creditAllowed: boolean
   choice: RefundChoice
@@ -21,33 +21,28 @@ type RefundFieldsProps = {
   noTotal?: boolean
 }
 
-// G-P3, G-V11: what goes back and where, in the cancel, no-show and move dialogs; every figure is the preview's. The
-// split has no credit bucket: what it leaves of the amount is credit money, which goes back to credit whatever the
-// target (credit design §2.7). Voucher money goes back to its voucher whatever the target too, so with nothing else in
-// the split there is nothing to choose: "Kam vrátit" goes, and the route still takes the policy's target.
+// G-P3, G-V11: what goes back and where, in the cancel, no-show and move dialogs; every figure is the preview's. Credit
+// money goes back to credit whatever the target (credit design §2.7), and voucher money to its voucher, so with nothing
+// else in the split there is nothing to choose: "Kam vrátit" goes, and the route still takes the policy's target.
 export const RefundFields = ({ amountMinor, split, creditAllowed, choice, noTotal = false }: RefundFieldsProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const { control } = choice
   const target = useWatch({ control, name: 'target' })
   const outsideMinor = split === null ? null : split.gatewayMinor + split.cashMinor + split.terminalMinor
-  const voucherMinor = split?.voucherMinor ?? 0
-  const creditMinor = amountMinor - (outsideMinor ?? 0) - voucherMinor
   const lines =
     split === null
-      ? target === 'credit'
-        ? [t('refundFields.toCredit', { amount: money(amountMinor) })]
-        : []
+      ? []
       : [
           ...(target === 'credit'
-            ? [{ minor: amountMinor - voucherMinor, key: 'refundFields.toCredit' }]
+            ? [{ minor: (outsideMinor ?? 0) + split.creditMinor, key: 'refundFields.toCredit' }]
             : [
                 { minor: split.gatewayMinor, key: 'refundFields.toGateway' },
                 { minor: split.cashMinor, key: 'refundFields.toCash' },
                 { minor: split.terminalMinor, key: 'refundFields.toTerminal' },
-                { minor: creditMinor, key: 'refundFields.toCredit' },
+                { minor: split.creditMinor, key: 'refundFields.toCredit' },
               ]),
-          { minor: voucherMinor, key: 'refundFields.toVoucher' },
+          { minor: split.voucherMinor, key: 'refundFields.toVoucher' },
         ]
           .filter(({ minor }) => minor > 0)
           .map(({ minor, key }) => t(key, { amount: money(minor) }))

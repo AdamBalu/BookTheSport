@@ -23,7 +23,7 @@ const raw = (minor: number) => formatMoney(minor, 'CZK', 'en')
 const plain = (minor: number) => raw(minor).replace(/\s/g, ' ')
 const paid = { state: 'paid', payLater: false, settledMinor: 37000, outstandingMinor: 0 } as const
 const unpaid = { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 37000 } as const
-const noSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 }
+const noSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 }
 const FUTURE = { startsAt: '2099-01-01T09:00:00.000Z', endsAt: '2099-01-01T10:00:00.000Z', date: '2099-01-01' }
 
 const renderDetail = (booking: MyBookingDto, online = true) => {
@@ -120,7 +120,7 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
         cancellation: preview({
           refundMinor: 37000,
           refundTarget: 'original_method',
-          refundSplit: { ...noSplit, gatewayMinor: 17000, voucherMinor: 20000 },
+          refundSplit: { ...noSplit, gatewayMinor: 17000, voucherMinor: 20000, creditMinor: 0 },
         }),
       }),
     )
@@ -139,7 +139,7 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
         cancellation: preview({
           refundMinor: 37000,
           refundTarget: 'credit',
-          refundSplit: { ...noSplit, gatewayMinor: 17000, voucherMinor: 20000 },
+          refundSplit: { ...noSplit, gatewayMinor: 17000, voucherMinor: 20000, creditMinor: 0 },
         }),
       }),
     )
@@ -149,13 +149,17 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
     expect(screen.queryByText(/through Comgate/)).not.toBeInTheDocument()
   })
 
-  it('a voucher past its date: what the split leaves goes to credit', async () => {
+  it('a voucher past its date: the split names the credit', async () => {
     await openSheet(
       myBooking({
         voucherMinor: 20000,
         status: 'confirmed_paid',
         payment: paid,
-        cancellation: preview({ refundMinor: 20000, refundTarget: 'original_method', refundSplit: noSplit }),
+        cancellation: preview({
+          refundMinor: 20000,
+          refundTarget: 'original_method',
+          refundSplit: { ...noSplit, creditMinor: 20000 },
+        }),
       }),
     )
 

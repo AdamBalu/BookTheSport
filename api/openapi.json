@@ -17478,13 +17478,17 @@
           },
           "voucherMinor": {
             "type": "integer"
+          },
+          "creditMinor": {
+            "type": "integer"
           }
         },
         "required": [
           "gatewayMinor",
           "cashMinor",
           "terminalMinor",
-          "voucherMinor"
+          "voucherMinor",
+          "creditMinor"
         ]
       },
       "RefundTarget": {
@@ -18911,6 +18915,12 @@
           "refundIfWaivedMinor": {
             "type": "integer"
           },
+          "passUsesReturnedIfWaived": {
+            "type": "integer"
+          },
+          "refundSplitIfWaived": {
+            "$ref": "#/components/schemas/RefundSplitDto"
+          },
           "passUsesReturned": {
             "type": "integer"
           },
@@ -18947,6 +18957,8 @@
           "debtMinor",
           "refundMinor",
           "refundIfWaivedMinor",
+          "passUsesReturnedIfWaived",
+          "refundSplitIfWaived",
           "passUsesReturned",
           "passUsesKept",
           "refundSplit",
@@ -28578,12 +28590,16 @@
           },
           "terminalMinor": {
             "type": "integer"
+          },
+          "creditMinor": {
+            "type": "integer"
           }
         },
         "required": [
           "gatewayMinor",
           "cashMinor",
-          "terminalMinor"
+          "terminalMinor",
+          "creditMinor"
         ]
       },
       "VoidPreviewDto": {

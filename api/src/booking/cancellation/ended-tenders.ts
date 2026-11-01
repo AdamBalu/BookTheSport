@@ -13,6 +13,8 @@ export interface EndedTendersInput {
   passMinor: number
   /** The uses the booking stands on. */
   passUses: number
+  /** Their pass is voided or past its last day: nothing can come back onto it, and the use stays earned. */
+  passDead: boolean
 }
 
 export interface EndedTenders {
@@ -27,11 +29,20 @@ export interface EndedTenders {
   passUsesKept: number
 }
 
-/** Fee 0: the uses come back. Any fee above 0: they stay drawn, since a fraction of a use does not exist. */
-export const usesComeBack = (feeMinor: number): boolean => feeMinor === 0
+/**
+ * Fee 0: the uses come back. Any fee above 0: they stay drawn, since a fraction of a use does not exist. Nor do they come
+ * back onto a voided or expired pass, where the value could be neither spent nor voided again.
+ */
+export const usesComeBack = (feeMinor: number, passDead: boolean): boolean => feeMinor === 0 && !passDead
 
-export function endedTenders({ settledMinor, feeMinor, passMinor, passUses }: EndedTendersInput): EndedTenders {
-  const back = usesComeBack(feeMinor)
+export function endedTenders({
+  settledMinor,
+  feeMinor,
+  passMinor,
+  passUses,
+  passDead,
+}: EndedTendersInput): EndedTenders {
+  const back = usesComeBack(feeMinor, passDead)
   const keptMinor = back ? 0 : passMinor
   const refundTotalMinor = Math.max(0, settledMinor - Math.max(feeMinor, keptMinor))
   const passReturnedMinor = back ? passMinor : 0

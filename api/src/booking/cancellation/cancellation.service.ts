@@ -31,7 +31,7 @@ import { effectiveStatus } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { BookingCaller } from '../me/booking-caller.service'
 import { cancellationFeeAt, FeeTier, feeTiersOf } from './cancellation-fee'
-import { endedTenders, usesComeBack } from './ended-tenders'
+import { endedTenders } from './ended-tenders'
 
 /** Only a confirmed booking is cancelled by its customer online (design §5.3). */
 const CANCELLABLE: readonly BookingStatus[] = [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid]
@@ -165,7 +165,7 @@ export class CancellationService {
     const policy = row.cancellationPolicy
     const fee = cancellationFeeAt({ startsAt: row.startsAt, baseMinor: baseOf(row) }, policy.tiers, now)
     const feeMinor = fee.feeMinor
-    const ended = endedTenders({ settledMinor, feeMinor, ...(await this.tenders.standingOn(tx, row.id)) })
+    const ended = endedTenders({ settledMinor, feeMinor, ...(await this.tenders.standingOn(tx, row.id, now)) })
     const refundMinor = fee.started ? 0 : ended.walkRefundMinor
     let reason: CancellationBlock | null = null
     if (!CANCELLABLE.includes(status)) reason = 'not_active'
@@ -345,8 +345,8 @@ export class CancellationService {
 
   /**
    * The uses rule on an ended booking (passes design §5), before any refund: fee 0, the settlement is reversed from its
-   * own entries and the uses come back; a fee, they stay. It answers the figures for the booking's mail, nothing with no
-   * pass. Staff's return is an audit entry; a customer's is not, as there is no staff actor.
+   * own entries and the uses come back; a fee, or a pass voided or expired, they stay. It answers the figures for the
+   * booking's mail, nothing with no pass. Staff's return is an audit entry; a customer's is not, as there is no staff actor.
    */
   async settleUsesOnEnd(
     tx: TenantTx,
@@ -355,17 +355,18 @@ export class CancellationService {
     actor: { kind: ActorKind; staffId: string | null },
     now: Date,
   ): Promise<{ passUsesReturned?: number; passUsesKept?: number }> {
-    if (!usesComeBack(feeMinor)) {
-      const held = await this.tenders.heldByBooking(tx, row.id)
-      return held === null ? {} : { passUsesKept: held.uses }
-    }
-    const returned = await this.tenders.returnUses(
-      tx,
-      { bookingId: row.id, centreId: row.centreId },
-      { kind: actor.kind, staffId: actor.staffId },
-      now,
-    )
-    if (returned === null) return {}
+    const held = await this.tenders.heldByBooking(tx, row.id)
+    if (held === null) return {}
+    const returned =
+      feeMinor === 0
+        ? await this.tenders.returnUnlessDead(
+            tx,
+            { bookingId: row.id, centreId: row.centreId },
+            { kind: actor.kind, staffId: actor.staffId },
+            now,
+          )
+        : null
+    if (returned === null) return { passUsesKept: held.uses }
     if (actor.kind === ActorKind.staff)
       await this.audit.record(tx, {
         entityType: 'Pass',

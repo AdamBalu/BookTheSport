@@ -27,9 +27,10 @@ export interface FeeBooking {
   tiers: readonly PolicyTier[]
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
-  /** What the pass settled of that, and its uses (passes design §5). */
+  /** What the pass settled of that, its uses, and whether the pass can still take them back (passes design §5). */
   passMinor: number
   passUses: number
+  passDead: boolean
 }
 
 /** The booker's BKG-7 state: the centre's rule (`count` 0 = off) and the strikes counted now (`strikes.ts`). */
@@ -77,6 +78,8 @@ export interface StaffCancelPreview {
   refundMinor: number
   /** What goes back if the admin waives the fee, the uses' covered amount aside. */
   refundIfWaivedMinor: number
+  /** The uses that come back if the admin waives the fee: none onto a voided or expired pass. */
+  passUsesReturnedIfWaived: number
   passUsesReturned: number
   passUsesKept: number
   refundAllowed: boolean
@@ -160,11 +163,13 @@ export function staffCancelPreview(
       ? cancellationFeeAt({ startsAt: booking.startsAt, baseMinor: booking.baseMinor }, booking.tiers, now)
       : null
   const money = allowed ? moneyOf(fee?.feeMinor ?? 0, booking) : NOTHING
+  const waived = allowed ? moneyOf(0, booking) : NOTHING
   return {
     allowed,
     reason,
     ...money,
-    refundIfWaivedMinor: allowed ? moneyOf(0, booking).refundMinor : 0,
+    refundIfWaivedMinor: waived.refundMinor,
+    passUsesReturnedIfWaived: waived.passUsesReturned,
     tierBeforeStartMinutes: fee?.tierBeforeStartMinutes ?? null,
     free: allowed ? free : null,
     waivable: viewer.centreAdmin && money.feeMinor > 0,

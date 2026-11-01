@@ -1287,7 +1287,7 @@ describe('Credit buying a product', () => {
       const { body: preview } = await previewOf(pass.id)
       expect(preview).toEqual({
         refundableMinor: 157_500,
-        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 },
+        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, creditMinor: 157_500 },
       })
       const voided = await voidPass(pass.id).expect(200)
       expect(voided.body).toEqual([
@@ -1321,7 +1321,7 @@ describe('Credit buying a product', () => {
       const { body: preview } = await previewOf(pass.id)
       expect(preview).toEqual({
         refundableMinor: MIX,
-        refundSplit: { gatewayMinor: MIX - 50_000, cashMinor: 0, terminalMinor: 0 },
+        refundSplit: { gatewayMinor: MIX - 50_000, cashMinor: 0, terminalMinor: 0, creditMinor: 50_000 },
       })
       await voidPass(pass.id).expect(200)
 

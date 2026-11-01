@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 
 import { LedgerTransactionKind, PassUseKind, PaymentMethod } from '../../../generated/prisma'
-import { fromLocalDate, LocalDate, toLocalDate } from '../../catalogue/availability/local-time'
+import { fromLocalDate, LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { LedgerService } from '../../sales/ledger/ledger.service'
@@ -250,10 +250,43 @@ export class ProductsTenders {
   }
 
   /** The figures a preview needs of the pass a booking stands on: what it settled and its uses; zeros with none. */
-  async standingOn(tx: TenantTx, bookingId: string): Promise<{ passMinor: number; passUses: number }> {
+  async standingOn(
+    tx: TenantTx,
+    bookingId: string,
+    now: Date,
+  ): Promise<{ passMinor: number; passUses: number; passDead: boolean }> {
     const held = await this.heldByBooking(tx, bookingId)
-    if (held === null) return { passMinor: 0, passUses: 0 }
-    return { passMinor: (await this.ledger.tenderEntriesOf(tx, bookingId)).passMinor, passUses: held.uses }
+    if (held === null) return { passMinor: 0, passUses: 0, passDead: false }
+    return {
+      passMinor: (await this.ledger.tenderEntriesOf(tx, bookingId)).passMinor,
+      passUses: held.uses,
+      passDead: await this.passDead(tx, held.passId, now),
+    }
+  }
+
+  /** Voided, or past its last day by the centre's calendar: whatever came back onto it could never be spent. */
+  private async passDead(tx: TenantTx, passId: string, now: Date): Promise<boolean> {
+    const { voidedAt, validUntil, centre } = await tx.pass.findUniqueOrThrow({
+      where: { id: passId },
+      select: { voidedAt: true, validUntil: true, centre: { select: { timezone: true } } },
+    })
+    return voidedAt !== null || (validUntil !== null && toLocalDate(validUntil) < todayIn(centre.timezone, now))
+  }
+
+  /**
+   * An ended booking's uses at no fee: `returnUses`, but null when the pass is voided or expired, read under its lock so a
+   * void waits or has already landed. The use then stays earned and no value moves onto the pass.
+   */
+  async returnUnlessDead(
+    tx: TenantTx,
+    plan: { bookingId: string; centreId: string },
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<{ passId: string; uses: number } | null> {
+    const held = await this.heldByBooking(tx, plan.bookingId)
+    if (held === null) return null
+    await this.uses.lock(tx, held.passId)
+    return (await this.passDead(tx, held.passId, now)) ? null : this.returnUses(tx, plan, actor, now)
   }
 
   /** Whether `apply` would go through now, with the pass locked until the transaction ends. It writes nothing. */

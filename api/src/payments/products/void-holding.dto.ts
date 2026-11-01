@@ -40,6 +40,10 @@ export class VoidSplitDto {
 
   @ApiProperty({ type: 'integer' })
   terminalMinor: number
+
+  /** Goes to credit whatever the target says: credit money. */
+  @ApiProperty({ type: 'integer' })
+  creditMinor: number
 }
 
 /** What the void dialog shows (G-V9): the figures come from the server, and a refusal answers as the void would. */

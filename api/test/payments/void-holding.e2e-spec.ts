@@ -212,7 +212,7 @@ describe('VoidHoldingController', () => {
 
       expect((await preview('passes', id).expect(200)).body).toEqual({
         refundableMinor: 157_500,
-        refundSplit: { gatewayMinor: 0, cashMinor: 157_500, terminalMinor: 0 },
+        refundSplit: { gatewayMinor: 0, cashMinor: 157_500, terminalMinor: 0, creditMinor: 0 },
       })
       const body = choice()
       const res = await send('passes', id, body)
@@ -376,7 +376,7 @@ describe('VoidHoldingController', () => {
         ['card_terminal', 80_000],
         ['cash', 100_000],
       ])
-      expect(split.refundSplit).toEqual({ gatewayMinor: 0, cashMinor: 100_000, terminalMinor: 80_000 })
+      expect(split.refundSplit).toEqual({ gatewayMinor: 0, cashMinor: 100_000, terminalMinor: 80_000, creditMinor: 0 })
       expect(
         (await refundsOf(orderId)).map((row) => (row.clientRequestId ?? '').slice(clientRequestId.length)).sort(),
       ).toEqual(['', ':1'])
@@ -592,7 +592,7 @@ describe('VoidHoldingController', () => {
 
       expect((await preview('memberships', id, '?amountMinor=100000').expect(200)).body).toEqual({
         refundableMinor: 480_000,
-        refundSplit: { gatewayMinor: 0, cashMinor: 100_000, terminalMinor: 0 },
+        refundSplit: { gatewayMinor: 0, cashMinor: 100_000, terminalMinor: 0, creditMinor: 0 },
       })
       const over = await send('memberships', id, choice({ amountMinor: 480_001 })).expect(409)
       expect(over.body).toEqual({
@@ -789,6 +789,7 @@ describe('VoidHoldingController', () => {
           gatewayMinor: 180_000,
           cashMinor: 0,
           terminalMinor: 0,
+          creditMinor: 0,
         })
         const res = await send('passes', passId).expect(200)
         expect(res.body[0]).toMatchObject({ tender: 'gateway', status: 'pending', amountMinor: 180_000 })

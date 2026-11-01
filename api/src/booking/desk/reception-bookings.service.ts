@@ -44,6 +44,7 @@ export interface BookingPreviews {
   settledMinor: number
   /** What a pass settled of that, and its uses (passes design §5). */
   passMinor: number
+  passDead: boolean
   passUses: number
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
@@ -136,7 +137,7 @@ export class ReceptionBookingsService {
     const outsideHours = attentionOf(row, day && { open: day.open, closures: [] }, 0, false, now) === 'outside_hours'
     const free: FreeReason | null = attention === 'closure' || attention === 'outside_hours' ? attention : null
     const limit = await this.customerBookings.limitOf(tx, row.bookerProfileId, now)
-    const { passMinor, passUses } = await this.products.standingOn(tx, row.id)
+    const { passMinor, passUses, passDead } = await this.products.standingOn(tx, row.id, now)
     const strikes = { limitCount: limit.count, strikes: limit.strikes }
     const fees = {
       status: effectiveStatus(row, now),
@@ -148,6 +149,7 @@ export class ReceptionBookingsService {
       settledMinor,
       passMinor,
       passUses,
+      passDead,
     }
     const noShow = noShowPreview(fees, strikes, viewer, now)
     const cancel = staffCancelPreview(fees, free, strikes, viewer, now)
@@ -156,6 +158,7 @@ export class ReceptionBookingsService {
       settledMinor,
       passMinor,
       passUses,
+      passDead,
       use,
       day,
       attention,
@@ -167,6 +170,10 @@ export class ReceptionBookingsService {
         refunds: {
           noShow: await this.settlement.refundSplit(tx, { bookingId: row.id, amountMinor: noShow.refundMinor }),
           cancel: await this.settlement.refundSplit(tx, { bookingId: row.id, amountMinor: cancel.refundMinor }),
+          cancelIfWaived: await this.settlement.refundSplit(tx, {
+            bookingId: row.id,
+            amountMinor: cancel.refundIfWaivedMinor,
+          }),
           creditAllowed: await this.creditAllowed(tx, row, Math.max(noShow.refundMinor, cancel.refundMinor)),
         },
       },

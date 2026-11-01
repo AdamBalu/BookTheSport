@@ -57,6 +57,7 @@ function bookingOf(c: ProbeCase): FeeBooking {
     origin: c.origin ?? 'native',
     startsAt,
     endsAt: new Date(startsAt.getTime() + (c.minutes ?? 60) * 60_000),
+    passDead: false,
     baseMinor: c.baseMinor ?? 30_000,
     tiers: c.tiers ?? TIERS,
     settledMinor: c.settledMinor ?? 0,

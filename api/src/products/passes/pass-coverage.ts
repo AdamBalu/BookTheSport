@@ -61,7 +61,7 @@ export const valuePerUseOf = (priceMinor: number, uses: number): number =>
 
 /**
  * The value of a draw: a use that leaves the whole pass at 0 uses takes what is left on its account, so a price that does
- * not divide evenly never strands a haléř (E18).
+ * not divide evenly never strands a haléř (E18). Goodwill uses bring no value, so a draw never takes more than is there.
  */
 export function drawValue(input: {
   uses: number
@@ -69,5 +69,38 @@ export function drawValue(input: {
   usesLeftAfter: number
   balanceMinor: number
 }): number {
-  return input.usesLeftAfter === 0 ? input.balanceMinor : input.uses * input.valuePerUseMinor
+  const { uses, valuePerUseMinor, usesLeftAfter, balanceMinor } = input
+  return usesLeftAfter === 0 ? balanceMinor : Math.min(uses * valuePerUseMinor, balanceMinor)
+}
+
+/** One row of an allowance's history, as `adjustmentLedger` reads it. */
+interface UseRow {
+  kind: string
+  delta: number
+  reason: string | null
+}
+
+/**
+ * What an allowance's `adjust`s have done, walked in order (review M3): `unbacked` uses were added with no value behind
+ * them, and `undoable` uses were drawn with no booking and may yet be undone with their value. Only `recording_error` up
+ * undoes such a draw; a played court's use comes back through its booking, never here. Goodwill, or anything added beyond
+ * a mistake, is unbacked, and a correction down takes those first.
+ */
+export function adjustmentLedger(rows: readonly UseRow[]): { unbacked: number; undoable: number } {
+  let unbacked = 0
+  let undoable = 0
+  for (const { kind, delta, reason } of rows) {
+    if (kind === 'desk_visit') undoable -= delta
+    if (kind !== 'adjustment') continue
+    if (delta > 0) {
+      const undone = reason === 'recording_error' ? Math.min(delta, undoable) : 0
+      undoable -= undone
+      unbacked += delta - undone
+    } else {
+      const taken = Math.min(0 - delta, unbacked)
+      unbacked -= taken
+      undoable += 0 - delta - taken
+    }
+  }
+  return { unbacked, undoable }
 }
