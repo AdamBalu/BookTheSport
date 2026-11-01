@@ -19,7 +19,6 @@ const PANEL = `
         data-bts-copied-label="Zkopírováno"><svg><use href="#i-copy"/></svg></button>
       <button type="button" data-bts-copy="KEY234" aria-label="Zkopírovat KEY234"
         data-bts-copied-label="Zkopírováno"><svg><use href="#i-copy"/></svg></button>
-      <p><span data-bts-guide-home>Celý návod: tlačítko ? na webu centra</span></p>
     </dialog>
   </div>`
 
@@ -53,7 +52,6 @@ const writeText = vi.fn<(value: string) => Promise<void>>()
 
 beforeEach(() => {
   document.body.innerHTML = PANEL
-  sessionStorage.clear()
   writeText.mockReset().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
   // jsdom has no modal dialogs; these follow the platform's open/close and the "close" event.
@@ -140,17 +138,5 @@ describe('the dev test-account panel (Keycloak theme)', () => {
       expect(copy.getAttribute('aria-label')).toBe('Zkopírováno')
     })
     expect(copy.querySelector('use')?.getAttribute('href')).toBe('#i-check')
-  })
-
-  it('links the full guide to the stored centre origin on a dev host, and leaves it text otherwise', () => {
-    sessionStorage.setItem('bts-centre-origin', 'http://jih.localhost:4173')
-    runOn('localhost')
-    expect(document.querySelector('.bts-guide a')?.getAttribute('href')).toBe('http://jih.localhost:4173')
-
-    document.body.innerHTML = PANEL
-    sessionStorage.setItem('bts-centre-origin', 'https://evil.example')
-    runOn('localhost')
-    expect(document.querySelector('.bts-guide a')).toBeNull()
-    expect(document.querySelector('[data-bts-guide-home]')?.textContent).toBe('Celý návod: tlačítko ? na webu centra')
   })
 })

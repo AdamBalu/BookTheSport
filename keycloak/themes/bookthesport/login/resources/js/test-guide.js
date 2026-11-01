@@ -8,7 +8,6 @@
 
   const DEV_HOST = /(^|\.)(localhost|test)$/
   const LOOPBACK = ['127.0.0.1', '[::1]']
-  const ORIGIN_KEY = 'bts-centre-origin'
   const COPIED_MS = 2000
 
   const isDevHost = (hostname) => DEV_HOST.test(hostname) || LOOPBACK.includes(hostname)
@@ -100,25 +99,6 @@
         },
       )
     })
-  }
-
-  // "Full guide" links back to the centre this sign-in came from, as centre-look.js stored it, when that is a dev host.
-  const storedCentre = () => {
-    try {
-      const url = new URL(window.sessionStorage.getItem(ORIGIN_KEY) || '')
-      return (url.protocol === 'http:' || url.protocol === 'https:') && isDevHost(url.hostname) ? url.origin : null
-    } catch {
-      return null
-    }
-  }
-  const home = guide.querySelector('[data-bts-guide-home]')
-  const centre = storedCentre()
-  if (home !== null && centre !== null) {
-    const link = document.createElement('a')
-    link.className = 'bts-link'
-    link.href = centre
-    link.textContent = home.textContent
-    home.replaceWith(link)
   }
 
   guide.hidden = false

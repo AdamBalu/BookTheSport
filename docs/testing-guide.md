@@ -22,7 +22,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 
 - **Customer accounts** need no code:
   - `test-customer`: a member (group Členové), with bookings, 1 240 Kč of credit at Jih, a pass and a voucher.
-  - `test-customer-trusted`: may pay at reception for anything. Owes 400 Kč from a played booking after every reseed, so online booking and buying are paused until it's paid or written off at reception. Holds "Členství roční", ending in 7 days.
+  - `test-customer-trusted`: may pay at reception for anything. Owes 400 Kč from a played booking after every reseed, so online booking and buying are paused until it's paid or written off at reception. Holds Členství roční, ending in 7 days.
   - `test-customer-limited`: too many late cancellations, so online booking is limited.
   - `test-customer-debt`: owes a no-show fee, and holds 100 Kč of credit.
   - `test-customer-watch`: must pay in advance, and is watching a sold-out day.

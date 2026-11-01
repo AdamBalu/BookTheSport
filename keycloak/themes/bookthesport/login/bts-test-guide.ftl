@@ -44,7 +44,6 @@
                     <li><@copyable value=account.user/><span class="bts-cap bts-guide-note">${account.note}</span></li>
                 </#list>
             </ul>
-            <p class="bts-cap bts-guide-more"><span data-bts-guide-home>${msg("btsTestGuideMore")}</span></p>
         </div>
     </dialog>
 </div>

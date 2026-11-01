@@ -1674,10 +1674,6 @@ input {
   color: var(--bts-text-muted);
 }
 
-.bts-guide-more {
-  margin-top: var(--bts-gap);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bts-guide-launcher:active {
     transform: none;
