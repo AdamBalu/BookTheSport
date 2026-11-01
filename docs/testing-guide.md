@@ -283,7 +283,7 @@ Run the seed during opening hours (8:00–20:00). Radek Beneš has the seeded ca
 
 ### Benefit cards in the calendar (`/calendar`, as `test-reception` with the app code)
 
-- [ ] **The block:** a booking whose cards wait has the accent outline and the provider's mark, `MS`. A past one stays unfaded: open two days ago in Squash. The legend has "Karty k ověření". After check-in with something left it turns "Nezaplaceno" like any other.
+- [ ] **The block:** a booking whose cards wait has a dashed caution frame and the provider's mark, `MS`. Selected, it keeps that frame with the accent ring outside it. A past one stays unfaded: open two days ago in Squash. The legend has "Karty k ověření". After check-in with something left it turns "Nezaplaceno" like any other.
 - [ ] **The hover card:** "MultiSport" with "2 karty k ověření", "Zaplaceno 0 Kč" and "Zbývá zaplatit" at the declared cards. After check-in "použito 1 z 2 · 150 Kč", and "Zaplaceno" still holds only money.
 - [ ] **The panel:** the badge "Karty k ověření"; the court at full price, then "MultiSport · 1 karta k ověření −150 Kč", then "Zbývá zaplatit". After check-in "MultiSport · použito 1 z 2 karet". After a no-show (yesterday's Squash) only "MultiSport · 2 karty neověřeny", with the fee on the full price.
 - [ ] **The history:** "Potvrzeno · 2× MultiSport", "Použito 1 z 2 karet MultiSport" above "Check-in · …", "Check-in vrácen · karty se ověří znovu", "Karta přidána na recepci · použito 1 MultiSport", "Nedostavení · 2× MultiSport neověřeno", and after a move that lowered the cards "Přesunuto na 60 min · karet 2 místo 3".

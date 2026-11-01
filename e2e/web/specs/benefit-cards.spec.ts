@@ -91,18 +91,18 @@ type RulesAnswer = Record<string, unknown> & {
   checkIn: { offBlockedByBenefit: boolean }
 }
 
-// The accent outline of a block: a ring in the colour of the theme variable (fidelity 4).
-const expectOutline = async (block: Locator, variable: string) => {
-  const [shadow, outline, resolved] = await block.evaluate((element, name) => {
+// The frame of a block whose cards wait: dashed, in the caution colour (fidelity 4), never the selection's accent.
+const expectCautionFrame = async (block: Locator) => {
+  await expect(block).toHaveCSS('border-top-style', 'dashed')
+  const [border, resolved] = await block.evaluate((element) => {
     const probe = document.createElement('i')
-    probe.style.color = `var(--mui-${name})`
+    probe.style.color = 'var(--mui-palette-warning-main)'
     document.body.append(probe)
     const colour = getComputedStyle(probe).color
     probe.remove()
-    const style = getComputedStyle(element)
-    return [style.boxShadow, style.outlineColor, colour] as const
-  }, variable)
-  expect(`${shadow} ${outline}`, `outlined in --mui-${variable}`).toContain(resolved)
+    return [getComputedStyle(element).borderTopColor, colour] as const
+  })
+  expect(border, 'framed in --mui-palette-warning-main').toBe(resolved)
 }
 
 const monthName = (month: string) =>
@@ -1093,7 +1093,7 @@ test.describe('In the calendar (CAL-7, G-B13)', () => {
     await expect(block).toHaveCSS('opacity', '1')
 
     // The outline and the mark are theme tokens (fidelity 4); a block with nothing waiting that day has faded.
-    await expectOutline(block, 'palette-primary-main')
+    await expectCautionFrame(block)
     await expectThemeColour(block.getByText('MS', { exact: true }), 'backgroundColor', 'palette-primary-main')
 
     await block.hover()
@@ -1498,7 +1498,7 @@ test.describe('The 8-item checklist (strict; 360 and 1440 px, light and dark)', 
       await applyLook(page, look)
       const block = benefitBlock(page, 'Radek Beneš', 'Kurt 6')
       await expect(block).toBeVisible()
-      await expectOutline(block, 'palette-primary-main')
+      await expectCautionFrame(block)
       await expectThemeColour(block, 'backgroundColor', 'palette-background-paper')
       await expectThemeColour(block, 'color', 'palette-accentStrong')
       await expectThemeColour(block.getByText('MS', { exact: true }), 'backgroundColor', 'palette-primary-main')

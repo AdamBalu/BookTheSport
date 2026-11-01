@@ -11,6 +11,13 @@ const stripes = (theme: Theme) =>
 
 const ring = (width: number, color: string) => `inset 0 0 0 ${px(width)} ${color}`
 
+// A dashed frame in place of a block's ring; the padding gives back the border's width.
+const dashedFrame = (theme: Theme, color: string): CSSObject => ({
+  boxShadow: 'none',
+  border: `${px(space.ring)} dashed ${color}`,
+  padding: theme.spacing(cal.blockPadY / 2 - space.ring / 2, cal.blockPadX / 2 - space.ring / 2),
+})
+
 // The words of a closed stretch: a closure's block and the note in the week's striped time.
 const closedWords = (theme: Theme): CSSObject => ({
   position: 'relative',
@@ -191,18 +198,18 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
       color: theme.vars.palette.warning.main,
       boxShadow: 'none',
     },
+    // Cards to verify need the desk: the caution colour, dashed because a solid one is the flagged ring, and so it stays
+    // apart from the selection's solid ring when a centre's accent is itself yellow.
     '&.benefit': {
+      ...dashedFrame(theme, theme.vars.palette.warning.main),
       backgroundColor: theme.vars.palette.background.paper,
-      boxShadow: ring(space.ring, theme.vars.palette.primary.main),
       color: theme.vars.palette.accentStrong,
     },
     '&.noshow': { backgroundColor: theme.vars.palette.dangerTint, boxShadow: 'none' },
     '&.noshow .nm': { color: theme.vars.palette.error.main },
     '&.held': {
+      ...dashedFrame(theme, theme.vars.palette.text.secondary),
       backgroundColor: theme.vars.palette.background.paper,
-      boxShadow: 'none',
-      border: `${px(space.ring)} dashed ${theme.vars.palette.text.secondary}`,
-      padding: theme.spacing(cal.blockPadY / 2 - space.ring / 2, cal.blockPadX / 2 - space.ring / 2),
     },
     '&.flag': {
       backgroundColor: theme.vars.palette.background.paper,
@@ -211,10 +218,8 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
     '&.past': { opacity: cal.pastOpacity },
     // Mockup .bk.moving: the booking being moved stays in place, dashed.
     '&.moving': {
+      ...dashedFrame(theme, theme.vars.palette.primary.main),
       opacity: cal.pastOpacity,
-      boxShadow: 'none',
-      border: `${px(space.ring)} dashed ${theme.vars.palette.primary.main}`,
-      padding: theme.spacing(cal.blockPadY / 2 - space.ring / 2, cal.blockPadX / 2 - space.ring / 2),
     },
     // Mockup .bk.ghost: the booking at its target, snapped to the slot grid; red over a place it cannot go.
     '&.ghost': {
@@ -235,6 +240,10 @@ export const Grid = styled('div', { shouldForwardProp: (prop) => prop !== 'colum
     },
     '&.past:hover, &.past.open, &.past:focus-visible': { opacity: 1 },
     '&.open': { boxShadow: ring(space.focusRing, theme.vars.palette.primary.main), zIndex: 30 },
+    // The selection goes outside the dashed frame, a hairline clear of it, so both read.
+    '&.benefit.open': {
+      boxShadow: `0 0 0 ${px(space.hairline)} ${theme.vars.palette.background.paper}, 0 0 0 ${px(space.hairline + space.focusRing)} ${theme.vars.palette.primary.main}`,
+    },
     '&.moving.open': { boxShadow: 'none' },
     '&.arrive': {
       animation: `${arrive} ${String(motion.enter)}ms ${motion.ease} backwards`,
