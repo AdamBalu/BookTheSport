@@ -11,6 +11,7 @@ import { ChevronLeftIcon, DownloadIcon } from 'src/components/icons/icons'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { PageStack } from 'src/components/PageStack'
 import { CardPaperButton } from 'src/components/PaperButton'
+import { useOnlinePayment } from 'src/components/payment/useOnlinePayment'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
 import { QrCode } from 'src/components/QrCode'
 import { QrCodeCard } from 'src/components/QrCodeCard'
@@ -31,8 +32,9 @@ import {
 } from './BookingDetailView.styles'
 import { BookingPolicyNote } from './BookingPolicyNote'
 import { CancelSheet } from './CancelSheet'
-import { statusBadge } from './myBookings.badges'
+import { payableOnline, statusBadge } from './myBookings.badges'
 import { bookingCalendarPath } from './myBookings.queries'
+import { PayOrderButton } from './PayOrderButton'
 import { useBookingCopy } from './useBookingCopy'
 
 const CALENDAR_FILE = 'booking.ics'
@@ -51,6 +53,8 @@ export const BookingDetailView = () => {
   const [sheet, setSheet] = useState({ open: false, key: 0 })
   const [downloading, setDownloading] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
+  const payable = detail.data !== undefined && payableOnline(detail.data)
+  const online = useOnlinePayment(payable)
   if (detail.isError)
     return NO_SUCH_BOOKING.includes(apiErrorStatus(detail.error) ?? 0) ? <NotFoundView /> : <ErrorView inline />
   if (!detail.data) return <BookingDetailSkeleton />
@@ -95,7 +99,7 @@ export const BookingDetailView = () => {
       </TitleRow>
       <Columns>
         <DetailsColumn>
-          <BookingDetailList booking={booking} />
+          <BookingDetailList booking={booking} online={online} />
           <BookingPolicyNote booking={booking} />
         </DetailsColumn>
         {booking.qrToken && (
@@ -107,6 +111,13 @@ export const BookingDetailView = () => {
               </Typography>
             </QrCodeCard>
             <Actions>
+              {payable && online && (
+                <PayOrderButton
+                  filled
+                  orderId={booking.orderId}
+                  label={t('payOnline.actionAmount', { price: copy.money(booking.payment.outstandingMinor) })}
+                />
+              )}
               <CardPaperButton
                 fullWidth
                 startIcon={<DownloadIcon />}

@@ -3,9 +3,19 @@ import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { Notice } from 'src/components/Notice'
 import { TapCardLink } from 'src/components/TapCardLink'
 
 const { booking, space } = mockupTokens
+
+// Mockup .py-note-act: the note and its button in one line; on the phone the button takes its own, full width.
+export const NoticeAction = styled(Notice)(({ theme }) => ({
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  [theme.breakpoints.down('md')]: { '& > button': { flexBasis: '100%' } },
+}))
+
+export const NoticeActionText = styled('span')({ flex: 1, flexBasis: px(booking.noticeTextMin) })
 
 export const Stack = styled('section')(({ theme }) => ({
   display: 'flex',

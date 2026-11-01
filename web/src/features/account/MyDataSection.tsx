@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { Typography } from '@mui/material'
 
+import { MY_PAYMENTS_ROUTE } from 'src/app/routes'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { IDLE } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
-import { DownloadIcon, LogoutIcon } from 'src/components/icons/icons'
-import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
+import { CashIcon, ChevronRightIcon, DownloadIcon, LogoutIcon } from 'src/components/icons/icons'
+import { ListRowButton, ListRowLink, ListSurface } from 'src/components/ListSurface.styles'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 
 import { type DeleteScope, deleteScopeOf, withDeleteScope } from './deleteAccount'
@@ -18,7 +19,7 @@ import { useMyDataDownload } from './useMyDataDownload'
 
 const SAVING = { state: 'saving' } as const
 
-// screen-account-profile "Moje data" (G-D2): the copy, the sign-out and the two deletions.
+// screen-account-profile "Moje data" (G-D2, G-P6): the payments, the copy, the sign-out and the two deletions.
 export const MyDataSection = () => {
   const { t } = useTranslation()
   const { signOut } = useAuthActions()
@@ -43,6 +44,11 @@ export const MyDataSection = () => {
         {t('account.profile.myData')}
       </Typography>
       <ListSurface>
+        <ListRowLink to={MY_PAYMENTS_ROUTE}>
+          <CashIcon />
+          <Grow>{t('account.payments.title')}</Grow>
+          <ChevronRightIcon />
+        </ListRowLink>
         <ListRowButton aria-busy={downloading} onClick={() => void download()}>
           <DownloadIcon />
           <Grow>{t('account.data.download')}</Grow>

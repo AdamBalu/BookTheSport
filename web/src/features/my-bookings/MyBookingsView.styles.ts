@@ -1,9 +1,10 @@
+import { Link } from 'react-router'
 import { Card } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { pressable } from 'src/app/motion'
-import { focusRing, layout } from 'src/app/theme'
-import { mockupTokens } from 'src/app/tokens'
+import { focusRing, layout, px } from 'src/app/theme'
+import { mockupTokens, tokens } from 'src/app/tokens'
 import { StaggerGroup } from 'src/components/motion/StaggerGroup'
 import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
 
@@ -49,6 +50,24 @@ export const CardLink = styled(Card)(({ theme }) => ({
   ...focusRing(theme),
   '& > svg': { flexShrink: 0, marginTop: theme.spacing(2), color: theme.vars.palette.text.secondary },
 })) as typeof Card
+
+// Mockup .card.stack: a card with its own button, where only the upper part opens the booking.
+export const PayCard = styled(Card)(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.gap),
+}))
+
+export const PayCardLink = styled(Link)(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: theme.spacing(layout.gap),
+  minHeight: px(tokens.space.minTarget),
+  color: theme.vars.palette.text.primary,
+  textDecoration: 'none',
+  ...focusRing(theme),
+  '& > svg': { flexShrink: 0, marginTop: theme.spacing(2), color: theme.vars.palette.text.secondary },
+}))
 
 export const CardText = styled('div')(({ theme }) => ({
   flex: 1,

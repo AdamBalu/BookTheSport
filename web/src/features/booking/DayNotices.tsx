@@ -4,19 +4,39 @@ import { Button, Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { AlertIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
+import { useOnlinePayment } from 'src/components/payment/useOnlinePayment'
+import { usePayOnline } from 'src/components/payment/usePayOnline'
 import { StateView } from 'src/components/StateView'
 import { weekdayIndex } from 'src/utils/bookingFormat'
 import { formatLocalDate } from 'src/utils/localTime'
 
 import { PanelCard } from './BookingView.styles'
-import { NoticeCard } from './DayStates.styles'
+import { NoticeAction, NoticeActionText, NoticeCard } from './DayStates.styles'
 
 import type { BookingBlockDto } from 'src/api/model'
+
+// G-P6: the debt with its way out, where the centre takes money online.
+const DebtPayNotice = ({ owedMinor }: { owedMinor: number }) => {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const { paying, payDebts } = usePayOnline()
+  return (
+    <NoticeAction tone="caution" role="status">
+      <AlertIcon />
+      <NoticeActionText>{t('booking.blocked.debtOnline', { amount: money(owedMinor) })}</NoticeActionText>
+      <Button size="small" loading={paying} onClick={payDebts}>
+        {t('payOnline.action')}
+      </Button>
+    </NoticeAction>
+  )
+}
 
 // G12 above the grid: why this customer cannot book online now (debt BKG-13, repeat late cancels BKG-7).
 export const BlockedCard = ({ blocked }: { blocked: BookingBlockDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
+  const online = useOnlinePayment(blocked.reason === 'debt')
+  if (online) return <DebtPayNotice owedMinor={blocked.owedMinor ?? 0} />
   return (
     <Notice tone="caution" role="status">
       <AlertIcon />

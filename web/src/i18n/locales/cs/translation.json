@@ -95,12 +95,63 @@
       "title": "Upravit údaje",
       "saved": "Údaje jsou uložené."
     },
+    "payments": {
+      "title": "Moje platby",
+      "back": "Zpět na profil",
+      "loading": "Načítám platby…",
+      "loadError": "Platby se nepodařilo načíst.",
+      "empty": "Zatím tu nejsou žádné platby.",
+      "topUp": "Dobití kreditu",
+      "other": "Platba",
+      "severalBookings_one": "{{count}} rezervace",
+      "severalBookings_few": "{{count}} rezervace",
+      "severalBookings_other": "{{count}} rezervací",
+      "withFee": "{{name}} + dluh",
+      "documentPreparing": "Doklad se připravuje",
+      "returnedNote": "Platba dorazila po vypršení rezervace",
+      "status": {
+        "pending": "Čeká na potvrzení",
+        "paid": "Zaplaceno",
+        "returned": "Vracíme",
+        "cancelled": "Zrušeno",
+        "failed": "Nepovedlo se"
+      },
+      "tender": {
+        "gateway": "online",
+        "cash": "hotově",
+        "card_terminal": "terminál",
+        "credit": "kredit",
+        "voucher": "poukaz"
+      },
+      "refund": {
+        "original_method": "Vrácení {{amount}} na původní platbu",
+        "credit": "Vrácení {{amount}} na kredit",
+        "submitted": "Zadáno",
+        "done": "Vráceno",
+        "sending": "Zadává se",
+        "failed": "Nepovedlo se"
+      }
+    },
+    "invoice": {
+      "title": "Vystavit fakturu",
+      "done": "Vystaveno",
+      "forReceipt": "K dokladu {{number}} · {{amount}}. Fakturu lze k platbě vystavit jen jednou.",
+      "forPayment": "K platbě {{amount}}. Fakturu lze k platbě vystavit jen jednou.",
+      "companyName": "Název firmy",
+      "ico": "IČO",
+      "dic": "DIČ, je-li",
+      "street": "Ulice a číslo",
+      "city": "PSČ a město",
+      "icoInvalid": "IČO má 8 číslic.",
+      "dicInvalid": "DIČ začíná kódem země, například CZ12345678.",
+      "exists": "K této platbě už faktura je."
+    },
     "data": {
       "download": "Stáhnout moje data",
       "downloadFailed": "Stažení se nepovedlo. Zkuste to znovu.",
       "deleteCentre": "Smazat účet v tomto centru",
       "deleteEverywhere": "Smazat všude",
-      "caption": "Po smazání vaše jméno a kontakty zmizí, historie rezervací a účetní záznamy u centra zůstanou bez vašeho jména. Stažený soubor obsahuje údaje tohoto centra.",
+      "caption": "Účetní doklady uchováváme po dobu, kterou vyžaduje zákon; ostatní údaje anonymizujeme. Stažený soubor obsahuje údaje tohoto centra.",
       "title": {
         "centre": "Smazat účet v tomto centru?",
         "everywhere": "Smazat účet všude?"
@@ -2250,6 +2301,7 @@
     },
     "blocked": {
       "debt": "Dlužíte {{amount}}. Online rezervovat můžete po zaplacení na recepci.",
+      "debtOnline": "Dlužíte {{amount}}. Online rezervovat můžete po zaplacení.",
       "limit_one": "Máte {{count}} pozdní storno. Teď rezervujte na recepci.",
       "limit_few": "Máte {{count}} pozdní storna. Teď rezervujte na recepci.",
       "limit_other": "Máte {{count}} pozdních storen. Teď rezervujte na recepci.",
@@ -3717,6 +3769,13 @@
     "reasonRequired": "Vyberte důvod vrácení.",
     "noteRequired": "Napište poznámku.",
     "noteTooLong": "Poznámka je moc dlouhá."
+  },
+  "payOnline": {
+    "action": "Zaplatit online",
+    "actionAmount": "Zaplatit online {{price}}",
+    "nothingDue": "Už tu není co platit.",
+    "blocked": "Online platba je pro vás teď pozastavená. Zaplatit můžete na recepci.",
+    "unavailable": "Online platba tu teď není k dispozici. Zaplatit můžete na recepci."
   },
   "paymentReturn": {
     "online": "Platba online",

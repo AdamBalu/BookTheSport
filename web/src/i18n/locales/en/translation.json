@@ -95,12 +95,62 @@
       "title": "Edit details",
       "saved": "Your details are saved."
     },
+    "payments": {
+      "title": "My payments",
+      "back": "Back to profile",
+      "loading": "Loading payments…",
+      "loadError": "The payments could not be loaded.",
+      "empty": "There are no payments here yet.",
+      "topUp": "Credit top-up",
+      "other": "Payment",
+      "severalBookings_one": "{{count}} booking",
+      "severalBookings_other": "{{count}} bookings",
+      "withFee": "{{name}} + debt",
+      "documentPreparing": "The document is being prepared",
+      "returnedNote": "The payment arrived after the booking had expired",
+      "status": {
+        "pending": "Awaiting confirmation",
+        "paid": "Paid",
+        "returned": "Going back",
+        "cancelled": "Cancelled",
+        "failed": "Failed"
+      },
+      "tender": {
+        "gateway": "online",
+        "cash": "cash",
+        "card_terminal": "terminal",
+        "credit": "credit",
+        "voucher": "voucher"
+      },
+      "refund": {
+        "original_method": "Refund of {{amount}} to the original payment",
+        "credit": "Refund of {{amount}} to credit",
+        "submitted": "Submitted",
+        "done": "Returned",
+        "sending": "Being submitted",
+        "failed": "Failed"
+      }
+    },
+    "invoice": {
+      "title": "Issue an invoice",
+      "done": "Issued",
+      "forReceipt": "For document {{number}} · {{amount}}. A payment can have one invoice only.",
+      "forPayment": "For the payment of {{amount}}. A payment can have one invoice only.",
+      "companyName": "Company name",
+      "ico": "Company ID",
+      "dic": "VAT ID, if any",
+      "street": "Street and number",
+      "city": "Postcode and city",
+      "icoInvalid": "The company ID has 8 digits.",
+      "dicInvalid": "The VAT ID starts with a country code, for example CZ12345678.",
+      "exists": "This payment already has an invoice."
+    },
     "data": {
       "download": "Download my data",
       "downloadFailed": "The download failed. Please try again.",
       "deleteCentre": "Delete account at this centre",
       "deleteEverywhere": "Delete everywhere",
-      "caption": "After deletion your name and contact details disappear; the booking history and accounting records at the centre stay without your name. The downloaded file holds this centre's data.",
+      "caption": "We keep accounting documents for as long as the law requires and anonymise the rest of your data. The downloaded file holds this centre's data.",
       "title": {
         "centre": "Delete account at this centre?",
         "everywhere": "Delete account everywhere?"
@@ -2197,6 +2247,7 @@
     },
     "blocked": {
       "debt": "You owe {{amount}}. You can book online again once it is paid at the front desk.",
+      "debtOnline": "You owe {{amount}}. You can book online again once it is paid.",
       "limit_one": "You have {{count}} late cancellation. For now, book at the front desk.",
       "limit_other": "You have {{count}} late cancellations. For now, book at the front desk.",
       "other": "Online booking is not possible right now. Please book at the front desk."
@@ -3608,6 +3659,13 @@
     "reasonRequired": "Choose a reason for the refund.",
     "noteRequired": "Write a note.",
     "noteTooLong": "The note is too long."
+  },
+  "payOnline": {
+    "action": "Pay online",
+    "actionAmount": "Pay online {{price}}",
+    "nothingDue": "There is nothing left to pay here.",
+    "blocked": "Online payment is paused for you right now. You can pay at the front desk.",
+    "unavailable": "Online payment is not available here right now. You can pay at the front desk."
   },
   "paymentReturn": {
     "online": "Online payment",

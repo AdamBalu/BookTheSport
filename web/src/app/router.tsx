@@ -6,6 +6,7 @@ import { RequireSignIn } from 'src/auth/RequireSignIn'
 import { RequireStaff } from 'src/auth/RequireStaff'
 import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
+import { MyPaymentsView } from 'src/features/account/MyPaymentsView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
 import { AuditLogView } from 'src/features/audit-log/AuditLogView'
@@ -64,6 +65,7 @@ import {
   DEV_COMPONENTS_ROUTE,
   MY_BOOKING_ROUTE,
   MY_BOOKINGS_ROUTE,
+  MY_PAYMENTS_ROUTE,
   PAYMENT_RETURN_ROUTE,
   PRIVACY_ROUTE,
   PROFILE_COMPLETE_ROUTE,
@@ -113,6 +115,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireProfile>
                 <ProfileView />
+              </RequireProfile>
+            ),
+          },
+          {
+            path: MY_PAYMENTS_ROUTE,
+            element: (
+              <RequireProfile>
+                <MyPaymentsView />
               </RequireProfile>
             ),
           },

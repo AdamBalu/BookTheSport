@@ -5,21 +5,22 @@ import { Typography } from '@mui/material'
 import { ChevronRightIcon } from 'src/components/icons/icons'
 
 import { BookingBadges } from './BookingBadges'
-import { benefitStage, isActive } from './myBookings.badges'
+import { benefitStage, isActive, payableOnline } from './myBookings.badges'
 import { myBookingPath } from './myBookings.queries'
-import { CardLink, CardText } from './MyBookingsView.styles'
+import { CardLink, CardText, PayCard, PayCardLink } from './MyBookingsView.styles'
+import { PayOrderButton } from './PayOrderButton'
 import { useBookingCopy } from './useBookingCopy'
 
 import type { MyBookingSummaryDto } from 'src/api/model'
 
 // screen-account-bookings card: day, window, activity · court, the other courts of its order (G42), the cards used
 // once visited (G-B8), the badges.
-export const BookingCard = ({ booking }: { booking: MyBookingSummaryDto }) => {
+export const BookingCard = ({ booking, online }: { booking: MyBookingSummaryDto; online: boolean }) => {
   const { t } = useTranslation()
   const copy = useBookingCopy()
   const siblings = isActive(booking.status) ? booking.siblings.map((sibling) => sibling.resourceName) : []
-  return (
-    <CardLink component={Link} to={myBookingPath(booking.id)}>
+  const content = (
+    <>
       <CardText>
         <Typography variant="caption" component="p">
           {copy.day(booking.date)}
@@ -47,6 +48,18 @@ export const BookingCard = ({ booking }: { booking: MyBookingSummaryDto }) => {
         <BookingBadges booking={booking} />
       </CardText>
       <ChevronRightIcon />
+    </>
+  )
+  if (online && payableOnline(booking))
+    return (
+      <PayCard>
+        <PayCardLink to={myBookingPath(booking.id)}>{content}</PayCardLink>
+        <PayOrderButton orderId={booking.orderId} label={t('payOnline.action')} size="small" />
+      </PayCard>
+    )
+  return (
+    <CardLink component={Link} to={myBookingPath(booking.id)}>
+      {content}
     </CardLink>
   )
 }

@@ -11,6 +11,12 @@ const ACTIVE: readonly BookingStatus[] = ['held', 'confirmed_unpaid', 'confirmed
 
 export const isActive = (status: BookingStatus) => ACTIVE.includes(status)
 
+// An upcoming booking with money still to pay and no cards to settle at the desk: the customer may pay it online (G-P6).
+export const payableOnline = (
+  { status, payment, benefit, endsAt }: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'benefit' | 'endsAt'>,
+  now = Date.now(),
+) => status === 'confirmed_unpaid' && payment.outstandingMinor > 0 && !benefit && Date.parse(endsAt) > now
+
 // Mockup .badge on a past booking (G20, G25): Proběhlo, Zrušeno, Nedostavení (G20 draws "Nedostavil se"), Vypršela.
 export const statusBadge = (status: BookingStatus): Badge | null => {
   switch (status) {

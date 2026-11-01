@@ -6,6 +6,7 @@ import { useDeskPaymentsGet } from 'src/api/endpoints/payments/payments'
 import { useMoney } from 'src/centre/useMoney'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { DownloadIcon } from 'src/components/icons/icons'
+import { documentFileName } from 'src/utils/billingDocument'
 import { downloadFile } from 'src/utils/downloadFile'
 
 import { DocumentLink } from './TakePayment.styles'
@@ -13,8 +14,6 @@ import { DocumentLink } from './TakePayment.styles'
 import type { RecordedPaymentDto, RecordedPaymentsDto } from 'src/api/model'
 
 const RENDER_POLL_MS = 5000
-// A series pattern may hold a "/", which a file name may not.
-const fileNameOf = (number: string) => `${number.replace(/[^\w.-]+/g, '-')}.pdf`
 
 // The receipt as a link once its PDF is rendered, after the commit; until then one line that the link replaces (G-P3).
 const ReceiptLine = ({ payment }: { payment: RecordedPaymentDto }) => {
@@ -38,7 +37,7 @@ const ReceiptLine = ({ payment }: { payment: RecordedPaymentDto }) => {
   return (
     <DocumentLink
       onClick={() => {
-        downloadFile(`/reception/billing-documents/${receipt.id}/pdf`, fileNameOf(receipt.number)).catch(() => {
+        downloadFile(`/reception/billing-documents/${receipt.id}/pdf`, documentFileName(receipt.number)).catch(() => {
           enqueueSnackbar(t('takePayment.saved.downloadFailed'), { variant: 'error' })
         })
       }}

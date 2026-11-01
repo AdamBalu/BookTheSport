@@ -1,0 +1,109 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
+import { Button, Card, IconButton, Typography } from '@mui/material'
+
+import { BOOK_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { ErrorView } from 'src/components/ErrorView'
+import { ChevronLeftIcon } from 'src/components/icons/icons'
+import { ListSurface } from 'src/components/ListSurface.styles'
+import { Narrow } from 'src/components/order-confirmation/OrderConfirmation.styles'
+import { PageStack } from 'src/components/PageStack'
+import { CardPaperButton } from 'src/components/PaperButton'
+import { PhoneAppBar } from 'src/components/PhoneAppBar'
+import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+
+import { InvoiceDialog } from './InvoiceDialog'
+import { MyPaymentRow } from './MyPaymentRow'
+import { useMyPaymentPages } from './myPayments.queries'
+import { MyPaymentsSkeleton } from './MyPaymentsSkeleton'
+import { DesktopTitle } from './MyPaymentsView.styles'
+
+// screen-account-payments (G-P6), a row in Profil: money that came in or is on its way, with documents.
+export const MyPaymentsView = () => {
+  const { t } = useTranslation()
+  const pages = useMyPaymentPages()
+  const { showLoader, showContent } = useLoaderVisibility(pages.isPending)
+  const [invoicing, setInvoicing] = useState<{ id: string; open: boolean } | null>(null)
+  const payments = [
+    ...new Map((pages.data?.pages.flatMap((page) => page.data) ?? []).map((payment) => [payment.id, payment])).values(),
+  ]
+  const invoiced = payments.find(({ id }) => id === invoicing?.id)
+  const back = (
+    <IconButton component={Link} to={PROFILE_ROUTE} aria-label={t('account.payments.back')}>
+      <ChevronLeftIcon />
+    </IconButton>
+  )
+
+  const list = () => {
+    if (pages.isError) return <ErrorView inline title={t('account.payments.loadError')} />
+    if (showLoader) return <MyPaymentsSkeleton />
+    if (!showContent || !pages.data) return null
+    if (payments.length === 0)
+      return (
+        <Card>
+          <EmptyBlock>
+            <Typography component="p">{t('account.payments.empty')}</Typography>
+            <CardPaperButton size="small" component={Link} to={BOOK_ROUTE}>
+              {t('myBookings.book')}
+            </CardPaperButton>
+          </EmptyBlock>
+        </Card>
+      )
+    return (
+      <>
+        <ListSurface>
+          {payments.map((payment) => (
+            <MyPaymentRow
+              key={payment.id}
+              payment={payment}
+              onInvoice={(id) => {
+                setInvoicing({ id, open: true })
+              }}
+            />
+          ))}
+        </ListSurface>
+        {pages.hasNextPage && (
+          <Button
+            variant="text"
+            loading={pages.isFetchingNextPage}
+            onClick={() => {
+              void pages.fetchNextPage()
+            }}
+          >
+            {t('myBookings.loadMore')}
+          </Button>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <PageStack>
+      <PhoneAppBar>
+        {back}
+        <Typography variant="h1" component="p">
+          {t('account.payments.title')}
+        </Typography>
+      </PhoneAppBar>
+      <Narrow>
+        <DesktopTitle>
+          {back}
+          <Typography variant="h1">{t('account.payments.title')}</Typography>
+        </DesktopTitle>
+        {list()}
+      </Narrow>
+      {invoicing && invoiced && (
+        <InvoiceDialog
+          key={invoicing.id}
+          payment={invoiced}
+          open={invoicing.open}
+          onClose={() => {
+            setInvoicing({ ...invoicing, open: false })
+          }}
+        />
+      )}
+    </PageStack>
+  )
+}

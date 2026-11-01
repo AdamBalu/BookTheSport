@@ -5,9 +5,11 @@ import { Button, Card, Typography } from '@mui/material'
 import { BOOK_ROUTE } from 'src/app/routes'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
+import { useOnlinePayment } from 'src/components/payment/useOnlinePayment'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 
 import { BookingCard } from './BookingCard'
+import { payableOnline } from './myBookings.badges'
 import { useMyBookingPages } from './myBookings.queries'
 import { MyBookingsSkeleton } from './MyBookingsSkeleton'
 import { Cards, Header, MoreRow } from './MyBookingsView.styles'
@@ -27,6 +29,7 @@ export const MyBookingsView = () => {
   const bookings = [
     ...new Map((pages.data?.pages.flatMap((page) => page.data) ?? []).map((booking) => [booking.id, booking])).values(),
   ]
+  const online = useOnlinePayment(bookings.some((booking) => payableOnline(booking)))
 
   const list = () => {
     if (pages.isError) return <ErrorView inline title={t('myBookings.loadError')} />
@@ -50,7 +53,7 @@ export const MyBookingsView = () => {
       <>
         <Cards key={scope}>
           {bookings.map((booking) => (
-            <BookingCard key={booking.id} booking={booking} />
+            <BookingCard key={booking.id} booking={booking} online={online} />
           ))}
         </Cards>
         {pages.hasNextPage && (

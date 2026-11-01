@@ -175,6 +175,18 @@ describe('DeleteAccountDialog', () => {
     expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled()
   })
 
+  it('names the credit left and a payment still running', async () => {
+    const { dialog } = await openDialog(
+      erasurePreview({
+        centres: [{ ...jihErasureCentre, creditMinor: 25000, blockers: ['credit', 'pending_payment'] }],
+      }),
+    )
+
+    expect(within(dialog).getByText(/credit/i)).toHaveTextContent('250')
+    expect(within(dialog).getByText(/still running|in progress/i)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeDisabled()
+  })
+
   it('does its own arithmetic on nothing: figures without a blocker show no blocker', async () => {
     const { dialog } = await openDialog(
       erasurePreview({ centres: [{ ...jihErasureCentre, upcomingBookings: 3, debtMinor: 5000, blockers: [] }] }),

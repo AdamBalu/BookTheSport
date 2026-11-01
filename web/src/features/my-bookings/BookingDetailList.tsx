@@ -19,8 +19,8 @@ const FEE_LABEL: Partial<Record<MyBookingDto['status'], string>> = {
 
 // Mockup .list: Hráč, Doplňky and Platba of an active booking; the player, the payment and the fee of a past one
 // (G25); "Rezervováno spolu s …" per other court of the order (G43). With cards (G-B8) their rows replace "Platba",
-// and "Doplňky" shows only when there are any.
-export const BookingDetailList = ({ booking }: { booking: MyBookingDto }) => {
+// and "Doplňky" shows only when there are any. `online`: what is due can be paid here, so it isn't "Na recepci" (G-P6).
+export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; online: boolean }) => {
   const { t } = useTranslation()
   const { money } = useBookingCopy()
   const active = isActive(booking.status)
@@ -50,7 +50,9 @@ export const BookingDetailList = ({ booking }: { booking: MyBookingDto }) => {
             <StatusBadge tone="accent">{t('myBookings.detail.paid', { price: money(booking.totalMinor) })}</StatusBadge>
           ) : (
             <StatusBadge tone="pending">
-              {t('myBookings.detail.payAtDesk', { price: money(payment.outstandingMinor) })}
+              {t(online ? 'myBookings.badge.unpaid' : 'myBookings.detail.payAtDesk', {
+                price: money(payment.outstandingMinor),
+              })}
             </StatusBadge>
           )}
         </DetailRow>

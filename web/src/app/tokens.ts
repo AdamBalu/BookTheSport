@@ -270,6 +270,7 @@ export const mockupTokens = {
     gatewayLock: 16,
   },
   booking: {
+    noticeTextMin: 200,
     labelColumn: 64,
     labelColumnDesktop: 76,
     labelColumnAttributes: 150,
