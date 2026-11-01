@@ -28,8 +28,8 @@ export interface AvailabilityQuery {
   /** `customer` needs `activityId`: its horizon applies, and nothing before `now` is bookable. */
   audience: AvailabilityAudienceEnum
   now: Date
-  /** `customer`: this customer's last bookable date, when a membership widens it; else today + the activity's horizon. */
-  lastDate?: LocalDate
+  /** `customer`: which dates this customer reaches, when a membership widens it; else up to today + the activity's horizon. */
+  withinHorizon?: (date: LocalDate) => boolean
 }
 
 export interface DayClosure extends InstantRange {

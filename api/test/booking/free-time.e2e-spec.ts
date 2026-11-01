@@ -86,7 +86,7 @@ class FreeTimeProbeController {
     const today =
       new Date(body.now).toISOString() < instantAt(body.date, 0, TZ).toISOString() ? '2000-01-01' : body.date
     return {
-      state: dayStateOf(day, freeCount, { today, lastDate: '2100-12-31', now: new Date(body.now) }),
+      state: dayStateOf(day, freeCount, { today, withinHorizon: () => true, now: new Date(body.now) }),
       span: day.span,
       runs: day.resources.map((r) => ({ resourceId: r.resourceId, runs: runsOf(day, r) })),
       freeStarts: freeStartsOf(day, body.minutes).map((s) => ({

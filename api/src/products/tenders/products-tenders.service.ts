@@ -9,7 +9,6 @@ import { passSettlementEntries, reversalEntries } from '../../sales/ledger/produ
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CoverageCourt, drawValue, PassCoverage, passCoverage } from '../passes/pass-coverage'
 import {
-  hasStarted,
   LockedAllowance,
   LockedPass,
   passNotApplicable,
@@ -106,9 +105,7 @@ export class ProductsTenders {
       orderBy: [{ validUntil: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
       select: {
         id: true,
-        validFrom: true,
         validUntil: true,
-        centre: { select: { timezone: true } },
         product: { select: { name: true } },
         orderLine: { select: { label: true } },
         allowances: {
@@ -130,7 +127,7 @@ export class ProductsTenders {
     )
     return rows.flatMap((row): PassOffer[] => {
       const [allowance] = row.allowances
-      if (!hasStarted(row, now) || !allowance?.activity.paymentMethods.includes(PaymentMethod.pass)) return []
+      if (!allowance?.activity.paymentMethods.includes(PaymentMethod.pass)) return []
       const usesLeft = Math.max(0, remainingOf(allowance) - (reserved.get(allowance.id) ?? 0))
       const coverage = passCoverage(courts, { minutesPerUse: allowance.minutesPerUse, usesLeft })
       if (coverage.courts.length === 0) return []
@@ -314,8 +311,7 @@ export class ProductsTenders {
   private async drawable(tx: TenantTx, plan: PassDraw, now: Date) {
     const pass = await this.uses.lock(tx, plan.passId)
     const allowance = usableAllowance(pass, plan.activityId)
-    if (allowance === null || !applies(pass, plan) || !hasStarted(pass, now))
-      throw passNotApplicable('This pass does not apply to this booking.')
+    if (allowance === null || !applies(pass, plan)) throw passNotApplicable('This pass does not apply to this booking.')
     const usesLeft = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
     const coverage = passCoverage(plan.courts, { minutesPerUse: allowance.minutesPerUse, usesLeft })
     if (coverage.courts.length === 0) throw passNotApplicable('This pass has too few uses for this booking.')

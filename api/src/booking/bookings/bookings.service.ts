@@ -35,7 +35,7 @@ import { AllocatedPart } from '../../sales/payments/allocation'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { RemainderMethodEnum } from '../availability/booking-availability.enum'
-import { effectiveLastDate } from '../availability/booking-horizon'
+import { withinHorizon } from '../availability/booking-horizon'
 import { MyOrderDto } from '../me/my-bookings.dto'
 import { orderNotFound } from '../me/my-bookings.service'
 import { BY_COURT_DISPLAY_ORDER, MyOrdersService } from '../me/my-orders.service'
@@ -1095,7 +1095,7 @@ export class BookingsService {
       resourceIds: [...new Set(windows.map((window) => window.resourceId))],
       audience: AvailabilityAudienceEnum.CUSTOMER,
       now,
-      lastDate: effectiveLastDate(today, horizonDays, memberships),
+      withinHorizon: (date) => withinHorizon(date, today, horizonDays, memberships),
     })
     const unavailable = windows
       .filter((window) => {

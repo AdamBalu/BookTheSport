@@ -52,7 +52,7 @@ import {
   DayMe,
   ResolvedAlternatives,
 } from './booking-availability.mapper'
-import { effectiveLastDate, MembershipHorizon } from './booking-horizon'
+import { effectiveLastDate, MembershipHorizon, withinHorizon } from './booking-horizon'
 import { DayState, dayStateOf, freeStartsOf, FreeTimeDay, freeTimeOf } from './free-time'
 import { slotGridOf } from './slot-grid'
 
@@ -375,6 +375,11 @@ export class BookingAvailabilityService {
     return effectiveLastDate(calendar.today, activity.horizonDays, calendar.memberships)
   }
 
+  /** Whether this caller can book the activity on a date, as far as the horizon goes (RES-4, MEM-1). */
+  private reachOf(activity: BookingActivity, calendar: Calendar): (date: LocalDate) => boolean {
+    return (date) => withinHorizon(date, calendar.today, activity.horizonDays, calendar.memberships)
+  }
+
   /**
    * One activity with its live courts; unknown, foreign or not booked → 404 (XC-3, passes design §2.1); archived → 409 CATALOGUE_ITEM_ARCHIVED, as the
    * price check answers it.
@@ -419,7 +424,7 @@ export class BookingAvailabilityService {
       from,
       to,
       now: calendar.now,
-      lastDate: this.lastDateOf(activity, calendar),
+      withinHorizon: this.reachOf(activity, calendar),
     })
     const courts = new Set(activity.resources.map((resource) => resource.id))
     const availability = rows.filter((row) => courts.has(row.resourceId))
@@ -449,7 +454,7 @@ export class BookingAvailabilityService {
     const freeCount = freeStartsOf(day, shortestOf(activity)).length
     const state = dayStateOf(day, freeCount, {
       today: calendar.today,
-      lastDate: this.lastDateOf(activity, calendar),
+      withinHorizon: this.reachOf(activity, calendar),
       now: calendar.now,
     })
     return { state, freeCount: state === 'free' ? freeCount : 0 }

@@ -151,7 +151,7 @@ export function freeStartsOf(day: FreeTimeDay, minutes: number): FreeStart[] {
 }
 
 /**
- * The day state (design §2.9): `past` before today, `beyond_horizon` after the last bookable date, `closed` when no slot
+ * The day state (design §2.9): `past` before today, `beyond_horizon` on a date the horizon doesn't reach, `closed` when no slot
  * of any court is free or booked from now on (nothing open, every court under a closure, or today after the last
  * start: every slot is `past` or `closed`), `sold_out` when some time is booked and no start is free for the shortest offered
  * length, else `free`.
@@ -159,10 +159,10 @@ export function freeStartsOf(day: FreeTimeDay, minutes: number): FreeStart[] {
 export function dayStateOf(
   day: FreeTimeDay,
   freeCount: number,
-  { today, lastDate, now }: { today: LocalDate; lastDate: LocalDate; now: Date },
+  { today, withinHorizon, now }: { today: LocalDate; withinHorizon: (date: LocalDate) => boolean; now: Date },
 ): DayState {
   if (day.date < today) return 'past'
-  if (day.date > lastDate) return 'beyond_horizon'
+  if (!withinHorizon(day.date)) return 'beyond_horizon'
   // In play: a slot that is free, or booked and not yet started (a booking under way cannot be followed by a start).
   const inPlay = day.resources.some((resource) =>
     resource.kinds.some((kind, i) => kind === 'free' || (kind === 'booked' && slotAt(day, i).startsAt >= now)),

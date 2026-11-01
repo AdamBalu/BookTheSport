@@ -153,7 +153,8 @@ export function tenderFixtures(app: INestApplication, db: ExtendedPrismaClient) 
       })
     })
 
-  const as = (identity: TestUsername) => {
+  /** `startsAt`: when the courts of this checkout are played. */
+  const as = (identity: TestUsername, startsAt: string = AT_10) => {
     const auth = getAuthHeader(identity)
     const price = (courts: readonly { n: number; minutes?: number }[], choice: TenderChoice = {}) =>
       request(server())
@@ -161,7 +162,7 @@ export function tenderFixtures(app: INestApplication, db: ExtendedPrismaClient) 
         .set(auth)
         .send({
           activityId: SQUASH,
-          startsAt: AT_10,
+          startsAt,
           minutes: 60,
           courts: courts.map(({ n, minutes }) => ({
             resourceId: court(n),
@@ -176,7 +177,7 @@ export function tenderFixtures(app: INestApplication, db: ExtendedPrismaClient) 
         .set(auth)
         .send({
           activityId: SQUASH,
-          items: courts.map(({ n, minutes }) => ({ resourceId: court(n), startsAt: AT_10, minutes: minutes ?? 60 })),
+          items: courts.map(({ n, minutes }) => ({ resourceId: court(n), startsAt, minutes: minutes ?? 60 })),
         })
       expect({ status: res.status, body: res.status === 201 ? null : res.body }).toEqual({ status: 201, body: null })
       const body = res.body as { orderId: string; bookings: { id: string }[] }

@@ -4,7 +4,7 @@ import request from 'supertest'
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
-import { effectiveLastDate } from '../../src/booking/availability/booking-horizon'
+import { effectiveLastDate, withinHorizon } from '../../src/booking/availability/booking-horizon'
 import {
   ACTIVITIES_PATH,
   BOOKING_PATH,
@@ -18,6 +18,7 @@ import {
 import { addDays } from '../../src/catalogue/availability/local-time'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { ProductSalesService } from '../../src/products/sales/product-sales.service'
 import { JIH, saleFixtures } from '../products/sale-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
@@ -89,19 +90,50 @@ describe('Booking horizon', () => {
   describe('effectiveLastDate', () => {
     it('is the activity horizon with no membership, and only ever widens', () => {
       expect(effectiveLastDate(TODAY, 14, [])).toBe(LAST_DATE)
-      expect(effectiveLastDate(TODAY, 14, [{ horizonDays: 7, endsOn: addDays(TODAY, 300) }])).toBe(LAST_DATE)
+      expect(effectiveLastDate(TODAY, 14, [{ horizonDays: 7, startsOn: TODAY, endsOn: addDays(TODAY, 300) }])).toBe(
+        LAST_DATE,
+      )
     })
 
     it('counts a membership only up to its own end, and takes the furthest', () => {
-      expect(effectiveLastDate(TODAY, 14, [{ horizonDays: 30, endsOn: addDays(TODAY, 300) }])).toBe(addDays(TODAY, 30))
-      expect(effectiveLastDate(TODAY, 14, [{ horizonDays: 30, endsOn: addDays(TODAY, 20) }])).toBe(addDays(TODAY, 20))
-      expect(effectiveLastDate(TODAY, 14, [{ horizonDays: 30, endsOn: addDays(TODAY, 5) }])).toBe(LAST_DATE)
+      const until = (days: number) => ({ horizonDays: 30, startsOn: TODAY, endsOn: addDays(TODAY, days) })
+      expect(effectiveLastDate(TODAY, 14, [until(300)])).toBe(addDays(TODAY, 30))
+      expect(effectiveLastDate(TODAY, 14, [until(20)])).toBe(addDays(TODAY, 20))
+      expect(effectiveLastDate(TODAY, 14, [until(5)])).toBe(LAST_DATE)
       expect(
         effectiveLastDate(TODAY, 14, [
-          { horizonDays: 21, endsOn: addDays(TODAY, 300) },
-          { horizonDays: 30, endsOn: addDays(TODAY, 300) },
+          { horizonDays: 21, startsOn: TODAY, endsOn: addDays(TODAY, 300) },
+          { horizonDays: 30, startsOn: TODAY, endsOn: addDays(TODAY, 300) },
         ]),
       ).toBe(addDays(TODAY, 30))
+    })
+
+    it('adds nothing for a membership that starts past its own reach', () => {
+      const late = { horizonDays: 30, startsOn: addDays(TODAY, 31), endsOn: addDays(TODAY, 300) }
+      expect(effectiveLastDate(TODAY, 14, [late])).toBe(LAST_DATE)
+    })
+  })
+
+  describe('withinHorizon, by the date of play', () => {
+    const ahead = { horizonDays: 30, startsOn: addDays(TODAY, 20), endsOn: addDays(TODAY, 300) }
+    const within = (days: number, memberships: Parameters<typeof withinHorizon>[3]) =>
+      withinHorizon(addDays(TODAY, days), TODAY, 14, memberships)
+
+    it("a later start leaves a gap: the activity's days, then the membership's from its start", () => {
+      expect([14, 15, 19, 20, 30, 31].map((days) => within(days, [ahead]))).toEqual([
+        true,
+        false,
+        false,
+        true,
+        true,
+        false,
+      ])
+    })
+
+    it('a period that follows a running one leaves none', () => {
+      const running = { horizonDays: 30, startsOn: TODAY, endsOn: addDays(TODAY, 20) }
+      const follows = { horizonDays: 30, startsOn: addDays(TODAY, 21), endsOn: addDays(TODAY, 300) }
+      expect([20, 21, 30, 31].map((days) => within(days, [running, follows]))).toEqual([true, true, true, false])
     })
   })
 
@@ -153,6 +185,40 @@ describe('Booking horizon', () => {
 
       const outside = await hold('test-customer', addDays(TODAY, 31), 2)
       expect({ status: outside.status, body: outside.body }).toEqual({ status: 409, body: UNAVAILABLE(court(2)) })
+    })
+
+    it('bought ahead: reaches courts inside it before it starts, and none before its start', async () => {
+      // Starts on day 20, reaches day 30; the activity's own horizon ends on day 14.
+      const product = await f.membership({ horizonDays: 30, startChoice: true })
+      const sales = app.get(ProductSalesService)
+      await f.onJih(async (tx) => {
+        const order = await sales.createOrder(tx, {
+          profileId: PEOPLE_IDS.jihCustomer,
+          product,
+          staffId: null,
+          updatedBy: null,
+          now: new Date(NOW),
+          validFrom: addDays(TODAY, 20),
+        })
+        await sales.fulfil(tx, {
+          orderId: order.orderId,
+          lineId: order.lineId,
+          terms: order.terms,
+          actor: { kind: 'system', staffId: null },
+          now: new Date(NOW),
+        })
+        await clearCentreLedger(tx, JIH)
+      })
+
+      expect(await activityHorizon('test-customer')).toBe(30)
+      expect(await dayState('test-customer', addDays(TODAY, 19))).toBe('beyond_horizon')
+      expect(await dayState('test-customer', addDays(TODAY, 20))).toBe('free')
+      const inGap = await hold('test-customer', addDays(TODAY, 19))
+      expect({ status: inGap.status, body: inGap.body }).toEqual({ status: 409, body: UNAVAILABLE(court(1)) })
+      const inside = await hold('test-customer', addDays(TODAY, 20))
+      expect({ status: inside.status, code: inside.body.code }).toEqual({ status: 201, code: undefined })
+      const past = await hold('test-customer', addDays(TODAY, 31), 2)
+      expect({ status: past.status, body: past.body }).toEqual({ status: 409, body: UNAVAILABLE(court(2)) })
     })
 
     it('stops at the end of a membership that ends sooner', async () => {

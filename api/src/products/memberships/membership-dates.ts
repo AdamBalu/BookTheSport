@@ -25,25 +25,6 @@ export function membershipDates(
   return { startsOn, endsOn: periodEnd(startsOn, periodMonths) }
 }
 
-/**
- * Of a customer's live memberships, those that reach the horizon today: ones already started, and a later period that
- * follows one of these without a gap. One that starts later, after a gap, counts from its start.
- */
-export function startedSpans<T extends { groupId: string | null; startsOn: LocalDate; endsOn: LocalDate }>(
-  rows: readonly T[],
-  today: LocalDate,
-): T[] {
-  const reached = new Map<string | null, LocalDate>()
-  const started: T[] = []
-  for (const row of [...rows].sort((a, b) => a.startsOn.localeCompare(b.startsOn))) {
-    const until = reached.get(row.groupId)
-    if (row.startsOn > today && (until === undefined || row.startsOn > addDays(until, 1))) continue
-    started.push(row)
-    if (until === undefined || row.endsOn > until) reached.set(row.groupId, row.endsOn)
-  }
-  return started
-}
-
 /** The months a sold period spans, read from its own dates: a later edit of the product changes nothing sold (XC-26). */
 export const periodMonthsOf = (startsOn: LocalDate, endsOn: LocalDate): number =>
   Math.max(1, Math.round((daysBetween(startsOn, endsOn) + 1) / AVERAGE_MONTH_DAYS))

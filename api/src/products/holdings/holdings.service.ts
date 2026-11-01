@@ -14,7 +14,7 @@ import { GroupMembershipsService } from '../../pricing/customer-groups/group-mem
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { LedgerService } from '../../sales/ledger/ledger.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
-import { membershipDates, startedSpans } from '../memberships/membership-dates'
+import { membershipDates } from '../memberships/membership-dates'
 import {
   assertStartChoice,
   isOnSale,
@@ -192,30 +192,23 @@ export class HoldingsService {
 
   /**
    * What the customer's memberships add to the horizon (MEM-1): those not voided and not over, with a horizon of their
-   * own. A later period that follows without a gap counts; one that starts later, after a gap, counts from its start
-   * (`startedSpans`). `effectiveLastDate` takes it from here.
+   * own, each for courts played inside it, started or not. `withinHorizon` takes it from here.
    */
   async membershipHorizons(
     tx: TenantTx,
     profileId: string,
     today: LocalDate,
-  ): Promise<{ horizonDays: number; endsOn: LocalDate }[]> {
+  ): Promise<{ horizonDays: number; startsOn: LocalDate; endsOn: LocalDate }[]> {
     const rows = await tx.membership.findMany({
       where: {
         customerProfileId: { in: [profileId, ...(await mergedProfileIds(tx, profileId))] },
         voidedAt: null,
         endsOn: { gte: fromLocalDate(today) },
       },
-      select: { horizonDays: true, startsOn: true, endsOn: true, product: { select: { grantsGroupId: true } } },
+      select: { horizonDays: true, startsOn: true, endsOn: true },
     })
-    const spans = rows.map((row) => ({
-      horizonDays: row.horizonDays,
-      groupId: row.product.grantsGroupId,
-      startsOn: toLocalDate(row.startsOn),
-      endsOn: toLocalDate(row.endsOn),
-    }))
-    return startedSpans(spans, today).flatMap(({ horizonDays, endsOn }) =>
-      horizonDays === null ? [] : [{ horizonDays, endsOn }],
+    return rows.flatMap(({ horizonDays, startsOn, endsOn }) =>
+      horizonDays === null ? [] : [{ horizonDays, startsOn: toLocalDate(startsOn), endsOn: toLocalDate(endsOn) }],
     )
   }
 

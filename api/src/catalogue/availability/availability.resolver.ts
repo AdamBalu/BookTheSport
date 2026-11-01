@@ -139,15 +139,20 @@ function eligibleResources(input: AvailabilityInput, query: AvailabilityQuery): 
 }
 
 /**
- * The last date a customer may book: today + the activity's horizon (RES-4), or the caller's own when a membership
- * widens it (passes design §2.3). Staff are never limited.
+ * The dates a customer may book: up to today + the activity's horizon (RES-4), or the caller's own when a membership
+ * widens it (passes design §2.3). Staff are never limited, which reads as null.
  */
-function customerLastDate(input: AvailabilityInput, query: AvailabilityQuery, tz: string): LocalDate | null {
+function customerReach(
+  input: AvailabilityInput,
+  query: AvailabilityQuery,
+  tz: string,
+): ((date: LocalDate) => boolean) | null {
   if (query.audience !== AvailabilityAudienceEnum.CUSTOMER) return null
-  if (query.lastDate !== undefined) return query.lastDate
+  if (query.withinHorizon !== undefined) return query.withinHorizon
   const activity = input.activities.find((a) => a.id === query.activityId)
   // Without the activity no resource is eligible anyway (the service answers 404 for an unknown one).
-  return addDays(todayIn(tz, query.now), activity?.horizonDays ?? 0)
+  const lastDate = addDays(todayIn(tz, query.now), activity?.horizonDays ?? 0)
+  return (date) => date <= lastDate
 }
 
 function dayClosures(index: Index, resourceId: string, day: InstantRange): DayClosure[] {
@@ -173,7 +178,7 @@ export function resolveAvailability(
 ): ResourceDayAvailability[] {
   const index = indexOf(input, tz)
   const resources = eligibleResources(input, query)
-  const lastDate = customerLastDate(input, query, tz)
+  const reach = customerReach(input, query, tz)
   return datesBetween(query.from, query.to).flatMap((date) => {
     const day = { startsAt: index.instant(date, 0), endsAt: index.instant(date, DAY_END_MINUTE) }
     return resources.map((resource) => {
@@ -181,7 +186,7 @@ export function resolveAvailability(
       const open = inSeason ? toInstants(index, date, resourceRanges(index, resource.id, date)) : []
       const closures = dayClosures(index, resource.id, day)
       const bookable = subtract(open, closures)
-      const forCustomer = lastDate === null ? bookable : date > lastDate ? [] : notBefore(bookable, query.now)
+      const forCustomer = reach === null ? bookable : reach(date) ? notBefore(bookable, query.now) : []
       return { resourceId: resource.id, date, inSeason, open, closures, bookable: forCustomer }
     })
   })

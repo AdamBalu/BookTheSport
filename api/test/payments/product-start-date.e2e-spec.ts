@@ -8,7 +8,15 @@ import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS } from '../../prisma/seed/pricing.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
-import { BOOKING_PATH, PRICE_PATH } from '../../src/booking/config'
+import {
+  BOOKING_PATH,
+  BOOKINGS_PATH,
+  MOVE_PATH,
+  MOVE_PREVIEW_PATH,
+  PASS_OPTIONS_PATH,
+  PASS_PATH,
+  PRICE_PATH,
+} from '../../src/booking/config'
 import { fromLocalDate, toLocalDate } from '../../src/catalogue/availability/local-time'
 import { CUSTOMERS_TAG } from '../../src/customer/config'
 import { CUSTOMER_PARAM, MERGE_PATH } from '../../src/customer-desk/config'
@@ -16,6 +24,8 @@ import {
   ME_PATH,
   MY_PAYMENTS_PATH,
   MY_PRODUCT_ORDERS_PATH,
+  ORDER_PAY_PATH,
+  PAY_ORDERS_PATH,
   PAYMENT_GATEWAY_PATH,
   PAYMENT_REFRESH_PATH,
   RECEPTION_PATH,
@@ -26,18 +36,18 @@ import { DRAW_PATH, HOLDINGS_PATH, PRODUCTS_TAG, RECEPTION_PASSES_PATH, SHOP_PAT
 import { ProductsPersonalData } from '../../src/products/data/products-personal-data'
 import { HoldingsDto } from '../../src/products/holdings/holdings.dto'
 import { HoldingsService } from '../../src/products/holdings/holdings.service'
-import { startedSpans } from '../../src/products/memberships/membership-dates'
 import { ProductSalesService } from '../../src/products/sales/product-sales.service'
 import { LedgerService } from '../../src/sales/ledger/ledger.service'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
 import { jih, NOW, TODAY } from '../products/code-fixtures'
-import { tenderFixtures } from '../products/tender-fixtures'
+import { PriceBody, tenderFixtures } from '../products/tender-fixtures'
 import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
+import { jihAt } from '../utils/booking.utils'
 import { centreUrl } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
-import { bookingSpecApp, freeTheCourts, JIH, squashAt } from '../utils/my-bookings.utils'
+import { bookingSpecApp, court, freeTheCourts, JIH, squashAt } from '../utils/my-bookings.utils'
 import { expectSignedIn, expectStaffProtected } from '../utils/security.utils'
 
 const [ACCOUNT] = FAKE_COMGATE_ACCOUNTS
@@ -54,6 +64,7 @@ const deskDates = (id: string) => jih(`/${RECEPTION_PATH}/${SHOP_PATH}/${id}/dat
 const DAY_90 = '2027-02-08'
 const DAY_91 = '2027-02-09'
 const IN_30_DAYS = '2026-12-10'
+const TODAY_OF_SALE = '2026-11-20'
 
 /** Passes and memberships with a chosen start: who may choose what, what it issues, and what waits for that day. */
 describe('A chosen start', () => {
@@ -492,27 +503,8 @@ describe('A chosen start', () => {
 
   describe('before the start', () => {
     const START = '2026-11-11'
-    const ON_START = '2026-11-11T09:00:00.000Z'
 
-    it('offers no draw, and refuses one, for a date of play inside it; on the day it does', async () => {
-      const sold = await f.mix8({ startChoice: true, validityMonths: 6 })
-      await sellFrom(sold, WATCH, START)
-      const pass = await passOfProduct(WATCH, sold.id)
-      const buyer = f.as('test-customer-watch')
-      const offers = async () =>
-        ((await buyer.price([{ n: 1 }]).expect(200)).body as { checkout: { passOffers: { passId: string }[] } })
-          .checkout.passOffers
-
-      expect((await offers()).map(({ passId }) => passId)).not.toContain(pass.id)
-      const refused = await buyer.price([{ n: 1 }], { passId: pass.id })
-      expectRefused(refused, 'PASS_NOT_APPLICABLE')
-
-      moveTo(ON_START)
-      expect((await offers()).map(({ passId }) => passId)).toContain(pass.id)
-      await buyer.price([{ n: 1 }], { passId: pass.id }).expect(200)
-    })
-
-    it('the desk refuses a visit before the day, and takes it on the day', async () => {
+    it("the desk refuses a visit before the day by the centre's calendar, and takes it on the day", async () => {
       const activityId = await f.onJih(async (tx) => {
         const row = await tx.activity.create({
           data: {
@@ -554,11 +546,15 @@ describe('A chosen start', () => {
           .set(getAuthHeader('test-reception'))
           .send({ allowanceId: allowances[0]?.id, uses: 1, clientRequestId: randomUUID() })
       expectRefused(await draw(), 'PASS_NOT_APPLICABLE')
-      moveTo(ON_START)
+      // 23:59 on the 10th there: still the day before.
+      moveTo('2026-11-10T22:59:00.000Z')
+      expectRefused(await draw(), 'PASS_NOT_APPLICABLE')
+      // 00:01 on the 11th there, the 10th by UTC.
+      moveTo('2026-11-10T23:01:00.000Z')
       expect((await draw().expect(200)).body).toEqual(expect.objectContaining({ state: 'usable' }))
     })
 
-    it('a membership’s member price and horizon begin on the start day, not at purchase', async () => {
+    it('a membership’s member price goes by the date of play, not the purchase', async () => {
       const sold = await f.membership({
         grantsGroupId: PRICING_IDS.groups.clenove,
         periodMonths: 1,
@@ -587,23 +583,19 @@ describe('A chosen start', () => {
       expect(await priced(startDay)).toBeLessThan(plainOnStart)
     })
 
-    it('the horizon: a start after a gap adds nothing until it comes; a period that follows without a gap does', async () => {
+    it('the horizon: a membership counts with its dates from the sale, started or not, until it is over', async () => {
       const profile = await freshProfile()
       const horizons = () =>
         f.onJih((tx) => app.get(HoldingsService).membershipHorizons(tx as never, profile, toLocalDateOfClock()))
       const toLocalDateOfClock = () => new Date(clock).toISOString().slice(0, 10)
       const later = await f.membership({ periodMonths: 1, startChoice: true, horizonDays: 21 })
       await sellFrom(later, profile, IN_30_DAYS)
-      expect(await horizons()).toEqual([])
+      const row = { horizonDays: 21, startsOn: IN_30_DAYS, endsOn: '2027-01-09' }
+      expect(await horizons()).toEqual([row])
       moveTo('2026-12-10T09:00:00.000Z')
-      expect(await horizons()).toEqual([{ horizonDays: 21, endsOn: '2027-01-09' }])
-
-      const span = (groupId: string, startsOn: string, endsOn: string) => ({ groupId, startsOn, endsOn })
-      const running = span('a', '2026-11-01', '2026-11-30')
-      const follows = span('a', '2026-12-01', '2026-12-31')
-      const afterGap = span('a', '2027-02-01', '2027-02-28')
-      const otherGroup = span('b', '2026-12-01', '2026-12-31')
-      expect(startedSpans([afterGap, follows, otherGroup, running], '2026-11-10')).toEqual([running, follows])
+      expect(await horizons()).toEqual([row])
+      moveTo('2027-01-10T09:00:00.000Z')
+      expect(await horizons()).toEqual([])
     })
 
     it('a void before the start gives everything back and revokes the group row', async () => {
@@ -703,6 +695,296 @@ describe('A chosen start', () => {
         ),
       )
       expect(blockers).toEqual([{ blocker: 'pass', count: sold.priceMinor }])
+    })
+  })
+
+  describe('a court goes by its date of play', () => {
+    /** Friday 20 November; the pass starts on 1 December. */
+    const BOOKED_ON = '2026-11-20T09:00:00.000Z'
+    const START = '2026-12-01'
+    const INSIDE = '2026-12-03'
+    const BEFORE = '2026-11-30'
+    const CUSTOMER = PEOPLE_IDS.jihCustomer
+    const SQUASH = CATALOGUE_IDS.activities.squash
+    const playedOn = (date: string) => f.as('test-customer', jihAt(date, '10:00').toISOString())
+    const offered = async (date: string): Promise<string[]> => {
+      const { checkout } = (
+        await playedOn(date)
+          .price([{ n: 1 }])
+          .expect(200)
+      ).body as PriceBody
+      return checkout.passOffers.map(({ passId }) => passId)
+    }
+    const soldPass = async (data: Partial<Product> = {}, from: string | undefined = START): Promise<string> => {
+      const res = await sell(await f.mix8({ validityMonths: 6, ...data }), from, CUSTOMER).expect(201)
+      return (res.body as { pass: { id: string } }).pass.id
+    }
+    /** A pass of one Squash use, so a second court is left for the gateway. */
+    const oneUsePass = async (): Promise<string> => {
+      const product = await f.onJih((tx) =>
+        tx.product.create({
+          data: {
+            centreId: JIH,
+            updatedBy: 'seed',
+            soldOnline: true,
+            soldAtDesk: true,
+            kind: 'pass',
+            name: 'Squash 1×',
+            priceMinor: 30_000,
+            vatRateBp: 2100,
+            validityMonths: 6,
+            items: { create: [{ activityId: SQUASH, uses: 1, minutesPerUse: 60 }] },
+          },
+        }),
+      )
+      const res = await sell(product, START, CUSTOMER).expect(201)
+      return (res.body as { pass: { id: string } }).pass.id
+    }
+    const usesLeft = (passId: string) =>
+      f.onJih(async (tx) => {
+        const { usesGranted, uses } = await tx.passAllowance.findFirstOrThrow({
+          where: { passId, activityId: SQUASH },
+          select: { usesGranted: true, uses: { select: { delta: true } } },
+        })
+        return uses.reduce((sum, use) => sum + use.delta, usesGranted)
+      })
+    const stateOf = async (passId: string) =>
+      (await holdings('test-customer')).passes.find(({ id }) => id === passId)?.state
+    const bookingUrl = (id: string, path: string) => jih(`/${RECEPTION_PATH}/${BOOKINGS_PATH}/${id}/${path}`)
+    const asStaff = getAuthHeader('test-reception')
+    const options = async (bookingId: string): Promise<string[]> => {
+      const res = await request(server()).get(bookingUrl(bookingId, PASS_OPTIONS_PATH)).set(asStaff).expect(200)
+      return (res.body as { passId: string }[]).map(({ passId }) => passId)
+    }
+    const applyAtDesk = (bookingId: string, passId: string) =>
+      request(server()).post(bookingUrl(bookingId, PASS_PATH)).set(asStaff).send({ passId, expectedUses: 1 })
+    /** A court on pay later, as a customer books it. */
+    const unpaidCourt = async (date: string, n = 1): Promise<string> => {
+      const { res, bookingIds } = await playedOn(date).checkout([{ n }], {}, 'pay_later')
+      expect(res.status).toBe(200)
+      return bookingIds[0] ?? ''
+    }
+    const expectConfirmRefused = async (date: string, passId: string) => {
+      const buyer = playedOn(date)
+      const priced = (await buyer.price([{ n: 2 }]).expect(200)).body as PriceBody
+      const held = await buyer.hold([{ n: 2 }])
+      const refused = await buyer.confirm(held.orderId, {
+        remainder: 'none',
+        expectedFingerprint: priced.fingerprint,
+        expectedRemainderMinor: 0,
+        pass: { passId, expectedUses: 1 },
+      })
+      expectRefused(refused, 'PASS_NOT_APPLICABLE')
+    }
+
+    beforeEach(() => {
+      moveTo(BOOKED_ON)
+    })
+
+    afterEach(async () => {
+      await f.onJih(freeTheCourts)
+    })
+
+    it('offers the pass for a court from its start on, booked before it; the day before, it refuses', async () => {
+      const passId = await soldPass()
+      expect(await stateOf(passId)).toBe('upcoming')
+
+      expect(await offered(START)).toContain(passId)
+      expect(await offered(INSIDE)).toContain(passId)
+      await playedOn(INSIDE)
+        .price([{ n: 1 }], { passId })
+        .expect(200)
+
+      expect(await offered(BEFORE)).not.toContain(passId)
+      expectRefused(await playedOn(BEFORE).price([{ n: 1 }], { passId }), 'PASS_NOT_APPLICABLE')
+    })
+
+    it('confirm: draws for 3 December on 20 November; refused for 30 November, nothing drawn', async () => {
+      const passId = await soldPass()
+      const { res, bookingIds } = await playedOn(INSIDE).checkout([{ n: 1 }], { passId }, 'none')
+      expect({
+        status: res.status,
+        booking: (res.body as { bookings: { status: string }[] }).bookings[0]?.status,
+      }).toEqual({ status: 200, booking: 'confirmed_paid' })
+      expect(await usesLeft(passId)).toBe(4)
+      // Nothing about the holding changes: it still reads upcoming, a use and all.
+      expect(await stateOf(passId)).toBe('upcoming')
+      expect(await f.onJih((tx) => tx.passUse.count({ where: { bookingId: bookingIds[0] ?? '', delta: -1 } }))).toBe(1)
+
+      await expectConfirmRefused(BEFORE, passId)
+      expect(await usesLeft(passId)).toBe(4)
+    })
+
+    it('the end date reads the same: its last day draws, the day after refuses, whenever it is asked', async () => {
+      const lastDay = INSIDE
+      const passId = await soldPass({ validityMonths: null, validUntilDate: fromLocalDate(lastDay) }, TODAY_OF_SALE)
+      expect(await offered(lastDay)).toContain(passId)
+      expect(await offered('2026-12-04')).not.toContain(passId)
+      const booking = await unpaidCourt(lastDay)
+
+      // Paid at the desk after the pass ended: the court was played inside it.
+      moveTo('2026-12-05T09:00:00.000Z')
+      expect(await options(booking)).toContain(passId)
+    })
+
+    it('/pay: reserves and draws at PAID before the start; refused for the day before', async () => {
+      const passId = await oneUsePass()
+      const buyer = playedOn(INSIDE)
+      const courts = [{ n: 1 }, { n: 2 }]
+      const payUrl = (orderId: string) => jih(`/${PAY_ORDERS_PATH}/${orderId}/${ORDER_PAY_PATH}`)
+      const auth = getAuthHeader('test-customer')
+      const priced = (await buyer.price(courts, { passId }).expect(200)).body as PriceBody
+      const held = await buyer.hold(courts)
+      const res = await request(server())
+        .post(payUrl(held.orderId))
+        .set(auth)
+        .send({
+          addOns: [],
+          acceptTermsVersion: null,
+          channel: 'all',
+          expectedFingerprint: priced.fingerprint,
+          pass: { passId, expectedUses: 1 },
+          expectedRemainderMinor: priced.remainderMinor,
+        })
+      expect({ status: res.status, body: res.status === 201 ? null : (res.body as unknown) }).toEqual({
+        status: 201,
+        body: null,
+      })
+      const { paymentId } = res.body as { paymentId: string }
+      const payment = await paymentOf(paymentId)
+      expect(payment.reservedUses).toBe(1)
+      comgateFake.pay(payment.providerTransactionId ?? '')
+      expect((await refresh(paymentId, 'test-customer')).outcome).toBe('paid')
+      expect(await usesLeft(passId)).toBe(0)
+
+      const second = await oneUsePass()
+      const early = playedOn(BEFORE)
+      const plain = (await early.price(courts).expect(200)).body as PriceBody
+      const heldEarly = await early.hold(courts)
+      const refused = await request(server())
+        .post(payUrl(heldEarly.orderId))
+        .set(auth)
+        .send({
+          addOns: [],
+          acceptTermsVersion: null,
+          channel: 'all',
+          expectedFingerprint: plain.fingerprint,
+          pass: { passId: second, expectedUses: 1 },
+          expectedRemainderMinor: 0,
+        })
+      expectRefused(refused, 'PASS_NOT_APPLICABLE')
+      expect(await usesLeft(second)).toBe(1)
+    })
+
+    it('the desk tile: offered and drawn for a court from the start on; neither for one before it', async () => {
+      const passId = await soldPass()
+      const inside = await unpaidCourt(INSIDE)
+      expect(await options(inside)).toContain(passId)
+      await applyAtDesk(inside, passId).expect(200)
+      expect(await usesLeft(passId)).toBe(4)
+
+      const before = await unpaidCourt(BEFORE, 2)
+      expect(await options(before)).not.toContain(passId)
+      expectRefused(await applyAtDesk(before, passId), 'PASS_NOT_APPLICABLE')
+      expect(await usesLeft(passId)).toBe(4)
+    })
+
+    it('a move past the window keeps V8: the use comes back and the booking owes', async () => {
+      const passId = await soldPass()
+      const { bookingIds } = await playedOn(INSIDE).checkout([{ n: 1 }], { passId }, 'none')
+      const id = bookingIds[0] ?? ''
+      const moveTarget = (date: string) => ({ resourceId: court(1), startsAt: jihAt(date, '10:00').toISOString() })
+      const previewOf = async (date: string) =>
+        (
+          await request(server())
+            .post(bookingUrl(id, MOVE_PREVIEW_PATH))
+            .set(asStaff)
+            .send(moveTarget(date))
+            .expect(200)
+        ).body as { fingerprint: string; passAfterMove: { uses: number } | null; outstandingAfterMinor: number }
+      const moved = async (date: string, fingerprint: string) => {
+        const { version } = (
+          await request(server())
+            .get(jih(`/${RECEPTION_PATH}/${BOOKINGS_PATH}/${id}`))
+            .set(asStaff)
+        ).body as { version: number }
+        const res = await request(server())
+          .post(bookingUrl(id, MOVE_PATH))
+          .set(asStaff)
+          .send({ ...moveTarget(date), expectedFingerprint: fingerprint, expectedVersion: version })
+          .expect(200)
+        return res.body as { status: string; passUse: unknown; payment: { outstandingMinor: number } }
+      }
+
+      const staying = await previewOf('2026-12-04')
+      expect(staying.passAfterMove).toEqual(expect.objectContaining({ uses: 1 }))
+
+      const leaving = await previewOf(BEFORE)
+      expect(leaving.passAfterMove).toBeNull()
+      expect(leaving.outstandingAfterMinor).toBeGreaterThan(0)
+      const after = await moved(BEFORE, leaving.fingerprint)
+      expect(after.passUse).toBeNull()
+      expect(after.status).toBe('confirmed_unpaid')
+      expect(after.payment.outstandingMinor).toBe(leaving.outstandingAfterMinor)
+      expect(await usesLeft(passId)).toBe(5)
+    })
+
+    it('a use on a court not yet played refuses a void of a pass that has not started', async () => {
+      const passId = await soldPass()
+      await playedOn(INSIDE).checkout([{ n: 1 }], { passId }, 'none')
+      const res = await request(server())
+        .get(jih(`/${RECEPTION_PATH}/passes/${passId}/void/preview`))
+        .set(getAuthHeader('test-reception-refund'))
+      expectRefused(res, 'PASS_HAS_UPCOMING_USES')
+    })
+
+    it('a voucher goes by today as ever, whatever day the court is played', async () => {
+      const code = 'GGGG-HHHH-JJJJ-0001'
+      const voucher = await f.voucher({ validUntilDate: fromLocalDate('2026-11-25') })
+      await f.voucherOf(voucher, CUSTOMER, code)
+      const res = await playedOn(INSIDE)
+        .price([{ n: 1 }], { voucherCode: code })
+        .expect(200)
+      expect((res.body as PriceBody).voucher?.availableMinor).toBe(100_000)
+
+      moveTo('2026-11-26T09:00:00.000Z')
+      expectRefused(await playedOn(INSIDE).price([{ n: 1 }], { voucherCode: code }), 'CODE_EXPIRED')
+    })
+
+    it('a membership’s free-time pass: the same, also for a period renewed early', async () => {
+      const product = await f.membership({
+        periodMonths: 1,
+        startChoice: true,
+        freeTimeActivityId: SQUASH,
+        freeMinutesPerPeriod: 120,
+      })
+      const freePass = async (startsOn: string) =>
+        f.onJih(async (tx) => {
+          const { id } = await tx.pass.findFirstOrThrow({
+            where: {
+              holderProfileId: CUSTOMER,
+              membership: { productId: product.id },
+              validFrom: fromLocalDate(startsOn),
+            },
+            select: { id: true },
+          })
+          return id
+        })
+      await sell(product, START, CUSTOMER).expect(201)
+      const first = await freePass(START)
+      expect(await stateOf(first)).toBe('upcoming')
+      expect(await offered(INSIDE)).toContain(first)
+      expect(await offered(BEFORE)).not.toContain(first)
+      const { res } = await playedOn(INSIDE).checkout([{ n: 1 }], { passId: first }, 'none')
+      expect(res.status).toBe(200)
+      expect(await usesLeft(first)).toBeLessThan(4)
+
+      // Bought again: it starts the day after the first ends, and its free time covers courts from then on.
+      await sell(product, undefined, CUSTOMER).expect(201)
+      const renewed = await freePass('2027-01-01')
+      expect(await offered('2027-01-02')).toContain(renewed)
+      expect(await offered('2027-01-02')).not.toContain(first)
+      expect(await offered('2026-12-31')).not.toContain(renewed)
     })
   })
 

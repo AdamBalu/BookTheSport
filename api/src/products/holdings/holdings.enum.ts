@@ -1,7 +1,7 @@
 /** What a sold pass reads as (passes design §7). */
 export enum HoldingPassStateEnum {
   USABLE = 'usable',
-  /** Before its first day: nothing can be drawn from it yet. */
+  /** Before its first day: it covers courts played from that day on; a desk visit waits for it. */
   UPCOMING = 'upcoming',
   EXPIRED = 'expired',
   USED_UP = 'used_up',
