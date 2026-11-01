@@ -37,6 +37,11 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
   const finished = saved !== null || empty
   const name = customer?.anonymised ? t('takePayment.anonymised') : customer?.name
   const holding = useSkeletonHold(pay.due.isPending)
+  // Opened from a booking none of whose money is due: what is listed belongs elsewhere.
+  const elsewhere =
+    query.bookingId !== undefined &&
+    pay.items.length > 0 &&
+    pay.items.every((item) => item.bookingId !== query.bookingId)
   const content = () => {
     if (saved) return <TakePaymentSaved saved={saved} />
     if (holding)
@@ -95,6 +100,11 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
       {pay.refusal === 'company_incomplete' && <WarnNote>{t('takePayment.companyIncomplete')}</WarnNote>}
       {pay.creditShortMinor !== null && saved === null && (
         <WarnNote>{t('errors.CREDIT_INSUFFICIENT', { amount: money(pay.creditShortMinor) })}</WarnNote>
+      )}
+      {elsewhere && saved === null && (
+        <Typography variant="caption" component="p">
+          {t('takePayment.elsewhere')}
+        </Typography>
       )}
       {content()}
     </AppDialog>

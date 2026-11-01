@@ -360,6 +360,28 @@ describe('the booking panel', () => {
     expect(inPanel.queryByRole('button', { name: 'Take payment' })).not.toBeInTheDocument()
   })
 
+  it('names the debt on the button when this booking has nothing left to pay', async () => {
+    open(() =>
+      panelBooking(ID, {
+        payment: { state: 'paid', settledMinor: 30000, outstandingMinor: 0 },
+        customerDebtMinor: 36000,
+        customerOtherDebtMinor: 36000,
+      }),
+    )
+    const inPanel = await panel()
+
+    expect(await inPanel.findByRole('button', { name: /^Pay the debt of CZK.360$/ })).toBeInTheDocument()
+    expect(inPanel.queryByRole('button', { name: 'Take payment' })).not.toBeInTheDocument()
+  })
+
+  it('keeps "Take payment" when this booking owes, with other debt or without', async () => {
+    open(() => panelBooking(ID, { customerDebtMinor: 55500, customerOtherDebtMinor: 18500 }))
+    const inPanel = await panel()
+
+    expect(await inPanel.findByRole('button', { name: 'Take payment' })).toBeInTheDocument()
+    expect(inPanel.queryByRole('button', { name: /Pay the debt/ })).not.toBeInTheDocument()
+  })
+
   it('names a refund this viewer may not make, and its dialog says why (G-P3)', async () => {
     const paid = panelBooking(ID, { payment: { state: 'paid', settledMinor: 30000, outstandingMinor: 0 } })
     open(() => ({

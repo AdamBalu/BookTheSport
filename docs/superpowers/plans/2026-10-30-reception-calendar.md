@@ -216,6 +216,7 @@ Dependency summary: T1 → {T2, T3, T4, T7}; T3 + T4 → T5; T4 → T6; T2 + T4 
 - Owner 2026-11-01: the customer search's results float in a popper portalled to the body from the `sm` breakpoint up (in the new-booking dialog and everywhere else `CustomerSearchField` is used), instead of inside the dialog's scrolling body; phones keep the panel in the sheet. The frame in `screen-reception-new-booking` is updated.
 - Owner tweak (strict, caption in the frames, no redraw; owner, 2026-11-01): on the reception calendar's day and week the page goes past the sidebar shells' 1640 px cap (`sidebarMainMaxWidth`, kept for every other staff page), so the grid fills all the width beside the sidebar, and on a tall window the 28 px half-hour rows grow up to 56 px to fill the height. Two courts at 2560 px read fine (1108 px columns), so no column maximum.
 - Deviation (strict, owner 2026-11-01, screen-reception-calendar G-R19, G-K14): a button action's caption ("Rezervace už skončila", "Check-in začne…") sits 6 px under its button, the spacing of a label and its field; the frames draw it directly under. Captions of the list rows are unchanged.
+- Deviation (strict, owner 2026-11-01, screen-reception-calendar G-R19, G-P3): on a booking with nothing left to pay, the panel's payment button names the other debt ("Uhradit dluh 360 Kč") instead of "Přijmout platbu", and the dialog says in one caption that the money goes to the customer's other items. The frames draw only the button for a booking that owes.
 
 ### Tradeoffs
 

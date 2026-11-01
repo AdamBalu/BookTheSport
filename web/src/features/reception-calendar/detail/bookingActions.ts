@@ -64,7 +64,7 @@ export const bookingActions: readonly BookingAction[] = [
     variant: 'secondary',
     icon: CashIcon,
     visible: owes,
-    view: (_booking, _copy, t) => ({ label: t('takePayment.title'), caption: null, disabled: false }),
+    view: (booking, copy) => ({ label: copy.takePaymentLabel(booking), caption: null, disabled: false }),
     onSelect: (handlers) => {
       handlers.takePayment()
     },

@@ -60,6 +60,20 @@ describe('TakePaymentDialog (G-P3)', () => {
     expect(seen.dueQueries[0]).toBe(`?bookingId=${BOOKING.bookingId}`)
   })
 
+  it('says the money goes elsewhere when nothing listed belongs to the booking it was opened from', async () => {
+    open({ due: () => deskDue([debtItem]) })
+
+    expect(await screen.findByText(/Nothing is due on this booking/)).toBeInTheDocument()
+  })
+
+  it('says nothing of the kind when the booking it was opened from is listed', async () => {
+    open({ due: () => deskDue([bookingItem, debtItem]) })
+    const inside = await dialog()
+
+    expect(await inside.findByText('To pay')).toBeInTheDocument()
+    expect(inside.queryByText(/Nothing is due on this booking/)).not.toBeInTheDocument()
+  })
+
   it('unticking an item takes it out of the sum', async () => {
     const { user, seen } = open({ due: () => deskDue([bookingItem, debtItem]) })
     const inside = await dialog()

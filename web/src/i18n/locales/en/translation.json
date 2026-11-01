@@ -3499,6 +3499,7 @@
       "payAtDesk": "Payment at the reception",
       "payLater": "Payment later · due by the end of play",
       "otherDebt": "plus a debt of {{amount}} on the customer's card",
+      "payDebt": "Pay the debt of {{amount}}",
       "feeIsDebt": "The fee is a debt on the customer's card",
       "move": "Move",
       "moveEnded": "The booking has ended",
@@ -3924,6 +3925,7 @@
     "title": "Take payment",
     "anonymised": "Anonymised profile",
     "toPay": "To pay",
+    "elsewhere": "Nothing is due on this booking. The payment goes to the customer's other items below.",
     "method": "Payment method",
     "amount": "Amount",
     "tender": {

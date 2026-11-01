@@ -113,6 +113,12 @@ export const usePanelCopy = () => {
       })
     },
 
+    // A booking with nothing left to pay collects the customer's debt elsewhere, so the button says so and how much.
+    takePaymentLabel: ({ status, benefit, payment, customerOtherDebtMinor }: ReceptionBookingDto) =>
+      leftToPay(status, benefit, payment.outstandingMinor) === 0 && customerOtherDebtMinor > 0
+        ? t('receptionBooking.panel.payDebt', { amount: money(customerOtherDebtMinor) })
+        : t('takePayment.title'),
+
     moveCaption: ({ actions: { move } }: ReceptionBookingDto) =>
       move.reason === 'ended' ? t('receptionBooking.panel.moveEnded') : null,
 
