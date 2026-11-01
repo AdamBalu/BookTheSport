@@ -13,6 +13,7 @@ import {
   PAYMENT_CANCEL_PATH,
   PAYMENT_GATEWAY_PATH,
   PAYMENT_REFRESH_PATH,
+  RECEPTION_PATH,
   RECEPTION_PRODUCT_SALES_PATH,
   WALLET_ENTRIES_PATH,
   WALLET_PATH,
@@ -20,6 +21,8 @@ import {
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { HOLDINGS_PATH } from '../../src/products/config'
 import { creditBalance } from '../../src/sales/ledger/balances'
+import { postLedger } from '../../src/sales/ledger/posting'
+import { deskDrawEntries } from '../../src/sales/ledger/product-postings'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
 import { jih, NOW } from '../products/code-fixtures'
@@ -918,6 +921,162 @@ describe('Credit buying a product', () => {
         kind: 'product',
         product: { kind: 'membership', name: 'Členství na recepci' },
       })
+    })
+  })
+
+  describe('a void (E17 with credit, plan V14, V10)', () => {
+    const voidPass = (passId: string, target = 'original_method') =>
+      request(server())
+        .post(jih(`/${RECEPTION_PATH}/passes/${passId}/void`))
+        .set(getAuthHeader('test-reception-refund'))
+        .send({ clientRequestId: randomUUID(), target, reason: 'customer_request' })
+    const previewOf = (passId: string) =>
+      request(server())
+        .get(jih(`/${RECEPTION_PATH}/passes/${passId}/void/preview`))
+        .set(getAuthHeader('test-reception-refund'))
+        .expect(200)
+    const passOf = (orderId: string) =>
+      f.onJih((tx) =>
+        tx.pass.findFirstOrThrow({
+          where: { orderLine: { orderId } },
+          select: { id: true, allowances: { orderBy: { id: 'asc' }, take: 1, select: { id: true } } },
+        }),
+      )
+    /** One use of 225 Kč already drawn, as a visit at the desk posts it. */
+    const drawOne = (pass: Awaited<ReturnType<typeof passOf>>) =>
+      f.onJih(async (tx) => {
+        await postLedger(tx, {
+          kind: 'pass_settlement',
+          actor: { kind: 'system', staffId: null },
+          occurredAt: new Date(NOW),
+          entries: deskDrawEntries(pass.id, 22_500),
+        })
+        await tx.passUse.create({
+          data: {
+            centreId: JIH,
+            allowanceId: pass.allowances[0]?.id ?? '',
+            actorKind: 'system',
+            kind: 'desk_visit',
+            delta: -1,
+          },
+        })
+      })
+    const refundRowsOf = (orderId: string) =>
+      f.onJih(async (tx) =>
+        (
+          await tx.refund.findMany({
+            where: { orderId },
+            select: { amountMinor: true, target: true, tender: true, status: true },
+          })
+        ).sort((a, b) => a.amountMinor - b.amountMinor),
+      )
+    const holds = (passId: string) =>
+      f.onJih(async (tx) => {
+        const { _sum } = await tx.ledgerEntry.aggregate({
+          where: { centreId: JIH, account: { passId } },
+          _sum: { amountMinor: true },
+        })
+        return Number(_sum.amountMinor ?? 0n)
+      })
+
+    it('bought by credit alone: the rest goes to credit whatever was asked, and nothing to a tender', async () => {
+      const product = await f.mix8({ name: 'Mix na kredit' })
+      await setCredit(MIX)
+      const before = await ledgerSum()
+      const res = await buy(product, MIX).expect(201)
+      const { parts } = await paymentOf((res.body as { paymentId: string }).paymentId)
+      const orderId = parts[0]?.orderId ?? ''
+      const pass = await passOf(orderId)
+      await drawOne(pass)
+      expect(await balance()).toBe(0)
+
+      const { body: preview } = await previewOf(pass.id)
+      expect(preview).toEqual({
+        refundableMinor: 157_500,
+        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 },
+      })
+      const voided = await voidPass(pass.id).expect(200)
+      expect(voided.body).toEqual([
+        expect.objectContaining({ amountMinor: 157_500, target: 'credit', tender: null, status: 'accepted' }),
+      ])
+
+      expect(await balance()).toBe(157_500)
+      expect(await holds(pass.id)).toBe(0)
+      expect(await orderSum(orderId)).toBe(0)
+      expect(await ledgerSum()).toBe(before)
+      expect(comgateFake.requests).toEqual([])
+      expect(await postingsOf(orderId)).toContainEqual({
+        kind: 'refund',
+        entries: [
+          ['customer_credit', -157_500],
+          ['order', 157_500],
+        ],
+      })
+    })
+
+    it('partly by credit: credit money goes to credit, gateway money to the gateway, every crown once', async () => {
+      const product = await f.mix8({ name: 'Mix napůl' })
+      await setCredit(50_000)
+      const before = await ledgerSum()
+      const { paymentId, transId, orderId } = await startedPartly(product, 50_000)
+      comgateFake.pay(transId)
+      await refresh(paymentId)
+      const pass = await passOf(orderId)
+      expect(await balance()).toBe(0)
+
+      const { body: preview } = await previewOf(pass.id)
+      expect(preview).toEqual({
+        refundableMinor: MIX,
+        refundSplit: { gatewayMinor: MIX - 50_000, cashMinor: 0, terminalMinor: 0 },
+      })
+      await voidPass(pass.id).expect(200)
+
+      expect(await refundRowsOf(orderId)).toEqual([
+        { amountMinor: 50_000, target: 'credit', tender: null, status: 'accepted' },
+        { amountMinor: MIX - 50_000, target: 'original_method', tender: 'gateway', status: 'pending' },
+      ])
+      expect(await balance()).toBe(50_000)
+      expect(await holds(pass.id)).toBe(0)
+      expect(await orderSum(orderId)).toBe(0)
+      expect(await ledgerSum()).toBe(before)
+    })
+
+    it('partly by credit, after a use: what the use kept comes off one tender and the two rows make the rest', async () => {
+      const product = await f.mix8({ name: 'Mix napůl použitý' })
+      await setCredit(50_000)
+      const { paymentId, transId, orderId } = await startedPartly(product, 50_000)
+      comgateFake.pay(transId)
+      await refresh(paymentId)
+      const pass = await passOf(orderId)
+      await drawOne(pass)
+
+      await voidPass(pass.id).expect(200)
+      const rows = await refundRowsOf(orderId)
+      expect(rows.reduce((sum, row) => sum + row.amountMinor, 0)).toBe(157_500)
+      const toCredit = rows.filter((row) => row.tender === null)
+      const toGateway = rows.filter((row) => row.tender === 'gateway')
+      expect(toCredit.reduce((sum, row) => sum + row.amountMinor, 0)).toBeLessThanOrEqual(50_000)
+      expect(toGateway.reduce((sum, row) => sum + row.amountMinor, 0)).toBeLessThanOrEqual(MIX - 50_000)
+      expect(await balance()).toBe(toCredit.reduce((sum, row) => sum + row.amountMinor, 0))
+      expect(await orderSum(orderId)).toBe(0)
+    })
+
+    it('asked to credit, the gateway money goes there too, and the gateway is never called', async () => {
+      const product = await f.mix8({ name: 'Mix na kredit celý' })
+      await setCredit(50_000)
+      const { paymentId, transId, orderId } = await startedPartly(product, 50_000)
+      comgateFake.pay(transId)
+      await refresh(paymentId)
+      const pass = await passOf(orderId)
+
+      await voidPass(pass.id, 'credit').expect(200)
+
+      expect((await refundRowsOf(orderId)).map((row) => [row.target, row.tender, row.status])).toEqual([
+        ['credit', null, 'accepted'],
+        ['credit', null, 'accepted'],
+      ])
+      expect(await balance()).toBe(MIX)
+      expect(await orderSum(orderId)).toBe(0)
     })
   })
 })
