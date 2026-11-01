@@ -86,6 +86,12 @@ describe('the holdings on the customer card (G-V9)', () => {
     expect(screen.getByText('Refunded')).toBeInTheDocument()
   })
 
+  it('a voucher with no PDF, as one from an old system, has no print button', async () => {
+    open({ holdings: () => ({ ...noHoldings, vouchers: [{ ...voucher1000, hasPdf: false }] }) })
+    await screen.findByText(/CZK\s800 left/u)
+    expect(screen.queryByRole('button', { name: 'Print the voucher' })).not.toBeInTheDocument()
+  })
+
   it('a preparing voucher has its badge and no print button', async () => {
     open({ holdings: () => ({ ...noHoldings, vouchers: [{ ...voucher1000, last4: null, state: 'preparing' }] }) })
     expect(await screen.findByText('Being prepared')).toBeInTheDocument()

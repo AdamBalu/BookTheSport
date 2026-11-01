@@ -84,6 +84,7 @@ export const voucher1000: HoldingVoucherDto = {
   remainingMinor: 80000,
   validUntil: '2027-03-31',
   state: 'usable',
+  hasPdf: true,
 }
 
 export const noHoldings: HoldingsDto = { passes: [], memberships: [], vouchers: [] }

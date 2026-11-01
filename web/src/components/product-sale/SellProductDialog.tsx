@@ -35,6 +35,7 @@ const Saved = ({ sale, product }: { sale: ProductSale; product: ShopProductDto |
   if (saved === null) return null
   const { membership, voucher } = saved
   const current = holdings?.vouchers.find(({ id }) => id === voucher?.id) ?? voucher
+  const ready = current?.state !== 'preparing' && current?.hasPdf === true
   return (
     <>
       <Tight>
@@ -55,7 +56,7 @@ const Saved = ({ sale, product }: { sale: ProductSale; product: ShopProductDto |
       </Tight>
       <TakePaymentSaved saved={saved.payments} noTotal />
       {current &&
-        (current.state === 'preparing' ? (
+        (!ready ? (
           <Typography variant="caption" component="p">
             {t('productSale.saved.preparing')}
           </Typography>

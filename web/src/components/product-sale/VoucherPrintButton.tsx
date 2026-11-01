@@ -7,8 +7,7 @@ import { downloadFile } from 'src/utils/downloadFile'
 
 type VoucherPrintButtonProps = { voucherId: string; last4: string | null; className?: string }
 
-// "Vytisknout poukaz": the signed-in download of the voucher's PDF, under the file name the api gives it. A voucher
-// brought from an old system has no PDF; the refusal comes back as this toast.
+// "Vytisknout poukaz": the signed-in download of the voucher's PDF, under the file name the api gives it.
 export const VoucherPrintButton = ({ voucherId, last4, className }: VoucherPrintButtonProps) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
