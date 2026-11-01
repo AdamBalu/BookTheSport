@@ -1,4 +1,4 @@
-import { InputBase } from '@mui/material'
+import { InputBase, Popper } from '@mui/material'
 import { keyframes, styled } from '@mui/material/styles'
 
 import { motion, reducedMotionQuery, staggerChildren, trackHover } from 'src/app/motion'
@@ -44,28 +44,40 @@ export const Kbd = styled('kbd')(({ theme }) => ({
 
 // The anchor sets it to the visible height when the browser reports one.
 export const VIEWPORT_HEIGHT_VAR = '--customer-search-viewport-height'
+// The popper sets it to the room the window leaves beside the field.
+export const PANEL_ROOM_VAR = '--customer-search-panel-room'
 
-const panelMaxHeight = (reserve: number) =>
-  `max(${px(cs.panelMinHeight)}, calc(var(${VIEWPORT_HEIGHT_VAR}, 100dvh) - ${px(reserve)}))`
+// Portalled to the body, so that no dialog body clips it. It follows the field; a field scrolled out of a dialog's body
+// takes its panel out of sight with it.
+export const PanelPopper = styled(Popper)(({ theme }) => ({
+  zIndex: theme.zIndex.modal,
+  // Clipped, not `visibility: hidden`: the row the field's aria-activedescendant names stays in the accessibility tree.
+  '&[data-popper-reference-hidden]': { clipPath: 'inset(100%)' },
+}))
 
 // Mockup .pop.search-pop: floats over the page, never pushes it. The hits scroll inside; "Nový zákazník" stays in view.
-export const Panel = styled('div')(({ theme }) => ({
-  position: 'absolute',
-  top: `calc(100% + ${px(cs.panelOffset)})`,
-  left: 0,
-  right: 0,
-  zIndex: theme.zIndex.modal - 1,
-  display: 'flex',
-  flexDirection: 'column',
-  maxHeight: panelMaxHeight(cs.panelViewportReserve),
-  padding: theme.spacing(3),
-  backgroundColor: theme.vars.palette.raised,
-  borderRadius: tokens.space.radius,
-  boxShadow: theme.vars.palette.shadow.raised,
-  overflow: 'hidden',
-  [theme.breakpoints.down('md')]: { maxHeight: panelMaxHeight(cs.panelViewportReserveTablet) },
-  [theme.breakpoints.down('sm')]: { maxHeight: panelMaxHeight(cs.panelViewportReservePhone) },
-}))
+// On a phone it stays in the field's own flow, where the dialog scrolls the field to the top above the keyboard.
+export const Panel = styled('div', { shouldForwardProp: (prop) => prop !== 'floating' })<{ floating: boolean }>(
+  ({ theme, floating }) => ({
+    ...(floating
+      ? { position: 'relative', maxHeight: `var(${PANEL_ROOM_VAR})` }
+      : {
+          position: 'absolute',
+          top: `calc(100% + ${px(cs.panelOffset)})`,
+          left: 0,
+          right: 0,
+          zIndex: theme.zIndex.modal - 1,
+          maxHeight: `max(${px(cs.panelMinHeight)}, calc(var(${VIEWPORT_HEIGHT_VAR}, 100dvh) - ${px(cs.panelViewportReservePhone)}))`,
+        }),
+    display: 'flex',
+    flexDirection: 'column',
+    padding: theme.spacing(3),
+    backgroundColor: theme.vars.palette.raised,
+    borderRadius: tokens.space.radius,
+    boxShadow: theme.vars.palette.shadow.raised,
+    overflow: 'hidden',
+  }),
+)
 
 const busy = keyframes`from { transform: translateX(-100%); } to { transform: translateX(250%); }`
 

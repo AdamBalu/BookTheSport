@@ -29,6 +29,7 @@ const SKELETON_ROWS = 4
 
 type SearchPanelProps = {
   panelRef?: Ref<HTMLDivElement>
+  floating: boolean
   listboxId: string
   optionId: (index: number) => string
   query: string
@@ -69,6 +70,7 @@ const keepFocus = (event: { preventDefault: () => void }) => {
 // reads only, G-S3).
 export const SearchPanel = ({
   panelRef,
+  floating,
   listboxId,
   optionId,
   query,
@@ -92,7 +94,7 @@ export const SearchPanel = ({
 
   if (failed)
     return (
-      <Panel ref={panelRef} role="alert">
+      <Panel ref={panelRef} floating={floating} role="alert">
         <Message>
           <span>{t('customers.search.failed')}</span>
           <Button variant="text" size="small" onMouseDown={keepFocus} onClick={onRetry}>
@@ -103,7 +105,7 @@ export const SearchPanel = ({
     )
   if (!result)
     return showLoader ? (
-      <Panel ref={panelRef} aria-busy="true" aria-label={t('common.loading')}>
+      <Panel ref={panelRef} floating={floating} aria-busy="true" aria-label={t('common.loading')}>
         <Rows stagger={false} aria-hidden>
           {Array.from({ length: SKELETON_ROWS }, (_, index) => (
             <Row key={index}>
@@ -126,6 +128,7 @@ export const SearchPanel = ({
   return (
     <Panel
       ref={panelRef}
+      floating={floating}
       id={listboxId}
       role="listbox"
       aria-label={t('customers.search.results')}

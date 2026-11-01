@@ -9,10 +9,11 @@ import { useMe } from 'src/auth/useMe'
 import { SearchIcon } from 'src/components/icons/icons'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
-import { Anchor, Kbd, SearchInput, VIEWPORT_HEIGHT_VAR } from './CustomerSearchField.styles'
+import { Anchor, Kbd, PanelPopper, SearchInput, VIEWPORT_HEIGHT_VAR } from './CustomerSearchField.styles'
 import { CUSTOMER_SEARCH_ATTRIBUTE } from './customerSearchShortcut'
 import { NewCustomerDialog } from './NewCustomerDialog'
 import { SearchPanel } from './SearchPanel'
+import { SEARCH_POPPER_MODIFIERS, SEARCH_POPPER_OPTIONS } from './searchPanelPopper'
 import { isSearchable, type PickedCustomer, searchQueryOf, useCustomerSearch } from './useCustomerSearch'
 import { useVisualViewportHeight } from './useVisualViewportHeight'
 
@@ -56,6 +57,7 @@ export const CustomerSearchField = ({
   const { t } = useTranslation()
   const navigate = useNavigate()
   const listboxId = useId()
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -110,7 +112,11 @@ export const CustomerSearchField = ({
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
-      if (visible) event.preventDefault()
+      // Stopped from bubbling, so that the first Esc closes the results and not the dialog around them.
+      if (visible) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
       close()
       return
     }
@@ -128,10 +134,37 @@ export const CustomerSearchField = ({
     }
   }
 
+  const panel = (
+    <SearchPanel
+      panelRef={phone ? revealInDialog : undefined}
+      floating={!phone}
+      listboxId={listboxId}
+      optionId={optionId}
+      query={query}
+      result={search.data}
+      loading={search.isFetching && !search.data}
+      refreshing={(search.isFetching || settling) && search.data !== undefined}
+      failed={search.isError}
+      activeIndex={selected}
+      showFullList={mode === 'navigate'}
+      showNewCustomer={canCreate}
+      onRetry={() => void search.refetch()}
+      onChoose={chooseIndex}
+      onHover={(index) => {
+        if (answered) setActive(index)
+      }}
+      onFullList={() => {
+        close()
+        void navigate(CUSTOMERS_ROUTE, { state: { query } })
+      }}
+    />
+  )
+
   return (
     <>
       <ClickAwayListener onClickAway={close}>
         <Anchor
+          ref={setAnchor}
           block={mode === 'pick'}
           style={
             viewportHeight === undefined ? undefined : ({ [VIEWPORT_HEIGHT_VAR]: px(viewportHeight) } as CSSProperties)
@@ -166,30 +199,18 @@ export const CustomerSearchField = ({
               [CUSTOMER_SEARCH_ATTRIBUTE]: '',
             }}
           />
-          {visible && (
-            <SearchPanel
-              panelRef={phone ? revealInDialog : undefined}
-              listboxId={listboxId}
-              optionId={optionId}
-              query={query}
-              result={search.data}
-              loading={search.isFetching && !search.data}
-              refreshing={(search.isFetching || settling) && search.data !== undefined}
-              failed={search.isError}
-              activeIndex={selected}
-              showFullList={mode === 'navigate'}
-              showNewCustomer={canCreate}
-              onRetry={() => void search.refetch()}
-              onChoose={chooseIndex}
-              onHover={(index) => {
-                if (answered) setActive(index)
-              }}
-              onFullList={() => {
-                close()
-                void navigate(CUSTOMERS_ROUTE, { state: { query } })
-              }}
-            />
+          {visible && !phone && (
+            <PanelPopper
+              open
+              anchorEl={anchor}
+              placement="bottom"
+              modifiers={SEARCH_POPPER_MODIFIERS}
+              popperOptions={SEARCH_POPPER_OPTIONS}
+            >
+              {panel}
+            </PanelPopper>
           )}
+          {visible && phone && panel}
         </Anchor>
       </ClickAwayListener>
       <NewCustomerDialog

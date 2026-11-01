@@ -1,4 +1,5 @@
 import { Route, Routes, useLocation } from 'react-router'
+import { Dialog } from '@mui/material'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -71,7 +72,6 @@ describe('CustomerSearchField', () => {
     await user.type(field, 'nová')
 
     const css = declarationsFor(await screen.findByRole('listbox', { name: 'Search results' }))
-    expect(css).toContain('max-height:max(240px, calc(var(--customer-search-viewport-height, 100dvh) - 96px))')
     expect(css).toContain('max-height:max(240px, calc(var(--customer-search-viewport-height, 100dvh) - 160px))')
     const list = option(0).parentElement?.parentElement
     if (!list) throw new Error('no scroll area')
@@ -134,6 +134,86 @@ describe('CustomerSearchField', () => {
       await user.type(field, 'nová')
       await screen.findByRole('listbox', { name: 'Search results' })
       expect(toTop()).toHaveLength(0)
+    })
+  })
+
+  describe('in a real dialog on a desktop', () => {
+    const renderInModal = async () => {
+      mockViewport('desktop')
+      server.use(
+        meHandler(() => staffMe('reception')),
+        searchHandler(),
+      )
+      const onClose = vi.fn()
+      const onPick = vi.fn()
+      const user = userEvent.setup()
+      renderWithProviders(
+        <Dialog open onClose={onClose}>
+          <h2>Dialog title</h2>
+          <CustomerSearchField mode="pick" onPick={onPick} />
+        </Dialog>,
+      )
+      const field = screen.getByRole('combobox', { name: 'Search customers' })
+      await user.type(field, 'nová')
+      const listbox = await screen.findByRole('listbox', { name: 'Search results' })
+      await screen.findAllByRole('option')
+      return { user, field, listbox, onClose, onPick }
+    }
+
+    it('floats the results outside the dialog, under a cap of their own', async () => {
+      const { listbox } = await renderInModal()
+
+      expect(screen.getByRole('dialog')).not.toContainElement(listbox)
+      expect(declarationsFor(listbox)).toContain('max-height:var(--customer-search-panel-room)')
+      expect(declarationsFor(listbox)).toContain('background-color:var(--mui-palette-raised)')
+      expect(listbox.parentElement?.style.getPropertyValue('--customer-search-panel-room')).toMatch(/px$/)
+    })
+
+    it('keeps the focus in the field while the arrows move the highlight, and Enter picks that row', async () => {
+      const { user, field, onPick, onClose } = await renderInModal()
+
+      await user.keyboard('{ArrowDown}')
+
+      expect(field).toHaveFocus()
+      expect(option(1)).toHaveAttribute('aria-selected', 'true')
+      expect(field).toHaveAttribute('aria-activedescendant', option(1).id)
+      await user.keyboard('{Enter}')
+      await waitFor(() => {
+        expect(onPick).toHaveBeenCalledWith(novaHits[1])
+      })
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('picks a row by pointer without closing the dialog', async () => {
+      const { user, onPick, onClose } = await renderInModal()
+
+      await user.click(option(2))
+
+      expect(onPick).toHaveBeenCalledWith(novaHits[2])
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('closes the results on the first Esc and the dialog only on the second', async () => {
+      const { user, field, onClose } = await renderInModal()
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
+      expect(field).toHaveFocus()
+
+      await user.keyboard('{Escape}')
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('closes the results on a click elsewhere in the dialog', async () => {
+      const { user, onClose } = await renderInModal()
+
+      await user.click(screen.getByText('Dialog title'))
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(onClose).not.toHaveBeenCalled()
     })
   })
 

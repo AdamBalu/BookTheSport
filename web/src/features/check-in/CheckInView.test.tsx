@@ -76,6 +76,7 @@ describe('the check-in screen', () => {
   freezeDate(NOW)
 
   beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
     qrScanner.reset()
     setSecureContext(true)
     mockViewport('desktop')

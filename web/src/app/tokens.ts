@@ -551,11 +551,10 @@ export const mockupTokens = {
   customerSearch: {
     fieldMaxWidth: 640,
     panelOffset: 8,
-    // What the panel's cap leaves of the viewport: all that sits above it plus a gutter below (the narrow shell's app bar,
-    // two lines tall on a small tablet, pushes the field lower). A keyboard never takes it under the minimum, so a row
-    // stays there to tap.
-    panelViewportReserve: 96,
-    panelViewportReserveTablet: 224,
+    // The floating panel's gap to the window's edge.
+    panelWindowMargin: 16,
+    // What a phone's panel leaves of the viewport: all that sits above it plus a gutter below. A keyboard never takes it
+    // under the minimum, so a row stays there to tap.
     panelViewportReservePhone: 160,
     panelMinHeight: 240,
     kbdRadius: 6,
