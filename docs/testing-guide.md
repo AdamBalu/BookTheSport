@@ -85,7 +85,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
   - change a group's validity, and the preview shows how many members it affects;
   - archive and restore a group.
 - [ ] **Produkty** (`/admin/products`, in the menu under Pravidla rezervací):
-  - tabs Permanentky, Členství, Poukazy, Slevové kódy; on a phone they scroll sideways and a row opens the editor as its own view, with a back button;
+  - tabs Permanentky, Členství, Poukazy, Slevové kódy, Kredit in a track as wide as the tabs; on a phone they scroll sideways inside the track and a row opens the editor as its own view, with a back button;
   - every field saves by itself: a turning loader, a check, or an X whose tooltip says why (try Limit použití 10 on `JARO20-7KQ4M2XP9T3H`, used 49 times);
   - "Nová permanentka", "Nové členství", "Nový poukaz" open a dialog with the fields a product needs; VAT has nothing preselected;
   - "Nový kód": only the prefix is typed; the code is shown once created, with Kopírovat, and stays in the list;

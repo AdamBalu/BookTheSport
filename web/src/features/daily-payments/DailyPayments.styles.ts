@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { DataTable, tapRows } from 'src/components/DataTable.styles'
+import { SEGMENTED_TRACK_CLASS, segmentedHug } from 'src/components/SegmentedControl.styles'
 
 const { dailyPayments, space } = mockupTokens
 
@@ -30,9 +31,9 @@ export const ToolRow = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
 }))
 
-// Mockup .seg: on a phone .seg.full; wider, the paper bar stays whole and the tabs keep their own width.
+// Mockup .seg: on a phone .seg.full; wider, the track is as wide as its tabs.
 export const DayTabs = styled('div')(({ theme }) => ({
-  [theme.breakpoints.up('sm')]: { '& [role="radio"]': { flex: '0 0 auto', padding: theme.spacing(0, 8) } },
+  [theme.breakpoints.up('sm')]: { [`& .${SEGMENTED_TRACK_CLASS}`]: segmentedHug(theme) },
 }))
 
 // Mockup .cols: the rows and the 360 px lists; narrower, the lists go under the rows.

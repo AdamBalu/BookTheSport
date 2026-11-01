@@ -610,3 +610,5 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V13, for QE: test-customer has 1 strike of 2, so one late cancel blocks online booking until a reseed.
 
 - Review fixes, for the owner: a goodwill use is drawn last in value terms, so a customer with 5 paid and 5 goodwill uses who plays 5 can no longer void for money. The other reading, goodwill played first, favours the customer but earns nothing until the free uses run out. Say if you prefer it; it changes one function.
+
+- Deviation, asked by the owner: on a phone the tabs of "Produkty" scroll sideways inside their track, which stays within the page's margins, instead of the mockup's `.pv-tabs` whole track bleeding to the screen's edges.

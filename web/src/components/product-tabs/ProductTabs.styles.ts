@@ -1,21 +1,13 @@
 import { styled } from '@mui/material/styles'
 
-import { layout } from 'src/app/theme'
-import { Segment } from 'src/components/SegmentedControl.styles'
+import { Segment, segmentedHug } from 'src/components/SegmentedControl.styles'
 
 import type { ButtonBase } from '@mui/material'
 
-// Mockup .pv-tabs: on a phone the row scrolls sideways under the page, bleeding to the screen's edges.
-export const TabsScroller = styled('nav')(({ theme }) => ({
-  [theme.breakpoints.down('sm')]: {
-    overflowX: 'auto',
-    scrollbarWidth: 'none',
-    margin: theme.spacing(-3, -layout.card),
-    padding: theme.spacing(3, layout.card),
-    '&::-webkit-scrollbar': { display: 'none' },
-    '& > div': { width: 'max-content', maxWidth: 'none' },
-    '& svg': { display: 'none' },
-  },
+// The tabs' own width at every count, however many there are; on a phone without their icons (mockup .pv-tabs).
+export const TabsNav = styled('nav')(({ theme }) => ({
+  '& > div': segmentedHug(theme),
+  [theme.breakpoints.down('sm')]: { '& svg': { display: 'none' } },
 }))
 
 // A segment of the mockup's .seg that is a link: the current tab reads as a chosen segment.

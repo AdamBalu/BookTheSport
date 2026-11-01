@@ -19,6 +19,17 @@ export const segmentedOnSurface = (theme: Theme): CSSObject => ({
   },
 })
 
+// Mockup .seg, not .full: the track is as wide as its segments; when they do not fit, they scroll sideways inside it.
+export const segmentedHug = (theme: Theme): CSSObject => ({
+  width: 'fit-content',
+  maxWidth: '100%',
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+  scrollPaddingInline: theme.spacing(2),
+  '&::-webkit-scrollbar': { display: 'none' },
+  '& > *': { flex: '0 0 auto' },
+})
+
 // Mockup .seg.full: a paper track with the selected segment on the accent tint.
 export const Track = styled('div', { shouldForwardProp: (prop) => prop !== 'onSurface' })<{ onSurface: boolean }>(
   ({ theme, onSurface }) => ({
