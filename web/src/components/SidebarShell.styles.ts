@@ -32,8 +32,31 @@ export const Sidebar = styled('aside')(({ theme }) => ({
     flexDirection: 'column',
     flexWrap: 'nowrap',
     alignItems: 'stretch',
+    position: 'sticky',
+    top: 0,
+    alignSelf: 'start',
+    height: '100dvh',
     padding: theme.spacing(layout.section, 7),
     boxShadow: `${String(space.hairline)}px 0 0 ${theme.vars.palette.divider}`,
+  },
+}))
+
+// The staff links between the logo and who is signed in, which scroll on their own in a short window. It reaches over
+// the sidebar's padding, so the scrollbar sits in that padding and the links' focus rings are not cut off.
+export const SideLinks = styled('div')(({ theme }) => ({
+  display: 'contents',
+  [theme.breakpoints.up('md')]: {
+    flex: 1,
+    minHeight: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(2),
+    margin: theme.spacing(-2, -7),
+    padding: theme.spacing(2, 7),
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    scrollbarWidth: 'thin',
+    scrollbarColor: `${theme.vars.palette.divider} transparent`,
   },
 }))
 

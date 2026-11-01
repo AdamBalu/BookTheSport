@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { useMe } from 'src/auth/useMe'
 import { focusCustomerSearch } from 'src/components/customer-search/customerSearchShortcut'
 import { ShellOutlet } from 'src/components/ShellOutlet'
-import { Main, Shell, Sidebar } from 'src/components/SidebarShell.styles'
+import { Main, Shell, Sidebar, SideLinks } from 'src/components/SidebarShell.styles'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 
@@ -38,7 +38,9 @@ export const StaffLayout = () => {
       ) : (
         <Sidebar>
           <SidebarLogo />
-          <StaffNav />
+          <SideLinks>
+            <StaffNav />
+          </SideLinks>
           <StaffWho />
         </Sidebar>
       )}
