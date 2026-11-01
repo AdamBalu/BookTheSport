@@ -1,7 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsEnum } from 'class-validator'
 
-import { PaymentStatus, RefundStatus, RefundTarget } from '../../generated/prisma'
+import {
+  BookingStatus,
+  DuePartPurpose,
+  PaymentStatus,
+  RefundStatus,
+  RefundTarget,
+  Tender,
+} from '../../generated/prisma'
 import { PaymentChannelEnum } from '../booking/bookings/booking-payment.service'
 import { BillingDocumentDto } from './desk/desk-payments.dto'
 
@@ -41,6 +48,26 @@ export class MyPaymentRefundDto {
 
   @ApiProperty({ enum: RefundStatus, enumName: 'RefundStatus' })
   status: RefundStatus
+
+  /** How the money goes back: "Zadáno" only for the gateway. Null on a refund to credit. */
+  @ApiProperty({ enum: Tender, enumName: 'Tender', nullable: true })
+  tender: Tender | null
+}
+
+/** What one share of a payment paid for, for the customer's own list (G-P6). */
+export class MyPaymentItemDto {
+  @ApiProperty({ enum: DuePartPurpose, enumName: 'DuePartPurpose' })
+  purpose: DuePartPurpose
+
+  @ApiProperty({ type: String, nullable: true })
+  activityName: string | null
+
+  @ApiProperty({ type: String, nullable: true })
+  resourceName: string | null
+
+  /** Which fee it is: a cancelled booking's or a no-show's. */
+  @ApiProperty({ enum: BookingStatus, enumName: 'BookingStatus', nullable: true })
+  bookingStatus: BookingStatus | null
 }
 
 export class MyPaymentDto {
@@ -64,6 +91,13 @@ export class MyPaymentDto {
 
   @ApiProperty({ type: Date, nullable: true })
   paidAt: Date | null
+
+  @ApiProperty({ enum: Tender, enumName: 'Tender' })
+  tender: Tender
+
+  /** The shares it paid; a held order's courts while its payment is in flight. */
+  @ApiProperty({ type: [MyPaymentItemDto] })
+  items: MyPaymentItemDto[]
 
   @ApiProperty({ type: [String] })
   orderIds: string[]

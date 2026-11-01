@@ -83,7 +83,7 @@ describe('Paying later online', () => {
     comgateFake.pay((await paymentOf(paymentId)).providerTransactionId ?? '')
     freezeDate(new Date(Date.parse(atIso) + 6_000).toISOString())
     const res = await post(`${mine(paymentId)}/${PAYMENT_REFRESH_PATH}`).expect(200)
-    return res.body as { status: string; outcome: string; documents: { number: string }[] }
+    return res.body as { status: string; outcome: string; documents: { number: string }[]; items: unknown[] }
   }
   const ledgerSum = async () =>
     Number((await onJih((tx) => tx.ledgerEntry.aggregate({ _sum: { amountMinor: true } })))._sum.amountMinor ?? 0)
@@ -206,7 +206,15 @@ describe('Paying later online', () => {
       expect(payment).toMatchObject({ status: 'pending', amountMinor: price, tender: 'gateway', heldOrderId: null })
       expect(payment.parts).toEqual([expect.objectContaining({ orderId, bookingId, amountMinor: price })])
       const answer = await paidOnGateway(paymentId, NOW)
-      expect(answer).toMatchObject({ status: 'paid', outcome: 'paid' })
+      expect(answer).toMatchObject({ status: 'paid', outcome: 'paid', tender: 'gateway' })
+      expect(answer.items).toEqual([
+        {
+          purpose: 'charge',
+          activityName: expect.any(String) as string,
+          resourceName: expect.any(String) as string,
+          bookingStatus: 'confirmed_paid',
+        },
+      ])
       expect(answer.documents).toEqual([expect.objectContaining({ number: expect.stringMatching(/^TEST-/) as string })])
       const { status } = await onJih((tx) => tx.booking.findUniqueOrThrow({ where: { id: bookingId } }))
       expect(status).toBe('confirmed_paid')

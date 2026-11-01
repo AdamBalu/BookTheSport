@@ -1,13 +1,27 @@
 import { Injectable } from '@nestjs/common'
 
-import { BookingStatus, OrderLineKind, PaymentStatus, Prisma, RefundReason } from '../../generated/prisma'
+import {
+  BookingStatus,
+  DuePartPurpose,
+  OrderLineKind,
+  PaymentStatus,
+  Prisma,
+  RefundReason,
+} from '../../generated/prisma'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
-import { MyPaymentDto, PaymentOutcomeEnum } from './payments.dto'
+import { MyPaymentDto, MyPaymentItemDto, PaymentOutcomeEnum } from './payments.dto'
+
+const COURT_SELECT = {
+  status: true,
+  activity: { select: { name: true } },
+  resource: { select: { name: true } },
+} as const
 
 /** What a customer's own payment answers read. */
 export const MY_PAYMENT_SELECT = {
   id: true,
   status: true,
+  tender: true,
   amountMinor: true,
   currency: true,
   createdAt: true,
@@ -17,15 +31,24 @@ export const MY_PAYMENT_SELECT = {
     select: {
       orderId: true,
       bookingId: true,
+      orderDuePart: { select: { purpose: true } },
+      booking: { select: COURT_SELECT },
       order: { select: { lines: { where: { kind: OrderLineKind.credit_top_up }, select: { id: true }, take: 1 } } },
     },
     orderBy: { id: 'asc' },
   },
-  refunds: { select: { amountMinor: true, target: true, status: true, reason: true }, orderBy: { id: 'asc' } },
+  refunds: {
+    select: { amountMinor: true, target: true, status: true, tender: true, reason: true },
+    orderBy: { id: 'asc' },
+  },
   documents: { orderBy: { id: 'asc' } },
   heldOrder: {
     select: {
-      bookings: { where: { status: BookingStatus.held }, select: { holdExpiresAt: true }, orderBy: { id: 'asc' } },
+      bookings: {
+        where: { status: BookingStatus.held },
+        select: { holdExpiresAt: true, ...COURT_SELECT },
+        orderBy: { id: 'asc' },
+      },
     },
   },
 } satisfies Prisma.PaymentSelect
@@ -54,6 +77,8 @@ export class PaymentMapper {
       id: row.id,
       status: row.status,
       outcome: lateMoney ? PaymentOutcomeEnum.RETURNED : STATUS_OUTCOMES[row.status],
+      tender: row.tender,
+      items: this.itemsOf(row),
       amountMinor: row.amountMinor,
       currency: row.currency,
       createdAt: row.createdAt,
@@ -63,9 +88,26 @@ export class PaymentMapper {
       heldOrderId: row.heldOrderId,
       holdExpiresAt: row.heldOrder?.bookings[0]?.holdExpiresAt ?? null,
       documents: row.documents.map((document) => this.desk.mapDocumentToDto(document)),
-      refunds: row.refunds.map(({ amountMinor, target, status }) => ({ amountMinor, target, status })),
+      refunds: row.refunds.map(({ amountMinor, target, status, tender }) => ({ amountMinor, target, status, tender })),
       topUp: row.parts.some((part) => part.order.lines.length > 0),
     }
+  }
+
+  /** A held order's payment has no parts until it is paid, and its courts are what it is for. */
+  private itemsOf(row: MyPaymentRow): MyPaymentItemDto[] {
+    if (row.parts.length > 0)
+      return row.parts.map(({ orderDuePart, booking }) => ({
+        purpose: orderDuePart.purpose,
+        activityName: booking?.activity.name ?? null,
+        resourceName: booking?.resource.name ?? null,
+        bookingStatus: booking?.status ?? null,
+      }))
+    return (row.heldOrder?.bookings ?? []).map(({ activity, resource, status }) => ({
+      purpose: DuePartPurpose.charge,
+      activityName: activity.name,
+      resourceName: resource.name,
+      bookingStatus: status,
+    }))
   }
 
   mapArrayMyPaymentToDto(rows: readonly MyPaymentRow[]): MyPaymentDto[] {

@@ -574,7 +574,7 @@ describe('Online payment of a held order', () => {
         .set(as('test-customer'))
         .expect(200)
       expect((mine_.body as { refunds: unknown[] }).refunds).toEqual([
-        { amountMinor: held.price.totalMinor, target: 'original_method', status: 'pending' },
+        { amountMinor: held.price.totalMinor, target: 'original_method', status: 'pending', tender: 'gateway' },
       ])
     })
 

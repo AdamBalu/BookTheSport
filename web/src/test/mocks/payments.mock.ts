@@ -17,6 +17,8 @@ export const myPayment = (change: Partial<MyPaymentDto> = {}): MyPaymentDto => (
   currency: 'CZK',
   createdAt: '2026-10-30T15:00:00.000Z',
   paidAt: null,
+  tender: 'gateway',
+  items: [{ purpose: 'charge', activityName: 'Squash', resourceName: 'Kurt 2', bookingStatus: 'confirmed_unpaid' }],
   orderIds: [ORDER_ID],
   bookingIds: ['b0000000-0000-4000-8000-000000000001'],
   heldOrderId: ORDER_ID,
@@ -37,6 +39,31 @@ export const receipt = (ready: boolean): MyPaymentDto['documents'][number] => ({
   testMode: true,
   ready,
 })
+
+/** GET /me/payments: one page of `payments`, or what the function answers now. */
+export const myPaymentsHandler = (payments: MyPaymentDto[] | (() => MyPaymentDto[])) =>
+  http.get(`${API}/me/payments`, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const data = typeof payments === 'function' ? payments() : payments
+    return HttpResponse.json({ data, pageSize: 20, pageNumber: 0, pageCount: 1, total: data.length })
+  })
+
+/** GET /me/wallet: all the customer pages read of it is whether the centre takes money online. */
+export const walletHandler = (online: boolean) =>
+  http.get(`${API}/me/wallet`, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    return HttpResponse.json({
+      balanceMinor: 0,
+      availableMinor: 0,
+      currency: 'CZK',
+      expiresOn: null,
+      expiryMonths: null,
+      payoutAllowed: false,
+      depositMinor: null,
+      debtMinor: 0,
+      topUp: { presetsMinor: [], custom: null, online },
+    })
+  })
 
 /** A quote whose `remainderMethods` are `methods`. */
 export const quoteWith =

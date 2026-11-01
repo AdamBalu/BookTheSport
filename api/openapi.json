@@ -26722,6 +26722,47 @@
           "returned"
         ]
       },
+      "DuePartPurpose": {
+        "type": "string",
+        "enum": [
+          "charge",
+          "fee"
+        ]
+      },
+      "MyPaymentItemDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuePartPurpose"
+              }
+            ]
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "resourceName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookingStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purpose",
+          "activityName",
+          "resourceName",
+          "bookingStatus"
+        ]
+      },
       "MyPaymentRefundDto": {
         "type": "object",
         "properties": {
@@ -26741,12 +26782,21 @@
                 "$ref": "#/components/schemas/RefundStatus"
               }
             ]
+          },
+          "tender": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
           }
         },
         "required": [
           "amountMinor",
           "target",
-          "status"
+          "status",
+          "tender"
         ]
       },
       "MyPaymentDto": {
@@ -26784,6 +26834,19 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPaymentItemDto"
+            }
           },
           "orderIds": {
             "type": "array",
@@ -26831,6 +26894,8 @@
           "currency",
           "createdAt",
           "paidAt",
+          "tender",
+          "items",
           "orderIds",
           "bookingIds",
           "heldOrderId",
