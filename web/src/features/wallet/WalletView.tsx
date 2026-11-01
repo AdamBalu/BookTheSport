@@ -1,0 +1,146 @@
+import { useTranslation } from 'react-i18next'
+import { Skeleton, Typography } from '@mui/material'
+
+import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
+import { tokens } from 'src/app/tokens'
+import { useCentre } from 'src/centre/useCentre'
+import { useMoney } from 'src/centre/useMoney'
+import { ErrorView } from 'src/components/ErrorView'
+import { NumberGlide } from 'src/components/motion/NumberGlide'
+import { PageStack } from 'src/components/PageStack'
+import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { formatLocalDate } from 'src/utils/localTime'
+import { MINOR_PER_MAJOR } from 'src/utils/money'
+
+import { DebtButtons, DebtNotice } from './DebtBlock'
+import { TopUpBlock } from './TopUpBlock'
+import { useDebtBookings } from './wallet.queries'
+import { EntriesSkeleton, WalletEntries } from './WalletEntries'
+import { Columns, FirstColumn, Group, ReadOnlyChips, TitleBar, TopUpCard } from './WalletView.styles'
+
+import type { ReactNode } from 'react'
+import type { WalletDto } from 'src/api/model'
+
+const CHIP_SKELETONS = 4
+
+const BalanceBlock = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation()
+  const { name } = useCentre()
+  return (
+    <Group tight>
+      <Typography variant="caption" component="p">
+        {t('wallet.balanceAt', { centre: name })}
+      </Typography>
+      {children}
+    </Group>
+  )
+}
+
+// One caption, no card (D-K1): each sentence follows its setting, so none promises what the centre doesn't do.
+const RulesCaption = ({ wallet }: { wallet: WalletDto }) => {
+  const { t, i18n } = useTranslation()
+  const money = useMoney()
+  const { expiryMonths: count, expiresOn, payoutAllowed, depositMinor } = wallet
+  const sentences = [
+    ...(count === null
+      ? []
+      : [
+          expiresOn === null
+            ? t('wallet.caption.expiryRule', { count })
+            : t('wallet.caption.expiry', { count, date: formatLocalDate(expiresOn, i18n.language, true) }),
+        ]),
+    t(payoutAllowed ? 'wallet.caption.payoutOn' : 'wallet.caption.payoutOff'),
+    ...(depositMinor === null ? [] : [t('wallet.caption.deposit', { amount: money(depositMinor) })]),
+  ]
+  return (
+    <Typography variant="caption" component="p" className="tnum">
+      {sentences.join(' ')}
+    </Typography>
+  )
+}
+
+const WalletContent = ({ wallet }: { wallet: WalletDto }) => {
+  const money = useMoney()
+  const indebted = wallet.debtMinor > 0
+  const debts = useDebtBookings(indebted)
+  return (
+    <Columns>
+      <FirstColumn>
+        {indebted && <DebtNotice wallet={wallet} debts={debts} />}
+        <BalanceBlock>
+          <Typography variant="figure">
+            <NumberGlide value={wallet.balanceMinor} format={money} step={MINOR_PER_MAJOR} />
+          </Typography>
+        </BalanceBlock>
+        {indebted ? (
+          <DebtButtons wallet={wallet} />
+        ) : (
+          <>
+            <TopUpBlock wallet={wallet} />
+            <RulesCaption wallet={wallet} />
+          </>
+        )}
+      </FirstColumn>
+      <WalletEntries debts={debts} />
+    </Columns>
+  )
+}
+
+// G-KC1 loading: shaped like the page.
+const WalletSkeleton = () => {
+  const { t } = useTranslation()
+  const { figure } = tokens.type
+  return (
+    <Columns>
+      <FirstColumn>
+        <BalanceBlock>
+          <Skeleton variant="text" width="40%" height={figure.size} />
+        </BalanceBlock>
+        <TopUpCard>
+          <Group aria-hidden>
+            <Typography variant="groupLabel" component="p">
+              {t('wallet.topUp.title')}
+            </Typography>
+            <ReadOnlyChips>
+              {Array.from({ length: CHIP_SKELETONS }, (_, index) => (
+                <Skeleton
+                  key={index}
+                  variant="rounded"
+                  width={tokens.space.minTarget * 2}
+                  height={tokens.space.minTarget}
+                />
+              ))}
+            </ReadOnlyChips>
+          </Group>
+        </TopUpCard>
+      </FirstColumn>
+      <Group>
+        <Typography variant="groupLabel" component="p">
+          {t('wallet.entries')}
+        </Typography>
+        <EntriesSkeleton />
+      </Group>
+    </Columns>
+  )
+}
+
+// screen-account-wallet (G-KC1, G-KC4): the balance at this centre, "Dobít" or the debt, and the account's rows. Every
+// figure is the server's; only the dock's "nový zůstatek" is added up here, for display.
+export const WalletView = () => {
+  const { t } = useTranslation()
+  const wallet = useWalletGetWallet()
+  const { showLoader } = useLoaderVisibility(wallet.isPending)
+  const content = () => {
+    if (wallet.isError) return <ErrorView inline title={t('wallet.loadError')} />
+    if (wallet.data && !showLoader) return <WalletContent wallet={wallet.data} />
+    return showLoader ? <WalletSkeleton /> : null
+  }
+  return (
+    <PageStack>
+      <TitleBar>
+        <Typography variant="h1">{t('wallet.title')}</Typography>
+      </TitleBar>
+      {content()}
+    </PageStack>
+  )
+}

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath, useNavigate } from 'react-router'
 import { useSnackbar } from 'notistack'
@@ -9,7 +8,8 @@ import { usePayLaterPayDebts, usePayLaterPayOrder } from 'src/api/endpoints/paym
 import { PAYMENT_RETURN_ROUTE } from 'src/app/routes'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
-import { leavePage } from 'src/utils/leavePage'
+
+import { useLeaveForGateway } from './useLeaveForGateway'
 
 import type { ErrorCode, PaymentStartDto } from 'src/api/model'
 
@@ -22,27 +22,17 @@ const REFUSAL_COPY: Partial<Record<ErrorCode, string>> = {
 
 // Paying later, from a booking or the debt notice (payments design §2.12): the amount is the server's, and the answer
 // sends the customer to the gateway. A live payment found instead is shown on its return page, which reads what became
-// of it and has the way back to the gateway. `leaving` holds the button until the page unloads; the back button can restore this page from the cache.
+// of it and has the way back to the gateway.
 export const usePayOnline = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { enqueueSnackbar } = useSnackbar()
-  const [leaving, setLeaving] = useState(false)
-  useEffect(() => {
-    const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) setLeaving(false)
-    }
-    window.addEventListener('pageshow', restored)
-    return () => {
-      window.removeEventListener('pageshow', restored)
-    }
-  }, [])
+  const { leaving, leave } = useLeaveForGateway()
 
   const mutation = {
     onSuccess: ({ redirectUrl }: PaymentStartDto) => {
-      setLeaving(true)
-      leavePage(redirectUrl)
+      leave(redirectUrl)
     },
     onError: (error: unknown) => {
       const code = apiErrorCode(error)

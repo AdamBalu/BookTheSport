@@ -37,6 +37,7 @@ import { SiteDetailsView } from 'src/features/site-details/SiteDetailsView'
 import { LookView } from 'src/features/site-look/LookView'
 import { StaffView } from 'src/features/staff/StaffView'
 import { SupportAccessView } from 'src/features/support-access/SupportAccessView'
+import { WalletView } from 'src/features/wallet/WalletView'
 
 import { CustomerLayout } from './CustomerLayout'
 import { DeskShell } from './DeskShell'
@@ -80,6 +81,7 @@ import {
   STAFF_HOME_ROUTE,
   START_ROUTE,
   TERMS_ROUTE,
+  WALLET_ROUTE,
 } from './routes'
 
 export const router = createBrowserRouter([
@@ -119,6 +121,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireProfile>
                 <ProfileView />
+              </RequireProfile>
+            ),
+          },
+          {
+            path: WALLET_ROUTE,
+            element: (
+              <RequireProfile>
+                <WalletView />
               </RequireProfile>
             ),
           },

@@ -1,12 +1,14 @@
 import { generatePath, Route, Routes } from 'react-router'
+import { http } from 'msw'
 import { vi } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { PAYMENT_RETURN_ROUTE } from 'src/app/routes'
+import { PAYMENT_RETURN_ROUTE, WALLET_ROUTE } from 'src/app/routes'
 import { confirmedOrder, heldOrder, myOrderHandler, ORDER_ID, orderHandler } from 'src/test/mocks/checkout.mock'
 import { GATEWAY_URL, myPayment, PAYMENT_ID, receipt, refreshHandler } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
+import { fullWalletHandler, walletOf } from 'src/test/mocks/wallet.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { leavePage } from 'src/utils/leavePage'
@@ -168,5 +170,70 @@ describe('PaymentReturnView', () => {
         expect(calls).toHaveLength(asked)
       })
     })
+  })
+})
+
+describe('PaymentReturnView for a top-up', () => {
+  const topUp = (change: Partial<MyPaymentDto> = {}) =>
+    myPayment({
+      topUp: true,
+      heldOrderId: null,
+      holdExpiresAt: null,
+      orderIds: [ORDER_ID],
+      bookingIds: [],
+      items: [],
+      amountMinor: 75000,
+      ...change,
+    })
+
+  const renderTopUp = (answers: (MyPaymentDto | Response)[]) => {
+    server.use(fullWalletHandler(walletOf({ balanceMinor: 199000, availableMinor: 199000 })))
+    return renderReturn(answers)
+  }
+
+  it('waits with what it was for and never says paid from the URL', async () => {
+    const wallet = vi.fn()
+    server.use(http.get('http://localhost/api/me/wallet', wallet))
+    renderReturn([topUp({ redirectUrl: GATEWAY_URL })])
+    expect(await screen.findByRole('heading', { name: WAITING })).toBeInTheDocument()
+    expect(screen.getByText('Credit top-up')).toBeInTheDocument()
+    expect(screen.getByText(/^CZK\s750$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: RESUME })).toBeInTheDocument()
+    expect(screen.queryByText('Your credit is topped up')).not.toBeInTheDocument()
+    expect(wallet).not.toHaveBeenCalled()
+  })
+
+  it('says done with the balance from the server and the receipt once it is rendered', async () => {
+    renderTopUp([topUp({ status: 'paid', outcome: 'paid', documents: [receipt(true)] })])
+    expect(await screen.findByRole('heading', { name: 'Your credit is topped up' })).toBeInTheDocument()
+    expect(screen.getByText('New balance')).toBeInTheDocument()
+    expect(await screen.findByText(/^CZK\s1,990$/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'TEST-1a2b3c4d' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to credit' })).toHaveAttribute('href', WALLET_ROUTE)
+  })
+
+  it('says the receipt is on its way until it is rendered', async () => {
+    renderTopUp([topUp({ status: 'paid', outcome: 'paid', documents: [receipt(false)] })])
+    expect(await screen.findByText(/document is being prepared/i)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['cancelled', 'The payment is cancelled'],
+    ['failed', "The payment didn't go through"],
+  ] as const)('%s: nothing was posted, and the way back is the wallet', async (outcome, title) => {
+    renderTopUp([topUp({ status: outcome, outcome })])
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+    expect(screen.getByText('We did not top up your credit. You can try again.')).toBeInTheDocument()
+    expect(screen.getByText('Credit top-up')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to credit' })).toHaveAttribute('href', WALLET_ROUTE)
+    expect(screen.queryByText('New balance')).not.toBeInTheDocument()
+  })
+
+  it('moves from waiting to done on the answer alone', async () => {
+    renderTopUp([topUp(), topUp({ status: 'paid', outcome: 'paid', documents: [receipt(true)] })])
+    expect(await screen.findByRole('heading', { name: WAITING })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Your credit is topped up' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
   })
 })

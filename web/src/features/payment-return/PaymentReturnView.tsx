@@ -16,6 +16,8 @@ import { PaidOutcome } from './PaidOutcome'
 import { PaymentReturnSkeleton } from './PaymentReturnSkeleton'
 import { ReturnLayout } from './ReturnLayout'
 import { ReturnOrderSummary } from './ReturnOrderSummary'
+import { TopUpOutcome } from './TopUpOutcome'
+import { TopUpSummary } from './TopUpSummary'
 import { usePaymentReturn } from './usePaymentReturn'
 
 const NOT_FOUND = 404
@@ -30,7 +32,9 @@ export const PaymentReturnView = () => {
     if (apiErrorStatus(payment.error) === NOT_FOUND) return <NotFoundView />
     return waitedOut ? <ErrorView /> : <PaymentReturnSkeleton />
   }
-  const { outcome, redirectUrl } = payment.data
+  const { outcome, redirectUrl, topUp } = payment.data
+  const settled = outcome === 'paid' || outcome === 'cancelled' || outcome === 'failed'
+  if (topUp && settled) return <TopUpOutcome payment={payment.data} />
   if (outcome === 'paid') return <PaidOutcome payment={payment.data} />
   if (outcome === 'cancelled' || outcome === 'failed') return <OpenOutcome payment={payment.data} outcome={outcome} />
   if (outcome === 'returned')
@@ -81,7 +85,7 @@ export const PaymentReturnView = () => {
         </>
       }
     >
-      <ReturnOrderSummary payment={payment.data} />
+      {topUp ? <TopUpSummary payment={payment.data} /> : <ReturnOrderSummary payment={payment.data} />}
     </ReturnLayout>
   )
 }

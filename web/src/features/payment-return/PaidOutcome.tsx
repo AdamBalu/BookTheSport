@@ -43,7 +43,7 @@ export const PaidOutcome = ({ payment }: { payment: MyPaymentDto }) => {
       tone="accent"
       icon={<CheckIcon />}
       title={t('paymentReturn.paid.title')}
-      message={payment.topUp ? undefined : t('paymentReturn.paid.debt', { price: money(payment.amountMinor) })}
+      message={t('paymentReturn.paid.debt', { price: money(payment.amountMinor) })}
       actions={
         <>
           <CardPaperButton component={Link} to={MY_PAYMENTS_ROUTE}>

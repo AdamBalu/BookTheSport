@@ -1,0 +1,87 @@
+import { useTranslation } from 'react-i18next'
+import { Button, Typography } from '@mui/material'
+
+import { useMoney } from 'src/centre/useMoney'
+import { AlertIcon } from 'src/components/icons/icons'
+import { Notice } from 'src/components/Notice'
+import { PaperButton } from 'src/components/PaperButton'
+import { usePayOnline } from 'src/components/payment/usePayOnline'
+import { formatBookingDay } from 'src/utils/bookingFormat'
+
+import { usePayDebtsFromCredit } from './usePayDebtsFromCredit'
+import { debtName } from './wallet.format'
+import { CentredCaption, DebtActions, Group } from './WalletView.styles'
+
+import type { MyBookingSummaryDto, WalletDto } from 'src/api/model'
+
+type DebtProps = { wallet: WalletDto; debts: MyBookingSummaryDto[] }
+
+// G-KC1: what is owed comes first, with what each debt was, as far as the customer's bookings say.
+export const DebtNotice = ({ wallet, debts }: DebtProps) => {
+  const { t, i18n } = useTranslation()
+  const money = useMoney()
+  const payable = wallet.topUp.online || wallet.availableMinor > 0
+  return (
+    <Notice tone="caution" role="status">
+      <AlertIcon />
+      <Group tight>
+        <Typography variant="subtitle1" component="p">
+          {t(payable ? 'booking.blocked.debtOnline' : 'booking.blocked.debt', { amount: money(wallet.debtMinor) })}
+        </Typography>
+        {debts.map((debt) => (
+          <Typography key={debt.id} variant="caption" component="p">
+            {t('wallet.debt.detail', {
+              activity: debt.activity.name,
+              day: formatBookingDay(debt.date, i18n.language),
+              name: debtName(debt, t).toLocaleLowerCase(i18n.language),
+              amount: money(debt.fee?.amountMinor ?? debt.totalMinor),
+            })}
+          </Typography>
+        ))}
+      </Group>
+    </Notice>
+  )
+}
+
+// G-KC1, D-K8: "Zaplatit z kreditu" is the one filled button whenever there is credit, for what it can cover; §2.6's
+// rest stays owed. Without credit the online payment takes its place. Nothing is ever drawn without this tap.
+export const DebtButtons = ({ wallet }: { wallet: WalletDto }) => {
+  const { t } = useTranslation()
+  const money = useMoney()
+  const { spending, payFromCredit } = usePayDebtsFromCredit()
+  const { paying, payDebts } = usePayOnline()
+  const { debtMinor, availableMinor, topUp } = wallet
+  const draw = Math.min(availableMinor, debtMinor)
+  const rest = debtMinor - draw
+  if (draw === 0 && !topUp.online) return null
+  return (
+    <DebtActions>
+      {draw > 0 && (
+        <Button
+          fullWidth
+          loading={spending}
+          disabled={paying}
+          onClick={() => {
+            payFromCredit(draw)
+          }}
+        >
+          {t('wallet.debt.fromCredit', { amount: money(draw) })}
+        </Button>
+      )}
+      {topUp.online &&
+        (draw > 0 ? (
+          <PaperButton fullWidth loading={paying} disabled={spending} onClick={payDebts}>
+            {t('payOnline.actionAmount', { price: money(debtMinor) })}
+          </PaperButton>
+        ) : (
+          <Button fullWidth loading={paying} onClick={payDebts}>
+            {t('wallet.debt.pay', { amount: money(debtMinor) })}
+          </Button>
+        ))}
+      <CentredCaption>
+        {draw > 0 && rest > 0 && `${t('wallet.debt.rest', { amount: money(rest) })} `}
+        {t('wallet.debt.atDesk')}
+      </CentredCaption>
+    </DebtActions>
+  )
+}

@@ -2,8 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { getMyPaymentsGetAllQueryKey, useMyPaymentsIssueInvoice } from 'src/api/endpoints/payments/payments'
 import { InvoiceDialog } from 'src/components/payment/InvoiceDialog'
-
-import { MyDocumentLink } from './MyPaymentDocuments'
+import { MyDocumentLink } from 'src/components/payment/MyDocumentLink'
 
 import type { MyPaymentDto } from 'src/api/model'
 

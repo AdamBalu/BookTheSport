@@ -5,7 +5,7 @@ import { matchPath, useLocation } from 'react-router'
 import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
 import { Avatar } from 'src/components/Avatar'
-import { CalendarIcon, SettingsIcon, TicketIcon, UserIcon } from 'src/components/icons/icons'
+import { CalendarIcon, SettingsIcon, TicketIcon, UserIcon, WalletIcon } from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
@@ -31,6 +31,7 @@ import {
   MY_BOOKINGS_ROUTE,
   PROFILE_ROUTE,
   STAFF_HOME_ROUTE,
+  WALLET_ROUTE,
 } from './routes'
 
 // Customer shell (screen-account-profile): desktop top bar, phone bottom tab bar. Later cards add their sections.
@@ -55,6 +56,7 @@ export const CustomerLayout = () => {
     ...(!isStaff || profile
       ? [
           { to: MY_BOOKINGS_ROUTE, icon: <TicketIcon />, label: t('nav.myBookings'), tab: t('nav.myBookingsTab') },
+          { to: WALLET_ROUTE, icon: <WalletIcon />, label: t('nav.wallet') },
           { to: PROFILE_ROUTE, icon: <UserIcon />, label: t('nav.profile') },
         ]
       : []),

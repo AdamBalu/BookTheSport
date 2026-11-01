@@ -367,7 +367,17 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **A debt:** `test-customer-trusted` (400 Kč) or `test-customer-debt` (150 Kč): the picker shows "Dlužíte … Online rezervovat můžete po zaplacení." with "Zaplatit online". Once paid the notice is gone and booking works. The button again during a running payment opens that payment's page, "Čekáme na potvrzení platby" with "Pokračovat v platbě", which goes back to the gateway's page.
 - [ ] Sportcentrum Sever has no gateway: no "Zaplatit online" on a debt or a booking there.
 
-### Kredit: what the demo data holds (on jih, read through the api until its screens land)
+### Kredit: the wallet (phone, tab "Kredit"; desktop, top bar)
+
+- [ ] **The page:** `test-customer`, "Kredit": "Zůstatek v centru Sportcentrum Jih" with 1 240 Kč as a plain figure, "Dobít" with 500, 1 000, 2 000 (chosen) and 5 000 Kč, "Jiná částka" with "Od 100 Kč do 20 000 Kč", and one caption: when the credit expires, and that it can be used only for the centre's services. "Pohyby" lists Dobití · Google Pay, Badminton, Vrácení storna, Squash and Padel.
+- [ ] **The dock:** the amount, "nový zůstatek …" moving as you change it, and the button: "Dobít přes Google Pay" in Chrome or on Android, "Dobít přes Apple Pay" on an iPhone, otherwise "Dobít 2 000 Kč". On a phone it stays above the tab bar while the rows scroll under it.
+- [ ] **A custom amount:** the field takes digits only. 50, and on leaving the field the range turns red and the button is off. 750 and the button wakes.
+- [ ] **A top-up:** 750, the button, "Zaplatit" on the gateway's page. "Kredit je dobitý", the new balance counting up, "Dobití kreditu 750 Kč", the document's number once it is rendered, "Zpět na kredit". The new row reads "+750 Kč". "Zrušit" on the gateway's page instead: "Platba je zrušená", "Kredit jsme nedobili. Můžete to zkusit znovu." and the same balance.
+- [ ] **A payment already running:** start a top-up, go back without paying, and press the button again: "Platba už probíhá" with "Pokračovat v platbě" and "Zrušit platbu" in place of the amounts. After the cancel the amounts return.
+- [ ] **Sportcentrum Sever:** the amounts are there to read, not to press, with "Dobít kredit můžete na recepci." and no dock. Balance 0, "Zatím tu nejsou žádné pohyby."
+- [ ] **A debt:** `test-customer-debt`: "Dlužíte 150 Kč…" first, no "Dobít", the unpaid fee on top of "Pohyby". "Zaplatit z kreditu 100 Kč" is the filled button, "Zaplatit online 150 Kč" under it, and "Po platbě z kreditu zbývá doplatit 50 Kč." After the tap the balance counts down to 0, "Dlužíte 50 Kč" stays, and the row "Poplatek · Squash −100 Kč" appears. The button then reads "Zaplatit 50 Kč". A reseed puts it back.
+
+### Kredit: what the demo data holds (on jih)
 
 After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč, or 100 to 20 000 Kč of your own; it expires after 12 months with no visit; no payout. On Sportcentrum Sever: 10, 20, 50 EUR only, at the desk.
 
@@ -408,7 +418,7 @@ Discount codes: `LETO-4FX9M2KQ7T3H`, 10 % on Squash, works today, no limit. `JAR
 
 ## 3. Coming next (not testable yet)
 
-- **The credit screens:** the wallet, the desk's tiles, checkout and the settings arrive with the next tasks. The figures above are what they will show.
+- **The other credit screens:** the desk's tiles, checkout and the settings arrive with the next tasks. The figures above are what they will show.
 - **The pass, membership and voucher screens:** the same; the figures above are what they will show.
 
 ## 4. If something looks wrong

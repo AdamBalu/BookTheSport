@@ -10,8 +10,11 @@ import { downloadFile } from 'src/utils/downloadFile'
 
 import type { MyPaymentDto } from 'src/api/model'
 
-// The receipt as a link once it is rendered (G-P2; a test account's number is TEST-…), until then where it will be.
-export const PaymentDocument = ({ payment }: { payment: MyPaymentDto }) => {
+type PaymentDocumentProps = { payment: MyPaymentDto; numberOnly?: boolean }
+
+// The receipt as a link once it is rendered (G-P2; a test account's number is TEST-…; G-KC2 shows the number alone), until
+// then where it will be.
+export const PaymentDocument = ({ payment, numberOnly = false }: PaymentDocumentProps) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const [saving, setSaving] = useState(false)
@@ -34,7 +37,7 @@ export const PaymentDocument = ({ payment }: { payment: MyPaymentDto }) => {
   }
   return (
     <Button variant="text" startIcon={<DownloadIcon />} loading={saving} onClick={() => void save()}>
-      {t('paymentReturn.paid.document', { number: receipt.number })}
+      {numberOnly ? receipt.number : t('paymentReturn.paid.document', { number: receipt.number })}
     </Button>
   )
 }

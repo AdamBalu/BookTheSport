@@ -18,6 +18,7 @@
     "priceLists": "Price lists",
     "myBookings": "My bookings",
     "myBookingsTab": "Bookings",
+    "wallet": "Credit",
     "book": "Book",
     "desk": "Front desk",
     "customers": "Customers",
@@ -3683,7 +3684,85 @@
     "blocked": "Online payment is paused for you right now. You can pay at the front desk.",
     "unavailable": "Online payment is not available here right now. You can pay at the front desk."
   },
+  "credit": {
+    "topUp": {
+      "custom": "Other amount",
+      "customPlaceholder": "e.g. 750",
+      "range": "From {{min}} to {{max}}"
+    }
+  },
+  "wallet": {
+    "title": "Credit",
+    "loading": "Loading your credit",
+    "loadError": "We could not load your credit.",
+    "entriesError": "We could not load the entries.",
+    "balanceAt": "Balance at {{centre}}",
+    "entries": "Entries",
+    "empty": "There are no entries yet.",
+    "topUp": {
+      "title": "Top up",
+      "action": "Top up {{amount}}",
+      "via": {
+        "google_pay": "Top up with Google Pay",
+        "apple_pay": "Top up with Apple Pay"
+      },
+      "newBalance": "new balance",
+      "gatewayNote": "on the payment gateway's secure page",
+      "atDesk": "You can top up your credit at reception."
+    },
+    "caption": {
+      "expiry_one": "Credit expires {{count}} month after your last visit or credit movement, currently {{date}}. We will e-mail you 30 days before.",
+      "expiry_other": "Credit expires {{count}} months after your last visit or credit movement, currently {{date}}. We will e-mail you 30 days before.",
+      "expiryRule_one": "Credit expires {{count}} month after your last visit or credit movement. We will e-mail you 30 days before.",
+      "expiryRule_other": "Credit expires {{count}} months after your last visit or credit movement. We will e-mail you 30 days before.",
+      "payoutOn": "We pay out unused credit at reception.",
+      "payoutOff": "Credit can only be used for the centre's services.",
+      "deposit": "To book online, keep at least {{amount}} on your credit."
+    },
+    "debt": {
+      "detail": "{{activity}} · {{day}} · {{name}} {{amount}}",
+      "row": "{{name}} · unpaid",
+      "charge": "Unpaid booking",
+      "fromCredit": "Pay from credit {{amount}}",
+      "pay": "Pay {{amount}}",
+      "rest": "After paying from credit, {{amount}} is left to pay.",
+      "atDesk": "You can also pay at reception.",
+      "paid": "We paid {{amount}} from your credit."
+    },
+    "method": {
+      "gateway": "online",
+      "google_pay": "Google Pay",
+      "apple_pay": "Apple Pay",
+      "cash": "cash",
+      "card_terminal": "terminal"
+    },
+    "entry": {
+      "topUp": "Top-up",
+      "topUpBy": "Top-up · {{method}}",
+      "top_up_corrected": "Top-up correction",
+      "booking": "Paid from credit",
+      "fee": "Fee",
+      "feeOf": "Fee · {{activity}}",
+      "pass": "Pass {{name}}",
+      "refund": "Refund",
+      "refundOf": "Refund · {{name}}",
+      "cancellation_refund": "Cancellation refund",
+      "expiry": "Expired credit",
+      "expiry_restored": "Expired credit restored",
+      "payout": "Credit payout",
+      "payoutBy": "Credit payout · {{method}}",
+      "merge": "Transfer from a merged account",
+      "opening": "Balance from the previous system"
+    }
+  },
   "paymentReturn": {
+    "topUp": {
+      "done": "Your credit is topped up",
+      "newBalance": "New balance",
+      "item": "Credit top-up",
+      "notPosted": "We did not top up your credit. You can try again.",
+      "back": "Back to credit"
+    },
     "online": "Online payment",
     "myPayments": "My payments",
     "book": "Book",

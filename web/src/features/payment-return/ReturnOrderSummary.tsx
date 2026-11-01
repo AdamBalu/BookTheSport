@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Skeleton, Typography } from '@mui/material'
-import { styled } from '@mui/material/styles'
 
 import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
-import { layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { BenefitCardIcon, CalendarIcon, CourtIcon } from 'src/components/icons/icons'
@@ -12,17 +10,9 @@ import { DetailText } from 'src/components/order-confirmation/OrderConfirmation.
 import { formatBookingDay, formatBookingWhen } from 'src/utils/bookingFormat'
 
 import { paymentOrderId } from './paymentOrder'
+import { ReturnAmount } from './ReturnAmount'
 
 import type { MyPaymentDto } from 'src/api/model'
-
-const ROW_END = 2
-
-// A row ends flush for a badge or a control; a bare figure keeps the card's padding.
-const Amount = styled('span')(({ theme }) => ({
-  ...theme.typography.subtitle1,
-  fontVariantNumeric: 'tabular-nums',
-  paddingRight: theme.spacing(layout.card - ROW_END),
-}))
 
 type ReturnOrderSummaryProps = { payment: MyPaymentDto; stacked?: boolean; hideAmount?: boolean }
 
@@ -63,7 +53,7 @@ export const ReturnOrderSummary = ({ payment, stacked = false, hideAmount = fals
               {when}
             </Typography>
           </DetailText>
-          <Amount>{amount}</Amount>
+          <ReturnAmount>{amount}</ReturnAmount>
         </ListRow>
       </ListSurface>
     )
@@ -81,7 +71,7 @@ export const ReturnOrderSummary = ({ payment, stacked = false, hideAmount = fals
         <ListRow>
           <BenefitCardIcon />
           <DetailText>{t('paymentReturn.online')}</DetailText>
-          <Amount>{amount}</Amount>
+          <ReturnAmount>{amount}</ReturnAmount>
         </ListRow>
       )}
     </ListSurface>

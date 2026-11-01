@@ -18,6 +18,7 @@
     "priceLists": "Ceníky",
     "myBookings": "Moje rezervace",
     "myBookingsTab": "Moje",
+    "wallet": "Kredit",
     "book": "Rezervace",
     "desk": "Recepce",
     "customers": "Zákazníci",
@@ -3793,7 +3794,89 @@
     "blocked": "Online platba je pro vás teď pozastavená. Zaplatit můžete na recepci.",
     "unavailable": "Online platba tu teď není k dispozici. Zaplatit můžete na recepci."
   },
+  "credit": {
+    "topUp": {
+      "custom": "Jiná částka",
+      "customPlaceholder": "např. 750",
+      "range": "Od {{min}} do {{max}}"
+    }
+  },
+  "wallet": {
+    "title": "Kredit",
+    "loading": "Načítáme kredit",
+    "loadError": "Kredit se nepodařilo načíst.",
+    "entriesError": "Pohyby se nepodařilo načíst.",
+    "balanceAt": "Zůstatek v centru {{centre}}",
+    "entries": "Pohyby",
+    "empty": "Zatím tu nejsou žádné pohyby.",
+    "topUp": {
+      "title": "Dobít",
+      "action": "Dobít {{amount}}",
+      "via": {
+        "google_pay": "Dobít přes Google Pay",
+        "apple_pay": "Dobít přes Apple Pay"
+      },
+      "newBalance": "nový zůstatek",
+      "gatewayNote": "na zabezpečené stránce platební brány",
+      "atDesk": "Dobít kredit můžete na recepci."
+    },
+    "caption": {
+      "expiry_one": "Kredit propadne {{count}} měsíc po vaší poslední návštěvě nebo pohybu na kreditu, teď {{date}}. 30 dní předem vás upozorníme e-mailem.",
+      "expiry_few": "Kredit propadne {{count}} měsíce po vaší poslední návštěvě nebo pohybu na kreditu, teď {{date}}. 30 dní předem vás upozorníme e-mailem.",
+      "expiry_many": "Kredit propadne {{count}} měsíců po vaší poslední návštěvě nebo pohybu na kreditu, teď {{date}}. 30 dní předem vás upozorníme e-mailem.",
+      "expiry_other": "Kredit propadne {{count}} měsíců po vaší poslední návštěvě nebo pohybu na kreditu, teď {{date}}. 30 dní předem vás upozorníme e-mailem.",
+      "expiryRule_one": "Kredit propadne {{count}} měsíc po vaší poslední návštěvě nebo pohybu na kreditu. 30 dní předem vás upozorníme e-mailem.",
+      "expiryRule_few": "Kredit propadne {{count}} měsíce po vaší poslední návštěvě nebo pohybu na kreditu. 30 dní předem vás upozorníme e-mailem.",
+      "expiryRule_many": "Kredit propadne {{count}} měsíců po vaší poslední návštěvě nebo pohybu na kreditu. 30 dní předem vás upozorníme e-mailem.",
+      "expiryRule_other": "Kredit propadne {{count}} měsíců po vaší poslední návštěvě nebo pohybu na kreditu. 30 dní předem vás upozorníme e-mailem.",
+      "payoutOn": "Nevyčerpaný kredit vám vyplatíme na recepci.",
+      "payoutOff": "Kredit lze použít jen na služby centra.",
+      "deposit": "Pro rezervaci online držte na kreditu aspoň {{amount}}."
+    },
+    "debt": {
+      "detail": "{{activity}} · {{day}} · {{name}} {{amount}}",
+      "row": "{{name}} · nezaplaceno",
+      "charge": "Nezaplacená rezervace",
+      "fromCredit": "Zaplatit z kreditu {{amount}}",
+      "pay": "Zaplatit {{amount}}",
+      "rest": "Po platbě z kreditu zbývá doplatit {{amount}}.",
+      "atDesk": "Zaplatit lze i na recepci.",
+      "paid": "Z kreditu jsme zaplatili {{amount}}."
+    },
+    "method": {
+      "gateway": "online",
+      "google_pay": "Google Pay",
+      "apple_pay": "Apple Pay",
+      "cash": "hotově",
+      "card_terminal": "terminál"
+    },
+    "entry": {
+      "topUp": "Dobití",
+      "topUpBy": "Dobití · {{method}}",
+      "top_up_corrected": "Oprava dobití",
+      "booking": "Platba z kreditu",
+      "fee": "Poplatek",
+      "feeOf": "Poplatek · {{activity}}",
+      "pass": "Permanentka {{name}}",
+      "refund": "Vrácení",
+      "refundOf": "Vrácení · {{name}}",
+      "cancellation_refund": "Vrácení storna",
+      "expiry": "Propadlý kredit",
+      "expiry_restored": "Obnovení propadlého kreditu",
+      "payout": "Výplata kreditu",
+      "payoutBy": "Výplata kreditu · {{method}}",
+      "merge": "Převod ze sloučeného účtu",
+      "opening": "Zůstatek z předchozího systému"
+    }
+  },
   "paymentReturn": {
+    "topUp": {
+      "done": "Kredit je dobitý",
+      "newBalance": "Nový zůstatek",
+      "item": "Dobití kreditu",
+      "notPosted": "Kredit jsme nedobili. Můžete to zkusit znovu.",
+      "back": "Zpět na kredit"
+    },
     "online": "Platba online",
     "myPayments": "Moje platby",
     "book": "Rezervovat",

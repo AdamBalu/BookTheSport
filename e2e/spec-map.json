@@ -198,6 +198,15 @@
       "e2e/web/support/check-in.ts"
     ],
     "check-in-security.spec.ts": ["api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "credit-wallet.spec.ts": [
+      "web/src/features/wallet/**",
+      "web/src/components/credit/**",
+      "web/src/components/payment/useLeaveForGateway.ts",
+      "web/src/features/payment-return/**",
+      "web/src/app/CustomerLayout.tsx",
+      "api/src/payments/credit/**",
+      "api/src/sales/credit/**"
+    ],
     "customer-card.spec.ts": [
       "web/src/features/customers/**",
       "api/src/customer/**",
