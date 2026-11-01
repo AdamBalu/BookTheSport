@@ -2941,6 +2941,7 @@ model ImportBatch {
   @@unique([centreId, id])
   @@unique([centreId, reportDocumentId])
   @@index([centreId, sourceId])
+  @@index([centreId, supportGrantId])
   @@index([centreId, status])
   @@map("import_batch")
 }
@@ -2969,6 +2970,7 @@ model ExternalRef {
   @@unique([sourceId, entityType, externalId])
   @@index([centreId, entityType, entityId])
   @@index([centreId, lastBatchId])
+  @@index([centreId, sourceId])
   @@map("import_external_ref")
 }
 

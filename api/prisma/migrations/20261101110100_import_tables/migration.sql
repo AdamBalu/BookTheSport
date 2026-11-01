@@ -138,6 +138,9 @@ CREATE UNIQUE INDEX "import_source_centre_id_label_key" ON "import_source"("cent
 CREATE INDEX "import_batch_centre_id_source_id_idx" ON "import_batch"("centre_id", "source_id");
 
 -- CreateIndex
+CREATE INDEX "import_batch_centre_id_support_grant_id_idx" ON "import_batch"("centre_id", "support_grant_id");
+
+-- CreateIndex
 CREATE INDEX "import_batch_centre_id_status_idx" ON "import_batch"("centre_id", "status");
 
 -- CreateIndex
@@ -151,6 +154,9 @@ CREATE INDEX "import_external_ref_centre_id_entity_type_entity_id_idx" ON "impor
 
 -- CreateIndex
 CREATE INDEX "import_external_ref_centre_id_last_batch_id_idx" ON "import_external_ref"("centre_id", "last_batch_id");
+
+-- CreateIndex
+CREATE INDEX "import_external_ref_centre_id_source_id_idx" ON "import_external_ref"("centre_id", "source_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "import_external_ref_centre_id_id_key" ON "import_external_ref"("centre_id", "id");
