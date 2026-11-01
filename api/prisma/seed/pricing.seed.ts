@@ -147,7 +147,7 @@ const JIH: PricingSeed = {
   centreId: CENTRE_IDS.jih,
   groups: [
     group(G.studenti, 'Studenti', GroupJoinRule.desk_verified, GroupValidityKind.document),
-    // Členové stay manual until passes adds the `membership` join rule (design §8).
+    // Manual here; `products.seed.ts` makes it a membership group once its products exist (passes design §12).
     group(G.clenove, 'Členové', GroupJoinRule.manual, GroupValidityKind.permanent),
     group(G.vsLiga, 'VŠ liga', GroupJoinRule.manual, GroupValidityKind.until_date, '2027-06-30'),
     group(G.seniori, 'Senioři 65+', GroupJoinRule.desk_verified, GroupValidityKind.permanent),

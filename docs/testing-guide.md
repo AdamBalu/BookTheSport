@@ -21,8 +21,8 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   | `test-platform-admin` | `MJ2HGLLEMV3C25DPORYC25DFON2C24DMMF2GM33SNUWWCZDNNFXA` |
 
 - **Customer accounts** need no code:
-  - `test-customer`: a member (group Členové), with bookings and 1 240 Kč of credit at Jih.
-  - `test-customer-trusted`: may pay at reception for anything. Owes 400 Kč from a played booking after every reseed, so online booking is paused until it's paid or written off at reception.
+  - `test-customer`: a member (group Členové), with bookings, 1 240 Kč of credit at Jih, a pass and a voucher.
+  - `test-customer-trusted`: may pay at reception for anything. Owes 400 Kč from a played booking after every reseed, so online booking and buying are paused until it's paid or written off at reception. Holds "Členství roční", ending in 7 days.
   - `test-customer-limited`: too many late cancellations, so online booking is limited.
   - `test-customer-debt`: owes a no-show fee, and holds 100 Kč of credit.
   - `test-customer-watch`: must pay in advance, and is watching a sold-out day.
@@ -387,9 +387,29 @@ After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč
 
 - [ ] **Expiry:** `credit-expiry` moves money and never runs in the loop or on the live copy; a developer runs it by hand on a throwaway database. One warning, one expiry, Bohumil untouched. A reseed puts it all back.
 
+### Permanentky, členství, poukazy: what the demo data holds (on jih, read through the api until their screens land)
+
+After `npm run seed`, on Sportcentrum Jih. On sale online: Mix 8 (1 800 Kč), Mix 8 2027 (2 000 Kč), Squash 10× (2 900 Kč), Členství roční (4 800 Kč), Členství měsíční (249 Kč), Poukaz 500, 1 000 and 2 000 Kč. At reception also Padel ráno 8× (2 400 Kč). Squash 5× is archived. Sauna is a service with no courts, drawn at reception. Sportcentrum Sever sells Tenis 5× (60 €) and Poukaz 20 € at reception only: it has no gateway, so nothing is on sale online there.
+
+| Who | Holds | What it shows |
+|---|---|---|
+| `test-customer` | Mix 8: Squash 3 of 5, Sauna 1 of 1, Tenis 2 of 2 | A 90-minute Squash draws 2 uses. The two played courts are behind it, so reception can void it (1 350 Kč back to the terminal) |
+| `test-customer` | Squash 5×, 2 of 5 left, ended yesterday | Shown as expired, never offered at checkout |
+| `test-customer` | Poukaz 1 000 Kč, 600 Kč left, code `TEST-2026-DEV0-1000` | Paid 400 Kč today for the Badminton in eleven days, so "Platby dne" reads 1 poukaz, 400 Kč. It has no PDF, as a voucher brought from an old system has none |
+| `test-customer-trusted` | Členství roční, ending in 7 days; 2 of its 4 free half hours of Squash left | The next products run writes the reminder |
+| Eva Svobodová (desk) | Mix 8 2027, bought at 1 800 Kč: 225 Kč a use, a new sale is 250 Kč | The price changed after the sale; hers did not |
+| Eva Svobodová (desk) | Squash 10×, 9 of 10 left, with a court in eight days | Reception cannot void it until that use is given back |
+
+Discount codes: `LETO-4FX9M2KQ7T3H`, 10 % on Squash, works today, no limit. `JARO20-7KQ4M2XP9T3H`, 20 % on Badminton, was valid last March, 49 of 50 used.
+
+- [ ] **Voiding:** needs `test-reception-refund` or a centre admin. A reseed puts every pass and voucher back, and takes away anything bought or drawn since.
+- [ ] **A late cancellation:** `test-customer` has 1 strike, and 2 block online booking, so one late cancellation of a pass or voucher booking pauses online booking until the next reseed.
+- [ ] **Membership at `test-customer`:** they are a permanent member of Členové by hand, so buying a membership answers that the group is already held. Use `test-customer-trusted`, once their 400 Kč is paid.
+
 ## 3. Coming next (not testable yet)
 
 - **The credit screens:** the wallet, the desk's tiles, checkout and the settings arrive with the next tasks. The figures above are what they will show.
+- **The pass, membership and voucher screens:** the same; the figures above are what they will show.
 
 ## 4. If something looks wrong
 

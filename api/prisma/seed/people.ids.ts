@@ -186,3 +186,45 @@ export const CREDIT_IDS = {
   evaAddOns: 'cc500000-0000-4000-8000-000000000006',
   debtNoShow: 'cc500000-0000-4000-8000-000000000007',
 } as const
+
+/**
+ * Fixed ids of the products seed (passes design §12, written by `products.seed.ts`). The holdings themselves are born from
+ * sales, as the app's are, so read them by their holder. A booking's order is its id with the prefix `ab5e`.
+ */
+export const PRODUCT_IDS = {
+  sauna: 'ab700000-0000-4000-8000-000000000001',
+  /** The buyer of `JARO20`'s 49 past uses. */
+  monikaVrbova: 'c2000000-0000-4000-8000-000000001101',
+  mix8: 'ab100000-0000-4000-8000-000000000001',
+  squash10: 'ab100000-0000-4000-8000-000000000002',
+  padelRano8: 'ab100000-0000-4000-8000-000000000003',
+  /** Sold at 1 800 Kč, repriced to 2 000 Kč afterwards. */
+  mix8Next: 'ab100000-0000-4000-8000-000000000004',
+  /** Archived, and sold: test-customer's expired pass. */
+  squash5Archived: 'ab100000-0000-4000-8000-000000000005',
+  membershipYear: 'ab100000-0000-4000-8000-000000000011',
+  membershipMonth: 'ab100000-0000-4000-8000-000000000012',
+  voucher500: 'ab100000-0000-4000-8000-000000000021',
+  voucher1000: 'ab100000-0000-4000-8000-000000000022',
+  voucher2000: 'ab100000-0000-4000-8000-000000000023',
+  severPass: 'ab100000-0000-4000-8000-000000000101',
+  severVoucher: 'ab100000-0000-4000-8000-000000000102',
+  jaroRule: 'ab200000-0000-4000-8000-000000000001',
+  letoRule: 'ab200000-0000-4000-8000-000000000002',
+  jaroCode: 'ab300000-0000-4000-8000-000000000001',
+  letoCode: 'ab300000-0000-4000-8000-000000000002',
+  /** test-customer's two played Squash courts on Mix 8. */
+  mixPlayed1: 'ab500000-0000-4000-8000-000000000001',
+  mixPlayed2: 'ab500000-0000-4000-8000-000000000002',
+  /** test-customer's three played Squash courts on the expired pass. */
+  expiredPlayed1: 'ab500000-0000-4000-8000-000000000011',
+  expiredPlayed2: 'ab500000-0000-4000-8000-000000000012',
+  expiredPlayed3: 'ab500000-0000-4000-8000-000000000013',
+  /** test-customer's future Badminton, 400 Kč paid with the voucher today. */
+  voucherBooking: 'ab500000-0000-4000-8000-000000000021',
+  /** test-customer-trusted's two played half hours on the membership's free time. */
+  freePlayed1: 'ab500000-0000-4000-8000-000000000031',
+  freePlayed2: 'ab500000-0000-4000-8000-000000000032',
+  /** Eva Svobodová's future Squash on Squash 10×, so that pass refuses a void. */
+  evaUpcoming: 'ab500000-0000-4000-8000-000000000041',
+} as const

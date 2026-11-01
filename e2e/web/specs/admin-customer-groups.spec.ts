@@ -13,7 +13,7 @@ import {
   QE_PREFIX,
   SEED,
 } from '../support/catalogue.ts'
-import { psql } from '../support/db.ts'
+import { psql, psqlOwner } from '../support/db.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
 import {
   type CustomerGroup,
@@ -42,7 +42,7 @@ const ROUTE = '/admin/customer-groups'
 const stamp = () => Date.now().toString(36)
 
 // Archives every live QE group and puts the seeded rules back: Studenti follows the document, Členové is permanent
-// (recomputed for its members, so test-customer's membership is open-ended again).
+// (recomputed for its members, so test-customer's membership is open-ended again) and a membership group again.
 const sweep = async (request: APIRequestContext) => {
   const api = await centreClient(request, ADMIN)
   const groups = await listGroups(api)
@@ -56,6 +56,7 @@ const sweep = async (request: APIRequestContext) => {
       validity: validity('permanent'),
       applyToExisting: true,
     })
+  psqlOwner(`UPDATE pricing_customer_group SET join_rule = 'membership' WHERE id = '${PRICING.clenove}'`)
 }
 
 const openGroups = async (page: Page, user = ADMIN) => {
@@ -71,7 +72,7 @@ const groupRow = (page: Page, name: string) =>
     .filter({ has: page.getByText(name, { exact: true }) })
 
 // The cells of a group's row: name (with "Výchozí"), way in, validity, members.
-const expectRow = async (row: Locator, cells: readonly string[]) => {
+const expectRow = async (row: Locator, cells: readonly (string | RegExp)[]) => {
   for (const [index, text] of cells.entries()) await expect(row.getByRole('cell').nth(index)).toHaveText(text)
 }
 
@@ -116,7 +117,7 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
     const seeded = [
       ['Všichni', 'VšichniVýchozí', 'Automaticky každý zákazník', 'Trvale'],
       ['Studenti', 'Studenti', 'Ověření na recepciRecepce zkontroluje doklad', 'Do konce platnosti dokladu'],
-      ['Členové', 'Členové', 'RučněPřiřazuje správce nebo recepce', 'Trvale'],
+      ['Členové', 'Členové', /^Členstvím/, 'Trvale'],
       ['VŠ liga', 'VŠ liga', 'RučněPřiřazuje správce nebo recepce', 'Do 30. 6. 2027'],
       ['Senioři 65+', 'Senioři 65+', 'Ověření na recepciRecepce zkontroluje doklad', 'Trvale'],
     ] as const
@@ -132,7 +133,7 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
       'palette-accentTint',
     )
     await expectThemeColour(
-      groupRow(page, 'Členové').getByText('Ručně', { exact: true }),
+      groupRow(page, 'VŠ liga').getByText('Ručně', { exact: true }),
       'backgroundColor',
       'palette-background-default',
     )
@@ -295,7 +296,9 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
     request,
   }) => {
     // test-customer is a member (permanent) and a student (no cell after 15:00): on Mondays 15–22 they pay the
-    // member price 320 while the membership holds, the default 400 after it ends.
+    // member price 320 while the membership holds, the default 400 after it ends. A membership group states no validity of
+    // its own, so this runs on the group as a manual one; the sweep makes it a membership group again.
+    psqlOwner(`UPDATE pricing_customer_group SET join_rule = 'manual' WHERE id = '${PRICING.clenove}'`)
     const end = nextWeekday(centreToday(), 1)
     const impact = await impactOf(request, PRICING.clenove, `kind=until_date&untilDate=${end}`)
     expect(impact).toMatchObject({ uniformValidUntil: end, recomputable: true })

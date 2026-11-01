@@ -362,10 +362,13 @@ test("reception role limits: admin-only controls are hidden and the api refuses 
   const reception = await centreClient(request, RECEPTION)
   const admin = await centreClient(request, ADMIN)
   const asAdmin = await admin.json<Card>('GET', `/customers/${PEOPLE.eva}/card`, 200)
-  const members = asAdmin.groups.find((group) => group.groupName === 'Členové')
   const manual = asAdmin.grantableGroups.find((group) => group.name === 'VŠ liga')
-  expect(members).toBeDefined()
   expect(manual).toBeDefined()
+  // A manual group's row, which only an admin may end. Ended again below.
+  await admin.json('POST', `/customers/${PEOPLE.eva}/group-memberships`, 201, { groupId: manual?.groupId })
+  const granted = await admin.json<Card>('GET', `/customers/${PEOPLE.eva}/card`, 200)
+  const members = granted.groups.find((group) => group.groupName === 'VŠ liga')
+  expect(members).toBeDefined()
 
   // An admin's note on a customer without notes: reception reads it and cannot delete it.
   const note = await admin.json<{ id: string }>('POST', `/customers/${PEOPLE.petrNovak}/notes`, 201, {
@@ -390,7 +393,7 @@ test("reception role limits: admin-only controls are hidden and the api refuses 
   await expect(page.getByRole('menuitem', { name: 'Zablokovat online rezervace' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Povolit platbu později' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Další akce · Členové' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Další akce · VŠ liga' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Další akce · Studenti' })).toBeVisible()
 
   await expectApiError(
@@ -403,11 +406,9 @@ test("reception role limits: admin-only controls are hidden and the api refuses 
     403,
     'FORBIDDEN',
   )
-  await expectApiError(
-    await reception.send('POST', `/customers/${PEOPLE.eva}/group-memberships/${members?.id ?? ''}/revoke`),
-    403,
-    'FORBIDDEN',
-  )
+  const revoke = `/customers/${PEOPLE.eva}/group-memberships/${members?.id ?? ''}/revoke`
+  await expectApiError(await reception.send('POST', revoke), 403, 'FORBIDDEN')
+  await admin.json('POST', revoke, 200)
   await expectApiError(await reception.send('GET', '/support-grants'), 403, 'FORBIDDEN')
 
   // The nav has no admin screen, and a typed URL does not open one.

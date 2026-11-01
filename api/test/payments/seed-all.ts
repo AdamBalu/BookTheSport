@@ -11,6 +11,7 @@ import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedNotifications } from '../../prisma/seed/notifications.seed'
 import { seedPayments } from '../../prisma/seed/payments.seed'
 import { seedCoveredSportsPricing, seedPricing } from '../../prisma/seed/pricing.seed'
+import { clearProductHoldings, seedProducts } from '../../prisma/seed/products.seed'
 import { seedReception } from '../../prisma/seed/reception.seed'
 import { seedSite } from '../../prisma/seed/site.seed'
 import { seedStudentStatus } from '../../prisma/seed/student-status.seed'
@@ -19,6 +20,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 /** The money seeds stand on everything before them: the same order as `prisma/seed/index.ts`. */
 export async function seedAll(db: ExtendedPrismaClient): Promise<void> {
   await seedCentres(db)
+  await clearProductHoldings(db)
   await seedIdentities(db)
   await seedSite(db, null)
   await seedCatalogue(db)
@@ -35,4 +37,5 @@ export async function seedAll(db: ExtendedPrismaClient): Promise<void> {
   await seedCustomerData(db)
   await seedPayments(db)
   await seedCredit(db)
+  await seedProducts(db)
 }

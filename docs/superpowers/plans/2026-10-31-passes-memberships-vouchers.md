@@ -404,6 +404,11 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V10: a void voucher reads 409 `HOLDING_VOID` wherever the code would spend (`voucherFor`, `discountFor`), as this task's test list asks, ahead of its expiry. `/codes/check` still answers `reason: empty`, because `CodeCheckDto` has no such reason and V3 pinned it. V3's note "voided voucher `VOUCHER_EMPTY`" is superseded there. Under the voucher's lock in a race it still reads `PAYMENT_AMOUNT_MISMATCH` or `VOUCHER_EMPTY` through `VoucherSpendService`.
 - V10: a live gateway payment's reservation does not hold a void back. The void gives back the whole balance; at `PAID`, `applies` and `VoucherSpendService.available` read the void as a shortfall and the money goes back as `too_late`.
 - V10: more than a membership's refundable is 409 `REFUND_TOO_LARGE [refundableMinor]`, reused. Money that can't serve the request (no payment behind the sale, credit for an anonymised customer, no company) is 409 `REFUND_UNAVAILABLE`, and the transaction takes the void back.
+- V13: `clearProductHoldings` runs right after `seedCentres`, before every other seed, and takes every holding of a centre with its sale's order and the money on it, a person's too. Later seeds then write as if no holding existed, so `writeBookings` meets no `PassUse` foreign key, credit's `clearBalances` no product line, and a member's price leaks into no seeded booking. A person's booking standing on a pass or voucher is cancelled, as credit's clear does; a person's own product keeps its row and loses its sales.
+- V13: sales go through `ProductSalesService`, `PaymentPostingService`, `PassUsesService` and `VoucherSpendService` at desk tenders in the past; a holding's id is therefore not fixed. Read it by its holder. `PRODUCT_IDS` fixes products, codes, rules and bookings.
+- V13: `Členové` becomes `joinRule membership` in `products.seed.ts`, after the pricing seed writes it manual, so a suite on the pricing seed alone keeps its group. Consequence: the seeded manual rows of test-customer and Eva stand on a membership group, reception may end them (`assertMayManage` guards only `manual`), and those two cannot buy a membership (`GROUP_MEMBERSHIP_OVERLAP`). `customer-card` and `admin-customer-groups` specs moved to VŠ liga, or to a manual Členové for the one recompute test.
+- V13: the voucher's 400 Kč is paid today, online, with no staff, on a future Badminton: "Platby dne" gains the voucher row (1, 400 Kč) and T9's and C8's cash, terminal and staff figures stay. The other sales are in the past. A free cancel of that booking returns the money to the voucher.
+- V13: receipts number after credit's from the same plan, filling free numbers per year: this seed's are `JIH-2026-000136`–`139`, `143`, `144` and `JIH-2025-000140`, next `145`; invoice 34, credit note 3 unchanged. A rerun after a person's documents keeps `nextNumber` where it stands, T9's rule, so the series is left out of the rerun-after-QE test.
 
 ### Deviations
 
@@ -455,6 +460,7 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V10 adds `HoldingPassDto.refundable` (decided after DV4), which also reaches `/me/holdings`, the DTO being shared; no customer copy reads it. It says nothing of uses on unplayed bookings, so "Vrátit a zrušit" stays visible and the dialog shows `PASS_HAS_UPCOMING_USES` with the bookings. A voucher and a membership have no flag: imported ones refuse in the dialog, as G-V9's first version drew.
 - V10 departs from the plain reading of §8.4's manual-refund line: `POST /payments/:id/refunds` stays open on a voided holding's payment up to what the order reads overpaid, because that route is the only re-issue of a failed gateway refund ("Vrátit znovu"). Above that it is 409 `HOLDING_NOT_REFUNDABLE`, so a void's kept uses or a membership's kept amount can't follow.
 - V10 widens `products-public-surface` by `holdings/holding-voids.service`. New `ErrorCode`s beyond §7: `PASS_HAS_UPCOMING_USES`. Copy for it says "zrušte je nebo z nich vraťte vstupy", not "přesuňte": a move re-draws the same pass, so the booking would still stand on it. `void-holding` joins the pg suite for its parallel double tap.
+- V13 departs from §12 in small ways. The archived product with a sale and test-customer's expired pass are one row, "Squash 5×", with three played courts, so the expired pass really covers Squash and "not offered" is a real test. The free-hours pass is 4 half hours with 2 left: `issueMembership` divides 120 free minutes by Squash's `minMinutes` 30, and §12's "2 uses" reads as what remains. Added beyond §12: Eva's Squash 10× with a future court, for the refusal V10 asked for; a desk profile Monika Vrbová for JARO20's uses.
 
 ### Tradeoffs
 
@@ -484,6 +490,10 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V9: while a payment is live, `GET /bookings/orders/:id`'s `price` is the stored draft with its total, and `pendingPayment` names only `creditDrawMinor`. No figures were added for the pass or the voucher, because the resume screen shows no amount today. If W3 wants one, `GET /me/payments/:id` has what the gateway takes.
 - V14: the whole purchase had no idempotency key at first; the follow-up in Design decisions adds it. A merge racing a start that draws can't deadlock (same order); no test plants it.
 - V14: the first version sent no mail for a purchase whole by credit; the follow-up in Design decisions reverses that.
+- V14: the whole purchase has no idempotency key (§7's body has none, and this card doesn't add one): a double tap with credit for two buys two passes, where the gateway path stops at `PAYMENT_IN_PROGRESS`. W2 disables the button while the request runs. A merge or erasure racing a start that draws can still deadlock and answer 500 once; rare, and the gateway path had the same exposure.
+- V14: a purchase whole by credit sends no mail at all: `receiptMailWanted` is false for credit, and unlike a booking no confirmation goes out either. The return page and "Moje platby" hold the receipt; the customer has just tapped it. A partly credit purchase mails the receipt of the gateway payment only.
+- V13: JARO20's 49 redemptions stand on 49 orders with no line, no booking and no money (`ab6e…`, Monika Vrbová), since a redemption needs an order and 49 March bookings would fill a calendar. They read nowhere but the code's count.
+- V13: the seeded voucher's code is fixed, so it has no PDF: the download answers 404, as for an imported one. A real one comes from buying.
 
 ### Open questions
 
@@ -510,3 +520,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V8, for the owner: a late cancel of a pass-covered booking is a strike like any other (BKG-7, §5: "Fee and strike stay as they are"). On the evidence run the second one blocked test-customer's next online booking with `BOOKING_BLOCKED_LIMIT`. Correct per the design; worth knowing, since the customer loses a use too.
 
 - V10, for W4: `refundSplit` has no credit row: what its three figures leave of the amount goes to credit, V8's rule. `PASS_HAS_UPCOMING_USES.details` are booking ids; the frame for that refusal isn't drawn (G-V9 has no such state), so it needs a line or a redraw.
+
+- V13, for W1: `customerGroups.joinCaption.membership` has no copy in cs or en; the seeded Členové row now shows the raw key under "Členstvím" on "Skupiny zákazníků". The spec asserts only /^Členstvím/ until it has one.
+- V13, for W2: `HoldingVoucherDto` has no flag for "has a PDF", so a usable voucher with none (seeded or imported) offers a download that answers 404.
+- V13, for W2 and QE: test-customer-trusted is blocked by T9's 400 Kč debt, so "renew a membership" needs that paid first (409 `BOOKING_BLOCKED`); test-customer answers `GROUP_MEMBERSHIP_OVERLAP`.
+- V13, for QE: test-customer has 1 strike of 2, so one late cancel blocks online booking until a reseed.

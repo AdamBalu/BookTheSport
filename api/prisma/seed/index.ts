@@ -19,6 +19,7 @@ import { seedIdentities } from './identities.seed'
 import { seedNotifications } from './notifications.seed'
 import { seedPayments } from './payments.seed'
 import { seedCoveredSportsPricing, seedPricing } from './pricing.seed'
+import { clearProductHoldings, seedProducts } from './products.seed'
 import { seedReception } from './reception.seed'
 import { seedSite } from './site.seed'
 import { seedStudentStatus } from './student-status.seed'
@@ -66,6 +67,7 @@ async function seed(): Promise<void> {
   const maps = await createMapRenderer()
   try {
     await seedCentres(client)
+    await clearProductHoldings(client)
     await seedDefaultNumberSeries(client)
     await seedIdentities(client)
     await seedSite(client, maps?.get(MapTilesService) ?? null)
@@ -83,6 +85,7 @@ async function seed(): Promise<void> {
     await seedCustomerData(client)
     await seedPayments(client)
     await seedCredit(client)
+    await seedProducts(client)
     const counts = {
       centre: await client.centre.count(),
       centre_site: await countPerCentre(client, (tx, centreId) => tx.centreSite.count({ where: { centreId } })),
@@ -179,6 +182,19 @@ async function seed(): Promise<void> {
       ),
       ledger_transaction: await countPerCentre(client, (tx, centreId) =>
         tx.ledgerTransaction.count({ where: { centreId } }),
+      ),
+      product: await countPerCentre(client, (tx, centreId) => tx.product.count({ where: { centreId } })),
+      product_pass: await countPerCentre(client, (tx, centreId) => tx.pass.count({ where: { centreId } })),
+      product_pass_use: await countPerCentre(client, (tx, centreId) => tx.passUse.count({ where: { centreId } })),
+      product_membership: await countPerCentre(client, (tx, centreId) => tx.membership.count({ where: { centreId } })),
+      product_gift_voucher: await countPerCentre(client, (tx, centreId) =>
+        tx.giftVoucher.count({ where: { centreId } }),
+      ),
+      product_discount_code: await countPerCentre(client, (tx, centreId) =>
+        tx.discountCode.count({ where: { centreId } }),
+      ),
+      product_discount_code_redemption: await countPerCentre(client, (tx, centreId) =>
+        tx.discountCodeRedemption.count({ where: { centreId } }),
       ),
       customer_credit_account: await countPerCentre(client, (tx, centreId) =>
         tx.ledgerAccount.count({ where: { centreId, kind: 'customer_credit' } }),
