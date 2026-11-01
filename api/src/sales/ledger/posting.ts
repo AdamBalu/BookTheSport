@@ -273,6 +273,17 @@ export function refundEntries(
   ]
 }
 
+/**
+ * Credit a test payment's refund left, voided at the switch to live (credit design §2.9): Dr the customer's credit / Cr the
+ * clearing account that test money sits on. The order is not touched: the refund already took the money off it.
+ */
+export function testRefundVoidEntries(profileId: string, amountMinor: number): EntryDraft[] {
+  return [
+    { account: { kind: 'customer_credit', profileId }, amountMinor },
+    { account: { kind: 'system', system: LedgerAccountKind.gateway_clearing }, amountMinor: 0 - amountMinor },
+  ]
+}
+
 /** A merge moves a duplicate's credit to the survivor (payments design §7.5): Dr the one, Cr the other. */
 export function creditMoveEntries(fromProfileId: string, toProfileId: string, amountMinor: number): EntryDraft[] {
   return [

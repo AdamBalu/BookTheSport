@@ -9,13 +9,21 @@ import {
   Prisma,
   Refund,
   RefundReason,
+  RefundStatus,
   RefundTarget,
   Tender,
 } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { LedgerService } from '../ledger/ledger.service'
-import { creditPayoutEntries, creditTopUpEntries, currentCentre, LedgerActor, paymentEntries } from '../ledger/posting'
+import {
+  creditPayoutEntries,
+  creditTopUpEntries,
+  currentCentre,
+  LedgerActor,
+  paymentEntries,
+  testRefundVoidEntries,
+} from '../ledger/posting'
 import { RefundWriter } from '../refunds/refund-writer.service'
 import type { TenantTx } from '../settlement/settlement.port'
 import { CreditService } from './credit.service'
@@ -42,6 +50,37 @@ const TEST_TOP_UP_SELECT = {
 } satisfies Prisma.PaymentSelect
 
 type TestTopUp = Prisma.PaymentGetPayload<{ select: typeof TEST_TOP_UP_SELECT }>
+
+/**
+ * A refund of test money that became credit, which nothing has voided yet (credit design §2.9). Gateway money only: a draw
+ * on credit going back is the customer's own credit returning, and what of it was test money is its top-up's to void.
+ */
+const UNVOIDED_TEST_REFUND = {
+  target: RefundTarget.credit,
+  status: RefundStatus.accepted,
+  reversalTransactionId: null,
+  testCreditVoidedAt: null,
+  payment: { testMode: true, tender: Tender.gateway },
+} satisfies Prisma.RefundWhereInput
+
+const TEST_REFUND_SELECT = {
+  id: true,
+  orderId: true,
+  amountMinor: true,
+  ledgerTransaction: {
+    select: {
+      entries: {
+        where: { account: { kind: LedgerAccountKind.customer_credit } },
+        select: {
+          account: { select: { customerProfile: { select: { id: true, mergedIntoId: true } } } },
+        },
+        take: 1,
+      },
+    },
+  },
+} satisfies Prisma.RefundSelect
+
+type TestRefund = Prisma.RefundGetPayload<{ select: typeof TEST_REFUND_SELECT }>
 
 /**
  * A top-up is an order with no booking (credit design §2.1, §2.3): one `credit_top_up` line at VAT 0, so no booking total
@@ -152,6 +191,7 @@ export class CreditTopUpsService {
   ): Promise<Refund> {
     const { profileId, expectedMinor: amountMinor, staffId, updatedBy, actor, now } = input
     await this.credit.lock(tx, profileId)
+    await this.assertNoTestMoney(tx, profileId)
     const availableMinor = await this.credit.available(tx, profileId, now)
     if (availableMinor !== amountMinor)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CREDIT_CHANGED, 'The credit available has changed.', [
@@ -197,8 +237,9 @@ export class CreditTopUpsService {
 
   /**
    * Going live (credit design §2.9, worked example H): test money must not pay for a real court or leave the drawer as real
-   * cash. Newest first, each reverses what is still available of it, so what was spent stays spent. Order locks first, all
-   * of them, then each account. In the caller's transaction, the one that switches the mode. Answers what it took.
+   * cash. Newest first, each reverses what is still available of it, so what was spent stays spent: top-ups, and refunds of
+   * test money that became credit. Order locks first, all of them, then each account. In the caller's transaction, the one
+   * that switches the mode, and after it: what a switch sees is stamped, so it is never voided twice. Answers what it took.
    */
   async voidTestMoney(
     tx: TenantTx,
@@ -210,12 +251,57 @@ export class CreditTopUpsService {
       select: TEST_TOP_UP_SELECT,
       orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
     })
-    const orderIds = topUps.flatMap((topUp) => topUp.parts.map((part) => part.orderId))
+    const refunds = await tx.refund.findMany({
+      where: UNVOIDED_TEST_REFUND,
+      select: TEST_REFUND_SELECT,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    })
+    const orderIds = [
+      ...topUps.flatMap((topUp) => topUp.parts.map((part) => part.orderId)),
+      ...refunds.map((r) => r.orderId),
+    ]
     for (const orderId of [...new Set(orderIds)].sort())
       await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
     let voidedMinor = 0
+    for (const refund of refunds) voidedMinor += await this.voidTestRefund(tx, refund, actor, now)
     for (const topUp of topUps) voidedMinor += await this.voidTopUp(tx, topUp, actor, now)
-    return { voidedMinor, voidedCount: topUps.length }
+    return { voidedMinor, voidedCount: topUps.length + refunds.length }
+  }
+
+  /** What a refund of test money left on the account (§2.9); the spent part stays spent. On the survivor of a merge. */
+  private async voidTestRefund(tx: TenantTx, refund: TestRefund, actor: LedgerActor, now: Date): Promise<number> {
+    const holder = refund.ledgerTransaction.entries[0]?.account.customerProfile
+    if (!holder) throw new Error('A refund to credit has its entry on a customer credit account.')
+    const profileId = holder.mergedIntoId ?? holder.id
+    await this.credit.lock(tx, profileId)
+    const amountMinor = Math.min(await this.credit.availableAtSwitch(tx, profileId, now), refund.amountMinor)
+    if (amountMinor > 0)
+      await this.ledger.post(tx, {
+        kind: LedgerTransactionKind.refund,
+        actor,
+        occurredAt: now,
+        entries: testRefundVoidEntries(profileId, amountMinor),
+      })
+    await tx.refund.update({ where: { id: refund.id }, data: { testCreditVoidedAt: now } })
+    return amountMinor
+  }
+
+  /**
+   * A payout hands real cash over the desk, so credit with test money in it can't be paid out (credit design §2.9). Only
+   * before the switch: going live voids it all. Credit is one sum, so any of it refuses all of it.
+   */
+  private async assertNoTestMoney(tx: TenantTx, profileId: string): Promise<void> {
+    const customerProfile = { OR: [{ id: profileId }, { mergedIntoId: profileId }] }
+    const topUps = await tx.payment.count({ where: { ...UNVOIDED_TEST_TOP_UP, customerProfile } })
+    const refunds = await tx.refund.count({
+      where: { ...UNVOIDED_TEST_REFUND, payment: { ...UNVOIDED_TEST_REFUND.payment, customerProfile } },
+    })
+    if (topUps + refunds > 0)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CREDIT_TEST_MONEY,
+        'This credit holds test money, which cannot be paid out.',
+      )
   }
 
   /**
@@ -250,7 +336,8 @@ export class CreditTopUpsService {
       },
       _sum: { amountMinor: true },
     })
-    const amountMinor = Math.min(await this.credit.available(tx, profileId, now), Number(charged._sum.amountMinor ?? 0))
+    const available = await this.credit.availableAtSwitch(tx, profileId, now)
+    const amountMinor = Math.min(available, Number(charged._sum.amountMinor ?? 0))
     if (amountMinor > 0) {
       const { orderId, orderDuePartId } = part
       await this.ledger.post(tx, {

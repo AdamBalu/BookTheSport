@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-10-31 — data-migration-streaming-snapshot
+Last updated: 2026-11-01 — payments-test-money-at-live-switch
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -1196,6 +1196,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 110. **`bookable` lands now, as approved.**
 111. **A holding references `OrderLine.uid`, and `PassAllowance` has a uuid key.** Alternative: the integer keys first drawn. Why: a restore re-keys every sequence-backed primary key, so no foreign key may point at one (snapshot invariant 2); `OrderLine.id` stays, because its order is what lines are read in.
 112. **`PassUse.clientRequestId`, unique per centre, for a desk draw and an adjustment.** Alternative: read a replay from the audit values. Why: a free-time pass posts nothing, so no ledger row can hold the key, and `Payment`'s replay key is the same shape. A use from a booking leaves it null: the booking and the order's lock already make that exactly-once.
+113. **`Refund.testCreditVoidedAt`, stamped when the switch to live voids credit a test payment's refund left.** Alternative: read it from the entries, which would need every void to name its refund. Why: credit is one sum, so the stamp is what keeps a live, test, live switch from voiding the same refund twice. It sits beside `Payment.testCreditVoidedAt`, which now also marks a test payment the switch took back from a court or a debt.
 
 ## Notes for implementation
 

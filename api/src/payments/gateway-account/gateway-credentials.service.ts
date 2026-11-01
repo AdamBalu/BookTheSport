@@ -60,21 +60,6 @@ export class GatewayCredentialsService {
     return newest !== null && timingSafeEqual(digestOf(this.secretOf(newest)), digestOf(secret))
   }
 
-  /**
-   * Whether a payment pinned to this account in test mode has been overtaken by real money (payments design §3, §5.3): its
-   * own row went live, or the centre's active account did, because a rotation leaves the pinned row archived in the mode
-   * it had. `FOR SHARE` makes a switch running now either wait for what lands under this lock, or be seen as live here.
-   */
-  async wentLive(tx: TenantTx, accountId: string): Promise<boolean> {
-    const accounts = await tx.$queryRaw<{ test_mode: boolean }[]>`
-      SELECT test_mode FROM payment_gateway_account
-      WHERE id = ${accountId}::uuid
-         OR (archived_at IS NULL
-             AND centre_id = (SELECT centre_id FROM payment_gateway_account WHERE id = ${accountId}::uuid))
-      FOR SHARE`
-    return accounts.some(({ test_mode }) => !test_mode)
-  }
-
   private newestOf(tx: TenantTx, provider: PaymentProvider, merchantId: string): Promise<PaymentGatewayAccount | null> {
     return tx.paymentGatewayAccount.findFirst({
       where: { provider, merchantId },

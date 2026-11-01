@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ActorKind, PaymentProvider } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { BookingSettlementService } from '../../booking/settlement/booking-settlement.service'
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -13,6 +14,7 @@ import { BROWSER_API_PREFIX } from '../../files/config'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CreditTopUpsService } from '../../sales/credit/credit-top-ups.service'
+import { RefundsService } from '../../sales/refunds/refunds.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
 import { TenantDb } from '../../tenancy/tenant-db.service'
@@ -54,6 +56,8 @@ export class PaymentGatewayService {
     private readonly logger: CustomLogger,
     private readonly actors: ActorContextStore,
     private readonly topUps: CreditTopUpsService,
+    private readonly refunds: RefundsService,
+    private readonly bookingSettlement: BookingSettlementService,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
 
@@ -106,21 +110,37 @@ export class PaymentGatewayService {
       oldValues: this.mapper.auditedFields(current),
       newValues: {
         ...this.mapper.auditedFields(saved),
-        ...(voided && { testCreditVoidedMinor: voided.voidedMinor, testCreditVoidedCount: voided.voidedCount }),
+        ...voided,
       },
     })
     return this.toDto(saved)
   }
 
-  /** Same transaction as the switch (credit design §2.9), after the row: a test payment landing now then voids itself. */
-  private voidTestMoney(): Promise<{ voidedMinor: number; voidedCount: number }> {
+  /**
+   * Same transaction as the switch (credit design §2.9), after the row: a test payment landing now then voids itself. What
+   * paid for a court or a debt first, so the credit it drew is back on the balance for the voids that follow. The status
+   * change, by this admin, and the sums in this entry are what staff read: the bookings stay on the calendar, unpaid.
+   */
+  private async voidTestMoney(): Promise<Record<string, number>> {
     const { staff } = this.actors.get()
     if (!staff) throw new Error('A configuration route needs a staff actor (Access.staff).')
-    return this.topUps.voidTestMoney(
-      this.txHost.tx,
-      { kind: ActorKind.staff, staffId: staff.staffMemberId },
-      new Date(),
+    const tx = this.txHost.tx
+    const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
+    const now = new Date()
+    const payments = await this.refunds.voidTestPayments(tx, actor, now)
+    await this.bookingSettlement.syncPaid(
+      tx,
+      payments.bookingIds,
+      { kind: ActorKind.staff, accountId: staff.userAccountId },
+      now,
     )
+    const credit = await this.topUps.voidTestMoney(tx, actor, now)
+    return {
+      testCreditVoidedMinor: credit.voidedMinor,
+      testCreditVoidedCount: credit.voidedCount,
+      testPaymentsVoidedMinor: payments.voidedMinor,
+      testPaymentsVoidedCount: payments.voidedCount,
+    }
   }
 
   /** Archives: not offered from then on, while in-flight payments and refunds keep reading the row. */

@@ -923,7 +923,7 @@ describe('Topping up credit online', () => {
       expect(await ledgerSum()).toBe(0)
     })
 
-    it('reads `available`: what a live payment reserves stays, and the rest goes', async () => {
+    it('a real payment in flight keeps what it reserves, and the rest goes; a test one reserves nothing here', async () => {
       const { paymentId } = await paid(50000)
       const { id: accountId } = await onJih((tx) =>
         tx.paymentGatewayAccount.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } }),
@@ -939,7 +939,7 @@ describe('Topping up credit online', () => {
             status: 'pending',
             amountMinor: 100,
             currency: 'CZK',
-            testMode: true,
+            testMode: false,
             creditReservedMinor: 20000,
           },
         }),

@@ -14983,6 +14983,7 @@
           "CREDIT_NOTHING_EXPIRED",
           "CREDIT_UNAVAILABLE",
           "CREDIT_PAYOUT_OFF",
+          "CREDIT_TEST_MONEY",
           "CREDIT_CHANGED"
         ]
       },

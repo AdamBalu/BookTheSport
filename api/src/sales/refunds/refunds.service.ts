@@ -7,6 +7,7 @@ import {
   LedgerAccountKind,
   LedgerTransactionKind,
   OrderLineKind,
+  Payment,
   PaymentStatus,
   Prisma,
   Refund,
@@ -21,7 +22,14 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { BillingService } from '../billing/billing.service'
 import { CreditTopUpsService } from '../credit/credit-top-ups.service'
 import { LedgerService } from '../ledger/ledger.service'
-import { accountRefOf, adjustmentEntries, EntryDraft, LedgerActor } from '../ledger/posting'
+import {
+  accountRefOf,
+  adjustmentEntries,
+  creditSpendEntries,
+  EntryDraft,
+  LedgerActor,
+  paymentEntries,
+} from '../ledger/posting'
 import { RefundInitiator, RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
 import {
   capToShares,
@@ -119,6 +127,16 @@ const partition = <T>(rows: readonly T[], test: (row: T) => boolean): [T[], T[]]
 ]
 
 /** `bookingId` null is a holding's money, on an order with no booking (passes design §8.4). */
+/** The tenders that can settle something with test money and be undone: a voucher or a pass is its own thing, not money. */
+const VOIDABLE_TENDERS: readonly Tender[] = [Tender.gateway, Tender.credit]
+
+/** A top-up voids itself (credit design §2.9); a product delivered stays delivered, with its own void route. */
+const NOT_VOIDED_LINES: readonly OrderLineKind[] = [OrderLineKind.credit_top_up, OrderLineKind.product]
+
+type TestPayment = Pick<Payment, 'id' | 'tender' | 'paidAt'> & {
+  customerProfile: { id: string; mergedIntoId: string | null }
+}
+
 type RefundAsk = Pick<RefundRequest, 'orderId' | 'amountMinor' | 'target' | 'initiator'> & { bookingId: string | null }
 
 /** One request, several rows, one unique key: the first row holds the id, a replay reads them all by its prefix. */
@@ -214,6 +232,12 @@ export class RefundsService {
         [String(refundableMinor)],
       )
     const { slices } = walkParts(parts, req.amountMinor)
+    if (await this.isTestCreditOnLive(tx, slices))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.REFUND_UNAVAILABLE,
+        'This payment cannot be refunded that way.',
+      )
     const destinations = new Map<string, RefundDestination>()
     for (const orderId of new Set(slices.map((slice) => slice.orderId)))
       destinations.set(orderId, await this.servableDestination(tx, orderId, slices, req.target))
@@ -234,6 +258,96 @@ export class RefundsService {
       if (active && slice.bookingId !== null) reopenedBookingIds.add(slice.bookingId)
     }
     return { refunds, reopenedBookingIds: [...reopenedBookingIds] }
+  }
+
+  /**
+   * Going live: test money stops paying for what is real (credit design §2.9, payments design §5.3). A court still to come
+   * or a debt settled by a test gateway payment goes back to owing, and so does a court still to come drawn from credit,
+   * whose credit comes back first for the top-ups' walk to void what of it was test money. Credit that paid a debt stays
+   * spent (worked example H), and a court already played paid for no live booking. Nothing is cancelled: the bookings stand,
+   * unpaid, for the caller's `syncPaid`. Test documents stay as they are. A stamp keeps a later switch off a payment, and
+   * takes it out of the refund walk.
+   */
+  async voidTestPayments(
+    tx: TenantTx,
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<{ voidedMinor: number; voidedCount: number; bookingIds: string[] }> {
+    const payments = await tx.payment.findMany({
+      where: {
+        status: PaymentStatus.paid,
+        testMode: true,
+        testCreditVoidedAt: null,
+        tender: { in: [...VOIDABLE_TENDERS] },
+        parts: { none: { order: { lines: { some: { kind: { in: [...NOT_VOIDED_LINES] } } } } } },
+      },
+      select: {
+        id: true,
+        tender: true,
+        paidAt: true,
+        customerProfile: { select: { id: true, mergedIntoId: true } },
+        parts: { select: { orderId: true } },
+      },
+      orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+    })
+    const orderIds = payments.flatMap((payment) => payment.parts.map((part) => part.orderId))
+    for (const orderId of [...new Set(orderIds)].sort())
+      await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+    const remaining = await this.remainingOf(tx, { paymentId: { in: payments.map((payment) => payment.id) } })
+    const times = await tx.booking.findMany({
+      where: { id: { in: remaining.flatMap((part) => (part.bookingId === null ? [] : [part.bookingId])) } },
+      select: { id: true, startsAt: true, endsAt: true },
+    })
+    const timeOf = new Map(times.map((row) => [row.id, row]))
+    let voidedMinor = 0
+    let voidedCount = 0
+    const bookingIds = new Set<string>()
+    for (const payment of payments) {
+      const parts = remaining.filter((part) => {
+        if (part.paymentId !== payment.id) return false
+        const time = part.bookingId === null ? undefined : timeOf.get(part.bookingId)
+        const toCome =
+          time !== undefined && ACTIVE.includes(part.bookingStatus ?? BookingStatus.cancelled) && time.startsAt > now
+        if (toCome) return true
+        if (payment.tender !== Tender.gateway) return false
+        const playedBeforePaid = time !== undefined && payment.paidAt !== null && time.endsAt <= payment.paidAt
+        return part.purpose === DuePartPurpose.fee || playedBeforePaid
+      })
+      if (parts.length === 0) continue
+      voidedMinor += await this.postVoid(tx, payment, parts, actor, now)
+      voidedCount += 1
+      await tx.payment.update({ where: { id: payment.id }, data: { testCreditVoidedAt: now } })
+      for (const { bookingId } of parts) if (bookingId !== null) bookingIds.add(bookingId)
+    }
+    return { voidedMinor, voidedCount, bookingIds: [...bookingIds] }
+  }
+
+  /** The payment's own kind with opposite signs on these parts, so the order owes them again; answers the sum. */
+  private async postVoid(
+    tx: TenantTx,
+    payment: TestPayment,
+    parts: readonly RemainingPart[],
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<number> {
+    const undone = parts.map(({ orderId, orderDuePartId, bookingId, remainingMinor }) => ({
+      orderId,
+      orderDuePartId,
+      bookingId,
+      amountMinor: 0 - remainingMinor,
+    }))
+    const amountMinor = parts.reduce((sum, part) => sum + part.remainingMinor, 0)
+    const { customerProfile } = payment
+    await this.ledger.post(tx, {
+      kind: payment.tender === Tender.credit ? LedgerTransactionKind.credit_spend : LedgerTransactionKind.payment,
+      actor,
+      occurredAt: now,
+      entries:
+        payment.tender === Tender.credit
+          ? creditSpendEntries(customerProfile.mergedIntoId ?? customerProfile.id, undone)
+          : paymentEntries({ tender: payment.tender, amountMinor: 0 - amountMinor, roundingMinor: 0 }, undone),
+    })
+    return amountMinor
   }
 
   /**
@@ -307,6 +421,7 @@ export class RefundsService {
       select: {
         orderId: true,
         reason: true,
+        payment: { select: { testMode: true, gatewayAccountId: true } },
         ledgerTransaction: {
           select: {
             entries: {
@@ -345,6 +460,9 @@ export class RefundsService {
     if (posted === null) throw new Error('A refund posted an amount, so its reversal posts one.')
     await tx.refund.update({ where: { id: refundId }, data: { reversalTransactionId: posted.transactionId } })
     if (SYSTEM_REASONS.includes(refund.reason)) return true
+    // Test money the switch has voided comes back as nothing: the credit is not restored (credit design §2.9).
+    if (refund.payment?.testMode && (await this.ledger.gatewayWentLive(tx, refund.payment.gatewayAccountId)))
+      return true
     const destination = await this.destinationOf(tx, refund.orderId, RefundTarget.original_method)
     // An anonymised profile can hold no balance: the money stays on the order, overpaid, for a person to pay out.
     if (destination?.topUp && destination.creditProfileId !== null)
@@ -433,8 +551,20 @@ export class RefundsService {
     if (destination === null) return null
     const walk = await this.walkOf(tx, req)
     if (walk.unbackedMinor > 0) return null
+    if (await this.isTestCreditOnLive(tx, walk.slices)) return null
     const tenders = walk.slices.map((slice) => slice.tender)
     return this.serves(destination, tenders, req.target, req.initiator) ? { walk, destination } : null
+  }
+
+  /**
+   * A test draw on credit that the switch left spent has no way back once the centre is live: credit is one sum, nothing
+   * can tell its test money from its real money, and it must not become credit again (credit design §2.9). A person decides.
+   */
+  private async isTestCreditOnLive(tx: TenantTx, slices: readonly RefundSlice[]): Promise<boolean> {
+    const paymentIds = slices.flatMap((s) => (s.tender === Tender.credit && s.paymentId !== null ? [s.paymentId] : []))
+    if (paymentIds.length === 0) return false
+    const tests = await tx.payment.count({ where: { id: { in: paymentIds }, testMode: true } })
+    return tests > 0 && (await this.ledger.gatewayWentLive(tx, null))
   }
 
   /** A booking's money, or an order's with no booking: never another order's, since many have none (passes design §8.4). */
@@ -545,7 +675,8 @@ export class RefundsService {
     where: Pick<Prisma.PaymentPartWhereInput, 'bookingId' | 'orderId' | 'paymentId'>,
   ): Promise<RemainingPart[]> {
     const parts = await tx.paymentPart.findMany({
-      where: { ...where, payment: { status: PaymentStatus.paid } },
+      // A payment the switch to live voided (`voidTestPayments`) has nothing left to give back.
+      where: { ...where, payment: { status: PaymentStatus.paid, testCreditVoidedAt: null } },
       select: {
         paymentId: true,
         orderId: true,

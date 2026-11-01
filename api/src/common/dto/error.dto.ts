@@ -231,6 +231,8 @@ export enum ErrorCodeEnum {
   CREDIT_NOTHING_EXPIRED = 'CREDIT_NOTHING_EXPIRED',
   CREDIT_UNAVAILABLE = 'CREDIT_UNAVAILABLE',
   CREDIT_PAYOUT_OFF = 'CREDIT_PAYOUT_OFF',
+  // credit design §2.9: a payout of credit with unvoided test money in it.
+  CREDIT_TEST_MONEY = 'CREDIT_TEST_MONEY',
   // details = the figure that holds now: [availableMinor] on a payout, [drawMinor] on a draw.
   CREDIT_CHANGED = 'CREDIT_CHANGED',
 }

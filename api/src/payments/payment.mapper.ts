@@ -27,6 +27,7 @@ export const MY_PAYMENT_SELECT = {
   currency: true,
   createdAt: true,
   paidAt: true,
+  testCreditVoidedAt: true,
   heldOrderId: true,
   redirectUrl: true,
   parts: {
@@ -84,10 +85,13 @@ export class PaymentMapper {
   mapMyPaymentToDto(row: MyPaymentRow): MyPaymentDto {
     const lateMoney = row.refunds.some((refund) => refund.reason === RefundReason.payment_too_late)
     const lines = row.parts.flatMap((part) => part.order.lines)
+    const topUp = lines.some((line) => line.kind === OrderLineKind.credit_top_up)
+    // Test money the switch to live took back paid for nothing, and the booking owes again. A top-up has its own wording.
+    const voided = row.testCreditVoidedAt !== null && !topUp
     return {
       id: row.id,
       status: row.status,
-      outcome: lateMoney ? PaymentOutcomeEnum.RETURNED : STATUS_OUTCOMES[row.status],
+      outcome: this.outcomeOf(row.status, lateMoney, voided),
       tender: row.tender,
       items: this.itemsOf(row),
       amountMinor: row.amountMinor,
@@ -101,9 +105,14 @@ export class PaymentMapper {
       holdExpiresAt: row.heldOrder?.bookings[0]?.holdExpiresAt ?? null,
       documents: row.documents.map((document) => this.desk.mapDocumentToDto(document)),
       refunds: row.refunds.map(({ amountMinor, target, status, tender }) => ({ amountMinor, target, status, tender })),
-      topUp: lines.some((line) => line.kind === OrderLineKind.credit_top_up),
+      topUp,
       productName: lines.find((line) => line.kind === OrderLineKind.product)?.label ?? null,
     }
+  }
+
+  private outcomeOf(status: PaymentStatus, lateMoney: boolean, voided: boolean): PaymentOutcomeEnum {
+    if (lateMoney) return PaymentOutcomeEnum.RETURNED
+    return voided ? PaymentOutcomeEnum.FAILED : STATUS_OUTCOMES[status]
   }
 
   /** A held order's payment has no parts until it is paid, and its courts are what it is for. */

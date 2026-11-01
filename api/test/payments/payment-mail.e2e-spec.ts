@@ -359,6 +359,13 @@ describe('Payment e-mails', () => {
     it('a payout: the `refund_issued` mail goes out with its credit note, saying where the money went', async () => {
       await h.onJih((tx) => tx.centreSettings.update({ where: { centreId: JIH }, data: { creditPayoutAllowed: true } }))
       await setBalance(50000)
+      // Earlier cases' test top-ups refuse a payout (credit design §2.9); this balance is real money.
+      await h.onJih((tx) =>
+        tx.payment.updateMany({
+          where: { customerProfileId: JANA, testMode: true, testCreditVoidedAt: null },
+          data: { testCreditVoidedAt: new Date() },
+        }),
+      )
       await deliver()
       const res = await request(h.app.getHttpServer())
         .post(centreUrl('jih', `/reception/customers/${JANA}/credit/payouts`))

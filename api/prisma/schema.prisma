@@ -2349,6 +2349,8 @@ model Refund {
   sendAttempts          Int                @default(0) @map("send_attempts")
   sendingAt             DateTime?          @map("sending_at") @db.Timestamptz(3)
   acceptedAt            DateTime?          @map("accepted_at") @db.Timestamptz(3)
+  /// Test money refunded to credit, voided at the switch to live (credit design §2.9); null on everything else.
+  testCreditVoidedAt    DateTime?          @map("test_credit_voided_at") @db.Timestamptz(3)
   clientRequestId       String?            @map("client_request_id")
   providerRefundId      String?            @map("provider_refund_id")
   centre                Centre             @relation(fields: [centreId], references: [id], onDelete: Restrict)

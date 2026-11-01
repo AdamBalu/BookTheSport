@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { LedgerTransactionKind } from '../../../generated/prisma'
 import type { OutstandingRow, TenantTx } from '../settlement/settlement.port'
 import {
+  gatewayWentLive,
   OpenItemRow,
   openItems,
   outstandingRows,
@@ -41,6 +42,11 @@ export class LedgerService {
       entries: writeOffEntries(orderId, shares),
       ...posting,
     })
+  }
+
+  /** Whether test money has been overtaken by real money; holds the account rows' lock until commit. */
+  gatewayWentLive(tx: TenantTx, pinnedAccountId: string | null): Promise<boolean> {
+    return gatewayWentLive(tx, pinnedAccountId)
   }
 
   /** What is outstanding per (order, due part, booking), due or not: the desk's due list reads it. */

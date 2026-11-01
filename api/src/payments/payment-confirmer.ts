@@ -191,7 +191,7 @@ export class PaymentConfirmer {
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
     // Past the check above, only a top-up can still be test money on a live centre.
     if (payment.heldOrderId === null && payment.testMode && payment.gatewayAccountId !== null) {
-      if (await this.credentials.wentLive(tx, payment.gatewayAccountId))
+      if (await this.ledger.gatewayWentLive(tx, payment.gatewayAccountId))
         await this.topUps.voidTestTopUp(tx, payment.id, SYSTEM, now)
     }
     const confirmed = held?.outcome === 'confirmed' ? held : null
@@ -237,7 +237,7 @@ export class PaymentConfirmer {
   private async isTestMoneyOnLive(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
     if (!payment.testMode || payment.gatewayAccountId === null) return false
     if (payment.heldOrderId === null && (await this.isTopUp(tx, payment))) return false
-    return this.credentials.wentLive(tx, payment.gatewayAccountId)
+    return this.ledger.gatewayWentLive(tx, payment.gatewayAccountId)
   }
 
   private async isTopUp(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {

@@ -46,6 +46,7 @@ export const DESK_PAYMENT_SELECT = {
   currency: true,
   paidAt: true,
   testMode: true,
+  testCreditVoidedAt: true,
   customerProfile: { select: DESK_CUSTOMER_SELECT },
   recordedByStaff: { select: STAFF_NAME_SELECT },
   parts: {
@@ -157,7 +158,9 @@ export class DeskPaymentsMapper {
         orderId: part.orderId,
         amountMinor: part.amountMinor,
       })),
-      refundableMinor: Math.max(0, row.amountMinor - row.roundingMinor - refunded),
+      // Test money the switch to live voided has nothing left to give back.
+      refundableMinor:
+        row.testCreditVoidedAt === null ? Math.max(0, row.amountMinor - row.roundingMinor - refunded) : 0,
       refunds: row.refunds.map((refund): DeskRefundDto => ({
         id: refund.id,
         paymentId: refund.paymentId,

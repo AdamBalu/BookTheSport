@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
@@ -9,9 +10,16 @@ import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { BOOKINGS_PATH, ORDERS_PATH } from '../../src/booking/config'
 import { addDays, todayIn } from '../../src/catalogue/availability/local-time'
 import { AppConfigService } from '../../src/config/app-config.service'
-import { COMGATE_NOTIFY_PATH, ORDER_PAY_PATH, PAYMENT_GATEWAY_PATH } from '../../src/payments/config'
+import {
+  COMGATE_NOTIFY_PATH,
+  ORDER_PAY_PATH,
+  PAYMENT_GATEWAY_PATH,
+  PAYMENT_REFUNDS_PATH,
+  PAYMENTS_PATH,
+} from '../../src/payments/config'
 import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { creditBalance } from '../../src/sales/ledger/balances'
 import { createTestApp } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
@@ -96,14 +104,14 @@ describe('Test money and the switch to live on real PostgreSQL', () => {
     throw new Error('Nothing waited for the account: the landing took no lock on it.')
   }
   /** Holds the switch open, uncommitted, while a payment lands; `commit` says how it ends. */
-  const landsDuringSwitch = async (paymentId: string, commit: boolean) => {
+  const duringSwitch = async <T>(work: () => Promise<T>, commit: boolean): Promise<T> => {
     const ROLLED_BACK = new Error('rolled back on purpose')
-    let landing: Promise<unknown> = Promise.resolve()
+    const running: Promise<T>[] = []
     const switching = db
       .$transaction(
         async (tx) => {
           await tx.$executeRaw`UPDATE payment_gateway_account SET test_mode = false WHERE centre_id = ${JIH}::uuid AND archived_at IS NULL`
-          landing = app.get(PaymentConfirmer, { strict: false }).sync(JIH, paymentId, 'reconcile')
+          running.push(work())
           await untilLandingWaits()
           if (!commit) throw ROLLED_BACK
         },
@@ -113,8 +121,12 @@ describe('Test money and the switch to live on real PostgreSQL', () => {
         if (err !== ROLLED_BACK) throw err
       })
     await switching
-    return landing
+    const [work0] = running
+    if (work0 === undefined) throw new Error('The work never started.')
+    return work0
   }
+  const landsDuringSwitch = (paymentId: string, commit: boolean) =>
+    duringSwitch(() => app.get(PaymentConfirmer, { strict: false }).sync(JIH, paymentId, 'reconcile'), commit)
 
   beforeAll(async () => {
     app = await createTestApp()
@@ -176,6 +188,33 @@ describe('Test money and the switch to live on real PostgreSQL', () => {
       documents: 1,
       transactions: 1,
     })
+    expect(await ledgerSum()).toBe(0)
+  })
+
+  it('a refund of test money during a switch waits for it, and cannot become credit', async () => {
+    const { paymentId, note } = await paidAtGateway()
+    await request(app.getHttpServer())
+      .post(centreUrl('jih', `/${COMGATE_NOTIFY_PATH}`))
+      .send(note)
+      .expect(200)
+    const { amountMinor, customerProfileId } = await inCentre(db, JIH, (tx) =>
+      tx.payment.findUniqueOrThrow({ where: { id: paymentId } }),
+    )
+    const before = await inCentre(db, JIH, (tx) => creditBalance(tx, customerProfileId))
+
+    const refund = await duringSwitch(
+      () =>
+        request(app.getHttpServer())
+          .post(centreUrl('jih', `/${PAYMENTS_PATH}/${paymentId}/${PAYMENT_REFUNDS_PATH}`))
+          .set(getAuthHeader('test-reception-refund'))
+          .send({ clientRequestId: randomUUID(), amountMinor, target: 'credit', reason: 'closure' })
+          .then((res) => res),
+      true,
+    )
+
+    expect(refund.status).toBe(201)
+    expect(refund.body).toEqual([expect.objectContaining({ target: 'original_method', tender: 'gateway' })])
+    expect(await inCentre(db, JIH, (tx) => creditBalance(tx, customerProfileId))).toBe(before)
     expect(await ledgerSum()).toBe(0)
   })
 

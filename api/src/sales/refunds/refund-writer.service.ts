@@ -56,7 +56,8 @@ export class RefundWriter {
     clientRequestId: string | null,
   ): Promise<Refund> {
     const route = tenderRefund(slice.tender)
-    const toCredit = route.onlyToCredit || (context.target === RefundTarget.credit && !route.onlyBack)
+    const askedCredit = route.onlyToCredit || (context.target === RefundTarget.credit && !route.onlyBack)
+    const toCredit = askedCredit && !(await this.isTestGatewayMoneyOnLive(tx, slice))
     const tender =
       toCredit || slice.tender === IMPORTED_MONEY || slice.tender === DEAD_VOUCHER_MONEY ? null : slice.tender
     const roundingMinor =
@@ -115,6 +116,22 @@ export class RefundWriter {
         anchors: { customerProfileId: holder.customerProfileId },
       })
     return refund
+  }
+
+  /**
+   * Test money refunded once the centre is live goes back the way it came, to the test gateway, and never becomes credit
+   * that could pay for a real court (credit design §2.9). No money moves, and the customer's refund still has its row.
+   */
+  private async isTestGatewayMoneyOnLive(
+    tx: TenantTx,
+    slice: Pick<RefundSlice, 'paymentId' | 'tender'>,
+  ): Promise<boolean> {
+    if (slice.tender !== Tender.gateway || slice.paymentId === null) return false
+    const { testMode, gatewayAccountId } = await tx.payment.findUniqueOrThrow({
+      where: { id: slice.paymentId },
+      select: { testMode: true, gatewayAccountId: true },
+    })
+    return testMode && (await this.ledger.gatewayWentLive(tx, gatewayAccountId))
   }
 
   /** The account the money lands on: a voucher's own, read from its payment, the tender's, or the holder's credit. */

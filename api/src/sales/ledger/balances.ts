@@ -240,7 +240,12 @@ const RESERVATION_WINDOW_MS = 8 * 24 * 60 * 60 * 1000
  * never below 0. A reservation has no release path because it needs none: a payment that stops being live stops counting.
  * One statement, so a reader sees one snapshot; `created_at` is a UTC `timestamp`, hence the `AT TIME ZONE`.
  */
-export async function creditAvailable(tx: TenantTx, profileId: string, now: Date): Promise<number> {
+export async function creditAvailable(
+  tx: TenantTx,
+  profileId: string,
+  now: Date,
+  reservations: 'all' | 'real_money' = 'all',
+): Promise<number> {
   const liveSince = new Date(now.getTime() - RESERVATION_WINDOW_MS)
   const [row] = await tx.$queryRaw<{ balance: bigint | null; reserved: bigint | null }[]>`
     SELECT
@@ -256,9 +261,23 @@ export async function creditAvailable(tx: TenantTx, profileId: string, now: Date
              AND (c.id = ${profileId}::uuid OR c.merged_into_id = ${profileId}::uuid)
          )
          AND p.credit_reserved_minor > 0
+         AND (${reservations} = 'all' OR p.test_mode = false)
          AND p.status IN ('created', 'pending')
          AND p.created_at > (${liveSince}::timestamptz AT TIME ZONE 'UTC')) AS reserved`
   return Math.max(0, negate(minorOf(row?.balance ?? null)) - minorOf(row?.reserved ?? null))
+}
+
+/**
+ * Whether test money has been overtaken by real money (payments design §3, §5.3, credit design §2.9): the centre's active
+ * account is live, or the row a payment is pinned to is, because a rotation leaves that row archived in the mode it had.
+ * `FOR SHARE` until commit: a switch running now waits for what is written under this, or is seen as live here.
+ */
+export async function gatewayWentLive(tx: TenantTx, pinnedAccountId: string | null): Promise<boolean> {
+  const accounts = await tx.$queryRaw<{ test_mode: boolean }[]>`
+    SELECT test_mode FROM payment_gateway_account
+    WHERE centre_id = app_current_centre_id() AND (archived_at IS NULL OR id = ${pinnedAccountId}::uuid)
+    FOR SHARE`
+  return accounts.some(({ test_mode }) => !test_mode)
 }
 
 /** −Σ one holding's accounts per id: what it still holds, 0 without entries. The column is one of two fixed names. */

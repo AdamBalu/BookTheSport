@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
@@ -185,6 +186,7 @@ describe('Test money landing after the switch to live', () => {
     const product = await f.mix8({ name: `Mix 8 ${String((slot += 1))}` })
     const paymentId = startedId(
       await post(`/${ME_PATH}/${MY_PRODUCT_ORDERS_PATH}`, 'test-customer').send({
+        clientRequestId: randomUUID(),
         productId: product.id,
         channel: 'all',
         acceptTermsVersion: null,
@@ -392,31 +394,35 @@ describe('Test money landing after the switch to live', () => {
       expect(await moneyFacts()).toEqual(before)
     })
 
-    it.each(PATHS)('landed before the switch by the %s: it stays as it is, whatever arrives after', async (path) => {
-      const started = await start[kind]()
-      const note = noteOf(comgateFake.pay(started.transId))
-      const landed =
-        path === 'notification' ? (await push(note).expect(200), await readMine(started)) : await refresh(started)
-      expect(landed).toMatchObject({ status: 'paid', outcome: 'paid' })
-      const [receipt] = landed.documents
-      expect(receipt?.number).toMatch(/^TEST-/)
-      await goLive()
-      const before = await moneyFacts()
-      const booking = started.bookingId === null ? null : await bookingOf(started.bookingId)
-      // A debt's booking was played: paid, it is complete.
-      const paidStatus = kind === 'debt' ? 'completed' : 'confirmed_paid'
-      if (booking !== null) expect(booking.status).toBe(paidStatus)
+    it.each(PATHS)(
+      'landed before the switch by the %s: what arrives after the switch changes nothing',
+      async (path) => {
+        const started = await start[kind]()
+        const note = noteOf(comgateFake.pay(started.transId))
+        const landed =
+          path === 'notification' ? (await push(note).expect(200), await readMine(started)) : await refresh(started)
+        expect(landed).toMatchObject({ status: 'paid', outcome: 'paid' })
+        const [receipt] = landed.documents
+        expect(receipt?.number).toMatch(/^TEST-/)
+        await goLive()
+        const before = await moneyFacts()
+        const booking = started.bookingId === null ? null : await bookingOf(started.bookingId)
+        // The switch has dealt with it, once (test-money-at-switch): a court or a debt owes again, a product stays delivered.
+        const outcome = kind === 'product order' ? 'paid' : 'failed'
+        const bookingStatus = kind === 'debt' ? 'completed' : 'confirmed_unpaid'
+        if (booking !== null) expect(booking.status).toBe(bookingStatus)
 
-      await push(note).expect(200)
-      await app.get(PaymentConfirmer, { strict: false }).sync(JIH, started.paymentId, 'reconcile')
+        await push(note).expect(200)
+        await app.get(PaymentConfirmer, { strict: false }).sync(JIH, started.paymentId, 'reconcile')
 
-      expect(await readMine(started)).toMatchObject({ status: 'paid', outcome: 'paid', documents: landed.documents })
-      expect(await moneyFacts()).toEqual(before)
-      if (booking !== null)
-        expect(await bookingOf(booking.id)).toMatchObject({ status: paidStatus, version: booking.version })
-      if (kind === 'product order') expect(await passesOf(started.orderId)).toBe(1)
-      expect(await ledgerSum()).toBe(0)
-    })
+        expect(await readMine(started)).toMatchObject({ status: 'paid', outcome, documents: landed.documents })
+        expect(await moneyFacts()).toEqual(before)
+        if (booking !== null)
+          expect(await bookingOf(booking.id)).toMatchObject({ status: bookingStatus, version: booking.version })
+        if (kind === 'product order') expect(await passesOf(started.orderId)).toBe(1)
+        expect(await ledgerSum()).toBe(0)
+      },
+    )
   })
 
   describe('a held booking', () => {

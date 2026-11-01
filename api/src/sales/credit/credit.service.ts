@@ -117,6 +117,14 @@ export class CreditService {
     return creditBalance(tx, profileId)
   }
 
+  /**
+   * `available` at the switch to live: a test payment still open reserves nothing, because it can never confirm once the
+   * centre is live (`PaymentConfirmer`). Left reserved, its sum would stay on the balance when it lapses.
+   */
+  availableAtSwitch(tx: TenantTx, profileId: string, now: Date): Promise<number> {
+    return creditAvailable(tx, profileId, now, 'real_money')
+  }
+
   available(tx: TenantTx, profileId: string, now: Date): Promise<number> {
     return creditAvailable(tx, profileId, now)
   }
