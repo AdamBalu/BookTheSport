@@ -179,9 +179,13 @@ input {
 }
 
 @media (prefers-color-scheme: dark) {
-  .bts-court {
+  :root:not([data-bts-color-mode='light']) .bts-court {
     --bts-court-opacity: 0.05;
   }
+}
+
+:root[data-bts-color-mode='dark'] .bts-court {
+  --bts-court-opacity: 0.05;
 }
 
 /* screen-sign-in BG3 lights (owner 2026-10-30, design-language §5.4): three faint points of light in the centre accent
@@ -701,9 +705,13 @@ input {
 }
 
 @media (prefers-color-scheme: dark) {
-  .bts-lights {
+  :root:not([data-bts-color-mode='light']) .bts-lights {
     --bts-light-peak: 0.23;
   }
+}
+
+:root[data-bts-color-mode='dark'] .bts-lights {
+  --bts-light-peak: 0.23;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1394,9 +1402,13 @@ input {
 }
 
 @media (prefers-color-scheme: dark) {
-  .bts-alert-error {
+  :root:not([data-bts-color-mode='light']) .bts-alert-error {
     background: color-mix(in srgb, var(--bts-danger) 18%, var(--bts-surface));
   }
+}
+
+:root[data-bts-color-mode='dark'] .bts-alert-error {
+  background: color-mix(in srgb, var(--bts-danger) 18%, var(--bts-surface));
 }
 
 /* selectable options (mockup: .card.tap.selectable) */

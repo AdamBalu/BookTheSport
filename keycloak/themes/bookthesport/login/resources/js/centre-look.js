@@ -2,7 +2,11 @@
    centre origin from redirect_uri or, on later pages, from sessionStorage, fetches that origin's centre-context JSON,
    validates every value and applies it only as CSS custom properties, the data-bts-font-pair attribute, textContent
    and an <img> built through the DOM. Anything missing or invalid leaves the base design. Loaded synchronously in
-   <head>, so it runs before the body is parsed. */
+   <head>, so it runs before the body is parsed.
+
+   It also carries the visitor's light or dark choice from the app: bts_color_mode on the authorization URL, kept in
+   sessionStorage for the later pages of the flow. Only the exact values below become the data-bts-color-mode attribute
+   that tokens.css and bts.css select on; without one the pages follow prefers-color-scheme. */
 ;(() => {
   'use strict'
 
@@ -24,6 +28,9 @@
   const UNTRUSTED_QUERY_PAGES = ['error', 'info']
   const FONT_PAIRS = ['manrope', 'outfit_inter', 'sora_source_sans_3', 'fraunces_inter']
   const SCHEMES = ['light', 'dark']
+  const COLOR_MODE_PARAM = 'bts_color_mode'
+  const COLOR_MODE_KEY = 'bts-color-mode'
+  const COLOR_MODE_ATTRIBUTE = 'data-bts-color-mode'
   const PALETTE_FIELDS = ['accent', 'onAccent', 'accentTint', 'accentStrong', 'accentInk', 'secondary', 'onSecondary']
   const APPLIED_FIELDS = {
     accent: 'accent',
@@ -273,6 +280,28 @@
       .catch(() => ({ ok: false }))
   }
 
+  const chosenMode = (value) => (SCHEMES.indexOf(value) >= 0 ? value : null)
+
+  // The authorization endpoint starts a flow, so its query decides: "system" or a missing or unknown value ends an
+  // earlier choice stored in this tab. Unlike the origin, the mode stays on error.ftl: no value here can do harm.
+  const resolveColorMode = () => {
+    if (root.getAttribute('data-bts-page') === null) return null
+    const client = root.getAttribute('data-bts-client') || ''
+    if (client !== '' && client !== WEB_CLIENT) {
+      storageSet(COLOR_MODE_KEY, null)
+      return null
+    }
+    if (!VALIDATED_PATH.test(window.location.pathname)) return chosenMode(storageGet(COLOR_MODE_KEY))
+    const mode = chosenMode(new URLSearchParams(window.location.search).get(COLOR_MODE_PARAM))
+    storageSet(COLOR_MODE_KEY, mode)
+    return mode
+  }
+
+  const applyColorMode = () => {
+    const mode = resolveColorMode()
+    if (mode !== null) root.setAttribute(COLOR_MODE_ATTRIBUTE, mode)
+  }
+
   const start = () => {
     const origin = resolveOrigin()
     if (origin === null) return
@@ -297,6 +326,7 @@
   }
 
   try {
+    applyColorMode()
     start()
   } catch {
     reveal()

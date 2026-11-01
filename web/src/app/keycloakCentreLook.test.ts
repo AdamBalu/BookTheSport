@@ -149,6 +149,7 @@ beforeEach(() => {
   root().removeAttribute('style')
   root().removeAttribute('class')
   root().removeAttribute('data-bts-font-pair')
+  root().removeAttribute('data-bts-color-mode')
   root().setAttribute('data-bts-page', 'login')
   root().setAttribute('data-bts-client', WEB_CLIENT)
   sessionStorage.clear()
@@ -545,5 +546,99 @@ describe('centre-look.js (Keycloak theme)', () => {
     expect(document.querySelectorAll('img')).toHaveLength(0)
     expect(document.querySelector('[data-bts-centre-logo="lg"]')?.textContent).toBe('SS')
     expect(document.querySelector('[data-bts-centre-logo="sm"]')?.textContent).toBe('SS')
+  })
+
+  describe('carries the colour mode chosen in the app', () => {
+    const MODE_KEY = 'bts-color-mode'
+    const colorMode = () => root().getAttribute('data-bts-color-mode')
+    const withMode = (mode: string) => `${withRedirect(ORIGIN)}&bts_color_mode=${encodeURIComponent(mode)}`
+    const run = () => runScript(() => new Promise<Response>(() => undefined))
+
+    it.each(['light', 'dark'])('applies %s synchronously and keeps it for the later pages', (mode) => {
+      openLogin(withMode(mode))
+
+      run()
+
+      expect(colorMode()).toBe(mode)
+      expect(sessionStorage.getItem(MODE_KEY)).toBe(mode)
+    })
+
+    it.each(['login-otp', 'error', 'info', 'login-reset-password', 'register'])(
+      'takes the stored mode on the later page %s',
+      (page) => {
+        sessionStorage.setItem(MODE_KEY, 'dark')
+        root().setAttribute('data-bts-page', page)
+        openLaterPage('?session_code=abc')
+
+        run()
+
+        expect(colorMode()).toBe('dark')
+      },
+    )
+
+    it('ignores the parameter on a later page', () => {
+      sessionStorage.setItem(MODE_KEY, 'light')
+      openLaterPage('?session_code=abc&bts_color_mode=dark')
+
+      run()
+
+      expect(colorMode()).toBe('light')
+      expect(sessionStorage.getItem(MODE_KEY)).toBe('light')
+    })
+
+    it.each(['system', 'DARK', 'dark ', 'dark;color:red', '"><script>alert(1)</script>', ''])(
+      'sets no attribute for %j and ends an earlier choice',
+      (mode) => {
+        sessionStorage.setItem(MODE_KEY, 'dark')
+        openLogin(withMode(mode))
+
+        const { errors } = run()
+
+        expect(colorMode()).toBeNull()
+        expect(sessionStorage.getItem(MODE_KEY)).toBeNull()
+        expect(errors).toEqual([])
+      },
+    )
+
+    it('follows the system on a direct visit with no stored mode', () => {
+      openLaterPage('?session_code=abc')
+
+      run()
+
+      expect(colorMode()).toBeNull()
+    })
+
+    it('ignores a tampered stored value', () => {
+      sessionStorage.setItem(MODE_KEY, 'dark;color:red')
+      openLaterPage('?session_code=abc')
+
+      run()
+
+      expect(colorMode()).toBeNull()
+    })
+
+    it('neither reads nor keeps a mode for another client', () => {
+      sessionStorage.setItem(MODE_KEY, 'dark')
+      root().setAttribute('data-bts-client', 'account-console')
+      openLogin('?client_id=account-console&bts_color_mode=dark')
+
+      run()
+
+      expect(colorMode()).toBeNull()
+      expect(sessionStorage.getItem(MODE_KEY)).toBeNull()
+    })
+
+    it('still applies the mode when storage is unavailable', () => {
+      const denied = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+        throw new Error('denied')
+      })
+      openLogin(withMode('dark'))
+
+      const { errors } = run()
+      denied.mockRestore()
+
+      expect(colorMode()).toBe('dark')
+      expect(errors).toEqual([])
+    })
   })
 })

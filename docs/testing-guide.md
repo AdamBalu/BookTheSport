@@ -29,7 +29,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
   - `test-claimer`: has a desk profile waiting to be linked to the account.
   - `test-customer-erase`: has profiles at Jih and Sever, an upcoming booking and an unpaid fee; for trying Moje data.
 - **Fresh demo data.** `cd api && npm run seed` resets the demo data. It is safe to run any time.
-- **Dark mode.** The site follows your system theme, so switch the OS to dark mode to see the dark design.
+- **Dark mode.** The site follows your system theme, so switch the OS to dark mode to see the dark design. A mode chosen under Vzhled in the profile also carries over to the Keycloak sign-in pages when you sign in.
 
 ## 2. What you can try now
 

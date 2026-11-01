@@ -1,15 +1,22 @@
 import { readFileSync } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { FontPair } from 'src/api/model'
 
 import { renderTestAccountsFtl, TEST_ACCOUNTS_FTL, testAccounts } from '../../scripts/keycloak-test-accounts.ts'
-import { fontAssets, fontPairStacks, renderTokensCss, TOKENS_CSS } from '../../scripts/keycloak-theme-assets.ts'
+import {
+  fontAssets,
+  fontPairStacks,
+  renderTokensCss,
+  THEME_RESOURCES,
+  TOKENS_CSS,
+} from '../../scripts/keycloak-theme-assets.ts'
 import { basePalette } from './basePalette'
 import { FONT_PAIRS } from './fontPairs'
 import { mockupTokens, tokens } from './tokens'
 
 // core.autocrlf may check the committed file out with CRLF; the generator writes LF.
+const BTS_CSS = join(THEME_RESOURCES, 'css', 'bts.css')
 const committed = (path: string) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 
 describe('Keycloak theme assets', () => {
@@ -53,6 +60,25 @@ describe('Keycloak theme assets', () => {
     expect(css).toContain(`--bts-success-soft: ${mockupTokens.color.light.successSoft};`)
     expect(css).toContain(`--bts-button-height: ${tokens.space.buttonHeight.toString()}px;`)
     expect(css).toContain(`--bts-disabled-opacity: ${mockupTokens.space.disabledOpacity.toString()};`)
+  })
+
+  it('lets the mode chosen in the app override the system in tokens.css and bts.css', () => {
+    const tokensCss = renderTokensCss()
+    const chosen = (mode: 'light' | 'dark') =>
+      tokensCss.split(`:root[data-bts-color-mode='${mode}'] {`)[1]?.split('}')[0]
+
+    expect(tokensCss).toContain("@media (prefers-color-scheme: dark) {\n  :root:not([data-bts-color-mode='light']) {")
+    expect(chosen('light')).toContain('color-scheme: light;')
+    expect(chosen('dark')).toContain('color-scheme: dark;')
+    expect(chosen('dark')).toContain(`--bts-canvas: ${tokens.color.dark.canvas};`)
+    expect(chosen('dark')).toContain(`--bts-accent: var(--bts-brand-dark-accent, ${basePalette.dark.accent});`)
+
+    const css = committed(BTS_CSS)
+    for (const selector of ['.bts-court', '.bts-lights', '.bts-alert-error']) {
+      expect(css).toContain(`:root:not([data-bts-color-mode='light']) ${selector} {`)
+      expect(css).toContain(`:root[data-bts-color-mode='dark'] ${selector} {`)
+    }
+    expect(css.match(/prefers-color-scheme/g)).toHaveLength(3)
   })
 
   it.each(['light', 'dark'] as const)(

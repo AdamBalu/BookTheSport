@@ -181,11 +181,16 @@ export const renderTokensCss = () => {
     ].join('\n'),
     [
       '@media (prefers-color-scheme: dark) {',
-      '  :root {',
+      "  :root:not([data-bts-color-mode='light']) {",
       ...[...colors('dark'), ...shadows('dark')].map((line) => `  ${line}`),
       '  }',
       '}',
     ].join('\n'),
+    // centre-look.js sets the attribute from the mode chosen in the app; without it the media query above decides.
+    [":root[data-bts-color-mode='light'] {", '  color-scheme: light;', '}'].join('\n'),
+    [":root[data-bts-color-mode='dark'] {", '  color-scheme: dark;', ...colors('dark'), ...shadows('dark'), '}'].join(
+      '\n',
+    ),
     ...fontPairBlocks(),
   ]
   return `${blocks.join('\n\n')}\n`
