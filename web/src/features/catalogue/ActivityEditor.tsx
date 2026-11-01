@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useActivitiesUpdate } from 'src/api/endpoints/catalogue/catalogue'
 import { DiscardChangesDialog } from 'src/components/DiscardChangesDialog'
 import { SectionColumn } from 'src/components/SectionColumn'
+import { Split } from 'src/components/SplitList.styles'
 import { useItemDialog } from 'src/components/useItemDialog'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
@@ -20,6 +21,7 @@ import {
 } from './activitySettings.schema'
 import { AddOnDialog } from './AddOnDialog'
 import { AddOnsCard } from './AddOnsCard'
+import { BookableCard } from './BookableCard'
 import { lengthsBetween } from './catalogue.format'
 import { CatalogueHeader } from './CatalogueHeader'
 import { CourtsCard } from './CourtsCard'
@@ -28,7 +30,6 @@ import { NewActivityDialog } from './NewActivityDialog'
 import { PaymentCard } from './PaymentCard'
 import { PickModeCard } from './PickModeCard'
 import { ResourceDialog } from './ResourceDialog'
-import { Split } from './ResourcesView.styles'
 import { useActivityArchive } from './useActivityArchive'
 import { useCatalogueRefresh } from './useCatalogueRefresh'
 
@@ -133,7 +134,11 @@ export const ActivityEditor = ({
         onNew={() => {
           nameDialog.show(null)
         }}
-        save={{ disabled: !formState.isDirty, saving: save.isPending, onSave: () => void onSubmit() }}
+        save={
+          selected.bookable
+            ? { disabled: !formState.isDirty, saving: save.isPending, onSave: () => void onSubmit() }
+            : undefined
+        }
       />
       <Split>
         <ActivityList
@@ -151,16 +156,21 @@ export const ActivityEditor = ({
             }}
             onArchiveToggle={toggleArchive}
           />
-          <CourtsCard
-            activity={selected}
-            activities={everyActivity}
-            resources={resources}
-            onOpen={resourceDialog.show}
-          />
-          <GranularityCard control={control} onLengthsChange={adjustLengths} />
-          <PickModeCard control={control} />
-          <AddOnsCard activity={selected} onOpen={addOnDialog.show} />
-          <PaymentCard key={selected.id} activity={selected} />
+          <BookableCard key={`bookable-${selected.id}`} activity={selected} />
+          {selected.bookable && (
+            <>
+              <CourtsCard
+                activity={selected}
+                activities={everyActivity}
+                resources={resources}
+                onOpen={resourceDialog.show}
+              />
+              <GranularityCard control={control} onLengthsChange={adjustLengths} />
+              <PickModeCard control={control} />
+              <AddOnsCard activity={selected} onOpen={addOnDialog.show} />
+              <PaymentCard key={selected.id} activity={selected} />
+            </>
+          )}
         </SectionColumn>
       </Split>
       <NewActivityDialog

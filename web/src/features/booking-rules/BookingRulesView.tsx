@@ -47,7 +47,7 @@ export const BookingRulesView = () => {
     return <BookingRulesSkeleton />
 
   const activityOptions = activities.data.data
-    .filter((activity) => activity.archivedAt === null)
+    .filter((activity) => activity.archivedAt === null && activity.bookable)
     .map((activity) => ({
       value: activity.id,
       label: activity.name,

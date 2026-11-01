@@ -4,9 +4,8 @@ import { Skeleton } from '@mui/material'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { SectionColumn } from 'src/components/SectionColumn'
+import { Split } from 'src/components/SplitList.styles'
 import { StackCard } from 'src/components/StackCard'
-
-import { Split } from './ResourcesView.styles'
 
 const { space } = mockupTokens
 const LIST_ROWS = 6

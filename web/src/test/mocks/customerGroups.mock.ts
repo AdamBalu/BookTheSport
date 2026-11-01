@@ -45,6 +45,7 @@ export const studenti = group(1, 'Studenti', {
   memberCount: 612,
 })
 export const clenove = group(2, 'Členové', { memberCount: 148 })
+export const membershipGroup = group(6, 'Klub', { joinRule: 'membership', memberCount: 148 })
 export const vsLiga = group(3, 'VŠ liga', {
   validity: rule('until_date', { untilDate: '2027-06-30' }),
   memberCount: 36,

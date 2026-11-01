@@ -15,6 +15,7 @@ import { AppDialog } from 'src/components/AppDialog'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { ChoiceCards } from 'src/components/form/ChoiceCards'
 import { FormTextField } from 'src/components/form/FormTextField'
+import { ReadRow } from 'src/components/ReadRow'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 import { centreToday } from 'src/utils/localTime'
 
@@ -37,7 +38,7 @@ import type { CreatableGroupJoinRule, CustomerGroupDto, GroupValidityKind } from
 
 type GroupDialogProps = { open: boolean; group: CustomerGroupDto | null; onClose: () => void }
 
-const JOIN_RULES = ['manual', 'desk_verified'] as const satisfies CreatableGroupJoinRule[]
+const JOIN_RULES = ['manual', 'desk_verified', 'membership'] as const satisfies CreatableGroupJoinRule[]
 
 // Where an invalid rule belongs on the form: the kind's own input, or the kind itself.
 const VALIDITY_FIELD: Record<GroupValidityKind, 'untilDate' | 'untilMmdd' | 'months' | 'kind'> = {
@@ -103,9 +104,10 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
     if (Object.keys(data).length === 0) close()
     else update.mutate({ groupId: group.id, data }, feedback('customerGroups.saved'))
   })
-  // The join rule decides whether a document's expiry can be the rule; a manual group falls back to "Trvale".
+  // The join rule decides whether a document's expiry can be the rule; a manual group falls back to "Trvale", and the
+  // api takes a membership group only with that rule: the membership sets the dates (G-V12).
   const changeJoinRule = (next: string) => {
-    if (next === 'manual' && getValues('kind') === 'document') setValue('kind', 'permanent')
+    if (next === 'membership' || (next === 'manual' && getValues('kind') === 'document')) setValue('kind', 'permanent')
   }
   // A recompute was chosen for the rule then on screen; a changed rule starts again from new members only (XC-26).
   const changeRule = () => {
@@ -155,6 +157,7 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
             name="joinRule"
             label={t('customerGroups.dialog.joinRule')}
             raised
+            threeInRow
             onChange={changeJoinRule}
             options={JOIN_RULES.map((value) => ({
               value,
@@ -167,22 +170,49 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
           </Typography>
         </FieldStack>
       )}
-      <ValidityFields
-        control={control}
-        joinRule={joinRule}
-        kind={kind}
-        draft={draft}
-        saved={group?.validity ?? null}
-        today={today}
-        timezone={timezone}
-        onRuleChange={changeRule}
-      />
+      {group?.joinRule === 'membership' ? (
+        <div>
+          <ReadRow>
+            <Typography variant="body2" color="textSecondary" component="span">
+              {t('customerGroups.dialog.joinRule')}
+            </Typography>
+            <span>{t('customerGroups.joinRule.membership')}</span>
+          </ReadRow>
+          <ReadRow>
+            <Typography variant="body2" color="textSecondary" component="span">
+              {t('customerGroups.column.validity')}
+            </Typography>
+            <span>{t('customerGroups.validity.membership')}</span>
+          </ReadRow>
+        </div>
+      ) : (
+        joinRule !== 'membership' && (
+          <ValidityFields
+            control={control}
+            joinRule={joinRule}
+            kind={kind}
+            draft={draft}
+            saved={group?.validity ?? null}
+            today={today}
+            timezone={timezone}
+            onRuleChange={changeRule}
+          />
+        )
+      )}
       {group && asksImpact && (
         <ImpactCard control={control} memberCount={group.memberCount} rule={draft} impact={impact} />
       )}
-      <Typography variant="caption" component="p">
-        {t(group ? 'customerGroups.dialog.editNote' : 'customerGroups.dialog.createNote')}
-      </Typography>
+      {group?.joinRule !== 'membership' && (
+        <Typography variant="caption" component="p">
+          {t(
+            group
+              ? 'customerGroups.dialog.editNote'
+              : joinRule === 'membership'
+                ? 'customerGroups.dialog.createMembershipNote'
+                : 'customerGroups.dialog.createNote',
+          )}
+        </Typography>
+      )}
     </AppDialog>
   )
 }

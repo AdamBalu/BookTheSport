@@ -41,6 +41,8 @@ type AppDialogProps = {
   doneLabel?: string
   done?: boolean
   cancelLabel?: string
+  // One way out: the filled action alone (a confirmation with nothing to cancel).
+  noCancel?: boolean
   danger?: boolean
   wide?: boolean
   width?: number
@@ -72,6 +74,7 @@ export const AppDialog = ({
   doneLabel,
   done = false,
   cancelLabel,
+  noCancel = false,
   danger = false,
   wide = false,
   width,
@@ -107,9 +110,11 @@ export const AppDialog = ({
       {children}
       <Actions stacked={sheet}>
         {extraAction && <ExtraAction>{extraAction}</ExtraAction>}
-        <SecondaryButton size="small" fullWidth={sheet} onClick={onClose} disabled={closeDisabled}>
-          {cancelLabel ?? t('common.action.cancel')}
-        </SecondaryButton>
+        {!noCancel && (
+          <SecondaryButton size="small" fullWidth={sheet} onClick={onClose} disabled={closeDisabled}>
+            {cancelLabel ?? t('common.action.cancel')}
+          </SecondaryButton>
+        )}
         {!noSubmit && (
           <Submit
             type="submit"

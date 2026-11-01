@@ -5,15 +5,14 @@ import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { RefusedValue } from 'src/components/fieldSave/refusedValue'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
-import { Field, Label } from 'src/components/form/FormTextField.styles'
+import { AutosaveField } from 'src/components/form/AutosaveField'
+import { Field, Label, LabelLine } from 'src/components/form/FormTextField.styles'
 import { Grid2 } from 'src/components/Grid2'
 import { SectionCard } from 'src/components/SectionCard'
 import { AppSelect } from 'src/components/select/AppSelect'
 
 import { addressFieldsOf } from './company.format'
 import { addressLineSchema, dicSchema, icoSchema, legalNameSchema } from './company.schema'
-import { CompanyField } from './CompanyField'
-import { LabelLine } from './CompanyView.styles'
 
 import type { CompanyWrites } from './useCompanyWrites'
 import type { CompanyDto, Country } from 'src/api/model'
@@ -46,7 +45,7 @@ export const CompanyDetailsCard = ({ company, writes }: { company: CompanyDto; w
 
   return (
     <SectionCard title={t('company.details.title')}>
-      <CompanyField
+      <AutosaveField
         label={t('company.details.legalName')}
         initial={company.legalName}
         schema={legalNameSchema}
@@ -55,7 +54,7 @@ export const CompanyDetailsCard = ({ company, writes }: { company: CompanyDto; w
         describe={writes.describe}
       />
       <Grid2>
-        <CompanyField
+        <AutosaveField
           label={t('company.details.ico')}
           inputMode="numeric"
           initial={company.ico ?? ''}
@@ -64,7 +63,7 @@ export const CompanyDetailsCard = ({ company, writes }: { company: CompanyDto; w
           save={(ico) => writes.patchCompany({ ico })}
           describe={writes.describe}
         />
-        <CompanyField
+        <AutosaveField
           label={t('company.details.dic')}
           initial={company.dic ?? ''}
           schema={dicSchema}
@@ -73,7 +72,7 @@ export const CompanyDetailsCard = ({ company, writes }: { company: CompanyDto; w
           describe={writes.describe}
         />
       </Grid2>
-      <CompanyField
+      <AutosaveField
         label={t('company.details.street')}
         initial={address.current.street}
         schema={addressLineSchema}
@@ -81,7 +80,7 @@ export const CompanyDetailsCard = ({ company, writes }: { company: CompanyDto; w
         save={saveAddress('street')}
         describe={writes.describe}
       />
-      <CompanyField
+      <AutosaveField
         label={t('company.details.city')}
         initial={address.current.city}
         schema={addressLineSchema}

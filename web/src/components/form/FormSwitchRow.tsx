@@ -12,7 +12,7 @@ type FormSwitchRowProps<T extends FieldValues> = {
   control: Control<T>
   name: FieldPath<T>
   title: string
-  caption: string
+  caption?: string
   onChange?: (checked: boolean) => void
 }
 
@@ -30,7 +30,7 @@ export const FormSwitchRow = <T extends FieldValues>({
     <ListRow>
       <RowText id={id}>
         <Typography variant="subtitle1">{title}</Typography>
-        <Typography variant="caption">{caption}</Typography>
+        {caption && <Typography variant="caption">{caption}</Typography>}
       </RowText>
       <Controller
         name={name}

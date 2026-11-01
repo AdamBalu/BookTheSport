@@ -47,7 +47,7 @@ export const PriceListsView = () => {
       />
     )
 
-  const open = activities.data.data.filter((activity) => activity.archivedAt === null)
+  const open = activities.data.data.filter((activity) => activity.archivedAt === null && activity.bookable)
   const selected = open.find((activity) => activity.id === activityId) ?? open[0]
   if (!selected)
     return (

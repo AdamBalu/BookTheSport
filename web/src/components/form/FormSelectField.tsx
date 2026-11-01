@@ -17,6 +17,7 @@ type FormSelectFieldProps<T extends FieldValues, V extends string> = {
   hint?: string
   placeholder?: string
   icon?: ReactNode
+  disabled?: boolean
 }
 
 // The react-hook-form binding for a dropdown in a form (mockup .field with .ad-sel): label above, the field-sized
@@ -32,6 +33,7 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
   hint,
   placeholder,
   icon,
+  disabled,
 }: FormSelectFieldProps<T, V>) => (
   <Controller
     name={name}
@@ -51,6 +53,7 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
           options={options}
           placeholder={placeholder}
           icon={icon}
+          disabled={disabled}
         />
       </FieldFrame>
     )}

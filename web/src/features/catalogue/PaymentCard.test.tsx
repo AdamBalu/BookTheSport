@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { catalogueStore, SQUASH } from 'src/test/mocks/catalogue.mock'
+import { catalogueStore, sauna, SQUASH } from 'src/test/mocks/catalogue.mock'
 import { companyStore, disconnectedGateway, testGateway } from 'src/test/mocks/company.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -24,6 +24,50 @@ const renderPayment = async (gateway = testGateway) => {
   const card = within(await screen.findByRole('region', { name: 'Payment' }))
   return { user, store, card, toggle: card.getByRole('switch', { name: 'Online payment' }) }
 }
+
+describe('Rezervuje se (G-V12)', () => {
+  beforeEach(() => {
+    mockViewport('desktop')
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  it('keeps a sport with courts bookable, with the reason on the X', async () => {
+    const store = catalogueStore()
+    server.use(
+      meHandler(() => staffMe('centre_admin')),
+      ...companyStore({ gateway: testGateway }).handlers,
+      ...store.handlers,
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ResourcesView />)
+    const card = within(await screen.findByRole('region', { name: 'Bookings' }))
+    store.fail.next = { status: 409, code: 'ACTIVITY_HAS_RESOURCES' }
+
+    await user.click(card.getByRole('switch', { name: 'Bookable' }))
+    await user.hover(await card.findByRole('button', { name: 'Fix the value' }))
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Remove the courts first.')
+    expect(card.getByText('It has courts and customers find it in bookings.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Payment' })).toBeInTheDocument()
+  })
+
+  it('leaves only the switch on a service that is not booked, and no save button', async () => {
+    const store = catalogueStore({ activities: [sauna] })
+    server.use(
+      meHandler(() => staffMe('centre_admin')),
+      ...companyStore({ gateway: testGateway }).handlers,
+      ...store.handlers,
+    )
+    renderWithProviders(<ResourcesView />)
+
+    const card = within(await screen.findByRole('region', { name: 'Bookings' }))
+    expect(card.getByRole('switch', { name: 'Bookable' })).not.toBeChecked()
+    expect(card.getByText('No courts or bookings. A use is taken off a pass at reception.')).toBeInTheDocument()
+    expect(screen.getByText('No bookings')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Payment' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+  })
+})
 
 describe('Platba online (G-P10)', () => {
   beforeEach(() => {
@@ -50,6 +94,21 @@ describe('Platba online (G-P10)', () => {
     expect(store.writes('PATCH', ACTIVITY_URL)[1]).toEqual({
       paymentMethods: ['gateway', 'credit', 'pass', 'voucher'],
     })
+  })
+
+  it('saves passes and vouchers each on its own, and quick switches keep each other', async () => {
+    const { user, store, card } = await renderPayment()
+
+    await user.click(card.getByRole('switch', { name: 'Passes' }))
+    await user.click(card.getByRole('switch', { name: 'Vouchers' }))
+
+    await waitFor(() => {
+      expect(store.writes('PATCH', ACTIVITY_URL)).toHaveLength(2)
+    })
+    expect(store.writes('PATCH', ACTIVITY_URL)).toEqual([
+      { paymentMethods: ['gateway', 'credit', 'voucher'] },
+      { paymentMethods: ['gateway', 'credit'] },
+    ])
   })
 
   it('says nothing is offered until a gateway is connected', async () => {

@@ -26,6 +26,16 @@ export const Label = styled('label', { shouldForwardProp: (prop) => prop !== 'sr
   }),
 )
 
+// Mockup .py-lab: a stacked field's label, with its save status at the end of the line.
+export const LabelLine = styled('div')(({ theme }) => ({
+  position: 'relative',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.spacing(layout.gap / 2),
+  minHeight: mockupTokens.company.labelLine,
+}))
+
 // onSurface: an input on a white card or dialog takes the canvas fill so its edge reads (mockup .card .input).
 // A multiline input is the mockup .ad-text (132 px, the dialog's .tall 260 px); a leading icon sits muted (.input-wrap).
 export const Input = styled(InputBase, { shouldForwardProp: (prop) => prop !== 'onSurface' })<{ onSurface: boolean }>(

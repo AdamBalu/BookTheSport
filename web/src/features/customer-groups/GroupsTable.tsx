@@ -2,25 +2,31 @@ import { useTranslation } from 'react-i18next'
 import { IconButton, Typography } from '@mui/material'
 
 import { TableFrame } from 'src/components/DataTable.styles'
-import { EditIcon, ShieldIcon, UserIcon } from 'src/components/icons/icons'
+import { EditIcon, ShieldIcon, TicketIcon, UserIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
-import { validityText } from 'src/utils/groupValidity'
 
+import { groupValidityText } from './customerGroups.format'
 import { JoinRule, Table } from './CustomerGroupsView.styles'
 
 import type { CustomerGroupDto } from 'src/api/model'
+
+const JOIN_BADGE = {
+  desk_verified: { tone: 'accent', Icon: ShieldIcon },
+  membership: { tone: 'accent', Icon: TicketIcon },
+  manual: { tone: 'neutral', Icon: UserIcon },
+} as const
 
 type GroupsTableProps = { groups: CustomerGroupDto[]; onEdit: (group: CustomerGroupDto) => void }
 
 const JoinRuleCell = ({ group }: { group: CustomerGroupDto }) => {
   const { t } = useTranslation()
   if (group.joinRule === 'automatic') return <td>{t('customerGroups.joinRule.automatic')}</td>
-  const verified = group.joinRule === 'desk_verified'
+  const { tone, Icon } = JOIN_BADGE[group.joinRule]
   return (
     <td>
       <JoinRule>
-        <StatusBadge tone={verified ? 'accent' : 'neutral'}>
-          {verified ? <ShieldIcon /> : <UserIcon />}
+        <StatusBadge tone={tone}>
+          <Icon />
           {t(`customerGroups.joinRule.${group.joinRule}`)}
         </StatusBadge>
         <Typography variant="caption">{t(`customerGroups.joinCaption.${group.joinRule}`)}</Typography>
@@ -60,9 +66,7 @@ export const GroupsTable = ({ groups, onEdit }: GroupsTableProps) => {
                 )}
               </td>
               <JoinRuleCell group={group} />
-              <td className={group.isDefault ? 'muted' : undefined}>
-                {validityText(group.validity, i18n.language, t)}
-              </td>
+              <td className={group.isDefault ? 'muted' : undefined}>{groupValidityText(group, i18n.language, t)}</td>
               <td className="num">{count.format(group.memberCount)}</td>
               <td className="action">
                 {!group.isDefault && (

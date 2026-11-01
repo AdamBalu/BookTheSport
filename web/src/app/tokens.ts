@@ -183,6 +183,9 @@ export const mockupTokens = {
   },
   // The sports-and-courts editor (screen-admin-resources): the .ad-split list column and the dialogs it sizes itself.
   catalogue: { listColumnWidth: 300, menuWidth: 240, newActivityDialogWidth: 480, resourceDialogWidth: 560 },
+  // "Produkty" (G-V1 to G-V4): a service's uses cell (.pv-svc), the room its save status keeps at the cell's start
+  // (.pv-n .input), and the creation dialogs.
+  products: { usesCellWidth: 96, usesStatusRoom: 32, dialogWidth: 520 },
   // The platform console (screen-platform-centres): the search field, the row menu (320 px since it carries
   // "Požádat o přístup k zákazníkům", G-S2), the subdomain input, the restore and support request dialogs.
   console: {

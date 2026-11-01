@@ -83,6 +83,14 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
   - Studenti, Členové, VŠ liga, Senioři 65+;
   - change a group's validity, and the preview shows how many members it affects;
   - archive and restore a group.
+- [ ] **Produkty** (`/admin/products`, in the menu under Pravidla rezervací):
+  - tabs Permanentky, Členství, Poukazy, Slevové kódy; on a phone they scroll sideways and a row opens the editor as its own view, with a back button;
+  - every field saves by itself: a turning loader, a check, or an X whose tooltip says why (try Limit použití 10 on `JARO20-7KQ4M2XP9T3H`, used 49 times);
+  - "Nová permanentka", "Nové členství", "Nový poukaz" open a dialog with the fields a product needs; VAT has nothing preselected;
+  - "Nový kód": only the prefix is typed; the code is shown once created, with Kopírovat, and stays in the list;
+  - Archivovat asks once. An archived product comes back with Obnovit under "Archivované"; an archived code does not.
+- [ ] **Sporty a kurty, Sauna:** "Rezervuje se" is off, so the editor shows only that switch; Sauna is not in Ceníky, the pay-later dialogs, the court dialog or the customer's booking. On a sport with courts the switch is refused: "Nejdřív odeberte kurty." Permanentky and Poukazy are switches under Platba, each saving by itself.
+- [ ] **Skupiny zákazníků, Členstvím:** Členové reads "Členstvím", "Zákazník koupí členství", "Podle členství". "Nová skupina" has it as the third choice, with no validity fields; editing such a group changes the name only.
 - [ ] **Pravidla rezervací** (booking rules):
   - hold time;
   - which sports and groups may pay at reception ("Upravit" dialogs);
@@ -407,7 +415,7 @@ After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč
 
 - [ ] **Expiry:** `credit-expiry` moves money and never runs in the loop or on the live copy; a developer runs it by hand on a throwaway database. One warning, one expiry, Bohumil untouched. A reseed puts it all back.
 
-### Permanentky, členství, poukazy: what the demo data holds (on jih, read through the api until their screens land)
+### Permanentky, členství, poukazy: what the demo data holds (on jih; the admin side is under Produkty, the customer's and the desk's screens are still to land)
 
 After `npm run seed`, on Sportcentrum Jih. On sale online: Mix 8 (1 800 Kč), Mix 8 2027 (2 000 Kč), Squash 10× (2 900 Kč), Členství roční (4 800 Kč), Členství měsíční (249 Kč), Poukaz 500, 1 000 and 2 000 Kč. At reception also Padel ráno 8× (2 400 Kč). Squash 5× is archived. Sauna is a service with no courts, drawn at reception. Sportcentrum Sever sells Tenis 5× (60 €) and Poukaz 20 € at reception only: it has no gateway, so nothing is on sale online there.
 

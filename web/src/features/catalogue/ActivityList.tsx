@@ -5,11 +5,11 @@ import { ArchivedTail } from 'src/components/ArchivedTail'
 import { Check, HiddenInput } from 'src/components/form/SelectableCard.styles'
 import { CheckIcon, CourtIcon, SunIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { ListColumn, RowText, SelectRow } from 'src/components/SplitList.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { isOutdoorActivity } from 'src/utils/resourceLabel'
 
 import { activityCaption } from './catalogue.format'
-import { ListColumn, RowText, SelectRow } from './ResourcesView.styles'
 
 import type { ActivityDto, ResourceDto } from 'src/api/model'
 

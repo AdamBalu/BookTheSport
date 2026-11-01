@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 
 import { pickDayMonth } from 'src/test/dayMonth'
-import { clenove, groupsStore, seniori, studenti, vsichni } from 'src/test/mocks/customerGroups.mock'
+import { clenove, groupsStore, membershipGroup, seniori, studenti, vsichni } from 'src/test/mocks/customerGroups.mock'
 import { renderGroups, setUpGroupsSuite } from 'src/test/renderCustomerGroups'
 
 import type { userEvent } from '@testing-library/user-event'
@@ -75,6 +75,40 @@ describe('GroupDialog', () => {
         validity: { untilDate: null, untilMmdd: null, months: null, ...validity },
       },
     ])
+  })
+
+  it('creates a membership group with the permanent rule and no validity fields (G-V12)', async () => {
+    const store = groupsStore()
+    const { user } = renderGroups(store)
+    await openNew(user)
+
+    await pickKind(user, 'Until a date')
+    await user.click(dialog().getByRole('radio', { name: /^By membership/ }))
+
+    expect(dialog().queryByRole('button', { name: /^Group membership validity/ })).not.toBeInTheDocument()
+    expect(dialog().getByText(/The membership bought sets the validity/)).toBeInTheDocument()
+    await user.click(dialog().getByRole('button', { name: 'Create group' }))
+
+    await waitFor(() => {
+      expect(store.calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
+        {
+          name: 'Junioři',
+          joinRule: 'membership',
+          validity: { kind: 'permanent', untilDate: null, untilMmdd: null, months: null },
+        },
+      ])
+    })
+  })
+
+  it('edits only the name of a membership group, which reads its way in and validity', async () => {
+    const store = groupsStore([vsichni, membershipGroup])
+    const { user } = renderGroups(store)
+
+    await openEdit(user, membershipGroup.name)
+
+    expect(dialog().getByText('By membership')).toBeInTheDocument()
+    expect(dialog().getByText('By the membership')).toBeInTheDocument()
+    expect(dialog().queryByRole('button', { name: /^Group membership validity/ })).not.toBeInTheDocument()
   })
 
   it('offers the document expiry only to a group verified at reception', async () => {

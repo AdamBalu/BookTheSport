@@ -65,7 +65,8 @@ export const ResourceDialog = ({ open, resource, activity, activities, resources
   const seasonal = useWatch({ control, name: 'seasonal' })
   const archived = resource !== null && resource.archivedAt !== null
   const served = activities.filter(
-    (candidate) => candidate.archivedAt === null || (resource?.activityIds.includes(candidate.id) ?? false),
+    (candidate) =>
+      (candidate.archivedAt === null && candidate.bookable) || (resource?.activityIds.includes(candidate.id) ?? false),
   )
 
   const close = () => {

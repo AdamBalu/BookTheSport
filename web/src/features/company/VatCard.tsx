@@ -6,11 +6,12 @@ import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
+import { ReadRow } from 'src/components/ReadRow'
 import { StackCard } from 'src/components/StackCard'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 import { formatVatRate, vatRatesOf } from 'src/utils/vatRates'
 
-import { ReadRow, TitleSwitchRow } from './CompanyView.styles'
+import { TitleSwitchRow } from './CompanyView.styles'
 
 import type { CompanyWrites } from './useCompanyWrites'
 import type { CompanyDto } from 'src/api/model'

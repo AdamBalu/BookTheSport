@@ -6,11 +6,12 @@ import { ArchivedTail } from 'src/components/ArchivedTail'
 import { BuildingIcon, ChevronRightIcon, PlusIcon, SunIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { SectionCard } from 'src/components/SectionCard'
+import { RowText } from 'src/components/SplitList.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { isMultiPurpose } from 'src/utils/resourceLabel'
 
 import { CATALOGUE_PAGE_SIZE, resourceCaption, servesActivity } from './catalogue.format'
-import { Badges, EmptyNote, ItemButton, RowText } from './ResourcesView.styles'
+import { Badges, EmptyNote, ItemButton } from './ResourcesView.styles'
 
 import type { ActivityDto, ResourceDto } from 'src/api/model'
 

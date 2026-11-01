@@ -8,11 +8,12 @@ import { ArchivedTail } from 'src/components/ArchivedTail'
 import { PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { SectionCard } from 'src/components/SectionCard'
+import { Price, RowText } from 'src/components/SplitList.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 
 import { AddOnRow } from './AddOnRow'
 import { ADD_ON_LIST, addOnCaption } from './catalogue.format'
-import { EmptyNote, ItemButton, Price, RowText } from './ResourcesView.styles'
+import { EmptyNote, ItemButton } from './ResourcesView.styles'
 
 import type { ActivityDto, AddOnDto } from 'src/api/model'
 

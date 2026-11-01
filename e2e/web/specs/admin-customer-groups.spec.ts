@@ -117,7 +117,7 @@ test.describe('Skupiny zákazníků as the centre admin', () => {
     const seeded = [
       ['Všichni', 'VšichniVýchozí', 'Automaticky každý zákazník', 'Trvale'],
       ['Studenti', 'Studenti', 'Ověření na recepciRecepce zkontroluje doklad', 'Do konce platnosti dokladu'],
-      ['Členové', 'Členové', /^Členstvím/, 'Trvale'],
+      ['Členové', 'Členové', /^ČlenstvímZákazník koupí členství$/, 'Podle členství'],
       ['VŠ liga', 'VŠ liga', 'RučněPřiřazuje správce nebo recepce', 'Do 30. 6. 2027'],
       ['Senioři 65+', 'Senioři 65+', 'Ověření na recepciRecepce zkontroluje doklad', 'Trvale'],
     ] as const

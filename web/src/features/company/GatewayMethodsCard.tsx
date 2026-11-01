@@ -4,12 +4,13 @@ import { styled } from '@mui/material/styles'
 
 import { AlertIcon, CheckIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
+import { ReadRow } from 'src/components/ReadRow'
 import { SectionCard } from 'src/components/SectionCard'
 import { apiErrorCode } from 'src/utils/apiError'
 
 import { offeredMethods } from './company.format'
 import { useGatewayMethods } from './company.queries'
-import { Muted, ReadRow } from './CompanyView.styles'
+import { Muted } from './CompanyView.styles'
 
 const LOADING_ROWS = 4
 

@@ -1,8 +1,9 @@
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
-import { mockupTokens, tokens } from 'src/app/tokens'
+import { mockupTokens } from 'src/app/tokens'
 import { CellInput } from 'src/components/CellInput'
+import { ReadRow } from 'src/components/ReadRow'
 
 const { company, space } = mockupTokens
 
@@ -12,16 +13,6 @@ export const CardColumn = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(layout.section),
   minWidth: 0,
-}))
-
-// Mockup .py-lab: a stacked field's label, with its status at the end of the line.
-export const LabelLine = styled('div')(({ theme }) => ({
-  position: 'relative',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: theme.spacing(layout.gap / 2),
-  minHeight: company.labelLine,
 }))
 
 // Mockup .row.between: a title with its caption, and the control at the end.
@@ -43,16 +34,6 @@ export const GatewayHead = styled('div')(({ theme }) => ({
 
 // Mockup .muted: body text in the secondary colour.
 export const Muted = styled('span')(({ theme }) => ({ color: theme.vars.palette.text.secondary }))
-
-// Mockup .py-ro: a read-only row; hairlines between rows, none on the block's edges.
-export const ReadRow = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: theme.spacing(layout.gap),
-  minHeight: tokens.space.minTarget,
-  '& + &': { boxShadow: `0 -${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
-}))
 
 // Mockup .py-mode: the mode's row. On a phone the action takes the width under the text, with its status inside it.
 export const ModeRow = styled(ReadRow)(({ theme }) => ({

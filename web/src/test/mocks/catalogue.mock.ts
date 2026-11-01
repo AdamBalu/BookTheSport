@@ -309,4 +309,5 @@ export const catalogueStore = ({
 }
 
 export const archivedFlorbal = activity(7, 'Florbal', { archivedAt: NOW })
+export const sauna = activity(8, 'Sauna', { bookable: false })
 export const uuidOf = uuid

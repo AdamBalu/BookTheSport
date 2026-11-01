@@ -21,12 +21,17 @@ const HORIZON_DAYS = [1, 2, 3, 7, 14, 21, 28, 30, 60, 90, 180, 365]
 const seasonText = (season: SeasonDto, t: TFunction) =>
   t('catalogue.season', { from: formatMmdd(season.startMmdd), to: formatMmdd(season.endMmdd) })
 
-// The list caption (D2): the court count, then the season every court shares, else the slot.
+// The list caption (D2): the court count, then the season every court shares, else the slot; G-V12: a service that is not
+// booked has neither.
 export const activityCaption = (activity: ActivityDto, t: TFunction) =>
-  [
-    t('catalogue.resourceCount', { count: activity.resourceCount }),
-    activity.season ? seasonText(activity.season, t) : t('catalogue.activity.slot', { minutes: activity.slotMinutes }),
-  ].join(SEPARATOR)
+  activity.bookable
+    ? [
+        t('catalogue.resourceCount', { count: activity.resourceCount }),
+        activity.season
+          ? seasonText(activity.season, t)
+          : t('catalogue.activity.slot', { minutes: activity.slotMinutes }),
+      ].join(SEPARATOR)
+    : t('catalogue.bookable.none')
 
 // The court caption (D3): multi-purpose or outdoor / indoor, the surface, floodlights, the season or all year.
 export const resourceCaption = (resource: ResourceDto, t: TFunction) =>

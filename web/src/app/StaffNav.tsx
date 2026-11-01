@@ -17,6 +17,7 @@ import {
   ShieldIcon,
   StudentIcon,
   TagIcon,
+  TicketIcon,
   UserIcon,
   UsersIcon,
 } from 'src/components/icons/icons'
@@ -32,6 +33,7 @@ import {
   ADMIN_LOOK_ROUTE,
   ADMIN_OPENING_HOURS_ROUTE,
   ADMIN_PRICE_LISTS_ROUTE,
+  ADMIN_PRODUCTS_HOME_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
@@ -49,6 +51,7 @@ const ADMIN_LINKS = [
   { to: ADMIN_PRICE_LISTS_ROUTE, Icon: TagIcon, label: 'nav.priceLists' },
   { to: ADMIN_CUSTOMER_GROUPS_ROUTE, Icon: StudentIcon, label: 'nav.customerGroups' },
   { to: ADMIN_BOOKING_RULES_ROUTE, Icon: ListIcon, label: 'nav.bookingRules' },
+  { to: ADMIN_PRODUCTS_HOME_ROUTE, Icon: TicketIcon, label: 'nav.products' },
   { to: ADMIN_BENEFIT_CARDS_ROUTE, Icon: BenefitCardIcon, label: 'nav.benefitCards' },
   { to: ADMIN_LOOK_ROUTE, Icon: PaletteIcon, label: 'nav.look' },
   { to: ADMIN_COMPANY_ROUTE, Icon: BuildingIcon, label: 'nav.company' },

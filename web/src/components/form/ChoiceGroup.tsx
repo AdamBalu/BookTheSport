@@ -2,6 +2,7 @@ import { Fragment, useId } from 'react'
 import { Typography } from '@mui/material'
 
 import { Grid2 } from 'src/components/Grid2'
+import { Grid3 } from 'src/components/Grid3'
 import { CheckIcon } from 'src/components/icons/icons'
 
 import { ChoiceStack, ChoiceText } from './ChoiceCards.styles'
@@ -26,6 +27,7 @@ type ChoiceGroupProps = {
   srOnlyLabel?: boolean
   stacked?: boolean
   stackOnPhone?: boolean
+  threeInRow?: boolean
   raised?: boolean
   options: ChoiceOption[]
   value: string | null
@@ -43,6 +45,7 @@ export const ChoiceGroup = ({
   srOnlyLabel = false,
   stacked = false,
   stackOnPhone = false,
+  threeInRow = false,
   raised = false,
   options,
   value,
@@ -83,7 +86,9 @@ export const ChoiceGroup = ({
       <Label as="span" id={labelId} srOnly={srOnlyLabel}>
         {label}
       </Label>
-      {stacked ? <ChoiceStack>{cards}</ChoiceStack> : <Grid2 stackOnPhone={stackOnPhone}>{cards}</Grid2>}
+      {threeInRow && <Grid3>{cards}</Grid3>}
+      {!threeInRow &&
+        (stacked ? <ChoiceStack>{cards}</ChoiceStack> : <Grid2 stackOnPhone={stackOnPhone}>{cards}</Grid2>)}
     </Field>
   )
 }

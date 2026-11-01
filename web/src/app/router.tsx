@@ -6,6 +6,7 @@ import { RequireSignIn } from 'src/auth/RequireSignIn'
 import { RequireStaff } from 'src/auth/RequireStaff'
 import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
+import { productTabPath } from 'src/components/product-tabs/productTab'
 import { MyPaymentsView } from 'src/features/account/MyPaymentsView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
@@ -29,6 +30,7 @@ import { MyBookingsView } from 'src/features/my-bookings/MyBookingsView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
 import { PaymentReturnView } from 'src/features/payment-return/PaymentReturnView'
 import { PriceListsView } from 'src/features/price-lists/PriceListsView'
+import { ProductsView } from 'src/features/products/ProductsView'
 import { CentreTextView } from 'src/features/public-site/CentreTextView'
 import { ReceptionCalendarView } from 'src/features/reception-calendar/ReceptionCalendarView'
 import { RefundsView } from 'src/features/refunds/RefundsView'
@@ -54,6 +56,8 @@ import {
   ADMIN_LOOK_ROUTE,
   ADMIN_OPENING_HOURS_ROUTE,
   ADMIN_PRICE_LISTS_ROUTE,
+  ADMIN_PRODUCTS_HOME_ROUTE,
+  ADMIN_PRODUCTS_ROUTE,
   ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
@@ -281,6 +285,15 @@ export const router = createBrowserRouter([
             element: (
               <RequireStaff minRole="centre_admin">
                 <BookingRulesView />
+              </RequireStaff>
+            ),
+          },
+          { path: ADMIN_PRODUCTS_HOME_ROUTE, element: <Navigate to={productTabPath('passes')} replace /> },
+          {
+            path: ADMIN_PRODUCTS_ROUTE,
+            element: (
+              <RequireStaff minRole="centre_admin">
+                <ProductsView />
               </RequireStaff>
             ),
           },

@@ -5,6 +5,7 @@ import {
   clenove,
   groupsStore,
   juniori,
+  membershipGroup,
   seniori,
   studenti,
   vsichni,
@@ -16,6 +17,15 @@ const row = async (name: string) => within((await screen.findByText(name)).close
 
 describe('CustomerGroupsView', () => {
   setUpGroupsSuite()
+
+  it('reads a membership group by its way in, with no raw key (G-V12)', async () => {
+    renderGroups(groupsStore([vsichni, membershipGroup]))
+
+    const members = await row(membershipGroup.name)
+    expect(members.getByText('By membership')).toBeInTheDocument()
+    expect(members.getByText('The customer buys a membership')).toBeInTheDocument()
+    expect(members.getByText('By the membership')).toBeInTheDocument()
+  })
 
   it('lists the groups with their way in, validity and members; the default group is locked', async () => {
     renderGroups()

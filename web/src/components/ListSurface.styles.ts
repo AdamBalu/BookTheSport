@@ -15,7 +15,7 @@ export const ListSurface = styled('div')(({ theme }) => ({
   boxShadow: theme.vars.palette.shadow.container,
   overflow: 'hidden',
   '& > * + *': { boxShadow: `inset 0 ${px(space.hairline)} 0 ${theme.vars.palette.divider}` },
-  '& > :has(input:checked) + *': { boxShadow: 'none' },
+  '& > :has(input:checked:not(.MuiSwitch-input)) + *': { boxShadow: 'none' },
   '& > :first-child': { borderTopLeftRadius: 'inherit', borderTopRightRadius: 'inherit' },
   '& > :last-child': { borderBottomLeftRadius: 'inherit', borderBottomRightRadius: 'inherit' },
 }))

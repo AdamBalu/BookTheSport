@@ -29,6 +29,9 @@ export const ADMIN_BENEFIT_CARDS_ROUTE = '/admin/benefit-cards'
 export const ADMIN_LOOK_ROUTE = '/admin/look'
 export const ADMIN_LOOK_DETAILS_ROUTE = '/admin/look/details'
 export const ADMIN_COMPANY_ROUTE = '/admin/company'
+export const ADMIN_PRODUCTS_HOME_ROUTE = '/admin/products'
+// The tabs of "Produkty" (components/product-tabs): passes, memberships, vouchers, codes.
+export const ADMIN_PRODUCTS_ROUTE = '/admin/products/:tab'
 export const ADMIN_SUPPORT_ACCESS_ROUTE = '/admin/support-access'
 export const ADMIN_AUDIT_LOG_ROUTE = '/admin/audit-log'
 // The reception calendar; its state (view, date, activity, resource, booking) is in the query, ids and dates only.

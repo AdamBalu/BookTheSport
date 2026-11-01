@@ -1,86 +1,69 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Typography } from '@mui/material'
 
 import { useActivitiesUpdate } from 'src/api/endpoints/catalogue/catalogue'
 import { usePaymentGatewayGet } from 'src/api/endpoints/payment-gateway/payment-gateway'
 import { describeSaveError } from 'src/components/fieldSave/describeSaveError'
-import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
-import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
-import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
-import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
-import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
+import { useSaveQueue } from 'src/components/fieldSave/useSaveQueue'
+import { AutosaveSwitchRow } from 'src/components/form/AutosaveSwitchRow'
+import { ListSurface } from 'src/components/ListSurface.styles'
 import { SectionCard } from 'src/components/SectionCard'
-import { ToggleSwitch } from 'src/components/ToggleSwitch'
 
-import { RowText } from './ResourcesView.styles'
 import { useCatalogueRefresh } from './useCatalogueRefresh'
 
 import type { ActivityDto, PaymentMethod } from 'src/api/model'
 
-const GATEWAY: PaymentMethod = 'gateway'
+const has = (methods: readonly PaymentMethod[], method: PaymentMethod) => methods.includes(method)
 
-// G-P10 "Platba online": the switch saves by itself, unlike the sport's other settings. It changes only the gateway in the
-// sport's methods. With no gateway on the centre nothing is offered until it is connected, and the caption says so.
+// G-P10, G-V12 "Platba": each switch saves by itself, unlike the sport's other settings, and changes only its own method.
+// With no gateway on the centre nothing is offered online until it is connected, and the caption says so. Each save sends
+// the whole list, so they run in order from what the switches say now.
 export const PaymentCard = ({ activity }: { activity: ActivityDto }) => {
   const { t } = useTranslation()
   const refresh = useCatalogueRefresh()
   const update = useActivitiesUpdate()
   const gateway = usePaymentGatewayGet()
-  const toggle = useRef<HTMLInputElement>(null)
-  const saved = activity.paymentMethods.includes(GATEWAY)
-  const [online, setOnline] = useState(saved)
-  const save = useFieldAutosave<boolean>({
-    initial: saved,
-    save: (next) => {
-      const others = activity.paymentMethods.filter((method) => method !== GATEWAY)
-      return update
-        .mutateAsync({
-          activityId: activity.id,
-          data: { paymentMethods: next ? [GATEWAY, ...others] : others },
-        })
-        .finally(() => {
-          refresh({ activityIds: [activity.id] })
-        })
+  const queue = useSaveQueue()
+  const methods = useRef(activity.paymentMethods)
+  const row = (method: PaymentMethod) => ({
+    initial: has(activity.paymentMethods, method),
+    describe: (error: unknown) => describeSaveError(t, error),
+    save: (next: boolean) => {
+      const others = methods.current.filter((other) => other !== method)
+      const paymentMethods = next ? [method, ...others] : others
+      methods.current = paymentMethods
+      return queue(() => update.mutateAsync({ activityId: activity.id, data: { paymentMethods } })).finally(() => {
+        refresh({ activityIds: [activity.id] })
+      })
     },
-    describe: (error) => describeSaveError(t, error),
   })
-  const label = t('catalogue.payment.online')
-  const caption = !online
-    ? 'catalogue.payment.atDesk'
-    : gateway.data?.account === null
-      ? 'catalogue.payment.noGateway'
-      : 'catalogue.payment.withGateway'
 
   return (
     <SectionCard title={t('catalogue.payment.title')}>
       <ListSurface>
-        <ListRow>
-          <RowText>
-            <Typography variant="subtitle1" component="span">
-              {label}
-            </Typography>
-            <Typography variant="caption">{t(caption)}</Typography>
-          </RowText>
-          <FieldSaveAnchor>
-            <ToggleSwitch
-              edge="end"
-              checked={online}
-              onChange={(_, checked) => {
-                setOnline(checked)
-                save.commit(checked)
-              }}
-              slotProps={{ input: { 'aria-label': label, ref: toggle } }}
-            />
-            <FieldSaveStatus
-              place="label"
-              status={save.status}
-              onAction={() => {
-                runFieldSaveAction(save.status, { retry: save.retry, fix: () => toggle.current?.focus() })
-              }}
-            />
-          </FieldSaveAnchor>
-        </ListRow>
+        <AutosaveSwitchRow
+          label={t('catalogue.payment.online')}
+          caption={(online) =>
+            t(
+              !online
+                ? 'catalogue.payment.atDesk'
+                : gateway.data?.account === null
+                  ? 'catalogue.payment.noGateway'
+                  : 'catalogue.payment.withGateway',
+            )
+          }
+          {...row('gateway')}
+        />
+        <AutosaveSwitchRow
+          label={t('catalogue.payment.pass')}
+          caption={t('catalogue.payment.passCaption')}
+          {...row('pass')}
+        />
+        <AutosaveSwitchRow
+          label={t('catalogue.payment.voucher')}
+          caption={t('catalogue.payment.voucherCaption')}
+          {...row('voucher')}
+        />
       </ListSurface>
     </SectionCard>
   )

@@ -3,10 +3,11 @@ import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { TagIcon } from 'src/components/icons/icons'
+import { Price, RowText } from 'src/components/SplitList.styles'
 import { ToggleSwitch } from 'src/components/ToggleSwitch'
 
 import { addOnCaption } from './catalogue.format'
-import { Price, RowButton, RowText, ToggleRow } from './ResourcesView.styles'
+import { RowButton, ToggleRow } from './ResourcesView.styles'
 import { useAddOnOnline } from './useAddOnOnline'
 
 import type { AddOnDto } from 'src/api/model'
