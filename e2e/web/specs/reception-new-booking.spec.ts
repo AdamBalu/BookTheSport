@@ -484,7 +484,10 @@ test('the header on a past day opens on today, offering no start the api would r
   )
   const today = await dayOf(client, centreToday())
   await dialog.getByRole('button', { name: /^Začátek/ }).click()
-  await expect(page.getByRole('listbox')).toBeVisible()
+  await expect(page.getByRole('listbox')).toBeAttached()
+  // Late in the evening today has no start left: the list is empty then, which refuses nothing either.
+  const startsLeft = today.grid.filter(({ minute }) => minute + today.slotMinutes > (today.nowMinute ?? 0))
+  if (startsLeft.length > 0) await expect(page.getByRole('option').first()).toBeVisible()
   for (const label of await page.locator('[role="option"]:not([aria-disabled="true"])').allTextContents()) {
     const [hours = 0, minutes = 0] = (/\d+:\d+/u.exec(label)?.[0] ?? '').split(':').map(Number)
     expect(hours * 60 + minutes + today.slotMinutes).toBeGreaterThan(today.nowMinute ?? 0)

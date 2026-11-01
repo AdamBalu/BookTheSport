@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs'
 
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { type CentreClient, centreClient, expectThemeColour, SEED } from '../support/catalogue.ts'
+import {
+  addDays,
+  type CentreClient,
+  centreClient,
+  centreToday,
+  dayMonthYear,
+  expectThemeColour,
+  SEED,
+} from '../support/catalogue.ts'
 import { ADMIN, openCardSignedIn, PEOPLE, qeLastName, qeWalkIn, RECEPTION, reseed } from '../support/customers.ts'
 import { expectMinTarget } from '../support/page.ts'
 import {
@@ -77,6 +85,14 @@ const openRowMenu = async (page: Page, name: string) => {
   await page.getByRole('button', { name: `Další akce · ${name}` }).click()
 }
 
+// One period from a day, last day included (the api's `periodEnd`): the same day on less a day, or the month's last day.
+const periodEnd = (from: string, months: number) => {
+  const [year = 0, month = 0, day = 0] = from.split('-').map(Number)
+  const sameDay = new Date(Date.UTC(year, month - 1 + months, day))
+  if (sameDay.getUTCDate() === day) return addDays(sameDay.toISOString().slice(0, 10), -1)
+  return new Date(Date.UTC(year, month + months, 0)).toISOString().slice(0, 10)
+}
+
 test.beforeAll(reseed)
 test.afterAll(reseed)
 
@@ -110,7 +126,9 @@ test('selling a pass for cash with change, then using it in "Přijmout platbu": 
     .filter({ hasText: /1\s800/ })
     .click()
   await expect(dialog.getByText(/5× squash, 2× tenis, 1× sauna/)).toBeVisible()
-  await expect(dialog.getByText('Platí 6 měsíců od koupě')).toBeVisible()
+  await expect(
+    dialog.getByText(`Platí od ${dayMonthYear(centreToday())} do ${dayMonthYear(periodEnd(centreToday(), 6))}`),
+  ).toBeVisible()
 
   await dialog.getByRole('textbox', { name: 'Přijato hotově' }).fill('2000')
   await expect(dialog.getByText(/^200\sKč$/)).toBeVisible()
