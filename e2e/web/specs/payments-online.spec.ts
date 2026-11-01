@@ -260,6 +260,19 @@ test.describe('PAY-6: which tiles a device gets', () => {
     })
   }
 
+  test('G-P1: the note under "Zaplatit" is centred on a phone and at the left on a desktop', async ({ page }) => {
+    await signInCustomerAt(page, WATCH, centreUrl('jih', '/bookings'))
+    await openCheckout(page, 5, day(13), H(9))
+    await page.getByRole('radio', { name: CARD_TILE }).check({ force: true })
+    const note = page.getByText('Údaje o kartě zadáte na zabezpečené stránce platební brány.')
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(note).toHaveCSS('justify-content', 'flex-start')
+    await expect(note).toHaveCSS('text-align', 'left')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(note).toHaveCSS('justify-content', 'center')
+    await leaveCheckout(page)
+  })
+
   test('a desktop browser with neither gets the card tile alone', async ({ browser }) => {
     const context = await browser.newContext({
       locale: 'cs-CZ',

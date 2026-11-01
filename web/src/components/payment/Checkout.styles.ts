@@ -151,12 +151,13 @@ export const Divider = styled('hr')(({ theme }) => ({
 }))
 
 // The confirm button with the caption under it (mockup .stack).
-// Mockup .cap.row under "Zaplatit": the lock, centred.
+// Mockup .cap.row under "Zaplatit": the lock, centred on a phone (G-P1-*-phone), at the left beside its text on a desktop.
 export const GatewayNote = styled(Typography)(({ theme }) => ({
   display: 'flex',
   justifyContent: 'center',
   gap: theme.spacing(3),
   '& > svg': { flexShrink: 0, width: checkout.gatewayLock, height: checkout.gatewayLock },
+  [theme.breakpoints.up('md')]: { justifyContent: 'flex-start', alignItems: 'flex-start', textAlign: 'left' },
 })) as typeof Typography
 
 // Mockup .bk-note's stack: the bold line and what can be done.
