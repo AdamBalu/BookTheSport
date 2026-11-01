@@ -140,7 +140,7 @@ describe('the credit row on the customer card (G-KC6)', () => {
   it('no entries: says so', async () => {
     const { user } = open({ scenario: { entries: () => ({ rows: [], pageCount: 0 }) } })
     const inside = await drawer(user)
-    expect(await inside.findByText('There are no movements yet.')).toBeInTheDocument()
+    expect(await inside.findByText('There are no entries yet.')).toBeInTheDocument()
   })
 
   describe('the two rare actions', () => {
