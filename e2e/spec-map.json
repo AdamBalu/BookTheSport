@@ -207,6 +207,17 @@
       "e2e/web/support/check-in.ts"
     ],
     "check-in-security.spec.ts": ["api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "desk-passes.spec.ts": [
+      "web/src/components/product-sale/**",
+      "web/src/components/payment/**",
+      "web/src/features/customers/card/**",
+      "web/src/features/reception-calendar/detail/**",
+      "web/src/features/reception-calendar/move/**",
+      "api/src/products/**",
+      "api/src/payments/products/**",
+      "api/src/booking/desk/**",
+      "e2e/web/support/reception.ts"
+    ],
     "credit-desk.spec.ts": [
       "web/src/components/credit/**",
       "web/src/components/payment/**",
