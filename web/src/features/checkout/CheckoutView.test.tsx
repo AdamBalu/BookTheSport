@@ -14,6 +14,7 @@ import {
   holdHandler,
   KURT_2_ID,
   KURT_3_ID,
+  myOrderHandler,
   ORDER_ID,
   orderHandler,
   priceHandler,
@@ -283,6 +284,44 @@ describe('CheckoutView', () => {
     await user.click(await confirmButton())
 
     expect(await screen.findByText('Your time to finish ran out')).toBeInTheDocument()
+  })
+
+  describe('an order no longer held, opened again', () => {
+    const notHeldOrder = () => {
+      server.use(orderHandler(failure(409, 'BOOKING_NOT_HELD')))
+      return checkoutPath(ORDER_ID)
+    }
+
+    it('a paid one goes to its confirmation, says it is paid and offers the booking, not the run-out card', async () => {
+      const route = notHeldOrder()
+      const paid = confirmedOrder(37000)
+      server.use(
+        myOrderHandler({
+          ...paid,
+          bookings: paid.bookings.map((booking) => ({ ...booking, status: 'confirmed_paid' as const })),
+        }),
+      )
+      renderCheckout({ route })
+
+      expect(await screen.findByRole('heading', { name: 'Booked' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'My bookings' })).toHaveAttribute('href', '/bookings')
+      expect(screen.queryByText('Your time to finish ran out')).not.toBeInTheDocument()
+    })
+
+    it('a released one still says the time ran out', async () => {
+      const route = notHeldOrder()
+      const released = confirmedOrder(37000)
+      server.use(
+        myOrderHandler({
+          ...released,
+          bookings: released.bookings.map((booking) => ({ ...booking, status: 'expired' as const })),
+        }),
+      )
+      renderCheckout({ route })
+
+      expect(await screen.findByText('Your time to finish ran out')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Choose again' })).toBeInTheDocument()
+    })
   })
 
   it('shows the error toast when the confirmation fails otherwise', async () => {

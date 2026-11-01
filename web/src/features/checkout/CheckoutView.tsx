@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { useBookingsRelease } from 'src/api/endpoints/bookings/bookings'
+import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { BOOK_ROUTE } from 'src/app/routes'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { Page } from 'src/components/payment/Checkout.styles'
@@ -17,13 +18,18 @@ import { CheckoutSkeleton } from './CheckoutSkeleton'
 import { CheckoutStateCard } from './CheckoutStateCard'
 import { useReleaseOnLeave } from './useReleaseOnLeave'
 
+// A booking the customer really has: paid or confirmed, so the checkout is behind it rather than lost.
+const PLACED = new Set<string>(['confirmed_paid', 'confirmed_unpaid', 'checked_in', 'completed'])
+
 // screen-booking-checkout for one held order (§18.3: `GET /bookings/orders/:orderId` on a reload). An order that is
-// no longer held shows why, with the way back to the picker.
+// no longer held shows why, with the way back to the picker; one that was paid or confirmed goes to its confirmation.
 export const CheckoutView = () => {
   const { t } = useTranslation()
   const { orderId = '' } = useParams()
   const queryClient = useQueryClient()
   const { checkout, settle } = useCheckout(orderId)
+  const notHeld = checkout.isError && apiErrorCode(checkout.error) === 'BOOKING_NOT_HELD'
+  const placed = useMyOrdersGet(orderId, { query: { enabled: notHeld, retry: false } })
   useReleaseOnLeave(orderId)
   const release = useBookingsRelease({
     mutation: {
@@ -33,6 +39,9 @@ export const CheckoutView = () => {
     },
   })
 
+  if (notHeld && placed.isPending) return <CheckoutSkeleton pickerTo={BOOK_ROUTE} />
+  if (notHeld && placed.data?.bookings.some(({ status }) => PLACED.has(status)))
+    return <Navigate to={confirmedPath(orderId)} replace />
   if (checkout.isError) {
     const code = apiErrorCode(checkout.error)
     const ended = code === 'HOLD_EXPIRED' || code === 'BOOKING_NOT_HELD'
