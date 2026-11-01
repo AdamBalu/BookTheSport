@@ -2392,6 +2392,46 @@
       "noteSlots": "Schéma, ne skutečné rozmístění. Vybrané kurty ukážou své časy přímo v řádcích.",
       "error": "Kurty se nepodařilo načíst."
     },
+    "help": {
+      "title": "Jak vybrat čas",
+      "days": "Dny nahoře a Jiné datum: přepnou den.",
+      "oneDay": "Výběr platí pro jeden den: na jiném dni začíná znovu.",
+      "modes": "Kalendář a Časy: přepnou zobrazení.",
+      "calendar": {
+        "map": "Mapa kurtů: zvýrazní kurty, které si vyberete, v kalendáři.",
+        "mouse": {
+          "pick": "Klik na volný čas: začne výběr na tom kurtu.",
+          "adjust": "Další klik na stejném kurtu: výběr prodlouží nebo zkrátí.",
+          "remove": "Klik na začátek výběru nebo pravé tlačítko na něm: výběr zruší.",
+          "drag": "Tažení po kurtu: vybere celý úsek.",
+          "more": "Klik na jiný kurt: přidá další výběr, i v jiný čas.",
+          "keys": "Tab a šipky: pohyb po volných časech, Enter vybírá."
+        },
+        "touch": {
+          "pick": "Klepnutí na volný čas: začne výběr na tom kurtu.",
+          "adjust": "Další klepnutí na stejném kurtu: výběr prodlouží nebo zkrátí.",
+          "remove": "Klepnutí na začátek výběru: výběr zruší.",
+          "more": "Klepnutí na jiný kurt: přidá další výběr, i v jiný čas."
+        }
+      },
+      "slots": {
+        "length": "Délka hry: ukáže časy pro tu délku.",
+        "map": "Mapa kurtů: ukáže kurty, které si vyberete, přímo v řádcích.",
+        "mouse": {
+          "open": "Klik na čas: ukáže jeho volné kurty.",
+          "pick": "Klik na kurt: vybere ho, další klik ho zruší.",
+          "more": "Klik na další kurt: přidá ho k výběru, i v jiný čas.",
+          "move": "Klik na jiný čas stejného kurtu: výběr tam přesune.",
+          "keys": "Tab a Enter: otevře čas a vybere kurt, Esc čas zavře."
+        },
+        "touch": {
+          "open": "Klepnutí na čas: ukáže jeho volné kurty.",
+          "pick": "Klepnutí na kurt: vybere ho, další klepnutí ho zruší.",
+          "more": "Klepnutí na další kurt: přidá ho k výběru, i v jiný čas.",
+          "move": "Klepnutí na jiný čas stejného kurtu: výběr tam přesune."
+        }
+      }
+    },
     "modes": {
       "label": "Zobrazení",
       "calendar": "Kalendář",

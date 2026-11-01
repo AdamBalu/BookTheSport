@@ -277,6 +277,7 @@ export const mockupTokens = {
     progressRadius: 4,
   },
   booking: {
+    helpWidth: 360,
     noticeTextMin: 200,
     labelColumn: 64,
     labelColumnDesktop: 76,

@@ -84,6 +84,13 @@ export const InfoIcon = createOutlineIcon(
   </>,
   'InfoIcon',
 )
+export const HelpIcon = createOutlineIcon(
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.7 9.5a2.4 2.4 0 1 1 3.6 2.1c-.8.5-1.3 1-1.3 2M12 16.5h.01" />
+  </>,
+  'HelpIcon',
+)
 export const UsersIcon = createOutlineIcon(
   <>
     <circle cx="9" cy="8" r="3.5" />

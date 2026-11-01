@@ -1,8 +1,8 @@
-import { Card, Typography } from '@mui/material'
+import { Card, IconButton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
-import { mockupTokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
 import { SignInButton } from 'src/auth/SignInButton'
 import { FLOAT_ROOM } from 'src/components/floatingRoom'
 import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
@@ -37,11 +37,40 @@ export const Controls = styled('div')(({ theme }) => ({
 }))
 
 // Mockup h1.bk-sport: the heading holds the sport's dropdown, which truncates a long name.
-export const SportHeading = styled(Typography)(({ theme }) => ({
+export const SportHeading = styled(Typography)({
   display: 'flex',
   minWidth: 0,
-  // Added to the Controls gap: the dropdown stands as far from the days as the days from the calendar.
-  marginBottom: theme.spacing(layout.section - layout.gap),
+})
+
+// The title with the help at its far end. `spaced`, added to the Controls gap: the sport's dropdown stands as far from
+// the days as the days from the calendar.
+export const TitleRow = styled('div', { shouldForwardProp: (prop) => prop !== 'spaced' })<{ spaced: boolean }>(
+  ({ theme, spaced }) => ({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(layout.gap),
+    minWidth: 0,
+    marginBottom: spaced ? theme.spacing(layout.section - layout.gap) : 0,
+  }),
+)
+
+// Quiet, and its negative margins keep a one-sport title row exactly as tall as the heading alone.
+export const HelpButton = styled(IconButton)(({ theme }) => ({
+  flexShrink: 0,
+  marginBlock: px(-tokens.space.minTarget / 2),
+  color: theme.vars.palette.text.secondary,
+}))
+
+export const HelpLines = styled('ul')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(3),
+  maxWidth: px(mockupTokens.booking.helpWidth),
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+  ...theme.typography.body1,
 }))
 
 // Mockup .row.between.wrap: the chips and the mode toggle.

@@ -13,11 +13,12 @@ import { addDays, centreToday } from 'src/utils/localTime'
 
 import { applyChange } from './booking.params'
 import { storeLastActivity } from './booking.storage'
-import { ModeRow, SportHeading, ToggleBox } from './BookingView.styles'
+import { ModeRow, SportHeading, TitleRow, ToggleBox } from './BookingView.styles'
 import { CalendarPanel } from './CalendarPanel'
 import { CourtMap } from './CourtMap'
 import { DateChips } from './DateChips'
 import { firstColumn } from './dayColumns.model'
+import { PickerHelp } from './PickerHelp'
 import { TimeSlotsPanel } from './TimeSlotsPanel'
 import { useBookingParams } from './useBookingParams'
 import { useCourtPicks } from './useCourtPicks'
@@ -70,7 +71,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
   }, [params.restored, enqueueSnackbar, t, updateFromEffect])
 
   // The sport is the page's title and its main choice; with one sport there is nothing to choose.
-  const title =
+  const heading =
     activities.length > 1 ? (
       <SportHeading variant="h1" aria-label={activity.name}>
         <AppSelect
@@ -88,6 +89,17 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
     ) : (
       <Typography variant="h1">{activity.name}</Typography>
     )
+  const title = (
+    <TitleRow spaced={activities.length > 1}>
+      {heading}
+      <PickerHelp
+        mode={mode}
+        mapped={mapped}
+        switchable={modes.length > 1}
+        lengths={activity.offeredMinutes.length > 1}
+      />
+    </TitleRow>
+  )
   const chips = (
     <DateChips
       activity={activity}
