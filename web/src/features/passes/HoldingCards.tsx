@@ -98,7 +98,10 @@ export const MembershipCard = ({ membership, shop }: MembershipCardProps) => {
       </Typography>
       {renewal && (
         <RenewButton size="small" component={Link} to={generatePath(PRODUCT_CHECKOUT_ROUTE, { productId: renewal.id })}>
-          {t('passes.renew', { period: renewName(periodMonths, t), price: money(renewal.priceMinor) })}
+          {t('passes.renew', {
+            period: renewName(renewal.periodMonths ?? periodMonths, t),
+            price: money(renewal.priceMinor),
+          })}
         </RenewButton>
       )}
     </StackCard>

@@ -15,7 +15,6 @@ export const MINUTES_PER_HOUR = 60
 export const WHOLE_LIST = { pageSize: 200 }
 
 export const VALIDITY_MONTHS = [1, 3, 6, 12] as const
-export const PERIOD_MONTHS = [1, 12] as const
 export type ValidityMonths = (typeof VALIDITY_MONTHS)[number]
 
 // The dropdown's text as the month count it stands for.

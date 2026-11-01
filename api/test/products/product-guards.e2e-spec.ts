@@ -408,6 +408,9 @@ describe('Product guards', () => {
       await create({ ...pass, validUntilDate: new Date('2027-06-30') })
       await create(voucher)
       await create(membership())
+      await create({ ...membership(), periodMonths: 1 })
+      await create({ ...membership(), periodMonths: 6 })
+      await create({ ...membership(), periodMonths: 36 })
       await create({ ...membership(), freeTimeActivityId: activityId, freeMinutesPerPeriod: 120, horizonDays: 30 })
     })
 
@@ -427,7 +430,8 @@ describe('Product guards', () => {
       ['a pass with a voucher value', () => ({ ...pass, voucherValueMinor: pass.priceMinor }), /product_kind_columns/],
       ['a membership with no period', () => ({ ...membership(), periodMonths: null }), /product_kind_columns/],
       ['a membership with no group', () => ({ ...membership(), grantsGroupId: null }), /product_kind_columns/],
-      ['a membership period outside the list', () => ({ ...membership(), periodMonths: 3 }), /product_period_months/],
+      ['a membership period under 1', () => ({ ...membership(), periodMonths: 0 }), /product_period_months/],
+      ['a membership period over 36', () => ({ ...membership(), periodMonths: 37 }), /product_period_months/],
       ['a membership with validity', () => ({ ...membership(), validityMonths: 6 }), /product_kind_columns/],
       ['free minutes with no activity', () => ({ ...membership(), freeMinutesPerPeriod: 60 }), /product_kind_columns/],
       [

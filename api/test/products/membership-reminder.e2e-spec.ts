@@ -11,6 +11,7 @@ import { MAIL_SENDER, MailMessage } from '../../src/notifications/mail/mail-send
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { ProductsCronModule } from '../../src/products/cron/products-cron.module'
 import { ProductsWorkTask } from '../../src/products/cron/products-work.task'
+import { periodEnd } from '../../src/products/memberships/membership-dates'
 import { createTestTaskContext } from '../create-app'
 import { anonymiseProfile } from '../utils/anonymised.utils'
 import { inCentre, TEST_BASE_DOMAIN } from '../utils/centre.utils'
@@ -19,6 +20,7 @@ import { FakeMailSender } from '../utils/fake-mail-sender'
 const JIH = CENTRE_IDS.jih
 const JANA = PEOPLE_IDS.jihCustomer
 const NOW = new Date('2026-10-31T09:00:00.000Z')
+const DAY_MS = 86_400_000
 const TODAY = '2026-10-31'
 const D7 = addDays(TODAY, 7)
 const ORIGIN = `http://jih.${TEST_BASE_DOMAIN}`
@@ -121,6 +123,18 @@ describe('Membership reminder', () => {
         },
       ])
       expect(await stampOf(id)).toEqual(NOW)
+    })
+
+    it('counts its 7 days from the end of any period: 6 months from 8 May ends on 7 November', async () => {
+      const endsOn = periodEnd('2026-05-08', 6)
+      expect(endsOn).toBe(D7)
+      const { id } = await f.membership(await f.product({ periodMonths: 6 }), endsOn)
+      await task.run(new Date(NOW.getTime() - DAY_MS))
+      expect(await rowsOf(id)).toEqual([])
+      await task.run(NOW)
+      expect(await rowsOf(id)).toEqual([
+        expect.objectContaining({ dedupeKey: `membership_expiry:${id}:${D7}`, status: OutboxStatus.pending }),
+      ])
     })
 
     it('writes nothing 8 days before; a missed run catches up to 4 days before, not 3', async () => {

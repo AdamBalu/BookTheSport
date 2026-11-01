@@ -613,3 +613,6 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 
 - Deviation, asked by the owner: on a phone the tabs of "Produkty" scroll sideways inside their track, which stays within the page's margins, instead of the mockup's `.pv-tabs` whole track bleeding to the screen's edges.
 - Owner tweak (strict, 2026-11-01): one card button "Prodat produkt" in place of "Prodat permanentku", and no "Prodat poukaz" in the ⋯ menu. Departs from D4: the dialog always opens with nothing chosen and lists all three kinds under their headings, so the preset argument is gone. G-V9 updated, its menu frame dropped.
+
+
+- Owner tweak, deviation from G-V1 (frames updated) and from the design: a membership's "Období" is a digits-only number from 1 to 36 with "měsíců" in the field, not a choice of 1 or 12. Design §2.1's line `periodMonths` (1, 12), §6.2's CHECK and §6.3's ERD copy now read 1 to 36: migration `20261101120000_membership_period_range`, `docs/erd.md`. The design is left as written. The renew button names the period on sale now, because that is what the customer buys; the card's own line still reads the sold dates (XC-26).

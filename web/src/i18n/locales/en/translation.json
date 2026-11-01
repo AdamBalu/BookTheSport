@@ -1039,6 +1039,8 @@
       "onlineCaption": "Customers buy it in their account and pay by card or credit",
       "deskCaption": "Reception sells it on the customer’s card",
       "period": "Period",
+      "monthsUnit": "months",
+      "periodInvalid": "Enter a number of months from 1 to 36.",
       "group": "Group",
       "groupPlaceholder": "Choose a group",
       "groupRequired": "Choose a group.",

@@ -24,7 +24,7 @@ import { centreToday } from 'src/utils/localTime'
 import { currencySymbol } from 'src/utils/money'
 
 import { newProductBody, newProductDefaults, newProductSchema, type NewProductValues } from './product.schema'
-import { KIND_KEY, PERIOD_MONTHS, UNTIL_DATE, validityOptions } from './products.format'
+import { KIND_KEY, UNTIL_DATE, validityOptions } from './products.format'
 import { AddItemRow, EditorGrid, ItemGrid, ItemsColumn, WholeRow } from './ProductsView.styles'
 import { useMembershipGroups, useProductActivities, useVatOptions } from './useProductChoices'
 import { useProductsRefresh } from './useProductWrites'
@@ -246,14 +246,12 @@ export const NewProductDialog = ({ open, kind, onClose, onCreated }: NewProductD
       {kind === 'membership' && (
         <>
           <EditorGrid>
-            <FormSelectField
+            <FormTextField
               control={control}
               name="period"
               label={t('products.membership.period')}
-              options={PERIOD_MONTHS.map((months) => ({
-                value: String(months),
-                label: t('products.months', { count: months }),
-              }))}
+              inputMode="numeric"
+              unit={t('products.membership.monthsUnit')}
               onSurface
             />
             <FormSelectField

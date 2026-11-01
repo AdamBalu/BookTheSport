@@ -1,8 +1,9 @@
 import { expect, type Page, test } from '@playwright/test'
 
 import { signInCustomerAt } from '../support/booking.ts'
-import { centreClient } from '../support/catalogue.ts'
+import { centreClient, QE_PREFIX } from '../support/catalogue.ts'
 import { usesToken } from '../support/css-token.ts'
+import { GROUPS_PATH, validity } from '../support/pricing.ts'
 import { centreUrl } from '../support/stack.ts'
 
 // The customer's passes and a product's checkout (passes design §13, G-V5, G-V6, G-V7), on the seeded figures. Money moves
@@ -151,6 +152,68 @@ test.describe('a debtor', () => {
 
 test.describe('buying through the gateway', () => {
   test.skip(!process.env.E2E_FAKE_COMGATE_URL, 'needs the stack to run the Comgate simulator')
+
+  test('a membership of 6 months: its dates, its wording, and a renewal that waits with its own', async ({
+    page,
+    request,
+  }) => {
+    const admin = await centreClient(request, 'test-centre-admin')
+    const stamp = Date.now().toString(36)
+    const group = await admin.json<{ id: string }>('POST', GROUPS_PATH, 201, {
+      name: `${QE_PREFIX}Půlroční ${stamp}`,
+      joinRule: 'membership',
+      validity: validity('permanent'),
+    })
+    const name = `${QE_PREFIX}Členství půlroční ${stamp}`
+    const product = await admin.json<{ id: string }>('POST', '/products', 201, {
+      kind: 'membership',
+      name,
+      priceMinor: 300_000,
+      vatRateBp: 2100,
+      soldOnline: true,
+      soldAtDesk: true,
+      periodMonths: 6,
+      grantsGroupId: group.id,
+    })
+    try {
+      const pay = async () => {
+        await page.getByRole('button', { name: /^Zaplatit 3\s000\sKč$/ }).click()
+        await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
+        await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()
+        await page.getByRole('link', { name: 'Moje permanentky' }).click()
+      }
+      const held = async () => {
+        const client = await centreClient(request, 'test-customer', 'jih', customer)
+        const { memberships } = (await (await client.send('GET', '/me/holdings')).json()) as {
+          memberships: { name: string; periodMonths: number; startsOn: string; endsOn: string }[]
+        }
+        return memberships.filter((row) => row.name === name)
+      }
+      await openPasses(page, 'test-customer')
+      const row = buyRow(page, name)
+      await expect(row).toContainText('6 měsíců')
+      await row.click()
+      await expect(page.getByText(/^Platí od .* do /)).toBeVisible()
+      await pay()
+
+      const [first] = await held()
+      expect(first?.periodMonths).toBe(6)
+      const card = page.getByText(new RegExp(`^6 měsíců · platí do .*${stamp}$`))
+      await expect(card).toBeVisible()
+      await page.getByRole('link', { name: /^Prodloužit o 6 měsíců · 3\s000\sKč$/ }).click()
+      await pay()
+
+      const rows = await held()
+      expect(rows).toHaveLength(2)
+      const [earlier, later] = [...rows].sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+      const dayAfter = new Date(Date.parse(earlier?.endsOn ?? '') + 86_400_000).toISOString().slice(0, 10)
+      expect(later?.startsOn).toBe(dayAfter)
+      expect(later?.periodMonths).toBe(6)
+      await expect(page.getByText(new RegExp(`^6 měsíců · platí od .* do .*${stamp}$`))).toBeVisible()
+    } finally {
+      await admin.json('POST', `/products/${product.id}/archive`, 200)
+    }
+  })
 
   test('a pass, without credit: the return page, "Moje permanentky", and the new pass', async ({ page, request }) => {
     const before = count((await holdingsOf(request, 'test-customer')).passes, 'Mix 8')

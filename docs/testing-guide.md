@@ -88,6 +88,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
   - tabs Permanentky, Členství, Poukazy, Slevové kódy, Kredit in a track as wide as the tabs; on a phone they scroll sideways inside the track and a row opens the editor as its own view, with a back button;
   - every field saves by itself: a turning loader, a check, or an X whose tooltip says why (try Limit použití 10 on `JARO20-7KQ4M2XP9T3H`, used 49 times);
   - "Nová permanentka", "Nové členství", "Nový poukaz" open a dialog with the fields a product needs; VAT has nothing preselected;
+  - a membership's "Období" is a number from 1 to 36 with "měsíců" in the field, in the dialog and the editor; only digits go in, and 37 reads "Zadejte počet měsíců od 1 do 36." A 6-month membership reads "6 měsíců" in the list and in the shop, and "Prodloužit o 6 měsíců · …" on the customer's page;
   - "Nový kód": only the prefix is typed; the code is shown once created, with Kopírovat, and stays in the list;
   - Archivovat asks once. An archived product comes back with Obnovit under "Archivované"; an archived code does not.
 - [ ] **Sporty a kurty, Sauna:** "Rezervuje se" is off, so the editor shows only that switch; Sauna is not in Ceníky, the pay-later dialogs, the court dialog or the customer's booking. On a sport with courts the switch is refused: "Nejdřív odeberte kurty." Permanentky and Poukazy are switches under Platba, each saving by itself.

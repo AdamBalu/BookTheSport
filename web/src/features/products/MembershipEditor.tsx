@@ -9,10 +9,10 @@ import { AutosaveFrame } from 'src/components/form/AutosaveFrame'
 import { AutosaveSelect } from 'src/components/form/AutosaveSelect'
 import { AppSelect } from 'src/components/select/AppSelect'
 
-import { freeHoursSchema, horizonSchema } from './product.schema'
+import { freeHoursSchema, horizonSchema, periodSchema } from './product.schema'
 import { ProductEditorCard } from './ProductEditorCard'
 import { PriceField, VatField } from './ProductFields'
-import { hoursFieldText, monthsOf, PERIOD_MONTHS } from './products.format'
+import { hoursFieldText } from './products.format'
 import { EditorGrid, WholeRow } from './ProductsView.styles'
 import { useMembershipGroups, useProductActivities } from './useProductChoices'
 import { useProductWrites } from './useProductWrites'
@@ -103,14 +103,13 @@ export const MembershipEditor = ({ product, onArchived }: { product: ProductDto;
   return (
     <ProductEditorCard product={product} writes={writes} onArchived={onArchived}>
       <EditorGrid>
-        <AutosaveSelect
+        <AutosaveField
           label={t('products.membership.period')}
+          number={{ kind: 'whole', unit: t('products.membership.monthsUnit') }}
           initial={String(product.periodMonths)}
-          options={PERIOD_MONTHS.map((months) => ({
-            value: String(months),
-            label: t('products.months', { count: months }),
-          }))}
-          save={(period) => writes.patch(product.id, { periodMonths: monthsOf(PERIOD_MONTHS, period) })}
+          schema={periodSchema}
+          format={String}
+          save={(periodMonths) => writes.patch(product.id, { periodMonths })}
           describe={writes.describe}
         />
         <AutosaveSelect

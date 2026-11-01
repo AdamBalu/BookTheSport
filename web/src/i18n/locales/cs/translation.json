@@ -1057,6 +1057,8 @@
       "onlineCaption": "Zákazník ho koupí v účtu a zaplatí kartou nebo kreditem",
       "deskCaption": "Recepce ho prodá zákazníkovi na jeho kartě",
       "period": "Období",
+      "monthsUnit": "měsíců",
+      "periodInvalid": "Zadejte počet měsíců od 1 do 36.",
       "group": "Skupina",
       "groupPlaceholder": "Vyberte skupinu",
       "groupRequired": "Vyberte skupinu.",

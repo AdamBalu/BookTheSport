@@ -31,7 +31,8 @@ export const ITEMS_MIN = 1
 export const ITEMS_MAX = 10
 const USES_MAX = 999
 const VALIDITY_MONTHS = [1, 3, 6, 12] as const
-const PERIOD_MONTHS = [1, 12] as const
+const PERIOD_MONTHS_MIN = 1
+const PERIOD_MONTHS_MAX = 36
 const HORIZON_MAX = 365
 const FREE_MINUTES_MAX = 100_000
 
@@ -102,7 +103,7 @@ export class ProductDto {
   @ApiProperty({ type: String, nullable: true, format: 'date' })
   validUntilDate: string | null
 
-  @ApiProperty({ enum: PERIOD_MONTHS, type: Number, nullable: true })
+  @ApiProperty({ type: Number, nullable: true, minimum: PERIOD_MONTHS_MIN, maximum: PERIOD_MONTHS_MAX })
   periodMonths: number | null
 
   @ApiProperty({ type: String, nullable: true })
@@ -189,9 +190,11 @@ export class CreateProductDto {
   @IsLocalDate()
   validUntilDate?: string
 
-  @ApiProperty({ required: false, enum: PERIOD_MONTHS, type: Number })
+  @ApiProperty({ required: false, minimum: PERIOD_MONTHS_MIN, maximum: PERIOD_MONTHS_MAX })
   @NotRequired()
-  @IsIn(PERIOD_MONTHS)
+  @IsInt()
+  @Min(PERIOD_MONTHS_MIN)
+  @Max(PERIOD_MONTHS_MAX)
   periodMonths?: number
 
   /** A group with `joinRule membership`. */
@@ -263,9 +266,11 @@ export class UpdateProductDto {
   @IsLocalDate()
   validUntilDate?: string | null
 
-  @ApiProperty({ required: false, enum: PERIOD_MONTHS, type: Number })
+  @ApiProperty({ required: false, minimum: PERIOD_MONTHS_MIN, maximum: PERIOD_MONTHS_MAX })
   @NotRequired()
-  @IsIn(PERIOD_MONTHS)
+  @IsInt()
+  @Min(PERIOD_MONTHS_MIN)
+  @Max(PERIOD_MONTHS_MAX)
   periodMonths?: number
 
   @ApiProperty({ required: false, format: 'uuid' })

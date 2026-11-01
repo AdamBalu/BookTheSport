@@ -95,6 +95,18 @@ describe('PassesView', () => {
     expect(screen.getByText(/valid from 09\/11\/2099 to 08\/11\/2100/)).toBeInTheDocument()
   })
 
+  it('says what the renewal adds: the period on sale now, not the one bought', async () => {
+    const renewal = productOf({
+      id: membershipOf().renewProductId ?? '',
+      kind: 'membership',
+      priceMinor: 300000,
+      periodMonths: 6,
+    })
+    renderPasses({ memberships: [membershipOf()] }, [renewal])
+
+    expect(await screen.findByRole('link', { name: /^Renew for 6 months · CZK.3,000$/ })).toBeInTheDocument()
+  })
+
   it('has no renewal when the product is off sale', async () => {
     renderPasses({ memberships: [membershipOf({ renewProductId: null })] })
 

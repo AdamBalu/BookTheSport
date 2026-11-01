@@ -5,6 +5,7 @@ import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS } from '../../prisma/seed/pricing.seed'
 import { BOOKING_PATH, PRICE_PATH } from '../../src/booking/config'
+import { addDays } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { HOLDINGS_PATH, ME_PATH, SHOP_PATH } from '../../src/products/config'
 import { HoldingsDto, ShopProductDto } from '../../src/products/holdings/holdings.dto'
@@ -70,6 +71,15 @@ describe('Memberships', () => {
       expect(periodEnd('2026-10-31', 6)).toBe('2027-04-30')
     })
 
+    it('lasts any period from 1 to 36 months', () => {
+      expect(membershipDates('2026-11-10', null, 6)).toEqual({ startsOn: '2026-11-10', endsOn: '2027-05-09' })
+      expect(membershipDates('2026-11-10', null, 2).endsOn).toBe('2027-01-09')
+      expect(membershipDates('2026-11-10', null, 36).endsOn).toBe('2029-11-09')
+      expect(membershipDates('2026-11-10', '2027-05-09', 6)).toEqual({ startsOn: '2027-05-10', endsOn: '2027-11-09' })
+      expect(periodEnd('2026-08-31', 6)).toBe('2027-02-28')
+      expect(periodEnd('2027-08-31', 6)).toBe('2028-02-29')
+    })
+
     it('starts the day after the latest end, or today when that has passed', () => {
       expect(membershipDates('2026-11-10', '2026-12-31', 1)).toEqual({ startsOn: '2027-01-01', endsOn: '2027-01-31' })
       expect(membershipDates('2026-11-10', '2026-11-09', 1).startsOn).toBe('2026-11-10')
@@ -81,6 +91,12 @@ describe('Memberships', () => {
       expect(periodMonthsOf('2026-01-31', '2026-02-28')).toBe(1)
       expect(periodMonthsOf('2026-11-10', '2027-05-09')).toBe(6)
       expect(periodMonthsOf('2026-03-01', '2026-03-31')).toBe(1)
+    })
+
+    it('reads every period back from its dates, whichever day it starts on', () => {
+      const days = Array.from({ length: 1461 }, (_, day) => addDays('2026-01-01', day))
+      for (let months = 1; months <= 36; months += 1)
+        for (const from of days) expect([from, periodMonthsOf(from, periodEnd(from, months))]).toEqual([from, months])
     })
   })
 
@@ -146,6 +162,23 @@ describe('Memberships', () => {
         [new Date('2026-11-10'), new Date('2026-12-09')],
         [new Date('2026-12-10'), new Date('2027-01-09')],
         [new Date('2027-01-10'), new Date('2027-02-09')],
+      ])
+    })
+
+    it('sells and renews a period of 6 months, contiguously', async () => {
+      const product = await f.membership({ grantsGroupId: await f.membershipGroup(), periodMonths: 6 })
+      await f.sell(product, WATCH)
+      await f.sell(product, WATCH)
+      const rows = await f.onJih((tx) =>
+        tx.membership.findMany({
+          where: { productId: product.id },
+          orderBy: { startsOn: 'asc' },
+          select: { startsOn: true, endsOn: true },
+        }),
+      )
+      expect(rows.map((row) => [row.startsOn, row.endsOn])).toEqual([
+        [new Date('2026-11-10'), new Date('2027-05-09')],
+        [new Date('2027-05-10'), new Date('2027-11-09')],
       ])
     })
 

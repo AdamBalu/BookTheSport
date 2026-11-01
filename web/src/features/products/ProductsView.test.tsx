@@ -295,6 +295,63 @@ describe('ProductsView', () => {
     expect(store.writes('PATCH', url)).toHaveLength(2)
   })
 
+  it('saves a membership’s period as a number of months, and refuses one outside 1 to 36', async () => {
+    const { user, store } = renderProducts({ tab: 'memberships' })
+    const url = PRODUCT(yearly.id)
+
+    const period = await screen.findByRole('textbox', { name: 'Period' })
+    expect(period).toHaveValue('12')
+    expect(period).toHaveAttribute('inputmode', 'numeric')
+
+    await user.clear(period)
+    await user.type(period, '3x7')
+    expect(period).toHaveValue('37')
+    await user.tab()
+    expect(period).toBeInvalid()
+    await user.hover(await screen.findByRole('button', { name: 'Fix the value' }))
+    expect(await screen.findByText('Enter a number of months from 1 to 36.')).toBeInTheDocument()
+    expect(store.writes('PATCH', url)).toEqual([])
+
+    await user.clear(period)
+    await user.type(period, '6')
+    await user.tab()
+    await waitFor(() => {
+      expect(store.writes('PATCH', url)).toEqual([{ periodMonths: 6 }])
+    })
+    const list = within(screen.getByRole('radiogroup', { name: 'Products' }))
+    expect(await list.findByText(/^6 months/)).toBeInTheDocument()
+  })
+
+  it('creates a membership with the months typed, and refuses a number outside 1 to 36', async () => {
+    const { user, store } = renderProducts({ tab: 'memberships' })
+
+    await user.click(await screen.findByRole('button', { name: 'New membership' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'New membership' }))
+    const period = dialog.getByRole('textbox', { name: 'Period' })
+    expect(period).toHaveValue('12')
+    expect(dialog.getByText('months')).toBeInTheDocument()
+
+    await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'Půlroční')
+    await user.type(dialog.getByRole('textbox', { name: 'Price' }), '3000')
+    await user.click(dialog.getByRole('button', { name: /^Group/ }))
+    await user.click(await screen.findByRole('option', { name: membershipGroup.name }))
+    await user.click(dialog.getByRole('button', { name: /^VAT/ }))
+    await user.click(await screen.findByRole('option', { name: '21%' }))
+
+    await user.clear(period)
+    await user.type(period, '37')
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    expect(await dialog.findByText('Enter a number of months from 1 to 36.')).toBeInTheDocument()
+    expect(store.writes('POST', '/api/products')).toEqual([])
+
+    await user.clear(period)
+    await user.type(period, '6')
+    await user.click(dialog.getByRole('button', { name: 'Create' }))
+    await waitFor(() => {
+      expect(store.writes('POST', '/api/products')).toEqual([expect.objectContaining({ periodMonths: 6 })])
+    })
+  })
+
   it('offers only the groups with the rule, and with none "Create" stays off and links to the groups', async () => {
     const { user } = renderProducts({ tab: 'memberships', groups: [vsichni, clenove] })
 

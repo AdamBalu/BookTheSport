@@ -6,6 +6,7 @@ import {
   productsCreateBodyHorizonDaysMax,
   productsCreateBodyItemsItemUsesMax,
   productsCreateBodyNameMax,
+  productsCreateBodyPeriodMonthsMax,
   productsCreateBodyPriceMinorMax,
 } from 'src/api/zod/products/products.zod'
 import { parseMoney } from 'src/utils/money'
@@ -15,7 +16,6 @@ import {
   MINUTES_PER_HOUR,
   monthsOf,
   NO_VALIDITY,
-  PERIOD_MONTHS,
   UNTIL_DATE,
   VALIDITY_MONTHS,
   type ValidityMonths,
@@ -55,6 +55,18 @@ export const usesOf = (text: string) => {
   const uses = WHOLE_NUMBER.test(text.trim()) ? Number(text.trim()) : 0
   return uses >= 1 && uses <= productsCreateBodyItemsItemUsesMax ? uses : null
 }
+
+const periodOf = (text: string) => {
+  const months = WHOLE_NUMBER.test(text.trim()) ? Number(text.trim()) : 0
+  return months >= 1 && months <= productsCreateBodyPeriodMonthsMax ? months : null
+}
+
+export const periodSchema = z.string().transform((text, context) => {
+  const months = periodOf(text)
+  if (months !== null) return months
+  context.addIssue({ code: 'custom', message: 'products.membership.periodInvalid' })
+  return z.NEVER
+})
 
 // A blank field is no limit: nothing beyond the activity's own horizon.
 export const horizonSchema = z.string().transform((text, context) => {
@@ -97,6 +109,8 @@ export const newProductSchema = ProductsCreateBody.pick({ soldOnline: true, sold
     if (values.kind !== 'gift_voucher' && values.vatRate === null) issue(['vatRate'], 'products.vatRequired')
     if (values.kind !== 'membership' && values.validity === UNTIL_DATE && values.untilDate === '')
       issue(['untilDate'], 'products.validity.dateRequired')
+    if (values.kind === 'membership' && periodOf(values.period) === null)
+      issue(['period'], 'products.membership.periodInvalid')
     if (values.kind === 'membership' && values.groupId === null) issue(['groupId'], 'products.membership.groupRequired')
     if (values.kind !== 'pass') return
     values.items.forEach((item, index) => {
@@ -141,7 +155,7 @@ export const newProductBody = (values: NewProductValues): CreateProductDto => {
     return {
       ...base,
       vatRateBp,
-      periodMonths: monthsOf(PERIOD_MONTHS, values.period),
+      periodMonths: periodOf(values.period) ?? 0,
       grantsGroupId: values.groupId ?? '',
     }
   return {

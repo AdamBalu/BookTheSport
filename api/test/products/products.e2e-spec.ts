@@ -204,6 +204,25 @@ describe('ProductsController', () => {
       })
     })
 
+    it.each([1, 2, 6, 36])('takes a period of %i months', async (periodMonths) => {
+      expect(await create({ ...membership(), periodMonths })).toMatchObject({ periodMonths })
+    })
+
+    it.each([0, 37, 1.5, '6'])('refuses a period of %s, in a new product and a change', async (periodMonths) => {
+      const created = await call('post', PRODUCTS, { ...membership(), periodMonths })
+      expect(created.status).toBe(400)
+      const member = await create(membership())
+      const changed = await call('patch', product(member.id), { periodMonths })
+      expect(changed.status).toBe(400)
+    })
+
+    it('changes a period to any number in the range', async () => {
+      const member = await create(membership())
+      const res = await call('patch', product(member.id), { periodMonths: 6 })
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({ periodMonths: 6 })
+    })
+
     it('creates a gift voucher worth its price, VAT 0', async () => {
       const created = await create({ ...VOUCHER, validUntilDate: '2099-12-31' })
       expect(created).toMatchObject({

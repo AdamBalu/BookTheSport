@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-01 — data-migration
+Last updated: 2026-11-01 — a-membership-period-is-a-number
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -786,7 +786,7 @@ erDiagram
     int vatRateBp
     int validityMonths "1, 3, 6, 12; nullable"
     date validUntilDate "nullable; not with validityMonths"
-    int periodMonths "membership: 1 or 12"
+    int periodMonths "membership: 1 to 36 months"
     int horizonDays "membership, nullable"
     int freeMinutesPerPeriod "membership, nullable"
     int voucherValueMinor "gift voucher; equals priceMinor"
