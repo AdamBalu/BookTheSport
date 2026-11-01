@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { http, HttpResponse } from 'msw'
+import { vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -27,6 +28,7 @@ import {
   STAFF_HOME_ROUTE,
 } from './routes'
 import { StaffLayout } from './StaffLayout'
+import { mockupTokens } from './tokens'
 import { STAFF_RAIL_KEY } from './useStaffRail'
 
 describe('StaffLayout', () => {
@@ -86,6 +88,26 @@ describe('StaffLayout', () => {
       await user.tab()
       await user.tab()
       expect(await screen.findByRole('tooltip', { name: 'Calendar' })).toBeInTheDocument()
+    })
+
+    it('scrolls the active link clear of the edge once the links have loaded', async () => {
+      window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
+      server.use(meHandler(() => staffMe('centre_admin')))
+      const box = { top: 0, bottom: 400 }
+      const offset = 600
+      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rectOf(
+        this: HTMLElement,
+      ) {
+        const active = this.getAttribute('aria-current') === 'page'
+        return active ? new DOMRect(0, offset, 44, 44) : new DOMRect(0, box.top, 44, box.bottom - box.top)
+      })
+      renderWithProviders(<StaffLayout />, { route: ADMIN_AUDIT_LOG_ROUTE })
+
+      const active = await screen.findByRole('link', { name: 'Audit log' })
+      const links = active.closest('nav')?.parentElement
+      expect(active).toHaveAttribute('aria-current', 'page')
+      expect(links?.scrollTop).toBe(offset + 44 - box.bottom + mockupTokens.space.sidebarRailFade)
+      rect.mockRestore()
     })
 
     it('expands again and remembers that too', async () => {

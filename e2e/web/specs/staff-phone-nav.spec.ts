@@ -157,6 +157,33 @@ test('1280 px: the sidebar collapses to a rail, the page takes the room, and the
   expect(await widthOf(sidebar)).toBe(EXPANDED_SIDEBAR)
 })
 
+test('a short window: the rail keeps the active link in sight and fades the edge with more behind it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.addInitScript(() => {
+    localStorage.setItem('bts-staff-rail', 'collapsed')
+  })
+  await openAs(page, ADMIN, '/admin/audit-log')
+  const nav = page.getByRole('navigation', { name: 'Hlavní navigace' })
+  const active = nav.getByRole('link', { name: 'Audit log' })
+  await expect(active).toHaveAttribute('aria-current', 'page')
+  await expect(active).toBeInViewport({ ratio: 1 })
+  await expectMinTarget(active)
+  const links = page.locator('[data-rail-scroll]')
+  const mask = () => links.evaluate((box) => getComputedStyle(box).maskImage)
+  await expect.poll(mask).toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\)/)
+  await expect(links).toHaveCSS('scrollbar-width', 'none')
+
+  await links.evaluate((box) => {
+    box.scrollTop = 0
+  })
+  await expect.poll(mask).toMatch(/rgba\(0, 0, 0, 0\)\)$/)
+  await nav.getByRole('link', { name: 'Personál' }).click()
+  await expect(page).toHaveURL(/\/admin\/staff/)
+  await expect(nav.getByRole('link', { name: 'Personál' })).toBeInViewport({ ratio: 1 })
+})
+
 test('768 px: the wrapping bar stays, no menu button', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
   await openAs(page, RECEPTION, '/customers')

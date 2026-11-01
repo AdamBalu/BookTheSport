@@ -174,6 +174,8 @@ export const mockupTokens = {
     sidebarWidth: 232,
     // The collapsed staff sidebar: a 44 px target between the sidebar's 14 px paddings.
     sidebarRailWidth: 72,
+    // How far the rail's links fade out at an edge with more behind it.
+    sidebarRailFade: 24,
     // A wide monitor: the sidebar shells' page grows to this and is centred beside the sidebar (only the reception
     // calendar goes past it); from the xl breakpoint on, form fields and segmented controls stop at their own caps
     // instead of stretching with it.

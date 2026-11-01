@@ -14,6 +14,7 @@ import { StaffNav } from './StaffNav'
 import { StaffNavToggle } from './StaffNavToggle'
 import { StaffPhoneBar } from './StaffPhoneBar'
 import { StaffWho } from './StaffWho'
+import { useSideLinksScroll } from './useSideLinksScroll'
 import { useStaffRail } from './useStaffRail'
 
 // Staff shell (screen-admin-staff): sidebar with the sections the role may open, who is signed in, sign-out; on a phone
@@ -23,6 +24,7 @@ export const StaffLayout = () => {
   useApplyProfileLanguage(me?.profile?.language)
   const phone = useSheetLayout()
   const { desktop, rail, toggle } = useStaffRail()
+  const sideLinks = useSideLinksScroll()
   const navigate = useNavigate()
   // The calendar has more to show than any wide window holds, so it alone goes past the pages' width cap.
   const calendar = useMatch(RECEPTION_CALENDAR_ROUTE) !== null
@@ -43,7 +45,7 @@ export const StaffLayout = () => {
       ) : (
         <Sidebar>
           <SidebarLogo rail={rail} />
-          <StaffSideLinks rail={rail}>
+          <StaffSideLinks ref={sideLinks.ref} data-rail-scroll rail={rail} {...sideLinks.edges}>
             <StaffNav rail={rail} />
           </StaffSideLinks>
           <StaffWho compact={rail} />

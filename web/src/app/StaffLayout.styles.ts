@@ -34,12 +34,23 @@ export const StaffShell = styled(
   },
 }))
 
-// A scrollbar would take the room of the rail's 44 px targets; a short window still scrolls.
-export const StaffSideLinks = styled(
-  SideLinks,
-  railProp,
-)<Rail>(({ theme, rail = false }) => ({
-  [theme.breakpoints.up('md')]: rail ? { scrollbarWidth: 'none' } : {},
+type MoreBehind = { above?: boolean; below?: boolean }
+
+const OWN_PROPS: readonly PropertyKey[] = ['rail', 'above', 'below']
+
+const railFadeMask = ({ above = false, below = false }: MoreBehind) => {
+  const fade = px(space.sidebarRailFade)
+  const top = above ? `transparent, black ${fade}` : 'black'
+  const bottom = below ? `black calc(100% - ${fade}), transparent` : 'black'
+  return `linear-gradient(to bottom, ${top}, ${bottom})`
+}
+
+// A scrollbar would take the room of the rail's 44 px targets; a short window still scrolls, and the links fade out at
+// the edge that has more behind it. A mask, so it needs no colour of its own and holds on either theme.
+export const StaffSideLinks = styled(SideLinks, {
+  shouldForwardProp: (prop) => !OWN_PROPS.includes(prop),
+})<Rail & MoreBehind>(({ theme, rail = false, above, below }) => ({
+  [theme.breakpoints.up('md')]: rail ? { scrollbarWidth: 'none', maskImage: railFadeMask({ above, below }) } : {},
 }))
 
 // On the rail the mark stays where it was and the whole 44 px is the target; a wide uploaded logo fits inside it.
