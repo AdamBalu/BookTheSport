@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles'
 
 import { mockupTokens } from 'src/app/tokens'
 
-import { Between, Controls, Page, SportHeading } from './BookingView.styles'
+import { Between, Column, Controls, Page, SportHeading } from './BookingView.styles'
 import { ChipRow, ChipsBlock, ChipSkeleton } from './DateChips.styles'
 import { DayRow, DENSE } from './DayColumn.styles'
 import { TimelineCard } from './Timeline.styles'
@@ -61,21 +61,23 @@ export const TimelineSkeleton = () => {
 // The picker's shape before its sport is known: the title, the week of chips and the calendar.
 export const PickerSkeleton = () => (
   <Page>
-    <Controls>
-      <SportHeading variant="h1">
-        <Skeleton variant="rounded" width={booking.skeletonTitle} height={booking.skeletonTitleHeight} />
-      </SportHeading>
-      <Between>
-        <ChipsBlock>
-          <ChipRow>
-            {Array.from({ length: WEEK }, (_, index) => (
-              <ChipSkeleton key={index} variant="rounded" />
-            ))}
-          </ChipRow>
-        </ChipsBlock>
-      </Between>
-    </Controls>
-    <TimelineSkeleton />
+    <Column as="div">
+      <Controls>
+        <SportHeading variant="h1">
+          <Skeleton variant="rounded" width={booking.skeletonTitle} height={booking.skeletonTitleHeight} />
+        </SportHeading>
+        <Between>
+          <ChipsBlock>
+            <ChipRow>
+              {Array.from({ length: WEEK }, (_, index) => (
+                <ChipSkeleton key={index} variant="rounded" />
+              ))}
+            </ChipRow>
+          </ChipsBlock>
+        </Between>
+      </Controls>
+      <TimelineSkeleton />
+    </Column>
   </Page>
 )
 

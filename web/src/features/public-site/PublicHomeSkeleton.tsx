@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Skeleton } from '@mui/material'
+import { Skeleton, Typography } from '@mui/material'
 
-import { mockupTokens, tokens } from 'src/app/tokens'
+import { mockupTokens } from 'src/app/tokens'
 
-import { Section } from './ActivityCards.styles'
+import { Heading, Section } from './ActivityCards.styles'
 import { ActivityTilesSkeleton } from './ActivityTilesSkeleton'
 import { PhotoBox, PhotoStrip } from './HeroPhotos.styles'
 import { ContactSection, InfoCard, InfoSection, PlaceRow } from './PublicHomeDetails.styles'
@@ -22,10 +22,19 @@ export const PublicHomeSkeleton = () => {
         <IdentityLogo>
           <Skeleton variant="rounded" width={space.heroLogo} height={space.heroLogo} />
         </IdentityLogo>
-        <Skeleton variant="text" width="50%" height={tokens.type.pageTitle.size * 2} />
+        <div>
+          <Typography variant="h1" component="p">
+            <Skeleton variant="text" width={publicHome.skeletonIdentity} />
+          </Typography>
+          <Typography variant="caption" component="p">
+            <Skeleton variant="text" width={publicHome.skeletonIdentity} />
+          </Typography>
+        </div>
       </Identity>
       <Section as="div">
-        <Skeleton variant="text" width="25%" height={tokens.type.cardTitle.size * 2} />
+        <Heading as="div">
+          <Skeleton variant="text" width="25%" />
+        </Heading>
         <ActivityTilesSkeleton />
       </Section>
       <PhotoBox>

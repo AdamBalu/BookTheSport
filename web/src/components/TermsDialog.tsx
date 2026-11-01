@@ -6,6 +6,7 @@ import { usePublicSiteGet } from 'src/api/endpoints/site/site'
 import { Header } from 'src/components/AppDialog.styles'
 import { CentreTextSkeleton } from 'src/components/CentreTextSkeleton'
 import { CloseIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { TermsVersion } from 'src/components/TermsVersion'
 
 import { DialogBody, DialogHeading, DialogText } from './TermsDialog.styles'
@@ -31,7 +32,11 @@ export const TermsDialog = ({ onClose }: { onClose: () => void }) => {
             <CloseIcon />
           </IconButton>
         </Header>
-        {site.isPending && <CentreTextSkeleton />}
+        {site.isPending && (
+          <LateSkeleton>
+            <CentreTextSkeleton />
+          </LateSkeleton>
+        )}
         {site.isError && (
           <Typography variant="caption" component="p">
             {t('common.error.retryLater')}

@@ -5,6 +5,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 import { useOpenKey } from 'src/components/useOpenKey'
 
@@ -36,7 +37,12 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
   const name = customer?.anonymised ? t('takePayment.anonymised') : customer?.name
   const content = () => {
     if (saved) return <TakePaymentSaved saved={saved} />
-    if (pay.due.isPending) return <TakePaymentSkeleton />
+    if (pay.due.isPending)
+      return (
+        <LateSkeleton>
+          <TakePaymentSkeleton />
+        </LateSkeleton>
+      )
     if (pay.due.isError) return <WarnNote>{t('takePayment.loadFailed')}</WarnNote>
     if (empty && pay.pass.covered.length > 0)
       return (

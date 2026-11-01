@@ -7,6 +7,7 @@ import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { entryLabel } from 'src/components/credit/creditEntryLabel'
 import { PayoutDialog } from 'src/components/credit/PayoutDialog'
 import { CloseIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
 import { mayRefund } from 'src/components/payment/mayRefund'
 import { SidePanel } from 'src/components/surface/SidePanel'
@@ -66,7 +67,11 @@ export const CreditDrawer = ({ card, credit, open, onClose }: CreditDrawerProps)
           <Typography variant="subtitle1" component="h3">
             {t('wallet.entries')}
           </Typography>
-          {entries.isPending && <EntriesSkeleton />}
+          {entries.isPending && (
+            <LateSkeleton>
+              <EntriesSkeleton />
+            </LateSkeleton>
+          )}
           {entries.isError && <Typography variant="caption">{t('wallet.entriesError')}</Typography>}
           {entries.isSuccess && rows.length === 0 && <Typography variant="caption">{t('wallet.empty')}</Typography>}
           {rows.length > 0 && (

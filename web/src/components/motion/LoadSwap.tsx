@@ -23,15 +23,13 @@ type LoadSwapProps = {
   skeleton: ReactNode
   // Older content to keep on screen while waiting for the new, until the skeleton's delay has passed.
   stale?: boolean
-  // No entrance on a fast first load: for what opens with its own motion, such as a dialog's body.
-  quiet?: boolean
   children: ReactNode
 }
 
 // The one way from loading to content (design language §5.3): the skeleton's room stays reserved and blank, the skeleton
 // shows only after skeletonDelay and stays at least skeletonMin, then crossfades to the content. A first load that beat
 // the skeleton plays the page entrance. Content already there at mount, or a later load that was fast, just shows.
-export const LoadSwap = ({ loading, skeleton, stale = false, quiet = false, children }: LoadSwapProps) => {
+export const LoadSwap = ({ loading, skeleton, stale = false, children }: LoadSwapProps) => {
   const root = useRef<HTMLDivElement>(null)
   const firstLoad = useRef(loading)
   const skeletonShown = useRef(false)
@@ -53,11 +51,11 @@ export const LoadSwap = ({ loading, skeleton, stale = false, quiet = false, chil
       if (!continues) playFadeIn(root.current)
     } else if (showContent) {
       if (skeletonShown.current) playFadeIn(root.current)
-      else if (firstLoad.current && !quiet) playEntrance(root.current)
+      else if (firstLoad.current) playEntrance(root.current)
       skeletonShown.current = false
       firstLoad.current = false
     }
-  }, [showLoader, showContent, quiet, continues])
+  }, [showLoader, showContent, continues])
 
   const content = showContent || (stale && !showLoader)
   return (

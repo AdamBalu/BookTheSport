@@ -233,6 +233,7 @@ export const mockupTokens = {
     availabilityDot: 8,
     mutedDotOpacity: 0.5,
     skeletonTiles: 6,
+    skeletonIdentity: 240,
     skeletonName: 18,
     photoPhone: 200,
     photoTablet: 280,

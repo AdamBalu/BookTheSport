@@ -10,6 +10,7 @@ import { AppDialog } from 'src/components/AppDialog'
 import { ChoiceGroup } from 'src/components/form/ChoiceGroup'
 import { AlertIcon, HistoryIcon } from 'src/components/icons/icons'
 import { InfoNote } from 'src/components/InfoNote'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 import { errorMessageKey } from 'src/utils/apiError'
 
@@ -90,7 +91,11 @@ export const RestoreDialog = ({ centre: subject, onClose }: RestoreDialogProps) 
       <Typography variant="caption" component="p">
         {t('platform.restore.caption')}
       </Typography>
-      {snapshots.isPending && <SnapshotsSkeleton />}
+      {snapshots.isPending && (
+        <LateSkeleton>
+          <SnapshotsSkeleton />
+        </LateSkeleton>
+      )}
       {snapshots.isError && (
         <InfoNote tone="warning">
           <AlertIcon />

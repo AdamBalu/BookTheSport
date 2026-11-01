@@ -9,6 +9,7 @@ import { useMoney } from 'src/centre/useMoney'
 import { type AddOnItem, AddOnsList } from 'src/components/add-ons/AddOnsList'
 import { AppDialog } from 'src/components/AppDialog'
 import { AlertIcon } from 'src/components/icons/icons'
+import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { Notice } from 'src/components/Notice'
 import { formatBookingWhen, formatCourtNames, formatWindow } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
@@ -158,7 +159,9 @@ export const NewBookingForm = ({ open, target, onClose, onCreated }: NewBookingF
       closeDisabled={pending || beat.done}
     >
       {!activity || !day ? (
-        <NewBookingSkeleton failed={failed} onRetry={retry} />
+        <LateSkeleton>
+          <NewBookingSkeleton failed={failed} onRetry={retry} />
+        </LateSkeleton>
       ) : (
         <>
           <SlotSection
