@@ -17,7 +17,7 @@ interface BillingPdfCopy {
   refersTo: string
   returned: string
   reason: string
-  paidOn: string
+  paymentDate: string
   gatewayAccepted: string
   item: string
   vat: string
@@ -65,7 +65,7 @@ export const BILLING_PDF_COPY: Readonly<Record<LanguageKey, BillingPdfCopy>> = {
     refersTo: 'K dokladu',
     returned: 'Vráceno',
     reason: 'Důvod',
-    paidOn: 'uhrazeno',
+    paymentDate: 'Datum platby',
     gatewayAccepted: 'platební brána přijala žádost o vrácení',
     item: 'Položka',
     vat: 'DPH',
@@ -130,7 +130,7 @@ export const BILLING_PDF_COPY: Readonly<Record<LanguageKey, BillingPdfCopy>> = {
     refersTo: 'Refers to',
     returned: 'Refunded',
     reason: 'Reason',
-    paidOn: 'paid',
+    paymentDate: 'Payment date',
     gatewayAccepted: 'the payment gateway accepted the refund request',
     item: 'Item',
     vat: 'VAT',

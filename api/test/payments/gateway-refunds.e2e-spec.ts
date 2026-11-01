@@ -11,6 +11,7 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { ComgateGateway } from '../../src/apis/comgate/comgate.gateway'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { BOOKINGS_PATH, ORDERS_PATH } from '../../src/booking/config'
+import { CustomLogger } from '../../src/logging/logger.service'
 import {
   ORDER_PAY_PATH,
   PAYMENT_GATEWAY_PATH,
@@ -355,6 +356,92 @@ describe('Gateway refunds', () => {
       await expectReversed(refundId)
       await runSender(6 * MINUTE)
       expect(refund).toHaveBeenCalledTimes(5)
+    })
+
+    describe('a gateway that turns us away', () => {
+      const DAY = 24 * 60 * MINUTE
+
+      it('a rotated secret: goes back every run with no attempt burnt, at error level, and sends once it is fixed', async () => {
+        const logged = jest.spyOn(CustomLogger.prototype, 'errorWithCapture').mockImplementation(() => undefined)
+        const { paymentId, amountMinor } = await paid()
+        const refundId = await refunded(paymentId, amountMinor)
+        comgateFake.setAccount(ACCOUNT.merchant, 'rotated-at-the-gateway')
+
+        // More runs than `not_sent` may have: a minute apart, an egress change must not fail every refund in five.
+        for (const attempt of [1, 2, 3, 4, 5, 6, 7]) {
+          await runSender(attempt * MINUTE)
+          expect(await refundOf(refundId)).toMatchObject({ status: 'pending', sendAttempts: 0, sendingAt: null })
+        }
+        expect(logged).toHaveBeenCalledWith(expect.objectContaining({ code: 'REFUND_TURNED_AWAY', refundId }))
+        expect(await onJih((tx) => tx.billingDocument.count({ where: { refundId } }))).toBe(0)
+
+        comgateFake.setAccount(ACCOUNT.merchant, ACCOUNT.secret)
+        await runSender(8 * MINUTE)
+        expect(await refundOf(refundId)).toMatchObject({ status: 'accepted', sendAttempts: 1 })
+      })
+
+      it('still turned away after 3 days: it fails like any other, so a person sees it', async () => {
+        jest.spyOn(CustomLogger.prototype, 'errorWithCapture').mockImplementation(() => undefined)
+        const { paymentId, amountMinor } = await paid()
+        const refundId = await refunded(paymentId, amountMinor)
+        const refund = jest.spyOn(ComgateGateway.prototype, 'refund').mockResolvedValue('turned_away')
+
+        await runSender(3 * DAY - MINUTE)
+        expect((await refundOf(refundId)).status).toBe('pending')
+        await runSender(3 * DAY)
+
+        expect(refund).toHaveBeenCalledTimes(2)
+        await expectReversed(refundId)
+      })
+    })
+
+    describe('a slow batch', () => {
+      it('each claim reads the clock, so an overlapping run does not take a row claimed just now for a stale one', async () => {
+        const first = await paid()
+        const second = await paid()
+        const ids = [
+          await refunded(first.paymentId, first.amountMinor),
+          await refunded(second.paymentId, second.amountMinor),
+        ]
+        const claimedAt: (Date | null)[] = []
+        jest
+          .spyOn(ComgateGateway.prototype, 'refund')
+          .mockImplementationOnce(async (_credentials, { reference }) => {
+            claimedAt.push((await refundOf(reference)).sendingAt)
+            // The first call takes 11 minutes.
+            freezeDate(at(11 * MINUTE).toISOString())
+            return 'accepted'
+          })
+          .mockImplementationOnce(async (_credentials, { reference }) => {
+            claimedAt.push((await refundOf(reference)).sendingAt)
+            // A run that started now, overlapping this one, sweeps at 12 minutes.
+            await sender().run(JIH, at(12 * MINUTE))
+            expect((await refundOf(reference)).status).toBe('sending')
+            return 'accepted'
+          })
+
+        await sender().run(JIH, at(0))
+
+        expect(claimedAt).toEqual([at(0), at(11 * MINUTE)])
+        for (const id of ids) expect((await refundOf(id)).status).toBe('accepted')
+      })
+
+      it('an accepted answer for a row that has moved on is dropped, at error level', async () => {
+        const logged = jest.spyOn(CustomLogger.prototype, 'errorWithCapture').mockImplementation(() => undefined)
+        const { paymentId, amountMinor } = await paid()
+        const refundId = await refunded(paymentId, amountMinor)
+        jest.spyOn(ComgateGateway.prototype, 'refund').mockImplementationOnce(async () => {
+          await onJih((tx) => tx.refund.update({ where: { id: refundId }, data: { status: 'needs_check' } }))
+          return 'accepted'
+        })
+
+        await runSender()
+
+        expect((await refundOf(refundId)).status).toBe('needs_check')
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ code: 'REFUND_ANSWER_DROPPED', refundId, answer: 'accepted' }),
+        )
+      })
     })
 
     it('a crash in `sending` becomes `needs_check` only after 10 minutes, and is never sent', async () => {

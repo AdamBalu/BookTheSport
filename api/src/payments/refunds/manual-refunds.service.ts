@@ -17,7 +17,7 @@ import { REFUND_INCLUDE, RefundMapper } from './refund.mapper'
 import { RefundOutcomes } from './refund-outcomes'
 import { REFUND_ROW_INCLUDE, RefundRowMapper } from './refund-row.mapper'
 import { RefundRowDto, RefundSectionEnum, RefundsQuery } from './refund-rows.dto'
-import { CreateRefundDto, RefundDto, ResolveRefundDto } from './refunds.dto'
+import { CreateRefundDto, RefundDto, RefundPreviewDto, RefundPreviewQuery, ResolveRefundDto } from './refunds.dto'
 import { RefundOutcomeEnum } from './refunds.enum'
 
 /** §2.7: `failed` is also open from `accepted`, since a later rejection reaches the merchant only by e-mail. */
@@ -82,6 +82,20 @@ export class ManualRefundsService {
     )
     await this.refunds.issueDocumentsOf(tx, refunds)
     return this.answer(body.clientRequestId)
+  }
+
+  /** What the dialog shows before anyone confirms: the walk `create` would take, read only. */
+  async preview(paymentId: string, query: RefundPreviewQuery): Promise<RefundPreviewDto> {
+    this.staffWhoMayRefund()
+    const tx = this.txHost.tx
+    await tx.payment.findFirstOrThrow({ where: { id: paymentId, deletedAt: null }, select: { id: true } })
+    const { amountMinor, target } = query
+    const { roundingMinor } = await this.refunds.previewForPayment(tx, { paymentId, amountMinor, target })
+    return {
+      amountMinor,
+      roundingMinor,
+      handedOverMinor: amountMinor + roundingMinor,
+    }
   }
 
   /** `GET /refunds`: the page and its total in one transaction, newest first. */

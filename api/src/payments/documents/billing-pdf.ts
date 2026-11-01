@@ -228,12 +228,7 @@ export function renderBillingPdf(input: BillingPdfInput, logo: Buffer | null): P
         ...(snapshot.refund ? [`${copy.reason.toLowerCase()}: ${reasonText}`] : []),
       ].join(DOT)
     }
-    return [
-      issued,
-      ...(snapshot.paidAt === null ? [] : [`${copy.paidOn} ${dateOf(new Date(snapshot.paidAt), timezone, language)}`]),
-      ...(tenderText === null ? [] : [tenderText]),
-      ...refersTo,
-    ].join(DOT)
+    return [issued, ...(tenderText === null ? [] : [tenderText]), ...refersTo].join(DOT)
   }
 
   const drawParties = (): void => {
@@ -246,6 +241,13 @@ export function renderBillingPdf(input: BillingPdfInput, logo: Buffer | null): P
     doc.y = Math.max(sellerEnd, otherEnd) + 14
     if (input.buyer) {
       body().fillColor(INK.muted).text(factLine(), PAGE.margin, doc.y, { width: CONTENT_WIDTH })
+      // An invoice can be issued long after the money came, so the payment's date has its own line (§2.13).
+      if (kind === 'invoice' && snapshot.paidAt !== null)
+        body()
+          .fillColor(INK.muted)
+          .text(`${copy.paymentDate}: ${dateOf(new Date(snapshot.paidAt), timezone, language)}`, PAGE.margin, doc.y, {
+            width: CONTENT_WIDTH,
+          })
       doc.y += 12
     }
   }

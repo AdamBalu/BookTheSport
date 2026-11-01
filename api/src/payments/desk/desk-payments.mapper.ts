@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { BillingDocument, DuePartPurpose, Prisma, Tender } from '../../../generated/prisma'
+import { invoiceAllowed } from '../../sales/billing/billing.service'
 import { STAFF_NAME_SELECT, staffNameOf } from '../refunds/refund.mapper'
 import {
   BillingDocumentDto,
@@ -161,6 +162,7 @@ export class DeskPaymentsMapper {
       // Test money the switch to live voided has nothing left to give back.
       refundableMinor:
         row.testCreditVoidedAt === null ? Math.max(0, row.amountMinor - row.roundingMinor - refunded) : 0,
+      invoiceAllowed: invoiceAllowed(row),
       refunds: row.refunds.map((refund): DeskRefundDto => ({
         id: refund.id,
         paymentId: refund.paymentId,

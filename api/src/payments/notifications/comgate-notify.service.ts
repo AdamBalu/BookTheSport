@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 
 import { GatewayEventOutcome, PaymentProvider } from '../../../generated/prisma'
+import { logSafeReason } from '../../logging/log-safe-reason'
 import { CustomLogger } from '../../logging/logger.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { TenantDb } from '../../tenancy/tenant-db.service'
@@ -48,7 +49,7 @@ export class ComgateNotifyService {
         message: 'A notification could not be processed. The gateway will send it again.',
         code: 'PAYMENT_NOTIFY_FAILED',
         centreId,
-        reason: err instanceof Error ? err.message : String(err),
+        reason: logSafeReason(err),
       })
       return HttpStatus.SERVICE_UNAVAILABLE
     }

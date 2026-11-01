@@ -131,6 +131,7 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
   const pushes: PushAttempt[] = []
   const inFlight = new Set<Promise<void>>()
   let nextPush: PushPlan = NORMAL_PUSH
+  let createAnswerDelayMs = 0
   let stopped = false
 
   const state = new FakeComgateState(origin)
@@ -178,7 +179,8 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
   /**
    * - `POST /__control/next-push?drop=true|times=2|delayMs=5000|format=form`: how the next push behaves.
    * - `POST /__control/notify/:transId?times=2&format=form`: push the current final state again, now.
-   * - `POST /__control/next-refund?mode=unknown|1402`, `POST /__control/next-create?mode=500`.
+   * - `POST /__control/next-refund?mode=unknown|1402`, `POST /__control/next-create?mode=500|delay&ms=3000` (the
+   *   transaction is created at once, its answer comes `ms` later).
    * - `POST /__control/pay/:transId` (also late money on a cancelled payment), `POST /__control/expire/:transId`.
    * - `POST /__control/accounts?merchant=&secret=`: add a merchant or rotate its secret.
    * - `POST /__control/published-ips?list=a/32,b/32`: what `/ips-v4` lists from now on.
@@ -218,7 +220,8 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
       return
     }
     if (key === 'POST next-create') {
-      state.failNextCreate()
+      if (query.get('mode') === 'delay') createAnswerDelayMs = Number(query.get('ms') ?? 0)
+      else state.failNextCreate()
       ok()
       return
     }
@@ -313,6 +316,11 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
         authorization: req.headers.authorization ?? null,
         body: parseJson(await readBody(req)),
       })
+      if (url.pathname.endsWith('/payment.json') && createAnswerDelayMs > 0) {
+        const delay = createAnswerDelayMs
+        createAnswerDelayMs = 0
+        await wait(delay)
+      }
       sendJson(res, status, body)
     }
   }

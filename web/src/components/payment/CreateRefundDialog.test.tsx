@@ -87,6 +87,38 @@ describe('CreateRefundDialog (G-P4)', () => {
     })
   })
 
+  it('cash shows what will be handed over, as the server rounds it, and no figure of its own before that', async () => {
+    const { user } = open({
+      payment: () => deskPayment({ tender: 'cash' }),
+      preview: (amountMinor) => (amountMinor === 4625 ? 4600 : amountMinor),
+    })
+    const inside = await dialog()
+    const amount = await inside.findByLabelText('Amount')
+    await user.clear(amount)
+    await user.type(amount, '46.25')
+
+    expect(await inside.findByText(/CZK\s46 in cash/u)).toBeInTheDocument()
+    expect(inside.queryByText(/46\.25/u)).not.toBeInTheDocument()
+    expect(inside.getByRole('button', { name: /Refund CZK\s46$/u })).toBeInTheDocument()
+  })
+
+  it('a refund that does not round asks the server nothing', async () => {
+    const asked: number[] = []
+    const { user } = open({
+      payment: () => deskPayment({ tender: 'gateway' }),
+      preview: (amountMinor) => {
+        asked.push(amountMinor)
+        return amountMinor
+      },
+    })
+    const inside = await dialog()
+    await inside.findByLabelText('Amount')
+    await pickReason(user, inside, 'Customer request')
+
+    expect(inside.getByRole('button', { name: /Refund CZK\s250/u })).toBeInTheDocument()
+    expect(asked).toEqual([])
+  })
+
   it('the api refusing the amount moves the limit to its figure', async () => {
     const { user } = open({ refund: () => ({ status: 409, code: 'REFUND_TOO_LARGE', details: ['10000'] }) })
     const inside = await dialog()

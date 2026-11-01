@@ -27,6 +27,7 @@ import { AppException } from '../common/exceptions/app.exception'
 import { AppConfigService } from '../config/app-config.service'
 import { OnlineStandingService } from '../customer/online-standing'
 import { ownProfileId } from '../customer/own-profile'
+import { logSafeReason } from '../logging/log-safe-reason'
 import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { BillingService } from '../sales/billing/billing.service'
@@ -132,6 +133,12 @@ const gatewayUnavailable = () =>
     HttpStatus.BAD_GATEWAY,
     ErrorCodeEnum.GATEWAY_UNAVAILABLE,
     'The payment gateway is not answering. Try again, or choose another way to pay.',
+  )
+const attemptEnded = () =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.PAYMENT_ATTEMPT_ENDED,
+    'This payment was cancelled in the meantime. Start it again if you still want to pay.',
   )
 
 /**
@@ -306,7 +313,7 @@ export class PaymentsService {
           message: 'The gateway did not answer a refresh.',
           code: 'PAYMENT_REFRESH_FAILED',
           paymentId,
-          reason: err instanceof Error ? err.message : String(err),
+          reason: logSafeReason(err),
         })
       })
     return this.tenantDb.run(centreId, (tx) => this.ownPayment(tx, paymentId))
@@ -351,7 +358,7 @@ export class PaymentsService {
           message: 'The gateway did not answer a cancel.',
           code: 'PAYMENT_CANCEL_FAILED',
           paymentId,
-          reason: err instanceof Error ? err.message : String(err),
+          reason: logSafeReason(err),
         })
         throw gatewayUnavailable()
       }
@@ -532,7 +539,7 @@ export class PaymentsService {
       )
       throw gatewayUnavailable()
     }
-    await this.tenantDb.run(centreId, (tx) =>
+    const { count } = await this.tenantDb.run(centreId, (tx) =>
       tx.payment.updateMany({
         where: { id: paymentId, status: PaymentStatus.created },
         data: {
@@ -542,7 +549,36 @@ export class PaymentsService {
         },
       }),
     )
+    if (count === 0) {
+      await this.abandonAtGateway(centreId, start, created.transactionId)
+      throw attemptEnded()
+    }
     return { paymentId, redirectUrl: created.redirectUrl, holdExpiresAt: start.holdExpiresAt }
+  }
+
+  /**
+   * The attempt ended while the gateway was answering: a cancel from another tab, or reconcile giving up on `created`.
+   * Its page is never handed out, and it is cancelled there too. If that does not work the transaction stays open at the
+   * gateway, so its id goes on the row: a push finds it, and reconcile asks until the gateway's own expiry has ended it.
+   */
+  private async abandonAtGateway(centreId: string, start: GatewayStart, transactionId: string): Promise<void> {
+    const { paymentId } = start
+    const answer = await gatewayOf(this.gateways, PROVIDER)
+      .cancel(start.credentials, transactionId)
+      .catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
+    if (answer === 'cancelled') return
+    this.logger.errorWithCapture({
+      message: 'A payment that ended during its start could not be cancelled at the gateway. Reconcile keeps asking.',
+      code: 'PAYMENT_ABANDON_NOT_CANCELLED',
+      paymentId,
+      reason: answer,
+    })
+    await this.tenantDb.run(centreId, (tx) =>
+      tx.payment.updateMany({
+        where: { id: paymentId, providerTransactionId: null },
+        data: { providerTransactionId: transactionId },
+      }),
+    )
   }
 
   /** The payer as the gateway requires them (§5.4): names and contacts go there and appear in no column or log of ours. */

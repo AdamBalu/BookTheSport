@@ -35,7 +35,14 @@ export const NOT_CANCELLABLE_CODE = 1400
  * A refund the gateway says it did not take. Every other code, 1100, 1200 and 1500 above all, may have been executed
  * (design §2.8), and a retry could pay twice: those are `unknown`.
  */
-export const REFUND_REFUSED_CODES: ReadonlySet<number> = new Set([1400, 1401, 1402])
+export const REFUND_REFUSED_CODES: ReadonlySet<number> = new Set([1401, 1402])
+
+/**
+ * Turned away before looking at the refund: a wrong secret or our IP off the whitelist. It says nothing about the refund,
+ * and an egress change would refuse every refund of every centre at once, so these are not refusals (plan, T4's note).
+ */
+export const REFUND_TURNED_AWAY_STATUSES: ReadonlySet<number> = new Set([401, 403])
+export const REFUND_TURNED_AWAY_CODE = 1400
 
 /** Connection refused and DNS: proven before anything was sent (design §2.7). A reset or a timeout proves nothing. */
 export const PRE_SEND_FAILURES: ReadonlySet<string> = new Set([

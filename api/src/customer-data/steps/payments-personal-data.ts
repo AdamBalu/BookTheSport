@@ -1,5 +1,6 @@
-import { LedgerAccountKind, PaymentStatus } from '../../../generated/prisma'
+import { LedgerAccountKind } from '../../../generated/prisma'
 import { expiryDateOf } from '../../sales/credit/credit-anchor'
+import { protectingPaymentWhere } from '../../sales/orders/orders.service'
 import { ErasureBlockerEnum } from '../erasure/erasure.enum'
 import { PersonalDataInput, PersonalDataStep, StepBlocker, TenantTx } from '../personal-data.port'
 
@@ -16,7 +17,8 @@ export class PaymentsPersonalData implements PersonalDataStep {
 
   /**
    * §7.4: a positive credit balance, whose `count` is the balance in minor units, and a live payment, whose money may
-   * still arrive. The ledger is read directly: a step injects nothing.
+   * still arrive: one reconcile has given up on no longer can, so it stops blocking, as it stops protecting a hold. The
+   * ledger is read directly: a step injects nothing.
    */
   async blockers(tx: TenantTx, input: PersonalDataInput): Promise<StepBlocker[]> {
     const profileIds = { in: [...input.profileIds] }
@@ -27,7 +29,7 @@ export class PaymentsPersonalData implements PersonalDataStep {
     // Credit-normal: what the centre owes is negative in the entries.
     const creditMinor = -Number(credit._sum.amountMinor ?? 0)
     const livePayments = await tx.payment.count({
-      where: { customerProfileId: profileIds, status: { in: [PaymentStatus.created, PaymentStatus.pending] } },
+      where: { customerProfileId: profileIds, ...protectingPaymentWhere(input.now) },
     })
     return [
       ...(creditMinor > 0 ? [{ blocker: ErasureBlockerEnum.CREDIT, count: creditMinor }] : []),

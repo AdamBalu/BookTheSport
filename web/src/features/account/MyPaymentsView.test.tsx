@@ -102,9 +102,21 @@ describe('MyPaymentsView', () => {
     renderList([
       paid({
         refunds: [
-          { amountMinor: 12000, target: 'original_method', status: 'accepted', tender: 'gateway' },
-          { amountMinor: 3000, target: 'original_method', status: 'accepted', tender: 'cash' },
-          { amountMinor: 2000, target: 'credit', status: 'accepted', tender: null },
+          {
+            amountMinor: 12000,
+            target: 'original_method',
+            status: 'accepted',
+            tender: 'gateway',
+            reason: 'customer_request',
+          },
+          {
+            amountMinor: 3000,
+            target: 'original_method',
+            status: 'accepted',
+            tender: 'cash',
+            reason: 'customer_request',
+          },
+          { amountMinor: 2000, target: 'credit', status: 'accepted', tender: null, reason: 'customer_request' },
         ],
       }),
     ])
@@ -120,6 +132,31 @@ describe('MyPaymentsView', () => {
 
     expect(await screen.findByText('Going back')).toBeInTheDocument()
     expect(screen.getByText('The payment arrived after the booking had expired')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Issue an invoice' })).not.toBeInTheDocument()
+  })
+
+  it('a payment going back whole as surplus shows the refund, not the late-money note, and no invoice', async () => {
+    renderList([
+      paid({
+        outcome: 'returned',
+        invoiceAllowed: false,
+        documents: [],
+        refunds: [
+          { amountMinor: 37000, target: 'original_method', status: 'pending', tender: 'gateway', reason: 'surplus' },
+        ],
+      }),
+    ])
+
+    expect(await screen.findByText('Going back')).toBeInTheDocument()
+    expect(screen.queryByText('The payment arrived after the booking had expired')).not.toBeInTheDocument()
+    expect(screen.getByText(/Refund of CZK\s370/u)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Issue an invoice' })).not.toBeInTheDocument()
+  })
+
+  it('a paid payment refunded whole offers no invoice', async () => {
+    renderList([paid({ invoiceAllowed: false, documents: [] })])
+
+    expect(await screen.findByText('Paid')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Issue an invoice' })).not.toBeInTheDocument()
   })
 

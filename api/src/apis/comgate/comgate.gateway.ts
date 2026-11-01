@@ -19,6 +19,8 @@ import {
   NOT_CANCELLABLE_CODE,
   PRE_SEND_FAILURES,
   REFUND_REFUSED_CODES,
+  REFUND_TURNED_AWAY_CODE,
+  REFUND_TURNED_AWAY_STATUSES,
 } from './comgate.errors'
 import { ComgateMapper } from './comgate.mapper'
 
@@ -90,7 +92,7 @@ export class ComgateGateway implements PaymentGateway {
   async refund(
     c: GatewayCredentials,
     r: Parameters<PaymentGateway['refund']>[1],
-  ): Promise<'accepted' | 'refused' | 'unknown' | 'not_sent'> {
+  ): Promise<'accepted' | 'refused' | 'turned_away' | 'unknown' | 'not_sent'> {
     let answer: ComgateAnswer
     try {
       answer = await this.call(c, 'POST', '/refund.json', REFUND_TIMEOUT_MS, this.mapper.refundBody(c, r))
@@ -99,8 +101,9 @@ export class ComgateGateway implements PaymentGateway {
     }
     const code = this.mapper.codeOf(answer.body)
     if (code === COMGATE_OK) return 'accepted'
+    if (REFUND_TURNED_AWAY_STATUSES.has(answer.httpStatus) || code === REFUND_TURNED_AWAY_CODE) return 'turned_away'
     if (code !== null) return REFUND_REFUSED_CODES.has(code) ? 'refused' : 'unknown'
-    // No code: a 4xx (a wrong secret, our IP off the whitelist) was turned away; a 5xx or a bare 2xx proves nothing.
+    // No code: any other 4xx refused it; a 5xx or a bare 2xx proves nothing.
     return isClientError(answer.httpStatus) ? 'refused' : 'unknown'
   }
 

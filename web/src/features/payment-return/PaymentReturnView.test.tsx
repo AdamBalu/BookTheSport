@@ -136,6 +136,28 @@ describe('PaymentReturnView', () => {
     expect(screen.getByRole('link', { name: 'My payments' })).toBeInTheDocument()
   })
 
+  it('all of it going back as surplus reads as returned, with its reason and the refund', async () => {
+    renderReturn(
+      [
+        myPayment({
+          status: 'paid',
+          outcome: 'returned',
+          invoiceAllowed: false,
+          holdExpiresAt: null,
+          refunds: [
+            { amountMinor: 37000, target: 'original_method', status: 'pending', tender: 'gateway', reason: 'surplus' },
+          ],
+        }),
+      ],
+      confirmedOrder(37000),
+    )
+
+    expect(await screen.findByRole('heading', { name: "We're returning the payment" })).toBeInTheDocument()
+    expect(screen.getByText(/By then there was nothing left to pay/)).toBeInTheDocument()
+    expect(screen.queryByText(/after the booking ran out/)).not.toBeInTheDocument()
+    expect(screen.getByText(/CZK\s370/u, { selector: 'p' })).toBeInTheDocument()
+  })
+
   it("answers 404 for another customer's payment", async () => {
     renderReturn([failure(404, 'NOT_FOUND')])
 

@@ -21,6 +21,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { BillingService } from '../billing/billing.service'
 import { CreditTopUpsService } from '../credit/credit-top-ups.service'
+import { roundCash } from '../ledger/cash-rounding'
 import { LedgerService } from '../ledger/ledger.service'
 import {
   accountRefOf,
@@ -222,16 +223,7 @@ export class RefundsService {
     tx: TenantTx,
     req: ManualRefundRequest,
   ): Promise<{ refunds: Refund[]; reopenedBookingIds: string[] }> {
-    const parts = await this.remainingOf(tx, { paymentId: req.paymentId })
-    const refundableMinor = parts.reduce((sum, part) => sum + part.remainingMinor, 0)
-    if (req.amountMinor > refundableMinor)
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        ErrorCodeEnum.REFUND_TOO_LARGE,
-        'This is more than can still be refunded of this payment.',
-        [String(refundableMinor)],
-      )
-    const { slices } = walkParts(parts, req.amountMinor)
+    const { slices } = walkParts(await this.refundableParts(tx, req), req.amountMinor)
     if (await this.isTestCreditOnLive(tx, slices))
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -348,6 +340,44 @@ export class RefundsService {
           : paymentEntries({ tender: payment.tender, amountMinor: 0 - amountMinor, roundingMinor: 0 }, undone),
     })
     return amountMinor
+  }
+
+  /**
+   * What `requestForPayment` would round, read only: each slice as `RefundWriter` rounds it, since a refund over two
+   * bookings rounds twice. The e2e suite holds this against the rows that request really writes.
+   */
+  async previewForPayment(
+    tx: TenantTx,
+    req: { paymentId: string; amountMinor: number; target: RefundTarget },
+  ): Promise<{ roundingMinor: number }> {
+    const { slices } = walkParts(await this.refundableParts(tx, req), req.amountMinor)
+    const { currency } = await tx.payment.findUniqueOrThrow({
+      where: { id: req.paymentId },
+      select: { currency: true },
+    })
+    const roundingOf = ({ tender, amountMinor }: RefundSlice): number => {
+      const route = tenderRefund(tender)
+      const toCredit = route.onlyToCredit || (req.target === RefundTarget.credit && !route.onlyBack)
+      return !toCredit && route.rounds ? roundCash(amountMinor, currency).roundingMinor : 0
+    }
+    return { roundingMinor: slices.reduce((sum, slice) => sum + roundingOf(slice), 0) }
+  }
+
+  /** A payment's remaining parts; above what they hold is 409 `REFUND_TOO_LARGE [refundableMinor]`. */
+  private async refundableParts(
+    tx: TenantTx,
+    req: { paymentId: string; amountMinor: number },
+  ): Promise<RemainingPart[]> {
+    const parts = await this.remainingOf(tx, { paymentId: req.paymentId })
+    const refundableMinor = parts.reduce((sum, part) => sum + part.remainingMinor, 0)
+    if (req.amountMinor > refundableMinor)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.REFUND_TOO_LARGE,
+        'This is more than can still be refunded of this payment.',
+        [String(refundableMinor)],
+      )
+    return parts
   }
 
   /**

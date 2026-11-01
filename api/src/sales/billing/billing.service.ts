@@ -10,11 +10,13 @@ import {
   OrderLineKind,
   PaymentStatus,
   Prisma,
+  RefundReason,
   RefundStatus,
 } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { settledByBooking } from '../ledger/balances'
 import { currentPriceLines } from '../orders/order-lines'
 import { TenantTx } from '../settlement/settlement.port'
 import { DocumentLine, documentLines, DocumentPart, SourceLine } from './document-lines'
@@ -94,6 +96,7 @@ const PAYMENT_SELECT = {
       orderDuePart: { select: { purpose: true } },
     },
   },
+  refunds: { select: { amountMinor: true, status: true, reason: true } },
 } satisfies Prisma.PaymentSelect
 
 type PaymentRow = Prisma.PaymentGetPayload<{ select: typeof PAYMENT_SELECT }>
@@ -134,6 +137,22 @@ interface DocumentDraft {
     | 'originalNumber'
     | 'refund'
   >
+}
+
+/**
+ * Whether a paid payment can still have an invoice (§2.13): not late money that went back, and not one with nothing left
+ * of it. Refunds that failed don't count: that money stayed. Credit and voucher draws are an open question for the
+ * accountant, so they stay as they are. Pure, for the answers that offer the button and the route that issues it.
+ */
+export const invoiceAllowed = (payment: {
+  amountMinor: number
+  roundingMinor: number
+  refunds: readonly { amountMinor: number; status: RefundStatus; reason: RefundReason }[]
+}): boolean => {
+  const standing = payment.refunds.filter((refund) => refund.status !== RefundStatus.failed)
+  if (standing.some((refund) => refund.reason === RefundReason.payment_too_late)) return false
+  const refunded = standing.reduce((sum, { amountMinor }) => sum + amountMinor, 0)
+  return payment.amountMinor - payment.roundingMinor - refunded > 0
 }
 
 const changeOf = (payment: { tenderedMinor: number | null; amountMinor: number }): number | null =>
@@ -182,6 +201,12 @@ export class BillingService {
     })
     if (existing > 0)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.INVOICE_EXISTS, 'This payment already has an invoice.')
+    if (!invoiceAllowed(row))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.INVOICE_NOT_AVAILABLE,
+        'This payment went back, so it cannot have an invoice.',
+      )
     const issuer = await this.issuerOf(tx, row.centreId)
     const receipt = await tx.billingDocument.findFirst({
       where: { paymentId: row.id, kind: BillingDocumentKind.receipt },
@@ -189,6 +214,8 @@ export class BillingService {
     })
     const document = await this.issue(tx, {
       ...this.ofPayment(row, issuer),
+      // Issued now, whenever the money came: its number and retention follow; the payment's date prints beside it.
+      issuedAt: new Date(),
       kind: BillingDocumentKind.invoice,
       subjectProfileId: row.customerProfileId,
       buyer,
@@ -224,6 +251,15 @@ export class BillingService {
         tender: true,
         target: true,
         reason: true,
+        createdAt: true,
+        ledgerTransaction: {
+          select: {
+            entries: {
+              where: { orderDuePartId: { not: null } },
+              select: { bookingId: true, amountMinor: true, orderDuePart: { select: { purpose: true } } },
+            },
+          },
+        },
         order: { select: { currency: true, customerProfileId: true, customerProfile: { select: { language: true } } } },
         payment: { select: { testMode: true, customerProfileId: true } },
         paymentId: true,
@@ -243,12 +279,8 @@ export class BillingService {
           })
     const invoice = documents.find((document) => document.kind === BillingDocumentKind.invoice)
     const original = invoice ?? documents[0] ?? null
-    const part: DocumentPart = {
-      purpose: DuePartPurpose.charge,
-      bookingId: row.bookingId,
-      amountMinor: row.amountMinor,
-    }
-    const printed = await this.printedLines(tx, [row.orderId], [part], issuer.company.vatPayer)
+    const parts = await this.creditNoteParts(tx, row)
+    const printed = await this.printedLines(tx, [row.orderId], parts, issuer.company.vatPayer)
     return this.issue(tx, {
       kind: BillingDocumentKind.credit_note,
       centreId: row.centreId,
@@ -275,6 +307,65 @@ export class BillingService {
         refund: { target: row.target, reason: row.reason },
       },
     })
+  }
+
+  /**
+   * What a refund gave back, by what its own entries took: a fee part's money prints as that fee, at its own rate. A fee
+   * kept out of a court's money sits on the charge part, so what a later refund takes below the fee is that fee too. With
+   * no entries to read (a planted sum), the whole amount is the booking's charge.
+   */
+  private async creditNoteParts(
+    tx: TenantTx,
+    refund: {
+      bookingId: string | null
+      amountMinor: number
+      createdAt: Date
+      ledgerTransaction: {
+        entries: readonly {
+          bookingId: string | null
+          amountMinor: bigint
+          orderDuePart: { purpose: DuePartPurpose } | null
+        }[]
+      }
+    },
+  ): Promise<DocumentPart[]> {
+    const { entries } = refund.ledgerTransaction
+    if (entries.length === 0)
+      return [{ purpose: DuePartPurpose.charge, bookingId: refund.bookingId, amountMinor: refund.amountMinor }]
+    const parts: DocumentPart[] = []
+    for (const { bookingId, amountMinor, orderDuePart } of entries) {
+      const whole = Number(amountMinor)
+      if (orderDuePart?.purpose === DuePartPurpose.fee) {
+        parts.push({ purpose: DuePartPurpose.fee, bookingId, amountMinor: whole })
+        continue
+      }
+      const feeMinor = await this.keptFeeTakenBy(tx, refund, bookingId, whole)
+      if (feeMinor > 0) parts.push({ purpose: DuePartPurpose.fee, bookingId, amountMinor: feeMinor })
+      if (whole > feeMinor) parts.push({ purpose: DuePartPurpose.charge, bookingId, amountMinor: whole - feeMinor })
+    }
+    return parts
+  }
+
+  /** How much of a charge share's refund came out of a fee the booking kept: what stood after it, short of the fee. */
+  private async keptFeeTakenBy(
+    tx: TenantTx,
+    refund: { createdAt: Date },
+    bookingId: string | null,
+    amountMinor: number,
+  ): Promise<number> {
+    if (bookingId === null) return 0
+    const { _sum: fee } = await tx.orderLine.aggregate({
+      where: { bookingId, kind: { in: [...FEE_LINE_KINDS] }, deletedAt: null },
+      _sum: { amountMinor: true },
+    })
+    if (!fee.amountMinor) return 0
+    // Refunds after this one are added back, so a gateway refund accepted late reads the booking as it stood.
+    const { _sum: later } = await tx.refund.aggregate({
+      where: { bookingId, status: { not: RefundStatus.failed }, createdAt: { gt: refund.createdAt } },
+      _sum: { amountMinor: true },
+    })
+    const settled = (await settledByBooking(tx, [bookingId])).get(bookingId) ?? 0
+    return Math.min(amountMinor, Math.max(0, fee.amountMinor - settled - (later.amountMinor ?? 0)))
   }
 
   private async paidPayment(tx: TenantTx, paymentId: string): Promise<PaymentRow> {

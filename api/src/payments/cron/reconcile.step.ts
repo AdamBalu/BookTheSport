@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { PaymentStatus, Prisma } from '../../../generated/prisma'
+import { logSafeReason } from '../../logging/log-safe-reason'
 import { CustomLogger } from '../../logging/logger.service'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { PaymentConfirmer } from '../payment-confirmer'
@@ -42,6 +43,19 @@ const dueWhere = (now: Date): Prisma.PaymentWhereInput => ({
 })
 
 /**
+ * An attempt that ended during its start and could not be cancelled at the gateway (`PaymentsService.abandonAtGateway`),
+ * the only ended row with a transaction id and no page: asked for the first hour, which outlasts the gateway's 30-minute
+ * expiry. A `cancelled` answer changes nothing; `PAID` still wins (§5.3).
+ */
+const abandonedOpenWhere = (now: Date): Prisma.PaymentWhereInput => ({
+  status: { in: [PaymentStatus.cancelled, PaymentStatus.failed] },
+  providerTransactionId: { not: null },
+  redirectUrl: null,
+  createdAt: { gt: ago(now, HOUR_MS) },
+  updatedAt: { lte: ago(now, FIRST_HOUR_EVERY_MS) },
+})
+
+/**
  * Payments design §5.5 step 1: a lost push costs a poll, never money. Each ask is `PaymentConfirmer.sync`, so reconcile
  * and a notification can't disagree. One payment the gateway won't answer about is logged and comes back in its band; it
  * never holds back the others. A suspended centre reconciles too: the money has already moved.
@@ -63,7 +77,7 @@ export class ReconcileStep {
       })
       await this.logGivenUp(centreId, tx, now)
       const due = await tx.payment.findMany({
-        where: dueWhere(now),
+        where: { OR: [dueWhere(now), abandonedOpenWhere(now)] },
         select: { id: true },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: RECONCILE_BATCH,
@@ -81,7 +95,7 @@ export class ReconcileStep {
           code: 'PAYMENT_RECONCILE_FAILED',
           centreId,
           paymentId,
-          reason: err instanceof Error ? err.message : String(err),
+          reason: logSafeReason(err),
         })
       })
     return failed

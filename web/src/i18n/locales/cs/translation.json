@@ -406,11 +406,13 @@
     "GATEWAY_UNAVAILABLE": "Platební brána teď neodpovídá. Zkuste to za chvíli.",
     "PAYMENT_IN_PROGRESS": "Platba za tuto rezervaci právě probíhá. Dokončete ji, nebo ji zrušte.",
     "PAYMENT_ATTEMPTS_EXCEEDED": "Pokusů o platbu bylo příliš mnoho. Zvolte jiný způsob platby, nebo rezervujte znovu.",
+    "PAYMENT_ATTEMPT_ENDED": "Tato platba byla mezitím zrušena. Pokud chcete zaplatit, začněte znovu.",
     "LIVE_PAYMENTS_DISABLED": "Ostrý provoz zatím není povolen.",
     "NOTHING_DUE": "To je víc, než je k zaplacení. Možná to mezitím někdo zaplatil.",
     "CREDIT_NOTHING_EXPIRED": "Žádný propadlý kredit tu není, není co obnovit.",
     "PAYMENT_AMOUNT_MISMATCH": "Částky nesedí. Zkontrolujte je a zkuste to znovu.",
     "INVOICE_EXISTS": "K této platbě už faktura existuje.",
+    "INVOICE_NOT_AVAILABLE": "Tato platba se vrátila, fakturu k ní vystavit nejde.",
     "DOCUMENT_NOT_READY": "Doklad se ještě připravuje. Zkuste to za chvíli.",
     "PAYMENT_KEY_MISSING": "Záloha obsahuje přístup k platební bráně zašifrovaný klíčem, který už systém nemá. Nic se nezměnilo.",
     "CREDIT_TOP_UP_AMOUNT_INVALID": "Tuto částku nejde dobít. Zkontrolujte ji a zkuste to znovu.",
@@ -3906,7 +3908,8 @@
     },
     "returned": {
       "title": "Platbu vracíme",
-      "body": "Platba dorazila po vypršení rezervace. Vracíme ji. Na účet dorazí podle lhůt vaší banky."
+      "body": "Platba dorazila po vypršení rezervace. Vracíme ji. Na účet dorazí podle lhůt vaší banky.",
+      "surplusBody": "Mezitím už nebylo co platit, takže platbu vracíme. Na účet dorazí podle lhůt vaší banky."
     }
   },
   "dailyPayments": {

@@ -191,11 +191,15 @@ export enum ErrorCodeEnum {
   GATEWAY_UNAVAILABLE = 'GATEWAY_UNAVAILABLE',
   PAYMENT_IN_PROGRESS = 'PAYMENT_IN_PROGRESS',
   PAYMENT_ATTEMPTS_EXCEEDED = 'PAYMENT_ATTEMPTS_EXCEEDED',
+  // The attempt was cancelled, or given up on, while the gateway was answering: its page is not handed out.
+  PAYMENT_ATTEMPT_ENDED = 'PAYMENT_ATTEMPT_ENDED',
   LIVE_PAYMENTS_DISABLED = 'LIVE_PAYMENTS_DISABLED',
   // payments design §2.11, §2.13.
   NOTHING_DUE = 'NOTHING_DUE',
   PAYMENT_AMOUNT_MISMATCH = 'PAYMENT_AMOUNT_MISMATCH',
   INVOICE_EXISTS = 'INVOICE_EXISTS',
+  // Late money that went back, or a payment refunded whole: there is nothing left to invoice.
+  INVOICE_NOT_AVAILABLE = 'INVOICE_NOT_AVAILABLE',
   // passes design §7: a product's fields do not fit its kind.
   PRODUCT_INVALID = 'PRODUCT_INVALID',
   // passes design §7: archived, past its date, or naming a group or an activity since archived.

@@ -13,6 +13,7 @@ export const PAYMENT_DUE_PATH = 'due'
 export const PAYMENT_PREVIEW_PATH = 'preview'
 export const OPEN_ITEMS_PATH = 'open-items'
 export const PAYMENT_INVOICE_PATH = 'invoice'
+export const REFUND_PREVIEW_PATH = 'preview'
 export const DUE_PARTS_PATH = 'due-parts'
 export const WRITE_OFF_PATH = 'write-off'
 

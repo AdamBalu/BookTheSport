@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { Type } from 'class-transformer'
 import { IsEnum, IsInt, IsUUID, Min } from 'class-validator'
 
 import { RefundReason, RefundStatus, RefundTarget, Tender } from '../../../generated/prisma'
@@ -18,6 +19,32 @@ export class CreateRefundDto extends RefundChoiceDto {
   @IsInt()
   @Min(1)
   amountMinor: number
+}
+
+/** `GET /payments/:paymentId/refunds/preview`: what a refund of this much would hand over, before anyone asks for it. */
+export class RefundPreviewQuery {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  amountMinor: number
+
+  @ApiProperty({ enum: RefundTarget, enumName: 'RefundTarget' })
+  @IsEnum(RefundTarget)
+  target: RefundTarget
+}
+
+export class RefundPreviewDto {
+  /** In the order's money, as asked. */
+  @ApiProperty({ type: 'integer' })
+  amountMinor: number
+
+  @ApiProperty({ type: 'integer' })
+  roundingMinor: number
+
+  /** What leaves the drawer: the amount with its rounding. */
+  @ApiProperty({ type: 'integer' })
+  handedOverMinor: number
 }
 
 /** `POST /refunds/:refundId/resolve` (payments design §2.7): what a person found in the gateway's portal. */

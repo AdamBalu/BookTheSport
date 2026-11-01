@@ -403,11 +403,13 @@
     "GATEWAY_UNAVAILABLE": "The payment gateway is not answering right now. Try again in a moment.",
     "PAYMENT_IN_PROGRESS": "A payment for this booking is in progress. Finish it or cancel it first.",
     "PAYMENT_ATTEMPTS_EXCEEDED": "There have been too many payment attempts. Choose another way to pay, or book again.",
+    "PAYMENT_ATTEMPT_ENDED": "This payment was cancelled in the meantime. Start again if you still want to pay.",
     "LIVE_PAYMENTS_DISABLED": "Live payments are not allowed yet.",
     "NOTHING_DUE": "This is more than is outstanding. It may have been paid in the meantime.",
     "CREDIT_NOTHING_EXPIRED": "There is no expired credit to restore.",
     "PAYMENT_AMOUNT_MISMATCH": "The amounts do not add up. Check the sums and try again.",
     "INVOICE_EXISTS": "This payment already has an invoice.",
+    "INVOICE_NOT_AVAILABLE": "This payment went back, so it cannot have an invoice.",
     "DOCUMENT_NOT_READY": "The document is still being prepared. Try again in a moment.",
     "PAYMENT_KEY_MISSING": "The backup holds payment gateway access sealed with a key the system no longer has. Nothing has changed.",
     "CREDIT_TOP_UP_AMOUNT_INVALID": "This amount cannot be topped up. Check it and try again.",
@@ -3792,7 +3794,8 @@
     },
     "returned": {
       "title": "We're returning the payment",
-      "body": "The payment arrived after the booking ran out. We're returning it. It will reach your account within your bank's usual time."
+      "body": "The payment arrived after the booking ran out. We're returning it. It will reach your account within your bank's usual time.",
+      "surplusBody": "By then there was nothing left to pay, so we're returning the payment. It will reach your account within your bank's usual time."
     }
   },
   "dailyPayments": {

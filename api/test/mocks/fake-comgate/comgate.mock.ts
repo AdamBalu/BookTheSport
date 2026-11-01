@@ -11,6 +11,7 @@ interface RecordedRequest extends FakeRequest {
 
 class ComgateFake extends FakeComgateState {
   requests: RecordedRequest[] = []
+  private createAnswerHold: { reached: () => void; released: Promise<void> } | null = null
 
   constructor() {
     super('http://fake-comgate-page.bookthesport.test')
@@ -19,6 +20,30 @@ class ComgateFake extends FakeComgateState {
   override reset(): void {
     super.reset()
     this.requests = []
+    this.createAnswerHold = null
+  }
+
+  /** The next create happens here, but its answer waits for `release`: a slow gateway, without a timer. */
+  holdNextCreateAnswer(): { reached: Promise<void>; release: () => void } {
+    let release: () => void = () => undefined
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let markReached: () => void = () => undefined
+    const reached = new Promise<void>((resolve) => {
+      markReached = resolve
+    })
+    this.createAnswerHold = { reached: markReached, released }
+    return { reached, release }
+  }
+
+  /** Runs after the fake has answered a create, so the transaction exists while the answer is on its way. */
+  async waitOutCreateHold(request: FakeRequest): Promise<void> {
+    const hold = this.createAnswerHold
+    if (hold === null || !request.path.endsWith('/payment.json')) return
+    this.createAnswerHold = null
+    hold.reached()
+    await hold.released
   }
 }
 
@@ -37,6 +62,7 @@ export const comgateHandlers = [
     }
     comgateFake.requests.push({ ...fakeRequest, accept: request.headers.get('accept') })
     const { status, body } = comgateFake.handle(fakeRequest)
+    await comgateFake.waitOutCreateHold(fakeRequest)
     return body === null ? new HttpResponse(null, { status }) : HttpResponse.json(body, { status })
   }),
 ]

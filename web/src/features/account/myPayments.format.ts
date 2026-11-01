@@ -23,6 +23,10 @@ export const paymentLabel = ({ items, topUp }: Pick<MyPaymentDto, 'items' | 'top
   return charges.length < items.length ? t('account.payments.withFee', { name }) : name
 }
 
+// All of it is going back as surplus: "returned", and not because it came late.
+export const isWholeSurplus = ({ outcome, refunds }: Pick<MyPaymentDto, 'outcome' | 'refunds'>) =>
+  outcome === 'returned' && refunds.length > 0 && refunds.every(({ reason }) => reason === 'surplus')
+
 type RefundBadge = { tone: 'neutral' | 'danger'; key: string }
 
 // "Zadáno" only for the gateway: money handed to it has not arrived yet, and nothing here may say it has (§10.3).

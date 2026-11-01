@@ -9965,6 +9965,93 @@
         ]
       }
     },
+    "/payments/{paymentId}/refunds/preview": {
+      "get": {
+        "operationId": "Refunds_preview",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amountMinor",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "target",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RefundTarget"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundPreviewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/payments/{paymentId}/refunds": {
       "post": {
         "operationId": "Refunds_create",
@@ -14954,10 +15041,12 @@
           "GATEWAY_UNAVAILABLE",
           "PAYMENT_IN_PROGRESS",
           "PAYMENT_ATTEMPTS_EXCEEDED",
+          "PAYMENT_ATTEMPT_ENDED",
           "LIVE_PAYMENTS_DISABLED",
           "NOTHING_DUE",
           "PAYMENT_AMOUNT_MISMATCH",
           "INVOICE_EXISTS",
+          "INVOICE_NOT_AVAILABLE",
           "PRODUCT_INVALID",
           "PRODUCT_NOT_ON_SALE",
           "PASS_NOT_APPLICABLE",
@@ -26420,6 +26509,9 @@
           "refundableMinor": {
             "type": "integer"
           },
+          "invoiceAllowed": {
+            "type": "boolean"
+          },
           "refunds": {
             "type": "array",
             "items": {
@@ -26447,6 +26539,7 @@
           "recordedByName",
           "parts",
           "refundableMinor",
+          "invoiceAllowed",
           "refunds",
           "documents"
         ]
@@ -27425,13 +27518,21 @@
                 "$ref": "#/components/schemas/Tender"
               }
             ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundReason"
+              }
+            ]
           }
         },
         "required": [
           "amountMinor",
           "target",
           "status",
-          "tender"
+          "tender",
+          "reason"
         ]
       },
       "MyPaymentDto": {
@@ -27476,6 +27577,9 @@
                 "$ref": "#/components/schemas/Tender"
               }
             ]
+          },
+          "invoiceAllowed": {
+            "type": "boolean"
           },
           "items": {
             "type": "array",
@@ -27538,6 +27642,7 @@
           "createdAt",
           "paidAt",
           "tender",
+          "invoiceAllowed",
           "items",
           "orderIds",
           "bookingIds",
@@ -28053,6 +28158,25 @@
           "pass",
           "membership",
           "voucher"
+        ]
+      },
+      "RefundPreviewDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "integer"
+          },
+          "roundingMinor": {
+            "type": "integer"
+          },
+          "handedOverMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amountMinor",
+          "roundingMinor",
+          "handedOverMinor"
         ]
       },
       "CreateRefundDto": {

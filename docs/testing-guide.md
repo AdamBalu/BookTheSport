@@ -362,7 +362,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 ### Moje platby and paying later (on jih)
 
 - [ ] **Moje platby** (`test-customer`): Profil, the row "Moje platby". Each payment shows what it was for, the date and how it was paid ("online", "hotově", "terminál"), the amount and its status. Documents are links to their PDFs; until a PDF is rendered the row says "Doklad se připravuje".
-- [ ] **Invoice:** "Vystavit fakturu" on a paid payment. A wrong IČO or DIČ says what is wrong. Once issued, the invoice is on the row and the button is gone: a payment has one invoice.
+- [ ] **Invoice:** "Vystavit fakturu" on a paid payment. A wrong IČO or DIČ says what is wrong. Once issued, the invoice is on the row and the button is gone: a payment has one invoice. A payment refunded whole, or late money going back, has no button at all. An invoice carries today as its issue date and "Datum platby" on a line of its own.
 - [ ] **An unpaid booking:** `test-customer`, "Moje rezervace": the Tenis in six days has "Zaplatit online" on its card and "Zaplatit online 550 Kč" in its detail. "Zaplatit" on the gateway's page and the booking reads paid.
 - [ ] **A debt:** `test-customer-trusted` (400 Kč) or `test-customer-debt` (150 Kč): the picker shows "Dlužíte … Online rezervovat můžete po zaplacení." with "Zaplatit online". Once paid the notice is gone and booking works. The button again during a running payment opens that payment's page, "Čekáme na potvrzení platby" with "Pokračovat v platbě", which goes back to the gateway's page.
 - [ ] Sportcentrum Sever has no gateway: no "Zaplatit online" on a debt or a booking there.

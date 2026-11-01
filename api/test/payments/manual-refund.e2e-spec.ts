@@ -3,7 +3,12 @@ import request from 'supertest'
 
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
-import { PAYMENT_REFUNDS_PATH, PAYMENTS_PATH } from '../../src/payments/config'
+import {
+  PAYMENT_REFUNDS_PATH,
+  PAYMENTS_PATH,
+  RECEPTION_PAYMENTS_PATH,
+  REFUND_PREVIEW_PATH,
+} from '../../src/payments/config'
 import { deskProfile } from '../customer-desk/card-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
@@ -183,6 +188,84 @@ describe('RefundsController', () => {
       await refund(paymentId, { target: 'credit', reason: 'customer_request', amountMinor: 5000 }).expect(201)
       expect(await f.orderBalance(fixture.orderId)).toBe(0)
       expect(await f.creditOf(profile)).toBe(5000)
+    })
+  })
+
+  describe('GET …/refunds/preview: what would be handed over', () => {
+    const previewOf = (
+      paymentId: string,
+      amountMinor: number,
+      target = 'original_method',
+      identity: TestUsername = 'test-reception-refund',
+    ) =>
+      request(f.app.getHttpServer())
+        .get(`${refundsUrl(paymentId)}/${REFUND_PREVIEW_PATH}`)
+        .query({ amountMinor, target })
+        .set(getAuthHeader(identity))
+
+    it('is staff-only, needs the Refund permission, and sees nothing of another centre', async () => {
+      const fixture = await f.booking(10000)
+      const paymentId = await f.pay(fixture, 'cash', 10000)
+      await expectStaffProtected(
+        f.app,
+        'get',
+        `${refundsUrl(paymentId)}/${REFUND_PREVIEW_PATH}?amountMinor=100&target=credit`,
+        {
+          minRole: StaffRoleEnum.RECEPTION,
+        },
+      )
+      await previewOf(paymentId, 100, 'credit', 'test-reception').expect(403)
+    })
+
+    it('cash: the figure the drawer and the credit note then record', async () => {
+      const fixture = await f.booking(10000)
+      const paymentId = await f.pay(fixture, 'cash', 10000)
+      const before = await f.accountSum('cash')
+      expect((await previewOf(paymentId, 4625).expect(200)).body).toEqual({
+        amountMinor: 4625,
+        roundingMinor: -25,
+        handedOverMinor: 4600,
+      })
+      const [row] = (await refund(paymentId, { ...CORRECTION, amountMinor: 4625 }).expect(201)).body as { id: string }[]
+      expect((await f.accountSum('cash')) - before).toBe(-4600)
+      const note = await f.onJih((tx) => tx.billingDocument.findFirstOrThrow({ where: { refundId: row?.id } }))
+      expect(note.totalMinor).toBe(4600)
+    })
+
+    it('over two bookings it rounds twice, as the refund does', async () => {
+      const fixture = await f.booking(5050)
+      const sibling = await f.sibling(fixture, 5050)
+      const paid = await request(f.app.getHttpServer())
+        .post(centreUrl('jih', `/${RECEPTION_PAYMENTS_PATH}`))
+        .set(getAuthHeader('test-reception'))
+        .send({
+          clientRequestId: randomUUID(),
+          items: [fixture, sibling].map(({ duePartId, bookingId }) => ({ duePartId, bookingId, amountMinor: 5050 })),
+          tenders: [{ tender: 'cash', amountMinor: 10100 }],
+        })
+        .expect(201)
+      const paymentId = (paid.body as { payments: { id: string }[] }).payments[0]?.id ?? ''
+      const { handedOverMinor } = (await previewOf(paymentId, 10100).expect(200)).body as { handedOverMinor: number }
+      const rows = (await refund(paymentId, { ...CORRECTION, amountMinor: 10100 }).expect(201)).body as { id: string }[]
+      const written = await f.refundsOf({ paymentId })
+      expect(rows).toHaveLength(2)
+      expect(handedOverMinor).toBe(written.reduce((sum, row) => sum + row.amountMinor + row.roundingMinor, 0))
+      expect(handedOverMinor).toBe(10200)
+    })
+
+    it('to credit, and on a terminal, nothing rounds', async () => {
+      const cash = await f.pay(await f.booking(10000), 'cash', 10000)
+      const terminal = await f.pay(await f.booking(10000), 'card_terminal', 10000)
+      expect((await previewOf(cash, 4625, 'credit').expect(200)).body.handedOverMinor).toBe(4625)
+      expect((await previewOf(terminal, 4625).expect(200)).body.handedOverMinor).toBe(4625)
+    })
+
+    it('answers as the refund would: above the limit, a bad query, an unknown payment', async () => {
+      const paymentId = await f.pay(await f.booking(10000), 'cash', 10000)
+      const large = await previewOf(paymentId, 10001).expect(409)
+      expect(large.body).toMatchObject({ code: 'REFUND_TOO_LARGE', details: ['10000'] })
+      await previewOf(paymentId, 0).expect(400)
+      await previewOf(randomUUID(), 100).expect(404)
     })
   })
 

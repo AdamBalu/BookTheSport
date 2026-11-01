@@ -7,7 +7,7 @@ import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
 import { MyPaymentDocuments } from './MyPaymentDocuments'
-import { paymentLabel, refundBadge } from './myPayments.format'
+import { isWholeSurplus, paymentLabel, refundBadge } from './myPayments.format'
 import { PaymentAmount, PaymentDocs, PaymentItem, PaymentSub, PaymentText, TextAction } from './MyPaymentsView.styles'
 
 import type { MyPaymentDto } from 'src/api/model'
@@ -29,7 +29,9 @@ export const MyPaymentRow = ({ payment, onInvoice }: MyPaymentRowProps) => {
   const money = useMoney()
   const { timezone } = useCentre()
   const badge = STATUS_BADGE[payment.outcome]
-  const invoiceable = payment.outcome === 'paid' && !payment.documents.some(({ kind }) => kind === 'invoice')
+  const invoiceable =
+    payment.outcome === 'paid' && payment.invoiceAllowed && !payment.documents.some(({ kind }) => kind === 'invoice')
+  const lateMoney = payment.outcome === 'returned' && !isWholeSurplus(payment)
   const date = formatCalendarDate(payment.paidAt ?? payment.createdAt, timezone, i18n.language)
   return (
     <PaymentItem>
@@ -47,7 +49,7 @@ export const MyPaymentRow = ({ payment, onInvoice }: MyPaymentRowProps) => {
         </Typography>
         <StatusBadge tone={badge.tone}>{t(badge.key)}</StatusBadge>
       </PaymentAmount>
-      {payment.outcome === 'returned' ? (
+      {lateMoney ? (
         <PaymentSub>{t('account.payments.returnedNote')}</PaymentSub>
       ) : (
         payment.refunds.map((refund, index) => {

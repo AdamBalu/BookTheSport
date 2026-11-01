@@ -120,6 +120,8 @@ export interface Settlement {
    * its charge share down, so `owedPastDue` never counts the share of a cancelled or expired booking).
    */
   bookingConfirmed(tx: TenantTx, e: { orderId: string; totalMinor: number }): Promise<void>
+  /** What `bookingConfirmed` would charge now: the order's bookings' current price lines. */
+  orderTotal(tx: TenantTx, orderId: string): Promise<number>
   bookingCancelled(
     tx: TenantTx,
     e: { orderId: string; bookingId: string; feeMinor: number; refundMinor: number; feeDuePartId: string | null },

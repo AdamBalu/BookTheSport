@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Ip, Param, Post, Query, UseInterceptors } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Ip, Param, ParseUUIDPipe, Post, Query, UseInterceptors } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -90,7 +90,7 @@ export class DeskPaymentsController {
   @Get(':paymentId')
   @ApiOkResponse({ type: DeskPaymentDto })
   @ApiNotFoundResponse({ type: ErrorDto })
-  get(@Param('paymentId') paymentId: string): Promise<DeskPaymentDto> {
+  get(@Param('paymentId', ParseUUIDPipe) paymentId: string): Promise<DeskPaymentDto> {
     return this.deskPayments.get(paymentId)
   }
 
@@ -100,7 +100,10 @@ export class DeskPaymentsController {
   @ApiNotFoundResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   @HttpCode(201)
-  issueInvoice(@Param('paymentId') paymentId: string, @Body() body: InvoiceRequestDto): Promise<BillingDocumentDto> {
+  issueInvoice(
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Body() body: InvoiceRequestDto,
+  ): Promise<BillingDocumentDto> {
     return this.deskPayments.issueInvoice(paymentId, body)
   }
 }
@@ -119,7 +122,7 @@ export class DuePartsController {
   @ApiNotFoundResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   @HttpCode(204)
-  writeOff(@Param('duePartId') duePartId: string, @Body() body: WriteOffDto): Promise<void> {
+  writeOff(@Param('duePartId', ParseUUIDPipe) duePartId: string, @Body() body: WriteOffDto): Promise<void> {
     return this.writeOffs.writeOff(duePartId, body)
   }
 }

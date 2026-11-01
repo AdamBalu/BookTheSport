@@ -55,7 +55,7 @@ export interface PaymentGateway {
   refund(
     c: GatewayCredentials,
     r: { transactionId: string; amountMinor: number; reference: string },
-  ): Promise<'accepted' | 'refused' | 'unknown' | 'not_sent'>
+  ): Promise<'accepted' | 'refused' | 'turned_away' | 'unknown' | 'not_sent'>
   /** `ok: false` only when the gateway refused the credentials; rejects when it could not be asked at all. */
   verify(c: GatewayCredentials): Promise<{ ok: boolean; methods: readonly string[] }>
   acceptsSource(ip: string): boolean

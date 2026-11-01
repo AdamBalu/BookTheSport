@@ -15,10 +15,17 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { createPaginatedDto } from '../../utils/paginator.utils'
-import { PAYMENT_REFUNDS_PATH, PAYMENTS_PATH, PAYMENTS_TAG, REFUND_RESOLVE_PATH, REFUNDS_PATH } from '../config'
+import {
+  PAYMENT_REFUNDS_PATH,
+  PAYMENTS_PATH,
+  PAYMENTS_TAG,
+  REFUND_PREVIEW_PATH,
+  REFUND_RESOLVE_PATH,
+  REFUNDS_PATH,
+} from '../config'
 import { ManualRefundsService } from './manual-refunds.service'
 import { RefundRowDto, RefundRowPage, RefundsQuery } from './refund-rows.dto'
-import { CreateRefundDto, RefundDto, ResolveRefundDto } from './refunds.dto'
+import { CreateRefundDto, RefundDto, RefundPreviewDto, RefundPreviewQuery, ResolveRefundDto } from './refunds.dto'
 
 /** Payments design §4: refunds, reception plus the Refund permission (`assertMayRefund`). */
 @Access.staff(StaffRoleEnum.RECEPTION)
@@ -28,6 +35,19 @@ import { CreateRefundDto, RefundDto, ResolveRefundDto } from './refunds.dto'
 export class RefundsController {
   constructor(private readonly manualRefunds: ManualRefundsService) {}
 
+  @Get(`:paymentId/${PAYMENT_REFUNDS_PATH}/${REFUND_PREVIEW_PATH}`)
+  @ApiOkResponse({ type: RefundPreviewDto })
+  @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiForbiddenResponse({ type: ErrorDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  preview(
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Query() query: RefundPreviewQuery,
+  ): Promise<RefundPreviewDto> {
+    return this.manualRefunds.preview(paymentId, query)
+  }
+
   @Post(`:paymentId/${PAYMENT_REFUNDS_PATH}`)
   @ApiCreatedResponse({ type: [RefundDto] })
   @ApiBadRequestResponse({ type: ErrorDto })
@@ -35,7 +55,7 @@ export class RefundsController {
   @ApiNotFoundResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   @HttpCode(201)
-  create(@Param('paymentId') paymentId: string, @Body() body: CreateRefundDto): Promise<RefundDto[]> {
+  create(@Param('paymentId', ParseUUIDPipe) paymentId: string, @Body() body: CreateRefundDto): Promise<RefundDto[]> {
     return this.manualRefunds.create(paymentId, body)
   }
 }

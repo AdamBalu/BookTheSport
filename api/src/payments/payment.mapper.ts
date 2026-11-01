@@ -7,7 +7,9 @@ import {
   PaymentStatus,
   Prisma,
   RefundReason,
+  RefundStatus,
 } from '../../generated/prisma'
+import { invoiceAllowed } from '../sales/billing/billing.service'
 import { LIVE_PAYMENT_STATUSES } from '../sales/orders/orders.service'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
 import { MyPaymentDto, MyPaymentItemDto, PaymentOutcomeEnum } from './payments.dto'
@@ -24,6 +26,7 @@ export const MY_PAYMENT_SELECT = {
   status: true,
   tender: true,
   amountMinor: true,
+  roundingMinor: true,
   currency: true,
   createdAt: true,
   paidAt: true,
@@ -84,6 +87,10 @@ export class PaymentMapper {
 
   mapMyPaymentToDto(row: MyPaymentRow): MyPaymentDto {
     const lateMoney = row.refunds.some((refund) => refund.reason === RefundReason.payment_too_late)
+    // All of it found nothing left to settle: going back as surplus, it paid for nothing (§2.5).
+    const surplusMinor = row.refunds
+      .filter((refund) => refund.reason === RefundReason.surplus && refund.status !== RefundStatus.failed)
+      .reduce((sum, refund) => sum + refund.amountMinor, 0)
     const lines = row.parts.flatMap((part) => part.order.lines)
     const topUp = lines.some((line) => line.kind === OrderLineKind.credit_top_up)
     // Test money the switch to live took back paid for nothing, and the booking owes again. A top-up has its own wording.
@@ -91,8 +98,9 @@ export class PaymentMapper {
     return {
       id: row.id,
       status: row.status,
-      outcome: this.outcomeOf(row.status, lateMoney, voided),
+      outcome: this.outcomeOf(row.status, lateMoney || surplusMinor >= row.amountMinor, voided),
       tender: row.tender,
+      invoiceAllowed: invoiceAllowed(row),
       items: this.itemsOf(row),
       amountMinor: row.amountMinor,
       currency: row.currency,
@@ -104,7 +112,13 @@ export class PaymentMapper {
       redirectUrl: LIVE_PAYMENT_STATUSES.includes(row.status) ? row.redirectUrl : null,
       holdExpiresAt: row.heldOrder?.bookings[0]?.holdExpiresAt ?? null,
       documents: row.documents.map((document) => this.desk.mapDocumentToDto(document)),
-      refunds: row.refunds.map(({ amountMinor, target, status, tender }) => ({ amountMinor, target, status, tender })),
+      refunds: row.refunds.map(({ amountMinor, target, status, tender, reason }) => ({
+        amountMinor,
+        target,
+        status,
+        tender,
+        reason,
+      })),
       topUp,
       productName: lines.find((line) => line.kind === OrderLineKind.product)?.label ?? null,
     }

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { Prisma } from '../../generated/prisma'
 import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
@@ -10,6 +11,7 @@ import { DocumentBytes } from '../../src/documents/document-bytes.service'
 import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
 import { COMGATE_NOTIFY_PATH, ORDER_PAY_PATH, PAYMENT_GATEWAY_PATH } from '../../src/payments/config'
 import { BillingDocumentsRenderStep } from '../../src/payments/documents/billing-documents-render.step'
+import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { PaymentPostingService } from '../../src/sales/payments/payment-posting.service'
 import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
@@ -403,6 +405,26 @@ describe('POST /payments/comgate/notify', () => {
       })
       expect({ confirmed, receipts }).toEqual({ confirmed: 1, receipts: 1 })
       expect(await eventsOf(transId)).toHaveLength(1)
+    })
+
+    it('a database error is logged by its name and code: what the database said can name a customer', async () => {
+      const { transId } = await started()
+      const capture = jest.spyOn(CustomLogger.prototype, 'errorWithCapture').mockImplementation(() => undefined)
+      const failing = 'Failing row contains (a.customer@example.test, 603123456).'
+      jest
+        .spyOn(PaymentConfirmer.prototype, 'sync')
+        .mockRejectedValueOnce(new Prisma.PrismaClientUnknownRequestError(failing, { clientVersion: 'test' }))
+        .mockRejectedValueOnce(
+          new Prisma.PrismaClientKnownRequestError(failing, { code: 'P2010', clientVersion: 'test' }),
+        )
+      const note = paidNote(transId)
+      await push(note).expect(503)
+      await push(note).expect(503)
+      expect(JSON.stringify(capture.mock.calls)).not.toContain('a.customer@example.test')
+      expect(capture.mock.calls.map(([payload]) => (payload as unknown as { reason: string }).reason)).toEqual([
+        'PrismaClientUnknownRequestError',
+        'PrismaClientKnownRequestError P2010',
+      ])
     })
 
     it('the status API down: 503, the event stays open, and the retry works', async () => {

@@ -117,6 +117,7 @@ export const deskPayment = (extra: Partial<DeskPaymentDto> = {}): DeskPaymentDto
   recordedByName: 'Petra K.',
   parts: [],
   refundableMinor: 25000,
+  invoiceAllowed: true,
   refunds: [],
   documents: [deskReceipt],
   ...extra,
@@ -181,8 +182,10 @@ export const deskPaymentHandlers = ({
   invoice,
   booking,
   seen,
+  preview,
 }: {
   payment?: () => DeskPaymentDto
+  preview?: (amountMinor: number) => number
   refund?: () => { status: number; code: ErrorCode; details?: string[] } | null
   invoice?: () => { status: number; code: ErrorCode } | null
   booking?: () => Partial<ReceptionBookingDto>
@@ -191,6 +194,12 @@ export const deskPaymentHandlers = ({
   http.get(`${API}/reception/payments/${PAYMENT_ID}`, ({ request }) =>
     isAuthorized(request) ? HttpResponse.json(payment()) : unauthorized(),
   ),
+  http.get(`${API}/payments/${PAYMENT_ID}/refunds/preview`, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    const amountMinor = Number(new URL(request.url).searchParams.get('amountMinor'))
+    const handedOverMinor = preview?.(amountMinor) ?? amountMinor
+    return HttpResponse.json({ amountMinor, roundingMinor: handedOverMinor - amountMinor, handedOverMinor })
+  }),
   http.post(`${API}/payments/${PAYMENT_ID}/refunds`, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     seen?.refunds?.push((await request.json()) as CreateRefundDto)

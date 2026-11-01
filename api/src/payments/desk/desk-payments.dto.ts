@@ -332,6 +332,10 @@ export class DeskPaymentDto {
   @ApiProperty({ type: 'integer' })
   refundableMinor: number
 
+  /** False once the money went back: late money, or nothing left of it (409 `INVOICE_NOT_AVAILABLE`). */
+  @ApiProperty()
+  invoiceAllowed: boolean
+
   @ApiProperty({ type: [DeskRefundDto] })
   refunds: DeskRefundDto[]
 

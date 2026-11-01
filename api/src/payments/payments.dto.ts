@@ -5,6 +5,7 @@ import {
   BookingStatus,
   DuePartPurpose,
   PaymentStatus,
+  RefundReason,
   RefundStatus,
   RefundTarget,
   Tender,
@@ -52,6 +53,9 @@ export class MyPaymentRefundDto {
   /** How the money goes back: "Zadáno" only for the gateway. Null on a refund to credit. */
   @ApiProperty({ enum: Tender, enumName: 'Tender', nullable: true })
   tender: Tender | null
+
+  @ApiProperty({ enum: RefundReason, enumName: 'RefundReason' })
+  reason: RefundReason
 }
 
 /** What one share of a payment paid for, for the customer's own list (G-P6). */
@@ -94,6 +98,10 @@ export class MyPaymentDto {
 
   @ApiProperty({ enum: Tender, enumName: 'Tender' })
   tender: Tender
+
+  /** False once the money went back: late money, or nothing left of it (409 `INVOICE_NOT_AVAILABLE`). */
+  @ApiProperty()
+  invoiceAllowed: boolean
 
   /** The shares it paid; a held order's courts while its payment is in flight. */
   @ApiProperty({ type: [MyPaymentItemDto] })

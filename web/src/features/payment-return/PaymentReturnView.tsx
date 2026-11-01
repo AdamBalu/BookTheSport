@@ -1,13 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { Button, CircularProgress } from '@mui/material'
+import { Button, CircularProgress, Typography } from '@mui/material'
 
 import { BOOK_ROUTE, MY_PAYMENTS_ROUTE } from 'src/app/routes'
 import { mockupTokens } from 'src/app/tokens'
+import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
 import { ClockIcon, HistoryIcon } from 'src/components/icons/icons'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { CardPaperButton } from 'src/components/PaperButton'
+import { isWholeSurplus } from 'src/features/account/myPayments.format'
 import { apiErrorStatus } from 'src/utils/apiError'
 import { leavePage } from 'src/utils/leavePage'
 
@@ -26,6 +28,7 @@ const NOT_FOUND = 404
 // is the server's answer, signed in and for the customer's own payment only (404).
 export const PaymentReturnView = () => {
   const { t } = useTranslation()
+  const money = useMoney()
   const { paymentId = '' } = useParams()
   const { payment, waitedOut } = usePaymentReturn(paymentId)
   if (!payment.data) {
@@ -33,6 +36,7 @@ export const PaymentReturnView = () => {
     return waitedOut ? <ErrorView /> : <PaymentReturnSkeleton />
   }
   const { outcome, redirectUrl, topUp } = payment.data
+  const surplus = isWholeSurplus(payment.data)
   const settled = outcome === 'paid' || outcome === 'cancelled' || outcome === 'failed'
   if (topUp && settled) return <TopUpOutcome payment={payment.data} />
   if (outcome === 'paid') return <PaidOutcome payment={payment.data} />
@@ -43,7 +47,7 @@ export const PaymentReturnView = () => {
         tone="warning"
         icon={<HistoryIcon />}
         title={t('paymentReturn.returned.title')}
-        message={t('paymentReturn.returned.body')}
+        message={t(surplus ? 'paymentReturn.returned.surplusBody' : 'paymentReturn.returned.body')}
         actions={
           <>
             <Button component={Link} to={BOOK_ROUTE}>
@@ -56,6 +60,12 @@ export const PaymentReturnView = () => {
         }
       >
         <ReturnOrderSummary payment={payment.data} stacked />
+        {surplus &&
+          payment.data.refunds.map(({ amountMinor, target }, index) => (
+            <Typography key={index} variant="body2" component="p" align="center" className="tnum">
+              {t(`account.payments.refund.${target}`, { amount: money(amountMinor) })}
+            </Typography>
+          ))}
       </ReturnLayout>
     )
   return (

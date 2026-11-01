@@ -12,6 +12,7 @@ import {
   getRefundsQueueGetAllQueryKey,
   useDeskPaymentsGet,
   useRefundsCreate,
+  useRefundsPreview,
 } from 'src/api/endpoints/payments/payments'
 import { useCentre } from 'src/centre/useCentre'
 import { useCurrencySign, useMoney } from 'src/centre/useMoney'
@@ -74,6 +75,14 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
   const tooLarge = typed !== null && typed > limitMinor
   const valid = typed !== null && typed > 0 && !tooLarge
   const nothing = limitMinor <= 0
+  // Cash is handed over in whole coins, which only the server rounds; until it has answered, no figure is shown for it.
+  const rounds = payment.tender === 'cash' && target !== 'credit'
+  const preview = useRefundsPreview(
+    payment.id,
+    { amountMinor: typed ?? 0, target },
+    { query: { enabled: valid && rounds } },
+  )
+  const handedOver = rounds ? preview.data?.handedOverMinor : (typed ?? undefined)
   const lineKey = target === 'credit' ? 'refundFields.toCredit' : TENDER_LINE[payment.tender]
   const refresh = () => {
     for (const queryKey of [
@@ -131,7 +140,11 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
           )
         })
       }}
-      submitLabel={valid ? t('createRefund.submit', { amount: money(typed) }) : t('createRefund.submitPlain')}
+      submitLabel={
+        valid && handedOver !== undefined
+          ? t('createRefund.submit', { amount: money(handedOver) })
+          : t('createRefund.submitPlain')
+      }
       submitting={create.isPending}
       submitDisabled={!valid}
       doneLabel={t('createRefund.done')}
@@ -160,9 +173,9 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
             {tooLarge && <CaptionError>{t('createRefund.tooLarge', { amount: money(limitMinor) })}</CaptionError>}
           </Section>
           {creditAllowed && <RefundTargetField choice={choice} onSurface />}
-          {valid && lineKey && (
+          {valid && lineKey && handedOver !== undefined && (
             <Typography variant="body1" color="text.secondary" className="tnum">
-              {t(lineKey, { amount: money(typed) })}
+              {t(lineKey, { amount: money(handedOver) })}
             </Typography>
           )}
           <RefundReasonFields choice={choice} onSurface />

@@ -103,9 +103,13 @@ export class BookingPaymentService {
   /**
    * `PAID` on a held order (§2.5), with the order locked. If every booking is still stored `held`, even past its time
    * (it still holds the constraint, nobody took the court), the order is confirmed at the price paid, with no re-quote
-   * (PRC-7). Otherwise nothing is revived: `too_late`, and the caller sends the money back. So too when what it reserved
+   * (PRC-7). Otherwise nothing is revived: `too_late`, and the caller sends the money back. So too when a court's time is
+   * over: a live payment protects its hold for 8 days, and a booking in the past delivers nothing. A court still being
+   * played stands: the customer paying a minute into it is there. So too when what it reserved
    * of credit, a pass or a voucher has somehow fallen short (a restore, a void, a mistaken direct write): nothing is
-   * half-confirmed (credit design §2.4, passes design §4.1). The gateway payment is no longer live here, so its
+   * half-confirmed (credit design §2.4, passes design §4.1). So too when the draft has changed since this attempt was
+   * started (a cancelled attempt, then another with other add-ons): the snapshot it paid for no longer exists, and a
+   * refusal here would roll back and keep the money with no refund. The gateway payment is no longer live here, so its
    * reservations no longer count against themselves.
    */
   async confirmPaid(
@@ -128,7 +132,7 @@ export class BookingPaymentService {
       },
     })
     const [first] = rows
-    if (!first || rows.some((row) => row.status !== BookingStatus.held)) {
+    if (!first || rows.some((row) => row.status !== BookingStatus.held || row.endsAt <= now)) {
       await this.shortenHold(tx, orderId, now)
       return { outcome: 'too_late' }
     }
@@ -147,6 +151,18 @@ export class BookingPaymentService {
       }
     }
     const snapshot = snapshotOf(payment.checkoutSnapshot)
+    if (
+      snapshot.courts.some((court) => !rows.some((row) => row.id === court.bookingId)) ||
+      (await this.settlement.orderTotal(tx, orderId)) !== snapshot.totalMinor
+    ) {
+      this.logger.warn({
+        message: 'The draft a paid payment was started on has changed since. The gateway money goes back.',
+        code: 'DRAFT_CHANGED_AT_PAID',
+        paymentId: payment.id,
+      })
+      await this.shortenHold(tx, orderId, now)
+      return { outcome: 'too_late' }
+    }
     const { centre } = await tx.customerProfile.findUniqueOrThrow({
       where: { id: profileId },
       select: { centre: { select: { timezone: true } } },

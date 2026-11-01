@@ -146,14 +146,26 @@ export class LedgerSettlement implements Settlement {
     return this.refunds.issueDocuments(tx, e)
   }
 
-  async bookingConfirmed(tx: TenantTx, e: { orderId: string; totalMinor: number }): Promise<void> {
+  async orderTotal(tx: TenantTx, orderId: string): Promise<number> {
+    const bookings = await this.bookingTotals(tx, orderId)
+    return bookings.reduce((sum, booking) => sum + booking.totalMinor, 0)
+  }
+
+  private async bookingTotals(
+    tx: TenantTx,
+    orderId: string,
+  ): Promise<{ bookingId: string | null; totalMinor: number }[]> {
     const groups = await tx.orderLine.groupBy({
       by: ['bookingId'],
-      where: { orderId: e.orderId, kind: { in: [...TOTAL_LINE_KINDS] } },
+      where: { orderId, kind: { in: [...TOTAL_LINE_KINDS] } },
       _sum: { amountMinor: true },
       orderBy: { bookingId: 'asc' },
     })
-    const bookings = groups.map((group) => ({ bookingId: group.bookingId, totalMinor: group._sum.amountMinor ?? 0 }))
+    return groups.map((group) => ({ bookingId: group.bookingId, totalMinor: group._sum.amountMinor ?? 0 }))
+  }
+
+  async bookingConfirmed(tx: TenantTx, e: { orderId: string; totalMinor: number }): Promise<void> {
+    const bookings = await this.bookingTotals(tx, e.orderId)
     if (bookings.reduce((sum, booking) => sum + booking.totalMinor, 0) !== e.totalMinor)
       throw new Error("An order charge is the sum of its bookings' lines.")
     if (e.totalMinor === 0) return

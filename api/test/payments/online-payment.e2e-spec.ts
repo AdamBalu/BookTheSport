@@ -20,6 +20,7 @@ import {
 } from '../../src/booking/config'
 import { CustomLogger } from '../../src/logging/logger.service'
 import {
+  COMGATE_NOTIFY_PATH,
   MY_PAYMENTS_PATH,
   ORDER_PAY_PATH,
   PAYMENT_CANCEL_PATH,
@@ -27,15 +28,18 @@ import {
   PAYMENT_INVOICE_PATH,
   PAYMENT_REFRESH_PATH,
 } from '../../src/payments/config'
+import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module'
+import { ReconcileStep } from '../../src/payments/cron/reconcile.step'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
+import { createTestApp } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt } from '../utils/booking.utils'
-import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
+import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
-import { bookingSpecApp, court } from '../utils/my-bookings.utils'
+import { court, seedBookingSpec } from '../utils/my-bookings.utils'
 import { expectSignedIn } from '../utils/security.utils'
 
 const JIH = CENTRE_IDS.jih
@@ -165,7 +169,9 @@ describe('Online payment of a held order', () => {
   }
 
   beforeAll(async () => {
-    ;({ app, db } = await bookingSpecApp())
+    app = await createTestApp({ imports: [PaymentsCronModule] })
+    db = await seedTestCentres(app)
+    await seedBookingSpec(db)
     await seedDefaultNumberSeries(db)
     await onJih((tx) => {
       const fields = {
@@ -479,6 +485,101 @@ describe('Online payment of a held order', () => {
       expect((await bookingsOf(held.orderId))[0]?.holdExpiresAt?.getTime()).toBe(after(11 * MINUTE).getTime())
     })
 
+    describe('the attempt ends while the gateway is answering', () => {
+      const reconcile = (ms: number) => app.get(ReconcileStep, { strict: false }).run(JIH, after(ms))
+      /** A /pay in flight, the transaction already created at the gateway, its answer held back. */
+      const payingSlowly = async (held: HeldOrder) => {
+        const hold = comgateFake.holdNextCreateAnswer()
+        const answer = pay('test-customer', held.orderId, payBody(held)).then((res) => res)
+        await hold.reached
+        const { id } = await onJih((tx) =>
+          tx.payment.findFirstOrThrow({ where: { heldOrderId: held.orderId, status: 'created' } }),
+        )
+        const fake = [...comgateFake.payments.values()].find((payment) => payment.refId === id)
+        if (!fake) throw new Error('The fake has the transaction.')
+        return { hold, answer, paymentId: id, fake }
+      }
+      const ENDED = {
+        statusCode: 409,
+        code: 'PAYMENT_ATTEMPT_ENDED',
+        message: 'This payment was cancelled in the meantime. Start it again if you still want to pay.',
+      }
+
+      it('a cancel from another tab: no page is handed out and the transaction is cancelled at the gateway', async () => {
+        const held = await holdFor()
+        const { hold, answer, paymentId, fake } = await payingSlowly(held)
+        const cancelled = await cancel(paymentId)
+        hold.release()
+        const res = await answer
+        expect(cancelled.body).toMatchObject({ status: 'cancelled', redirectUrl: null })
+        expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: ENDED })
+        expect(fake.status).toBe('CANCELLED')
+        expect(await paymentOf(paymentId)).toMatchObject({
+          status: 'cancelled',
+          providerTransactionId: null,
+          redirectUrl: null,
+        })
+        // Another attempt can start, on the same hold.
+        await started(held)
+      })
+
+      it('reconcile gave up on it: the same', async () => {
+        const held = await holdFor()
+        const { hold, answer, paymentId, fake } = await payingSlowly(held)
+        await reconcile(6 * MINUTE)
+        hold.release()
+        const res = await answer
+        expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: ENDED })
+        expect(fake.status).toBe('CANCELLED')
+        expect((await paymentOf(paymentId)).status).toBe('failed')
+      })
+
+      it('the cancel there fails too: the id stays, a push finds the payment, and reconcile asks until it is over', async () => {
+        const logged = jest.spyOn(CustomLogger.prototype, 'errorWithCapture').mockImplementation(() => undefined)
+        const held = await holdFor()
+        const { hold, answer, paymentId, fake } = await payingSlowly(held)
+        await cancel(paymentId)
+        // A rotated secret: the gateway turns the cancel away.
+        comgateFake.setAccount(ACCOUNT.merchant, 'rotated-secret')
+        hold.release()
+        expect((await answer).status).toBe(409)
+        comgateFake.setAccount(ACCOUNT.merchant, ACCOUNT.secret)
+        expect(fake.status).toBe('PENDING')
+        expect(await paymentOf(paymentId)).toMatchObject({
+          status: 'cancelled',
+          providerTransactionId: fake.transId,
+          redirectUrl: null,
+        })
+        expect(logged).toHaveBeenCalledWith(
+          expect.objectContaining({ code: 'PAYMENT_ABANDON_NOT_CANCELLED', paymentId }),
+        )
+        await reconcile(3 * MINUTE)
+        expect((await paymentOf(paymentId)).status).toBe('cancelled')
+        // Whatever becomes of it at the gateway, the money has its record: paid, with no page, it still applies.
+        comgateFake.pay(fake.transId)
+        await reconcile(6 * MINUTE)
+        expect((await paymentOf(paymentId)).status).toBe('paid')
+      })
+
+      it('reconcile stops asking after the first hour, and never asks about an ordinary cancelled payment', async () => {
+        const held = await holdFor()
+        const start = await started(held)
+        await cancel(start.paymentId).expect(200)
+        const asked = comgateFake.requests.length
+        await reconcile(3 * MINUTE)
+        expect(comgateFake.requests).toHaveLength(asked)
+        const { hold, answer, paymentId } = await payingSlowly(await holdFor())
+        await cancel(paymentId)
+        comgateFake.setAccount(ACCOUNT.merchant, 'rotated-secret')
+        hold.release()
+        await answer
+        comgateFake.setAccount(ACCOUNT.merchant, ACCOUNT.secret)
+        const before = comgateFake.requests.length
+        await reconcile(61 * MINUTE)
+        expect(comgateFake.requests).toHaveLength(before)
+      })
+    })
+
     it('at most 3 attempts per order; the fourth answers 409 PAYMENT_ATTEMPTS_EXCEEDED', async () => {
       const held = await holdFor()
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -574,7 +675,13 @@ describe('Online payment of a held order', () => {
         .set(as('test-customer'))
         .expect(200)
       expect((mine_.body as { refunds: unknown[] }).refunds).toEqual([
-        { amountMinor: held.price.totalMinor, target: 'original_method', status: 'pending', tender: 'gateway' },
+        {
+          amountMinor: held.price.totalMinor,
+          target: 'original_method',
+          status: 'pending',
+          tender: 'gateway',
+          reason: 'payment_too_late',
+        },
       ])
     })
 
@@ -587,6 +694,102 @@ describe('Online payment of a held order', () => {
       comgateFake.payLate(await transOf(start.paymentId))
       expect((await refreshed(start.paymentId, 12 * MINUTE)).outcome).toBe('returned')
       await expectReturned(start.paymentId, held.price.totalMinor, held.orderId)
+    })
+
+    describe('a cancelled attempt paid after the draft has changed', () => {
+      /** The draft with a racket, as a checkout that ticked it sends: its own quote's fingerprint and the add-on. */
+      const withRacket = async (held: HeldOrder) => {
+        const [booking] = held.bookings
+        if (!booking) throw new Error('A hold has its booking.')
+        const { startsAt } = await onJih((tx) => tx.booking.findUniqueOrThrow({ where: { id: booking.id } }))
+        const addOn = { addOnId: CATALOGUE_IDS.addOns.squashRacket, quantity: 1 }
+        const priced = await request(server())
+          .post(url(`/${BOOKING_PATH}/${PRICE_PATH}`))
+          .set(as('test-customer'))
+          .send({
+            activityId: ACT.squash,
+            resourceId: booking.resource.id,
+            startsAt: startsAt.toISOString(),
+            minutes: 60,
+            addOns: [addOn],
+          })
+          .expect(200)
+        return {
+          expectedFingerprint: (priced.body as { fingerprint: string }).fingerprint,
+          addOns: [{ bookingId: booking.id, ...addOn }],
+        }
+      }
+      const push = (transId: string) => {
+        const fake = comgateFake.payments.get(transId)
+        if (!fake) throw new Error('The fake has the transaction.')
+        return request(server())
+          .post(url(`/${COMGATE_NOTIFY_PATH}`))
+          .send(comgateFake.notificationOf(fake))
+      }
+
+      it('goes back whole through the notification, and the newer attempt still confirms the booking', async () => {
+        const held = await holdFor()
+        // Attempt A, with an add-on, cancelled; then attempt B on the plain draft: other lines, another total.
+        const a = await started(held, 'test-customer', await withRacket(held))
+        await cancel(a.paymentId).expect(200)
+        const b = await started(held)
+        const paidA = await paymentOf(a.paymentId)
+        expect(paidA.amountMinor).not.toBe((await paymentOf(b.paymentId)).amountMinor)
+        const transA = await transOf(a.paymentId)
+        comgateFake.payLate(transA)
+        expect((await push(transA)).status).toBe(200)
+        await expectReturned(a.paymentId, paidA.amountMinor, held.orderId)
+        expect(await ledgerSum()).toBe(0)
+        // Late money has no invoice.
+        const invoice = await post(`${mine(a.paymentId)}/${PAYMENT_INVOICE_PATH}`).send(INVOICE)
+        expect({ status: invoice.status, code: invoice.body.code }).toEqual({
+          status: 409,
+          code: 'INVOICE_NOT_AVAILABLE',
+        })
+        // A replay changes nothing, and the hold B protects is still there.
+        expect((await push(transA)).status).toBe(200)
+        expect(await onJih((tx) => tx.refund.count({ where: { paymentId: a.paymentId } }))).toBe(1)
+        expect((await bookingsOf(held.orderId))[0]?.status).toBe('held')
+        const transB = await transOf(b.paymentId)
+        comgateFake.pay(transB)
+        expect((await push(transB)).status).toBe(200)
+        expect((await paymentOf(b.paymentId)).status).toBe('paid')
+        expect((await bookingsOf(held.orderId))[0]?.status).toBe('confirmed_paid')
+        expect(await onJih((tx) => tx.refund.count({ where: { paymentId: b.paymentId } }))).toBe(0)
+        expect(await ledgerSum()).toBe(0)
+      })
+
+      it('with the same total it is the same draft to the customer, and confirms', async () => {
+        const held = await holdFor()
+        const a = await started(held)
+        await cancel(a.paymentId).expect(200)
+        const transA = await transOf(a.paymentId)
+        comgateFake.payLate(transA)
+        expect((await push(transA)).status).toBe(200)
+        expect((await paymentOf(a.paymentId)).status).toBe('paid')
+        expect((await bookingsOf(held.orderId))[0]?.status).toBe('confirmed_paid')
+      })
+    })
+
+    describe('a live payment outlasting the court it holds', () => {
+      const endOf = async (orderId: string) =>
+        onJih(async (tx) => (await tx.booking.findFirstOrThrow({ where: { orderId } })).endsAt.getTime())
+
+      it('paid after the time is over: nothing is confirmed, and it goes back whole', async () => {
+        const held = await holdFor()
+        const start = await started(held)
+        comgateFake.pay(await transOf(start.paymentId))
+        await refreshed(start.paymentId, (await endOf(held.orderId)) + MINUTE - Date.parse(NOW))
+        await expectReturned(start.paymentId, (await paymentOf(start.paymentId)).amountMinor, held.orderId)
+      })
+
+      it('paid while it is being played: it stands', async () => {
+        const held = await holdFor()
+        const start = await started(held)
+        comgateFake.pay(await transOf(start.paymentId))
+        await refreshed(start.paymentId, (await endOf(held.orderId)) - MINUTE - Date.parse(NOW))
+        expect((await bookingsOf(held.orderId))[0]?.status).toBe('confirmed_paid')
+      })
     })
 
     it('a stored `held` past its time is honoured: nobody took the court', async () => {

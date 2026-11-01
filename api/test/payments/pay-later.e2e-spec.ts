@@ -401,12 +401,32 @@ describe('Paying later online', () => {
       freezeDate(AFTER_D)
       const paymentId = startedId(await payDebts())
       await takenAtDesk(bookingId)
-      expect(await paidOnGateway(paymentId, AFTER_D)).toMatchObject({ status: 'paid' })
+      // Paid at the gateway, and all of it on its way back: the page reads returned, with the refund's line.
+      expect(await paidOnGateway(paymentId, AFTER_D)).toMatchObject({
+        status: 'paid',
+        outcome: 'returned',
+        invoiceAllowed: false,
+        refunds: [{ amountMinor: price, target: 'original_method', status: 'pending', reason: 'surplus' }],
+      })
       const refunds = await onJih((tx) => tx.refund.findMany({ where: { paymentId } }))
       expect(refunds.map(({ reason, amountMinor }) => ({ reason, amountMinor }))).toEqual([
         { reason: 'surplus', amountMinor: price },
       ])
       expect((await paymentOf(paymentId)).status).toBe('paid')
+    })
+
+    it('a surplus refund that failed: that money stayed, so it reads paid again', async () => {
+      const { bookingId } = await booked()
+      freezeDate(AFTER_D)
+      const paymentId = startedId(await payDebts())
+      await takenAtDesk(bookingId)
+      await paidOnGateway(paymentId, AFTER_D)
+      await onJih((tx) => tx.refund.updateMany({ where: { paymentId }, data: { status: 'failed' } }))
+      const read = await request(server())
+        .get(url(mine(paymentId)))
+        .set(getAuthHeader(JANA))
+        .expect(200)
+      expect(read.body).toMatchObject({ outcome: 'paid', invoiceAllowed: true })
     })
 
     it('no surplus and no refund when nothing changed while the payment was in flight', async () => {

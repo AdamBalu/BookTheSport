@@ -155,6 +155,16 @@ describe('DailyPaymentsView (G-P5)', () => {
     expect(drawer.queryByRole('button', { name: 'Refund' })).not.toBeInTheDocument()
   })
 
+  it('a payment that went back offers no invoice', async () => {
+    const payment = () => deskPayment({ refundableMinor: 0, invoiceAllowed: false })
+    const user = open({}, ...dailyHandlers(), ...deskPaymentHandlers({ payment }))
+    await user.click(await screen.findByRole('button', { name: 'Filip Novotný' }))
+    const drawer = within(await screen.findByRole('dialog', { name: 'Payment · Filip Novotný' }))
+
+    expect(await drawer.findByText('Petra K.', { exact: false })).toBeInTheDocument()
+    expect(drawer.queryByRole('button', { name: 'Issue an invoice' })).not.toBeInTheDocument()
+  })
+
   it('a refund row with no payment opens nothing', async () => {
     open({}, ...dailyHandlers({ day: () => dailyDay([{ ...dailyRows.refund, paymentId: null }]) }))
     expect(await screen.findByText('Ondřej Beneš')).toBeInTheDocument()

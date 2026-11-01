@@ -135,6 +135,18 @@ describe('Billing documents and personal data', () => {
       })
     })
 
+    it('a payment reconcile has given up on, past 8 days, no longer blocks', async () => {
+      const id = await freshProfile()
+      const { id: paymentId } = await livePaymentOf(id)
+      const days = (n: number) => new Date(Date.now() - n * 24 * 60 * 60_000)
+      await h.onJih((tx) => tx.payment.update({ where: { id: paymentId }, data: { createdAt: days(7) } }))
+      expect((await api().get(previewUrl(id)).set(admin()).expect(200)).body.blockers).toEqual([
+        ErasureBlockerEnum.PENDING_PAYMENT,
+      ])
+      await h.onJih((tx) => tx.payment.update({ where: { id: paymentId }, data: { createdAt: days(9) } }))
+      expect((await api().get(previewUrl(id)).set(admin()).expect(200)).body.blockers).toEqual([])
+    })
+
     it('self-service: credit refuses, and it cannot be accepted there', async () => {
       await creditOf(TRUSTED, 1500)
       const preview = await api()

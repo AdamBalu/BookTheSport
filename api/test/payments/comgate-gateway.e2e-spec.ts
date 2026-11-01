@@ -311,17 +311,23 @@ describe('ComgateGateway', () => {
       })
     })
 
-    it('a test mode mismatch is refused, as a test payment takes only a test refund', async () => {
+    it('a test mode mismatch answers 1400, so it reads as turned away and nothing moves', async () => {
       const transactionId = await createPaid()
 
-      expect(await refund(transactionId, LIVE_CREDENTIALS)).toBe('refused')
+      expect(await refund(transactionId, LIVE_CREDENTIALS)).toBe('turned_away')
       expect(comgateFake.payments.get(transactionId)?.refunds).toEqual([])
     })
 
-    it.each([1400, 1401, 1402])('the documented code %i is refused', async (code) => {
+    it.each([1401, 1402])('the documented code %i is refused', async (code) => {
       answering('post', '/refund.json', 200, { code, message: 'No.' })
 
       expect(await refund()).toBe('refused')
+    })
+
+    it('the code 1400 says nothing about the refund: turned away', async () => {
+      answering('post', '/refund.json', 200, { code: 1400, message: 'No.' })
+
+      expect(await refund()).toBe('turned_away')
     })
 
     it.each([1100, 1200, 1500, 1399])('the code %i proves nothing: unknown', async (code) => {
@@ -344,17 +350,24 @@ describe('ComgateGateway', () => {
     it.each([
       ['a wrong secret or an address off the whitelist', 401],
       ['the documented 403', 403],
-      ['the documented 400', 400],
-    ])('%s with no code is refused, since it was turned away', async (_, status) => {
+    ])('%s is turned away, whatever its body says', async (_, status) => {
       answering('post', '/refund.json', status, null)
+      expect(await refund()).toBe('turned_away')
+
+      answering('post', '/refund.json', status, { code: 1500 })
+      expect(await refund()).toBe('turned_away')
+    })
+
+    it('any other 4xx with no code is refused', async () => {
+      answering('post', '/refund.json', 400, null)
 
       expect(await refund()).toBe('refused')
     })
 
-    it('a wrong secret on the fake is refused', async () => {
+    it('a wrong secret on the fake is turned away', async () => {
       const transactionId = await createPaid()
 
-      expect(await refund(transactionId, WRONG_CREDENTIALS)).toBe('refused')
+      expect(await refund(transactionId, WRONG_CREDENTIALS)).toBe('turned_away')
     })
 
     it('a connection refused is not_sent', async () => {

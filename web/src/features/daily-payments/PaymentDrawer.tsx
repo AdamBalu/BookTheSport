@@ -84,7 +84,9 @@ const PaymentDetail = ({ row, payment, onRefund, onInvoice }: ContentProps) => {
         </Block>
       )}
       <PanelActions>
-        {!invoiced && <SecondaryButton onClick={onInvoice}>{t('dailyPayments.drawerPanel.invoice')}</SecondaryButton>}
+        {!invoiced && payment.invoiceAllowed && (
+          <SecondaryButton onClick={onInvoice}>{t('dailyPayments.drawerPanel.invoice')}</SecondaryButton>
+        )}
         {mayRefund(staff) && payment.refundableMinor > 0 && (
           <SecondaryButton onClick={onRefund}>{t('dailyPayments.drawerPanel.refund')}</SecondaryButton>
         )}

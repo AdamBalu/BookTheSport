@@ -18,6 +18,7 @@ export const myPayment = (change: Partial<MyPaymentDto> = {}): MyPaymentDto => (
   createdAt: '2026-10-30T15:00:00.000Z',
   paidAt: null,
   tender: 'gateway',
+  invoiceAllowed: true,
   items: [{ purpose: 'charge', activityName: 'Squash', resourceName: 'Kurt 2', bookingStatus: 'confirmed_unpaid' }],
   orderIds: [ORDER_ID],
   bookingIds: ['b0000000-0000-4000-8000-000000000001'],

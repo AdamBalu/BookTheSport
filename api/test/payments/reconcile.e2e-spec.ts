@@ -84,6 +84,7 @@ describe('Reconciling payments', () => {
           testMode: true,
           gatewayAccountId: centreId === JIH ? accountId : severAccountId,
           providerTransactionId: randomUUID(),
+          redirectUrl: 'http://fake-comgate-page.bookthesport.test/pay/planted',
           createdAt: at(0 - ages.created),
           updatedAt: at(0 - ages.asked),
         },
