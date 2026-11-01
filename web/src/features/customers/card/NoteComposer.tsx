@@ -1,11 +1,11 @@
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@mui/material'
 
 import { useCustomerNotesCreate } from 'src/api/endpoints/customer-desk/customer-desk'
 import { customerNotesCreateBodyTextMax } from 'src/api/zod/customer-desk/customer-desk.zod'
 import { Actions } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { StackCard } from 'src/components/StackCard'
 

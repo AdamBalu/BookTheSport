@@ -1,8 +1,9 @@
-import { Button, InputBase } from '@mui/material'
+import { InputBase } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { Grid2 } from 'src/components/Grid2'
 import { PaperButton } from 'src/components/PaperButton'
 

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { Button } from '@mui/material'
 
 import { usePlatformCentresReactivate, usePlatformCentresSuspend } from 'src/api/endpoints/platform/platform'
+import { Button } from 'src/components/Button'
 import { errorMessageKey } from 'src/utils/apiError'
 
 import { useCentresRefresh } from './useCentresRefresh'

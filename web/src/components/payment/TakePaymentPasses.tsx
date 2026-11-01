@@ -1,11 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
+import { BusyLoader } from 'src/components/BusyLoader'
+import { Button } from 'src/components/Button'
 import { TicketIcon } from 'src/components/icons/icons'
+import { useBusyControl } from 'src/components/useBusyControl'
 
 import { AppliedList, AppliedRow, PassTile, Section } from './TakePayment.styles'
 
 import type { DeskPassTiles } from './useDeskPassTiles'
+import type { ReactNode } from 'react'
 
 // G-V10: the bookings a tap has already covered, each with its way back.
 export const CoveredBookings = ({ pass }: { pass: DeskPassTiles }) => {
@@ -28,6 +32,7 @@ export const CoveredBookings = ({ pass }: { pass: DeskPassTiles }) => {
             <Button
               variant="text"
               size="small"
+              loading={pass.returning(bookingId)}
               disabled={pass.busy}
               onClick={() => {
                 pass.returnUses(bookingId)
@@ -42,6 +47,18 @@ export const CoveredBookings = ({ pass }: { pass: DeskPassTiles }) => {
   )
 }
 
+type PassTileButtonProps = { applying: boolean; disabled: boolean; onApply: () => void; children: ReactNode }
+
+const PassTileButton = ({ applying, disabled, onApply, children }: PassTileButtonProps) => {
+  const { showLoader, busyProps } = useBusyControl(applying, onApply)
+  return (
+    <PassTile disabled={disabled && !applying && !showLoader} {...busyProps}>
+      {children}
+      {showLoader && <BusyLoader size="buttonSmall" />}
+    </PassTile>
+  )
+}
+
 // G-V10: one tile per pass and booking, above the methods. A tap applies it.
 export const PassTiles = ({ pass }: { pass: DeskPassTiles }) => {
   const { t } = useTranslation()
@@ -50,10 +67,11 @@ export const PassTiles = ({ pass }: { pass: DeskPassTiles }) => {
     <Section>
       <Typography variant="subtitle1">{t('takePayment.pass.title')}</Typography>
       {pass.tiles.map((tile) => (
-        <PassTile
+        <PassTileButton
           key={`${tile.bookingId}|${tile.offer.passId}`}
+          applying={pass.applying(tile)}
           disabled={pass.busy}
-          onClick={() => {
+          onApply={() => {
             pass.applyTile(tile)
           }}
         >
@@ -70,7 +88,7 @@ export const PassTiles = ({ pass }: { pass: DeskPassTiles }) => {
               })}
             </Typography>
           </span>
-        </PassTile>
+        </PassTileButton>
       ))}
     </Section>
   )

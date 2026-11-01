@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCustomerGroupsRestore } from 'src/api/endpoints/customer-groups/customer-groups'
 import { ArchivedTail } from 'src/components/ArchivedTail'
+import { Button } from 'src/components/Button'
 import { UsersIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { errorMessageKey } from 'src/utils/apiError'

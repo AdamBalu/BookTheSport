@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { ADMIN_RESOURCES_ROUTE } from 'src/app/routes'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { AlertIcon, CalendarIcon, ChevronRightIcon } from 'src/components/icons/icons'
 import { weekdayIndex } from 'src/utils/bookingFormat'
 import { formatLocalDate } from 'src/utils/localTime'
@@ -13,13 +14,13 @@ import { formatLocalDate } from 'src/utils/localTime'
 import { StateCard } from './ReceptionCalendarView.styles'
 
 // G-R1: the view did not load; the header and date rows stay, "Zkusit znovu" asks again.
-export const CalendarError = ({ onRetry }: { onRetry: () => void }) => {
+export const CalendarError = ({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) => {
   const { t } = useTranslation()
   return (
     <StateCard role="alert">
       <AlertIcon />
       <Typography variant="subtitle1">{t('receptionCalendar.error')}</Typography>
-      <SecondaryButton size="small" onClick={onRetry}>
+      <SecondaryButton size="small" loading={retrying} onClick={onRetry}>
         {t('receptionCalendar.retry')}
       </SecondaryButton>
     </StateCard>

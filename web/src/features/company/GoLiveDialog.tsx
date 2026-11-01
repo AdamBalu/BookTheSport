@@ -41,6 +41,7 @@ export const GoLiveDialog = ({ open, onClose, onConfirm }: GoLiveDialogProps) =>
         <>
           <Typography color="error">{t('company.gateway.goLiveDialog.failed')}</Typography>
           <PaperButton
+            loading={preview.isFetching}
             size="small"
             onClick={() => {
               void preview.refetch()

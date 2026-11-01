@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography, useMediaQuery } from '@mui/material'
+import { Typography, useMediaQuery } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { initialTopUpChoice, topUpAmount } from 'src/components/credit/topUpChoice'
 import { TopUpFields } from 'src/components/credit/TopUpFields'
 import { NumberGlide } from 'src/components/motion/NumberGlide'

@@ -1,7 +1,8 @@
 import { type MouseEvent, type ReactNode, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, InputBase } from '@mui/material'
+import { InputBase } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { SearchIcon } from 'src/components/icons/icons'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { SurfaceTrigger } from 'src/components/surface/SurfaceTrigger'

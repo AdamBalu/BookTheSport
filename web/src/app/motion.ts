@@ -23,6 +23,7 @@ export const motion = {
   pressScale: m.pressScale,
   loaderDelay: m.loaderDelay,
   loaderMin: m.loaderMin,
+  buttonLoaderDelay: m.buttonLoaderDelay,
   skeletonDelay: m.skeletonDelay,
   skeletonMin: m.skeletonMin,
   pageEnter: m.pageEnter,

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
+import { Button } from './Button'
 import { TermsDialog } from './TermsDialog'
 
 const ShowTerms = styled(Button)({ alignSelf: 'flex-start' })

@@ -243,6 +243,9 @@
   --bts-exit: 160ms;
   --bts-loader-delay: 300ms;
   --bts-loader-min: 400ms;
+  --bts-button-loader-delay: 150ms;
+  --bts-rally-crossing: 540ms;
+  --bts-dots-wave: 1080ms;
   --bts-skeleton-delay: 150ms;
   --bts-skeleton-min: 250ms;
   --bts-page-enter: 200ms;

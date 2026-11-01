@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router'
-import { Button, Card, Skeleton, Typography } from '@mui/material'
+import { Card, Skeleton, Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { Pager, ResultStack } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
@@ -67,6 +68,7 @@ const CustomerRowsContent = ({
         message={t(errorMessageKey(rows.error, 'common.error.retryLater'))}
         action={
           <Button
+            loading={rows.isFetching}
             onClick={() => {
               void rows.refetch()
             }}

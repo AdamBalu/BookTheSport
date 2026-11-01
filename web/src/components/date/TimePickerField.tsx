@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, IconButton } from '@mui/material'
+import { IconButton } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { ClockIcon } from 'src/components/icons/icons'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'

@@ -1,9 +1,11 @@
-import { Button, Dialog } from '@mui/material'
+import { Dialog } from '@mui/material'
 import { styled, type Theme } from '@mui/material/styles'
 
 import { enterAnimation, motion } from 'src/app/motion'
 import { layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
+
+import { Button } from './Button'
 
 // Mockup .dialog: the title row, the content and the actions 20 px apart (the paper itself is themed).
 export const Surface = styled('form', { shouldForwardProp: (prop) => prop !== 'flush' })<{ flush?: boolean }>(
@@ -86,7 +88,7 @@ export const DangerButton = styled(Button)(({ theme }) => ({
   '&.Mui-disabled': {
     backgroundColor: theme.vars.palette.background.default,
     color: theme.vars.palette.error.main,
-    '&:not(.MuiButton-loading)': { opacity: mockupTokens.space.disabledOpacity },
+    opacity: mockupTokens.space.disabledOpacity,
   },
 }))
 

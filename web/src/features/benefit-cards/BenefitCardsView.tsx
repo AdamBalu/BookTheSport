@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useBenefitProvidersGetAll } from 'src/api/endpoints/benefit-providers/benefit-providers'
+import { Button } from 'src/components/Button'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { AlertIcon, PlusIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -51,6 +52,7 @@ export const BenefitCardsView = () => {
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={list.isFetching}
               onClick={() => {
                 void list.refetch()
               }}

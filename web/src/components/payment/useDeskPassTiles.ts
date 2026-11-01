@@ -53,6 +53,9 @@ export const useDeskPassTiles = ({ items, onChanged }: DeskPassOptions) => {
     covered,
     refused,
     busy: apply.isPending || giveBack.isPending,
+    applying: ({ bookingId, offer }: PassTile) =>
+      apply.isPending && apply.variables.bookingId === bookingId && apply.variables.data.passId === offer.passId,
+    returning: (bookingId: string) => giveBack.isPending && giveBack.variables.bookingId === bookingId,
     applyTile: ({ bookingId, offer }: PassTile) => {
       if (apply.isPending) return
       setRefused(false)

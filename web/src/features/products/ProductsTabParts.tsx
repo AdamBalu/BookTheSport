@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { AlertIcon, ChevronLeftIcon } from 'src/components/icons/icons'
 import { Split } from 'src/components/SplitList.styles'
 import { StateView } from 'src/components/StateView'
@@ -10,7 +10,7 @@ import { BackButton } from './ProductsView.styles'
 import type { ReactNode } from 'react'
 
 // G-V4 "Failed load".
-export const TabLoadError = ({ onRetry }: { onRetry: () => void }) => {
+export const TabLoadError = ({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) => {
   const { t } = useTranslation()
   return (
     <StateView
@@ -20,7 +20,7 @@ export const TabLoadError = ({ onRetry }: { onRetry: () => void }) => {
       title={t('products.loadError')}
       message={t('common.error.retryLater')}
       action={
-        <Button size="small" onClick={onRetry}>
+        <Button size="small" loading={retrying} onClick={onRetry}>
           {t('products.retry')}
         </Button>
       }

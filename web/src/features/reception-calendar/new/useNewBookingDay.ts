@@ -12,6 +12,7 @@ export const useNewBookingDay = (activityId: string, date: string) => {
     day: day.data,
     addOns: addOns.data ?? [],
     failed: activities.isError || day.isError,
+    retrying: activities.isFetching || day.isFetching,
     retry: () => {
       void activities.refetch()
       void day.refetch()

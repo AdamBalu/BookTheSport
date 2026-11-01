@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Card, Skeleton, Typography } from '@mui/material'
+import { Card, Skeleton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CheckIcon, ChevronRightIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
@@ -67,7 +68,7 @@ const ArrivalsContent = ({ arrivals, pickedName, openBookingId, onOpen }: Arriva
             <AlertIcon />
           </StateIcon>
           <Typography variant="subtitle1">{t('checkIn.arrivals.failed')}</Typography>
-          <Button variant="text" size="small" onClick={() => void arrivals.refetch()}>
+          <Button loading={arrivals.isFetching} variant="text" size="small" onClick={() => void arrivals.refetch()}>
             {t('checkIn.arrivals.retry')}
           </Button>
         </EmptyBlock>

@@ -5,7 +5,7 @@ import { motion } from 'src/app/motion'
 type LoaderTiming = { delay?: number; min?: number; shown?: boolean; onHide?: () => void }
 
 // A loader shows only after its delay, then stays at least its minimum, so quick loads never flicker. A skeleton waits
-// less than a spinner (LoadSwap); `shown` starts it at once; onHide runs just before the loader leaves.
+// less than the page loader (LoadSwap); `shown` starts it at once; onHide runs just before the loader leaves.
 export const useLoaderVisibility = (
   loading: boolean,
   { delay = motion.loaderDelay, min = motion.loaderMin, shown = false, onHide }: LoaderTiming = {},

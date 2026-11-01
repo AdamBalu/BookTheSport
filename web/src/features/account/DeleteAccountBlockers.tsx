@@ -1,8 +1,9 @@
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
+import { Button } from 'src/components/Button'
 import { AlertIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { formatMoney } from 'src/utils/money'

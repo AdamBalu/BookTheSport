@@ -1,8 +1,9 @@
 import { type MouseEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { AppDateCalendar } from 'src/components/date/AppDateCalendar'
 import { PopoverCalendar } from 'src/components/date/AvailabilityDatePicker.styles'
 import { isoDate } from 'src/components/date/dateFormat'

@@ -1,8 +1,9 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { productsCreateBodyItemsMax } from 'src/api/zod/products/products.zod'
+import { Button } from 'src/components/Button'
 import { type FieldSaveState, IDLE, runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'

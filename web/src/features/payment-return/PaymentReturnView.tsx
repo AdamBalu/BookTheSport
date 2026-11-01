@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { Button, CircularProgress, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { BOOK_ROUTE, MY_PAYMENTS_ROUTE, PASSES_ROUTE } from 'src/app/routes'
-import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { ErrorView } from 'src/components/ErrorView'
 import { ClockIcon, HistoryIcon } from 'src/components/icons/icons'
 import { NotFoundView } from 'src/components/NotFoundView'
@@ -87,9 +87,8 @@ export const PaymentReturnView = () => {
   return (
     <ReturnLayout
       tone="accent"
-      icon={
-        waitedOut ? <ClockIcon /> : <CircularProgress color="inherit" size={mockupTokens.checkout.okIcon} aria-hidden />
-      }
+      icon={<ClockIcon />}
+      waiting={!waitedOut}
       title={t('paymentReturn.waiting.title')}
       message={t(waitedOut ? 'paymentReturn.waiting.long' : 'paymentReturn.waiting.body')}
       actions={

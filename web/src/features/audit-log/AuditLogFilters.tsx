@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
 import { useAuditLogGetActors } from 'src/api/endpoints/audit-log/audit-log'
 import { AuditCategory } from 'src/api/model'
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { CaptionError } from 'src/components/CaptionError'
 import { DatePickerField } from 'src/components/date/DatePickerField'
 import { Field, Label } from 'src/components/form/FormTextField.styles'

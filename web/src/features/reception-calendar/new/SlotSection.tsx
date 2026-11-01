@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { type Control, type UseFormSetValue, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { DatePickerField } from 'src/components/date/DatePickerField'
 import { FormMultiSelectField } from 'src/components/form/FormMultiSelectField'
 import { FormSelectField } from 'src/components/form/FormSelectField'

@@ -1,5 +1,6 @@
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
+
+import { Button } from './Button'
 
 // Mockup .btn.secondary on the canvas: the paper fill with the card shadow, the accent tint on hover (a page
 // header's second action beside the filled one).

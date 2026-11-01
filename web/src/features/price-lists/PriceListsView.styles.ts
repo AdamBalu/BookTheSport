@@ -1,9 +1,10 @@
-import { Button, ButtonBase, Divider } from '@mui/material'
+import { ButtonBase, Divider } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { trackHover } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { DataTable } from 'src/components/DataTable.styles'
 import { Chips } from 'src/components/PillChip.styles'
 import { PopoverBody } from 'src/components/select/AppSelect.styles'

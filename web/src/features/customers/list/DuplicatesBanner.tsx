@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 
 import {
@@ -9,6 +9,7 @@ import {
   useCustomerDuplicatesDismiss,
   useCustomerDuplicatesGetAll,
 } from 'src/api/endpoints/customer-desk/customer-desk'
+import { Button } from 'src/components/Button'
 import { UsersIcon } from 'src/components/icons/icons'
 import { PaperButton } from 'src/components/PaperButton'
 import { errorMessageKey } from 'src/utils/apiError'

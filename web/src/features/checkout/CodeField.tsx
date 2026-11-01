@@ -1,9 +1,10 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { ErrorText, Field, Input, Label } from 'src/components/form/FormTextField.styles'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { CardPaperButton } from 'src/components/PaperButton'

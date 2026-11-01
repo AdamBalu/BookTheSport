@@ -237,7 +237,7 @@ describe('LookView', () => {
       expect(publishButton()).toBeEnabled()
     })
     await user.click(publishButton())
-    expect(publishButton()).toBeDisabled()
+    expect(publishButton()).toHaveAttribute('aria-busy', 'true')
     expect(await screen.findByText('The look is published')).toBeInTheDocument()
   })
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 
 import {
   type ActivitiesGetAllQueryResult,
@@ -8,6 +8,7 @@ import {
   useActivitiesGetAll,
   useResourcesGetAll,
 } from 'src/api/endpoints/catalogue/catalogue'
+import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CourtIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -44,6 +45,7 @@ const ResourcesContent = ({ activities, resources }: ResourcesContentProps) => {
         message={t('common.error.retryLater')}
         action={
           <Button
+            loading={activities.isFetching || resources.isFetching}
             onClick={() => {
               void activities.refetch()
               void resources.refetch()

@@ -351,7 +351,7 @@ describe('CompanyView', () => {
     await user.type(secret, 'the-secret-value')
     await user.click(within(dialog).getByRole('button', { name: 'Verify and save' }))
 
-    expect(await within(dialog).findByText('Verifying…')).toBeInTheDocument()
+    expect(await within(dialog).findByRole('button', { name: 'Verifying…' })).toHaveAttribute('aria-busy', 'true')
     act(() => {
       letGo()
     })

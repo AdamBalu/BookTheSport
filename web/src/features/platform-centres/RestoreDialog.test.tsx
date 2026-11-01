@@ -105,7 +105,7 @@ describe('RestoreDialog', () => {
     await user.click(await within(dialog()).findByRole('radio', { name: /15\/10\/2026/ }))
     await user.click(within(dialog()).getByRole('button', { name: 'Restore data' }))
 
-    expect(await within(dialog()).findByRole('button', { name: 'Restoring…' })).toBeDisabled()
+    expect(await within(dialog()).findByRole('button', { name: 'Restoring…' })).toHaveAttribute('aria-busy', 'true')
     expect(within(dialog()).getByRole('button', { name: 'Cancel' })).toBeDisabled()
     expect(starts).toEqual([{ snapshotId: older?.id }])
 

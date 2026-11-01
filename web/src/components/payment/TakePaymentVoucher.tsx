@@ -1,10 +1,11 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { CaptionError } from 'src/components/CaptionError'
 import { Field, Input, Label } from 'src/components/form/FormTextField.styles'
 import { formatLocalDate } from 'src/utils/localTime'

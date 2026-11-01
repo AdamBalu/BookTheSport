@@ -41,6 +41,7 @@ const DiscountCodesContent = ({ codes }: { codes: UseQueryResult<DiscountCodesGe
   if (codes.isError)
     return (
       <TabLoadError
+        retrying={codes.isFetching}
         onRetry={() => {
           void codes.refetch()
         }}

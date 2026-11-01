@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Skeleton } from '@mui/material'
+import { Skeleton } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { PlusIcon } from 'src/components/icons/icons'
 import { useSettled } from 'src/components/motion/useSettled'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
@@ -40,6 +41,7 @@ type SearchPanelProps = {
   activeIndex: number
   showFullList: boolean
   showNewCustomer: boolean
+  retrying: boolean
   onRetry: () => void
   onChoose: (index: number) => void
   onHover: (index: number) => void
@@ -81,6 +83,7 @@ export const SearchPanel = ({
   activeIndex,
   showFullList,
   showNewCustomer,
+  retrying,
   onRetry,
   onChoose,
   onHover,
@@ -97,7 +100,7 @@ export const SearchPanel = ({
       <Panel ref={panelRef} floating={floating} role="alert">
         <Message>
           <span>{t('customers.search.failed')}</span>
-          <Button variant="text" size="small" onMouseDown={keepFocus} onClick={onRetry}>
+          <Button variant="text" size="small" loading={retrying} onMouseDown={keepFocus} onClick={onRetry}>
             {t('customers.search.retry')}
           </Button>
         </Message>

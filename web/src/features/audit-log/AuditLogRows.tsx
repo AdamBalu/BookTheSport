@@ -50,6 +50,7 @@ const AuditLogRowsContent = ({
           </StateIcon>
           <Typography variant="subtitle1">{t('auditLog.loadError')}</Typography>
           <OnCardButton
+            loading={rows.isFetching}
             size="small"
             onClick={() => {
               void rows.refetch()

@@ -1,8 +1,9 @@
 import { type Control, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { BulbIcon, ChevronRightIcon, PlusIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { StackCard } from 'src/components/StackCard'

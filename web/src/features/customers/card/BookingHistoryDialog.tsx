@@ -1,10 +1,11 @@
 import { useId, useState } from 'react'
-import { Button, IconButton, Skeleton, Typography } from '@mui/material'
+import { IconButton, Skeleton, Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 
 import { useCustomerBookingsGetAll } from 'src/api/endpoints/customer-desk/customer-desk'
 import { mockupTokens } from 'src/app/tokens'
 import { Frame, Header } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { CloseIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'

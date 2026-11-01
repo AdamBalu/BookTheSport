@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useResourceClosuresGetAll } from 'src/api/endpoints/resource-closures/resource-closures'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { AlertIcon, BuildingIcon, CourtIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
@@ -63,6 +64,7 @@ export const ClosuresCard = ({ courts, today }: { courts: Courts; today: string 
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={closures.isFetching}
               onClick={() => {
                 void closures.refetch()
               }}

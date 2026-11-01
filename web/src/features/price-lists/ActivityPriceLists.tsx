@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 
 import { usePriceListsGet, usePriceListsGetAll } from 'src/api/endpoints/price-lists/price-lists'
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
@@ -82,6 +83,7 @@ export const ActivityPriceLists = ({ activity, activities, courts, groups, onAct
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={lists.isFetching || list.isFetching}
               onClick={() => {
                 void lists.refetch()
                 void list.refetch()

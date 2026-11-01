@@ -1,8 +1,9 @@
 import { type MouseEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { CloseIcon } from 'src/components/icons/icons'
 import { ResponsiveSurface } from 'src/components/surface/ResponsiveSurface'
 import { formatBookingDay, formatWindow } from 'src/utils/bookingFormat'
@@ -45,7 +46,7 @@ export const BlocksSummary = ({ picked, place, content, limitNote = null, onRemo
     <Hint role={refusal ? 'alert' : hint ? undefined : 'status'}>{refusal ?? hint ?? limitNote}</Hint>
   )
   const action = (full: boolean) => (
-    <Button fullWidth={full} disabled={content.disabled} onClick={proceed}>
+    <Button fullWidth={full} loading={content.pending} disabled={content.disabled} onClick={proceed}>
       {label}
     </Button>
   )

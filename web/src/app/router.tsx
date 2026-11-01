@@ -4,8 +4,8 @@ import { setSignInNavigator } from 'src/auth/oidc'
 import { RequireProfile } from 'src/auth/RequireProfile'
 import { RequireSignIn } from 'src/auth/RequireSignIn'
 import { RequireStaff } from 'src/auth/RequireStaff'
-import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
+import { PageLoader } from 'src/components/PageLoader'
 import { productTabPath } from 'src/components/product-tabs/productTab'
 import { MyPaymentsView } from 'src/features/account/MyPaymentsView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
@@ -394,7 +394,7 @@ export const router = createBrowserRouter([
         {
           path: DEV_COMPONENTS_ROUTE,
           errorElement: <RouteErrorBoundary />,
-          hydrateFallbackElement: <FullPageSpinner />,
+          hydrateFallbackElement: <PageLoader />,
           lazy: async () => {
             const { ComponentShowcase } = await import('src/features/dev-showcase/ComponentShowcase')
             return { Component: ComponentShowcase }

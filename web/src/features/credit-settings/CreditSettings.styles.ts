@@ -1,8 +1,9 @@
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { Grid2 } from 'src/components/Grid2'
 

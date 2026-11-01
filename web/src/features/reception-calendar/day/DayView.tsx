@@ -71,7 +71,7 @@ export const DayView = ({
   }
 
   const body = () => {
-    if (day.isError && !shown) return <CalendarError onRetry={() => void day.refetch()} />
+    if (day.isError && !shown) return <CalendarError retrying={day.isFetching} onRetry={() => void day.refetch()} />
     if (!shown) return null
     if (closed || shown.span === null)
       return <ClosedDay date={shown.date} activity={activity.name} nextOpen={nextOpen} onGo={go} />
@@ -111,6 +111,7 @@ export const DayView = ({
         onToday={() => {
           go(today)
         }}
+        refreshing={live.refreshing}
         onRefresh={live.refresh}
       >
         <ActivitySelect

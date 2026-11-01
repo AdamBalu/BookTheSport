@@ -1,8 +1,9 @@
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { TapCardLink } from 'src/components/TapCardLink'
 

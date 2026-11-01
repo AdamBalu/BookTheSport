@@ -1,7 +1,7 @@
 import { ErrorView } from 'src/components/ErrorView'
 import { ForbiddenView } from 'src/components/ForbiddenView'
-import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
+import { PageLoader } from 'src/components/PageLoader'
 
 import { hasStaffRole } from './staffRole'
 import { useTwoFactorStore } from './twoFactor.store'
@@ -16,7 +16,7 @@ export const RequireStaff = ({ minRole, children }: { minRole: StaffRole; childr
   const me = useMe()
   const twoFactorRequired = useTwoFactorStore((s) => s.required)
   if (me.isError) return <ErrorView />
-  if (!me.isSuccess) return <FullPageSpinner />
+  if (!me.isSuccess) return <PageLoader />
   const { staff, twoFactor } = me.data
   if (staff === null) return <NotFoundView />
   if (!twoFactor || twoFactorRequired) return <TwoFactorRequiredView />

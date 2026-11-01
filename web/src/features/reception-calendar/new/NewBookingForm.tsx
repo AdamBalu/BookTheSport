@@ -62,7 +62,7 @@ export const NewBookingForm = ({ open, target, onClose, onCreated }: NewBookingF
     name: ['date', 'resourceIds', 'startsAt', 'minutes', 'addOns', 'customer', 'walkIn', 'payment'],
   })
 
-  const { activity, day, addOns: offered, failed, retry } = useNewBookingDay(target.activityId, date)
+  const { activity, day, addOns: offered, failed, retrying, retry } = useNewBookingDay(target.activityId, date)
   const holding = useSkeletonHold(!activity || !day)
   const start = day && deskStarts(day).find((row) => row.startsAt === startsAt)
   // In the activity's display order, whatever order they were picked in.
@@ -162,7 +162,7 @@ export const NewBookingForm = ({ open, target, onClose, onCreated }: NewBookingF
     >
       {holding || !activity || !day ? (
         <LateSkeleton>
-          <NewBookingSkeleton failed={failed} onRetry={retry} />
+          <NewBookingSkeleton failed={failed} retrying={retrying} onRetry={retry} />
         </LateSkeleton>
       ) : (
         <>

@@ -107,6 +107,7 @@ export const PassesView = () => {
             {t('passes.loadError')}
           </Typography>
           <RenewButton
+            loading={holdings.isFetching || shop.isFetching}
             size="small"
             onClick={() => {
               void holdings.refetch()

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useSupportGrantsDecline } from 'src/api/endpoints/support-grants/support-grants'
 import { ApproveSupportGrantReqDtoHours, type SupportGrantDto } from 'src/api/model'
+import { Button } from 'src/components/Button'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { StackCard } from 'src/components/StackCard'
 import { StatusBadge } from 'src/components/StatusBadge'

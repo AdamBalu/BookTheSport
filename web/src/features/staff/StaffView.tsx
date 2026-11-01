@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useStaffGetAll } from 'src/api/endpoints/staff/staff'
 import { mockupTokens } from 'src/app/tokens'
 import { useMe } from 'src/auth/useMe'
+import { Button } from 'src/components/Button'
 import { AlertIcon, MailIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { CaptionBone, PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -70,6 +71,7 @@ export const StaffView = () => {
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={staff.isFetching}
               onClick={() => {
                 void staff.refetch()
               }}

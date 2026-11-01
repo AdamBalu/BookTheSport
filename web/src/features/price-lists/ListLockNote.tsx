@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { AdminNote } from 'src/components/AdminNote'
+import { Button } from 'src/components/Button'
 import { LockIcon } from 'src/components/icons/icons'
 
 import { type ListLock, lockText } from './priceLists.format'

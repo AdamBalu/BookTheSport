@@ -186,7 +186,7 @@ Never animated: hover, selection, anything re-rendered because the user interact
 
 - Animate only `transform`, `opacity` and colours. Never animate layout (width, height, top, left).
 - Entering lists stagger at most the first 8 items; the rest appear with the last of them.
-- A loading indicator (a spinner, a field's loader) appears only if loading takes longer than 300 ms, then stays at least 400 ms. That prevents the flicker the owner disliked. Skeletons use `skeletonDelay` and `skeletonMin` instead (see above).
+- A loading indicator (the page loader, a field's loader) appears only if loading takes longer than 300 ms, then stays at least 400 ms. That prevents the flicker the owner disliked. Skeletons use `skeletonDelay` and `skeletonMin` instead (see above); a button's loader waits 150 ms (5.5).
 - Leaving elements fade out in 160 ms; nothing slides away.
 - Interaction is never blocked by animation: a tap during an animation acts immediately.
 - Hover feedback must keep up with the pointer. Single cards and buttons use `state-duration`; anything the pointer sweeps across (calendar slots, timeline cells, table rows) uses `track-in`/`track-out`, so no trail of fading highlights is left behind.
@@ -208,6 +208,23 @@ The one ambient animation in the product. Behind the sign-in pages (BG3, the cou
 | Reduced motion | No lights at all; the static court stays |
 
 Only `transform` and `opacity` animate, on the compositor; no script, no main-thread loop.
+
+### 5.5 Loader: the rally (owner, 2026-11-01)
+
+There are no circle spinners. What waits shows a ball rallying between two rackets, in `currentColor` and deliberately small ("it shouldn't be shouting so loud"). Code: `components/motion/Loader`.
+
+| Where | Size | Head / handle / string stroke | Ball | Strings |
+|---|---|---|---|---|
+| A page | 120 × 60 px | 3 / 3.8 / 0.9 | 4.4 | 4 × 5, opacity 0.5 |
+| A big button (52–56 px tall) | 52 × 26 px | 3.4 / 4.2 / 1.9 | 6 | 2 × 2, opacity 0.8 |
+| A small button (44 px tall) | 44 × 22 px | 3.8 / 4.6 / 2.2 | 7 | 2 × 2, opacity 0.8 |
+
+Strokes and radii are in the 120 × 60 viewBox; the owner's ratio is 52 × 26 on 56 px and 38 × 19 on 36 px, and the app's smallest button is 44 px.
+
+- **Motion.** 540 ms per crossing, the ball linear from x 31 to 89 and back, on a shallow parabola that meets each racket at the centre of its head. Within the first and last 8 % of a crossing the ball squashes, 30 % narrower and 22 % taller. Each racket pivots at the end of its handle: the receiver waits until 45 % of the crossing and tilts back 18° by 82 % (smoothstep), the hitter follows through to 18° by 10 % and is back by 40 %. Both are at 0° at contact. Transforms only, in CSS, with no render per frame.
+- **Dots.** The neutral form: three dots in a soft wave, same sizes and colour. The rally shows at a centre with at least one active racket sport; every other centre, and any moment before the centre is known, gets the dots. One hook decides (`useLoaderVariant`). Sport presets don't exist yet, so for now a known centre rallies and only the platform console has the dots.
+- **A button that waits** shows the loader in place of its label (`components/Button`, `useBusyControl`). It keeps its exact size, look and focus, and is never greyed. A second click does nothing from the first moment, `aria-busy` is on, and the label stays the accessible name. The loader appears after 150 ms and stays at least 400 ms, so a quick answer shows nothing. The label returns at once for a confirm (5.2/2). Per-field autosave keeps its own loader-to-check indicator.
+- `prefers-reduced-motion`: a still pose with the ball in mid-air, or still dots, and only the opacity breathing.
 
 ## 6. Components (call, following the above)
 

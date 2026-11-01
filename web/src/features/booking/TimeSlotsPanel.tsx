@@ -209,6 +209,7 @@ export const TimeSlotsPanel = ({
           courts={mapCourts}
           count={activity.resourceCount}
           failed={courtSlots.isError}
+          retrying={courtSlots.isFetching}
           onRetry={() => void courtSlots.refetch()}
           picked={picked}
           picks={picks}

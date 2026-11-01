@@ -1,13 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { useSnackbar } from 'notistack'
 import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
-import { DownloadIcon, GiftIcon } from 'src/components/icons/icons'
-import { DocumentLink } from 'src/components/payment/TakePayment.styles'
+import { GiftIcon } from 'src/components/icons/icons'
+import { DownloadLink } from 'src/components/payment/DownloadLink'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { errorMessageKey } from 'src/utils/apiError'
-import { downloadFile } from 'src/utils/downloadFile'
 
 import { voucherLine } from './passes.format'
 import { HoldingRow, RowDocument, RowFigure, RowText } from './PassesView.styles'
@@ -21,7 +19,6 @@ const voucherPdfPath = (id: string) => `/me/vouchers/${id}/pdf`
 export const VoucherRow = ({ voucher }: { voucher: HoldingVoucherDto }) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const { enqueueSnackbar } = useSnackbar()
   const line = voucherLine(voucher, i18n.language, t)
   const preparing = voucher.state === 'preparing'
   return (
@@ -44,16 +41,13 @@ export const VoucherRow = ({ voucher }: { voucher: HoldingVoucherDto }) => {
       )}
       {!preparing && voucher.hasPdf && (
         <RowDocument>
-          <DocumentLink
-            onClick={() => {
-              downloadFile(voucherPdfPath(voucher.id), `poukaz-${voucher.last4 ?? ''}.pdf`).catch((error: unknown) => {
-                enqueueSnackbar(t(errorMessageKey(error, 'common.error.retryLater')), { variant: 'error' })
-              })
-            }}
+          <DownloadLink
+            path={voucherPdfPath(voucher.id)}
+            filename={`poukaz-${voucher.last4 ?? ''}.pdf`}
+            failedKey={(error) => errorMessageKey(error, 'common.error.retryLater')}
           >
-            <DownloadIcon fontSize="small" />
             {t('passes.voucher.download')}
-          </DocumentLink>
+          </DownloadLink>
         </RowDocument>
       )}
     </HoldingRow>

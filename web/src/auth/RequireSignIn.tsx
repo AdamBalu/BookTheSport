@@ -3,7 +3,7 @@ import { useAuth } from 'react-oidc-context'
 import { useLocation, useNavigate } from 'react-router'
 
 import { HOME_ROUTE } from 'src/app/routes'
-import { FullPageSpinner } from 'src/components/FullPageSpinner'
+import { PageLoader } from 'src/components/PageLoader'
 
 import { returnPath } from './returnTo'
 import { useSessionStore } from './session.store'
@@ -61,5 +61,5 @@ export const RequireSignIn = ({ children }: { children: ReactNode }) => {
   if (auth.isAuthenticated) return <>{children}</>
   if (sessionEnded === 'signedOut') return <SignInFailedView reason="sessionEnded" returnTo={target} />
   if (callbackFailed || redirectFailed) return <SignInFailedView returnTo={target} />
-  return <FullPageSpinner />
+  return <PageLoader />
 }

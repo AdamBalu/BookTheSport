@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, useMediaQuery } from '@mui/material'
+import { useMediaQuery } from '@mui/material'
 
 import { useCalendarGetActivities } from 'src/api/endpoints/reception-calendar/reception-calendar'
 import { px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
+import { Button } from 'src/components/Button'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { PlusIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -69,7 +70,8 @@ export const ReceptionCalendarView = () => {
   }
 
   const body = () => {
-    if (activities.isError) return <CalendarError onRetry={() => void activities.refetch()} />
+    if (activities.isError)
+      return <CalendarError retrying={activities.isFetching} onRetry={() => void activities.refetch()} />
     if (activities.isPending) return null
     if (!activity) return <NoActivity />
     const View = params.view === 'week' ? WeekView : DayView

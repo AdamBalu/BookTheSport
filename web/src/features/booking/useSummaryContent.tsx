@@ -47,7 +47,8 @@ export const useSummaryContent = (
     hint,
     refusal,
     onboarding: state === 'onboarding',
-    disabled: issue !== null || state === 'unpriced' || state === 'prepay' || blocked || pending,
+    disabled: issue !== null || state === 'unpriced' || state === 'prepay' || blocked,
+    pending,
     label:
       state === 'guest'
         ? t('booking.summary.signInContinue')

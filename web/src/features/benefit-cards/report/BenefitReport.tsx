@@ -104,6 +104,7 @@ export const BenefitReport = ({ providers }: BenefitReportProps) => {
               </StateIcon>
               <Typography variant="subtitle1">{t('benefitCards.report.loadError')}</Typography>
               <PaperButton
+                loading={report.isFetching}
                 size="small"
                 onClick={() => {
                   void report.refetch()

@@ -1,8 +1,9 @@
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+
+import { Button } from './Button'
 
 const { space } = mockupTokens
 

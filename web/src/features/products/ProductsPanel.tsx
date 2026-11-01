@@ -49,6 +49,7 @@ const ProductsPanelContent = ({
   if (products.isError)
     return (
       <TabLoadError
+        retrying={products.isFetching}
         onRetry={() => {
           void products.refetch()
         }}

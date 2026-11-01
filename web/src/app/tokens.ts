@@ -51,6 +51,12 @@ export const tokens = {
     figure: { size: 34, weight: 700, lineHeight: 1.1 },
   },
   space: { radius: 16, radiusContainer: 24, cardPadding: 16, gap: 10, section: 20, buttonHeight: 52, minTarget: 44 },
+  // The loader's sizes (owner, 2026-11-01); strokes and radii in its viewBox, 120 × 60, heavier the smaller it draws.
+  loader: {
+    page: { width: 120, height: 60, head: 3, handle: 3.8, string: 0.9, ball: 4.4, dot: 5 },
+    button: { width: 52, height: 26, head: 3.4, handle: 4.2, string: 1.9, ball: 6, dot: 6.5 },
+    buttonSmall: { width: 44, height: 22, head: 3.8, handle: 4.6, string: 2.2, ball: 7, dot: 7.5 },
+  },
   motion: {
     ease: 'cubic-bezier(.22,1,.36,1)',
     enter: 470,
@@ -66,6 +72,9 @@ export const tokens = {
     exit: 160,
     loaderDelay: 300,
     loaderMin: 400,
+    buttonLoaderDelay: 150,
+    rallyCrossing: 540,
+    dotsWave: 1080,
     skeletonDelay: 150,
     skeletonMin: 250,
     pageEnter: 200,

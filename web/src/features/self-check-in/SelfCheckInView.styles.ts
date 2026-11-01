@@ -1,4 +1,4 @@
-import { type Button, Card } from '@mui/material'
+import { Card } from '@mui/material'
 import { keyframes, styled } from '@mui/material/styles'
 
 import { ms, reducedMotionQuery } from 'src/app/motion'
@@ -7,6 +7,8 @@ import { mockupTokens } from 'src/app/tokens'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { Enter } from 'src/components/motion/Enter'
 import { Frame } from 'src/components/qr-scan/QrScanner.styles'
+
+import type { Button } from 'src/components/Button'
 
 const { kiosk } = mockupTokens
 const SECOND_MS = 1000

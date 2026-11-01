@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
 import { useTwoFactorStore } from 'src/auth/twoFactor.store'
 import { TwoFactorRequiredView } from 'src/auth/TwoFactorRequiredView'
 import { useAuthActions } from 'src/auth/useAuthActions'
+import { Button } from 'src/components/Button'
 import { ErrorView } from 'src/components/ErrorView'
-import { FullPageSpinner } from 'src/components/FullPageSpinner'
 import { NotFoundView } from 'src/components/NotFoundView'
+import { PageLoader } from 'src/components/PageLoader'
 import { apiErrorCode, apiErrorStatus } from 'src/utils/apiError'
 
 import { usePlatformMe } from './usePlatformMe'
@@ -29,6 +29,6 @@ export const RequirePlatformAdmin = ({ children }: { children: ReactNode }) => {
     if (apiErrorCode(me.error) === 'TWO_FACTOR_REQUIRED') return <TwoFactorRequiredView />
     return <ErrorView />
   }
-  if (!me.isSuccess) return <FullPageSpinner />
+  if (!me.isSuccess) return <PageLoader />
   return <>{children}</>
 }

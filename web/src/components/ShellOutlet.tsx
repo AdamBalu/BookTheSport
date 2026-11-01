@@ -9,7 +9,7 @@ import { playEntrance } from './motion/entrance'
 
 const Contents = styled('div')({ display: 'contents' })
 
-// A shell's routed page: a page-level state or spinner in it fills the rest of the main region, below the bars. Arriving
+// A shell's routed page: a page-level state or loader in it fills the rest of the main region, below the bars. Arriving
 // at a screen plays the page entrance; what the screen is still loading brings its own (LoadSwap).
 export const ShellOutlet = () => {
   const root = useRef<HTMLDivElement>(null)

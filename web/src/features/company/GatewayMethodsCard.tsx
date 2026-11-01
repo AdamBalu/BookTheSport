@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Skeleton, Typography } from '@mui/material'
+import { Skeleton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
+import { Button } from 'src/components/Button'
 import { AlertIcon, CheckIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { Notice } from 'src/components/Notice'
@@ -45,9 +46,10 @@ export const GatewayMethodsCard = ({ connected }: { connected: boolean }) => {
       title={title}
       aside={
         <Button
+          loading={test.isFetching}
           variant="text"
           size="small"
-          disabled={test.isFetching}
+
           onClick={() => {
             void test.refetch()
           }}

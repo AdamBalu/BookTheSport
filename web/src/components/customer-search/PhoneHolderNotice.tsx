@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 

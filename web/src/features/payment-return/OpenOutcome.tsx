@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { generatePath, Link } from 'react-router'
-import { Button, Skeleton } from '@mui/material'
+import { Skeleton } from '@mui/material'
 
 import { useBookingsGetOrder } from 'src/api/endpoints/bookings/bookings'
 import { BOOK_ROUTE, CHECKOUT_ROUTE, MY_BOOKINGS_ROUTE } from 'src/app/routes'
 import { mockupTokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { HoldCountdown } from 'src/components/hold/HoldCountdown'
 import { useHoldClock } from 'src/components/hold/useHoldClock'
 import { AlertIcon, CloseIcon } from 'src/components/icons/icons'

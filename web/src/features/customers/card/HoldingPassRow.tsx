@@ -1,6 +1,7 @@
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { hasStaffRole } from 'src/auth/staffRole'
+import { Button } from 'src/components/Button'
 import { TicketIcon } from 'src/components/icons/icons'
 
 import { HoldingMenu } from './HoldingMenu'

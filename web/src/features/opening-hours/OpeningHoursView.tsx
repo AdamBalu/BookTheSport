@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
 import {
   type ActivitiesGetAllQueryResult,
@@ -8,6 +7,7 @@ import {
   useResourcesGetAll,
 } from 'src/api/endpoints/catalogue/catalogue'
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { AlertIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { SectionColumn } from 'src/components/SectionColumn'
@@ -47,6 +47,7 @@ const OpeningHoursContent = ({ resources, activities }: OpeningHoursContentProps
         message={t('common.error.retryLater')}
         action={
           <Button
+            loading={resources.isFetching || activities.isFetching}
             onClick={() => {
               void resources.refetch()
               void activities.refetch()

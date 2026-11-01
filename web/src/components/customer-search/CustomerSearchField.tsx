@@ -148,6 +148,7 @@ export const CustomerSearchField = ({
       activeIndex={selected}
       showFullList={mode === 'navigate'}
       showNewCustomer={canCreate}
+      retrying={search.isFetching}
       onRetry={() => void search.refetch()}
       onChoose={chooseIndex}
       onHover={(index) => {

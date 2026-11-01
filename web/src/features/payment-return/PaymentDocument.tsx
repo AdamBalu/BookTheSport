@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { Button } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { DownloadIcon } from 'src/components/icons/icons'
 import { errorMessageKey } from 'src/utils/apiError'
 import { documentFileName, myDocumentPath } from 'src/utils/billingDocument'

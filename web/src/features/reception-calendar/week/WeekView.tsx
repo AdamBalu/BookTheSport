@@ -81,7 +81,7 @@ export const WeekView = ({
   })
 
   const body = () => {
-    if (week.isError && !shown) return <CalendarError onRetry={() => void week.refetch()} />
+    if (week.isError && !shown) return <CalendarError retrying={week.isFetching} onRetry={() => void week.refetch()} />
     if (!shown?.span) return null
     return (
       <WeekGrid
@@ -118,6 +118,7 @@ export const WeekView = ({
         onToday={() => {
           go(today)
         }}
+        refreshing={live.refreshing}
         onRefresh={live.refresh}
       >
         <ActivitySelect

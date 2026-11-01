@@ -3,13 +3,14 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { getSiteGetQueryKey, useSiteLookUpdate, useSiteLookUploadLogo } from 'src/api/endpoints/site/site'
 import { basePalette } from 'src/app/basePalette'
 import { ADMIN_LOOK_DETAILS_ROUTE } from 'src/app/routes'
 import { CurrentCentreContext, useApplyCentreLook, useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { BuildingIcon, ChevronRightIcon } from 'src/components/icons/icons'
 import { ListRowLink, ListSurface } from 'src/components/ListSurface.styles'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -67,8 +68,7 @@ export const LookEditor = ({ look }: { look: SiteLookDto }) => {
   const readable = latest.accent.readable && latest.secondary.readable
   // Without the current logo's id a publish could drop the logo, so it waits for a new upload (fail closed).
   const logoUnknown = logoId === undefined && uploaded === null
-  const canPublish =
-    isDirty && checkState === 'done' && readable && !logoUnknown && !upload.isPending && !publish.isPending
+  const canPublish = isDirty && checkState === 'done' && readable && !logoUnknown && !upload.isPending
 
   const changeColour = (kind: ColourKind, value: string) => {
     setValue(kind, value, { shouldDirty: true })
@@ -116,7 +116,7 @@ export const LookEditor = ({ look }: { look: SiteLookDto }) => {
           <Typography variant="h1">{t('look.title')}</Typography>
           <Caption>{t('look.subtitle')}</Caption>
         </TitleBlock>
-        <Button size="small" disabled={!canPublish} onClick={() => void onSubmit()}>
+        <Button size="small" loading={publish.isPending} disabled={!canPublish} onClick={() => void onSubmit()}>
           {t('look.publish')}
         </Button>
       </PageHeader>

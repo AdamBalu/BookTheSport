@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button, ThemeProvider, Typography } from '@mui/material'
+import { ThemeProvider, Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { CentreLogo } from 'src/components/CentreLogo'
 import { StatusBadge } from 'src/components/StatusBadge'
 

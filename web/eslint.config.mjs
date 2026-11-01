@@ -72,6 +72,18 @@ export default defineConfig([
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
       'react-refresh/only-export-components': ['error', { allowConstantExport: true }],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@mui/material',
+              importNames: ['CircularProgress', 'Button'],
+              message: 'The app waits with its own loader: src/components/motion/Loader and src/components/Button.',
+            },
+          ],
+        },
+      ],
       'no-restricted-syntax': [
         'error',
         {

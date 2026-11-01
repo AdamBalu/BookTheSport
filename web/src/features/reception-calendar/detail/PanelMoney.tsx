@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { leftToPay } from 'src/components/booking-fees/benefitState'
 import { MoneyLine, Rule, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
+import { Button } from 'src/components/Button'
 
 import { PassLine } from './BookingPanel.styles'
 

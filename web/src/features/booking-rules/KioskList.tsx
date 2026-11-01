@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { useInstantText } from 'src/common/useInstantText'
+import { Button } from 'src/components/Button'
 import { ScanIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { formatLocalDate, wallClock } from 'src/utils/localTime'

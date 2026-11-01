@@ -1,6 +1,7 @@
-import { Button, Card, CssBaseline, List, Paper, ThemeProvider } from '@mui/material'
+import { Card, CssBaseline, List, Paper, ThemeProvider } from '@mui/material'
 import { render, screen } from '@testing-library/react'
 
+import { Button } from 'src/components/Button'
 import { jihCentre, severLook } from 'src/test/fixtures/centre-context'
 import { cssRuleDeclaring, emotionCss } from 'src/test/viewport'
 

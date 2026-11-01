@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { Button } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { DownloadIcon } from 'src/components/icons/icons'
-import { downloadFile } from 'src/utils/downloadFile'
+
+import { useFileSave } from '../payment/useFileSave'
 
 type VoucherPrintButtonProps = { voucherId: string; last4: string | null; className?: string }
 
@@ -11,17 +12,17 @@ type VoucherPrintButtonProps = { voucherId: string; last4: string | null; classN
 export const VoucherPrintButton = ({ voucherId, last4, className }: VoucherPrintButtonProps) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
+  const { saving, save } = useFileSave(() => {
+    enqueueSnackbar(t('productSale.printFailed'), { variant: 'error' })
+  })
   return (
     <Button
       variant="text"
       size="small"
       className={className}
       startIcon={<DownloadIcon />}
-      onClick={() => {
-        downloadFile(`/reception/vouchers/${voucherId}/pdf`, `poukaz-${last4 ?? voucherId}.pdf`).catch(() => {
-          enqueueSnackbar(t('productSale.printFailed'), { variant: 'error' })
-        })
-      }}
+      loading={saving}
+      onClick={() => void save(`/reception/vouchers/${voucherId}/pdf`, `poukaz-${last4 ?? voucherId}.pdf`)}
     >
       {t('productSale.print')}
     </Button>

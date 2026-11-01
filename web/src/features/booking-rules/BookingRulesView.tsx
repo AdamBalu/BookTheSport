@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
 import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
 import { useActivitiesGetAll, useResourcesGetAll } from 'src/api/endpoints/catalogue/catalogue'
 import { useCustomerGroupsGetAll } from 'src/api/endpoints/customer-groups/customer-groups'
+import { Button } from 'src/components/Button'
 import { AlertIcon, CourtIcon, SunIcon, UsersIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StateView } from 'src/components/StateView'
@@ -35,6 +35,7 @@ export const BookingRulesView = () => {
         message={t('common.error.retryLater')}
         action={
           <Button
+            loading={queries.some((query) => query.isFetching)}
             onClick={() => {
               for (const query of queries) if (query.isError) void query.refetch()
             }}

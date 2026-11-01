@@ -1,8 +1,9 @@
 import { type Control, Controller, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { DatePickerField } from 'src/components/date/DatePickerField'
 import { CalendarIcon, InfoIcon } from 'src/components/icons/icons'

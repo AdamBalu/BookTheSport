@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
 import { useReceptionBookingsSummary } from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { mockupTokens } from 'src/app/tokens'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { CheckIcon } from 'src/components/icons/icons'
 
 import { useCheckInDialogStore } from '../detail/checkInDialog.store'

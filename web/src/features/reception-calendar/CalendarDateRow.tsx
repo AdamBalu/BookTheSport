@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button, IconButton } from '@mui/material'
+import { IconButton } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { AlertIcon, ChevronLeftIcon, ChevronRightIcon } from 'src/components/icons/icons'
 
 import { DateGroup, DateRow, Stale } from './ReceptionCalendarView.styles'
@@ -18,6 +19,7 @@ type CalendarDateRowProps = {
   // The day the arrow leads to is asked for while the pointer or focus is on it (CAL-4: switching is instant).
   onPrefetch: (step: Step) => void
   onToday: () => void
+  refreshing: boolean
   onRefresh: () => void
   children: ReactNode
 }
@@ -32,6 +34,7 @@ export const CalendarDateRow = ({
   onStep,
   onPrefetch,
   onToday,
+  refreshing,
   onRefresh,
   children,
 }: CalendarDateRowProps) => {
@@ -65,7 +68,7 @@ export const CalendarDateRow = ({
           <Stale role="status">
             <AlertIcon fontSize="small" />
             {t('receptionCalendar.stale')}
-            <Button variant="text" size="small" onClick={onRefresh}>
+            <Button variant="text" size="small" loading={refreshing} onClick={onRefresh}>
               {t('receptionCalendar.refresh')}
             </Button>
           </Stale>

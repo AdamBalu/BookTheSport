@@ -1,12 +1,13 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { focusRing } from 'src/app/theme'
 import { tokens } from 'src/app/tokens'
 import { ChevronDownIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
+
+import { Button } from './Button'
 
 import type { ReactNode } from 'react'
 

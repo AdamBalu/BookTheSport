@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'

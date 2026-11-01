@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Skeleton, Typography } from '@mui/material'
+import { Skeleton, Typography } from '@mui/material'
 
 import { useAddOnsGetAll } from 'src/api/endpoints/catalogue/catalogue'
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { ArchivedTail } from 'src/components/ArchivedTail'
+import { Button } from 'src/components/Button'
 import { PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'

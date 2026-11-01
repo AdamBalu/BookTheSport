@@ -36,6 +36,7 @@ export const useCalendarStamp = (
   if (stamp.dataUpdatedAt !== base.at) setBase({ at: stamp.dataUpdatedAt, errors: stamp.errorUpdateCount })
   return {
     stale: stamp.errorUpdateCount - base.errors >= STALE_AFTER,
+    refreshing: stamp.isFetching,
     refresh: () => {
       reload()
       void stamp.refetch()

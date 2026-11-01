@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
+import { Button } from 'src/components/Button'
 import { CalendarIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 

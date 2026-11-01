@@ -1,8 +1,9 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, MenuItem } from '@mui/material'
+import { MenuItem } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { CloseIcon, DownloadIcon, PlusIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'

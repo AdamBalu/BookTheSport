@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useResourcesGetAll } from 'src/api/endpoints/catalogue/catalogue'
 import { ArchivedTail } from 'src/components/ArchivedTail'
+import { Button } from 'src/components/Button'
 import { BuildingIcon, ChevronRightIcon, PlusIcon, SunIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { SectionCard } from 'src/components/SectionCard'

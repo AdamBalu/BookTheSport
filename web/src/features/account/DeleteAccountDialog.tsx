@@ -131,7 +131,7 @@ export const DeleteAccountDialog = ({ scope, opening, open, onClose }: DeleteAcc
           <Typography variant="subtitle1" component="p">
             {t('account.data.loadFailed')}
           </Typography>
-          <SecondaryButton size="small" onClick={() => void preview.refetch()}>
+          <SecondaryButton loading={preview.isFetching} size="small" onClick={() => void preview.refetch()}>
             {t('account.data.retry')}
           </SecondaryButton>
         </LoadFailed>

@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 
+import { BusyLoader } from 'src/components/BusyLoader'
 import { CloseIcon } from 'src/components/icons/icons'
+import { useBusyControl } from 'src/components/useBusyControl'
 
 import { OrderBadge, PhotoButton, RemoveButton, Tile } from './PhotosCard.styles'
 
@@ -42,6 +44,7 @@ export const PhotoTile = ({
   onRemove,
 }: PhotoTileProps) => {
   const { t } = useTranslation()
+  const removal = useBusyControl(removing, onRemove)
   return (
     <Tile
       draggable
@@ -67,8 +70,9 @@ export const PhotoTile = ({
         <img src={photo.url} width={photo.width} height={photo.height} alt="" draggable={false} />
       </PhotoButton>
       <OrderBadge aria-hidden>{position}</OrderBadge>
-      <RemoveButton aria-label={t('siteDetails.photos.remove', { position })} disabled={removing} onClick={onRemove}>
+      <RemoveButton aria-label={t('siteDetails.photos.remove', { position })} {...removal.busyProps}>
         <CloseIcon />
+        {removal.showLoader && <BusyLoader size="buttonSmall" />}
       </RemoveButton>
     </Tile>
   )

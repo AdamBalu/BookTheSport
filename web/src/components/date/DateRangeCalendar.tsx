@@ -1,6 +1,8 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
+
+import { Button } from 'src/components/Button'
 
 import { AppDateCalendar } from './AppDateCalendar'
 import { formatDate } from './dateFormat'

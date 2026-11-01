@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { debtDrawMinor } from 'src/components/credit/debtDraw'
 import { usePayDebtsFromCredit } from 'src/components/credit/usePayDebtsFromCredit'
 import { AlertIcon } from 'src/components/icons/icons'

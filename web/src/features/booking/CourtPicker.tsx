@@ -32,6 +32,7 @@ type CourtPickerProps = {
   courts: readonly BookingResourceRefDto[] | undefined
   count: number
   failed: boolean
+  retrying: boolean
   onRetry: () => void
   picked: readonly string[]
   picks: CourtPicks
@@ -42,7 +43,16 @@ type CourtPickerProps = {
 // it the map above the rows, then, once the rows reach the top, one sticky strip of the same toggles over them. A court
 // picked here narrows every row to the picked courts. Its state stays out of the rows, which re-render only when the picks
 // change.
-export const CourtPicker = ({ courts, count, failed, onRetry, picked, picks, children }: CourtPickerProps) => {
+export const CourtPicker = ({
+  courts,
+  count,
+  failed,
+  retrying,
+  onRetry,
+  picked,
+  picks,
+  children,
+}: CourtPickerProps) => {
   const { t } = useTranslation()
   const sentinel = useRef<HTMLSpanElement>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -70,7 +80,15 @@ export const CourtPicker = ({ courts, count, failed, onRetry, picked, picks, chi
   }
   const tiles = (
     <MapScroll>
-      <CourtTiles courts={courts} count={count} failed={failed} onRetry={onRetry} picked={picked} onToggle={toggle} />
+      <CourtTiles
+        courts={courts}
+        count={count}
+        failed={failed}
+        retrying={retrying}
+        onRetry={onRetry}
+        picked={picked}
+        onToggle={toggle}
+      />
       <Typography variant="caption" component="p">
         {t('booking.map.noteSlots')}
       </Typography>

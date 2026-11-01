@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Fade, IconButton, Modal, Typography } from '@mui/material'
+import { Fade, IconButton, Modal, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
@@ -15,6 +15,7 @@ import {
   Surface,
   TitleRow,
 } from './AppDialog.styles'
+import { Button } from './Button'
 import { ConfirmLabel } from './ConfirmLabel'
 import { CloseIcon } from './icons/icons'
 import { Grabber, Sheet } from './surface/ResponsiveSurface.styles'
@@ -52,8 +53,8 @@ type AppDialogProps = {
 }
 
 // A form dialog: title with a close button, the fields, then Zrušit and the one filled action (mockup .dialog);
-// `wide` is the 600 px dialog of a long text, `width` one the mockup sizes itself. `submittingLabel` keeps the
-// action's progress readable beside its spinner (mockup data-confirm); `closeDisabled` holds the dialog open meanwhile.
+// `wide` is the 600 px dialog of a long text, `width` one the mockup sizes itself. `submittingLabel` names the
+// action for assistive technology while its loader stands in for the label; `closeDisabled` holds the dialog open meanwhile.
 // `extraAction` sits alone at the footer's start (an edit dialog's Smazat); `danger` is a confirm that removes
 // something (mockup .dialog .btn.danger). `doneLabel` is the confirm interaction (design language 5.2/2): once `done`,
 // the action calms into the success tint with a check and that label, at the width it reserved from the start.
@@ -91,7 +92,6 @@ export const AppDialog = ({
   const close = () => {
     if (!closeDisabled) onClose()
   }
-  const progress = submitting && submittingLabel !== undefined
   const Submit = danger ? DangerButton : Button
   const form = (
     <Surface noValidate onSubmit={onSubmit} flush={sheet}>
@@ -121,18 +121,14 @@ export const AppDialog = ({
             size="small"
             fullWidth={sheet}
             loading={submitting}
-            loadingPosition={progress ? 'start' : 'center'}
             disabled={submitDisabled}
+            aria-label={submitting ? submittingLabel : undefined}
             data-done={done}
           >
             {doneLabel === undefined ? (
-              progress ? (
-                submittingLabel
-              ) : (
-                submitLabel
-              )
+              submitLabel
             ) : (
-              <ConfirmLabel label={progress ? submittingLabel : submitLabel} doneLabel={doneLabel} done={done} />
+              <ConfirmLabel label={submitLabel} doneLabel={doneLabel} done={done} />
             )}
           </Submit>
         )}

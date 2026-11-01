@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button } from '@mui/material'
 
 import { PASSES_ROUTE } from 'src/app/routes'
+import { Button } from 'src/components/Button'
 import { AlertIcon, CheckIcon, CloseIcon } from 'src/components/icons/icons'
 import { CardPaperButton } from 'src/components/PaperButton'
 

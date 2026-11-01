@@ -1,10 +1,11 @@
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { confirmed } from 'src/components/AppDialog.styles'
 import { Avatar } from 'src/components/Avatar'
+import { Button } from 'src/components/Button'
 
 const { checkIn: ck, space } = mockupTokens
 

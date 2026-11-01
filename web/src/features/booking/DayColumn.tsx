@@ -1,9 +1,10 @@
 import { useCallback, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 
 import { useBookingAvailabilityGetSlots } from 'src/api/endpoints/booking-availability/booking-availability'
+import { Button } from 'src/components/Button'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
@@ -94,7 +95,9 @@ export const DayColumn = ({
           <Typography variant="caption" component="p">
             {t('booking.dayError')}
           </Typography>
-          <Button onClick={() => void slots.refetch()}>{t('common.action.reload')}</Button>
+          <Button loading={slots.isFetching} onClick={() => void slots.refetch()}>
+            {t('common.action.reload')}
+          </Button>
         </DayRetry>
       )
     if (!data) return null

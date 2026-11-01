@@ -1,8 +1,9 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Dialog, Fade, Modal, Typography } from '@mui/material'
+import { Dialog, Fade, Modal, Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { CheckIcon, InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { Grabber, Sheet } from 'src/components/surface/ResponsiveSurface.styles'

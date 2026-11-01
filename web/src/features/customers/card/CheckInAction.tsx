@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, MenuItem, Typography } from '@mui/material'
+import { MenuItem, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { useCheckInGetArrivals } from 'src/api/endpoints/check-in/check-in'
 import { mockupTokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { CheckInDialog } from 'src/components/check-in/CheckInDialog'
 import { CheckIcon, ChevronDownIcon } from 'src/components/icons/icons'
 import { ListMenu, ListMenuHead } from 'src/components/ListMenu.styles'

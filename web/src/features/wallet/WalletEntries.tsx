@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Skeleton, Typography } from '@mui/material'
+import { Skeleton, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { entryLabel } from 'src/components/credit/creditEntryLabel'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'

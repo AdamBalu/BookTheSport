@@ -3,7 +3,7 @@ import { Navigate } from 'react-router'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import { ErrorView } from 'src/components/ErrorView'
-import { FullPageSpinner } from 'src/components/FullPageSpinner'
+import { PageLoader } from 'src/components/PageLoader'
 
 import { ADMIN_STAFF_ROUTE, CUSTOMERS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } from './routes'
 
@@ -12,7 +12,7 @@ import { ADMIN_STAFF_ROUTE, CUSTOMERS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE } f
 export const IndexRedirect = () => {
   const me = useMe()
   if (me.isError) return <ErrorView />
-  if (!me.isSuccess) return <FullPageSpinner />
+  if (!me.isSuccess) return <PageLoader />
   const { staff, support } = me.data
   if (staff === null) return <Navigate to={support === null ? PROFILE_ROUTE : CUSTOMERS_ROUTE} replace />
   return <Navigate to={hasStaffRole(staff.role, 'centre_admin') ? ADMIN_STAFF_ROUTE : STAFF_HOME_ROUTE} replace />

@@ -1,7 +1,8 @@
-import { Button, type ButtonProps } from '@mui/material'
-
+import { Button } from 'src/components/Button'
 import { CardPaperButton, OnCardButton } from 'src/components/PaperButton'
 import { usePayOnline } from 'src/components/payment/usePayOnline'
+
+import type { ButtonProps } from '@mui/material'
 
 type PayOrderButtonProps = {
   orderId: string

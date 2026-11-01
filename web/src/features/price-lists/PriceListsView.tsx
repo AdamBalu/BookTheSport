@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 
 import {
   type ActivitiesGetAllQueryResult,
@@ -14,6 +14,7 @@ import {
   useCustomerGroupsGetAll,
 } from 'src/api/endpoints/customer-groups/customer-groups'
 import { ADMIN_RESOURCES_ROUTE } from 'src/app/routes'
+import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CourtIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -49,6 +50,7 @@ const PriceListsContent = ({ activities, resources, groups }: PriceListsContentP
         message={t('common.error.retryLater')}
         action={
           <Button
+            loading={activities.isFetching || resources.isFetching || groups.isFetching}
             onClick={() => {
               void activities.refetch()
               void resources.refetch()

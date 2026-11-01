@@ -108,7 +108,7 @@ describe('RequireSignIn, back from the sign-in page', () => {
     pageShow(true)
 
     expect(await screen.findByRole('link', { name: 'Open profile' })).toBeInTheDocument()
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(auth.signinRedirect).toHaveBeenCalledOnce()
   })
 

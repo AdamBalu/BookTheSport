@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Button, IconButton, Skeleton, Typography } from '@mui/material'
+import { IconButton, Skeleton, Typography } from '@mui/material'
 
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { entryLabel } from 'src/components/credit/creditEntryLabel'
 import { PayoutDialog } from 'src/components/credit/PayoutDialog'
 import { CloseIcon } from 'src/components/icons/icons'

@@ -1,8 +1,8 @@
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 
 // Desktop: one reading column centred under the top bar (screen-public-text); the phone uses the full width.
 export const ReadingColumn = styled('div')(({ theme }) => ({

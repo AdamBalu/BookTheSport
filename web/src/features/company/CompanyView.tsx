@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCompanyGet, useCompanyGetNumberSeries } from 'src/api/endpoints/centre-company/centre-company'
 import { usePaymentGatewayGet } from 'src/api/endpoints/payment-gateway/payment-gateway'
+import { Button } from 'src/components/Button'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { AlertIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -51,6 +52,7 @@ export const CompanyView = () => {
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={company.isFetching || series.isFetching || gateway.isFetching}
               onClick={() => {
                 void company.refetch()
                 void series.refetch()

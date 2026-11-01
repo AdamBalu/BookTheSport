@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { generatePath, Link, Navigate, useNavigate, useParams } from 'react-router'
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 
 import { type CustomerCardGetQueryResult, useCustomerCardGet } from 'src/api/endpoints/customer-desk/customer-desk'
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
+import { Button } from 'src/components/Button'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon } from 'src/components/icons/icons'
@@ -80,6 +81,7 @@ const CustomerCard = ({ query }: { query: UseQueryResult<CustomerCardGetQueryRes
         message={t('common.error.retryLater')}
         action={
           <Button
+            loading={query.isFetching}
             onClick={() => {
               void query.refetch()
             }}

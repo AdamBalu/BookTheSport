@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useOpeningExceptionsGetAll } from 'src/api/endpoints/opening-hours/opening-hours'
+import { Button } from 'src/components/Button'
 import { AlertIcon, CalendarIcon, PlusIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
@@ -72,6 +73,7 @@ export const ExceptionsCard = ({ courts, today }: { courts: Courts; today: strin
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={exceptions.isFetching}
               onClick={() => {
                 void exceptions.refetch()
               }}

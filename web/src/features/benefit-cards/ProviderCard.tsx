@@ -1,9 +1,10 @@
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link as RouterLink } from 'react-router'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { ADMIN_BOOKING_RULES_ROUTE } from 'src/app/routes'
+import { Button } from 'src/components/Button'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'

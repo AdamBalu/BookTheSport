@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { FieldFrame } from 'src/components/form/FieldFrame'
 import { CardCount, CardsHead, Figure, SummaryRow, SummaryRows } from 'src/components/payment/Checkout.styles'
 import { AppSelect } from 'src/components/select/AppSelect'

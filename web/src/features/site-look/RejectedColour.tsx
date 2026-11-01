@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { CloseIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 

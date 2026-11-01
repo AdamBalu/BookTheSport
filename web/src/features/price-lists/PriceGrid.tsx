@@ -1,9 +1,10 @@
 import { useId } from 'react'
 import { type Control, type UseFormSetValue, useFormState, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { TableFrame } from 'src/components/DataTable.styles'
 import { ErrorText } from 'src/components/form/FormTextField.styles'
 import { PlusIcon } from 'src/components/icons/icons'

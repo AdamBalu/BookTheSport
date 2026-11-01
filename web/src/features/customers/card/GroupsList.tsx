@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { VerifyDocumentDialog } from 'src/components/group-membership/VerifyDocumentDialog'
 import { PlusIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'

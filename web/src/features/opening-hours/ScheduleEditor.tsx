@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 import { useQueryClient } from '@tanstack/react-query'
 
 import {
@@ -13,6 +13,7 @@ import {
   useOpeningSchedulesSave,
 } from 'src/api/endpoints/opening-hours/opening-hours'
 import { useCentre } from 'src/centre/useCentre'
+import { Button } from 'src/components/Button'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { DiscardChangesDialog } from 'src/components/DiscardChangesDialog'
 import { AlertIcon } from 'src/components/icons/icons'
@@ -186,6 +187,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
             message={t('common.error.retryLater')}
             action={
               <Button
+                loading={schedules.isFetching || centreSchedules.isFetching}
                 onClick={() => {
                   void schedules.refetch()
                   if (resourceId !== null) void centreSchedules.refetch()

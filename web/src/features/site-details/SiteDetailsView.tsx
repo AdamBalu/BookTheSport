@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
 import { type SiteGetQueryResult, useSiteGet } from 'src/api/endpoints/site/site'
+import { Button } from 'src/components/Button'
 import { AlertIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StateView } from 'src/components/StateView'
@@ -25,6 +25,7 @@ const SiteDetailsContent = ({ site }: { site: UseQueryResult<SiteGetQueryResult,
         message={t('common.error.retryLater')}
         action={
           <Button
+            loading={site.isFetching}
             onClick={() => {
               void site.refetch()
             }}

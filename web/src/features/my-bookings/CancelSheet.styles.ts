@@ -1,9 +1,9 @@
-import { Button } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { enterAnimation, motion } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { Button } from 'src/components/Button'
 import { DataTable } from 'src/components/DataTable.styles'
 import { StackCard } from 'src/components/StackCard'
 

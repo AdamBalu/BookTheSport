@@ -1,10 +1,11 @@
-import { Button, Card, Skeleton, Typography } from '@mui/material'
+import { Card, Skeleton, Typography } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { Avatar } from 'src/components/Avatar'
+import { Button } from 'src/components/Button'
 import { SEGMENTED_TRACK_CLASS } from 'src/components/SegmentedControl.styles'
 import { StackCard } from 'src/components/StackCard'
 

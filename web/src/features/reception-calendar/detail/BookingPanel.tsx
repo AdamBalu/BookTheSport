@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, IconButton, Skeleton, Slide, Typography, useMediaQuery } from '@mui/material'
+import { IconButton, Skeleton, Slide, Typography, useMediaQuery } from '@mui/material'
 
 import { useReceptionBookingsGet } from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { motion, reducedMotionQuery } from 'src/app/motion'
@@ -8,6 +8,7 @@ import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { benefitPending } from 'src/components/booking-fees/benefitState'
 import { Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
+import { Button } from 'src/components/Button'
 import { CloseIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
@@ -127,6 +128,7 @@ export const BookingPanel = ({
         <>
           <Typography variant="body1">{t('receptionBooking.panel.loadError')}</Typography>
           <Button
+            loading={query.isFetching}
             variant="text"
             size="small"
             onClick={() => {

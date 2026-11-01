@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { SecondaryButton } from 'src/components/AppDialog.styles'
+import { Button } from 'src/components/Button'
 import { TableFrame } from 'src/components/DataTable.styles'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { PaperButton } from 'src/components/PaperButton'

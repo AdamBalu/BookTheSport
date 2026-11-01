@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { formatBookingDay, formatWindow } from 'src/utils/bookingFormat'
 
 import { BarEnd, Dock, Figure, Grow, Hint } from './SelectionSummary.styles'
@@ -34,7 +35,7 @@ export const SelectionSummary = ({ picked, place, content }: SelectionSummaryPro
   // G34/G35 phone dock: a row with the button beside; a column with a full-width one under a note.
   const column = place === 'phone' && (content.onboarding || signInNote !== null || hint !== null || refusal !== null)
   const action = (
-    <Button fullWidth={column} disabled={content.disabled} onClick={proceed}>
+    <Button fullWidth={column} loading={content.pending} disabled={content.disabled} onClick={proceed}>
       {label}
     </Button>
   )

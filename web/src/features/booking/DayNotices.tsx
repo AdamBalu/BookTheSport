@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { WALLET_ROUTE } from 'src/app/routes'
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { debtDrawMinor } from 'src/components/credit/debtDraw'
 import { usePayDebtsFromCredit } from 'src/components/credit/usePayDebtsFromCredit'
 import { AlertIcon } from 'src/components/icons/icons'
@@ -114,7 +115,7 @@ export const ClosedCard = ({ date }: { date: string }) => {
 }
 
 // G9: the day did not load; "Načíst znovu" asks again.
-export const DayErrorCard = ({ onRetry }: { onRetry: () => void }) => {
+export const DayErrorCard = ({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) => {
   const { t } = useTranslation()
   return (
     <PanelCard>
@@ -124,7 +125,11 @@ export const DayErrorCard = ({ onRetry }: { onRetry: () => void }) => {
         icon={<AlertIcon />}
         title={t('booking.dayError')}
         message={t('common.error.retryLater')}
-        action={<Button onClick={onRetry}>{t('common.action.reload')}</Button>}
+        action={
+          <Button loading={retrying} onClick={onRetry}>
+            {t('common.action.reload')}
+          </Button>
+        }
       />
     </PanelCard>
   )

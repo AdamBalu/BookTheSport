@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useSupportRequestsGetMine } from 'src/api/endpoints/platform/platform'
+import { Button } from 'src/components/Button'
 import { AlertIcon, ShieldIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -29,7 +30,11 @@ export const MySupportRequestsView = () => {
           icon={<AlertIcon />}
           title={t('platform.supportRequests.loadError')}
           message={t('common.error.retryLater')}
-          action={<Button onClick={() => void requests.refetch()}>{t('common.action.reload')}</Button>}
+          action={
+            <Button loading={requests.isFetching} onClick={() => void requests.refetch()}>
+              {t('common.action.reload')}
+            </Button>
+          }
         />
       )
     if (requests.data.length === 0)

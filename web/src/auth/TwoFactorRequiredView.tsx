@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
-import { Button } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { ShieldIcon } from 'src/components/icons/icons'
 import { StateView } from 'src/components/StateView'
 

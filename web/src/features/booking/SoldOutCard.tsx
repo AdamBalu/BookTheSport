@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from 'react-oidc-context'
 import { useLocation, useNavigate } from 'react-router'
 import { useSnackbar } from 'notistack'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { PROFILE_COMPLETE_ROUTE } from 'src/app/routes'
 import { returnPath } from 'src/auth/returnTo'
 import { useAuthActions } from 'src/auth/useAuthActions'
+import { Button } from 'src/components/Button'
 import { AlertIcon, BellIcon, CheckIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { PillChip } from 'src/components/PillChip.styles'
@@ -70,7 +71,7 @@ export const SoldOutCard = ({ activityId, date, watch }: SoldOutCardProps) => {
         ) : (
           <Button
             startIcon={<BellIcon />}
-            disabled={save.isPending}
+            loading={save.isPending}
             onClick={() => {
               if (guest)
                 signIn(back).catch(() => {
@@ -102,7 +103,7 @@ export const SoldOutCard = ({ activityId, date, watch }: SoldOutCardProps) => {
         <div>
           <Button
             variant="text"
-            disabled={stop.isPending}
+            loading={stop.isPending}
             onClick={() => {
               stop.mutate(watch.id, { onError: refused })
             }}

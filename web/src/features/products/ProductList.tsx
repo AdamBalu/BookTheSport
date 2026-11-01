@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { useProductsRestore } from 'src/api/endpoints/products/products'
 import { useCentre } from 'src/centre/useCentre'
 import { ArchivedTail } from 'src/components/ArchivedTail'
+import { Button } from 'src/components/Button'
 import { HiddenInput } from 'src/components/form/SelectableCard.styles'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { Price, RowText, SelectRow } from 'src/components/SplitList.styles'

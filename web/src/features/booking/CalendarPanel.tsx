@@ -72,7 +72,7 @@ export const CalendarPanel = ({ activity, date, today, title, chips, toggle, par
     </Page>
   )
 
-  if (day.isError) return page(<DayErrorCard onRetry={() => void day.refetch()} />)
+  if (day.isError) return page(<DayErrorCard retrying={day.isFetching} onRetry={() => void day.refetch()} />)
   const float = (count: number, content?: ReactNode) =>
     !vertical && (
       <FloatingSummary count={count} selectionKey={JSON.stringify(params.blocks)} foldOnChange>

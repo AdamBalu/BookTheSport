@@ -181,7 +181,19 @@ export const createAppTheme = (
     },
     transitions: { easing: { easeOut: motion.ease, easeInOut: motion.ease } },
     components: {
-      MuiButtonBase: { defaultProps: { disableRipple: true } },
+      MuiButtonBase: {
+        defaultProps: { disableRipple: true },
+        styleOverrides: {
+          // A busy control (useBusyControl): its label keeps the room and the accessible name, unseen under the loader.
+          root: {
+            '&[data-busy]:not([data-done="true"])': {
+              WebkitTextFillColor: 'transparent',
+              '& > :not([data-busy-loader])': { opacity: 0 },
+            },
+            '&[data-done="true"] > [data-busy-loader]': { display: 'none' },
+          },
+        },
+      },
       MuiCssBaseline: {
         styleOverrides: (theme: Theme) => ({
           body: {
@@ -250,9 +262,6 @@ export const createAppTheme = (
           }),
           input: { padding: 0 },
         },
-      },
-      MuiCircularProgress: {
-        styleOverrides: { colorPrimary: ({ theme }) => ({ color: theme.vars.palette.accentInk }) },
       },
       // Every surface is the flat paper token: no elevation overlay lightening a card above a list in dark mode.
       MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },

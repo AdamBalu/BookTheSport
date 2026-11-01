@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 import { keepPreviousData } from '@tanstack/react-query'
 
 import {
@@ -9,6 +9,7 @@ import {
   useSupportRequestsGetMine,
 } from 'src/api/endpoints/platform/platform'
 import { platformCentresGetAllQuerySearchMax } from 'src/api/zod/platform/platform.zod'
+import { Button } from 'src/components/Button'
 import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -118,6 +119,7 @@ export const CentresView = () => {
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={centres.isFetching}
               onClick={() => {
                 void centres.refetch()
               }}

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { AlertIcon, PlusIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
@@ -52,6 +53,7 @@ export const CustomerGroupsView = () => {
           message={t('common.error.retryLater')}
           action={
             <Button
+              loading={groups.isFetching}
               onClick={() => {
                 void groups.refetch()
               }}

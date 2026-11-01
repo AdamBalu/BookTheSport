@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Card, Typography } from '@mui/material'
+import { Card, Typography } from '@mui/material'
 
 import { useSupportGrantsGetAll } from 'src/api/endpoints/support-grants/support-grants'
+import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, ShieldIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -47,7 +48,11 @@ export const SupportAccessView = () => {
           icon={<AlertIcon />}
           title={t('supportAccess.loadError')}
           message={t('common.error.retryLater')}
-          action={<Button onClick={() => void grants.refetch()}>{t('common.action.reload')}</Button>}
+          action={
+            <Button loading={grants.isFetching} onClick={() => void grants.refetch()}>
+              {t('common.action.reload')}
+            </Button>
+          }
         />
       )
     if (grants.data.length === 0)

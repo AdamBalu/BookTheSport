@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button, Card, IconButton, Typography } from '@mui/material'
+import { Card, IconButton, Typography } from '@mui/material'
 
 import { BOOK_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
+import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
 import { ChevronLeftIcon } from 'src/components/icons/icons'

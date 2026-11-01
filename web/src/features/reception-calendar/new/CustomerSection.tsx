@@ -1,7 +1,7 @@
 import { type Control, Controller, type UseFormSetValue, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { FieldFrame } from 'src/components/form/FieldFrame'
 import { SearchIcon, UserIcon } from 'src/components/icons/icons'

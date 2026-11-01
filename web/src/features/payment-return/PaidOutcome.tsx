@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Button } from '@mui/material'
 
 import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { BOOK_ROUTE, MY_PAYMENTS_ROUTE } from 'src/app/routes'
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { CheckIcon } from 'src/components/icons/icons'
 import { ConfirmationSkeleton } from 'src/components/order-confirmation/ConfirmationSkeleton'
 import { OrderConfirmation } from 'src/components/order-confirmation/OrderConfirmation'

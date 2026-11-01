@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
+import { Button } from 'src/components/Button'
 import { ChevronRightIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 

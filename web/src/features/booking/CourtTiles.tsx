@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { Button, Typography } from '@mui/material'
+import { Typography } from '@mui/material'
 
+import { Button } from 'src/components/Button'
 import { CheckIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
@@ -17,13 +18,14 @@ type CourtTilesProps = {
   courts: readonly BookingResourceRefDto[] | undefined
   count: number
   failed: boolean
+  retrying: boolean
   onRetry: () => void
   picked: readonly string[]
   onToggle: (id: string) => void
 }
 
 // The map's courts under Uvnitř and Venku (no heading when there is one group), each a toggle with its surface in words.
-export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }: CourtTilesProps) => {
+export const CourtTiles = ({ courts, count, failed, retrying, onRetry, picked, onToggle }: CourtTilesProps) => {
   const { t, i18n } = useTranslation()
   const holding = useSkeletonHold(!courts && !failed)
   if (failed)
@@ -32,7 +34,9 @@ export const CourtTiles = ({ courts, count, failed, onRetry, picked, onToggle }:
         <Typography variant="caption" component="p">
           {t('booking.map.error')}
         </Typography>
-        <Button onClick={onRetry}>{t('common.action.reload')}</Button>
+        <Button loading={retrying} onClick={onRetry}>
+          {t('common.action.reload')}
+        </Button>
       </DayRetry>
     )
   if (holding || !courts)
