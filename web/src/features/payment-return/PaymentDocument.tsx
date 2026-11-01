@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { Button, Typography } from '@mui/material'
+import { Button } from '@mui/material'
 
 import { DownloadIcon } from 'src/components/icons/icons'
 import { errorMessageKey } from 'src/utils/apiError'
@@ -12,19 +12,13 @@ import type { MyPaymentDto } from 'src/api/model'
 
 type PaymentDocumentProps = { payment: MyPaymentDto; numberOnly?: boolean }
 
-// The receipt as a link once it is rendered (G-P2; a test account's number is TEST-…; G-KC2 shows the number alone), until
-// then where it will be.
+// The receipt as a link (G-P2; a test account's number is TEST-…; G-KC2 shows the number alone).
 export const PaymentDocument = ({ payment, numberOnly = false }: PaymentDocumentProps) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const [saving, setSaving] = useState(false)
   const receipt = payment.documents.find(({ kind }) => kind === 'receipt')
-  if (!receipt?.ready)
-    return (
-      <Typography variant="caption" component="p" align="center">
-        {t('paymentReturn.paid.documentLater')}
-      </Typography>
-    )
+  if (!receipt?.ready) return null
   const save = async () => {
     setSaving(true)
     try {

@@ -1,0 +1,103 @@
+import { useState } from 'react'
+import { Card, Skeleton, Typography } from '@mui/material'
+import { useQueryClient } from '@tanstack/react-query'
+
+import { getCustomerPaymentsGetAllQueryKey } from 'src/api/endpoints/payments/payments'
+import { mockupTokens } from 'src/app/tokens'
+import { ListSurface } from 'src/components/ListSurface.styles'
+import { DeskInvoiceDialog } from 'src/components/payment/DeskInvoiceDialog'
+import { DocumentDownload } from 'src/components/payment/DocumentDownload'
+import { PaymentRow } from 'src/components/payment/PaymentRow'
+import { distinctPaged } from 'src/utils/paging'
+
+import { Block, SkeletonLines, StartTextButton } from './CustomerCardView.styles'
+import { useCustomerPayments } from './customerPayments.queries'
+import { useCardCopy } from './useCardCopy'
+
+import type { CustomerCardDto } from 'src/api/model'
+
+type PaymentsSectionProps = { card: CustomerCardDto; readOnly?: boolean }
+
+// "Platby": this customer's payments, newest first, whatever day they were paid, each with its documents and "Vystavit
+// fakturu". The row is the customer's own from "Moje platby", on the desk's routes. Platform support sees no money (§4).
+export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps) => {
+  const { t } = useCardCopy()
+  const queryClient = useQueryClient()
+  const pages = useCustomerPayments(card.id, !card.viewer.support)
+  const [invoicing, setInvoicing] = useState<{ id: string; open: boolean; opens: number }>({
+    id: '',
+    open: false,
+    opens: 0,
+  })
+  if (card.viewer.support) return null
+  const payments = distinctPaged(pages.data?.pages.map((page) => page.data) ?? [], (payment) => payment.id)
+  const invoiced = payments.find(({ id }) => id === invoicing.id)
+  const body = () => {
+    if (pages.isPending)
+      return (
+        <SkeletonLines aria-hidden>
+          <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
+          <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
+        </SkeletonLines>
+      )
+    if (pages.isError || payments.length === 0)
+      return (
+        <Card>
+          <Typography variant="caption" component="p">
+            {t(pages.isError ? 'customerCard.payments.loadError' : 'customerCard.payments.none')}
+          </Typography>
+        </Card>
+      )
+    return (
+      <ListSurface>
+        {payments.map((payment) => (
+          <PaymentRow
+            key={payment.id}
+            payment={payment}
+            documentLink={(document) => <DocumentDownload document={document} />}
+            onInvoice={
+              readOnly
+                ? undefined
+                : (id) => {
+                    setInvoicing(({ opens }) => ({ id, open: true, opens: opens + 1 }))
+                  }
+            }
+          />
+        ))}
+      </ListSurface>
+    )
+  }
+  return (
+    <Block aria-label={t('customerCard.payments.title')}>
+      <Typography variant="subtitle1" component="h2">
+        {t('customerCard.payments.title')}
+      </Typography>
+      {body()}
+      {pages.hasNextPage && (
+        <StartTextButton
+          variant="text"
+          size="small"
+          loading={pages.isFetchingNextPage}
+          onClick={() => {
+            void pages.fetchNextPage()
+          }}
+        >
+          {t('common.loadMore')}
+        </StartTextButton>
+      )}
+      {invoiced && (
+        <DeskInvoiceDialog
+          key={invoicing.opens}
+          payment={invoiced}
+          open={invoicing.open}
+          onClose={() => {
+            setInvoicing((current) => ({ ...current, open: false }))
+          }}
+          onIssued={() => {
+            void queryClient.invalidateQueries({ queryKey: getCustomerPaymentsGetAllQueryKey(card.id) })
+          }}
+        />
+      )}
+    </Block>
+  )
+}

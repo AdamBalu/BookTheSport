@@ -334,12 +334,18 @@ Every background job runs by itself on this copy, except the anonymisation of in
 ### Taking a payment at the desk (`/calendar`, as `test-reception` with the app code)
 
 - [ ] **"Zaplatit teď" on a court next month, left unrecorded:** no debt yet. The customer can still book online, Kredit shows no debt, and the panel reads "Platba na recepci" with no "navíc dluh". Once the court has been played it is a debt. "navíc dluh" only ever names what is owed besides the booking on screen.
-- [ ] **From the panel:** open an unpaid booking. "Přijmout platbu" lists what is due, all ticked: this booking plus any debt of the customer. Type "Přijato hotově": "Vrátit" appears, and letters do not go in. "Přijmout {částka}" records it. The dialog then shows what was taken and the receipt's number, or "Doklad se připravuje." until its PDF is rendered. The block turns neutral within 5 seconds.
+- [ ] **From the panel:** open an unpaid booking. "Přijmout platbu" lists what is due, all ticked: this booking plus any debt of the customer. Type "Přijato hotově": "Vrátit" appears, and letters do not go in. "Přijmout {částka}" records it. The dialog then shows what was taken and the receipt's number, as a link at once: a click downloads the PDF, even with nothing having rendered it yet. Close the dialog: the document is still in the booking's panel, under "Platby", and on the customer's card, under "Platby", whatever day it was paid. The block turns neutral within 5 seconds.
 - [ ] **A split:** tick both "Hotově" and "Terminál". Type one amount and the other takes the rest. The terminal is not connected: charge it there, record it here.
 - [ ] **A part only:** lower "Částka". "Zůstane k úhradě" shows what stays, and the booking stays unpaid until it is all in.
 - [ ] **A debt:** on the card of Alena Dušková (`/customers`), "Přijmout platbu" lists her fees and takes them. The check-in screen's "Nezaplaceno" and "Dluh" rows have "Přijmout" too.
 - [ ] **A new booking:** "Na recepci" in the new booking dialog opens the payment right after the booking.
 - [ ] **Someone was faster:** take the same payment in two browsers. The second says nothing was recorded, and "Není co přijmout."
+
+### Finding a document later (`/calendar`, `/customers`, as `test-reception`)
+
+- [ ] **The booking's panel:** a paid booking has "Platby": each payment on it with the date, how it was paid, its share on this booking and the document. It reads the same on a booking paid weeks ago. A payment that also paid something else still shows only this booking's share; its document holds the whole sum.
+- [ ] **The customer's card:** "Platby" lists the customer's payments, newest first, "Načíst další" after ten, each with its documents and "Vystavit fakturu" while it has none. A merged duplicate's payments are on the survivor. An anonymised customer's card keeps them, with no "Vystavit fakturu". Refunds stay in "Platby dne", behind their permission.
+- [ ] **A document past its retention** reads its number and "PDF už není k dispozici", with no link.
 
 ### Returning money (`/calendar`)
 
@@ -352,7 +358,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 - [ ] **A refund and a test row:** a refund reads negative, "Vrácení · …". A payment made on the local stand-in for Comgate is marked "Test" and stays out of every sum ("1 testovací se nepočítá").
 - [ ] **The filter:** "Všichni" is a dropdown of the staff; a pick narrows the rows and the lists.
 - [ ] **Export CSV** downloads the day as the filter shows it, with no customer names.
-- [ ] **A row** opens its panel: when, how, who, the documents, "Vystavit fakturu" and, with the Refund permission (`test-reception-refund`, `test-centre-admin`), "Vrátit". A document shows as a link once its PDF is ready.
+- [ ] **A row** opens its panel: when, how, who, the documents, "Vystavit fakturu" and, with the Refund permission (`test-reception-refund`, `test-centre-admin`), "Vrátit". A document is a link from the first moment.
 - [ ] **"Nezaplaceno":** what is still due, oldest first, an anonymised person as "Anonymizovaný profil". "Přijmout" opens the payment for that order. As `test-centre-admin` also "Odepsat", with a reason and no note; the item leaves the list.
 
 ### Vrácení (`/reception/refunds`, as `test-reception-refund` with the app code)
@@ -375,13 +381,13 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] "Zrušit" on that page: "Platba je zrušená" with the countdown cut to at most 10 minutes. "Zpět k platbě" opens checkout with the same add-on, card count and method.
 - [ ] Tick an add-on: "Zaplatit" is off for a moment with the old sum, then on with the new one. The gateway's page asks for that sum.
 - [ ] "Zaplatit" again, then the browser's back button: "Platba už probíhá" with "Pokračovat v platbě" and "Zrušit platbu". A reload shows the same.
-- [ ] "Pokračovat v platbě", then "Zaplatit" on the gateway's page: "Čekáme na potvrzení platby" for a moment, then "Zaplaceno" with the code, the booking, "Zaplaceno 370 Kč" and the document ("Doklad TEST-…" once it is rendered). The reception calendar shows the block as paid.
+- [ ] "Pokračovat v platbě", then "Zaplatit" on the gateway's page: "Čekáme na potvrzení platby" for a moment, then "Zaplaceno" with the code, the booking, "Zaplaceno 370 Kč" and the document ("Doklad TEST-…", a link at once). The reception calendar shows the block as paid.
 - [ ] Sportcentrum Sever has no gateway: nothing there offers online payment.
 
 ### Moje platby and paying later (on jih)
 
 - [ ] **The order:** rows read newest first by the date each one shows: when it was paid, or when it started if the money hasn't come.
-- [ ] **Moje platby** (`test-customer`): Profil, the row "Moje platby". Each payment shows what it was for, the date and how it was paid ("online", "hotově", "terminál"), the amount and its status. Documents are links to their PDFs; until a PDF is rendered the row says "Doklad se připravuje".
+- [ ] **Moje platby** (`test-customer`): Profil, the row "Moje platby". Each payment shows what it was for, the date and how it was paid ("online", "hotově", "terminál"), the amount and its status. Documents are links to their PDFs from the first moment; only a document past its retention shows its number with no link.
 - [ ] **Invoice:** "Vystavit fakturu" on a paid payment. A wrong IČO or DIČ says what is wrong. Once issued, the invoice is on the row and the button is gone: a payment has one invoice. A payment refunded whole, or late money going back, has no button at all. An invoice carries today as its issue date and "Datum platby" on a line of its own.
 - [ ] **An unpaid booking:** `test-customer`, "Moje rezervace": the Tenis in six days has "Zaplatit online" on its card and "Zaplatit online 550 Kč" in its detail. "Zaplatit" on the gateway's page and the booking reads paid.
 - [ ] **A debt:** `test-customer-trusted` (400 Kč) or `test-customer-debt` (150 Kč): the picker shows "Dlužíte … Online rezervovat můžete po zaplacení." with "Zaplatit online". Once paid the notice is gone and booking works. The button again during a running payment opens that payment's page, "Čekáme na potvrzení platby" with "Pokračovat v platbě", which goes back to the gateway's page.
@@ -392,7 +398,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **The page:** `test-customer`, "Kredit": "Zůstatek v centru Sportcentrum Jih" with 1 240 Kč in a card on a gradient of the centre's accent, "Dobít" with 500, 1 000, 2 000 (chosen) and 5 000 Kč, "Jiná částka" with "Od 100 Kč do 20 000 Kč", and one caption: when the credit expires, and that it can be used only for the centre's services. "Pohyby" lists Dobití · Google Pay, Badminton, Vrácení storna, Squash and Padel.
 - [ ] **The dock:** the amount, "nový zůstatek …" moving as you change it, and the button: "Dobít přes Google Pay" in Chrome or on Android, "Dobít přes Apple Pay" on an iPhone, otherwise "Dobít 2 000 Kč". On a phone it stays above the tab bar while the rows scroll under it.
 - [ ] **A custom amount:** the field takes digits only. 50, and on leaving the field the range turns red and the button is off. 750 and the button wakes.
-- [ ] **A top-up:** 750, the button, "Zaplatit" on the gateway's page. "Kredit je dobitý", the new balance counting up, "Dobití kreditu 750 Kč", the document's number once it is rendered, "Zpět na kredit". The new row reads "+750 Kč". "Zrušit" on the gateway's page instead: "Platba je zrušená", "Kredit jsme nedobili. Můžete to zkusit znovu." and the same balance.
+- [ ] **A top-up:** 750, the button, "Zaplatit" on the gateway's page. "Kredit je dobitý", the new balance counting up, "Dobití kreditu 750 Kč", the document's number, "Zpět na kredit". The new row reads "+750 Kč". "Zrušit" on the gateway's page instead: "Platba je zrušená", "Kredit jsme nedobili. Můžete to zkusit znovu." and the same balance.
 - [ ] **A payment already running:** start a top-up, go back without paying, and press the button again: "Platba už probíhá" with "Pokračovat v platbě" and "Zrušit platbu" in place of the amounts. After the cancel the amounts return.
 - [ ] **Sportcentrum Sever:** the amounts are there to read, not to press, with "Dobít kredit můžete na recepci." and no dock. Balance 0, "Zatím tu nejsou žádné pohyby."
 - [ ] **A debt:** `test-customer-debt`: "Dlužíte 150 Kč…" first, no "Dobít", the unpaid fee on top of "Pohyby". "Zaplatit z kreditu 100 Kč" is the filled button, "Zaplatit online 150 Kč" under it, and "Po platbě z kreditu zbývá doplatit 50 Kč." After the tap the balance counts down to 0, "Dlužíte 50 Kč" stays, and the row "Poplatek · Squash −100 Kč" appears. The button then reads "Zaplatit 50 Kč". A reseed puts it back.
@@ -400,7 +406,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 ### Kredit at the desk (`/customers`, as `test-reception` with the app code)
 
 - [ ] **The row:** on Filip Novotný's card, "Kredit · Poslední dobití … · 1 000 Kč hotově · 1 000 Kč". It opens a panel on the right (a sheet on a phone) with "Pohyby" and "Načíst další" once there are more.
-- [ ] **Dobít kredit** on the card: the amounts as chips, the third already chosen, "Jiná částka" with "Od 100 Kč do 20 000 Kč" (50, then leave the field: it turns red and the button is off), "Nový zůstatek", Hotově or Terminál. Saved: the new balance from the server, and the receipt, which is a link once its PDF is ready. On Sportcentrum Sever: 10, 20, 50 EUR and no field of your own. With no amounts set, the card has no such button.
+- [ ] **Dobít kredit** on the card: the amounts as chips, the third already chosen, "Jiná částka" with "Od 100 Kč do 20 000 Kč" (50, then leave the field: it turns red and the button is off), "Nový zůstatek", Hotově or Terminál. Saved: the new balance from the server, and the receipt, a link at once. On Sportcentrum Sever: 10, 20, 50 EUR and no field of your own. With no amounts set, the card has no such button.
 - [ ] **Přijmout platbu, part from credit:** Ivana Bartošová owes 400 Kč and has 100 Kč. Tap "Kredit": "Z kreditu" 100, "Hotově" 300; type 500 in "Přijato hotově" and "Vrátit" says 200 Kč. Two receipts, and her credit reads 0 Kč. Typing more than there is says so and turns the button off.
 - [ ] **Credit money comes back to credit:** cancelling `test-customer`'s Padel in nine days (400 Kč) reads "400 Kč na kredit zákazníka" by default; with "Na původní platbu" it reads "100 Kč na kartu přes Comgate" and "300 Kč na kredit zákazníka", because credit money only goes back to credit.
 - [ ] **Vyplatit kredit:** payout is off in the demo data, so turn it on first through `PATCH /credit-settings`. Then on Roman Šťastný's panel, as `test-reception-refund` or `test-centre-admin`: no amount to type, Hotově or Terminál, the row "Výplata kreditu · hotově" with its credit note. As `test-reception` there is no such button, and with the setting off nobody has one. A balance with hellers shows the rounded sum in cash and the exact one on the terminal, read from the balance's own answer. A balance with test money behind it is refused: "Zůstatek zahrnuje testovací peníze…". A balance under half a crown opens on Terminál; Hotově says "V hotovosti to vychází na 0 Kč…" and has no button.
@@ -415,7 +421,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **Customers** (`/customers`): a "Kredit" column; Jana Nováková 1 240 Kč, Eva Svobodová 630 Kč, Roman Šťastný 500 Kč. On a phone a list of name, contact and balance.
 - [ ] **Calendar:** a booking of a customer with credit reads "kredit 1 240 Kč" after the phone number in the panel. With no credit it says nothing.
 - [ ] **Platby dne** (`/reception/payments`, pick the day of a seeded draw, about a week back): a row with "Kredit" under "Způsob", and "Z kreditu" with "1 platba · není příjem" under "Podle způsobu platby". It isn't in "Hotovost" or "Podle personálu".
-- [ ] **Vrácení** (`/reception/refunds`, `test-reception-refund`): turn the payout on in Produkty and pay credit out: the row reads "Výplata kreditu · Hotově · Vráceno", with the credit note's number once its PDF is rendered, "Doklad se připravuje." until then.
+- [ ] **Vrácení** (`/reception/refunds`, `test-reception-refund`): turn the payout on in Produkty and pay credit out: the row reads "Výplata kreditu · Hotově · Vráceno", with the credit note's number as a link until then.
 - [ ] **No e-mail:** Bohumil Říha (200 Kč) has no e-mail, so his credit can't be warned about or lapse. Nothing on his card or in the api names a date for it.
 ### Kredit: at checkout, on a booking and on a debt
 

@@ -8,6 +8,7 @@ import { Badges, CardAvatar, Columns, ContactLine, HeaderCard, HeaderRow, Identi
 import { DebtCard } from './DebtCard'
 import { GroupsList } from './GroupsList'
 import { NotesList } from './NotesList'
+import { PaymentsSection } from './PaymentsSection'
 import { UpcomingBookings } from './UpcomingBookings'
 import { useCardCopy } from './useCardCopy'
 
@@ -47,6 +48,7 @@ export const AnonymisedCard = ({ card, anonymisedAt }: { card: CustomerCardDto; 
         <SectionColumn>
           <DebtCard debt={card.debt} bookable={false} />
           <UpcomingBookings card={card} />
+          <PaymentsSection card={card} readOnly />
         </SectionColumn>
         <SectionColumn>
           <GroupsList card={card} />

@@ -3,8 +3,7 @@ import { Skeleton } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 import { ListSurface } from 'src/components/ListSurface.styles'
-
-import { PaymentItem, PaymentText } from './MyPaymentsView.styles'
+import { PaymentItem, PaymentText } from 'src/components/payment/PaymentRow.styles'
 
 const ROWS = 4
 

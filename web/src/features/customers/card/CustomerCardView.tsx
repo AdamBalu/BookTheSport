@@ -33,6 +33,7 @@ import { GroupsList } from './GroupsList'
 import { HoldingsSection } from './HoldingsSection'
 import { LimitCard } from './LimitCard'
 import { NotesList } from './NotesList'
+import { PaymentsSection } from './PaymentsSection'
 import { TrustedPayLater } from './TrustedPayLater'
 import { UpcomingBookings } from './UpcomingBookings'
 import { type MergedState, useMergedToast } from './useMergedToast'
@@ -123,6 +124,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
           <DebtCard debt={card.debt} />
           <UpcomingBookings card={card} />
           <HoldingsSection card={card} />
+          <PaymentsSection card={card} />
           <DuplicateNotice duplicates={card.duplicates} onMerge={card.viewer.support ? undefined : mergeWith} />
         </SectionColumn>
         <SectionColumn>

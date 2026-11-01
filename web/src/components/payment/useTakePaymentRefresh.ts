@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { getCustomerCreditGetEntriesQueryKey, getCustomerCreditGetQueryKey } from 'src/api/endpoints/credit/credit'
 import { getReceptionHoldingsGetOfCustomerQueryKey } from 'src/api/endpoints/holdings/holdings'
 import {
+  getCustomerPaymentsGetAllQueryKey,
   getDailyPaymentsGetQueryKey,
   getDeskPaymentsGetDueQueryKey,
   getDeskPaymentsGetOpenItemsQueryKey,
@@ -26,6 +27,7 @@ export const useTakePaymentRefresh = () => {
         : [
             getCustomerCreditGetQueryKey(customerId),
             getCustomerCreditGetEntriesQueryKey(customerId),
+            getCustomerPaymentsGetAllQueryKey(customerId),
             getReceptionHoldingsGetOfCustomerQueryKey(customerId),
           ]),
     ]) {

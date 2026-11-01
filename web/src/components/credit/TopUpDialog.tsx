@@ -9,7 +9,7 @@ import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
-import { ReceiptLine } from 'src/components/payment/ReceiptLine'
+import { DocumentDownload } from 'src/components/payment/DocumentDownload'
 import { Section } from 'src/components/payment/TakePayment.styles'
 import { useOpenKey } from 'src/components/useOpenKey'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
@@ -49,7 +49,7 @@ const Saved = ({ saved, tender }: { saved: DeskTopUpDto; tender: DeskTopUpTender
           <span className="tnum">{money(saved.balanceMinor)}</span>
         </MoneyLine>
       </Tight>
-      {receipt && <ReceiptLine paymentId={saved.payment.id} receipt={receipt} />}
+      {receipt && <DocumentDownload document={receipt} />}
     </>
   )
 }

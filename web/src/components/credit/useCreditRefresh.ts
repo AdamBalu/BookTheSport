@@ -8,6 +8,7 @@ import {
   getCustomerSearchFindQueryKey,
 } from 'src/api/endpoints/customer-desk/customer-desk'
 import {
+  getCustomerPaymentsGetAllQueryKey,
   getDailyPaymentsGetQueryKey,
   getDeskPaymentsGetDueQueryKey,
   getRefundsQueueGetAllQueryKey,
@@ -21,6 +22,7 @@ export const useCreditRefresh = (customerId: string) => {
     for (const queryKey of [
       getCustomerCreditGetQueryKey(customerId),
       getCustomerCreditGetEntriesQueryKey(customerId),
+      getCustomerPaymentsGetAllQueryKey(customerId),
       getCustomerCardGetQueryKey(customerId),
       getCustomerErasurePreviewQueryKey(customerId),
       getCustomerSearchFindQueryKey().slice(0, 2),

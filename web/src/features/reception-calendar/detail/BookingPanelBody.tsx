@@ -24,6 +24,7 @@ import { CancelDialog } from './CancelDialog'
 import { useCheckInDialogStore } from './checkInDialog.store'
 import { PanelActions } from './PanelActions'
 import { PanelMoney } from './PanelMoney'
+import { PanelPayments } from './PanelPayments'
 import { ReturnUsesDialog } from './ReturnUsesDialog'
 import { SiblingCourts } from './SiblingCourts'
 
@@ -149,6 +150,7 @@ export const BookingPanelBody = ({
                 : undefined
             }
           />
+          <PanelPayments payments={booking.payments} />
           {note && (
             <Typography variant="caption" component="p">
               {note}

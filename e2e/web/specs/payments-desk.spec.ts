@@ -69,15 +69,29 @@ test.describe('PAY-2: taking money', () => {
     expect(paymentCount(booking.id), 'a double tap records once').toBe(1)
     expect((await panelOf(client, booking.id)).payment).toMatchObject({ state: 'paid', outstandingMinor: 0 })
 
-    await expect(dialog.getByText('Doklad se připravuje.')).toBeVisible()
-    paymentsWork()
+    // No worker has run: the link is there at once, and the click renders the PDF.
     const link = dialog.getByRole('button', { name: /^JIH-/ })
-    await expect(link).toBeVisible({ timeout: 20_000 })
+    await expect(link).toBeVisible()
     expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
     const path = await download.path()
     expect(readFileSync(path).subarray(0, 5).toString()).toBe('%PDF-')
     expect(download.suggestedFilename()).toMatch(/JIH-/)
+
+    // Later, where staff look: the panel and the customer's card, the same file.
+    const number = (await link.textContent()) ?? ''
+    await dialog.getByRole('button', { name: 'Zavřít' }).last().click()
+    const panelLink = bookingPanel(page).getByRole('button', { name: number })
+    await expect(panelLink).toBeVisible()
+    const [fromPanel] = await Promise.all([page.waitForEvent('download'), panelLink.click()])
+    expect(readFileSync(await fromPanel.path()).equals(readFileSync(path))).toBe(true)
+    await page.goto(centreUrl('jih', `/customers/${booking.customer.id}`))
+    const payments = page.getByRole('region', { name: 'Platby' })
+    const cardLink = payments.getByRole('button', { name: number })
+    await expect(cardLink).toBeVisible()
+    expect((await cardLink.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    const [fromCard] = await Promise.all([page.waitForEvent('download'), cardLink.click()])
+    expect(readFileSync(await fromCard.path()).equals(readFileSync(path))).toBe(true)
   })
 
   test('terminal, and a split of both tenders', async ({ page, request }) => {

@@ -1,17 +1,18 @@
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
-import { isWholeSurplus } from 'src/components/payment/isWholeSurplus'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
-import { MyPaymentDocuments } from './MyPaymentDocuments'
-import { paymentLabel, refundBadge } from './myPayments.format'
-import { PaymentAmount, PaymentDocs, PaymentItem, PaymentSub, PaymentText, TextAction } from './MyPaymentsView.styles'
+import { isWholeSurplus } from './isWholeSurplus'
+import { paymentLabel, refundBadge } from './paymentRow.format'
+import { PaymentAmount, PaymentDocs, PaymentItem, PaymentSub, PaymentText, TextAction } from './PaymentRow.styles'
 
-import type { MyPaymentDto } from 'src/api/model'
+import type { ReactNode } from 'react'
+import type { BillingDocumentDto, MyPaymentDto } from 'src/api/model'
 
 const STATUS_BADGE = {
   pending: { tone: 'neutral', key: 'account.payments.status.pending' },
@@ -21,17 +22,26 @@ const STATUS_BADGE = {
   failed: { tone: 'neutral', key: 'account.payments.status.failed' },
 } as const
 
-type MyPaymentRowProps = { payment: MyPaymentDto; onInvoice: (paymentId: string) => void }
+type PaymentRowProps = {
+  payment: MyPaymentDto
+  // The customer's route or the desk's.
+  documentLink: (document: BillingDocumentDto) => ReactNode
+  // No way to ask for an invoice: an anonymised profile's card is read-only.
+  onInvoice?: (paymentId: string) => void
+}
 
-// One payment (G-P6): what it paid, when and how, the status; a partial refund or late money on its own line; its
-// documents, and "Vystavit fakturu" while it has no invoice.
-export const MyPaymentRow = ({ payment, onInvoice }: MyPaymentRowProps) => {
+// One payment (G-P6, and on the customer card): what it paid, when and how, the status; a partial refund or late money on
+// its own line; its documents, and "Vystavit fakturu" while it has no invoice.
+export const PaymentRow = ({ payment, documentLink, onInvoice }: PaymentRowProps) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const { timezone } = useCentre()
   const badge = STATUS_BADGE[payment.outcome]
   const invoiceable =
-    payment.outcome === 'paid' && payment.invoiceAllowed && !payment.documents.some(({ kind }) => kind === 'invoice')
+    onInvoice !== undefined &&
+    payment.outcome === 'paid' &&
+    payment.invoiceAllowed &&
+    !payment.documents.some(({ kind }) => kind === 'invoice')
   const lateMoney = payment.outcome === 'returned' && !isWholeSurplus(payment)
   const date = formatCalendarDate(payment.paidAt ?? payment.createdAt, timezone, i18n.language)
   return (
@@ -67,7 +77,9 @@ export const MyPaymentRow = ({ payment, onInvoice }: MyPaymentRowProps) => {
       )}
       {(payment.documents.length > 0 || invoiceable) && (
         <PaymentDocs>
-          <MyPaymentDocuments documents={payment.documents} />
+          {payment.documents.map((document) => (
+            <Fragment key={document.id}>{documentLink(document)}</Fragment>
+          ))}
           {invoiceable && (
             <TextAction
               onClick={() => {

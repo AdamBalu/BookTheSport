@@ -11,11 +11,12 @@ import { ListSurface } from 'src/components/ListSurface.styles'
 import { Narrow } from 'src/components/order-confirmation/OrderConfirmation.styles'
 import { PageStack } from 'src/components/PageStack'
 import { CardPaperButton } from 'src/components/PaperButton'
+import { MyDocumentLink } from 'src/components/payment/MyDocumentLink'
+import { PaymentRow } from 'src/components/payment/PaymentRow'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
 
 import { MyInvoiceDialog } from './MyInvoiceDialog'
-import { MyPaymentRow } from './MyPaymentRow'
 import { useMyPaymentPages } from './myPayments.queries'
 import { MyPaymentsSkeleton } from './MyPaymentsSkeleton'
 import { DesktopTitle } from './MyPaymentsView.styles'
@@ -55,9 +56,10 @@ export const MyPaymentsView = () => {
       <>
         <ListSurface>
           {payments.map((payment) => (
-            <MyPaymentRow
+            <PaymentRow
               key={payment.id}
               payment={payment}
+              documentLink={(document) => <MyDocumentLink document={document} />}
               onInvoice={(id) => {
                 setInvoicing({ id, open: true })
               }}

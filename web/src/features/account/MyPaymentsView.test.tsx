@@ -91,10 +91,10 @@ describe('MyPaymentsView', () => {
     expect(invoiced.queryByRole('button', { name: 'Issue an invoice' })).not.toBeInTheDocument()
   })
 
-  it('shows no link for a document that is not ready', async () => {
+  it('past its retention the number stays with no link; nothing waits', async () => {
     renderList([paid({ documents: [receipt(false)] })])
 
-    expect(await screen.findByText('The document is being prepared')).toBeInTheDocument()
+    expect(await screen.findByText('Document TEST-1a2b3c4d: the PDF is no longer available.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'TEST-1a2b3c4d' })).not.toBeInTheDocument()
   })
 

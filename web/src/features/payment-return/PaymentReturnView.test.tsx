@@ -87,13 +87,11 @@ describe('PaymentReturnView', () => {
     expect(screen.getByRole('link', { name: 'My bookings' })).toBeInTheDocument()
   })
 
-  it('says the document is on its way until it is rendered', async () => {
-    renderReturn([paid({ documents: [receipt(false)] })])
+  it('stops asking once it is paid: the document is there from the first answer', async () => {
+    const { calls } = renderReturn([paid({ documents: [receipt(true)] })])
 
-    expect(await screen.findByRole('heading', { name: 'Paid' })).toBeInTheDocument()
-    expect(
-      await screen.findByText("The document is being prepared. You'll find it in My payments."),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /TEST-1a2b3c4d/ })).toBeInTheDocument()
+    expect(calls).toHaveLength(1)
   })
 
   it('shows a paid debt as a plain result', async () => {
@@ -342,11 +340,6 @@ describe('PaymentReturnView for a top-up', () => {
     expect(await screen.findByText(/^CZK\s1,990$/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'TEST-1a2b3c4d' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to credit' })).toHaveAttribute('href', WALLET_ROUTE)
-  })
-
-  it('says the receipt is on its way until it is rendered', async () => {
-    renderTopUp([topUp({ status: 'paid', outcome: 'paid', documents: [receipt(false)] })])
-    expect(await screen.findByText(/document is being prepared/i)).toBeInTheDocument()
   })
 
   it.each([

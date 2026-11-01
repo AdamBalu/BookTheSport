@@ -278,12 +278,7 @@ test.describe('credit on staff lists', () => {
       await expect(row).toContainText('Výplata kreditu')
       await expect(row).toContainText('Hotově')
       await expect(row).toContainText('Vráceno')
-      await expect(
-        row
-          .getByRole('button')
-          .or(row.getByText('Doklad se připravuje', { exact: false }))
-          .first(),
-      ).toBeVisible()
+      await expect(row.getByRole('button').first()).toBeVisible()
     } finally {
       await admin.json('PATCH', '/credit-settings', 200, { payoutAllowed: false })
       await sweepWalkIns(admin, [walkIn.id])

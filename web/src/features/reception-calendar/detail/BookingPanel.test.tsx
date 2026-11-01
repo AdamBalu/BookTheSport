@@ -58,6 +58,50 @@ const started = (extra: Partial<ReceptionBookingDto> = {}) => {
   }
 }
 
+describe('the payments on a booking', () => {
+  freezeDate(NOW)
+
+  const receipt = {
+    id: 'd0000000-0000-4000-8000-000000000001',
+    number: 'JIH-2026-000127',
+    kind: 'receipt' as const,
+    issuedAt: '2026-10-20T10:00:00.000Z',
+    totalMinor: 30000,
+    currency: 'CZK',
+    testMode: false,
+    ready: true,
+  }
+
+  it('lists each with the amount, the method and the document, whatever day it was paid', async () => {
+    open(() =>
+      panelBooking(ID, {
+        payments: [
+          {
+            id: 'c3000000-0000-4000-8000-000000000001',
+            tender: 'cash',
+            amountMinor: 30000,
+            paidAt: '2026-10-20T10:00:00.000Z',
+            documents: [receipt],
+          },
+        ],
+      }),
+    )
+    const inside = await panel()
+
+    expect(await inside.findByRole('heading', { name: 'Payments' })).toBeInTheDocument()
+    expect(inside.getByText(/cash$/)).toBeInTheDocument()
+    expect(inside.getByRole('button', { name: 'JIH-2026-000127' })).toBeInTheDocument()
+  })
+
+  it('has no block with no payment', async () => {
+    open(() => panelBooking(ID))
+    const inside = await panel()
+
+    expect(await inside.findByText('Tomáš Dvořák')).toBeInTheDocument()
+    expect(inside.queryByRole('heading', { name: 'Payments' })).not.toBeInTheDocument()
+  })
+})
+
 describe('the booking panel', () => {
   freezeDate(NOW)
   beforeEach(() => {

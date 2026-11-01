@@ -60,8 +60,7 @@ test('"Dobít kredit" from the card: cash, the new figure and the receipt', asyn
   await dialog.getByRole('button', { name: /^Dobít 500\sKč$/ }).click()
 
   await expect(dialog.getByText('Dobito hotově')).toBeVisible()
-  // The PDF renders in `payments-work`, which no stack runs: until then the one line that its link replaces.
-  await expect(dialog.getByText('Doklad se připravuje.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /^JIH-/ })).toBeVisible()
   await dialog.getByRole('button', { name: 'Zavřít' }).last().click()
 
   await expect(row(page)).toContainText(/1\s500\sKč/)
@@ -126,7 +125,6 @@ test('as test-reception-refund a payout goes through with the setting on', async
 
   await expect(dialog).toBeHidden({ timeout: 10_000 })
   await expect(drawer(page).getByText('Výplata kreditu · hotově')).toBeVisible()
-  await expect(drawer(page).getByText('Doklad se připravuje.')).toBeVisible()
   expect((await creditOf(page, ROMAN)).balanceMinor).toBe(0)
 })
 

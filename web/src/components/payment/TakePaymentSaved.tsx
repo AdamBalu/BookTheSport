@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 
-import { ReceiptLine } from './ReceiptLine'
+import { DocumentDownload } from './DocumentDownload'
 
 import type { RecordedPaymentDto, RecordedPaymentsDto } from 'src/api/model'
 
@@ -54,7 +54,7 @@ export const TakePaymentSaved = ({ saved, noTotal = false }: { saved: RecordedPa
         ))}
       </Tight>
       {saved.payments.map((payment) => (
-        <ReceiptLine key={payment.id} paymentId={payment.id} receipt={payment.receipt} />
+        <DocumentDownload key={payment.id} document={payment.receipt} />
       ))}
     </>
   )

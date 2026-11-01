@@ -222,19 +222,24 @@ describe('TakePaymentDialog (G-P3)', () => {
     expect(inside.getByRole('button', { name: /JIH-2026-000123/ })).toBeInTheDocument()
   })
 
-  it('saved before the PDF is rendered: one line, which the link replaces when it is ready', async () => {
-    const payment = recordedPayment()
-    const notReady = recordedPayment({ receipt: { ...payment.receipt, ready: false } })
+  it('saved: the document is a link at once, and a click downloads it with the bearer', async () => {
+    const seen: (string | null)[] = []
     server.use(
-      http.get(`http://localhost/api/reception/payments/${payment.id}`, () =>
-        HttpResponse.json({ documents: [payment.receipt] }),
-      ),
+      http.get('http://localhost/api/reception/billing-documents/:id/pdf', ({ request }) => {
+        seen.push(request.headers.get('Authorization'))
+        return new HttpResponse(new Blob(['%PDF-']), { headers: { 'Content-Type': 'application/pdf' } })
+      }),
     )
-    const { user } = open({ due: () => deskDue([bookingItem]), record: () => [notReady] })
+    const { user } = open({ due: () => deskDue([bookingItem]) })
     const inside = await dialog()
     await user.click(await submit(inside, /Take CZK\s370/))
 
-    expect(await inside.findByRole('button', { name: /JIH-2026-000123/ })).toBeInTheDocument()
+    await user.click(await inside.findByRole('button', { name: /JIH-2026-000123/ }))
+
+    await waitFor(() => {
+      expect(seen).toHaveLength(1)
+    })
+    expect(seen[0]).toMatch(/^Bearer /)
     expect(inside.queryByText('The document is being prepared.')).not.toBeInTheDocument()
   })
 

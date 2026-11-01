@@ -110,7 +110,6 @@
       "severalBookings_one": "{{count}} booking",
       "severalBookings_other": "{{count}} bookings",
       "withFee": "{{name}} + debt",
-      "documentPreparing": "The document is being prepared",
       "returnedNote": "The payment arrived after the booking had expired",
       "returnedProductNote": "The payment arrived, but the product could no longer be issued",
       "status": {
@@ -414,7 +413,7 @@
     "PAYMENT_AMOUNT_MISMATCH": "The amounts do not add up. Check the sums and try again.",
     "INVOICE_EXISTS": "This payment already has an invoice.",
     "INVOICE_NOT_AVAILABLE": "This payment went back, so it cannot have an invoice.",
-    "DOCUMENT_NOT_READY": "The document is still being prepared. Try again in a moment.",
+    "DOCUMENT_RENDER_FAILED": "The document could not be prepared. Try again.",
     "PAYMENT_KEY_MISSING": "The backup holds payment gateway access sealed with a key the system no longer has. Nothing has changed.",
     "CREDIT_TOP_UP_AMOUNT_INVALID": "This amount cannot be topped up. Check it and try again.",
     "CREDIT_TOP_UP_OFF": "Credit top-ups are off right now. Nothing was recorded.",
@@ -2614,6 +2613,11 @@
     }
   },
   "customerCard": {
+    "payments": {
+      "title": "Payments",
+      "none": "No payments here yet.",
+      "loadError": "The payments could not be loaded."
+    },
     "today": "Today",
     "notFound": "We could not find this customer.",
     "toList": "Customer list",
@@ -3445,6 +3449,7 @@
       "line": "Pick a free time · {{name}}"
     },
     "panel": {
+      "payments": "Payments",
       "benefit": {
         "pending_one": "{{provider}} · {{count}} card to verify",
         "pending_other": "{{provider}} · {{count}} cards to verify",
@@ -3924,7 +3929,7 @@
       "credit": "From credit",
       "terminal": "On the terminal",
       "paid": "Paid",
-      "preparing": "The document is being prepared.",
+      "documentGone": "Document {{number}}: the PDF is no longer available.",
       "downloadFailed": "The document could not be downloaded. Please try again.",
       "voucher": "From the voucher"
     },
@@ -4139,8 +4144,7 @@
     "paid": {
       "title": "Paid",
       "debt": "Your debt of {{price}} is paid.",
-      "document": "Document {{number}}",
-      "documentLater": "The document is being prepared. You'll find it in My payments."
+      "document": "Document {{number}}"
     },
     "cancelled": {
       "title": "The payment is cancelled",

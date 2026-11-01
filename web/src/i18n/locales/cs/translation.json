@@ -111,7 +111,6 @@
       "severalBookings_few": "{{count}} rezervace",
       "severalBookings_other": "{{count}} rezervací",
       "withFee": "{{name}} + dluh",
-      "documentPreparing": "Doklad se připravuje",
       "returnedNote": "Platba dorazila po vypršení rezervace",
       "returnedProductNote": "Platba dorazila, ale produkt už nešlo vydat",
       "status": {
@@ -417,7 +416,7 @@
     "PAYMENT_AMOUNT_MISMATCH": "Částky nesedí. Zkontrolujte je a zkuste to znovu.",
     "INVOICE_EXISTS": "K této platbě už faktura existuje.",
     "INVOICE_NOT_AVAILABLE": "Tato platba se vrátila, fakturu k ní vystavit nejde.",
-    "DOCUMENT_NOT_READY": "Doklad se ještě připravuje. Zkuste to za chvíli.",
+    "DOCUMENT_RENDER_FAILED": "Doklad se teď nepodařilo připravit. Zkuste to znovu.",
     "PAYMENT_KEY_MISSING": "Záloha obsahuje přístup k platební bráně zašifrovaný klíčem, který už systém nemá. Nic se nezměnilo.",
     "CREDIT_TOP_UP_AMOUNT_INVALID": "Tuto částku nejde dobít. Zkontrolujte ji a zkuste to znovu.",
     "CREDIT_TOP_UP_OFF": "Dobíjení kreditu je teď vypnuté. Nic jsme nezapsali.",
@@ -2695,6 +2694,11 @@
     }
   },
   "customerCard": {
+    "payments": {
+      "title": "Platby",
+      "none": "Zatím tu žádná platba není.",
+      "loadError": "Platby se nepodařilo načíst."
+    },
     "today": "Dnes",
     "notFound": "Tohoto zákazníka jsme nenašli.",
     "toList": "Seznam zákazníků",
@@ -3545,6 +3549,7 @@
       "line": "Vyberte volný termín · {{name}}"
     },
     "panel": {
+      "payments": "Platby",
       "benefit": {
         "pending_one": "{{provider}} · {{count}} karta k ověření",
         "pending_few": "{{provider}} · {{count}} karty k ověření",
@@ -4046,7 +4051,7 @@
       "credit": "Z kreditu",
       "terminal": "Na terminálu",
       "paid": "Zaplaceno",
-      "preparing": "Doklad se připravuje.",
+      "documentGone": "Doklad {{number}}: PDF už není k dispozici.",
       "downloadFailed": "Doklad se nepodařilo stáhnout. Zkuste to znovu.",
       "voucher": "Z poukazu"
     },
@@ -4265,8 +4270,7 @@
     "paid": {
       "title": "Zaplaceno",
       "debt": "Dluh {{price}} je zaplacený.",
-      "document": "Doklad {{number}}",
-      "documentLater": "Doklad se připravuje. Najdete ho v Mých platbách."
+      "document": "Doklad {{number}}"
     },
     "cancelled": {
       "title": "Platba je zrušená",
