@@ -63,7 +63,7 @@ test.describe('sign-up and onboarding (AUTH-1, AUTH-2, GDPR-3)', () => {
     await page.waitForURL(centreUrl('jih', '/profile'))
     await expect(page.getByText('Profil je připravený.')).toBeVisible()
     await expect(profileHeading(page, 'cs')).toBeVisible()
-    await expect(page.getByText('Eva Testová')).toBeVisible()
+    await expect(page.getByRole('main').getByText('Eva Testová')).toBeVisible()
     await expect(page.getByText(`${email} · +420 603 111 222`)).toBeVisible()
     await expect(page.getByRole('switch', { name: 'Novinky a nabídky centra' })).toBeChecked()
 
@@ -81,14 +81,14 @@ test.describe('one login, a profile per centre (AUTH-1, NFR-7)', () => {
     await page.goto(centreUrl('jih', '/profile'))
     await signInThroughKeycloak(page, 'test-customer')
     await page.waitForURL(centreUrl('jih', '/profile'))
-    await expect(page.getByText('Jana Nováková')).toBeVisible()
+    await expect(page.getByRole('main').getByText('Jana Nováková')).toBeVisible()
     await expect(page.getByText('test-customer@example.com · +420 604 123 456')).toBeVisible()
 
     await page.goto(centreUrl('sever', '/profile'))
     await page.waitForURL(centreUrl('sever', '/profile'))
     await expect(profileHeading(page, 'en')).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-    await expect(page.getByText('Jana Novakova')).toBeVisible()
+    await expect(page.getByRole('main').getByText('Jana Novakova')).toBeVisible()
     await expect(page.getByText('test-customer@example.com · +421 905 123 456')).toBeVisible()
     await expect(page.getByText('+420 604 123 456')).toHaveCount(0)
   })
@@ -164,7 +164,7 @@ test.describe('desk profiles (AUTH-5, ADR-0008)', () => {
     await expect(
       page.getByText('Na recepci evidují profil se stejným telefonem. Požádejte recepci, ať ho s vaším účtem propojí.'),
     ).toBeVisible()
-    await expect(page.getByText('Petra Telefonní')).toBeVisible()
+    await expect(page.getByRole('main').getByText('Petra Telefonní')).toBeVisible()
     await expect(page.getByText('Petr Novák')).toHaveCount(0)
     await expect(page.getByRole('switch', { name: 'Novinky a nabídky centra' })).not.toBeChecked()
   })

@@ -9,7 +9,6 @@ import { server } from 'src/test/server'
 
 import { CustomerLayout } from './CustomerLayout'
 import { HOME_ROUTE, MY_BOOKINGS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE, START_ROUTE } from './routes'
-import { SIDE_NAV_FROM } from './useSideNav'
 
 const scriptName = 'Sportcentrum <script>alert(1)</script>'
 
@@ -23,9 +22,9 @@ describe('CustomerLayout', () => {
 
     expect(screen.getByText(jihCentre.name)).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Profile' })).not.toHaveLength(0)
-    // The desktop top bar is hidden at jsdom's width; its account menu still renders.
-    expect(await screen.findByRole('button', { name: /^Account/, hidden: true })).toBeInTheDocument()
-    // One text link to the profile, the phone's tab: the desktop bar has only the account menu.
+    // The desktop top bar is hidden at jsdom's width; its account link still renders.
+    expect(await screen.findByRole('link', { name: /^Account/, hidden: true })).toBeInTheDocument()
+    // One text link to the profile, the phone's tab: the desktop bar has only the account link.
     expect(screen.getAllByRole('link', { name: 'Profile', hidden: true })).toHaveLength(1)
   })
 
@@ -52,13 +51,13 @@ describe('CustomerLayout', () => {
     expect(navigations).toHaveLength(1)
     expect(navigations[0]?.closest('header')).not.toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Account/, hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Account/, hidden: true })).not.toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in', hidden: true }))
     expect(auth.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ state: { returnTo: START_ROUTE } }))
     unmount()
 
     renderWithProviders(<CustomerLayout />)
-    expect(await screen.findByRole('button', { name: /^Account/, hidden: true })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Account/, hidden: true })).toBeInTheDocument()
     const tabBar = screen.getByRole('navigation', { name: 'Main navigation' })
     expect(tabBar.closest('header')).toBeNull()
     expect(within(tabBar).getByRole('link', { name: 'Profile' })).toHaveAttribute('href', PROFILE_ROUTE)
@@ -100,126 +99,26 @@ describe('CustomerLayout', () => {
 
     server.use(meHandler(() => customerMe))
     renderWithProviders(<CustomerLayout />)
-    expect(await screen.findByRole('button', { name: /^Účet/, hidden: true })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Účet/, hidden: true })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Správa', hidden: true })).not.toBeInTheDocument()
   })
 
-  describe('on a wide screen', () => {
-    const stubWindow = (width: number) => {
-      vi.spyOn(window, 'matchMedia').mockImplementation(
-        (query: string) =>
-          ({
-            matches: Number(/min-width: (\d+)px/.exec(query)?.[1] ?? Infinity) <= width,
-            media: query,
-            onchange: null,
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-            dispatchEvent: vi.fn(),
-            // MUI's useMediaQuery still subscribes through the legacy listener pair.
-            ...Object.fromEntries(['addListener', 'removeListener'].map((name) => [name, vi.fn()])),
-          }) as unknown as MediaQueryList,
-      )
-    }
+  it('drives the top bar from the same list as the tabs, with the profile behind the account', async () => {
+    renderWithProviders(<CustomerLayout />, { route: MY_BOOKINGS_ROUTE })
 
-    beforeEach(() => {
-      window.localStorage.clear()
-    })
-
-    afterEach(() => {
-      vi.restoreAllMocks()
-    })
-
-    it("draws the side navigation only where the calendar's left margin holds it", async () => {
-      // 2080 px cap, 24 px page inset, 16 + 208 + 16 px of card and gaps, 17 px of classic scrollbar.
-      expect(SIDE_NAV_FROM).toBe(2529)
-      stubWindow(SIDE_NAV_FROM - 1)
-      const { unmount } = renderWithProviders(<CustomerLayout />)
-      expect(await screen.findByRole('button', { name: /^Account/, hidden: true })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Collapse menu', hidden: true })).not.toBeInTheDocument()
-      unmount()
-
-      stubWindow(SIDE_NAV_FROM)
-      renderWithProviders(<CustomerLayout />)
-      expect(await screen.findByRole('button', { name: 'Collapse menu', hidden: true })).toBeInTheDocument()
-    })
-
-    it('drives the side navigation from the same list as the tabs, with the profile behind the account', async () => {
-      stubWindow(SIDE_NAV_FROM)
-      renderWithProviders(<CustomerLayout />, { route: MY_BOOKINGS_ROUTE })
-
-      const banner = screen.getByRole('banner', { hidden: true })
-      const side = within(banner).getByRole('navigation', { name: 'Main navigation', hidden: true })
-      expect(await within(side).findByRole('link', { name: 'My bookings', hidden: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      )
-      expect(within(side).getByRole('link', { name: 'Book', hidden: true })).toBeInTheDocument()
-      expect(within(side).getByRole('link', { name: 'Credit', hidden: true })).toBeInTheDocument()
-      expect(within(side).queryByRole('link', { name: 'Profile', hidden: true })).not.toBeInTheDocument()
-      expect(await within(banner).findByRole('button', { name: /^Account/, hidden: true })).toHaveAttribute(
-        'aria-haspopup',
-        'menu',
-      )
-    })
-
-    it('gives a guest the sign-in in place of the account', async () => {
-      stubWindow(SIDE_NAV_FROM)
-      const { auth } = renderWithProviders(<CustomerLayout />, { signedIn: false })
-
-      expect(screen.queryByRole('button', { name: /^Account/, hidden: true })).not.toBeInTheDocument()
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Sign in', hidden: true }))
-      expect(auth.signinRedirect).toHaveBeenCalledWith(expect.objectContaining({ state: { returnTo: START_ROUTE } }))
-    })
-
-    it('opens expanded, collapses, and remembers the choice on this device', async () => {
-      stubWindow(SIDE_NAV_FROM)
-      const user = userEvent.setup()
-      const { unmount } = renderWithProviders(<CustomerLayout />)
-
-      const collapse = await screen.findByRole('button', { name: 'Collapse menu', hidden: true })
-      expect(collapse).toHaveAttribute('aria-expanded', 'true')
-      await user.click(collapse)
-      expect(screen.getByRole('button', { name: 'Expand menu', hidden: true })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      )
-      unmount()
-
-      const remembered = renderWithProviders(<CustomerLayout />)
-      await user.click(await screen.findByRole('button', { name: 'Expand menu', hidden: true }))
-      expect(screen.getByRole('button', { name: 'Collapse menu', hidden: true })).toBeInTheDocument()
-      remembered.unmount()
-
-      renderWithProviders(<CustomerLayout />)
-      expect(await screen.findByRole('button', { name: 'Collapse menu', hidden: true })).toBeInTheDocument()
-    })
-
-    it('still opens and collapses when the device refuses its storage', async () => {
-      stubWindow(SIDE_NAV_FROM)
-      const blocked = () => {
-        throw new Error('blocked')
-      }
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
-      renderWithProviders(<CustomerLayout />)
-
-      await userEvent.setup().click(await screen.findByRole('button', { name: 'Collapse menu', hidden: true }))
-      expect(screen.getByRole('button', { name: 'Expand menu', hidden: true })).toBeInTheDocument()
-    })
-
-    it('keeps each name in its rail entry for focus to reveal, never as a browser title', async () => {
-      stubWindow(SIDE_NAV_FROM)
-      const user = userEvent.setup()
-      renderWithProviders(<CustomerLayout />)
-      await user.click(await screen.findByRole('button', { name: 'Collapse menu', hidden: true }))
-
-      const banner = screen.getByRole('banner', { hidden: true })
-      const credit = within(banner).getByRole('link', { name: 'Credit', hidden: true })
-      expect(within(credit).getByText('Credit')).toBeInTheDocument()
-      expect(banner.querySelector('[title]')).toBeNull()
-      credit.focus()
-      expect(credit).toHaveFocus()
-    })
+    const banner = screen.getByRole('banner', { hidden: true })
+    const nav = within(banner).getByRole('navigation', { name: 'Main navigation', hidden: true })
+    expect(await within(nav).findByRole('link', { name: 'My bookings', hidden: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(within(nav).getByRole('link', { name: 'Book', hidden: true })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Credit', hidden: true })).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Profile', hidden: true })).not.toBeInTheDocument()
+    expect(await within(banner).findByRole('link', { name: /^Account/, hidden: true })).toHaveAttribute(
+      'href',
+      PROFILE_ROUTE,
+    )
   })
 
   const renderAt = (route: string) =>

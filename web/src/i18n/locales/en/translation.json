@@ -1,14 +1,10 @@
 {
   "nav": {
     "label": "Main navigation",
-    "collapse": "Collapse menu",
-    "expand": "Expand menu",
     "home": "{{centre}} – home page",
     "profile": "Profile",
     "staff": "Staff",
     "account": "Account",
-    "profileSettings": "Profile settings",
-    "theme": "Theme",
     "signOut": "Sign out",
     "menu": "Menu",
     "settings": "Settings",

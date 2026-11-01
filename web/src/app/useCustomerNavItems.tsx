@@ -5,7 +5,7 @@ import { CalendarIcon, SettingsIcon, TicketIcon, UserIcon, WalletIcon } from 'sr
 
 import { BOOK_ROUTE, MY_BOOKINGS_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE, WALLET_ROUTE } from './routes'
 
-// The one list behind the phone's tab bar, the desktop's top bar and its side navigation. Staff get their way back to
+// The one list behind the phone's tab bar, and the desktop's top bar. Staff get their way back to
 // the staff shell, and the customer sections only when they have a profile here (never customer onboarding).
 export const useCustomerNavItems = () => {
   const { t } = useTranslation()
@@ -23,5 +23,3 @@ export const useCustomerNavItems = () => {
     ...(isStaff ? [{ to: STAFF_HOME_ROUTE, icon: <SettingsIcon />, label: t('nav.admin') }] : []),
   ]
 }
-
-export type CustomerNavItem = ReturnType<typeof useCustomerNavItems>[number]

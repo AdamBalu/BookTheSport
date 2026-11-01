@@ -8,9 +8,8 @@ import { ShellOutlet } from 'src/components/ShellOutlet'
 import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 
-import { AccountMenu } from './AccountMenu'
+import { AccountLink } from './AccountLink'
 import { Main, Shell, TabBar, TabLink, TopBar, TopBarLogo, TopNav, TopNavLink } from './CustomerLayout.styles'
-import { CustomerSideNav } from './CustomerSideNav'
 import {
   BOOK_ACTIVITY_ROUTE,
   BOOK_ROUTE,
@@ -20,12 +19,10 @@ import {
   PROFILE_ROUTE,
 } from './routes'
 import { useCustomerNavItems } from './useCustomerNavItems'
-import { useSideNavFits } from './useSideNav'
 
-// Customer shell (screen-customer-nav, screen-account-profile): phone bottom tab bar; desktop floating top bar, or the
-// side navigation where the page's left margin holds it. A guest (the public pages, screen-public-home) gets
-// "Přihlásit se" and no tab bar. The desktop reaches the profile through the account menu alone (owner 2026-11-01); the
-// phone keeps its tab.
+// Customer shell (screen-customer-nav, screen-account-profile): phone bottom tab bar; desktop floating top bar at every
+// width. A guest (the public pages, screen-public-home) gets "Přihlásit se" and no tab bar. The desktop reaches the
+// profile through the account link alone (owner 2026-11-01); the phone keeps its tab.
 export const CustomerLayout = () => {
   const { t } = useTranslation()
   const auth = useAuth()
@@ -39,26 +36,21 @@ export const CustomerLayout = () => {
   useApplyProfileLanguage(profile?.language)
   const items = useCustomerNavItems()
   const desktopItems = items.filter(({ to }) => to !== PROFILE_ROUTE)
-  const sideNavFits = useSideNavFits()
   return (
     <Shell>
-      {sideNavFits ? (
-        <CustomerSideNav items={desktopItems} guest={guest} />
-      ) : (
-        <TopBar>
-          <TopBarLogo />
-          <TopNav aria-label={t('nav.label')}>
-            {desktopItems.map(({ to, icon, label }) => (
-              <TopNavLink key={to} to={to}>
-                {icon}
-                {label}
-              </TopNavLink>
-            ))}
-          </TopNav>
-          <AccountMenu placement="bar" />
-          {guest && <SignInButton />}
-        </TopBar>
-      )}
+      <TopBar>
+        <TopBarLogo />
+        <TopNav aria-label={t('nav.label')}>
+          {desktopItems.map(({ to, icon, label }) => (
+            <TopNavLink key={to} to={to}>
+              {icon}
+              {label}
+            </TopNavLink>
+          ))}
+        </TopNav>
+        <AccountLink />
+        {guest && <SignInButton />}
+      </TopBar>
       <Main page={page}>
         <ShellOutlet />
       </Main>

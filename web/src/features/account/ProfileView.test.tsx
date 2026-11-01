@@ -135,7 +135,7 @@ describe('ProfileView document status', () => {
   it('shows no row without a status', async () => {
     renderStatuses([])
 
-    expect(await screen.findByText('Jana Nováková')).toBeInTheDocument()
+    expect(await within(screen.getByRole('main', { hidden: true })).findByText('Jana Nováková')).toBeInTheDocument()
     expect(screen.queryByText(/Studenti/)).not.toBeInTheDocument()
     expect(screen.queryByText(/recepci/)).not.toBeInTheDocument()
   })
@@ -145,7 +145,7 @@ describe('ProfileView', () => {
   it('shows the profile at this centre', async () => {
     renderProfile()
 
-    expect(await screen.findByText('Jana Nováková')).toBeInTheDocument()
+    expect(await within(screen.getByRole('main', { hidden: true })).findByText('Jana Nováková')).toBeInTheDocument()
     expect(screen.getByText('test-customer@example.com · +420 604 123 456')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'English' })).toBeChecked()
     expect(screen.getByRole('switch', { name: 'News and offers from the centre' })).not.toBeChecked()
@@ -265,7 +265,7 @@ describe('ProfileView', () => {
 
   it('signs out and clears the cached data first', async () => {
     const { user, auth, queryClient } = renderProfile()
-    await screen.findByText('Jana Nováková')
+    await within(screen.getByRole('main', { hidden: true })).findByText('Jana Nováková')
 
     await signOutAndExpectCleared(user, auth, queryClient)
   })
