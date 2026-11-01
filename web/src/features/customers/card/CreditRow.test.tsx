@@ -228,7 +228,7 @@ describe('"Top up credit" among the card actions', () => {
   const renderActions = (credit: Partial<CustomerCreditDto>) => {
     mockViewport('desktop')
     server.use(...creditHandlers({ credit: () => creditOf(credit) }))
-    renderWithProviders(<CardActionRow card={evaCard('reception')} />)
+    renderWithProviders(<CardActionRow onSell={() => undefined} card={evaCard('reception')} />)
   }
 
   it('is there while the centre offers top-ups', async () => {

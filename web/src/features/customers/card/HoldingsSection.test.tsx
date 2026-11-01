@@ -1,0 +1,263 @@
+import { http, HttpResponse } from 'msw'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+import { evaCard } from 'src/test/mocks/customerCard.mock'
+import {
+  holdingsHandlers,
+  mix8,
+  noHoldings,
+  seenHoldings,
+  squash10,
+  voidPreviewOf,
+  voucher1000,
+  yearly,
+} from 'src/test/mocks/holdings.mock'
+import { meHandler, staffMe } from 'src/test/mocks/me.mock'
+import { panelBooking } from 'src/test/mocks/receptionPanel.mock'
+import { renderWithProviders } from 'src/test/render'
+import { server } from 'src/test/server'
+import { mockViewport } from 'src/test/viewport'
+
+import { HoldingsSection } from './HoldingsSection'
+
+import type { MeDto } from 'src/api/model'
+
+const everything = { passes: [squash10, mix8], memberships: [yearly], vouchers: [voucher1000] }
+const BOOKING_ID = 'b0000000-0000-4000-8000-000000000041'
+
+type Options = Parameters<typeof holdingsHandlers>[0] & { role?: 'reception' | 'centre_admin'; canRefund?: boolean }
+
+const withRefund = (role: 'reception' | 'centre_admin', canRefund: boolean): MeDto => {
+  const me = staffMe(role)
+  return { ...me, staff: me.staff && { ...me.staff, canRefund } }
+}
+
+const open = ({ role = 'reception', canRefund = false, holdings = () => everything, ...scenario }: Options = {}) => {
+  const seen = seenHoldings()
+  server.use(
+    meHandler(() => withRefund(role, canRefund)),
+    ...holdingsHandlers({ holdings, seen, ...scenario }),
+  )
+  renderWithProviders(<HoldingsSection card={evaCard(role)} />)
+  return { seen, user: userEvent.setup() }
+}
+
+const openMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(await screen.findByRole('button', { name: `More actions · ${name}` }))
+}
+
+describe('the holdings on the customer card (G-V9)', () => {
+  beforeEach(() => {
+    mockViewport('desktop')
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  it('reads as drawn: one service as a figure, several as lines, the vouchers in their own block', async () => {
+    open()
+    expect(await screen.findByText('7 of 10 uses')).toBeInTheDocument()
+    expect(screen.getByText('Mix 8')).toBeInTheDocument()
+    expect(screen.getByText('3 of 5')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Draw a use' })).toBeInTheDocument()
+    expect(screen.getByText(/Member prices · booking 21 days ahead/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Vouchers bought' })).toBeInTheDocument()
+    expect(screen.getByText(/••••3F7K/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Print the voucher' })).toBeInTheDocument()
+    expect(screen.getByText(/CZK\s800 left/u)).toBeInTheDocument()
+  })
+
+  it('nothing held: one line, and no vouchers block', async () => {
+    open({ holdings: () => noHoldings })
+    expect(await screen.findByText('No passes or memberships.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Vouchers bought' })).not.toBeInTheDocument()
+  })
+
+  it('what ended sits behind "Skončené" and says how', async () => {
+    const { user } = open({
+      holdings: () => ({
+        passes: [{ ...squash10, state: 'expired', validUntil: '2026-08-31' }],
+        memberships: [{ ...yearly, state: 'void' }],
+        vouchers: [],
+      }),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Ended (2)' }))
+    expect(screen.getByText(/Expired .* · 7 of 10 left/)).toBeInTheDocument()
+    expect(screen.getByText('Refunded')).toBeInTheDocument()
+  })
+
+  it('a preparing voucher has its badge and no print button', async () => {
+    open({ holdings: () => ({ ...noHoldings, vouchers: [{ ...voucher1000, last4: null, state: 'preparing' }] }) })
+    expect(await screen.findByText('Being prepared')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Print the voucher' })).not.toBeInTheDocument()
+  })
+
+  it('hides "Vrátit a zrušit" on a pass that is not refundable or comes from a membership', async () => {
+    open({
+      role: 'reception',
+      canRefund: true,
+      holdings: () => ({
+        ...noHoldings,
+        passes: [
+          { ...squash10, refundable: false },
+          { ...mix8, fromMembership: true },
+        ],
+      }),
+    })
+    await screen.findByText('7 of 10 uses')
+    expect(screen.queryByRole('button', { name: /^More actions/ })).not.toBeInTheDocument()
+  })
+
+  it('gates "Upravit vstupy" to a centre admin, present and absent', async () => {
+    const reception = open({ role: 'reception', holdings: () => ({ ...noHoldings, passes: [squash10] }) })
+    await openMenu(reception.user, 'Squash 10×')
+    expect(await screen.findByRole('menuitem', { name: 'Refund and void' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Adjust uses' })).not.toBeInTheDocument()
+  })
+
+  it('a centre admin adjusts a service: what remains moves, and a reason is asked for', async () => {
+    const { seen, user } = open({ role: 'centre_admin', holdings: () => ({ ...noHoldings, passes: [mix8] }) })
+    await openMenu(user, 'Mix 8')
+    await user.click(await screen.findByRole('menuitem', { name: 'Adjust uses' }))
+    const inside = within(await screen.findByRole('dialog', { name: 'Adjust uses' }))
+
+    await user.click(inside.getByRole('button', { name: 'More' }))
+    expect(inside.getByText('4 of 5')).toBeInTheDocument()
+    await user.click(inside.getByRole('button', { name: 'Adjust uses' }))
+    expect(await inside.findByText('Choose a reason.')).toBeInTheDocument()
+    expect(seen.adjusts).toHaveLength(0)
+
+    await user.click(inside.getByRole('button', { name: /^Reason/ }))
+    await user.click(await screen.findByRole('option', { name: 'Goodwill' }))
+    await user.click(inside.getByRole('button', { name: 'Adjust uses' }))
+    await waitFor(() => {
+      expect(seen.adjusts[0]).toMatchObject({ allowanceId: mix8.allowances[0]?.id, delta: 1, reason: 'goodwill' })
+    })
+  })
+
+  it('"Odečíst vstup" draws a service that cannot be booked, more than is left caught before sending', async () => {
+    const { seen, user } = open({ holdings: () => ({ ...noHoldings, passes: [mix8] }) })
+    await user.click(await screen.findByRole('button', { name: 'Draw a use' }))
+    const inside = within(await screen.findByRole('dialog', { name: 'Draw a use' }))
+    expect(inside.getByText('Mix 8 · Sauna · 1 of 1 left')).toBeInTheDocument()
+
+    const count = inside.getByLabelText('Number of uses')
+    await user.clear(count)
+    await user.type(count, '2')
+    expect(inside.getByText('Only 1 use left.')).toBeInTheDocument()
+    expect(inside.getByRole('button', { name: 'Draw 2 uses' })).toBeDisabled()
+
+    await user.clear(count)
+    await user.type(count, '1')
+    await user.click(inside.getByRole('button', { name: 'Draw 1 use' }))
+    await waitFor(() => {
+      expect(seen.draws[0]).toMatchObject({ allowanceId: mix8.allowances[1]?.id, uses: 1 })
+    })
+  })
+
+  describe('the void (G-V9)', () => {
+    it('without the permission refuses as refunds do: no preview read, no way to confirm', async () => {
+      const { seen, user } = open({ holdings: () => ({ ...noHoldings, passes: [squash10] }) })
+      await openMenu(user, 'Squash 10×')
+      await user.click(await screen.findByRole('menuitem', { name: 'Refund and void' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'Refund and void' }))
+
+      expect(await inside.findByText(/someone with the Refund permission/)).toBeInTheDocument()
+      expect(inside.queryByRole('button', { name: 'Refund and void' })).not.toBeInTheDocument()
+      expect(seen.previews).toHaveLength(0)
+    })
+
+    it('a pass: the sentence carries the sum, the card its split, and a reason is required', async () => {
+      const { seen, user } = open({ canRefund: true, holdings: () => ({ ...noHoldings, passes: [squash10] }) })
+      await openMenu(user, 'Squash 10×')
+      await user.click(await screen.findByRole('menuitem', { name: 'Refund and void' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'Refund and void' }))
+
+      expect(await inside.findByText(/CZK\s1,350 goes back and the remaining uses lapse\./u)).toBeInTheDocument()
+      expect(inside.getByText(/CZK\s1,350 in cash/u)).toBeInTheDocument()
+      expect(inside.getByText('Squash 10× · 7 of 10 uses')).toBeInTheDocument()
+
+      await user.click(inside.getByRole('button', { name: 'Refund and void' }))
+      expect(await inside.findByText('Choose a reason for the refund.')).toBeInTheDocument()
+      await user.click(inside.getByRole('button', { name: /^Reason/ }))
+      await user.click(await screen.findByRole('option', { name: 'Customer request' }))
+      await user.click(inside.getByRole('button', { name: 'Refund and void' }))
+      await waitFor(() => {
+        expect(seen.voids[0]).toMatchObject({ target: 'original_method', reason: 'customer_request' })
+      })
+      expect(seen.voidPaths[0]).toContain(`/reception/passes/${squash10.id}/void`)
+    })
+
+    it('a voucher: its own sentence and route', async () => {
+      const { user } = open({
+        canRefund: true,
+        holdings: () => ({ ...noHoldings, vouchers: [voucher1000] }),
+        voidPreview: () => voidPreviewOf(80000),
+      })
+      await openMenu(user, voucher1000.name)
+      await user.click(await screen.findByRole('menuitem', { name: 'Refund and void' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'Refund and void' }))
+      expect(await inside.findByText(/CZK\s800 goes back and the voucher stops being valid\./u)).toBeInTheDocument()
+    })
+
+    it('a membership: the amount is typed under its cap, the split asked for that amount', async () => {
+      const { seen, user } = open({
+        canRefund: true,
+        holdings: () => ({ ...noHoldings, memberships: [yearly] }),
+        voidPreview: () => voidPreviewOf(199000, 100000),
+      })
+      await openMenu(user, yearly.name)
+      await user.click(await screen.findByRole('menuitem', { name: 'Refund and void' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'Refund and void' }))
+
+      expect(await inside.findByText('The membership ends today.')).toBeInTheDocument()
+      expect(inside.getByText(/At most CZK\s1,990/u)).toBeInTheDocument()
+      expect(inside.getByRole('button', { name: 'Refund and void' })).toBeDisabled()
+      await user.type(inside.getByLabelText('Refund'), '1000')
+      await inside.findByText(/CZK\s1,000 in cash/u)
+      await waitFor(() => {
+        expect(seen.previews.at(-1)).toContain('amountMinor=100000')
+      })
+      await user.click(inside.getByRole('button', { name: /^Reason/ }))
+      await user.click(await screen.findByRole('option', { name: 'Customer request' }))
+      await user.click(inside.getByRole('button', { name: 'Refund and void' }))
+      await waitFor(() => {
+        expect(seen.voids[0]).toMatchObject({ amountMinor: 100000 })
+      })
+    })
+
+    it('PASS_HAS_UPCOMING_USES: the refusal with no submit, the bookings as links to their panel', async () => {
+      const { user } = open({
+        canRefund: true,
+        holdings: () => ({ ...noHoldings, passes: [squash10] }),
+        voidPreview: () => ({ status: 409, code: 'PASS_HAS_UPCOMING_USES', details: [BOOKING_ID] }),
+      })
+      server.use(
+        http.get(`http://localhost/api/reception/bookings/${BOOKING_ID}`, () =>
+          HttpResponse.json(panelBooking(BOOKING_ID)),
+        ),
+      )
+      await openMenu(user, 'Squash 10×')
+      await user.click(await screen.findByRole('menuitem', { name: 'Refund and void' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'Refund and void' }))
+
+      expect(await inside.findByText(/Cancel them or give their uses back first/)).toBeInTheDocument()
+      const link = await inside.findByRole('link')
+      expect(link.getAttribute('href')).toContain(`booking=${BOOKING_ID}`)
+      expect(inside.queryByRole('button', { name: 'Refund and void' })).not.toBeInTheDocument()
+    })
+
+    it('HOLDING_NOT_REFUNDABLE: the drawn line and only the way out', async () => {
+      const { user } = open({
+        canRefund: true,
+        holdings: () => ({ ...noHoldings, vouchers: [voucher1000] }),
+        voidPreview: () => ({ status: 409, code: 'HOLDING_NOT_REFUNDABLE' }),
+      })
+      await openMenu(user, voucher1000.name)
+      await user.click(await screen.findByRole('menuitem', { name: 'Refund and void' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'Refund and void' }))
+      expect(await inside.findByText("This item can't be refunded.")).toBeInTheDocument()
+      expect(inside.queryByRole('button', { name: 'Refund and void' })).not.toBeInTheDocument()
+    })
+  })
+})

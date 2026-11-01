@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 
 import { getCustomerCreditGetEntriesQueryKey, getCustomerCreditGetQueryKey } from 'src/api/endpoints/credit/credit'
+import { getReceptionHoldingsGetOfCustomerQueryKey } from 'src/api/endpoints/holdings/holdings'
 import {
   getDailyPaymentsGetQueryKey,
   getDeskPaymentsGetDueQueryKey,
@@ -9,7 +10,8 @@ import {
 import { useDeskBookingRefresh } from 'src/components/booking-fees/useDeskBookingRefresh'
 import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 
-// Money recorded: what is due, the day's payments, every panel it paid or was opened from, the calendar and the customer.
+// Money recorded: what is due, the day's payments, every panel it paid or was opened from, the calendar and the
+// customer with what they hold.
 export const useTakePaymentRefresh = () => {
   const queryClient = useQueryClient()
   const { reload } = usePanelRefresh()
@@ -21,7 +23,11 @@ export const useTakePaymentRefresh = () => {
       getDailyPaymentsGetQueryKey(),
       ...(customerId === null
         ? []
-        : [getCustomerCreditGetQueryKey(customerId), getCustomerCreditGetEntriesQueryKey(customerId)]),
+        : [
+            getCustomerCreditGetQueryKey(customerId),
+            getCustomerCreditGetEntriesQueryKey(customerId),
+            getReceptionHoldingsGetOfCustomerQueryKey(customerId),
+          ]),
     ]) {
       void queryClient.invalidateQueries({ queryKey })
     }

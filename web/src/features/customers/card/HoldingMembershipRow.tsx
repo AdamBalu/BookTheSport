@@ -1,0 +1,45 @@
+import { Typography } from '@mui/material'
+
+import { ShieldIcon } from 'src/components/icons/icons'
+import { useProductCopy } from 'src/components/product-sale/useProductCopy'
+
+import { HoldingMenu } from './HoldingMenu'
+import { HoldingFigure, HoldingItem, HoldingText } from './Holdings.styles'
+import { useCardCopy } from './useCardCopy'
+
+import type { HoldingDialog } from './holdingDialog'
+import type { HoldingMembershipDto } from 'src/api/model'
+
+type HoldingMembershipRowProps = { membership: HoldingMembershipDto; onDialog: (dialog: HoldingDialog) => void }
+
+// G-V9: the membership, what it gives, and how long.
+export const HoldingMembershipRow = ({ membership, onDialog }: HoldingMembershipRowProps) => {
+  const { t, date } = useCardCopy()
+  const { perks } = useProductCopy()
+  const until = t('holdings.until', { date: date(membership.endsOn) })
+  return (
+    <HoldingItem>
+      <ShieldIcon />
+      <HoldingText>
+        <div>
+          <Typography variant="subtitle1">{membership.name}</Typography>
+          <Typography variant="caption" component="p" className="tnum">
+            {perks(membership.horizonDays, membership.freeMinutes)}
+          </Typography>
+        </div>
+      </HoldingText>
+      <HoldingFigure>
+        {membership.state === 'upcoming' ? t('holdings.from', { date: date(membership.startsOn) }) : until}
+      </HoldingFigure>
+      <HoldingMenu
+        name={membership.name}
+        onVoid={() => {
+          onDialog({
+            kind: 'void',
+            target: { kind: 'membership', id: membership.id, line: `${membership.name} · ${until}` },
+          })
+        }}
+      />
+    </HoldingItem>
+  )
+}

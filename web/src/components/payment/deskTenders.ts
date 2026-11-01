@@ -1,4 +1,4 @@
-import { CardIcon, CashIcon, WalletIcon } from 'src/components/icons/icons'
+import { CardIcon, CashIcon, GiftIcon, WalletIcon } from 'src/components/icons/icons'
 
 import type { DeskTender } from 'src/api/model'
 
@@ -36,6 +36,14 @@ export const DESK_TENDER_TILES: readonly DeskTenderTile[] = [
     icon: WalletIcon,
     labelKey: 'takePayment.tender.credit',
     amountLabelKey: 'takePayment.fromCredit',
+    captionKey: null,
+    takesTendered: false,
+  },
+  {
+    tender: 'voucher',
+    icon: GiftIcon,
+    labelKey: 'takePayment.tender.voucher',
+    amountLabelKey: 'takePayment.fromVoucher',
     captionKey: null,
     takesTendered: false,
   },

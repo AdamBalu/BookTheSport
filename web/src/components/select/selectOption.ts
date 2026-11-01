@@ -10,6 +10,10 @@ export type AppSelectOption<V extends string = string> = {
   icon?: ReactNode
   adornment?: ReactNode
   tooltip?: string
+  // What the closed field reads, where it says more than the row ("Mix 8 · 1 800 Kč").
+  fieldLabel?: string
+  // The heading this option and the next ones stand under (mockup .pv-g); options of a group are next to each other.
+  group?: string
   // A label that reads as no longer current (an ended or archived item), muted as the mockup's .lbl.muted.
   muted?: boolean
 }

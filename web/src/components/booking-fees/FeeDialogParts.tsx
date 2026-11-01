@@ -72,6 +72,26 @@ export const StrikeBox = ({ strike, free }: { strike: StrikePreviewDto; free: bo
   )
 }
 
+// G-V11: what becomes of the uses, as its own line under the fee (design §13.3).
+export const PassUsesLine = ({ returned, kept }: { returned: number; kept: number }) => {
+  const { t } = useTranslation()
+  if (returned === 0 && kept === 0) return null
+  return (
+    <>
+      {kept > 0 && (
+        <Typography variant="caption" component="p">
+          {t('holdings.usesKept', { count: kept })}
+        </Typography>
+      )}
+      {returned > 0 && (
+        <Typography variant="caption" component="p">
+          {t('holdings.usesReturned', { count: returned })}
+        </Typography>
+      )}
+    </>
+  )
+}
+
 export const WarnNote = ({ children }: { children: ReactNode }) => (
   <Notice tone="caution">
     <AlertIcon />

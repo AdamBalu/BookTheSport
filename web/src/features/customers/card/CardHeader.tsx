@@ -17,6 +17,7 @@ import type { CustomerCardDto } from 'src/api/model'
 type CardHeaderProps = {
   card: CustomerCardDto
   onEditContact: () => void
+  onSell: (kind: 'gift_voucher' | null) => void
   onBlock: () => void
   onMerge: () => void
   onAnonymise: () => void
@@ -24,7 +25,7 @@ type CardHeaderProps = {
 
 // G-C2: the avatar, the name, the contact line (a desk profile says it has no account and when the desk created it)
 // and the badges (block, groups, debt, as G-C3 draws them); edit and ⋯ for staff, nothing for support (G-C13).
-export const CardHeader = ({ card, onEditContact, onBlock, onMerge, onAnonymise }: CardHeaderProps) => {
+export const CardHeader = ({ card, onEditContact, onSell, onBlock, onMerge, onAnonymise }: CardHeaderProps) => {
   const copy = useCardCopy()
   const { t } = copy
   const number = t('customerCard.header.number', { number: formatCustomerNumber(card.customerNumber) })
@@ -94,11 +95,24 @@ export const CardHeader = ({ card, onEditContact, onBlock, onMerge, onAnonymise 
             <IconButton aria-label={t('customerCard.header.editContact')} onClick={onEditContact}>
               <EditIcon />
             </IconButton>
-            <CardMenu card={card} onBlock={onBlock} onMerge={onMerge} onAnonymise={onAnonymise} />
+            <CardMenu
+              card={card}
+              onSellVoucher={() => {
+                onSell('gift_voucher')
+              }}
+              onBlock={onBlock}
+              onMerge={onMerge}
+              onAnonymise={onAnonymise}
+            />
           </>
         )}
       </HeaderRow>
-      <CardActionRow card={card} />
+      <CardActionRow
+        card={card}
+        onSell={() => {
+          onSell(null)
+        }}
+      />
     </HeaderCard>
   )
 }

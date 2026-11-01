@@ -5,7 +5,7 @@ import { MenuItem } from '@mui/material'
 import { mockupTokens } from 'src/app/tokens'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
-import { DownloadIcon, LockIcon, ShieldIcon, UserIcon, UsersIcon } from 'src/components/icons/icons'
+import { DownloadIcon, GiftIcon, LockIcon, ShieldIcon, UserIcon, UsersIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
@@ -16,12 +16,18 @@ import { useStandingActions } from './useStandingActions'
 
 import type { CustomerCardDto } from 'src/api/model'
 
-type CardMenuProps = { card: CustomerCardDto; onBlock: () => void; onMerge: () => void; onAnonymise: () => void }
+type CardMenuProps = {
+  card: CustomerCardDto
+  onSellVoucher: () => void
+  onBlock: () => void
+  onMerge: () => void
+  onAnonymise: () => void
+}
 
 // G-C8, G-C9: the header's ⋯ menu: merge with a possible duplicate (while there is one), block or unblock online
 // booking (reception and up), allow or withdraw pay later (centre admins). G-D3: download the customer's data (Export
-// permission), anonymise (centre admins).
-export const CardMenu = ({ card, onBlock, onMerge, onAnonymise }: CardMenuProps) => {
+// permission), anonymise (centre admins). G-V9: "Prodat poukaz" opens the sale dialog preset to a voucher (D4).
+export const CardMenu = ({ card, onSellVoucher, onBlock, onMerge, onAnonymise }: CardMenuProps) => {
   const { t } = useTranslation()
   const menuId = useId()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -44,6 +50,15 @@ export const CardMenu = ({ card, onBlock, onMerge, onAnonymise }: CardMenuProps)
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
+        <MenuItem
+          onClick={() => {
+            close()
+            onSellVoucher()
+          }}
+        >
+          <GiftIcon />
+          {t('productSale.sellVoucher')}
+        </MenuItem>
         {card.duplicates.length > 0 && (
           <MenuItem
             onClick={() => {

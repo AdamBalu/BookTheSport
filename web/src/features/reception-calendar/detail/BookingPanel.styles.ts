@@ -5,6 +5,7 @@ import { styled } from '@mui/material/styles'
 import { fadeEnter, motion, ms, pressable, reducedMotionQuery, sizeMorph, staggerChildren } from 'src/app/motion'
 import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
+import { MoneyLine } from 'src/components/booking-fees/FeeDialogParts.styles'
 
 const { receptionCalendar: cal, space } = mockupTokens
 
@@ -172,6 +173,9 @@ export const HistoryList = styled('ul')(({ theme }) => ({
   padding: 0,
   listStyle: 'none',
 }))
+
+// Mockup .pv-al: a money line with its text button, a thumb high.
+export const PassLine = styled(MoneyLine)({ alignItems: 'center', minHeight: px(tokens.space.minTarget) })
 
 export const WaiveRow = styled('div')(({ theme }) => ({
   display: 'flex',

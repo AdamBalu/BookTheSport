@@ -484,6 +484,15 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - W1, strict: the phone frames draw no page title and put "Produkty" in the bar. The bar keeps the centre's name and the list keeps the h1 below it, as every staff screen does; on the editor view the h1 and the tabs go, as drawn.
 - W1, strict: at phone width a code's "Platí do" and "Limit použití" stack: at 375 px beside each other, "Bez omezení" with the calendar icon truncates. D1, D2, D3, D5 ship here as designed. D1 has no field for a range; D2 "Nová permanentka" is the dialog; D3 no placeholder example; D5 no "vlastní".
 - W1, strict: "Rezervace" stands first in the sport's editor, as G-V12 draws no order against the courts; a sport with its switch off shows it alone.
+- W4, strict (decided): G-V9 draws no frame for `PASS_HAS_UPCOMING_USES`. The void dialog shows it as a refusal with no submit, listing those bookings as links to their panel. The message says to cancel them or give the uses back, not to move them, because a move draws from the same pass.
+- W4, strict (decided): G-V9 draws no row menu without the Refund permission. "Vrátit a zrušit" stays in the menu for reception and its dialog refuses with no submit and no preview read, the refund pattern of G-P3, so the permission reads the same everywhere. It is hidden on `refundable: false` and `fromMembership`.
+- W4, strict: "Vrátit vstupy" leaves out "Zbude zaplatit" (G-V11), and the cancel frame's "Zaplaceno kartou 50 Kč" goes too: `BookingPassUseDto` has no value and `settledMinor` holds the pass's, so no figure for it can come from the server. The panel reads the new "Zbývá zaplatit" right after. With a pass on the booking the panel and the dialogs show no "Zaplaceno" row.
+- W4, strict: the panel's history has no "Potvrzeno · permanentka, 2 vstupy" (G-V11): `BookingHistoryDetailsDto` names no pass. "Skončené" reads "Vráceno" without G-V9's date: the holdings carry no void date.
+- W4, strict: G-V10's "zbývá 800 Kč" beside "K dispozici 150 Kč. Část je…" needs two figures, and `CodeCheckDto` has one, already less what a live payment holds. The row and the cap show that one; the sentence appears when the recording answers 400 `PAYMENT_AMOUNT_MISMATCH` with a lower figure.
+- W4, strict: a tile per pass and booking, where G-V10 draws one per booking: a booking with two applicable passes offers both, since `pass-options` answers a list.
+- W4, strict: a membership that would follow a running one reads "Naváže na členství do {date} · 12 měsíců" where G-V9 draws its dates: `GET /reception/products` names no customer and reads as bought today (V4), and the client works out no dates. The saved state has the true dates.
+- W4, strict: "Upravit vstupy" stops the step at what was granted, so "Zbude" never reads 3 z 2. The api has no such cap.
+- W4, strict: the move to a cheaper time paid by voucher keeps G-R20's rows and the refund card under them; only a booking on a pass takes G-V11's shorter list.
 
 ### Tradeoffs
 
@@ -521,6 +530,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V14: a purchase whole by credit sends no mail at all: `receiptMailWanted` is false for credit, and unlike a booking no confirmation goes out either. The return page and "Moje platby" hold the receipt; the customer has just tapped it. A partly credit purchase mails the receipt of the gateway payment only.
 - V13: JARO20's 49 redemptions stand on 49 orders with no line, no booking and no money (`ab6e…`, Monika Vrbová), since a redemption needs an order and 49 March bookings would fill a calendar. They read nowhere but the code's count.
 - V13: the seeded voucher's code is fixed, so it has no PDF: the download answers 404, as for an imported one. A real one comes from buying.
+- W4: a sale's change comes from `POST /reception/payments/preview`, which reads only the sums, with the product's id standing in for the due part that does not exist yet. No sale preview route exists. If that route ever reads its due parts, the sale needs its own.
+- W4: the voucher tile drops an untouched "Hotově" when picked, so the code field stands alone as G-V10 draws it; a voucher holding less than the sum picks "Hotově" back. Anything typed in cash keeps it.
 
 ### Open questions
 
@@ -547,6 +558,8 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V8, for V10 and the independent review: a free cancel or a move of a booking standing on a **voided** pass posts the reversal and a `return` row onto a voided pass, so the use's value sits on an account nobody can spend or void again (§8.4 refunds the balance at void time and sets the uses to 0). It is recorded, not lost, and the ledger balances. A void could refuse while a future booking stands on the pass, or refund what comes back later; §8.4 says neither, so V8 didn't choose.
 - V8, for the owner: a late cancel of a pass-covered booking is a strike like any other (BKG-7, §5: "Fee and strike stay as they are"). On the evidence run the second one blocked test-customer's next online booking with `BOOKING_BLOCKED_LIMIT`. Correct per the design; worth knowing, since the customer loses a use too.
 
+- W4, for the owner or V8's follow-up: "Zbude zaplatit" after "Vrátit vstupy" needs a figure from the server, say `passUse.valueMinor` or a return preview. Same for "Zaplaceno kartou" on a cancel with a pass. Proposed: add `coveredMinor` to `BookingPassUseDto`.
+- W4: `StaffCancelPreviewDto` has no split for a waived fee. With "Na kredit" and a waiver the line reads the whole sum to credit, though voucher money would go back on its voucher. Seen only with a waiver on a part-voucher booking. Proposed: `refundSplitIfWaived`.
 - V10, for W4: `refundSplit` has no credit row: what its three figures leave of the amount goes to credit, V8's rule. `PASS_HAS_UPCOMING_USES.details` are booking ids; the frame for that refusal isn't drawn (G-V9 has no such state), so it needs a line or a redraw.
 
 - V13, for W1: `customerGroups.joinCaption.membership` has no copy in cs or en; the seeded Členové row now shows the raw key under "Členstvím" on "Skupiny zákazníků". The spec asserts only /^Členstvím/ until it has one.

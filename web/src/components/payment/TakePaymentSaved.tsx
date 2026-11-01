@@ -9,11 +9,14 @@ import { ReceiptLine } from './ReceiptLine'
 import type { RecordedPaymentDto, RecordedPaymentsDto } from 'src/api/model'
 
 // G-P3: what was taken as the api answered it, and the receipts. Nothing to print or e-mail here.
-export const TakePaymentSaved = ({ saved }: { saved: RecordedPaymentsDto }) => {
+// `noTotal`: a sale's first line already says the sum (G-V9).
+export const TakePaymentSaved = ({ saved, noTotal = false }: { saved: RecordedPaymentsDto; noTotal?: boolean }) => {
   const { t } = useTranslation()
   const money = useMoney()
   const line = (payment: RecordedPaymentDto) => {
     if (payment.tender === 'credit') return { label: t('takePayment.saved.credit'), amount: money(payment.amountMinor) }
+    if (payment.tender === 'voucher')
+      return { label: t('takePayment.saved.voucher'), amount: money(payment.amountMinor) }
     if (payment.tender === 'card_terminal')
       return { label: t('takePayment.saved.terminal'), amount: money(payment.amountMinor) }
     if (payment.tenderedMinor === null)
@@ -33,14 +36,16 @@ export const TakePaymentSaved = ({ saved }: { saved: RecordedPaymentsDto }) => {
             </MoneyLine>
           )
         })}
-        <MoneyLine>
-          <Typography variant="subtitle1" component="span">
-            {t('takePayment.saved.paid')}
-          </Typography>
-          <Typography variant="subtitle1" component="span" className="tnum">
-            {money(saved.payments.reduce((sum, payment) => sum + payment.amountMinor, 0))}
-          </Typography>
-        </MoneyLine>
+        {!noTotal && (
+          <MoneyLine>
+            <Typography variant="subtitle1" component="span">
+              {t('takePayment.saved.paid')}
+            </Typography>
+            <Typography variant="subtitle1" component="span" className="tnum">
+              {money(saved.payments.reduce((sum, payment) => sum + payment.amountMinor, 0))}
+            </Typography>
+          </MoneyLine>
+        )}
         {changes.map((change) => (
           <MoneyLine key={change}>
             <span className="muted">{t('takePayment.change')}</span>

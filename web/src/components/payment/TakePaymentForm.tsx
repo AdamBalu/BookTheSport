@@ -13,12 +13,15 @@ import { formatMinute, wallClock } from 'src/utils/localTime'
 import { currencySymbol } from 'src/utils/money'
 
 import { AmountField } from './AmountField'
+import { CashFigures } from './CashFigures'
 import { Section, TileLine } from './TakePayment.styles'
 import { dueKey } from './takePaymentDraft'
-import { TakePaymentTiles } from './TakePaymentTiles'
+import { CoveredBookings, PassTiles } from './TakePaymentPasses'
+import { VoucherTender } from './TakePaymentVoucher'
+import { TenderTiles } from './TenderTiles'
 
 import type { TakePayment } from './useTakePayment'
-import type { DeskDueItemDto, DeskPaymentPreviewTenderDto } from 'src/api/model'
+import type { DeskDueItemDto } from 'src/api/model'
 
 const useItemCopy = () => {
   const { t, i18n } = useTranslation()
@@ -44,34 +47,8 @@ export const TakePaymentSkeleton = () => (
   </Section>
 )
 
-const signed = (minor: number, money: (value: number) => string) => `${minor < 0 ? '−' : '+'}${money(Math.abs(minor))}`
-
-type CashFiguresProps = { row: DeskPaymentPreviewTenderDto | null; money: (minor: number) => string }
-
-// "Vrátit" and any rounding are the preview's, never worked out here (XC-8).
-const CashFigures = ({ row, money }: CashFiguresProps) => {
-  const { t } = useTranslation()
-  if (row === null) return null
-  return (
-    <>
-      {row.changeMinor !== null && (
-        <MoneyLine>
-          <Typography variant="subtitle1" component="span">
-            {t('takePayment.change')}
-          </Typography>
-          <Typography variant="figure" className="tnum">
-            {money(row.changeMinor)}
-          </Typography>
-        </MoneyLine>
-      )}
-      {row.roundingMinor !== 0 && (
-        <Typography variant="caption" component="p">
-          {t('takePayment.rounded', { amount: signed(row.roundingMinor, money) })}
-        </Typography>
-      )}
-    </>
-  )
-}
+// The draws first, as G-KC5 and G-V10 draw them: what they leave is what the drawer takes.
+const drawOrder = (tender: string) => (tender === 'credit' ? 0 : tender === 'voucher' ? 1 : 2)
 
 // G-P3: what is due, each item tickable; the methods as tiles, either or both; an amount per method.
 export const TakePaymentForm = ({ pay }: { pay: TakePayment }) => {
@@ -80,7 +57,7 @@ export const TakePaymentForm = ({ pay }: { pay: TakePayment }) => {
   const itemCopy = useItemCopy()
   const { currency } = useCentre()
   const unit = currencySymbol(currency, i18n.language)
-  const several = pay.tenders.length > 1
+  const several = pay.tenders.filter((tender) => tender !== 'voucher' || pay.voucher.checked !== null).length > 1
   const label = (labelKey: string) => (several ? t(labelKey) : t('takePayment.amount'))
   return (
     <>
@@ -120,12 +97,19 @@ export const TakePaymentForm = ({ pay }: { pay: TakePayment }) => {
           )
         })}
       </Section>
-      <TakePaymentTiles pay={pay} />
+      <CoveredBookings pass={pay.pass} />
+      <PassTiles pass={pay.pass} />
+      <TenderTiles
+        tiles={pay.tiles}
+        creditMinor={pay.creditMinor}
+        isPicked={pay.isPicked}
+        onToggle={pay.toggleTender}
+      />
       {pay.tiles
         .filter(({ tender }) => pay.isPicked(tender))
-        // G-KC5 draws the draw first: what credit leaves is what the drawer takes.
-        .sort((a, b) => Number(b.tender === 'credit') - Number(a.tender === 'credit'))
+        .sort((a, b) => drawOrder(a.tender) - drawOrder(b.tender))
         .map(({ tender, labelKey, amountLabelKey, captionKey, takesTendered }) => {
+          if (tender === 'voucher') return <VoucherTender key={tender} pay={pay} />
           const amount = (
             <AmountField
               label={amountLabelKey ? t(amountLabelKey) : label(labelKey)}
@@ -153,7 +137,7 @@ export const TakePaymentForm = ({ pay }: { pay: TakePayment }) => {
               ) : (
                 amount
               )}
-              {takesTendered && <CashFigures row={pay.previewOf(tender)} money={money} />}
+              {takesTendered && <CashFigures row={pay.previewOf(tender)} />}
               {captionKey && (
                 <Typography variant="caption" component="p">
                   {t(captionKey)}
@@ -173,7 +157,7 @@ export const TakePaymentForm = ({ pay }: { pay: TakePayment }) => {
       {pay.above && <CaptionError>{t('takePayment.above')}</CaptionError>}
       {pay.tooLittle && <CaptionError>{t('takePayment.tooLittle')}</CaptionError>}
       {pay.previewFailed && <CaptionError>{t('takePayment.previewFailed')}</CaptionError>}
-      {pay.restMinor > 0 && pay.tenders.length > 0 && (
+      {pay.restMinor > 0 && pay.tenders.length > 0 && !pay.voucherWaits && (
         <MoneyLine>
           <span className="muted">{t('takePayment.rest')}</span>
           <Typography variant="subtitle1" component="span" className="tnum">

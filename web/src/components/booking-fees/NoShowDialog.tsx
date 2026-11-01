@@ -8,7 +8,7 @@ import { AppDialog } from 'src/components/AppDialog'
 import { RefundFields } from 'src/components/payment/RefundFields'
 import { useRefundChoice } from 'src/components/payment/useRefundChoice'
 
-import { BookingLine, FeeRows, StrikeBox, WarnNote } from './FeeDialogParts'
+import { BookingLine, FeeRows, PassUsesLine, StrikeBox, WarnNote } from './FeeDialogParts'
 import { useFeeWrite } from './useFeeWrite'
 import { usePanelCopy } from './usePanelCopy'
 
@@ -89,8 +89,9 @@ export const NoShowDialog = ({ open, booking, reading, onChanged, onClose, onWri
             : t('receptionBooking.noShow.feeLabel', { fee: copy.noShowFee(booking) })
         }
         amount={money(noShow.feeMinor)}
-        paid={settled > 0 ? money(settled) : null}
+        paid={settled > 0 && booking.passUse === null ? money(settled) : null}
       />
+      <PassUsesLine returned={noShow.passUsesReturned} kept={noShow.passUsesKept} />
       {write.changedFee !== null && (
         <WarnNote>{t('receptionBooking.panel.feeChanged', { amount: money(write.changedFee) })}</WarnNote>
       )}
@@ -99,7 +100,7 @@ export const NoShowDialog = ({ open, booking, reading, onChanged, onClose, onWri
           {t('receptionBooking.panel.becomesDebt', { amount: money(noShow.debtMinor) })}
         </Typography>
       )}
-      {!free && noShow.debtMinor === 0 && settled > 0 && (
+      {!free && noShow.debtMinor === 0 && settled > 0 && booking.passUse === null && (
         <Typography variant="caption" component="p">
           {t('receptionBooking.noShow.fromPayment')}
         </Typography>

@@ -45,6 +45,102 @@ const pickReason = async (user: ReturnType<typeof userEvent.setup>, name: string
   await user.click(await screen.findByRole('option', { name }))
 }
 
+const onPass = (extra: Partial<StaffCancelPreviewDto>): ReceptionBookingDto => ({
+  ...withCancel({ refundMinor: 0, refundIfWaivedMinor: 0, ...extra }),
+  passUse: { passName: 'Mix 8', uses: 1 },
+})
+
+describe('a pass and a voucher in the dialogs (G-V11)', () => {
+  beforeEach(() => {
+    mockViewport('desktop')
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  it('no fee: the uses come back, no money moves, nothing to choose', () => {
+    const { inside } = openCancel(onPass({ passUsesReturned: 1 }))
+
+    expect(inside.getByText('The pass uses (1) are returned.')).toBeInTheDocument()
+    expect(inside.queryByText('Reason')).not.toBeInTheDocument()
+    expect(inside.queryByText('Paid')).not.toBeInTheDocument()
+    expect(inside.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+  })
+
+  it('without the Refund permission a pass-only cancel is not refused', () => {
+    const { inside } = openCancel(onPass({ passUsesReturned: 1, refundAllowed: false }))
+    expect(inside.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+  })
+
+  it('with a fee: the uses stay, nothing as a debt', () => {
+    const { inside } = openCancel(onPass({ feeMinor: 18500, passUsesKept: 1 }))
+    expect(inside.getByText('The pass uses (1) are not returned.')).toBeInTheDocument()
+    expect(inside.queryByText(/debt/)).not.toBeInTheDocument()
+  })
+
+  it('a waiver: the money the server says, and the kept uses come back too', async () => {
+    const { inside, user } = openCancel(
+      onPass({ feeMinor: 18500, passUsesKept: 1, waivable: true, refundIfWaivedMinor: 5000 }),
+    )
+    await user.click(inside.getByRole('switch', { name: 'Waive the fee' }))
+
+    expect(inside.getByText('The pass uses (1) are returned.')).toBeInTheDocument()
+    expect(inside.getAllByText(/CZK\s50/u).length).toBeGreaterThan(0)
+  })
+
+  it('voucher and card: the split by tender, voucher money stays a voucher whatever the target', async () => {
+    const { inside, user } = openCancel(
+      withCancel({
+        refundMinor: 37000,
+        refundSplit: { gatewayMinor: 17000, cashMinor: 0, terminalMinor: 0, voucherMinor: 20000 },
+      }),
+    )
+    expect(inside.getByText(/CZK\s170 to the card/u)).toBeInTheDocument()
+    expect(inside.getByText(/CZK\s200 goes back on the voucher\./u)).toBeInTheDocument()
+
+    await user.click(inside.getByRole('radio', { name: 'To credit' }))
+    expect(inside.getByText(/CZK\s170 to the customer’s credit/u)).toBeInTheDocument()
+    expect(inside.getByText(/CZK\s200 goes back on the voucher\./u)).toBeInTheDocument()
+  })
+
+  it('paid by voucher alone: the only place it can go, so no "Kam vrátit", and the target still goes out', async () => {
+    const { inside, user, seen } = openCancel(
+      withCancel({
+        refundMinor: 40000,
+        refundTarget: 'credit',
+        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 40000 },
+      }),
+    )
+    expect(inside.getByText(/CZK\s400 goes back on the voucher\./u)).toBeInTheDocument()
+    expect(inside.queryByRole('radio', { name: 'To credit' })).not.toBeInTheDocument()
+
+    await pickReason(user, 'Customer request')
+    await user.click(inside.getByRole('button', { name: 'Cancel booking' }))
+    await waitFor(() => {
+      expect(seen.cancel?.[0]).toMatchObject({ refund: { target: 'credit', reason: 'customer_request' } })
+    })
+  })
+
+  it('the voucher has expired since: credit, and nothing to choose', () => {
+    const { inside } = openCancel(
+      withCancel({ refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 } }),
+    )
+    expect(inside.getByText(/CZK\s200 to the customer’s credit/u)).toBeInTheDocument()
+    expect(inside.queryByRole('radio', { name: 'To credit' })).not.toBeInTheDocument()
+  })
+
+  it('a no-show with its fee keeps the uses', () => {
+    const booking = panelBooking(ID, {
+      passUse: { passName: 'Mix 8', uses: 1 },
+      actions: {
+        ...paid.actions,
+        noShow: startedNoShow({ feeMinor: 37000, debtMinor: 0, passUsesKept: 1 }),
+      },
+    })
+    server.use(...panelHandlers({ get: () => booking }))
+    renderWithProviders(<NoShowDialog open booking={booking} reading={false} onChanged={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.getByText('The pass uses (1) are not returned.')).toBeInTheDocument()
+  })
+})
+
 describe('the refund section (G-P3)', () => {
   beforeEach(() => {
     mockViewport('desktop')

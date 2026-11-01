@@ -22,6 +22,7 @@ import { AnonymisedCard } from './AnonymisedCard'
 import { BlockDialog } from './BlockDialog'
 import { BlockedNotice } from './BlockedNotice'
 import { CardHeader } from './CardHeader'
+import { CardSale } from './CardSale'
 import { CardSkeleton } from './CardSkeleton'
 import { CreditRow } from './CreditRow'
 import { CardLinkButton, Columns } from './CustomerCardView.styles'
@@ -29,6 +30,7 @@ import { DebtCard } from './DebtCard'
 import { DuplicateNotice } from './DuplicateNotice'
 import { EditContactDialog } from './EditContactDialog'
 import { GroupsList } from './GroupsList'
+import { HoldingsSection } from './HoldingsSection'
 import { LimitCard } from './LimitCard'
 import { NotesList } from './NotesList'
 import { TrustedPayLater } from './TrustedPayLater'
@@ -45,6 +47,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
   const query = useCustomerCardGet(customerId, { query: { refetchOnWindowFocus: false } })
   const { showLoader } = useLoaderVisibility(query.isPending)
   const [dialog, setDialog] = useState<'contact' | 'block' | 'anonymise' | null>(null)
+  const [selling, setSelling] = useState<{ preset: 'gift_voucher' | null } | null>(null)
   const merge = useItemDialog<MergePair>()
   const navigate = useNavigate()
   useMergedToast(query.data)
@@ -102,6 +105,9 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
         onEditContact={() => {
           setDialog('contact')
         }}
+        onSell={(preset) => {
+          setSelling({ preset })
+        }}
         onBlock={() => {
           setDialog('block')
         }}
@@ -117,6 +123,7 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
         <SectionColumn>
           <DebtCard debt={card.debt} />
           <UpcomingBookings card={card} />
+          <HoldingsSection card={card} />
           <DuplicateNotice duplicates={card.duplicates} onMerge={card.viewer.support ? undefined : mergeWith} />
         </SectionColumn>
         <SectionColumn>
@@ -129,6 +136,13 @@ const CustomerCard = ({ customerId }: { customerId: string }) => {
       </Columns>
       {!card.viewer.support && (
         <>
+          <CardSale
+            card={card}
+            selling={selling}
+            onClose={() => {
+              setSelling(null)
+            }}
+          />
           <EditContactDialog card={card} open={dialog === 'contact'} onClose={close} />
           <BlockDialog card={card} open={dialog === 'block'} onClose={close} />
           <AnonymiseCustomerDialog card={card} open={dialog === 'anonymise'} onClose={close} />

@@ -13,8 +13,10 @@ import { ActionRow } from './CustomerCardView.styles'
 
 import type { CustomerCardDto } from 'src/api/model'
 
+type CardActionRowProps = { card: CustomerCardDto; onSell: () => void }
+
 // The header's action row (mockup .row.wrap of .btn.secondary); hidden while no action is visible (D2) or for support.
-export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
+export const CardActionRow = ({ card, onSell }: CardActionRowProps) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [paying, setPaying] = useState(false)
@@ -39,6 +41,7 @@ export const CardActionRow = ({ card }: { card: CustomerCardDto }) => {
               topUp: () => {
                 setToppingUp(true)
               },
+              sell: onSell,
             })
           }}
         >

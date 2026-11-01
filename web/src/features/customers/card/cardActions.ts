@@ -1,12 +1,17 @@
 import { createElement, type ReactNode } from 'react'
 
 import { RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
-import { CashIcon, PlusIcon, WalletIcon } from 'src/components/icons/icons'
+import { CashIcon, PlusIcon, TicketIcon, WalletIcon } from 'src/components/icons/icons'
 
 import type { NavigateFunction } from 'react-router'
 import type { CustomerCardDto, CustomerCreditDto } from 'src/api/model'
 
-type CardActionContext = { navigate: NavigateFunction; takePayment: () => void; topUp: () => void }
+type CardActionContext = {
+  navigate: NavigateFunction
+  takePayment: () => void
+  topUp: () => void
+  sell: () => void
+}
 
 export type CardAction = {
   key: string
@@ -47,6 +52,15 @@ export const cardActions: readonly CardAction[] = [
     visible: (_card, credit) => !!credit && (credit.topUp.presetsMinor.length > 0 || credit.topUp.custom !== null),
     onSelect: (_card, { topUp }) => {
       topUp()
+    },
+  },
+  {
+    key: 'sell',
+    labelKey: 'productSale.sellPass',
+    icon: createElement(TicketIcon),
+    visible: () => true,
+    onSelect: (_card, { sell }) => {
+      sell()
     },
   },
 ]

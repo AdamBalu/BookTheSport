@@ -506,7 +506,14 @@
     "CHECK_IN_OFF": "Check-in je v tomto centru vypnutý.",
     "CHECK_IN_NOT_ALLOWED": "Tuto rezervaci teď nejde odbavit.",
     "CHECK_IN_UNDO_NOT_ALLOWED": "Check-in už nejde vrátit.",
-    "CREDIT_TEST_MONEY": "Zůstatek zahrnuje testovací peníze, proto ho teď nelze vyplatit."
+    "CREDIT_TEST_MONEY": "Zůstatek zahrnuje testovací peníze, proto ho teď nelze vyplatit.",
+    "CODE_NOT_VALID": "Tento kód neznáme.",
+    "CODE_EXPIRED": "Platnost tohoto kódu skončila.",
+    "CODE_USED_UP": "Tento kód už je vyčerpaný.",
+    "CODE_NOT_FOR_ACTIVITY": "Tento kód na tuto službu neplatí.",
+    "CODE_ATTEMPTS_BLOCKED": "Příliš mnoho pokusů. Zkuste to prosím za chvíli.",
+    "VOUCHER_EMPTY": "Na tomto poukazu už nic nezbývá.",
+    "VOUCHER_NOT_READY": "Tento poukaz ještě není připravený. Zkuste to prosím za chvíli."
   },
   "components": {
     "select": {
@@ -3958,7 +3965,8 @@
     "tender": {
       "cash": "Hotově",
       "card_terminal": "Terminál",
-      "credit": "Kredit"
+      "credit": "Kredit",
+      "voucher": "Poukaz"
     },
     "fromCredit": "Z kreditu",
     "creditAvailable": "K dispozici {{amount}}",
@@ -3982,7 +3990,8 @@
       "terminal": "Na terminálu",
       "paid": "Zaplaceno",
       "preparing": "Doklad se připravuje.",
-      "downloadFailed": "Doklad se nepodařilo stáhnout. Zkuste to znovu."
+      "downloadFailed": "Doklad se nepodařilo stáhnout. Zkuste to znovu.",
+      "voucher": "Z poukazu"
     },
     "nothingDue": "Tyhle položky už jsou zaplacené. Nic jsme nezapsali.",
     "empty": "Není co přijmout.",
@@ -3990,7 +3999,35 @@
     "above": "To je víc, než je k úhradě.",
     "tooLittle": "Přijato je méně, než je částka.",
     "previewFailed": "Částku se nepodařilo ověřit. Zkuste ji upravit.",
-    "loadFailed": "Co je k úhradě, se nepodařilo načíst. Zavřete to a zkuste znovu."
+    "loadFailed": "Co je k úhradě, se nepodařilo načíst. Zavřete to a zkuste znovu.",
+    "fromVoucher": "Z poukazu",
+    "voucher": {
+      "code": "Kód poukazu",
+      "check": "Ověřit",
+      "applied": "Poukaz ••••{{last4}}",
+      "left": "zbývá {{amount}} · do {{date}}",
+      "leftNoDate": "zbývá {{amount}}",
+      "remove": "Odebrat",
+      "available": "K dispozici {{amount}}",
+      "held": "K dispozici {{amount}}. Část je právě rezervovaná v rozpracované platbě.",
+      "above": "Na poukazu je k dispozici jen {{amount}}.",
+      "refusal": {
+        "wrong": "Tento kód neznáme.",
+        "expired": "Platnost tohoto poukazu skončila.",
+        "empty": "Na tomto poukazu už nic nezbývá.",
+        "notReady": "Tento poukaz ještě není připravený. Zkuste to prosím za chvíli.",
+        "discount": "Slevový kód na recepci použít nejde.",
+        "blocked": "Příliš mnoho pokusů. Zkuste to prosím za chvíli."
+      }
+    },
+    "pass": {
+      "title": "Permanentka",
+      "covered": "Permanentkou",
+      "coveredCaption": "{{name}} · {{uses}}",
+      "caption": "zbývá {{remaining}} z {{granted}} vstupů · použije {{uses}}",
+      "refused": "Permanentku na tuto rezervaci použít nejde.",
+      "allCovered": "Není co přijímat."
+    }
   },
   "creditDesk": {
     "row": {
@@ -4060,7 +4097,8 @@
     "note": "Poznámka",
     "reasonRequired": "Vyberte důvod vrácení.",
     "noteRequired": "Napište poznámku.",
-    "noteTooLong": "Poznámka je moc dlouhá."
+    "noteTooLong": "Poznámka je moc dlouhá.",
+    "toVoucher": "{{amount}} se vrátí na poukaz."
   },
   "payOnline": {
     "action": "Zaplatit online",
@@ -4510,6 +4548,130 @@
     },
     "debt": {
       "action": "Zaplatit dluh {{amount}}"
+    }
+  },
+  "productSale": {
+    "title": "Prodat produkt",
+    "sellPass": "Prodat permanentku",
+    "sellVoucher": "Prodat poukaz",
+    "product": "Produkt",
+    "choose": "Vyberte produkt",
+    "group": {
+      "pass": "Permanentky",
+      "membership": "Členství",
+      "gift_voucher": "Poukazy"
+    },
+    "nothing": "Na recepci se teď nic neprodává.",
+    "loadFailed": "Produkty se nepodařilo načíst. Zavřete to a zkuste znovu.",
+    "validMonths_one": "Platí {{count}} měsíc od koupě",
+    "validMonths_few": "Platí {{count}} měsíce od koupě",
+    "validMonths_many": "Platí {{count}} měsíce od koupě",
+    "validMonths_other": "Platí {{count}} měsíců od koupě",
+    "validUntil": "Platí do {{date}}",
+    "membershipDates": "Platí od {{from}} do {{to}}",
+    "followsMembership_one": "Naváže na členství do {{date}} · {{count}} měsíc",
+    "followsMembership_few": "Naváže na členství do {{date}} · {{count}} měsíce",
+    "followsMembership_many": "Naváže na členství do {{date}} · {{count}} měsíce",
+    "followsMembership_other": "Naváže na členství do {{date}} · {{count}} měsíců",
+    "companyIncomplete": "Prodej teď nejde zapsat: správce centra musí doplnit firemní údaje, aby šel vystavit doklad.",
+    "above": "To je víc, než je cena.",
+    "rest": "Zbývá rozdělit",
+    "submit": "Prodat {{amount}}",
+    "submitPlain": "Prodat",
+    "done": "Prodáno",
+    "print": "Vytisknout poukaz",
+    "printFailed": "Poukaz se nepodařilo stáhnout.",
+    "saved": {
+      "valid": "Platí",
+      "preparing": "Poukaz se připravuje."
+    }
+  },
+  "holdings": {
+    "title": "Permanentky a členství",
+    "none": "Žádné permanentky ani členství.",
+    "vouchers": "Koupené poukazy",
+    "ended": "Skončené ({{count}})",
+    "menu": "Další akce · {{name}}",
+    "validUntil": "Platí do {{date}}",
+    "until": "do {{date}}",
+    "from": "od {{date}}",
+    "remainingOf": "{{remaining}} z {{granted}}",
+    "remainingOfUses": "{{remaining}} z {{granted}} vstupů",
+    "uses_one": "{{count}} vstup",
+    "uses_few": "{{count}} vstupy",
+    "uses_many": "{{count}} vstupu",
+    "uses_other": "{{count}} vstupů",
+    "usesKept": "Vstupy z permanentky ({{count}}) se nevrací.",
+    "usesReturned": "Vstupy z permanentky ({{count}}) se vrátí.",
+    "panelRow": "Permanentka · {{uses}}",
+    "afterMove": "Permanentka po přesunu",
+    "leftToPay": "Zbude zaplatit",
+    "memberPrices": "Členské ceny",
+    "horizon_one": "rezervace {{count}} den dopředu",
+    "horizon_few": "rezervace {{count}} dny dopředu",
+    "horizon_many": "rezervace {{count}} dne dopředu",
+    "horizon_other": "rezervace {{count}} dní dopředu",
+    "freeHours": "{{count}} h zdarma",
+    "freeMinutes": "{{count}} min zdarma",
+    "voucherLast4": "••••{{last4}}",
+    "voucherLeft": "zbývá {{amount}}",
+    "preparing": "Připravuje se",
+    "endedVoid": "Vráceno",
+    "endedUsedUp": "Vyčerpáno",
+    "endedExpired": "Platnost skončila {{date}}",
+    "endedLeft": "zbývalo {{remaining}} z {{granted}}",
+    "endedMembership": "Skončilo {{date}}",
+    "returnUses": {
+      "title": "Vrátit vstupy",
+      "done": "Vráceno"
+    },
+    "draw": {
+      "title": "Odečíst vstup",
+      "line": "{{name}} · {{service}} · zbývá {{remaining}} z {{granted}}",
+      "count": "Počet vstupů",
+      "unit": "×",
+      "submit_one": "Odečíst {{count}} vstup",
+      "submit_few": "Odečíst {{count}} vstupy",
+      "submit_many": "Odečíst {{count}} vstupu",
+      "submit_other": "Odečíst {{count}} vstupů",
+      "done": "Odečteno",
+      "above_one": "Zbývá jen {{count}} vstup.",
+      "above_few": "Zbývají jen {{count}} vstupy.",
+      "above_many": "Zbývá jen {{count}} vstupu.",
+      "above_other": "Zbývá jen {{count}} vstupů."
+    },
+    "adjust": {
+      "title": "Upravit vstupy",
+      "service": "Služba",
+      "change": "Změna",
+      "fewer": "Méně",
+      "more": "Více",
+      "after": "Zbude",
+      "reason": "Důvod",
+      "reasons": {
+        "recording_error": "Chyba při zápisu",
+        "goodwill": "Vstřícnost",
+        "other": "Jiný důvod"
+      },
+      "reasonRequired": "Vyberte důvod.",
+      "done": "Upraveno"
+    },
+    "void": {
+      "title": "Vrátit a zrušit",
+      "done": "Vráceno",
+      "passLine": "{{name}} · {{remaining}} z {{granted}} vstupů",
+      "passSentence": "Vrátí se {{amount}} a zbývající vstupy propadnou.",
+      "voucherSentence": "Vrátí se {{amount}} a poukaz přestane platit.",
+      "membershipSentence": "Členství skončí dnes.",
+      "amount": "Vrátit",
+      "cap": "Nejvýš {{amount}}",
+      "loadFailed": "Částku se nepodařilo načíst. Zavřete to a zkuste znovu.",
+      "refused": {
+        "denied": "Vracet peníze může správce centra nebo někdo s oprávněním Refundace, proto to teď nejde.",
+        "not_refundable": "Tuto položku nejde vrátit.",
+        "void": "Tato položka je už zrušená.",
+        "unavailable": "Peníze teď nejde vrátit, nic jsme nezměnili. Zkontrolujte firemní údaje a platby za tuto položku."
+      }
     }
   }
 }

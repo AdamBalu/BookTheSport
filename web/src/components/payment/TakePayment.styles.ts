@@ -2,7 +2,8 @@ import { ButtonBase } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
-import { tokens } from 'src/app/tokens'
+import { mockupTokens, tokens } from 'src/app/tokens'
+import { selectableStates } from 'src/components/form/SelectableCard.styles'
 
 // Mockup .stack in the dialog: a label and what it heads.
 export const Section = styled('div')(({ theme }) => ({
@@ -36,6 +37,9 @@ export const TenderGrid = styled('div')(({ theme }) => ({
   },
 }))
 
+// Mockup .pv-tiles4: four methods, two by two.
+export const TenderGrid4 = styled(TenderGrid)({ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' })
+
 // What such a tile holds, one under the other.
 export const TenderColumn = styled('span')(({ theme }) => ({
   display: 'flex',
@@ -67,6 +71,50 @@ export const DocumentLink = styled(ButtonBase)(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
   borderRadius: tokens.space.radius,
   '&:hover': { textDecoration: 'underline' },
+}))
+
+// Mockup .pv-applied.flat: what a voucher or a pass already holds in the dialog, with its way back.
+export const AppliedList = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  borderRadius: tokens.space.radius,
+  backgroundColor: theme.vars.palette.background.default,
+}))
+
+export const AppliedRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  padding: theme.spacing(1, 2, 1, layout.card),
+  minHeight: px(mockupTokens.space.listItemHeight),
+  '& > .grow': { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 },
+  '& + &': { boxShadow: `inset 0 ${px(mockupTokens.space.hairline)} 0 ${theme.vars.palette.divider}` },
+}))
+
+// Mockup .card.tap.selectable under "Permanentka": a tap applies the pass at once, so it is a button, not a choice.
+export const PassTile = styled(ButtonBase)(({ theme }) => ({
+  ...selectableStates(theme, mockupTokens.space.focusRing),
+  display: 'flex',
+  justifyContent: 'flex-start',
+  gap: theme.spacing(5),
+  width: '100%',
+  minHeight: px(tokens.space.minTarget),
+  padding: theme.spacing(8),
+  textAlign: 'left',
+  borderRadius: tokens.space.radius,
+  backgroundColor: theme.vars.palette.background.paper,
+  boxShadow: theme.vars.palette.shadow.container,
+  '& > svg': { flexShrink: 0, color: theme.vars.palette.text.secondary },
+  '& > .grow': { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 },
+  '&.Mui-disabled': { opacity: mockupTokens.space.disabledOpacity },
+}))
+
+// The code and its "Ověřit", side by side.
+export const CodeRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  '& > :first-of-type': { flex: 1, minWidth: 0 },
 }))
 
 // "K této platbě už faktura je." and the invoice's link, in the note.

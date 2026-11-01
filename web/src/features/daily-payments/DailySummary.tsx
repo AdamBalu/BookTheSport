@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { Avatar } from 'src/components/Avatar'
 import { MoneyLine, Rule } from 'src/components/booking-fees/FeeDialogParts.styles'
-import { ArrowRightIcon, CardIcon, CashIcon, WalletIcon } from 'src/components/icons/icons'
+import { ArrowRightIcon, CardIcon, CashIcon, GiftIcon, WalletIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { StackCard } from 'src/components/StackCard'
 import { initials } from 'src/utils/initials'
@@ -13,12 +13,13 @@ import { Block, CardAmount, ColumnStack, ItemLines, Lines, SumRow } from './Dail
 
 import type { DailyMethod, DailyPaymentsDto } from 'src/api/model'
 
-// The rows of "Podle způsobu platby". A later card adds its method here (voucher V7). A draw on credit is a row of its own
+// The rows of "Podle způsobu platby": a voucher and a draw on credit only on a day that has one. A draw on credit is a row of its own
 // name, no income, and only on a day that has one (G-KC8); the server keeps it out of the drawer and of "Podle personálu".
 const METHOD_ROWS = [
   { method: 'cash', Icon: CashIcon },
   { method: 'card_terminal', Icon: CardIcon },
   { method: 'online', Icon: ArrowRightIcon },
+  { method: 'voucher', Icon: GiftIcon },
   { method: 'credit', Icon: WalletIcon },
 ] as const satisfies readonly { method: DailyMethod; Icon: unknown }[]
 
@@ -45,7 +46,7 @@ export const DailySummary = ({ day }: { day: DailyPaymentsDto }) => {
             const sum = day.byMethod.find((row) => row.method === method)
             if (!sum) return null
             const credit = method === 'credit'
-            if (credit && sum.count + sum.refundCount === 0) return null
+            if ((credit || method === 'voucher') && sum.count + sum.refundCount === 0) return null
             return (
               <SumRow key={method}>
                 <Icon />

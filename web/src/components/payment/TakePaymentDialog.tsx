@@ -10,6 +10,7 @@ import { useOpenKey } from 'src/components/useOpenKey'
 
 import { EmptyLine } from './TakePayment.styles'
 import { TakePaymentForm, TakePaymentSkeleton } from './TakePaymentForm'
+import { CoveredBookings } from './TakePaymentPasses'
 import { TakePaymentSaved } from './TakePaymentSaved'
 import { useTakePayment } from './useTakePayment'
 
@@ -37,6 +38,13 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
     if (saved) return <TakePaymentSaved saved={saved} />
     if (pay.due.isPending) return <TakePaymentSkeleton />
     if (pay.due.isError) return <WarnNote>{t('takePayment.loadFailed')}</WarnNote>
+    if (empty && pay.pass.covered.length > 0)
+      return (
+        <>
+          <CoveredBookings pass={pay.pass} />
+          <EmptyLine>{t('takePayment.pass.allCovered')}</EmptyLine>
+        </>
+      )
     if (empty) return <EmptyLine>{t('takePayment.empty')}</EmptyLine>
     return <TakePaymentForm pay={pay} />
   }
@@ -74,6 +82,7 @@ const Body = ({ open, query, onClose, onPaid }: BodyProps) => {
       width={mockupTokens.receptionCalendar.dialogWidth}
       sheetOnPhone
     >
+      {pay.pass.refused && saved === null && <WarnNote>{t('takePayment.pass.refused')}</WarnNote>}
       {pay.refusal === 'nothing_due' && saved === null && <WarnNote>{t('takePayment.nothingDue')}</WarnNote>}
       {pay.refusal === 'company_incomplete' && <WarnNote>{t('takePayment.companyIncomplete')}</WarnNote>}
       {pay.creditShortMinor !== null && saved === null && (

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Tooltip } from '@mui/material'
 
@@ -6,6 +7,7 @@ import { useSettled } from 'src/components/motion/useSettled'
 
 import {
   Empty,
+  Heading,
   Option,
   OptionBox,
   OptionCaption,
@@ -103,12 +105,20 @@ export const SelectListbox = <V extends string>({
         {!checkboxes && <CheckIcon className="check" />}
       </Option>
     )
-    return option.tooltip ? (
+    const shown = option.tooltip ? (
       <Tooltip key={option.value} title={option.tooltip} placement="right" disableInteractive describeChild>
         {row}
       </Tooltip>
     ) : (
       row
+    )
+    return option.group !== undefined && option.group !== options[index - 1]?.group ? (
+      <Fragment key={option.value}>
+        <Heading role="presentation">{option.group}</Heading>
+        {shown}
+      </Fragment>
+    ) : (
+      shown
     )
   })
 

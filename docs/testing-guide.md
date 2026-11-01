@@ -454,7 +454,23 @@ After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč
 - [ ] **Blocked by staff:** block a customer on their card: after the tap "Online platba je pro vás teď pozastavená…", the button off.
 - [ ] **Sportcentrum Sever:** no gateway: "Koupit" lists Tenis 5× and Poukaz 20 €, "Koupíte na recepci", and they open nothing.
 
-### Permanentky, členství, poukazy: what the demo data holds (on jih; the admin side is under Produkty, the customer's page above, the desk's screens are still to land)
+### Permanentky, členství, poukazy at the desk (`/customers`, as `test-reception` with the app code)
+
+- [ ] **On the card:** "Permanentky a členství" lists passes with what is left and until when, memberships with "do …", and "Skončené (N)" behind a button. "Koupené poukazy" lists vouchers this customer bought; with none that block is gone. `test-customer` has both, Eva Svobodová has two passes.
+- [ ] **Prodat permanentku:** the button on the card opens "Prodat produkt" with nothing chosen and no way to pay yet. "Produkt" lists passes, memberships and vouchers under their headings. Mix 8: "5× squash, 2× tenis, 1× sauna", "Platí 6 měsíců od koupě". Type 2 000 into "Přijato hotově": "Vrátit" 200 Kč. Saved: the price, what was handed over, the change, and the receipt.
+- [ ] **Part credit:** on `test-customer`, tick "Kredit" as well: "Z kreditu" 1 240 Kč and the rest in "Hotově". A voucher has no credit tile.
+- [ ] **Prodat poukaz:** the card's ⋯ menu opens the same dialog on the first voucher. After the sale "Vytisknout poukaz" downloads the PDF, once it is ready; until then "Poukaz se připravuje." The seeded voucher has no PDF, so its button answers with a toast.
+- [ ] **A membership:** on someone without one its dates show. On `test-customer-trusted` it says it follows the running one, and the saved state has the dates. `test-customer` is refused: the group is already held.
+- [ ] **Using a pass:** on the panel of an unpaid Squash booking of someone with a pass (`test-customer`), "Přijmout platbu" has a "Permanentka" tile above the methods. One tap draws the uses at once: the booking moves under "Permanentkou" with "Vrátit vstupy", and with nothing left "Není co přijímat."
+- [ ] **The panel:** "Permanentka · 1 vstup" with "Vrátit vstupy" until the booking has ended; the hover card has a row too. "Vrátit vstupy" asks once, then the booking is unpaid again.
+- [ ] **Using a voucher:** "Poukaz" in "Přijmout platbu" opens "Kód poukazu" and "Ověřit". `TEST-2026-DEV0-1000` reads "Poukaz ••••1000", "zbývá 600 Kč". A wrong code: "Tento kód neznáme." `LETO-4FX9M2KQ7T3H`: "Slevový kód na recepci použít nejde." Holding less than the sum, the rest goes to "Hotově". Platby dne then has a "Poukaz" row.
+- [ ] **Odečíst vstup:** Sauna on a pass (Eva's Mix 8 2027) has the button, and asking for more than is left says so before anything is sent. As `test-centre-admin`, the row's ⋯ has "Upravit vstupy", which wants a reason; that is how a mistaken draw is undone.
+- [ ] **Vrátit a zrušit, refused:** as `test-reception` the dialog says who may do it and has no confirm button. As `test-reception-refund`, Eva's Squash 10× says to cancel the bookings or give their uses back, with each booking as a link to its panel. A pass from a membership has no such action.
+- [ ] **Vrátit a zrušit, done:** as `test-reception-refund`, `test-customer`'s Mix 8: "Vrátí se 1 350 Kč a zbývající vstupy propadnou.", "1 350 Kč na terminálu", a reason. It moves under "Skončené" as "Vráceno". A voucher goes the same way; a membership asks how much, "Nejvýš …", and "Členství skončí dnes."
+- [ ] **Money back on a voucher:** as `test-reception-refund`, `test-customer`'s Badminton in eleven days: "Zrušit rezervaci" reads "400 Kč se vrátí na poukaz." with no "Kam vrátit". The voucher then holds 1 000 Kč.
+- [ ] **Uses in the dialogs:** cancelling a booking on a pass: "Vstupy z permanentky (1) se vrátí." with no fee, "… se nevrací." with one. A move to a time the pass still fits: "Permanentka po přesunu", "Zbude zaplatit".
+
+### Permanentky, členství, poukazy: what the demo data holds (on jih; the admin side is under Produkty, the customer's page and the desk's screens above)
 
 After `npm run seed`, on Sportcentrum Jih. On sale online: Mix 8 (1 800 Kč), Mix 8 2027 (2 000 Kč), Squash 10× (2 900 Kč), Členství roční (4 800 Kč), Členství měsíční (249 Kč), Poukaz 500, 1 000 and 2 000 Kč. At reception also Padel ráno 8× (2 400 Kč). Squash 5× is archived. Sauna is a service with no courts, drawn at reception. Sportcentrum Sever sells Tenis 5× (60 €) and Poukaz 20 € at reception only: it has no gateway, so nothing is on sale online there.
 

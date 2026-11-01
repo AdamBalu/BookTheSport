@@ -147,14 +147,17 @@ export const AppSelect = <V extends string>({
     <>
       <SurfaceTrigger
         aria-haspopup="listbox"
-        aria-label={t('components.select.trigger', { label, value: current?.label ?? placeholder ?? '' })}
+        aria-label={t('components.select.trigger', {
+          label,
+          value: current?.fieldLabel ?? current?.label ?? placeholder ?? '',
+        })}
         expanded={anchorEl !== null}
         disabled={disabled}
         field={field}
         onSurface={onSurface}
         large={large}
         icon={icon}
-        text={current?.label ?? placeholder}
+        text={current?.fieldLabel ?? current?.label ?? placeholder}
         onClick={open}
       />
       <ResponsiveSurface

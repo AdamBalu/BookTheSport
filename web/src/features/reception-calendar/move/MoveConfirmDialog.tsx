@@ -3,10 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 import { Typography } from '@mui/material'
 
-import { useReceptionBookingsMove } from 'src/api/endpoints/reception-bookings/reception-bookings'
+import {
+  useReceptionBookingsGet,
+  useReceptionBookingsMove,
+} from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
+import { PassUsesLine } from 'src/components/booking-fees/FeeDialogParts'
 import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 import { AlertIcon, ArrowRightIcon, ClockIcon } from 'src/components/icons/icons'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
@@ -63,6 +67,8 @@ export const MoveConfirmDialog = ({
   const lastMoving = useLastNonNull(moving)
   const lastTarget = useLastNonNull(target)
   const answer = useLastNonNull(preview)
+  const { data: panel } = useReceptionBookingsGet(lastMoving?.id ?? '', { query: { enabled: open } })
+  const passUse = panel?.passUse ?? null
   const choice = useRefundChoice({
     target: answer?.refundTarget ?? 'credit',
     creditAllowed: answer?.refundCreditAllowed ?? false,
@@ -200,34 +206,65 @@ export const MoveConfirmDialog = ({
           </div>
         </RouteLine>
       </RouteCard>
-      <MoneyRows>
-        <MoneyRow>
-          <span className="muted">{t('receptionBooking.move.oldPrice')}</span>
-          <span className="tnum">{money(answer.fromTotalMinor)}</span>
-        </MoneyRow>
-        {answer.settledMinor > 0 && (
+      {passUse ? (
+        <MoneyRows>
           <MoneyRow>
-            <span className="muted">{t('receptionBooking.panel.paid')}</span>
-            <span className="tnum">{money(answer.settledMinor)}</span>
+            <span className="muted">{t('receptionBooking.move.newPrice')}</span>
+            <span className="tnum">{money(answer.toTotalMinor)}</span>
           </MoneyRow>
-        )}
-        <MoneyRow>
-          <Typography variant="subtitle1" component="span">
-            {t('receptionBooking.move.difference')}
-          </Typography>
-          <Typography variant="subtitle1" component="span" className="tnum">
-            {difference()}
-          </Typography>
-        </MoneyRow>
-      </MoneyRows>
-      <NewPrice>
-        <Typography variant="caption" component="p">
-          {t('receptionBooking.move.newPrice')}
-        </Typography>
-        <Typography variant="figure">
-          <NumberGlide value={answer.toTotalMinor} from={answer.fromTotalMinor} format={money} step={MINOR_PER_MAJOR} />
-        </Typography>
-      </NewPrice>
+          {answer.passAfterMove && (
+            <MoneyRow>
+              <span className="muted">{t('holdings.afterMove')}</span>
+              <span className="tnum">{t('holdings.uses', { count: answer.passAfterMove.uses })}</span>
+            </MoneyRow>
+          )}
+          <MoneyRow>
+            <Typography variant="subtitle1" component="span">
+              {t('holdings.leftToPay')}
+            </Typography>
+            <Typography variant="subtitle1" component="span" className="tnum">
+              {money(answer.outstandingAfterMinor)}
+            </Typography>
+          </MoneyRow>
+          {answer.passAfterMove === null && <PassUsesLine returned={passUse.uses} kept={0} />}
+        </MoneyRows>
+      ) : (
+        <>
+          <MoneyRows>
+            <MoneyRow>
+              <span className="muted">{t('receptionBooking.move.oldPrice')}</span>
+              <span className="tnum">{money(answer.fromTotalMinor)}</span>
+            </MoneyRow>
+            {answer.settledMinor > 0 && (
+              <MoneyRow>
+                <span className="muted">{t('receptionBooking.panel.paid')}</span>
+                <span className="tnum">{money(answer.settledMinor)}</span>
+              </MoneyRow>
+            )}
+            <MoneyRow>
+              <Typography variant="subtitle1" component="span">
+                {t('receptionBooking.move.difference')}
+              </Typography>
+              <Typography variant="subtitle1" component="span" className="tnum">
+                {difference()}
+              </Typography>
+            </MoneyRow>
+          </MoneyRows>
+          <NewPrice>
+            <Typography variant="caption" component="p">
+              {t('receptionBooking.move.newPrice')}
+            </Typography>
+            <Typography variant="figure">
+              <NumberGlide
+                value={answer.toTotalMinor}
+                from={answer.fromTotalMinor}
+                format={money}
+                step={MINOR_PER_MAJOR}
+              />
+            </Typography>
+          </NewPrice>
+        </>
+      )}
       {changedTotal !== null && (
         <Notice tone="caution">
           <AlertIcon />

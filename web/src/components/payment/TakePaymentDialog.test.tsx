@@ -282,13 +282,14 @@ describe('TakePaymentDialog (G-P3)', () => {
     })
   })
 
-  it('offers only the tiles of its list: no voucher or pass', async () => {
+  it('offers only the tiles of its list: no pass without an offer', async () => {
     open({ due: () => ({ ...deskDue([bookingItem]), creditAvailableMinor: 50000 }) })
     const inside = await dialog()
     await inside.findByText('CZK 370')
 
-    expect(inside.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toHaveLength(4)
-    expect(inside.queryByText(/voucher|pass/i)).not.toBeInTheDocument()
+    expect(inside.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toHaveLength(5)
+    expect(inside.getByRole('checkbox', { name: 'Voucher' })).toBeInTheDocument()
+    expect(inside.queryByText(/pass/i)).not.toBeInTheDocument()
   })
 
   describe('the credit tile (G-KC5)', () => {

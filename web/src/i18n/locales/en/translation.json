@@ -502,7 +502,14 @@
     "CHECK_IN_OFF": "Check-in is turned off at this centre.",
     "CHECK_IN_NOT_ALLOWED": "This booking cannot be checked in right now.",
     "CHECK_IN_UNDO_NOT_ALLOWED": "This check-in can no longer be undone.",
-    "CREDIT_TEST_MONEY": "The balance includes test money, so it cannot be paid out now."
+    "CREDIT_TEST_MONEY": "The balance includes test money, so it cannot be paid out now.",
+    "CODE_NOT_VALID": "We don't know this code.",
+    "CODE_EXPIRED": "This code has expired.",
+    "CODE_USED_UP": "This code has been used up.",
+    "CODE_NOT_FOR_ACTIVITY": "This code doesn't apply to this service.",
+    "CODE_ATTEMPTS_BLOCKED": "Too many attempts. Please try again in a moment.",
+    "VOUCHER_EMPTY": "There is nothing left on this voucher.",
+    "VOUCHER_NOT_READY": "This voucher isn't ready yet. Please try again in a moment."
   },
   "components": {
     "select": {
@@ -3840,7 +3847,8 @@
     "tender": {
       "cash": "Cash",
       "card_terminal": "Terminal",
-      "credit": "Credit"
+      "credit": "Credit",
+      "voucher": "Voucher"
     },
     "fromCredit": "From credit",
     "creditAvailable": "{{amount}} available",
@@ -3864,7 +3872,8 @@
       "terminal": "On the terminal",
       "paid": "Paid",
       "preparing": "The document is being prepared.",
-      "downloadFailed": "The document could not be downloaded. Please try again."
+      "downloadFailed": "The document could not be downloaded. Please try again.",
+      "voucher": "From the voucher"
     },
     "nothingDue": "These items are already paid. Nothing was recorded.",
     "empty": "Nothing to take.",
@@ -3872,7 +3881,35 @@
     "above": "That is more than there is to pay.",
     "tooLittle": "The cash received is less than the amount.",
     "previewFailed": "The amount could not be checked. Try changing it.",
-    "loadFailed": "What is due could not be loaded. Close this and try again."
+    "loadFailed": "What is due could not be loaded. Close this and try again.",
+    "fromVoucher": "From the voucher",
+    "voucher": {
+      "code": "Voucher code",
+      "check": "Check",
+      "applied": "Voucher ••••{{last4}}",
+      "left": "{{amount}} left · until {{date}}",
+      "leftNoDate": "{{amount}} left",
+      "remove": "Remove",
+      "available": "{{amount}} available",
+      "held": "{{amount}} available. Part of it is reserved by a payment in progress.",
+      "above": "Only {{amount}} is available on the voucher.",
+      "refusal": {
+        "wrong": "We don't know this code.",
+        "expired": "This voucher has expired.",
+        "empty": "There is nothing left on this voucher.",
+        "notReady": "This voucher isn't ready yet. Please try again in a moment.",
+        "discount": "A discount code can't be used at the desk.",
+        "blocked": "Too many attempts. Please try again in a moment."
+      }
+    },
+    "pass": {
+      "title": "Pass",
+      "covered": "By pass",
+      "coveredCaption": "{{name}} · {{uses}}",
+      "caption": "{{remaining}} of {{granted}} uses left · takes {{uses}}",
+      "refused": "A pass can't be used on this booking.",
+      "allCovered": "Nothing to take."
+    }
   },
   "creditDesk": {
     "row": {
@@ -3942,7 +3979,8 @@
     "note": "Note",
     "reasonRequired": "Choose a reason for the refund.",
     "noteRequired": "Write a note.",
-    "noteTooLong": "The note is too long."
+    "noteTooLong": "The note is too long.",
+    "toVoucher": "{{amount}} goes back on the voucher."
   },
   "payOnline": {
     "action": "Pay online",
@@ -4374,6 +4412,118 @@
     },
     "debt": {
       "action": "Pay the debt {{amount}}"
+    }
+  },
+  "productSale": {
+    "title": "Sell a product",
+    "sellPass": "Sell a pass",
+    "sellVoucher": "Sell a voucher",
+    "product": "Product",
+    "choose": "Choose a product",
+    "group": {
+      "pass": "Passes",
+      "membership": "Memberships",
+      "gift_voucher": "Vouchers"
+    },
+    "nothing": "Nothing is sold at the desk right now.",
+    "loadFailed": "The products couldn't be loaded. Close this and try again.",
+    "validMonths_one": "Valid {{count}} month from purchase",
+    "validMonths_other": "Valid {{count}} months from purchase",
+    "validUntil": "Valid until {{date}}",
+    "membershipDates": "Valid from {{from}} to {{to}}",
+    "followsMembership_one": "Follows the membership until {{date}} · {{count}} month",
+    "followsMembership_other": "Follows the membership until {{date}} · {{count}} months",
+    "companyIncomplete": "The sale can't be recorded yet: a centre admin must complete the company details so a document can be issued.",
+    "above": "That is more than the price.",
+    "rest": "Still to split",
+    "submit": "Sell for {{amount}}",
+    "submitPlain": "Sell",
+    "done": "Sold",
+    "print": "Print the voucher",
+    "printFailed": "The voucher couldn't be downloaded.",
+    "saved": {
+      "valid": "Valid",
+      "preparing": "The voucher is being prepared."
+    }
+  },
+  "holdings": {
+    "title": "Passes and memberships",
+    "none": "No passes or memberships.",
+    "vouchers": "Vouchers bought",
+    "ended": "Ended ({{count}})",
+    "menu": "More actions · {{name}}",
+    "validUntil": "Valid until {{date}}",
+    "until": "until {{date}}",
+    "from": "from {{date}}",
+    "remainingOf": "{{remaining}} of {{granted}}",
+    "remainingOfUses": "{{remaining}} of {{granted}} uses",
+    "uses_one": "{{count}} use",
+    "uses_other": "{{count}} uses",
+    "usesKept": "The pass uses ({{count}}) are not returned.",
+    "usesReturned": "The pass uses ({{count}}) are returned.",
+    "panelRow": "Pass · {{uses}}",
+    "afterMove": "Pass after the move",
+    "leftToPay": "Left to pay",
+    "memberPrices": "Member prices",
+    "horizon_one": "booking {{count}} day ahead",
+    "horizon_other": "booking {{count}} days ahead",
+    "freeHours": "{{count}} h free",
+    "freeMinutes": "{{count}} min free",
+    "voucherLast4": "••••{{last4}}",
+    "voucherLeft": "{{amount}} left",
+    "preparing": "Being prepared",
+    "endedVoid": "Refunded",
+    "endedUsedUp": "Used up",
+    "endedExpired": "Expired {{date}}",
+    "endedLeft": "{{remaining}} of {{granted}} left",
+    "endedMembership": "Ended {{date}}",
+    "returnUses": {
+      "title": "Return uses",
+      "done": "Returned"
+    },
+    "draw": {
+      "title": "Draw a use",
+      "line": "{{name}} · {{service}} · {{remaining}} of {{granted}} left",
+      "count": "Number of uses",
+      "unit": "×",
+      "submit_one": "Draw {{count}} use",
+      "submit_other": "Draw {{count}} uses",
+      "done": "Drawn",
+      "above_one": "Only {{count}} use left.",
+      "above_other": "Only {{count}} uses left."
+    },
+    "adjust": {
+      "title": "Adjust uses",
+      "service": "Service",
+      "change": "Change",
+      "fewer": "Fewer",
+      "more": "More",
+      "after": "Will be",
+      "reason": "Reason",
+      "reasons": {
+        "recording_error": "Recording error",
+        "goodwill": "Goodwill",
+        "other": "Other reason"
+      },
+      "reasonRequired": "Choose a reason.",
+      "done": "Adjusted"
+    },
+    "void": {
+      "title": "Refund and void",
+      "done": "Refunded",
+      "passLine": "{{name}} · {{remaining}} of {{granted}} uses",
+      "passSentence": "{{amount}} goes back and the remaining uses lapse.",
+      "voucherSentence": "{{amount}} goes back and the voucher stops being valid.",
+      "membershipSentence": "The membership ends today.",
+      "amount": "Refund",
+      "cap": "At most {{amount}}",
+      "loadFailed": "The amount couldn't be loaded. Close this and try again.",
+      "refused": {
+        "denied": "A centre admin or someone with the Refund permission can return money, so this can't be done now.",
+        "not_refundable": "This item can't be refunded.",
+        "void": "This item has already been voided.",
+        "unavailable": "The money can't be returned right now and nothing changed. Check the company details and this item's payments."
+      }
     }
   }
 }

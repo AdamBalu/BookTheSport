@@ -25,6 +25,7 @@ import { CancelDialog } from './CancelDialog'
 import { useCheckInDialogStore } from './checkInDialog.store'
 import { PanelActions } from './PanelActions'
 import { PanelMoney } from './PanelMoney'
+import { ReturnUsesDialog } from './ReturnUsesDialog'
 import { SiblingCourts } from './SiblingCourts'
 
 import type { ReceptionBookingDto } from 'src/api/model'
@@ -66,7 +67,7 @@ export const BookingPanelBody = ({
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const placeNote = usePlaceNote()
-  const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | 'takePayment' | null>(null)
+  const [dialog, setDialog] = useState<'noShow' | 'cancel' | 'undoCheckIn' | 'takePayment' | 'returnUses' | null>(null)
   const openCheckIn = useCheckInDialogStore((state) => state.open)
   const closeDialog = () => {
     setDialog(null)
@@ -132,7 +133,17 @@ export const BookingPanelBody = ({
         <MoveNote onCancel={onCancelMove} />
       ) : (
         <>
-          <PanelMoney booking={booking} />
+          <PanelMoney
+            booking={booking}
+            onReturnUses={
+              live && !ended
+                ? () => {
+                    onAct()
+                    setDialog('returnUses')
+                  }
+                : undefined
+            }
+          />
           {note && (
             <Typography variant="caption" component="p">
               {note}
@@ -184,6 +195,7 @@ export const BookingPanelBody = ({
         onChanged={onChanged}
         onClose={closeDialog}
       />
+      <ReturnUsesDialog open={dialog === 'returnUses'} booking={booking} onClose={closeDialog} />
       <CancelDialog
         open={dialog === 'cancel'}
         booking={booking}

@@ -1,20 +1,28 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
-import { deskPaymentsPreview, useDeskPaymentsGetDue, useDeskPaymentsRecord } from 'src/api/endpoints/payments/payments'
-import { useDebouncedValue } from 'src/common/useDebouncedValue'
+import { useDeskPaymentsGetDue, useDeskPaymentsRecord } from 'src/api/endpoints/payments/payments'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
-import { moneyInput, parseMoney } from 'src/utils/money'
+import { parseMoney } from 'src/utils/money'
 
 import { DESK_TENDER_TILES } from './deskTenders'
-import { allocateItems, type AmountEdit, dueKey, sumDue, tenderAmounts, typedEdits } from './takePaymentDraft'
+import {
+  allocateItems,
+  type AmountEdit,
+  amountText,
+  dueKey,
+  sumDue,
+  tenderAmounts,
+  typedEdits,
+} from './takePaymentDraft'
+import { useDeskPassTiles } from './useDeskPassTiles'
+import { useDeskPaymentPreview } from './useDeskPaymentPreview'
 import { useTakePaymentRefresh } from './useTakePaymentRefresh'
+import { useVoucherTender } from './useVoucherTender'
 
 import type { DeskPaymentPreviewReqDto, DeskPaymentsGetDueParams, DeskTender } from 'src/api/model'
 
-const PREVIEW_DEBOUNCE_MS = 200
 const TAKES_TENDERED = new Set(DESK_TENDER_TILES.filter((tile) => tile.takesTendered).map((tile) => tile.tender))
 
 type TakePaymentOptions = { open: boolean; query: DeskPaymentsGetDueParams }
@@ -33,6 +41,11 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
   const [refusal, setRefusal] = useState<'nothing_due' | 'company_incomplete' | null>(null)
   const [creditShortMinor, setCreditShortMinor] = useState<number | null>(null)
   const inFlight = useRef(false)
+  const voucher = useVoucherTender()
+  const clearDraft = () => {
+    setEdits([])
+    setTendered('')
+  }
 
   const due = useDeskPaymentsGetDue(query, { query: { enabled: open, refetchOnMount: 'always' } })
   const items = due.data?.items ?? []
@@ -44,15 +57,21 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
   const tenders = tiles
     .map((tile) => tile.tender)
     .filter((tender) => picked.has(tender) && (tender !== 'credit' || (creditMinor ?? 0) > 0))
-  const amounts = tenderAmounts(tenders, totalMinor, edits, creditMinor ?? 0)
+  const amounts = tenderAmounts(tenders, totalMinor, edits, {
+    credit: creditMinor ?? 0,
+    voucher: voucher.availableMinor,
+  })
   const typed = typedEdits(tenders, edits)
   const paidMinor = amounts.reduce((sum, { amountMinor }) => sum + amountMinor, 0)
   const above = paidMinor > totalMinor
   const creditAbove = (amounts.find((row) => row.tender === 'credit')?.amountMinor ?? 0) > (creditMinor ?? 0)
+  const voucherAbove =
+    voucher.checked !== null &&
+    (amounts.find((row) => row.tender === 'voucher')?.amountMinor ?? 0) > voucher.availableMinor
   const tenderedMinor = parseMoney(tendered) ?? 0
 
   const request: DeskPaymentPreviewReqDto | null =
-    paidMinor > 0 && !above && !creditAbove
+    paidMinor > 0 && !above && !creditAbove && !voucherAbove
       ? {
           items: allocateItems(chosen, paidMinor),
           tenders: amounts
@@ -64,17 +83,7 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
             })),
         }
       : null
-  const requested = request && JSON.stringify(request)
-  const settled = useDebouncedValue(requested, PREVIEW_DEBOUNCE_MS)
-  const preview = useQuery({
-    queryKey: ['/reception/payments/preview', settled],
-    queryFn: ({ signal }) => deskPaymentsPreview(JSON.parse(settled ?? '{}') as DeskPaymentPreviewReqDto, signal),
-    enabled: settled !== null && requested !== null,
-    placeholderData: keepPreviousData,
-  })
-  // The answer is for what is typed now, not for what was typed before it.
-  const answer = settled === requested && !preview.isPlaceholderData ? (preview.data ?? null) : null
-  const previewOf = (tender: DeskTender) => answer?.tenders.find((row) => row.tender === tender) ?? null
+  const { preview, answer, previewOf } = useDeskPaymentPreview(request)
   const tooLittle =
     answer?.tenders.some((row) => TAKES_TENDERED.has(row.tender) && tenderedMinor > 0 && row.changeMinor === null) ===
     true
@@ -88,12 +97,15 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
     },
   })
 
-  const canSubmit = request !== null && answer !== null && !tooLittle && refusal !== 'company_incomplete'
+  const pass = useDeskPassTiles({
+    items,
+    onChanged: (bookingId) => {
+      clearDraft()
+      refresh([bookingId, ...(query.bookingId === undefined ? [] : [query.bookingId])], due.data?.customer.id ?? null)
+    },
+  })
 
-  const clearDraft = () => {
-    setEdits([])
-    setTendered('')
-  }
+  const canSubmit = request !== null && answer !== null && !tooLittle && refusal !== 'company_incomplete'
 
   return {
     due,
@@ -113,20 +125,34 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
     creditMinor,
     creditAbove,
     creditShortMinor,
+    pass,
+    voucher,
+    voucherAbove,
+    // Picked, and no code checked yet: nothing it could say about the sum.
+    voucherWaits: picked.has('voucher') && voucher.checked === null,
+    checkVoucher: () => {
+      voucher.verify((availableMinor) => {
+        // G-V10: a voucher that holds less leaves the rest to the drawer.
+        if (availableMinor < totalMinor && picked.size === 1) setPicked(new Set([...picked, 'cash']))
+      })
+    },
     isPicked: (tender: DeskTender) => tenders.includes(tender),
     toggleTender: (tender: DeskTender) => {
       const next = new Set(picked)
       if (!next.delete(tender)) next.add(tender)
+      if (tender === 'voucher') {
+        // G-V10: the code field stands alone until the voucher is checked; nothing typed in cash is lost by it.
+        if (next.has('voucher') && next.size === 2 && next.has('cash') && typed.length === 0 && tendered === '')
+          next.delete('cash')
+        if (!next.has('voucher')) {
+          voucher.remove()
+          if (next.size === 0) next.add('cash')
+        }
+      }
       setPicked(next)
     },
-    // What an amount field shows: what was typed, or the api's figure for the sum (a rounded one reads rounded).
-    amountText: (tender: DeskTender) => {
-      const edit = typed.find((row) => row.tender === tender)
-      if (edit) return edit.text
-      const amountMinor = amounts.find((row) => row.tender === tender)?.amountMinor ?? 0
-      if (amountMinor === 0) return ''
-      return moneyInput(previewOf(tender)?.amountMinor ?? amountMinor, i18n.language)
-    },
+    amountText: (tender: DeskTender) =>
+      amountText(tender, typed, amounts, previewOf(tender)?.amountMinor, i18n.language),
     editAmount: (tender: DeskTender, text: string) => {
       setEdits([...edits.filter((row) => row.tender !== tender), { tender, text, amountMinor: parseMoney(text) ?? 0 }])
     },
@@ -148,11 +174,25 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
       if (request === null || !canSubmit || inFlight.current || record.data) return
       inFlight.current = true
       record.mutate(
-        { data: { clientRequestId, ...request } },
+        {
+          data: {
+            clientRequestId,
+            ...request,
+            tenders: request.tenders.map((tender) =>
+              tender.tender === 'voucher' ? { ...tender, code: voucher.checked?.code } : tender,
+            ),
+          },
+        },
         {
           onError: (error) => {
             const code = apiErrorCode(error)
-            if (code === 'CREDIT_INSUFFICIENT') {
+            const [figure] = apiErrorDetails(error)
+            if (code === 'PAYMENT_AMOUNT_MISMATCH' && voucher.checked !== null && figure !== undefined) {
+              voucher.capAt(Number(figure))
+              clearDraft()
+            } else if (voucher.refused(code)) {
+              clearDraft()
+            } else if (code === 'CREDIT_INSUFFICIENT') {
               setCreditShortMinor(Number(apiErrorDetails(error)[0] ?? 0))
               clearDraft()
               void due.refetch()

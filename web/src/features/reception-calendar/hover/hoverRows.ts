@@ -26,5 +26,16 @@ export const hoverRows = (
   money: (minor: number) => string,
 ): readonly HoverRow[] => {
   const value = benefitValue(summary, t, money)
-  return summary.benefit && value !== null ? [{ key: 'benefit', label: summary.benefit.providerName, value }] : []
+  return [
+    ...(summary.benefit && value !== null ? [{ key: 'benefit', label: summary.benefit.providerName, value }] : []),
+    ...(summary.passUse
+      ? [
+          {
+            key: 'pass',
+            label: t('takePayment.pass.title'),
+            value: t('holdings.uses', { count: summary.passUse.uses }),
+          },
+        ]
+      : []),
+  ]
 }

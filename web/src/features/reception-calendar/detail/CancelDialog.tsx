@@ -6,7 +6,7 @@ import { useReceptionBookingsCancel } from 'src/api/endpoints/reception-bookings
 import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
-import { BookingLine, FeeRows, StrikeBox, WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { BookingLine, FeeRows, PassUsesLine, StrikeBox, WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { useFeeWrite } from 'src/components/booking-fees/useFeeWrite'
 import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
 import { RefundFields } from 'src/components/payment/RefundFields'
@@ -51,7 +51,7 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
   })
   const settled = booking.payment.settledMinor
   const waived = waive && cancel.waivable
-  const refund = waived ? settled : cancel.refundMinor
+  const refund = waived ? cancel.refundIfWaivedMinor : cancel.refundMinor
   const locked = write.refused !== null || (refund > 0 && !cancel.refundAllowed)
   const send = (refundChoice?: RefundChoiceDto) => {
     mutation.mutate(
@@ -101,7 +101,11 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
             money(cancel.feeMinor)
           )
         }
-        paid={settled > 0 ? money(settled) : null}
+        paid={settled > 0 && booking.passUse === null ? money(settled) : null}
+      />
+      <PassUsesLine
+        returned={waived ? cancel.passUsesReturned + cancel.passUsesKept : cancel.passUsesReturned}
+        kept={waived ? 0 : cancel.passUsesKept}
       />
       {write.changedFee !== null && (
         <WarnNote>{t('receptionBooking.panel.feeChanged', { amount: money(write.changedFee) })}</WarnNote>

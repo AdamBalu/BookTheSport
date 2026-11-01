@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import { Typography } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { leftToPay } from 'src/components/booking-fees/benefitState'
 import { MoneyLine, Rule, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { usePanelCopy } from 'src/components/booking-fees/usePanelCopy'
+
+import { PassLine } from './BookingPanel.styles'
 
 import type { BookingBenefitDto, BookingLineDto, ReceptionBookingDto } from 'src/api/model'
 
@@ -31,15 +33,22 @@ const useBenefitRow = () => {
   }
 }
 
-// The panel's money (G-R19, G-B13). Coverage reads as a settlement: the line stays at the full price and the card row
-// sits under it, so "Zaplaceno" holds only what was paid. A no-show covered nothing, whatever the use's amount reads, so
-// its row names the provider and the count alone.
-export const PanelMoney = ({ booking }: { booking: ReceptionBookingDto }) => {
+type PanelMoneyProps = {
+  booking: ReceptionBookingDto
+  // The way back from a pass, until the booking has ended (G-V11); no way back leaves the row alone.
+  onReturnUses?: () => void
+}
+
+// The panel's money (G-R19, G-B13, G-V11). Coverage reads as a settlement: the line stays at the full price and the card
+// row sits under it, so "Zaplaceno" holds only what was paid. A no-show covered nothing, whatever the use's amount reads,
+// so its row names the provider and the count alone. A pass's value sits in what is settled with no figure of its own, so
+// its row stands instead of "Zaplaceno".
+export const PanelMoney = ({ booking, onReturnUses }: PanelMoneyProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const copy = usePanelCopy()
   const benefitRow = useBenefitRow()
-  const { payment, status } = booking
+  const { payment, passUse, status } = booking
   const benefit = status === 'cancelled' || status === 'expired' ? null : booking.benefit
   const lines = shownLines(booking)
   const imported = booking.origin === 'imported_history'
@@ -53,7 +62,7 @@ export const PanelMoney = ({ booking }: { booking: ReceptionBookingDto }) => {
     if (line.kind === 'no_show_fee') return t('receptionBooking.panel.line.noShowFee')
     return line.label ?? ''
   }
-  if (lines.length === 0 && benefit === null) return null
+  if (lines.length === 0 && benefit === null && passUse === null) return null
   return (
     <Tight>
       {lines.map((line) => (
@@ -72,9 +81,19 @@ export const PanelMoney = ({ booking }: { booking: ReceptionBookingDto }) => {
           )}
         </MoneyLine>
       )}
+      {passUse && (
+        <PassLine>
+          <span className="muted">{t('holdings.panelRow', { uses: t('holdings.uses', { count: passUse.uses }) })}</span>
+          {onReturnUses && (
+            <Button variant="text" size="small" onClick={onReturnUses}>
+              {t('holdings.returnUses.title')}
+            </Button>
+          )}
+        </PassLine>
+      )}
       {!imported && (
         <>
-          {(benefit === null || paid > 0) && (
+          {passUse === null && (benefit === null || paid > 0) && (
             <MoneyLine>
               <span className="muted">{t('receptionBooking.panel.paid')}</span>
               <span className="tnum">{money(paid)}</span>
