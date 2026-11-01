@@ -14,6 +14,7 @@ type MailPart = { PartID: string; FileName: string; ContentType: string; Content
 export type FullMail = MailMessage & {
   ID: string
   MessageID: string
+  Date: string
   From: MailAddress
   To: MailAddress[]
   ReplyTo: MailAddress[]

@@ -350,13 +350,50 @@
       "api/src/payments/desk/**",
       "e2e/web/support/reception.ts"
     ],
-    "self-check-in.spec.ts": ["web/src/features/self-check-in/**", "api/src/booking/**", "e2e/web/support/check-in.ts"],
-    "staff-phone-nav.spec.ts": [
-      "web/src/features/staff/**",
+    "payments-admin.spec.ts": [
+      "web/src/features/company/**",
+      "api/src/payments/gateway-account/**",
+      "api/src/centre/company/**",
+      "e2e/web/support/payments.ts"
+    ],
+    "payments-desk.spec.ts": [
       "web/src/features/daily-payments/**",
       "web/src/features/refunds/**",
-      "api/src/payments/refunds/**"
+      "web/src/features/reception-calendar/**",
+      "api/src/payments/desk/**",
+      "api/src/payments/refunds/**",
+      "api/src/sales/**",
+      "e2e/web/support/payments.ts"
     ],
+    "payments-documents.spec.ts": [
+      "web/src/features/account/**",
+      "web/src/features/daily-payments/**",
+      "api/src/payments/documents/**",
+      "api/src/payments/daily/**",
+      "api/src/sales/**",
+      "e2e/web/support/payments.ts"
+    ],
+    "payments-fidelity.spec.ts": [
+      "web/src/features/checkout/**",
+      "web/src/features/payment-return/**",
+      "web/src/features/account/**",
+      "web/src/features/daily-payments/**",
+      "web/src/features/refunds/**",
+      "web/src/features/company/**",
+      "e2e/web/support/payments.ts"
+    ],
+    "payments-online.spec.ts": [
+      "web/src/features/checkout/**",
+      "web/src/features/payment-return/**",
+      "web/src/features/my-bookings/**",
+      "web/src/features/account/**",
+      "api/src/payments/**",
+      "api/src/apis/comgate/**",
+      "api/test/mocks/fake-comgate/**",
+      "e2e/web/support/payments.ts"
+    ],
+    "self-check-in.spec.ts": ["web/src/features/self-check-in/**", "api/src/booking/**", "e2e/web/support/check-in.ts"],
+    "staff-phone-nav.spec.ts": ["web/src/features/staff/**"],
     "staff.spec.ts": ["web/src/features/staff/**", "api/src/staff/**", "api/src/apis/keycloak-admin/**"],
     "support-access.spec.ts": ["web/src/features/support-access/**", "api/src/platform/**"]
   }
