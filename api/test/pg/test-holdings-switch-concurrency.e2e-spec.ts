@@ -19,6 +19,7 @@ import { PriceBody, tenderFixtures } from '../products/tender-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { neverWentLive } from '../utils/gateway.utils'
 import { bookingSpecApp, freeTheCourts, JIH } from '../utils/my-bookings.utils'
 
 const [ACCOUNT] = FAKE_COMGATE_ACCOUNTS
@@ -91,7 +92,7 @@ describe('Holdings bought with test money and the switch on real PostgreSQL', ()
   })
 
   afterEach(async () => {
-    await switchMode(true).expect(200)
+    await neverWentLive(db, JIH)
     jest.useRealTimers()
   })
 
@@ -133,7 +134,7 @@ describe('Holdings bought with test money and the switch on real PostgreSQL', ()
       expect(state.uses).toBe(0)
       expect(state.booking).not.toBe('confirmed_paid')
       expect(await ledgerSum()).toBe(0)
-      await switchMode(true).expect(200)
+      await neverWentLive(db, JIH)
     }
   })
 

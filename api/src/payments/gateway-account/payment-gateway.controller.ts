@@ -65,6 +65,7 @@ export class PaymentGatewayController {
     return this.paymentGatewayService.delete()
   }
 
+  @ManualTenantTransaction()
   @Patch(GATEWAY_MODE_PATH)
   @ApiOkResponse({ type: PaymentGatewayDto })
   @ApiBadRequestResponse({ type: ErrorDto })

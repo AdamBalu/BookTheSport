@@ -2089,6 +2089,9 @@ model PaymentGatewayAccount {
   secretCiphertext Bytes           @map("secret_ciphertext")
   keyRef           String          @map("key_ref")
   testMode         Boolean         @default(true) @map("test_mode")
+  /// When this centre went live, which is once: every account connected after it carries the same time and is live too.
+  /// Hand-SQL: CHECK payment_gateway_account_live_stays_live.
+  wentLiveAt       DateTime?       @map("went_live_at") @db.Timestamptz(3)
   archivedAt       DateTime?       @map("archived_at") @db.Timestamptz(3)
   centre           Centre          @relation(fields: [centreId], references: [id], onDelete: Restrict)
   payments         Payment[]

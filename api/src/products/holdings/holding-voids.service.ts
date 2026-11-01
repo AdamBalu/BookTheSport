@@ -216,6 +216,21 @@ export class HoldingVoids {
     }
   }
 
+  /**
+   * What the draws the switch returned to a voucher staff had already voided put on it: it leaves as a void's money does, so
+   * nothing stays on a dead voucher. Answers the amount, for the caller to take off the order. Under `lockForSwitch`.
+   */
+  async drainVoided(
+    tx: TenantTx,
+    voucherId: string,
+    sale: HoldingSale,
+    change: Omit<HoldingVoid, 'amountMinor'>,
+  ): Promise<number> {
+    const amountMinor = (await this.ledger.voucherBalances(tx, [voucherId])).get(voucherId) ?? 0
+    await this.post(tx, sale, { kind: 'gift_voucher', voucherId }, amountMinor, { ...change, amountMinor })
+    return amountMinor
+  }
+
   private async passIdsOf(tx: TenantTx, ref: HoldingRef): Promise<string[]> {
     if (ref.kind === 'pass') return [ref.id]
     const passes = await tx.pass.findMany({

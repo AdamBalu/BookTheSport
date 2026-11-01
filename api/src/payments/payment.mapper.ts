@@ -8,6 +8,7 @@ import {
   Prisma,
   RefundReason,
   RefundStatus,
+  Tender,
 } from '../../generated/prisma'
 import { invoiceAllowed } from '../sales/billing/billing.service'
 import { LIVE_PAYMENT_STATUSES } from '../sales/orders/orders.service'
@@ -16,6 +17,8 @@ import { MyPaymentDto, MyPaymentItemDto, PaymentOutcomeEnum } from './payments.d
 
 const COURT_SELECT = {
   status: true,
+  startsAt: true,
+  endsAt: true,
   activity: { select: { name: true } },
   resource: { select: { name: true } },
 } as const
@@ -81,6 +84,17 @@ const unique = (values: readonly (string | null)[]): string[] => [
   ...new Set(values.flatMap((value) => (value === null ? [] : [value]))),
 ]
 
+/**
+ * The stamp, the time of the switch, is on the whole payment, but a court already under way then stays settled by it, as the
+ * switch's own walk reads it (`voidTestPayments`): gateway money only for a charge paid before its court ended. It did pay.
+ */
+const paidForSomethingPlayed = (row: MyPaymentRow, voidedAt: Date): boolean =>
+  row.parts.some(({ booking, orderDuePart }) => {
+    if (booking === null || booking.startsAt > voidedAt) return false
+    if (row.tender !== Tender.gateway) return true
+    return orderDuePart.purpose === DuePartPurpose.charge && row.paidAt !== null && booking.endsAt > row.paidAt
+  })
+
 @Injectable()
 export class PaymentMapper {
   constructor(private readonly desk: DeskPaymentsMapper) {}
@@ -94,7 +108,7 @@ export class PaymentMapper {
     const lines = row.parts.flatMap((part) => part.order.lines)
     const topUp = lines.some((line) => line.kind === OrderLineKind.credit_top_up)
     // Test money the switch to live took back paid for nothing, and the booking owes again. A top-up has its own wording.
-    const voided = row.testCreditVoidedAt !== null && !topUp
+    const voided = row.testCreditVoidedAt !== null && !topUp && !paidForSomethingPlayed(row, row.testCreditVoidedAt)
     return {
       id: row.id,
       status: row.status,

@@ -113,9 +113,13 @@ export class CreditMapper {
       case LedgerTransactionKind.credit_top_up:
         return row.amountMinor > 0 ? CreditEntryKindEnum.TOP_UP : CreditEntryKindEnum.TOP_UP_CORRECTED
       case LedgerTransactionKind.credit_spend:
+        // A draw the switch to live gave back (credit design §2.9): money in, for that booking or product.
+        if (row.amountMinor > 0) return CreditEntryKindEnum.REFUND
         if (row.orderId !== null && extra.products.has(row.orderId)) return CreditEntryKindEnum.PRODUCT
         return row.feeOnly ? CreditEntryKindEnum.FEE : CreditEntryKindEnum.BOOKING
       case LedgerTransactionKind.refund:
+        // No `Refund` row: the switch to live took back the credit a refund of test money had left.
+        if (!extra.refunds.has(row.id)) return CreditEntryKindEnum.TOP_UP_CORRECTED
         return extra.refunds.get(row.id)?.reason === RefundReason.customer_cancelled
           ? CreditEntryKindEnum.CANCELLATION_REFUND
           : CreditEntryKindEnum.REFUND

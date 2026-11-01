@@ -44,9 +44,9 @@ export class LedgerService {
     })
   }
 
-  /** Whether test money has been overtaken by real money; holds the account rows' lock until commit. */
-  gatewayWentLive(tx: TenantTx, pinnedAccountId: string | null): Promise<boolean> {
-    return gatewayWentLive(tx, pinnedAccountId)
+  /** When test money was overtaken by real money, or null; holds the account rows' lock until commit. */
+  gatewayWentLive(tx: TenantTx): Promise<Date | null> {
+    return gatewayWentLive(tx)
   }
 
   /** What is outstanding per (order, due part, booking), due or not: the desk's due list reads it. */

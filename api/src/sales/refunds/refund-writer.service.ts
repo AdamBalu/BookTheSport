@@ -127,11 +127,11 @@ export class RefundWriter {
     slice: Pick<RefundSlice, 'paymentId' | 'tender'>,
   ): Promise<boolean> {
     if (slice.tender !== Tender.gateway || slice.paymentId === null) return false
-    const { testMode, gatewayAccountId } = await tx.payment.findUniqueOrThrow({
+    const { testMode } = await tx.payment.findUniqueOrThrow({
       where: { id: slice.paymentId },
-      select: { testMode: true, gatewayAccountId: true },
+      select: { testMode: true },
     })
-    return testMode && (await this.ledger.gatewayWentLive(tx, gatewayAccountId))
+    return testMode && (await this.ledger.gatewayWentLive(tx)) !== null
   }
 
   /** The account the money lands on: a voucher's own, read from its payment, the tender's, or the holder's credit. */

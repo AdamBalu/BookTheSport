@@ -31,6 +31,7 @@ import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { neverWentLive } from '../utils/gateway.utils'
 import { clearCentreLedger } from '../utils/ledger.utils'
 import { bookingSpecApp, bookViaApi, freeTheCourts, JIH, squashAt } from '../utils/my-bookings.utils'
 
@@ -320,7 +321,7 @@ describe('Test money landing after the switch to live', () => {
   })
 
   afterEach(async () => {
-    await switchMode(true).expect(200)
+    await neverWentLive(db, JIH)
     jest.useRealTimers()
     jest.restoreAllMocks()
     await onJih(async (tx) => {
@@ -471,6 +472,36 @@ describe('Test money landing after the switch to live', () => {
       expect(await moneyFacts()).toEqual(before)
     })
 
+    it('money of an attempt given up, landing after the switch, leaves the hold a live attempt is keeping', async () => {
+      const started = await heldBooking()
+      await push(noteOf(comgateFake.cancelByPayer(started.transId))).expect(200)
+      await goLive()
+      const { price } = await request(server())
+        .get(url(`/${BOOKINGS_PATH}/${ORDERS_PATH}/${started.orderId}`))
+        .set(getAuthHeader('test-customer'))
+        .then((res) => res.body as { price: { fingerprint: string } })
+      const liveId = startedId(
+        await post(`/${BOOKINGS_PATH}/${ORDERS_PATH}/${started.orderId}/${ORDER_PAY_PATH}`, 'test-customer').send({
+          channel: 'all',
+          addOns: [],
+          expectedFingerprint: price.fingerprint,
+          acceptTermsVersion: null,
+        }),
+      )
+      expect(await onJih((tx) => tx.payment.findUniqueOrThrow({ where: { id: liveId } }))).toMatchObject({
+        status: 'pending',
+        testMode: false,
+      })
+
+      await push(noteOf(comgateFake.payLate(started.transId))).expect(200)
+
+      expect(await readMine(started)).toMatchObject({ status: 'failed', outcome: 'failed' })
+      expect(await bookingOf(started.bookingId ?? '')).toMatchObject({ status: 'held' })
+      await push(noteOf(comgateFake.pay(await transIdOf(liveId)))).expect(200)
+      expect(await bookingOf(started.bookingId ?? '')).toMatchObject({ status: 'confirmed_paid' })
+      expect(await ledgerSum()).toBe(0)
+    })
+
     it('gives the credit it reserved back to the customer, and draws nothing', async () => {
       const at = new Date(NOW)
       await onJih(async (tx) => {
@@ -488,23 +519,6 @@ describe('Test money landing after the switch to live', () => {
       expect(await available()).toBe(10_000)
       expect(await onJih((tx) => creditBalance(tx, JANA))).toBe(10_000)
       expect(await onJih((tx) => tx.payment.count({ where: { tender: 'credit', paidAt: { not: null } } }))).toBe(0)
-    })
-
-    it('a mode back on test: the same test money lands late, and goes back with the hold still lost', async () => {
-      const started = await heldBooking()
-      await goLive()
-      comgateFake.pay(started.transId)
-      const confirmer = app.get(PaymentConfirmer, { strict: false })
-      await confirmer.sync(JIH, started.paymentId, 'reconcile')
-      await switchMode(true).expect(200)
-
-      expect(await confirmer.sync(JIH, started.paymentId, 'reconcile')).toBe('processed')
-
-      expect(await bookingOf(started.bookingId ?? '')).toMatchObject({ status: 'expired' })
-      const answer = await readMine(started)
-      expect(answer).toMatchObject({ status: 'paid', outcome: 'returned' })
-      expect(answer.documents[0]?.number).toMatch(/^TEST-/)
-      expect(await ledgerSum()).toBe(0)
     })
   })
 
@@ -537,7 +551,7 @@ describe('Test money landing after the switch to live', () => {
         await payAndPush(started.transId)
         await expectNothingDelivered('held booking', started)
       } finally {
-        await switchMode(true).expect(200)
+        await neverWentLive(db, JIH)
         comgateFake.setAccount(ACCOUNT.merchant, ACCOUNT.secret)
         await connect(ACCOUNT.merchant, ACCOUNT.secret)
       }
@@ -564,7 +578,7 @@ describe('Test money landing after the switch to live', () => {
         expect(await onJih((tx) => creditBalance(tx, JANA))).toBe(before)
         expect(await ledgerSum()).toBe(0)
       } finally {
-        await switchMode(true).expect(200)
+        await neverWentLive(db, JIH)
         comgateFake.setAccount(ACCOUNT.merchant, ACCOUNT.secret)
         await connect(ACCOUNT.merchant, ACCOUNT.secret)
       }

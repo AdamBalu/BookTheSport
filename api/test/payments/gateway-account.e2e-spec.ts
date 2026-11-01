@@ -395,14 +395,14 @@ describe('PaymentGatewayController', () => {
       expect(await auditEntries()).toHaveLength(1)
     })
 
-    it('saves and audits both ways once allowed, with the fact on the read', async () => {
+    it('goes live once, audited, with the fact on the read', async () => {
       await connect()
       allowLive()
       const live = await patchMode(false).expect(200)
       expect(live.body).toMatchObject({ account: { testMode: false }, liveAllowed: true })
       expect((await getGateway().expect(200)).body).toMatchObject({ account: { testMode: false }, liveAllowed: true })
+      expect((await accountRows())[0]?.wentLiveAt).toEqual(expect.any(Date))
 
-      await patchMode(true).expect(200)
       const entries = await auditEntries()
       expect(entries.map(({ oldValues, newValues }) => [oldValues, newValues]).slice(1)).toEqual([
         [
@@ -429,8 +429,59 @@ describe('PaymentGatewayController', () => {
             testDebtCount: 0,
           },
         ],
-        [{ testMode: false }, { testMode: true }],
       ])
+    })
+
+    it('refuses the way back with 409 GATEWAY_WENT_LIVE, and changes and audits nothing', async () => {
+      await connect()
+      allowLive()
+      await patchMode(false).expect(200)
+      const [{ wentLiveAt } = { wentLiveAt: null }] = await accountRows()
+      const before = (await auditEntries()).length
+
+      const res = await patchMode(true).expect(409)
+
+      expect(res.body).toMatchObject({ statusCode: 409, code: 'GATEWAY_WENT_LIVE' })
+      expect(await accountRows()).toEqual([expect.objectContaining({ testMode: false, wentLiveAt })])
+      expect(await auditEntries()).toHaveLength(before)
+    })
+
+    it('a repeat of live answers the same and writes nothing, and the time it went live stands', async () => {
+      await connect()
+      allowLive()
+      await patchMode(false).expect(200)
+      const [{ wentLiveAt } = { wentLiveAt: null }] = await accountRows()
+      const before = (await auditEntries()).length
+
+      const again = await patchMode(false).expect(200)
+
+      expect(again.body).toMatchObject({ account: { testMode: false } })
+      expect((await accountRows())[0]?.wentLiveAt).toEqual(wentLiveAt)
+      expect(await auditEntries()).toHaveLength(before)
+    })
+
+    it('the row itself cannot read as test again: the database refuses it', async () => {
+      await connect()
+      allowLive()
+      await patchMode(false).expect(200)
+      await expect(
+        inCentre(db, JIH, (tx) =>
+          tx.paymentGatewayAccount.updateMany({ where: { centreId: JIH }, data: { testMode: true } }),
+        ),
+      ).rejects.toThrow(/payment_gateway_account_live_stays_live/)
+    })
+
+    it('the switch and its preview each get a minute: they walk all of a centre in one transaction', async () => {
+      await connect()
+      allowLive()
+      const run = jest.spyOn(app.get(TenantDb), 'run')
+      await request(server())
+        .get(centreUrl('jih', `${GATEWAY}/mode/preview`))
+        .set(admin())
+        .expect(200)
+      await patchMode(false).expect(200)
+      const timed = run.mock.calls.filter(([, , options]) => options?.timeout === 60_000)
+      expect(timed).toHaveLength(2)
     })
 
     it('saving the same mode writes nothing', async () => {
@@ -439,20 +490,41 @@ describe('PaymentGatewayController', () => {
       expect(await auditEntries()).toHaveLength(1)
     })
 
-    it('a rotation keeps a live centre live; another merchant starts in test mode', async () => {
+    it('another merchant starts in test mode on a centre that never went live', async () => {
+      await connect()
+      const other = await connect(TWO)
+      expect(other.body.account.testMode).toBe(true)
+    })
+
+    it('a centre gone live stays live: a rotation, and another merchant', async () => {
       await connect()
       allowLive()
       await patchMode(false).expect(200)
+      const [{ wentLiveAt } = { wentLiveAt: null }] = await accountRows()
 
       comgateFake.setAccount(ONE.merchant, ROTATED_SECRET)
       const rotated = await connect({ merchant: ONE.merchant, secret: ROTATED_SECRET })
       expect(rotated.body.account.testMode).toBe(false)
 
       const other = await connect(TWO)
-      expect(other.body.account.testMode).toBe(true)
+      expect(other.body.account.testMode).toBe(false)
+      expect((await accountRows()).map((row) => row.wentLiveAt)).toEqual([wentLiveAt, wentLiveAt, wentLiveAt])
+      expect((await patchMode(true).expect(409)).body.code).toBe('GATEWAY_WENT_LIVE')
     })
 
-    it('a rotation falls back to test mode once live is no longer allowed', async () => {
+    it('a centre gone live stays live through a disconnect and a reconnect', async () => {
+      await connect()
+      allowLive()
+      await patchMode(false).expect(200)
+      await request(server()).delete(centreUrl('jih', GATEWAY)).set(admin()).expect(204)
+
+      const back = await connect(TWO)
+
+      expect(back.body.account.testMode).toBe(false)
+      expect((await patchMode(true).expect(409)).body.code).toBe('GATEWAY_WENT_LIVE')
+    })
+
+    it('stays live on a rotation even once the deployment no longer allows going live', async () => {
       await connect()
       allowLive()
       await patchMode(false).expect(200)
@@ -460,7 +532,7 @@ describe('PaymentGatewayController', () => {
 
       comgateFake.setAccount(ONE.merchant, ROTATED_SECRET)
       const rotated = await connect({ merchant: ONE.merchant, secret: ROTATED_SECRET })
-      expect(rotated.body.account.testMode).toBe(true)
+      expect(rotated.body.account.testMode).toBe(false)
     })
 
     it('is 404 with no account, and takes a boolean only', async () => {

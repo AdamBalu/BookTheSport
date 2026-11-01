@@ -191,8 +191,7 @@ export class PaymentConfirmer {
     await this.posting.settle(tx, payment, payment.parts, SYSTEM, now)
     // Past the check above, only a top-up can still be test money on a live centre.
     if (payment.heldOrderId === null && payment.testMode && payment.gatewayAccountId !== null) {
-      if (await this.ledger.gatewayWentLive(tx, payment.gatewayAccountId))
-        await this.topUps.voidTestTopUp(tx, payment.id, SYSTEM, now)
+      if ((await this.ledger.gatewayWentLive(tx)) !== null) await this.topUps.voidTestTopUp(tx, payment.id, SYSTEM, now)
     }
     const confirmed = held?.outcome === 'confirmed' ? held : null
     if (surplus.length > 0)
@@ -237,7 +236,7 @@ export class PaymentConfirmer {
   private async isTestMoneyOnLive(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
     if (!payment.testMode || payment.gatewayAccountId === null) return false
     if (payment.heldOrderId === null && (await this.isTopUp(tx, payment))) return false
-    return this.ledger.gatewayWentLive(tx, payment.gatewayAccountId)
+    return (await this.ledger.gatewayWentLive(tx)) !== null
   }
 
   private async isTopUp(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
@@ -263,8 +262,21 @@ export class PaymentConfirmer {
       code: 'PAYMENT_TEST_AFTER_LIVE',
       paymentId: payment.id,
     })
-    if (payment.heldOrderId !== null) await this.bookingPayments.loseHold(tx, payment.heldOrderId, now)
+    if (payment.heldOrderId !== null && !(await this.anotherAttemptKeeps(tx, payment)))
+      await this.bookingPayments.loseHold(tx, payment.heldOrderId, now)
     return GatewayEventOutcome.processed
+  }
+
+  /** A late `PAID` on an attempt given up: the hold now is the newer attempt's, and this money can't end it. */
+  private async anotherAttemptKeeps(tx: TenantTx, payment: ConfirmablePayment): Promise<boolean> {
+    const others = await tx.payment.count({
+      where: {
+        heldOrderId: payment.heldOrderId,
+        id: { not: payment.id },
+        status: { in: [PaymentStatus.created, PaymentStatus.pending] },
+      },
+    })
+    return others > 0
   }
 
   /**

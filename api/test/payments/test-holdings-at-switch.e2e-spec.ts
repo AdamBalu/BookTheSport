@@ -8,6 +8,7 @@ import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { AppConfigService } from '../../src/config/app-config.service'
+import { CustomLogger } from '../../src/logging/logger.service'
 import {
   COMGATE_NOTIFY_PATH,
   GATEWAY_MODE_PREVIEW_PATH,
@@ -24,6 +25,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { creditBalance } from '../../src/sales/ledger/balances'
 import { LedgerService } from '../../src/sales/ledger/ledger.service'
+import { RefundsService } from '../../src/sales/refunds/refunds.service'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
@@ -33,6 +35,7 @@ import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
+import { neverWentLive } from '../utils/gateway.utils'
 import { clearCentreLedger } from '../utils/ledger.utils'
 import { bookingSpecApp, bookViaApi, freeTheCourts, JIH, squashAt } from '../utils/my-bookings.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
@@ -266,7 +269,7 @@ describe('Holdings bought with test money at the switch to live', () => {
   })
 
   afterEach(async () => {
-    await switchMode(true).expect(200)
+    await neverWentLive(db, JIH)
     jest.useRealTimers()
     jest.restoreAllMocks()
     await onJih(async (tx) => {
@@ -425,6 +428,12 @@ describe('Holdings bought with test money at the switch to live', () => {
       expect(await clearingOf()).toBe(SQUASH_MINOR)
       expect(await ledgerSum()).toBe(0)
       expect(await stampOf(draw.id)).not.toBeNull()
+      // It paid for a court that was played, so it reads as paid, stamp or no stamp.
+      const mine = await request(server())
+        .get(url(`/${MY_PAYMENTS_PATH}/${draw.id}`))
+        .set(getAuthHeader('test-customer'))
+        .expect(200)
+      expect((mine.body as { outcome: string }).outcome).toBe('paid')
       const refund = await post(`/payments/${draw.id}/refunds`, 'test-reception-refund').send({
         clientRequestId: randomUUID(),
         amountMinor: SQUASH_MINOR,
@@ -433,6 +442,53 @@ describe('Holdings bought with test money at the switch to live', () => {
       })
       expect(refund.status).toBeGreaterThanOrEqual(400)
       expect(await balanceOf()).toBe(0)
+    })
+
+    it('voided by staff before the switch: a court still to come owes again, and no refund makes credit of it', async () => {
+      const { voucherId, code, paymentId, orderId } = await voucherBought()
+      const { bookingId } = await courtBy(1, { voucherCode: code })
+      const draw = await onJih((tx) => tx.payment.findFirstOrThrow({ where: { giftVoucherId: voucherId } }))
+      await post(`/reception/vouchers/${voucherId}/void`, 'test-reception-refund')
+        .send({ clientRequestId: randomUUID(), target: 'original_method', reason: 'customer_request' })
+        .expect(200)
+      expect((await bookingOf(bookingId)).status).toBe('confirmed_paid')
+
+      await goLive()
+
+      expect((await bookingOf(bookingId)).status).toBe('confirmed_unpaid')
+      expect(await outstandingOf(bookingId)).toBe(SQUASH_MINOR)
+      expect(await voucherValue(voucherId)).toBe(0)
+      expect(await stampOf(draw.id)).not.toBeNull()
+      expect(await stampOf(paymentId)).not.toBeNull()
+      expect(await orderSum(orderId)).toBe(0)
+      expect(await clearingOf()).toBe(0)
+      expect(await ledgerSum()).toBe(0)
+      expect(figuresOf(await lastSwitch())).toEqual({ ...NOTHING, futureBookingCount: 1 })
+
+      const refund = await post(`/payments/${draw.id}/refunds`, 'test-reception-refund').send({
+        clientRequestId: randomUUID(),
+        amountMinor: SQUASH_MINOR,
+        target: 'credit',
+        reason: 'closure',
+      })
+      expect(refund.status).toBe(409)
+      expect(await balanceOf()).toBe(0)
+    })
+
+    it('voided by staff with a draw refunded to credit before the switch: that credit goes too', async () => {
+      const { voucherId, code } = await voucherBought()
+      const { bookingId } = await courtBy(1, { voucherCode: code })
+      await post(`/reception/vouchers/${voucherId}/void`, 'test-reception-refund')
+        .send({ clientRequestId: randomUUID(), target: 'original_method', reason: 'customer_request' })
+        .expect(200)
+      await post(`/${ME_PATH}/bookings/${bookingId}/cancel`).send({ expectedFeeMinor: 0 }).expect(200)
+      expect(await balanceOf()).toBe(SQUASH_MINOR)
+
+      await goLive()
+
+      expect(await balanceOf()).toBe(0)
+      expect(await clearingOf()).toBe(0)
+      expect(await ledgerSum()).toBe(0)
     })
 
     it('money it gave to credit once it expired goes too', async () => {
@@ -494,10 +550,14 @@ describe('Holdings bought with test money at the switch to live', () => {
       expect(await transactionCount()).toBe(before)
     })
 
-    it('part-paid by real credit: the holding stands, and only the test share comes back as owed', async () => {
+    it('part-paid by real money: the holding stands, and only the test share comes back as owed', async () => {
       const creditMinor = 50_000
       await setCredit(creditMinor)
       const { paymentId, orderId } = await boughtOnline(await f.mix8({ name: named() }), creditMinor)
+      // As a draw at the desk would be: real money, whatever the mode.
+      await onJih((tx) =>
+        tx.payment.updateMany({ where: { tender: 'credit', parts: { some: { orderId } } }, data: { testMode: false } }),
+      )
       const { id: passId } = await onJih((tx) => tx.pass.findFirstOrThrow({ where: { orderLine: { orderId } } }))
       const { bookingId } = await courtBy(1, { passId })
       expect(await preview()).toEqual({ ...NOTHING, debtCount: 1 })
@@ -508,6 +568,7 @@ describe('Holdings bought with test money at the switch to live', () => {
       expect(await orderSum(orderId)).toBe(MIX8_MINOR - creditMinor)
       expect(await stampOf(paymentId)).not.toBeNull()
       expect(await clearingOf()).toBe(0)
+      expect(await balanceOf()).toBe(0)
       expect(await ledgerSum()).toBe(0)
       expect(figuresOf(await lastSwitch())).toEqual({ ...NOTHING, debtCount: 1 })
       expect(await onJih((tx) => app.get<Settlement>(SETTLEMENT).owedPastDue(tx, JANA, new Date(NOW)))).toBe(
@@ -515,22 +576,21 @@ describe('Holdings bought with test money at the switch to live', () => {
       )
     })
 
-    it('bought wholly by credit: no gateway money to take back, so it stays (credit stays spent)', async () => {
-      await setCredit(MIX8_MINOR)
-      const product = await f.mix8({ name: named() })
-      const res = await post(`/${ME_PATH}/${MY_PRODUCT_ORDERS_PATH}`).send({
-        clientRequestId: randomUUID(),
-        productId: product.id,
-        channel: 'all',
-        acceptTermsVersion: null,
-        credit: { expectedMinor: MIX8_MINOR },
-      })
-      expect(res.status).toBe(201)
-      const pass = await onJih((tx) => tx.pass.findFirstOrThrow({ where: { productId: product.id } }))
+    it('a test checkout beside a test draw is all test money: voided whole, and the draw back on the balance', async () => {
+      const creditMinor = 50_000
+      await setCredit(creditMinor)
+      const { paymentId, orderId } = await boughtOnline(await f.mix8({ name: named() }), creditMinor)
+      const { id: passId } = await onJih((tx) => tx.pass.findFirstOrThrow({ where: { orderLine: { orderId } } }))
+      expect(await preview()).toEqual({ ...NOTHING, holdingCount: 1 })
+
       await goLive()
 
-      expect((await passOf(pass.id)).voidedAt).toBeNull()
-      expect(await passValue(pass.id)).toBe(MIX8_MINOR)
+      expect((await passOf(passId)).voidedAt).not.toBeNull()
+      expect(await balanceOf()).toBe(creditMinor)
+      expect(await stampOf(paymentId)).not.toBeNull()
+      expect(await orderSum(orderId)).toBe(0)
+      expect(await clearingOf()).toBe(0)
+      expect(await ledgerSum()).toBe(0)
     })
 
     it('a holding staff voided before the switch is not voided twice', async () => {
@@ -556,30 +616,6 @@ describe('Holdings bought with test money at the switch to live', () => {
 
       expect(await transactionCount()).toBe(before)
       expect(await preview()).toEqual(NOTHING)
-    })
-
-    it('live, test, live: only what the second rehearsal bought goes, and nothing twice', async () => {
-      const first = await passBought()
-      await goLive()
-      const voidedAt = (await passOf(first.passId)).voidedAt
-      const firstStamp = await stampOf(first.paymentId)
-      const value = await clearingOf()
-      expect(value).toBe(0)
-
-      await switchMode(true).expect(200)
-      freezeDate('2026-11-10T10:00:00.000Z')
-      const second = await voucherBought()
-      expect(await preview()).toEqual({ ...NOTHING, holdingCount: 1 })
-      await switchMode(false).expect(200)
-
-      expect((await passOf(first.passId)).voidedAt).toEqual(voidedAt)
-      expect(await stampOf(first.paymentId)).toEqual(firstStamp)
-      expect(
-        (await onJih((tx) => tx.giftVoucher.findUniqueOrThrow({ where: { id: second.voucherId } }))).voidedAt,
-      ).not.toBeNull()
-      expect(await clearingOf()).toBe(0)
-      expect(await ledgerSum()).toBe(0)
-      expect(figuresOf(await lastSwitch())).toEqual({ ...NOTHING, holdingCount: 1 })
     })
   })
 
@@ -643,6 +679,30 @@ describe('Holdings bought with test money at the switch to live', () => {
       expect(await balanceOf()).toBe(before.balance - said.creditMinor)
       expect(await ledgerSum()).toBe(0)
       expect(await preview()).toEqual(NOTHING)
+    })
+
+    it('fails where the commit would: a deferred guard fires before the rollback, and nothing stays', async () => {
+      await passBought()
+      const refunds = app.get(RefundsService, { strict: false })
+      const walk = refunds.voidTestPayments.bind(refunds)
+      jest.spyOn(refunds, 'voidTestPayments').mockImplementationOnce(async (tx, actor, now, spent) => {
+        const posted = await walk(tx, actor, now, spent)
+        const { id: transactionId } = await tx.ledgerTransaction.create({
+          data: { centreId: JIH, kind: 'order_adjustment', actorKind: 'system', occurredAt: now, currency: 'CZK' },
+        })
+        const { id: accountId } = await tx.ledgerAccount.findFirstOrThrow({ where: { kind: 'gateway_clearing' } })
+        await tx.ledgerEntry.create({
+          data: { centreId: JIH, transactionId, accountId, amountMinor: 1 },
+        })
+        return posted
+      })
+      const before = await transactionCount()
+      jest.spyOn(CustomLogger.prototype, 'errorWithCapture').mockImplementation(() => undefined)
+
+      await request(server()).get(url(PREVIEW_URL)).set(getAuthHeader('test-centre-admin')).expect(500)
+
+      expect(await transactionCount()).toBe(before)
+      expect(await ledgerSum()).toBe(0)
     })
 
     it('reads zeros with nothing to take back', async () => {

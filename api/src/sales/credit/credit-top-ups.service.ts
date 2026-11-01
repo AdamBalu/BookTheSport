@@ -88,6 +88,25 @@ const TEST_REFUND_SELECT = {
 
 type TestRefund = Prisma.RefundGetPayload<{ select: typeof TEST_REFUND_SELECT }>
 
+const holderOf = (refund: TestRefund): string => {
+  const holder = refund.ledgerTransaction.entries[0]?.account.customerProfile
+  if (!holder) throw new Error('A refund to credit has its entry on a customer credit account.')
+  return holder.mergedIntoId ?? holder.id
+}
+
+const survivorOf = ({ id, mergedIntoId }: { id: string; mergedIntoId: string | null }): string => mergedIntoId ?? id
+
+/**
+ * What of each profile's test-mode draws stays spent after the switch has taken back what it takes back, by the profile
+ * that holds the money now. A draw made in test mode spends test money first, so this much of the test money in is gone
+ * already, and only the rest is on the balance to void (credit design §2.9, as corrected in the Credit plan).
+ */
+export type TestDrawsSpent = Map<string, number>
+
+export const addSpent = (spent: TestDrawsSpent, profileId: string, amountMinor: number): void => {
+  spent.set(profileId, (spent.get(profileId) ?? 0) + amountMinor)
+}
+
 /**
  * A top-up is an order with no booking (credit design §2.1, §2.3): one `credit_top_up` line at VAT 0, so no booking total
  * or price reader sees it, and one charge part due now. An abandoned attempt leaves an order that owes nothing.
@@ -243,14 +262,17 @@ export class CreditTopUpsService {
 
   /**
    * Going live (credit design §2.9, worked example H): test money must not pay for a real court or leave the drawer as real
-   * cash. Newest first, each reverses what is still available of it, so what was spent stays spent: top-ups, and refunds of
-   * test money that became credit. Order locks first, all of them, then each account. In the caller's transaction, the one
-   * that switches the mode, and after it: what a switch sees is stamped, so it is never voided twice. Answers what it took.
+   * cash. Per profile, what goes is `max(0, test money in − test-mode draws that stay spent)`, capped by the balance, so a
+   * draw made in test mode has spent test money first and the real money beside it stays. Newest first: refunds of test
+   * money that became credit, then top-ups. Order locks first, all of them, then each account. In the caller's transaction,
+   * the one that switches the mode, and after it: what a switch sees is stamped, so it is never voided twice. Answers what
+   * it took.
    */
   async voidTestMoney(
     tx: TenantTx,
     actor: LedgerActor,
     now: Date,
+    spent: ReadonlyMap<string, number>,
   ): Promise<{ voidedMinor: number; voidedCount: number }> {
     const topUps = await tx.payment.findMany({
       where: UNVOIDED_TEST_TOP_UP,
@@ -268,19 +290,82 @@ export class CreditTopUpsService {
     ]
     for (const orderId of [...new Set(orderIds)].sort())
       await tx.$queryRaw`SELECT id FROM sales_order WHERE id = ${orderId}::uuid FOR UPDATE`
+    const charged = new Map<string, number>()
+    for (const topUp of topUps) charged.set(topUp.id, await this.chargedOf(tx, topUp))
+    const toVoid: TestDrawsSpent = new Map()
+    for (const refund of refunds) addSpent(toVoid, holderOf(refund), refund.amountMinor)
+    for (const topUp of topUps) addSpent(toVoid, survivorOf(topUp.customerProfile), charged.get(topUp.id) ?? 0)
+    for (const [profileId, spentMinor] of spent) addSpent(toVoid, profileId, 0 - spentMinor)
+    const limitOf = (profileId: string, amountMinor: number): number =>
+      Math.max(0, Math.min(amountMinor, toVoid.get(profileId) ?? 0))
     let voidedMinor = 0
-    for (const refund of refunds) voidedMinor += await this.voidTestRefund(tx, refund, actor, now)
-    for (const topUp of topUps) voidedMinor += await this.voidTopUp(tx, topUp, actor, now)
+    for (const refund of refunds) {
+      const profileId = holderOf(refund)
+      const voided = await this.voidTestRefund(tx, refund, limitOf(profileId, refund.amountMinor), actor, now)
+      addSpent(toVoid, profileId, 0 - voided)
+      voidedMinor += voided
+    }
+    for (const topUp of topUps) {
+      const profileId = survivorOf(topUp.customerProfile)
+      const voided = await this.voidTopUp(tx, topUp, limitOf(profileId, charged.get(topUp.id) ?? 0), actor, now)
+      addSpent(toVoid, profileId, 0 - voided)
+      voidedMinor += voided
+    }
     return { voidedMinor, voidedCount: topUps.length + refunds.length }
   }
 
-  /** What a refund of test money left on the account (§2.9); the spent part stays spent. On the survivor of a merge. */
-  private async voidTestRefund(tx: TenantTx, refund: TestRefund, actor: LedgerActor, now: Date): Promise<number> {
-    const holder = refund.ledgerTransaction.entries[0]?.account.customerProfile
-    if (!holder) throw new Error('A refund to credit has its entry on a customer credit account.')
-    const profileId = holder.mergedIntoId ?? holder.id
+  /**
+   * A profile's test money that came in before the centre went live, whatever became of it: what its test-mode draws spent
+   * first. Read after the switch, so the top-ups count by what they were charged, not by what is left of them.
+   */
+  async testMoneyIn(tx: TenantTx, profileId: string): Promise<number> {
+    const customerProfile = { OR: [{ id: profileId }, { mergedIntoId: profileId }] }
+    const wentLiveAt = await this.ledger.gatewayWentLive(tx)
+    const topUps = await tx.payment.findMany({
+      where: {
+        customerProfile,
+        status: PaymentStatus.paid,
+        testMode: true,
+        parts: UNVOIDED_TEST_TOP_UP.parts,
+        ...(wentLiveAt === null ? {} : { paidAt: { lte: wentLiveAt } }),
+      },
+      select: {
+        amountMinor: true,
+        refunds: { where: { status: { not: RefundStatus.failed } }, select: { amountMinor: true } },
+      },
+    })
+    const refunds = await tx.refund.aggregate({
+      where: {
+        target: RefundTarget.credit,
+        status: RefundStatus.accepted,
+        reversalTransactionId: null,
+        payment: { ...UNVOIDED_TEST_REFUND.payment, customerProfile },
+      },
+      _sum: { amountMinor: true },
+    })
+    const fromTopUps = topUps.reduce(
+      (sum, topUp) => sum + topUp.amountMinor - topUp.refunds.reduce((taken, refund) => taken + refund.amountMinor, 0),
+      0,
+    )
+    return fromTopUps + (refunds._sum.amountMinor ?? 0)
+  }
+
+  /** The one lock on a profile's credit, for what puts credit back beside it (`RefundsService`'s voids). */
+  lockCredit(tx: TenantTx, profileId: string): Promise<void> {
+    return this.credit.lock(tx, profileId)
+  }
+
+  /** What a refund of test money left on the account (§2.9): what it may take, and what is there. On a merge's survivor. */
+  private async voidTestRefund(
+    tx: TenantTx,
+    refund: TestRefund,
+    limitMinor: number,
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<number> {
+    const profileId = holderOf(refund)
     await this.credit.lock(tx, profileId)
-    const amountMinor = Math.min(await this.credit.availableAtSwitch(tx, profileId, now), refund.amountMinor)
+    const amountMinor = Math.min(await this.credit.availableAtSwitch(tx, profileId, now), limitMinor)
     if (amountMinor > 0)
       await this.ledger.post(tx, {
         kind: LedgerTransactionKind.refund,
@@ -321,29 +406,25 @@ export class CreditTopUpsService {
       where: { id: paymentId, ...UNVOIDED_TEST_TOP_UP },
       select: TEST_TOP_UP_SELECT,
     })
-    if (topUp !== null) await this.voidTopUp(tx, topUp, actor, now)
+    if (topUp !== null) await this.voidTopUp(tx, topUp, await this.chargedOf(tx, topUp), actor, now)
   }
 
   /**
-   * `credit_top_up` and `payment` with opposite signs on the order's part, so it still nets 0, then the stamp that keeps a
-   * later switch off it. The charge's net, not the payment's sum: a refund has already taken its share back. On the
-   * survivor, where a merge moved the money.
+   * `credit_top_up` and `payment` with opposite signs on the order's part, so it still nets 0, then the stamp that takes it
+   * out of the walk. What it may take, and what is there. On the survivor, where a merge moved the money.
    */
-  private async voidTopUp(tx: TenantTx, topUp: TestTopUp, actor: LedgerActor, now: Date): Promise<number> {
+  private async voidTopUp(
+    tx: TenantTx,
+    topUp: TestTopUp,
+    limitMinor: number,
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<number> {
     const [part] = topUp.parts
     if (part === undefined) throw new Error('A paid top-up has its part.')
-    const profileId = topUp.customerProfile.mergedIntoId ?? topUp.customerProfile.id
+    const profileId = survivorOf(topUp.customerProfile)
     await this.credit.lock(tx, profileId)
-    const charged = await tx.ledgerEntry.aggregate({
-      where: {
-        orderDuePartId: part.orderDuePartId,
-        account: { kind: LedgerAccountKind.order },
-        transaction: { kind: LedgerTransactionKind.credit_top_up },
-      },
-      _sum: { amountMinor: true },
-    })
-    const available = await this.credit.availableAtSwitch(tx, profileId, now)
-    const amountMinor = Math.min(available, Number(charged._sum.amountMinor ?? 0))
+    const amountMinor = Math.min(await this.credit.availableAtSwitch(tx, profileId, now), limitMinor)
     if (amountMinor > 0) {
       const { orderId, orderDuePartId } = part
       await this.ledger.post(tx, {
@@ -363,6 +444,21 @@ export class CreditTopUpsService {
     }
     await tx.payment.update({ where: { id: topUp.id }, data: { testCreditVoidedAt: now } })
     return amountMinor
+  }
+
+  /** The charge's net, not the payment's sum: a refund has already taken its share back. */
+  private async chargedOf(tx: TenantTx, topUp: TestTopUp): Promise<number> {
+    const [part] = topUp.parts
+    if (part === undefined) throw new Error('A paid top-up has its part.')
+    const charged = await tx.ledgerEntry.aggregate({
+      where: {
+        orderDuePartId: part.orderDuePartId,
+        account: { kind: LedgerAccountKind.order },
+        transaction: { kind: LedgerTransactionKind.credit_top_up },
+      },
+      _sum: { amountMinor: true },
+    })
+    return Number(charged._sum.amountMinor ?? 0)
   }
 
   /** An order with no booking: one line at VAT 0, so no booking total or price reader sees it, and one part due now. */

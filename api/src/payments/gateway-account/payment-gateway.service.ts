@@ -13,7 +13,7 @@ import { AppConfigService } from '../../config/app-config.service'
 import { BROWSER_API_PREFIX } from '../../files/config'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { CreditTopUpsService } from '../../sales/credit/credit-top-ups.service'
+import { CreditTopUpsService, TestDrawsSpent } from '../../sales/credit/credit-top-ups.service'
 import { RefundsService } from '../../sales/refunds/refunds.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
@@ -36,7 +36,20 @@ import { GatewayAccountFields, PaymentGatewayMapper } from './payment-gateway.ma
 /** The one provider a centre can connect in v1 (payments design §1). */
 const PROVIDER = PaymentProvider.comgate
 
-const ACCOUNT_SELECT = { id: true, provider: true, merchantId: true, testMode: true, createdAt: true } as const
+const ACCOUNT_SELECT = {
+  id: true,
+  provider: true,
+  merchantId: true,
+  testMode: true,
+  wentLiveAt: true,
+  createdAt: true,
+} as const
+
+/**
+ * The switch and its preview walk every test payment of a centre in one transaction, so they get what no other step does.
+ * The default's 10 s is the per-request budget (ADR-0010); measured on the seed in the plan's running notes.
+ */
+const SWITCH_TX = { timeout: 60_000 }
 
 /** What one walk of `voidTestMoney` took back: the audit entry's sums, and the preview's figures. */
 interface TestMoneyTaken {
@@ -108,6 +121,10 @@ export class PaymentGatewayService {
     return this.tenantDb.run(centreId, () => this.replaceAccount(dto))
   }
 
+  /**
+   * `@ManualTenantTransaction()`: its own, longer transaction. Going live is one-way: real customers and real money stand
+   * on it from then on, so the way back answers 409 and only a repeat of live is still an answer.
+   */
   async patchMode(dto: PatchPaymentGatewayModeDto): Promise<PaymentGatewayDto> {
     if (!dto.testMode && !this.config.payments.liveAllowed) {
       throw new AppException(
@@ -116,22 +133,33 @@ export class PaymentGatewayService {
         'Live payments are not allowed yet.',
       )
     }
-    await this.scope.lock()
-    const current = await this.findActive()
-    if (!current) throw noAccount()
-    if (current.testMode === dto.testMode) return this.toDto(current)
-    const saved = await this.saveMode(current.id, dto.testMode)
-    const voided = dto.testMode ? null : await this.voidTestMoney()
-    await this.audit.record(this.txHost.tx, {
-      entityType: 'PaymentGatewayAccount',
-      entityId: saved.id,
-      oldValues: this.mapper.auditedFields(current),
-      newValues: {
-        ...this.mapper.auditedFields(saved),
-        ...voided,
+    return this.tenantDb.run(
+      this.scope.centreId(),
+      async () => {
+        await this.scope.lock()
+        const current = await this.findActive()
+        if (!current) throw noAccount()
+        if (dto.testMode && !current.testMode) {
+          throw new AppException(
+            HttpStatus.CONFLICT,
+            ErrorCodeEnum.GATEWAY_WENT_LIVE,
+            'This centre has gone live, and a centre that has cannot go back to test.',
+          )
+        }
+        if (current.testMode === dto.testMode) return this.toDto(current)
+        const now = new Date()
+        const saved = await this.goLive(current.id, now)
+        const voided = await this.voidTestMoney(now)
+        await this.audit.record(this.txHost.tx, {
+          entityType: 'PaymentGatewayAccount',
+          entityId: saved.id,
+          oldValues: this.mapper.auditedFields(current),
+          newValues: { ...this.mapper.auditedFields(saved), ...voided },
+        })
+        return this.toDto(saved)
       },
-    })
-    return this.toDto(saved)
+      SWITCH_TX,
+    )
   }
 
   /**
@@ -142,14 +170,22 @@ export class PaymentGatewayService {
   async previewLive(): Promise<PaymentGatewayModePreviewDto> {
     let taken: TestMoneyTaken | null
     try {
-      await this.tenantDb.run(this.scope.centreId(), async () => {
-        await this.scope.lock()
-        const current = await this.findActive()
-        if (!current) throw noAccount()
-        if (!current.testMode) throw new PreviewRolledBack(null)
-        await this.saveMode(current.id, false)
-        throw new PreviewRolledBack(await this.voidTestMoney())
-      })
+      await this.tenantDb.run(
+        this.scope.centreId(),
+        async () => {
+          await this.scope.lock()
+          const current = await this.findActive()
+          if (!current) throw noAccount()
+          if (!current.testMode) throw new PreviewRolledBack(null)
+          const now = new Date()
+          await this.goLive(current.id, now)
+          const taken = await this.voidTestMoney(now)
+          // The deferred guards would otherwise never fire on a rollback: a preview fails where the commit would.
+          await this.txHost.tx.$executeRaw`SET CONSTRAINTS ALL IMMEDIATE`
+          throw new PreviewRolledBack(taken)
+        },
+        SWITCH_TX,
+      )
       throw new Error('A preview always rolls back.')
     } catch (err: unknown) {
       if (!(err instanceof PreviewRolledBack)) throw err
@@ -163,10 +199,10 @@ export class PaymentGatewayService {
     }
   }
 
-  private saveMode(id: string, testMode: boolean) {
+  private goLive(id: string, now: Date) {
     return this.txHost.tx.paymentGatewayAccount.update({
       where: { id },
-      data: { testMode, updatedBy: this.scope.updatedBy() },
+      data: { testMode: false, wentLiveAt: now, updatedBy: this.scope.updatedBy() },
       select: ACCOUNT_SELECT,
     })
   }
@@ -177,21 +213,21 @@ export class PaymentGatewayService {
    * for the voids that follow. The status change, by this admin, and the sums in this entry are what staff read: the
    * bookings stay on the calendar, unpaid. Runs for the switch and for its preview, which rolls back.
    */
-  private async voidTestMoney(): Promise<TestMoneyTaken> {
+  private async voidTestMoney(now: Date): Promise<TestMoneyTaken> {
     const { staff } = this.actors.get()
     if (!staff) throw new Error('A configuration route needs a staff actor (Access.staff).')
     const tx = this.txHost.tx
     const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
-    const now = new Date()
-    const payments = await this.refunds.voidTestPayments(tx, actor, now)
-    const holdings = await this.holdings.voidAll(tx, { actor, updatedBy: staff.userAccountId, now })
+    const spent: TestDrawsSpent = new Map()
+    const payments = await this.refunds.voidTestPayments(tx, actor, now, spent)
+    const holdings = await this.holdings.voidAll(tx, { actor, updatedBy: staff.userAccountId, now }, spent)
     await this.bookingSettlement.syncPaid(
       tx,
       [...payments.bookingIds, ...holdings.bookingIds],
       { kind: ActorKind.staff, accountId: staff.userAccountId },
       now,
     )
-    const credit = await this.topUps.voidTestMoney(tx, actor, now)
+    const credit = await this.topUps.voidTestMoney(tx, actor, now, spent)
     return {
       testCreditVoidedMinor: credit.voidedMinor,
       testCreditVoidedCount: credit.voidedCount,
@@ -240,10 +276,13 @@ export class PaymentGatewayService {
         data: { archivedAt: new Date(), updatedBy },
       })
     }
+    // Going live is one-way, whatever merchant comes next, and after a disconnect too (the plan's running notes, XC-23).
+    const { wentLiveAt } = (await this.txHost.tx.paymentGatewayAccount.findFirst({
+      where: { centreId, wentLiveAt: { not: null } },
+      select: { wentLiveAt: true },
+    })) ?? { wentLiveAt: null }
     const merchantId = dto.merchantId
     const { ciphertext, keyRef } = this.cipher.encrypt({ centreId, provider: PROVIDER, merchantId }, dto.secret)
-    // A rotation must not silently stop a live centre; another merchant always starts in test mode (XC-23).
-    const staysLive = current?.merchantId === merchantId && !current.testMode && this.config.payments.liveAllowed
     const saved = await this.txHost.tx.paymentGatewayAccount.create({
       data: {
         centreId,
@@ -251,7 +290,8 @@ export class PaymentGatewayService {
         merchantId,
         secretCiphertext: ciphertext,
         keyRef,
-        testMode: !staysLive,
+        testMode: wentLiveAt === null,
+        wentLiveAt,
         updatedBy,
       },
       select: ACCOUNT_SELECT,

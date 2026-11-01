@@ -33,8 +33,10 @@ export const squashAt = (resource: number, date: LocalDate, time: string, minute
  * The app of the T5 specs: the test centres, identities, catalogue and pricing seeded, pay later for Členové
  * (test-customer) and for Jana by the trusted flag (BKG-5); test-customer-watch has neither.
  */
-export async function bookingSpecApp(): Promise<{ app: INestApplication; db: ExtendedPrismaClient }> {
-  const app = await createTestApp()
+export async function bookingSpecApp(
+  metadata?: Parameters<typeof createTestApp>[0],
+): Promise<{ app: INestApplication; db: ExtendedPrismaClient }> {
+  const app = await createTestApp(metadata)
   const db = await seedTestCentres(app)
   await seedBookingSpec(db)
   return { app, db }

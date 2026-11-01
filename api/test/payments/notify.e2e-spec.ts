@@ -313,13 +313,19 @@ describe('POST /payments/comgate/notify', () => {
       const { orderId, paymentId, transId } = await started()
       const note = paidNote(transId)
       await onJih((tx) =>
-        tx.paymentGatewayAccount.updateMany({ where: { archivedAt: null }, data: { testMode: false } }),
+        tx.paymentGatewayAccount.updateMany({
+          where: { archivedAt: null },
+          data: { testMode: false, wentLiveAt: new Date() },
+        }),
       )
       try {
         await push(note).expect(200)
       } finally {
         await onJih((tx) =>
-          tx.paymentGatewayAccount.updateMany({ where: { archivedAt: null }, data: { testMode: true } }),
+          tx.paymentGatewayAccount.updateMany({
+            where: { archivedAt: null },
+            data: { testMode: true, wentLiveAt: null },
+          }),
         )
       }
       // Asked as test: a live question would read as a mismatch. The whole answer is in test-money-after-live.

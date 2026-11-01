@@ -777,7 +777,7 @@ describe('Topping up credit online', () => {
         tx.paymentGatewayAccount.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } }),
       )
       await onJih((tx) =>
-        tx.paymentGatewayAccount.updateMany({ where: { centreId, archivedAt: null }, data: { testMode: true } }),
+        tx.paymentGatewayAccount.updateMany({ where: { centreId }, data: { testMode: true, wentLiveAt: null } }),
       )
       await onJih((tx) =>
         tx.payment.updateMany({
@@ -850,7 +850,7 @@ describe('Topping up credit online', () => {
       expect(refused.body).toMatchObject({ code: 'CREDIT_CHANGED', details: ['0'] })
     })
 
-    it('is idempotent: saving live again writes nothing, and test and live again voids nothing more', async () => {
+    it('is idempotent: saving live again writes nothing, and the one switch is what the audit reads', async () => {
       const { paymentId } = await paid(50000)
       allowLive()
       await switchMode(false).expect(200)
@@ -859,33 +859,11 @@ describe('Topping up credit online', () => {
       const entries = () => onJih((tx) => tx.ledgerEntry.count({ where: { centreId: JIH } }))
       const before = await entries()
       await switchMode(false).expect(200)
-      await switchMode(true).expect(200)
-      await switchMode(false).expect(200)
       expect(await entries()).toBe(before)
       expect(await voidedAtOf(paymentId)).toEqual(voidedAt)
       expect(await newAudits()).toEqual(
-        expect.arrayContaining([expect.objectContaining({ testCreditVoidedMinor: 0, testCreditVoidedCount: 0 })]),
+        expect.arrayContaining([expect.objectContaining({ testCreditVoidedMinor: 50000, testCreditVoidedCount: 1 })]),
       )
-    })
-
-    it('live, test, live: voids only the new, newest first, and real money stays', async () => {
-      const first = await paid(50000)
-      allowLive()
-      await switchMode(false).expect(200)
-      const voidedAt = await voidedAtOf(first.paymentId)
-      await switchMode(true).expect(200)
-      await onJih((tx) => plantCredit(tx, JANA, 100000, new Date(NOW)))
-      const older = await paid(75000)
-      const newer = await paid(10000)
-      await switchMode(false).expect(200)
-      expect(await creditOf(JANA)).toBe(100000)
-      expect(await voidedAtOf(first.paymentId)).toEqual(voidedAt)
-      expect(await voidedAtOf(older.paymentId)).not.toBeNull()
-      expect(await voidedAtOf(newer.paymentId)).not.toBeNull()
-      expect(await newAudits()).toEqual(
-        expect.arrayContaining([expect.objectContaining({ testCreditVoidedMinor: 85000, testCreditVoidedCount: 2 })]),
-      )
-      expect(await ledgerSum()).toBe(0)
     })
 
     it('on a merged profile: the money moved to the survivor, and it is taken from there', async () => {

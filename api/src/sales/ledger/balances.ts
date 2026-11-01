@@ -268,16 +268,18 @@ export async function creditAvailable(
 }
 
 /**
- * Whether test money has been overtaken by real money (payments design §3, §5.3, credit design §2.9): the centre's active
- * account is live, or the row a payment is pinned to is, because a rotation leaves that row archived in the mode it had.
- * `FOR SHARE` until commit: a switch running now waits for what is written under this, or is seen as live here.
+ * When test money was overtaken by real money, or null (payments design §3, §5.3, credit design §2.9): the centre went live,
+ * once and for good, on whichever of its account rows, archived or not. Every row since carries the same time. `FOR SHARE`
+ * until commit: a switch running now holds the row, and is seen as live here once it commits.
  */
-export async function gatewayWentLive(tx: TenantTx, pinnedAccountId: string | null): Promise<boolean> {
-  const accounts = await tx.$queryRaw<{ test_mode: boolean }[]>`
-    SELECT test_mode FROM payment_gateway_account
-    WHERE centre_id = app_current_centre_id() AND (archived_at IS NULL OR id = ${pinnedAccountId}::uuid)
+export async function gatewayWentLive(tx: TenantTx): Promise<Date | null> {
+  const accounts = await tx.$queryRaw<{ went_live_at: Date | string | null }[]>`
+    SELECT went_live_at FROM payment_gateway_account
+    WHERE centre_id = app_current_centre_id()
     FOR SHARE`
-  return accounts.some(({ test_mode }) => !test_mode)
+  // Read here, not in the WHERE: a filter on the column would skip the very row a running switch is writing, and not wait.
+  const went = accounts.find(({ went_live_at }) => went_live_at !== null)?.went_live_at
+  return went ? new Date(went) : null
 }
 
 /** −Σ one holding's accounts per id: what it still holds, 0 without entries. The column is one of two fixed names. */

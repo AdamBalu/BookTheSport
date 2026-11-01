@@ -27,6 +27,7 @@ import { readPgSmokeRun } from '../pg-db'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt, PRAGUE } from '../utils/booking.utils'
 import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
+import { neverWentLive } from '../utils/gateway.utils'
 
 const JIH = CENTRE_IDS.jih
 const [ACCOUNT] = FAKE_COMGATE_ACCOUNTS
@@ -110,7 +111,7 @@ describe('Test money and the switch to live on real PostgreSQL', () => {
     const switching = db
       .$transaction(
         async (tx) => {
-          await tx.$executeRaw`UPDATE payment_gateway_account SET test_mode = false WHERE centre_id = ${JIH}::uuid AND archived_at IS NULL`
+          await tx.$executeRaw`UPDATE payment_gateway_account SET test_mode = false, went_live_at = now() WHERE centre_id = ${JIH}::uuid AND archived_at IS NULL`
           running.push(work())
           await untilLandingWaits()
           if (!commit) throw ROLLED_BACK
@@ -159,7 +160,7 @@ describe('Test money and the switch to live on real PostgreSQL', () => {
   })
 
   afterEach(async () => {
-    await switchMode(true).expect(200)
+    await neverWentLive(db, JIH)
   })
 
   afterAll(async () => {
@@ -236,7 +237,7 @@ describe('Test money and the switch to live on real PostgreSQL', () => {
       ]).toContainEqual(state)
       outcomes.add(state.payment)
       expect(await ledgerSum()).toBe(0)
-      await switchMode(true).expect(200)
+      await neverWentLive(db, JIH)
     }
     expect(outcomes.size).toBeGreaterThan(0)
   })

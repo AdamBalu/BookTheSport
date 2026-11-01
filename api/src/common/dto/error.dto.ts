@@ -124,6 +124,8 @@ export enum ErrorCodeEnum {
   REFUND_REASON_REQUIRED = 'REFUND_REASON_REQUIRED',
   // details = [refundableMinor].
   REFUND_TOO_LARGE = 'REFUND_TOO_LARGE',
+  // details = [realMinor], what of the customer's test-mode draws was real money, and so can still go back.
+  REFUND_TEST_MONEY = 'REFUND_TEST_MONEY',
   REFUND_NOT_RESOLVABLE = 'REFUND_NOT_RESOLVABLE',
   REFUND_TARGET_UNAVAILABLE = 'REFUND_TARGET_UNAVAILABLE',
   INVALID_CANCELLATION_TIERS = 'INVALID_CANCELLATION_TIERS',
@@ -194,6 +196,7 @@ export enum ErrorCodeEnum {
   // The attempt was cancelled, or given up on, while the gateway was answering: its page is not handed out.
   PAYMENT_ATTEMPT_ENDED = 'PAYMENT_ATTEMPT_ENDED',
   LIVE_PAYMENTS_DISABLED = 'LIVE_PAYMENTS_DISABLED',
+  GATEWAY_WENT_LIVE = 'GATEWAY_WENT_LIVE',
   // payments design §2.11, §2.13.
   NOTHING_DUE = 'NOTHING_DUE',
   PAYMENT_AMOUNT_MISMATCH = 'PAYMENT_AMOUNT_MISMATCH',
