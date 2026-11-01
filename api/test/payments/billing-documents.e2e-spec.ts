@@ -89,7 +89,13 @@ describe('Billing document downloads', () => {
     expect(res.headers['content-type']).toBe('application/pdf')
     expect(res.headers['content-disposition']).toBe(`attachment; filename="${receipt.number}.pdf"`)
     expect(res.headers['cache-control']).toContain('no-store')
+    expect(res.headers['x-content-type-options']).toBe('nosniff')
     expect(pdfText(res.body as Buffer)).toContain(receipt.number)
+    const desk = await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception')).buffer(true).parse(binary)
+    expect({ status: desk.status, sniff: desk.headers['x-content-type-options'] }).toEqual({
+      status: 200,
+      sniff: 'nosniff',
+    })
     await api().get(meUrl(receipt.id)).set(getAuthHeader('test-customer-trusted')).expect(404)
     await api().get(meUrl(NIL)).set(getAuthHeader('test-customer')).expect(404)
   })

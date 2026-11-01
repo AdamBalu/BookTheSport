@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseUUIDPipe, StreamableFile, UseInterceptors } from '@nestjs/common'
+import { Controller, Get, Header, Param, ParseUUIDPipe, StreamableFile, UseInterceptors } from '@nestjs/common'
 import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger'
 
 import { AuthenticatedUser } from '../../auth/authentication/jwt.types'
@@ -29,6 +29,7 @@ export class MyBillingDocumentsController {
 
   @ManualTenantTransaction()
   @Get(`${BILLING_DOCUMENTS_PATH}/:id/${BILLING_DOCUMENT_PDF_PATH}`)
+  @Header('X-Content-Type-Options', 'nosniff')
   @ApiProduces('application/pdf')
   @ApiOkResponse(PDF_SCHEMA)
   @ApiNotFoundResponse({ type: ErrorDto })
@@ -48,6 +49,7 @@ export class ReceptionBillingDocumentsController {
 
   @ManualTenantTransaction()
   @Get(`:id/${BILLING_DOCUMENT_PDF_PATH}`)
+  @Header('X-Content-Type-Options', 'nosniff')
   @ApiProduces('application/pdf')
   @ApiOkResponse(PDF_SCHEMA)
   @ApiNotFoundResponse({ type: ErrorDto })
