@@ -28,6 +28,7 @@
             <div class="bts-stack">
                 <button class="bts-btn bts-btn-block" name="register" type="submit">${msg("btsCreateAccount")}</button>
                 <p class="bts-cap bts-center">${msg("btsVerificationFollows")}</p>
+                <p class="bts-cap bts-center">${msg("btsHaveAccount")} <a class="bts-link" href="${url.loginUrl}">${msg("doLogIn")}</a></p>
             </div>
         </form>
     </#if>
