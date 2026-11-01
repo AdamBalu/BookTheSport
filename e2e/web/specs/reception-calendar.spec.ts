@@ -10,7 +10,7 @@ import {
   QE_PREFIX,
   SEED,
 } from '../support/catalogue.ts'
-import { ADMIN, PEOPLE, RECEPTION, reseed } from '../support/customers.ts'
+import { ADMIN, evaCourtStillAhead, PEOPLE, RECEPTION, reseed } from '../support/customers.ts'
 import { psql } from '../support/db.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
 import { platformApi } from '../support/platform.ts'
@@ -506,6 +506,7 @@ test.describe('hover card and its audit rows (CAL-2, XC-16, §2.8, G-R11)', () =
     page,
     request,
   }) => {
+    evaCourtStillAhead()
     const client = await centreClient(request, RECEPTION)
     const day = await dayOf(client, centreToday())
     const eva = day.bookings.find((b) => b.customerName === 'Eva Svobodová')

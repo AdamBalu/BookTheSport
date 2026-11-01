@@ -27,14 +27,6 @@ export const retypeNumberCell = async (cell: Locator, value: string) => {
   await cell.fill(value)
 }
 
-export const expectMinTarget = async (locator: Locator) => {
-  const box = await locator.boundingBox()
-  expect(box, 'element is rendered').not.toBeNull()
-  // Sub-pixel layout (entry animations, fractional spacing) may report 43.99998 for a 44 px box.
-  expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET)
-  expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET)
-}
-
 // The shell plays a 200 ms entrance on arrival (design language §5.3): a position read during it is not where the page
 // stands. Waits for every animation that ends; a looping one, such as a skeleton's, never would.
 export const pageSettled = (page: Page) =>
@@ -46,6 +38,16 @@ export const pageSettled = (page: Page) =>
         .map((animation) => animation.finished.catch(() => undefined)),
     ).then(() => undefined),
   )
+
+export const expectMinTarget = async (locator: Locator) => {
+  // A menu or a dialog scales in: its target is measured where it stands, not on the way there.
+  await pageSettled(locator.page())
+  const box = await locator.boundingBox()
+  expect(box, 'element is rendered').not.toBeNull()
+  // Sub-pixel layout (entry animations, fractional spacing) may report 43.99998 for a 44 px box.
+  expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET)
+  expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(MIN_TARGET)
+}
 
 export const expectNoHorizontalScroll = async (page: Page) => {
   const overflow = await page.evaluate(

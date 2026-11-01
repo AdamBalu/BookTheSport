@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { psqlOwner } from './db.ts'
 import { centreUrl, signInStaff } from './stack.ts'
 
 import type { CentreClient } from './catalogue.ts'
@@ -55,6 +56,14 @@ export const resultPanel = (page: Page) => page.getByRole('listbox', { name: 'VÃ
 export const hitRow = (panel: Locator, name: string) => panel.getByRole('option').filter({ hasText: name })
 
 // The real sign-in on the card of `customerId`, waiting for the card itself.
+// Eva's seeded court today is paid at the desk, so its charge falls due at its end and her debt grows from 150 KÄ once
+// the clock passes it. What these specs read is the debt of a court not yet ended, at any hour they run.
+export const evaCourtStillAhead = () => {
+  psqlOwner(`UPDATE sales_order_due_part part SET due_at = now() + interval '1 day' FROM booking
+    WHERE booking.order_id = part.order_id AND booking.booker_profile_id = '${PEOPLE.eva}' AND booking.status = 'confirmed_unpaid'
+      AND part.due_at <= now() + interval '1 day'`)
+}
+
 export const openCardSignedIn = async (page: Page, user: string, customerId: string) => {
   await page.goto(centreUrl('jih', `/customers/${customerId}`))
   await signInStaff(page, user)

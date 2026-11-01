@@ -1,7 +1,17 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { type CentreClient, centreClient, centreToday, expectThemeColour, SEED } from '../support/catalogue.ts'
-import { PEOPLE, qeLastName, qePhone, qeWalkIn, RECEPTION, reseed, search, sweepWalkIns } from '../support/customers.ts'
+import {
+  evaCourtStillAhead,
+  PEOPLE,
+  qeLastName,
+  qePhone,
+  qeWalkIn,
+  RECEPTION,
+  reseed,
+  search,
+  sweepWalkIns,
+} from '../support/customers.ts'
 import { expectMinTarget } from '../support/page.ts'
 import {
   block,
@@ -243,6 +253,7 @@ test.describe('an existing customer (BKG-5, CUS-7, G-R15, G-R17)', () => {
   test("the card's “Nová rezervace” carries the customer to the next free slot, never in the URL (§7.3, G-R26)", async ({
     page,
   }) => {
+    evaCourtStillAhead()
     await page.goto(centreUrl('jih', `/customers/${PEOPLE.eva}`))
     await signInStaff(page, RECEPTION)
     await expect(page.getByText('Poznámky personálu')).toBeVisible()

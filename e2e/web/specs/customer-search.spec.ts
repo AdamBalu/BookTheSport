@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { centreClient, expectThemeColour } from '../support/catalogue.ts'
 import {
   ADMIN,
+  evaCourtStillAhead,
   hitRow,
   openCardSignedIn,
   PEOPLE,
@@ -163,6 +164,7 @@ test('every identifier finds its customer: phone, fragment, e-mail, number, QR, 
   const urls: string[] = []
   page.on('request', (sent) => urls.push(sent.url()))
 
+  evaCourtStillAhead()
   await openCardSignedIn(page, RECEPTION, PEOPLE.jana)
   await typeQuery(page, 'SVOBODOVA')
   const panel = resultPanel(page)

@@ -4,6 +4,7 @@ import { centreClient, expectApiError } from '../support/catalogue.ts'
 import {
   ADMIN,
   DUP_CUSTOMER,
+  evaCourtStillAhead,
   openCardSignedIn,
   PEOPLE,
   qeLastName,
@@ -108,6 +109,7 @@ test('the group filter and the search narrow the table; an empty result offers t
   page,
   request,
 }) => {
+  evaCourtStillAhead()
   const client = await centreClient(request, ADMIN)
   const eva = await client.json<Card>('GET', `/customers/${PEOPLE.eva}/card`, 200)
   const studenti = eva.groups.find((group) => group.groupName === 'Studenti')

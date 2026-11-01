@@ -13,6 +13,7 @@ import {
 import {
   ADMIN,
   BLOCKED_CUSTOMER,
+  evaCourtStillAhead,
   openCard,
   openCardSignedIn,
   PEOPLE,
@@ -54,6 +55,7 @@ test("Eva's card shows what the seed gave her: groups, debt, limit, bookings, no
   page,
   request,
 }) => {
+  evaCourtStillAhead()
   const client = await centreClient(request, RECEPTION)
   const card = await client.json<Card>('GET', `/customers/${PEOPLE.eva}/card`, 200)
 
