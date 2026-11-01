@@ -97,7 +97,7 @@ test.describe('passes, codes and vouchers at checkout', () => {
     await expect(page.getByText(exact('Permanentka · 2 vstupy'))).toBeVisible()
     await expect(page.getByText(exact('Doplatit'))).toBeVisible()
     await expect(page.getByRole('textbox', { name: FIELD })).toBeHidden()
-    await expect(page.getByRole('radio', { name: /Karta nebo bankovní převod/ })).toBeHidden()
+    await expect(page.getByRole('radio', { name: /Karta nebo převod/ })).toBeHidden()
     await expect
       .poll(() => usesToken(page, 'label:has(input:checked)', 'backgroundColor', '--mui-palette-accentTint'))
       .toBe(true)
@@ -223,7 +223,7 @@ test.describe('passes, codes and vouchers at checkout', () => {
     await applyCode(page, VOUCHER)
     await expect(page.getByText(/^Zbude /)).toBeVisible()
     await expect(page.getByText(exact('Doplatit'))).toBeVisible()
-    await expect(page.getByRole('radio', { name: /Karta nebo bankovní převod/ })).toBeHidden()
+    await expect(page.getByRole('radio', { name: /Karta nebo převod/ })).toBeHidden()
     const confirm = page.getByRole('button', { name: 'Potvrdit rezervaci' })
     await expect(confirm).toBeEnabled()
     await confirm.click()

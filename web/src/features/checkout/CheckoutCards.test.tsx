@@ -105,6 +105,8 @@ describe('Checkout with benefit cards', () => {
     await pickCards(user)
 
     expect(await screen.findByText('1 card')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'No card' })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'At the reception on arrival' })).not.toBeChecked()
     expect(await screen.findByText('MultiSport covers', undefined, WAIT)).toBeInTheDocument()
     expect(screen.getByText(exactly(`−${czk(12300)}`))).toBeInTheDocument()
     expect(screen.getByText('To pay')).toBeInTheDocument()

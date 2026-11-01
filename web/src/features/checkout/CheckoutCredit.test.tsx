@@ -51,7 +51,7 @@ vi.mock('src/common/http', async () => ({
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
 const plain = (minor: number) => czk(minor).replace(/\s/g, ' ')
-const CARD = 'Card or bank transfer'
+const CARD = 'Card or transfer'
 const AT_DESK = 'At the reception on arrival'
 const PRICE = 37000
 

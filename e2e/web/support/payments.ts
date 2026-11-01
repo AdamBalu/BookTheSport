@@ -177,7 +177,7 @@ export const openCheckout = async (page: Page, kurt: number, date: string, minut
   return new URL(page.url()).pathname.split('/').at(-1) ?? ''
 }
 
-export const CARD_TILE = /Karta nebo bankovní převod/
+export const CARD_TILE = /Karta nebo převod/
 
 export const payButton = (page: Page) => page.getByRole('button', { name: /^Zaplatit/ })
 

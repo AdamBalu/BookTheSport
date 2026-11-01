@@ -83,7 +83,7 @@ test.describe('credit at checkout', () => {
     await expect(tile(page)).toBeChecked()
     await expect(page.getByText(exact(`Kredit · zůstatek ${figure(before.balanceMinor)}`))).toBeVisible()
     await expect(page.getByText(exact(`Použije ${figure(price.totalMinor)}`))).toBeVisible()
-    await expect(page.getByRole('radio', { name: /Karta nebo bankovní převod|Na recepci/ })).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: /Karta nebo převod|Na recepci/ })).toHaveCount(0)
     const box = await page.locator('label', { has: tile(page) }).boundingBox()
     expect(box?.height).toBeGreaterThanOrEqual(44)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -101,7 +101,7 @@ test.describe('credit at checkout', () => {
     }
 
     await tile(page).uncheck({ force: true })
-    await expect(page.getByRole('radio', { name: /Karta nebo bankovní převod/ })).toBeVisible()
+    await expect(page.getByRole('radio', { name: /Karta nebo převod/ })).toBeVisible()
     await expect(page.getByRole('button', { name: exact(`Zaplatit ${figure(price.totalMinor)}`) })).toBeVisible()
     await tile(page).check({ force: true })
 

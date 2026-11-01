@@ -49,7 +49,7 @@ const PASS_ID = 'a0000000-0000-4000-8000-000000000001'
 const OTHER_PASS_ID = 'a0000000-0000-4000-8000-000000000002'
 const VOUCHER = 'TEST-2026-DEV0-1000'
 const DISCOUNT = 'LETO-4FX9M2KQ7T3H'
-const CARD = /Card or bank transfer/
+const CARD = /Card or transfer/
 const FIELD = 'Discount code or gift voucher'
 
 const raw = (minor: number) => formatMoney(minor, 'CZK', 'en')

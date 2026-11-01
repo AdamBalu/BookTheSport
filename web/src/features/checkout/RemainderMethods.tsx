@@ -11,7 +11,15 @@ import type { CheckoutMethod } from './checkout.choice'
 import type { CheckoutMethodState } from 'src/components/payment/useCheckoutMethod'
 
 // G-P1: "Doplatek 185 Kč" under the chosen cards, paid online or at the desk (BEN-2).
-export const RemainderMethods = ({ method, amountMinor }: { method: CheckoutMethodState; amountMinor: number }) => {
+export const RemainderMethods = ({
+  method,
+  amountMinor,
+  stacked,
+}: {
+  method: CheckoutMethodState
+  amountMinor: number
+  stacked: boolean
+}) => {
   const { t } = useTranslation()
   const money = useMoney()
   const headingId = useId()
@@ -27,7 +35,9 @@ export const RemainderMethods = ({ method, amountMinor }: { method: CheckoutMeth
         label={label}
         srOnlyLabel
         raised
+        stacked={stacked}
         stackOnPhone
+        spanOdd
         options={options}
         value={method.chosen}
         onChange={(value) => {

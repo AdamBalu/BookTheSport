@@ -2152,6 +2152,7 @@
       "provider": "Karta",
       "providerCaption": "{{minutes}} min",
       "howMany": "Kolik karet přinesete?",
+      "leave": "Bez karty",
       "count": "Počet karet",
       "fewer": "Méně karet",
       "more": "Více karet",
@@ -2201,12 +2202,11 @@
     "expiredBody_few": "Kurty jsme uvolnili.",
     "expiredBody_other": "Kurty jsme uvolnili.",
     "channel": {
-      "all": "Karta nebo bankovní převod",
+      "all": "Karta nebo převod",
       "apple_pay": "Apple Pay",
       "google_pay": "Google Pay"
     },
-    "onGateway": "na zabezpečené stránce Comgate",
-    "withoutCards": "Bez benefitní karty",
+    "onGateway": "zabezpečeně přes Comgate",
     "remainderOf": "Doplatek {{price}}",
     "pay": "Zaplatit {{price}}",
     "payNote": "Údaje o kartě zadáte na zabezpečené stránce platební brány.",

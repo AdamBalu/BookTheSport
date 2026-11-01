@@ -127,6 +127,13 @@ export const SummaryRows = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
 }))
 
+export const CardsHead = styled('div')(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+}))
+
 // Mockup .row.between: a muted label and its amount.
 export const SummaryRow = styled('div')(({ theme }) => ({
   display: 'flex',

@@ -117,7 +117,9 @@ export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) 
               label={t('checkout.payment')}
               srOnlyLabel
               raised
+              stacked={draw > 0}
               stackOnPhone
+              spanOdd
               options={methodOptions}
               value={method.chosen}
               onChange={(value) => {

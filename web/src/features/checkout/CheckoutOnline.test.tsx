@@ -44,7 +44,7 @@ vi.mock('src/common/http', async () => ({
 }))
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
-const CARD = 'Card or bank transfer'
+const CARD = 'Card or transfer'
 const AT_DESK = 'At the reception on arrival'
 const GOOGLE_AGENT = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36'
 
@@ -260,12 +260,38 @@ describe('CheckoutView, paying online', () => {
     await user.click(await screen.findByRole('radio', { name: /MultiSport/ }))
 
     expect(await screen.findByRole('radiogroup', { name: `Left to pay ${czk(18500)}` })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Without a benefit card' })).toBeInTheDocument()
+    expect(screen.getAllByRole('radio', { name: /MultiSport/ })).toHaveLength(1)
     await user.click(await payButton(18500))
     await waitFor(() => {
       expect(pays).toHaveLength(1)
     })
     expect(pays[0]?.benefitCards?.expectedRemainderMinor).toBe(18500)
+  })
+
+  it('takes the cards off with a second tap on their tile, back to the ordinary tiles', async () => {
+    const { user } = renderCheckout({ order: cardsOnlineOrder(), price: cardsOnlineQuote })
+
+    await user.click(await screen.findByRole('radio', { name: /MultiSport/ }))
+    expect(await screen.findByText('How many cards will you bring?')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /MultiSport/ })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: /MultiSport/ }))
+
+    expect(screen.queryByText('How many cards will you bring?')).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /MultiSport/ })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: new RegExp(CARD) })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /At the reception/ })).toBeInTheDocument()
+  })
+
+  it('takes the cards off with "No card" too', async () => {
+    const { user } = renderCheckout({ order: cardsOnlineOrder(), price: cardsOnlineQuote })
+
+    await user.click(await screen.findByRole('radio', { name: /MultiSport/ }))
+    await user.click(await screen.findByRole('button', { name: 'No card' }))
+
+    expect(screen.queryByText('How many cards will you bring?')).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /MultiSport/ })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: new RegExp(CARD) })).toBeInTheDocument()
   })
 
   it('resumes a live payment on a reload: the choices are gone, and neither way of leaving releases', async () => {

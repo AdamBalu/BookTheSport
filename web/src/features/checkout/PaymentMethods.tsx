@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { ChoiceGroup, type ChoiceOption } from 'src/components/form/ChoiceGroup'
-import { CashIcon, CloseIcon, TagIcon } from 'src/components/icons/icons'
+import { CashIcon, TagIcon } from 'src/components/icons/icons'
 import { Section } from 'src/components/payment/Checkout.styles'
 import { useMethodOptions } from 'src/components/payment/useMethodOptions'
 
@@ -14,7 +14,6 @@ import type { CheckoutMethodState } from 'src/components/payment/useCheckoutMeth
 
 const PAY_AT_DESK = 'pay_later'
 const CARDS = 'benefit'
-const WITHOUT_CARDS = 'without-cards'
 
 type PaymentMethodsProps = {
   method: CheckoutMethodState
@@ -31,11 +30,13 @@ type PaymentMethodsProps = {
 
 // G-P1: the online tiles and the desk, from `remainderMethods` only, with the benefit method beside them under the
 // provider's name, or as "Benefitní karta" when there are several to pick from (G-B3, G-B7). With cards chosen the
-// remainder has its own group below (`RemainderMethods`), so here only the way back stays; before Payments, and where
-// a centre has no gateway, that way back is the desk. A customer who must prepay has only the benefit method (G-B4).
+// remainder has its own group below (`RemainderMethods`), so here the tile stands alone and another tap takes the cards
+// off; before Payments, and where a centre has no gateway, the way back is the desk tile. A customer who must prepay has
+// only the benefit method (G-B4).
 // `credit`: its tile above them, with no tiles beneath when it covers everything (G-KC3). `passes`: their tiles on top,
-// with the benefit method right under them, since one tap picks one of them (G-V8). `children`: what happened to a method
-// (G-B5). With nothing to choose, as when a voucher covers everything, the block goes.
+// with the benefit method right under them, since one tap picks one of them (G-V8). Under a credit tile the methods
+// stack. `children`: what happened to a method (G-B5). With nothing to choose, as when a voucher covers everything, the
+// block goes.
 export const PaymentMethods = ({
   method,
   atDesk,
@@ -63,13 +64,12 @@ export const PaymentMethods = ({
         },
       ]
     : []
-  const wayBack = (): ChoiceOption[] => {
-    if (onlineHeld)
-      return [{ value: WITHOUT_CARDS, title: t('checkout.withoutCards'), caption: null, icon: <CloseIcon /> }]
-    return atDesk ? [{ value: PAY_AT_DESK, title: t('checkout.payAtDesk'), caption: null, icon: <CashIcon /> }] : []
-  }
+  const deskWayBack: ChoiceOption[] =
+    atDesk && !onlineHeld
+      ? [{ value: PAY_AT_DESK, title: t('checkout.payAtDesk'), caption: null, icon: <CashIcon /> }]
+      : []
   const options = cardsChosen
-    ? [...wayBack(), ...cardsOption]
+    ? [...deskWayBack, ...cardsOption]
     : passes
       ? [...cardsOption, ...methodOptions]
       : [...methodOptions, ...cardsOption]
@@ -87,7 +87,9 @@ export const PaymentMethods = ({
           label={t('checkout.payment')}
           srOnlyLabel
           raised
+          stacked={Boolean(credit)}
           stackOnPhone
+          spanOdd
           options={options}
           value={cardsChosen ? CARDS : method.chosen}
           onChange={(value) => {
@@ -96,8 +98,9 @@ export const PaymentMethods = ({
               return
             }
             onLeaveCards()
-            if (value !== WITHOUT_CARDS) method.choose(value as CheckoutMethod)
+            method.choose(value as CheckoutMethod)
           }}
+          onReselect={cardsChosen && onlineHeld ? onLeaveCards : undefined}
         />
       )}
       {children}

@@ -27,29 +27,34 @@ type ChoiceGroupProps = {
   srOnlyLabel?: boolean
   stacked?: boolean
   stackOnPhone?: boolean
+  spanOdd?: boolean
   threeInRow?: boolean
   raised?: boolean
   options: ChoiceOption[]
   value: string | null
   onChange: (value: string) => void
+  onReselect?: () => void
   onBlur?: () => void
 }
 
 // A single choice drawn as flat selectable cards with a round check (mockup .card.flat.selectable in a dialog): two
 // columns, or `stacked` under each other (mockup .stack[data-select-group="single"]); `raised` draws paper cards
-// (mockup .card.tap.selectable); `stackOnPhone` keeps the two columns from the sm breakpoint on. An option may lead
-// with an icon (mockup .selectable > .ti). A disabled option is dimmed (mockup .ad-off) and cannot be chosen.
+// (mockup .card.tap.selectable); `stackOnPhone` keeps the two columns from the sm breakpoint on; `spanOdd` widens a lone
+// last card. An option may lead with an icon (mockup .selectable > .ti). A disabled option is dimmed (mockup .ad-off) and cannot be chosen. A checked
+// radio has no change event, so `onReselect` hears the tap on the chosen option.
 export const ChoiceGroup = ({
   name,
   label,
   srOnlyLabel = false,
   stacked = false,
   stackOnPhone = false,
+  spanOdd = false,
   threeInRow = false,
   raised = false,
   options,
   value,
   onChange,
+  onReselect,
   onBlur,
 }: ChoiceGroupProps) => {
   const labelId = useId()
@@ -64,6 +69,9 @@ export const ChoiceGroup = ({
           disabled={option.disabled}
           onChange={() => {
             onChange(option.value)
+          }}
+          onClick={() => {
+            if (value === option.value) onReselect?.()
           }}
           onBlur={onBlur}
         />
@@ -88,7 +96,13 @@ export const ChoiceGroup = ({
       </Label>
       {threeInRow && <Grid3>{cards}</Grid3>}
       {!threeInRow &&
-        (stacked ? <ChoiceStack>{cards}</ChoiceStack> : <Grid2 stackOnPhone={stackOnPhone}>{cards}</Grid2>)}
+        (stacked ? (
+          <ChoiceStack>{cards}</ChoiceStack>
+        ) : (
+          <Grid2 stackOnPhone={stackOnPhone} spanOdd={spanOdd}>
+            {cards}
+          </Grid2>
+        ))}
     </Field>
   )
 }

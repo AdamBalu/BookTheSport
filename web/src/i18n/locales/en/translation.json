@@ -2107,6 +2107,7 @@
       "provider": "Card",
       "providerCaption": "{{minutes}} min",
       "howMany": "How many cards will you bring?",
+      "leave": "No card",
       "count": "Number of cards",
       "fewer": "Fewer cards",
       "more": "More cards",
@@ -2151,12 +2152,11 @@
     "expiredBody_one": "We released the time. If it is still free, you can choose it again.",
     "expiredBody_other": "We released the courts.",
     "channel": {
-      "all": "Card or bank transfer",
+      "all": "Card or transfer",
       "apple_pay": "Apple Pay",
       "google_pay": "Google Pay"
     },
-    "onGateway": "on Comgate's secure page",
-    "withoutCards": "Without a benefit card",
+    "onGateway": "securely via Comgate",
     "remainderOf": "Left to pay {{price}}",
     "pay": "Pay {{price}}",
     "payNote": "You enter your card details on the payment gateway's secure page.",

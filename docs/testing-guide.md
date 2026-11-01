@@ -367,8 +367,10 @@ Every background job runs by itself on this copy, except the anonymisation of in
 - [ ] **Back to a paid order's checkout** (browser back from the confirmation, or its `/book/checkout/<order>` address): "Rezervováno" with "Zaplaceno" and "Moje rezervace", never "Čas na dokončení vypršel". A released hold still reads "Čas na dokončení vypršel".
 The live copy pays through a local stand-in for Comgate, with a plain page that has "Zaplatit" and "Zrušit". No real money moves.
 
-- [ ] Pick a Squash time and go on to "Shrnutí a platba". "Platba" lists the device's wallet (Google Pay in Chrome or on Android, Apple Pay on an iPhone), "Karta nebo bankovní převod" and "Na recepci při příchodu". The button says "Zaplatit 370 Kč"; with the desk chosen it says "Potvrdit rezervaci".
-- [ ] Add a racket, pick "MultiSport" with 1 card and "Karta nebo bankovní převod" under "Doplatek", then "Zaplatit". On the gateway's page wait past 30 seconds: the hold stays.
+- [ ] Pick a Squash time and go on to "Shrnutí a platba". "Platba" lists the device's wallet (Google Pay in Chrome or on Android, Apple Pay on an iPhone), "Karta nebo převod" and "Na recepci při příchodu". The button says "Zaplatit 370 Kč"; with the desk chosen it says "Potvrdit rezervaci".
+- [ ] Add a racket, pick "MultiSport" with 1 card and "Karta nebo převod" under "Doplatek", then "Zaplatit". On the gateway's page wait past 30 seconds: the hold stays.
+- [ ] With MultiSport chosen on a sport with the gateway, "Platba" shows its tile alone. Another tap on it, or "Bez karty" at the top right of "Kolik karet přinesete?", takes the cards off and the ordinary tiles come back.
+- [ ] Tile widths: with the credit tile shown, the method tiles beneath it stack at full width (booking checkout, "Doplatek", `/credit/passes/buy/...`). Without it they sit in two columns, and a lone or odd last tile takes the whole row.
 - [ ] "Zrušit" on that page: "Platba je zrušená" with the countdown cut to at most 10 minutes. "Zpět k platbě" opens checkout with the same add-on, card count and method.
 - [ ] Tick an add-on: "Zaplatit" is off for a moment with the old sum, then on with the new one. The gateway's page asks for that sum.
 - [ ] "Zaplatit" again, then the browser's back button: "Platba už probíhá" with "Pokračovat v platbě" and "Zrušit platbu". A reload shows the same.

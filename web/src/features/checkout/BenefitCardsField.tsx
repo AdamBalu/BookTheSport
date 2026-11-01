@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Typography } from '@mui/material'
+import { Button, Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { FieldFrame } from 'src/components/form/FieldFrame'
-import { CardCount, Figure, SummaryRow, SummaryRows } from 'src/components/payment/Checkout.styles'
+import { CardCount, CardsHead, Figure, SummaryRow, SummaryRows } from 'src/components/payment/Checkout.styles'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { StackCard } from 'src/components/StackCard'
 import { Stepper } from 'src/components/Stepper'
@@ -17,11 +17,20 @@ type BenefitCardsFieldProps = {
   benefit: BookingBenefitPriceDto | null
   onChange: (cards: BenefitCardsReqDto) => void
   onPick: (offer: BookingBenefitOfferDto) => void
+  onLeave?: () => void
 }
 
 // G-B3, G-B6, G-B7: the provider's dropdown when there are several, one number of cards for the order from 1 to the
-// maximum, and how the quote splits it over the courts.
-export const BenefitCardsField = ({ order, offers, chosen, benefit, onChange, onPick }: BenefitCardsFieldProps) => {
+// maximum, and how the quote splits it over the courts. `onLeave`: where the ordinary tiles can come back.
+export const BenefitCardsField = ({
+  order,
+  offers,
+  chosen,
+  benefit,
+  onChange,
+  onPick,
+  onLeave,
+}: BenefitCardsFieldProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const offer = offers.find(({ providerId }) => providerId === chosen.providerId)
@@ -50,9 +59,16 @@ export const BenefitCardsField = ({ order, offers, chosen, benefit, onChange, on
           />
         </FieldFrame>
       )}
-      <Typography variant="subtitle1" component="p">
-        {t('checkout.benefit.howMany')}
-      </Typography>
+      <CardsHead>
+        <Typography variant="subtitle1" component="p">
+          {t('checkout.benefit.howMany')}
+        </Typography>
+        {onLeave && (
+          <Button variant="text" size="small" onClick={onLeave}>
+            {t('checkout.benefit.leave')}
+          </Button>
+        )}
+      </CardsHead>
       <Stepper
         value={chosen.cards}
         min={1}

@@ -67,6 +67,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
   const passOffers = price.checkout?.passOffers ?? []
   const voucherAccepted = price.checkout?.voucherAccepted ?? false
   const offer = price.checkout?.credit ?? null
+  const creditShown = offer !== null && price.remainderMinor > 0 && (offer.drawMinor > 0 || offer.spendableMinor === 0)
   const drawMinor = creditDrawOf(price.checkout, creditOn)
   const methods = payableMethods(price.checkout, creditOn)
   const creditWhole = methods.includes('credit')
@@ -166,7 +167,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             ) : null
           }
           credit={
-            offer && price.remainderMinor > 0 && (offer.drawMinor > 0 || offer.spendableMinor === 0) ? (
+            creditShown ? (
               <CreditTile
                 credit={offer}
                 on={creditOn}
@@ -199,10 +200,17 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             benefit={benefit}
             onChange={cards.choose}
             onPick={cards.pick}
+            onLeave={
+              heldOnline
+                ? () => {
+                    cards.choose(null)
+                  }
+                : undefined
+            }
           />
         )}
         {cards.chosen && method.channels.length > 0 && benefit && benefit.remainderMinor > 0 && (
-          <RemainderMethods method={method} amountMinor={restMinor} />
+          <RemainderMethods method={method} amountMinor={restMinor} stacked={creditShown} />
         )}
         <CodeField tenders={tenders} price={price} voucherAccepted={voucherAccepted} />
       </MainColumn>
