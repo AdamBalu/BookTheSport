@@ -106,11 +106,13 @@ export const CardCount = styled('span')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
 }))
 
-// Mockup .stack with its .lbl heading (Doplňky, Platba).
+// Mockup .stack with its .lbl heading (Doplňky, Platba). A group of tiles is as wide as the tiles beside it, without the
+// cap a form field has on a wide monitor.
 export const Section = styled('section')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
+  '& > [role="radiogroup"]': { maxWidth: 'none' },
 }))
 
 // The order summary: a card on the phone (mockup .card.stack), plain rows in the desktop order card.

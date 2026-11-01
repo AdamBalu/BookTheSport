@@ -240,6 +240,8 @@
     ],
     "credit-checkout.spec.ts": [
       "web/src/features/checkout/**",
+      "web/src/components/payment/Checkout.styles.ts",
+      "web/src/features/passes/ProductCheckoutForm.tsx",
       "web/src/features/my-bookings/**",
       "web/src/features/booking/DayNotices.tsx",
       "web/src/components/credit/**",

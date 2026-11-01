@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 
 import {
   blocksParam,
@@ -269,5 +269,59 @@ test.describe('the notices', () => {
     await expect.poll(async () => (await walletOf(api)).debtMinor).toBe(before.debtMinor - draw)
     await expect(page.getByRole('button', { name: /^Zaplatit z kreditu/ })).toHaveCount(0)
     await expect(notice.getByRole('button', { name: 'Zaplatit online' })).toBeVisible()
+  })
+})
+
+// Either side of the xl breakpoint too, where form fields stop at their own cap and a tile group must not.
+const TILE_WIDTHS = [375, 768, 900, 1024, 1100, 1200, 1280, 1366, 1440, 1535, 1536, 1600, 1920]
+const MIX_8 = 'ab100000-0000-4000-8000-000000000001'
+
+const tiles = (page: Page, heading: string) =>
+  page.locator(`section:has(> h2:text-matches("^${heading}")) label:has(input)`)
+
+const edgesOf = (blocks: Locator) =>
+  blocks.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { left, right } = element.getBoundingClientRect()
+      return { left: Math.round(left * 100) / 100, right: Math.round(right * 100) / 100 }
+    }),
+  )
+
+// At every width, every block has the left and the right edge of the first.
+const expectSharedEdges = async (page: Page, blocks: Locator, count: number) => {
+  for (const width of TILE_WIDTHS) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(blocks.nth(count - 1)).toBeVisible()
+    const [first, ...others] = await edgesOf(blocks)
+    for (const other of others) expect(other, `at ${String(width)} px`).toEqual(first)
+  }
+}
+
+test.describe('the payment tiles', () => {
+  test('a booking: credit, the methods, a lone benefit tile, its card and the remainder share both edges', async ({
+    page,
+    request,
+  }) => {
+    const api = await client(request, 'test-customer')
+    await openCheckout(page, 'test-customer', day(15), [1, 2, 3, 4], 120)
+    const orderId = orderIdOf(page)
+    try {
+      await expect(tile(page)).toBeVisible()
+      await expectSharedEdges(page, tiles(page, 'Platba'), 2)
+      await page.getByText('MultiSport', { exact: true }).click()
+      const howMany = page.locator('.MuiCard-root', { hasText: 'Kolik karet přinesete?' })
+      await expect(howMany).toBeVisible()
+      await expect(page.getByRole('heading', { name: /^Doplatek / })).toBeVisible()
+      const blocks = tiles(page, 'Platba').or(howMany).or(tiles(page, 'Doplatek'))
+      await expectSharedEdges(page, blocks, 4)
+    } finally {
+      await api.send('DELETE', `/bookings/orders/${orderId}/hold`)
+    }
+  })
+
+  test('a product: credit and the methods share both edges', async ({ page }) => {
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', `/credit/passes/buy/${MIX_8}`))
+    await expect(tile(page)).toBeVisible()
+    await expectSharedEdges(page, tiles(page, 'Platba'), 2)
   })
 })
