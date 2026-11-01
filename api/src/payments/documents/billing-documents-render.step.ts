@@ -6,6 +6,7 @@ import {
   DocumentKind,
   DocumentSensitivity,
   NotificationKind,
+  Tender,
 } from '../../../generated/prisma'
 import { centreLogoPng } from '../../documents/centre-logo'
 import { DocumentService } from '../../documents/document.service'
@@ -14,7 +15,7 @@ import { CustomLogger } from '../../logging/logger.service'
 import { outboxRow } from '../../notifications/outbox'
 import type { BillingSnapshot, InvoiceBuyer } from '../../sales/billing/billing.service'
 import { TenantDb } from '../../tenancy/tenant-db.service'
-import { receiptMailWanted } from '../mail/payment-mail.source'
+import { receiptMailWanted, soleOnProductOrder } from '../mail/payment-mail.source'
 import { renderBillingPdf } from './billing-pdf'
 
 /** Payments design §5.5: at most this many documents per centre per run. */
@@ -175,9 +176,11 @@ export class BillingDocumentsRenderStep {
           refunds: { select: { reason: true } },
         },
       })
-      return receiptMailWanted(payment)
-        ? { recipientProfileId: payment.customerProfileId, kind: NotificationKind.payment_receipt }
-        : null
+      const wanted = receiptMailWanted({
+        ...payment,
+        soleOnProductOrder: payment.tender === Tender.credit && (await soleOnProductOrder(tx, row.paymentId)),
+      })
+      return wanted ? { recipientProfileId: payment.customerProfileId, kind: NotificationKind.payment_receipt } : null
     }
     if (row.kind === BillingDocumentKind.credit_note && row.refundId !== null) {
       const refund = await tx.refund.findUniqueOrThrow({

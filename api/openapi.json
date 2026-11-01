@@ -27686,6 +27686,10 @@
       "ProductOrderReqDto": {
         "type": "object",
         "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "productId": {
             "type": "string",
             "format": "uuid"
@@ -27707,6 +27711,7 @@
           }
         },
         "required": [
+          "clientRequestId",
           "productId",
           "channel",
           "acceptTermsVersion"

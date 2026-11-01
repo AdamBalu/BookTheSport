@@ -3,6 +3,7 @@ import {
   Language,
   NotificationKind,
   OrderLineKind,
+  PaymentStatus,
   RefundReason,
   RefundStatus,
   Tender,
@@ -108,18 +109,33 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
  * refunded at once, so its one mail is the refund's, with both documents attached (G-P9); "Platbu jsme přijali" moments
  * before "Celou ji vracíme" would only confuse. A voucher's draw has a receipt and no mail: the customer is at the desk or
  * has the booking's own confirmation, and no outside money moved (passes design §3). So does a draw on credit: "Platbu
- * jsme přijali" would claim money arrived that the customer already had (credit design §2.4). A test top-up voided at the
- * switch to live added nothing, so nothing says it did (§2.9).
+ * jsme přijali" would claim money arrived that the customer already had (credit design §2.4), and the booking has its own
+ * mail. A product bought with credit alone has no other, so without this it leaves no record at all; beside other money,
+ * that payment's receipt is the one mail. A test top-up voided at the switch to live added nothing, so nothing says it did
+ * (§2.9).
  */
 export const receiptMailWanted = (payment: {
   tender: Tender
   refunds: readonly { reason: RefundReason }[]
   testCreditVoidedAt?: Date | null
+  soleOnProductOrder?: boolean
 }): boolean =>
   payment.tender !== Tender.voucher &&
-  payment.tender !== Tender.credit &&
+  (payment.tender !== Tender.credit || payment.soleOnProductOrder === true) &&
   (payment.testCreditVoidedAt ?? null) === null &&
   !payment.refunds.some(({ reason }) => reason === RefundReason.payment_too_late)
+
+/** Whether this payment paid for a product with no other money beside it. */
+export const soleOnProductOrder = async (tx: TenantTx, paymentId: string): Promise<boolean> => {
+  const parts = await tx.paymentPart.findMany({ where: { paymentId }, select: { orderId: true } })
+  const orderIds = [...new Set(parts.map((part) => part.orderId))]
+  const products = await tx.orderLine.count({ where: { orderId: { in: orderIds }, kind: OrderLineKind.product } })
+  if (products === 0) return false
+  const others = await tx.payment.count({
+    where: { id: { not: paymentId }, status: PaymentStatus.paid, parts: { some: { orderId: { in: orderIds } } } },
+  })
+  return others === 0
+}
 
 /** A top-up's receipt says what the money became: the customer holds credit now, not a settled booking (credit design §2.3). */
 const isTopUp = async (tx: TenantTx, paymentId: string): Promise<boolean> =>

@@ -284,6 +284,8 @@ describe('Payment e-mails', () => {
       expect(receiptMailWanted({ tender: 'cash', refunds: [] })).toBe(true)
       expect(receiptMailWanted({ tender: 'voucher', refunds: [] })).toBe(false)
       expect(receiptMailWanted({ tender: 'credit', refunds: [] })).toBe(false)
+      expect(receiptMailWanted({ tender: 'credit', refunds: [], soleOnProductOrder: false })).toBe(false)
+      expect(receiptMailWanted({ tender: 'credit', refunds: [], soleOnProductOrder: true })).toBe(true)
       expect(receiptMailWanted({ tender: 'gateway', refunds: [], testCreditVoidedAt: new Date() })).toBe(false)
       expect(receiptMailWanted({ tender: 'gateway', refunds: [], testCreditVoidedAt: null })).toBe(true)
       expect(receiptMailWanted({ tender: 'cash', refunds: [{ reason: 'surplus' }] })).toBe(true)

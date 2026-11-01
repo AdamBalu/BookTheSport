@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { Product } from '../../generated/prisma'
@@ -55,7 +56,7 @@ describe('Buying a product online', () => {
   const post = (body: object, identity: TestUsername = 'test-customer', url = ORDERS) =>
     request(server()).post(url).set(getAuthHeader(identity)).send(body)
   const buy = (productId: string, identity: TestUsername = 'test-customer', extra: object = {}) =>
-    post({ productId, channel: 'all', acceptTermsVersion: null, ...extra }, identity)
+    post({ clientRequestId: randomUUID(), productId, channel: 'all', acceptTermsVersion: null, ...extra }, identity)
   const expectRefused = (res: request.Response, status: number, code: string) => {
     expect({ status: res.status, code: (res.body as { code?: string }).code }).toEqual({ status, code })
   }
@@ -389,7 +390,7 @@ describe('Buying a product online', () => {
       )
       expect(await shop('test-customer', centreUrl('sever', `/${ME_PATH}/${SHOP_PATH}`))).toEqual([])
       const res = await post(
-        { productId: product.id, channel: 'all', acceptTermsVersion: null },
+        { clientRequestId: randomUUID(), productId: product.id, channel: 'all', acceptTermsVersion: null },
         'test-customer',
         centreUrl('sever', `/${ME_PATH}/${MY_PRODUCT_ORDERS_PATH}`),
       )

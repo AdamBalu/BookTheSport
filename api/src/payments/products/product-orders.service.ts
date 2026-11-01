@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, Product, ProductKind } from '../../../generated/prisma'
+import { ActorKind, PaymentStatus, Product, ProductKind } from '../../../generated/prisma'
 import { BookingDepositService } from '../../booking/bookings/booking-deposit.service'
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -18,11 +18,16 @@ import { CreditSpendService } from '../../sales/credit/credit-spend.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
-import { OrderPayment, PaymentsService } from '../payments.service'
+import { AnsweredOrder, OrderPayment, PaymentsService } from '../payments.service'
 import { MyShopProductDto, ProductOrderReqDto, ProductOrderStartDto } from './product-sales.dto'
 
 /** What the gateway takes as a payment's label. */
 const LABEL_MAX = 16
+/** How long a parallel repeat waits for the first request to reach the gateway: past that, the same payment with no page. */
+const GATEWAY_WAIT_MS = 15_000
+const GATEWAY_POLL_MS = 200
+
+type Caller = Awaited<ReturnType<PaymentsService['payingCaller']>>
 
 const drawable = (spendableMinor: number, product: { priceMinor: number; isVoucher: boolean }): number =>
   product.isVoucher ? 0 : Math.min(spendableMinor, product.priceMinor)
@@ -32,7 +37,8 @@ const drawable = (spendableMinor: number, product: { priceMinor: number; isVouch
  * payment, then the gateway outside any transaction; nothing posts and no holding exists until `PAID`, when
  * `PaymentConfirmer` fulfils the order, so an order never paid owes nothing and shows nowhere. With credit beside the
  * gateway, the same with the draw reserved on the payment. Credit covering the whole price needs no gateway: the holding
- * and the spend in one transaction. The price is the server's (XC-8), and `createOrder` refuses what is off sale.
+ * and the spend in one transaction. The price is the server's (XC-8), and `createOrder` refuses what is off sale. A
+ * repeat of `clientRequestId` answers the first payment on all three, so a double tap buys one thing.
  */
 @Injectable()
 export class ProductOrdersService {
@@ -73,32 +79,89 @@ export class ProductOrdersService {
   }
 
   async start(body: ProductOrderReqDto): Promise<ProductOrderStartDto> {
-    const centre = this.centres.get()
-    if (!centre) throw new Error('A product order ran without a resolved centre.')
-    const { credit } = body
-    const paidWhole =
-      credit === undefined
-        ? null
-        : await this.tenantDb.run(centre.id, (tx) => this.payWholeByCredit(tx, body, credit.expectedMinor))
-    if (paidWhole !== null) return { paymentId: paidWhole, redirectUrl: null, fulfilled: true }
-    const { paymentId, redirectUrl } = await this.payments.startForOrder((tx) => this.orderForGateway(tx, body))
-    return { paymentId, redirectUrl, fulfilled: false }
+    const started = await this.payments.startOrAnswer<ProductOrderStartDto>((tx) => this.written(tx, body))
+    if (!('answered' in started))
+      return { paymentId: started.paymentId, redirectUrl: started.redirectUrl, fulfilled: false }
+    return started.answered.redirectUrl === null && !started.answered.fulfilled
+      ? this.withGatewayPage(started.answered)
+      : started.answered
   }
 
   /**
-   * Credit alone, when that is what the customer was shown; null otherwise, and nothing is written. Credit's lock, then
-   * the holding, then the spend, as at `PAID`. The receipt comes last, because the number series stands after the account
-   * (credit design §6). A different figure than the customer saw is 409 CREDIT_CHANGED, so no money moves on a stale tap.
+   * The request's lock first, held to the commit, so a parallel repeat waits and then finds the payment, as at the desk
+   * (`product-sale:`). Then a replay; then credit alone, when that is what the customer was shown; else the gateway.
+   */
+  private async written(
+    tx: TenantTx,
+    body: ProductOrderReqDto,
+  ): Promise<OrderPayment | AnsweredOrder<ProductOrderStartDto>> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`product-order:${body.clientRequestId}`}, 0))`
+    const caller = await this.payments.payingCaller(tx)
+    const replay = await this.replayOf(tx, body.clientRequestId, caller.profileIds)
+    if (replay !== null) return { answered: replay }
+    const product = await this.sales.sellable(tx, body.productId, 'soldOnline')
+    if (body.credit !== undefined) this.assertCreditBuys(product)
+    if (body.credit?.expectedMinor === product.priceMinor) {
+      const paymentId = await this.payWholeByCredit(tx, body, product, caller)
+      return { answered: { paymentId, redirectUrl: null, fulfilled: true } }
+    }
+    return this.orderForGateway(tx, body, product, caller)
+  }
+
+  /** The payment this request already made: its gateway page only while it can still be paid there. */
+  private async replayOf(
+    tx: TenantTx,
+    clientRequestId: string,
+    profileIds: readonly string[],
+  ): Promise<ProductOrderStartDto | null> {
+    const payment = await tx.payment.findFirst({
+      where: { clientRequestId, customerProfileId: { in: [...profileIds] } },
+      select: { id: true, status: true, redirectUrl: true, parts: { select: { orderId: true }, take: 1 } },
+    })
+    if (payment === null) return null
+    const [part] = payment.parts
+    return {
+      paymentId: payment.id,
+      redirectUrl: payment.status === PaymentStatus.pending ? payment.redirectUrl : null,
+      fulfilled: part !== undefined && (await this.sales.delivered(tx, part.orderId)),
+    }
+  }
+
+  /**
+   * A parallel repeat can find the payment while the first request is still at the gateway. It waits outside any
+   * transaction for what the first one stores, so whichever answer the page reads first can take the customer there.
+   */
+  private async withGatewayPage(answer: ProductOrderStartDto): Promise<ProductOrderStartDto> {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A product order ran without a resolved centre.')
+    for (let waited = 0; waited < GATEWAY_WAIT_MS; waited += GATEWAY_POLL_MS) {
+      const payment = await this.tenantDb.run(centre.id, (tx) =>
+        tx.payment.findUniqueOrThrow({
+          where: { id: answer.paymentId },
+          select: { status: true, redirectUrl: true },
+        }),
+      )
+      if (payment.status !== PaymentStatus.created)
+        return Object.assign(answer, {
+          redirectUrl: payment.status === PaymentStatus.pending ? payment.redirectUrl : null,
+        })
+      await new Promise((resolve) => setTimeout(resolve, GATEWAY_POLL_MS))
+    }
+    return answer
+  }
+
+  /**
+   * Credit's lock, then the holding, then the spend, as at `PAID`. The receipt comes last, because the number series
+   * stands after the account (credit design §6). A different figure than the customer saw is 409 CREDIT_CHANGED, so no
+   * money moves on a stale tap.
    */
   private async payWholeByCredit(
     tx: TenantTx,
     body: ProductOrderReqDto,
-    expectedMinor: number,
-  ): Promise<string | null> {
-    const { profileId, accountId } = await this.payments.payingCaller(tx)
-    const product = await this.sales.sellable(tx, body.productId, 'soldOnline')
-    this.assertCreditBuys(product)
-    if (expectedMinor !== product.priceMinor) return null
+    product: Product,
+    caller: Caller,
+  ): Promise<string> {
+    const { profileId, accountId } = caller
     await this.consents.acceptTerms(
       { centreId: product.centreId, customerProfileId: profileId },
       body.acceptTermsVersion,
@@ -117,7 +180,7 @@ export class ProductOrdersService {
       updatedBy: accountId,
       now,
     })
-    await this.lockedDraw(tx, profileId, product, expectedMinor, now)
+    await this.lockedDraw(tx, profileId, product, product.priceMinor, now)
     const actor = { kind: ActorKind.customer, staffId: null }
     await this.sales.fulfil(tx, { orderId, lineId, actor, now })
     const payment = await this.creditSpend.spendOnline(tx, {
@@ -126,7 +189,7 @@ export class ProductOrdersService {
       amountMinor,
       actor,
       updatedBy: accountId,
-      clientRequestId: null,
+      clientRequestId: body.clientRequestId,
       paidAt: now,
     })
     await this.billing.issueReceipt(tx, payment)
@@ -134,10 +197,14 @@ export class ProductOrdersService {
   }
 
   /** The order, and what the gateway is asked for: the price less a reserved draw (credit design §2.4). */
-  private async orderForGateway(tx: TenantTx, body: ProductOrderReqDto): Promise<OrderPayment> {
-    const { productId, channel, acceptTermsVersion, credit } = body
+  private async orderForGateway(
+    tx: TenantTx,
+    body: ProductOrderReqDto,
+    product: Product,
+    { profileId, accountId }: Caller,
+  ): Promise<OrderPayment> {
+    const { channel, acceptTermsVersion, credit, clientRequestId } = body
     const now = new Date()
-    const { profileId, accountId } = await this.payments.payingCaller(tx)
     await this.payments.assertPayerReachable(
       tx,
       profileId,
@@ -146,7 +213,6 @@ export class ProductOrdersService {
     // Before the draw is read: the customer's own live payment reserves credit, and that is not a changed figure.
     if (credit === undefined) await this.payments.lockPayer(tx, profileId)
     else await this.payments.assertNoLiveOrderPayment(tx, profileId, now)
-    const product = await this.sales.sellable(tx, productId, 'soldOnline')
     const { centreId } = product
     await this.consents.acceptTerms({ centreId, customerProfileId: profileId }, acceptTermsVersion)
     const { orderId, duePartId, amountMinor } = await this.sales.createOrder(tx, {
@@ -165,6 +231,7 @@ export class ProductOrdersService {
       parts: [{ orderId, orderDuePartId: duePartId, bookingId: null, amountMinor: gatewayMinor }],
       amountMinor: gatewayMinor,
       creditReservedMinor,
+      clientRequestId,
       label: product.name.slice(0, LABEL_MAX).trim(),
       channel,
     }

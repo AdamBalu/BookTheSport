@@ -79,6 +79,11 @@ export class RecordProductSaleDto {
 
 /** `POST /me/product-orders` (passes design §7). What it costs comes from the server (XC-8). */
 export class ProductOrderReqDto {
+  /** One per purchase the customer means: the same id again answers the same payment, and buys nothing more. */
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  clientRequestId: string
+
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   productId: string

@@ -109,6 +109,13 @@ export interface OrderPayment {
   channel: PaymentChannelEnum
   /** Credit this payment draws once paid (credit design §2.4); nothing without one. */
   creditReservedMinor?: number
+  /** What makes a repeat of the request answer this payment; only a route with a replay names one. */
+  clientRequestId?: string
+}
+
+/** A `write` that needs no gateway: it has its answer, a replay's or a payment settled in its own transaction. */
+export interface AnsweredOrder<A> {
+  answered: A
 }
 
 const methodUnavailable = () =>
@@ -189,23 +196,44 @@ export class PaymentsService {
   async startForOrder(write: (tx: TenantTx) => Promise<OrderPayment>): Promise<PaymentStartDto> {
     const centre = this.centre()
     const now = new Date()
+    const start = await this.tenantDb.run(centre.id, async (tx) =>
+      this.writeOrderStart(tx, centre, await write(tx), now),
+    )
+    return this.startAtGateway(centre.id, start)
+  }
+
+  /** `startForOrder` for a `write` that may find no gateway is needed: its answer then ends the start, in its transaction. */
+  async startOrAnswer<A>(
+    write: (tx: TenantTx) => Promise<OrderPayment | AnsweredOrder<A>>,
+  ): Promise<PaymentStartDto | AnsweredOrder<A>> {
+    const centre = this.centre()
+    const now = new Date()
     const start = await this.tenantDb.run(centre.id, async (tx) => {
       const payment = await write(tx)
-      await this.assertNoLiveOrderPayment(tx, payment.profileId, now)
-      if (!(await this.company.isComplete(tx)))
-        throw new AppException(
-          HttpStatus.CONFLICT,
-          ErrorCodeEnum.COMPANY_INCOMPLETE,
-          'Fill in the company details and the number series first.',
-        )
-      if (payment.amountMinor < GATEWAY_MINIMUM_MINOR[centre.currency]) throw methodUnavailable()
-      return this.writeStart(tx, centre, payment, {
-        holdExpiresAt: null,
-        heldOrderId: null,
-        creditReservedMinor: payment.creditReservedMinor ?? 0,
-      })
+      return 'answered' in payment ? payment : this.writeOrderStart(tx, centre, payment, now)
     })
-    return this.startAtGateway(centre.id, start)
+    return 'answered' in start ? start : this.startAtGateway(centre.id, start)
+  }
+
+  private async writeOrderStart(
+    tx: TenantTx,
+    centre: ResolvedCentre,
+    payment: OrderPayment,
+    now: Date,
+  ): Promise<GatewayStart> {
+    await this.assertNoLiveOrderPayment(tx, payment.profileId, now)
+    if (!(await this.company.isComplete(tx)))
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.COMPANY_INCOMPLETE,
+        'Fill in the company details and the number series first.',
+      )
+    if (payment.amountMinor < GATEWAY_MINIMUM_MINOR[centre.currency]) throw methodUnavailable()
+    return this.writeStart(tx, centre, payment, {
+      holdExpiresAt: null,
+      heldOrderId: null,
+      creditReservedMinor: payment.creditReservedMinor ?? 0,
+    })
   }
 
   /** `POST /me/orders/:orderId/payments`: all that is outstanding on the caller's own confirmed order (BKG-5). */
@@ -457,6 +485,7 @@ export class PaymentsService {
         status: PaymentStatus.created,
         amountMinor: payment.amountMinor,
         creditReservedMinor: extra.creditReservedMinor ?? 0,
+        ...(payment.clientRequestId === undefined ? {} : { clientRequestId: payment.clientRequestId }),
         ...extra.reservation,
         currency: centre.currency,
         testMode: active.testMode,

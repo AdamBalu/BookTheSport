@@ -18,19 +18,23 @@ import {
   WALLET_ENTRIES_PATH,
   WALLET_PATH,
 } from '../../src/payments/config'
+import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module'
+import { BillingDocumentsRenderStep } from '../../src/payments/documents/billing-documents-render.step'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { HOLDINGS_PATH } from '../../src/products/config'
 import { creditBalance } from '../../src/sales/ledger/balances'
 import { postLedger } from '../../src/sales/ledger/posting'
 import { deskDrawEntries } from '../../src/sales/ledger/product-postings'
+import { createTestApp } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
 import { jih, NOW } from '../products/code-fixtures'
 import { tenderFixtures } from '../products/tender-fixtures'
 import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
+import { seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
-import { bookingSpecApp, freeTheCourts, JIH } from '../utils/my-bookings.utils'
+import { freeTheCourts, JIH, seedBookingSpec } from '../utils/my-bookings.utils'
 
 const CUSTOMER = PEOPLE_IDS.jihCustomer
 const LIMITED = PEOPLE_IDS.jihLimited
@@ -68,6 +72,7 @@ describe('Credit buying a product', () => {
       .post(ORDERS)
       .set(getAuthHeader(identity))
       .send({
+        clientRequestId: randomUUID(),
         productId: product.id,
         channel: 'all',
         acceptTermsVersion: null,
@@ -233,7 +238,9 @@ describe('Credit buying a product', () => {
     })
 
   beforeAll(async () => {
-    ;({ app, db } = await bookingSpecApp())
+    app = await createTestApp({ imports: [PaymentsCronModule] })
+    db = await seedTestCentres(app)
+    await seedBookingSpec(db)
     f = tenderFixtures(app, db)
     await f.completeCompany()
     comgateFake.reset()
@@ -703,6 +710,176 @@ describe('Credit buying a product', () => {
         amountMinor: MIX,
         creditReservedMinor: 0,
       })
+    })
+  })
+
+  describe('a repeat of the request (clientRequestId)', () => {
+    const buyAs = (
+      product: Pick<Product, 'id'>,
+      credit: number | null,
+      clientRequestId: string,
+      identity: TestUsername = 'test-customer',
+    ) => buy(product, credit, identity, { clientRequestId })
+    const started = (res: request.Response) =>
+      res.body as { paymentId: string; redirectUrl: string | null; fulfilled: boolean }
+
+    it('is required, and a uuid', async () => {
+      const product = await f.mix8()
+      const refused = await buy(product, null, 'test-customer', { clientRequestId: 'not-a-uuid' }).expect(400)
+      expect(JSON.stringify(refused.body)).toContain('clientRequestId must be a UUID')
+      await request(server())
+        .post(ORDERS)
+        .set(getAuthHeader('test-customer'))
+        .send({ productId: product.id, channel: 'all', acceptTermsVersion: null })
+        .expect(400)
+    })
+
+    it('whole by credit: the same payment, one pass, one spend, with credit left for a second', async () => {
+      const product = await f.mix8({ name: 'Mix jednou' })
+      await setCredit(2 * MIX)
+      const id = randomUUID()
+      const first = await buyAs(product, MIX, id).expect(201)
+      const again = await buyAs(product, MIX, id).expect(201)
+
+      expect(again.body).toEqual(first.body)
+      expect(started(again)).toMatchObject({ redirectUrl: null, fulfilled: true })
+      expect(await balance()).toBe(MIX)
+      expect((await passNames()).filter((name) => name === 'Mix jednou')).toHaveLength(1)
+    })
+
+    it('whole by credit: answers the first payment even if credit has since run out', async () => {
+      const product = await f.mix8()
+      await setCredit(MIX)
+      const id = randomUUID()
+      const first = await buyAs(product, MIX, id).expect(201)
+      expect(await balance()).toBe(0)
+      expect((await buyAs(product, MIX, id).expect(201)).body).toEqual(first.body)
+    })
+
+    it('partly by credit: the same payment and page while live, no second order; after PAID no page and the holding', async () => {
+      const product = await f.mix8()
+      await setCredit(50_000)
+      const id = randomUUID()
+      const orders = await orderCount()
+      const first = await buyAs(product, 50_000, id).expect(201)
+      expect((await buyAs(product, 50_000, id).expect(201)).body).toEqual(first.body)
+      expect(await orderCount()).toBe(orders + 1)
+      const { paymentId } = started(first)
+      const payment = await paymentOf(paymentId)
+      expect(payment.clientRequestId).toBe(id)
+
+      comgateFake.pay(payment.providerTransactionId ?? '')
+      await refresh(paymentId)
+
+      expect((await buyAs(product, 50_000, id).expect(201)).body).toEqual({
+        paymentId,
+        redirectUrl: null,
+        fulfilled: true,
+      })
+      expect(await creditPaymentsOf(payment.parts[0]?.orderId ?? '')).toHaveLength(1)
+    })
+
+    it('the gateway alone: the same payment and page, not PAYMENT_IN_PROGRESS', async () => {
+      const product = await f.mix8()
+      const id = randomUUID()
+      const first = await buyAs(product, null, id).expect(201)
+      expect(started(first).redirectUrl).toContain('fake-comgate-page')
+      expect((await buyAs(product, null, id).expect(201)).body).toEqual(first.body)
+    })
+
+    it('an attempt that ended answers as it is, with no page; a new id starts again', async () => {
+      const product = await f.mix8()
+      const id = randomUUID()
+      const first = await buyAs(product, null, id).expect(201)
+      const { paymentId } = started(first)
+      await request(server())
+        .post(jih(`/${MY_PAYMENTS_PATH}/${paymentId}/${PAYMENT_CANCEL_PATH}`))
+        .set(getAuthHeader('test-customer'))
+        .expect(200)
+      expect((await buyAs(product, null, id).expect(201)).body).toEqual({
+        paymentId,
+        redirectUrl: null,
+        fulfilled: false,
+      })
+      expect(started(await buyAs(product, null, randomUUID()).expect(201)).paymentId).not.toBe(paymentId)
+    })
+
+    it('a refused request leaves its id free: the retry with more credit goes through', async () => {
+      const product = await f.mix8()
+      await setCredit(MIX - 100)
+      const id = randomUUID()
+      expectRefused(await buyAs(product, MIX, id), 409, 'CREDIT_CHANGED', [String(MIX - 100)])
+      await setCredit(MIX)
+      expect(started(await buyAs(product, MIX, id).expect(201)).fulfilled).toBe(true)
+    })
+
+    it('another customer’s id answers nothing of theirs: 409, no payment named', async () => {
+      const product = await f.mix8()
+      await setCredit(MIX)
+      await setCredit(MIX, LIMITED)
+      const id = randomUUID()
+      await buyAs(product, MIX, id).expect(201)
+      const res = await buyAs(product, MIX, id, 'test-customer-limited')
+      expect(res.status).toBe(409)
+      expect(res.body).not.toHaveProperty('paymentId')
+      expect(await balance(LIMITED)).toBe(MIX)
+    })
+  })
+
+  describe('the receipt mail', () => {
+    /** The mails the render step queues for what these payments' receipts say, as the worker runs it. */
+    const mailsOf = async (paymentIds: string[]) => {
+      await app.get(BillingDocumentsRenderStep, { strict: false }).run(JIH)
+      return f.onJih(async (tx) => {
+        const documents = await tx.billingDocument.findMany({
+          where: { paymentId: { in: paymentIds }, kind: 'receipt' },
+          select: { id: true, payment: { select: { tender: true } } },
+        })
+        const rows = []
+        for (const { id, payment } of documents)
+          rows.push({
+            tender: payment?.tender,
+            mails: await tx.notificationOutbox.count({
+              where: { centreId: JIH, kind: 'payment_receipt', dedupeKey: { endsWith: id } },
+            }),
+          })
+        return rows.sort((a, b) => String(a.tender).localeCompare(String(b.tender)))
+      })
+    }
+
+    it('online, whole by credit: its receipt is mailed, the only record the customer gets', async () => {
+      await setCredit(MIX)
+      const { body } = await buy(await f.mix8(), MIX).expect(201)
+      expect(await mailsOf([(body as { paymentId: string }).paymentId])).toEqual([{ tender: 'credit', mails: 1 }])
+    })
+
+    it("online, partly by credit: one mail in all, the gateway's", async () => {
+      await setCredit(50_000)
+      const { paymentId, transId, orderId } = await startedPartly(await f.mix8(), 50_000)
+      comgateFake.pay(transId)
+      await refresh(paymentId)
+      const [credit] = await creditPaymentsOf(orderId)
+      expect(await mailsOf([paymentId, credit?.id ?? ''])).toEqual([
+        { tender: 'credit', mails: 0 },
+        { tender: 'gateway', mails: 1 },
+      ])
+    })
+
+    it('at the desk: whole by credit mails its receipt; beside cash, only the cash receipt is mailed', async () => {
+      await setCredit(MIX)
+      const whole = await sell(await f.mix8(), [{ tender: 'credit', amountMinor: MIX }]).expect(201)
+      const idsOf = (res: request.Response) =>
+        (res.body as { payments: { payments: { id: string }[] } }).payments.payments.map(({ id }) => id)
+      expect(await mailsOf(idsOf(whole))).toEqual([{ tender: 'credit', mails: 1 }])
+      await setCredit(50_000)
+      const split = await sell(await f.mix8(), [
+        { tender: 'credit', amountMinor: 50_000 },
+        { tender: 'cash', amountMinor: MIX - 50_000 },
+      ]).expect(201)
+      expect(await mailsOf(idsOf(split))).toEqual([
+        { tender: 'cash', mails: 1 },
+        { tender: 'credit', mails: 0 },
+      ])
     })
   })
 

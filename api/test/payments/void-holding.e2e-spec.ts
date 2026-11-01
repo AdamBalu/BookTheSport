@@ -753,7 +753,7 @@ describe('VoidHoldingController', () => {
         const res = await request(server())
           .post(centreUrl('jih', `/${ME_PATH}/${MY_PRODUCT_ORDERS_PATH}`))
           .set(getAuthHeader('test-customer'))
-          .send({ productId: product.id, channel: 'all', acceptTermsVersion: null })
+          .send({ clientRequestId: randomUUID(), productId: product.id, channel: 'all', acceptTermsVersion: null })
         expect({ status: res.status, body: res.status === 201 ? null : res.body }).toEqual({ status: 201, body: null })
         const paymentId: string = res.body.paymentId
         const payment = await f.onJih((tx) =>

@@ -114,7 +114,7 @@ describe('Online product concurrency on real PostgreSQL', () => {
     const { body } = await request(app.getHttpServer())
       .post(ORDERS)
       .set(getAuthHeader('test-customer'))
-      .send({ productId: product.id, channel: 'all', acceptTermsVersion: null })
+      .send({ clientRequestId: randomUUID(), productId: product.id, channel: 'all', acceptTermsVersion: null })
       .expect(201)
     const { paymentId } = body as { paymentId: string }
     const { transId, orderId } = await started(paymentId)
@@ -139,7 +139,7 @@ describe('Online product concurrency on real PostgreSQL', () => {
       request(app.getHttpServer())
         .post(ORDERS)
         .set(getAuthHeader('test-customer'))
-        .send({ productId: product.id, channel: 'all', acceptTermsVersion: null })
+        .send({ clientRequestId: randomUUID(), productId: product.id, channel: 'all', acceptTermsVersion: null })
 
     const answers = await Promise.all([start(), start(), start(), start()])
 
@@ -160,11 +160,11 @@ describe('Online product concurrency on real PostgreSQL', () => {
         if (current !== amountMinor) await plantCredit(tx, CUSTOMER, amountMinor - current, new Date())
       })
     const balance = () => f.onJih((tx) => creditBalance(tx, CUSTOMER))
-    const buy = (productId: string, expectedMinor: number) =>
+    const buy = (productId: string, expectedMinor: number, clientRequestId: string = randomUUID()) =>
       request(app.getHttpServer())
         .post(ORDERS)
         .set(getAuthHeader('test-customer'))
-        .send({ productId, channel: 'all', acceptTermsVersion: null, credit: { expectedMinor } })
+        .send({ clientRequestId, productId, channel: 'all', acceptTermsVersion: null, credit: { expectedMinor } })
     const sell = (productId: string, tenders: object[]) =>
       request(app.getHttpServer())
         .post(jih(`/${RECEPTION_PRODUCT_SALES_PATH}`))
@@ -238,6 +238,60 @@ describe('Online product concurrency on real PostgreSQL', () => {
       })
       const res = await start
       expect(res?.status).toBe(201)
+    })
+
+    it('a double tap, whole by credit, with credit for four: one payment, one pass, one spend', async () => {
+      const product = await f.mix8()
+      await setCredit(4 * 180_000)
+      const id = randomUUID()
+
+      const answers = await Promise.all([1, 2, 3, 4].map(() => buy(product.id, 180_000, id)))
+
+      expect(answers.map((res) => res.status)).toEqual([201, 201, 201, 201])
+      const paymentIds = new Set(answers.map((res) => (res.body as { paymentId: string }).paymentId))
+      expect(paymentIds.size).toBe(1)
+      expect(answers.map((res) => (res.body as { fulfilled: boolean }).fulfilled)).toEqual([true, true, true, true])
+      expect(await balance()).toBe(3 * 180_000)
+      expect(await f.onJih((tx) => tx.payment.count({ where: { clientRequestId: id } }))).toBe(1)
+    })
+
+    it('a double tap, partly by credit: one payment, one reservation, and every answer has the gateway page', async () => {
+      const product = await f.mix8()
+      await setCredit(50_000)
+      const id = randomUUID()
+
+      const answers = await Promise.all([1, 2, 3, 4].map(() => buy(product.id, 50_000, id)))
+
+      expect(answers.map((res) => res.status)).toEqual([201, 201, 201, 201])
+      const [first] = answers
+      const { paymentId, redirectUrl } = first?.body as { paymentId: string; redirectUrl: string }
+      expect(redirectUrl).toContain('fake-comgate-page')
+      for (const res of answers) expect(res.body).toEqual({ paymentId, redirectUrl, fulfilled: false })
+      expect(
+        await f.onJih((tx) =>
+          tx.payment.count({ where: { clientRequestId: id, tender: 'gateway', creditReservedMinor: 50_000 } }),
+        ),
+      ).toBe(1)
+      const creates = comgateFake.requests.filter((row) => row.method === 'POST' && row.path.endsWith('/payment.json'))
+      expect(creates).toHaveLength(1)
+    })
+
+    it('a double tap on the gateway alone: one payment and one order', async () => {
+      const product = await f.mix8()
+      const id = randomUUID()
+      const orders = () => f.onJih((tx) => tx.order.count({ where: { customerProfileId: CUSTOMER } }))
+      const before = await orders()
+      const tap = () =>
+        request(app.getHttpServer())
+          .post(ORDERS)
+          .set(getAuthHeader('test-customer'))
+          .send({ clientRequestId: id, productId: product.id, channel: 'all', acceptTermsVersion: null })
+
+      const answers = await Promise.all([tap(), tap(), tap(), tap()])
+
+      expect(answers.map((res) => res.status)).toEqual([201, 201, 201, 201])
+      expect(new Set(answers.map((res) => (res.body as { paymentId: string }).paymentId)).size).toBe(1)
+      expect(await orders()).toBe(before + 1)
     })
 
     it('a push, a refresh and two syncs on a partly credit purchase: one spend, one pass, order 0', async () => {

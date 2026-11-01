@@ -77,6 +77,19 @@ export class ProductSalesService {
     return { ...order, amountMinor: product.priceMinor }
   }
 
+  /** Whether the order's product line already has its holding. */
+  async delivered(tx: TenantTx, orderId: string): Promise<boolean> {
+    const line = await tx.orderLine.findFirst({
+      where: { orderId, kind: OrderLineKind.product },
+      select: {
+        passes: { select: { id: true } },
+        memberships: { select: { id: true } },
+        giftVouchers: { select: { id: true } },
+      },
+    })
+    return line !== null && line.passes.length + line.memberships.length + line.giftVouchers.length > 0
+  }
+
   /**
    * The holding, then the charge (design §3). Delivered even if the product has been archived meanwhile: the customer
    * paid for what they were shown. The order's lock makes a second caller wait, so it reads the first one's holding and
