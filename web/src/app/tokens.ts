@@ -87,6 +87,15 @@ export const mockupTokens = {
       scrim: 'rgba(0,0,0,.5)',
     },
   },
+  // The balance card (design language 2.3): the accent, shifted towards black under white text and towards white under
+  // dark text. `farFromLight` is what the shift mixes in when the on-accent is light, `farFromDark` when it is dark.
+  balanceCard: {
+    angle: '135deg',
+    shift: 30,
+    farFromLight: '#000000',
+    farFromDark: '#FFFFFF',
+    skeletonInk: 25,
+  },
   shadow: {
     popover: '0 18px 40px -18px rgba(20,32,43,.45)',
     phone: '0 20px 50px -30px rgba(20,32,43,.35)',

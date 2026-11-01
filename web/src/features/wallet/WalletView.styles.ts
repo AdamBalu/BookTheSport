@@ -1,4 +1,4 @@
-import { Card } from '@mui/material'
+import { Card, Skeleton } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { enterAnimation, motion } from 'src/app/motion'
@@ -45,6 +45,23 @@ export const Group = styled('section', { shouldForwardProp: (prop) => prop !== '
     minWidth: 0,
   }),
 )
+
+// The balance on the centre's accent, its caption and figure in the on-accent: an owner's exception to "no KPI tiles"
+// for this one figure. The plain fill stands in where a browser can't mix the gradient's far stop.
+export const BalanceCard = styled(Group)(({ theme }) => ({
+  padding: tokens.space.cardPadding,
+  borderRadius: tokens.space.radius,
+  color: theme.vars.palette.primary.contrastText,
+  backgroundColor: theme.vars.palette.primary.main,
+  backgroundImage: theme.vars.palette.balanceGradient,
+  boxShadow: theme.vars.palette.shadow.card,
+}))
+
+export const BalanceCaption = styled('p')(({ theme }) => ({ margin: 0, ...theme.typography.caption }))
+
+export const BalanceSkeleton = styled(Skeleton)(({ theme }) => ({
+  backgroundColor: `color-mix(in srgb, ${theme.vars.palette.primary.contrastText} ${String(mockupTokens.balanceCard.skeletonInk)}%, transparent)`,
+}))
 
 // "Dobít": no surface on the phone, where its dock floats on its own; a card holding the dock on the desktop.
 export const TopUpCard = styled('section')(({ theme }) => ({

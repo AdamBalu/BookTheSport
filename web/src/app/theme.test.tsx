@@ -109,6 +109,16 @@ describe('createAppTheme', () => {
   })
 
   it.each([
+    ['#FFFFFF', '#000000'],
+    ['#221A08', '#FFFFFF'],
+  ])('shifts the balance gradient away from an on-accent of %s, towards %s', (onAccent, far) => {
+    const palette = { ...severLook.palette.light, accent: '#808080', onAccent }
+    const { balanceGradient } = createAppTheme({ ...severLook, palette: { light: palette, dark: palette } }).palette
+
+    expect(balanceGradient).toContain(`color-mix(in oklab, #808080, ${far} 30%)`)
+  })
+
+  it.each([
     ['light', ':root'],
     ['dark', '.dark'],
   ] as const)(

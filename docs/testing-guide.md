@@ -389,7 +389,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 
 ### Kredit: the wallet (phone, tab "Kredit"; desktop, top bar)
 
-- [ ] **The page:** `test-customer`, "Kredit": "Zůstatek v centru Sportcentrum Jih" with 1 240 Kč as a plain figure, "Dobít" with 500, 1 000, 2 000 (chosen) and 5 000 Kč, "Jiná částka" with "Od 100 Kč do 20 000 Kč", and one caption: when the credit expires, and that it can be used only for the centre's services. "Pohyby" lists Dobití · Google Pay, Badminton, Vrácení storna, Squash and Padel.
+- [ ] **The page:** `test-customer`, "Kredit": "Zůstatek v centru Sportcentrum Jih" with 1 240 Kč in a card on a gradient of the centre's accent, "Dobít" with 500, 1 000, 2 000 (chosen) and 5 000 Kč, "Jiná částka" with "Od 100 Kč do 20 000 Kč", and one caption: when the credit expires, and that it can be used only for the centre's services. "Pohyby" lists Dobití · Google Pay, Badminton, Vrácení storna, Squash and Padel.
 - [ ] **The dock:** the amount, "nový zůstatek …" moving as you change it, and the button: "Dobít přes Google Pay" in Chrome or on Android, "Dobít přes Apple Pay" on an iPhone, otherwise "Dobít 2 000 Kč". On a phone it stays above the tab bar while the rows scroll under it.
 - [ ] **A custom amount:** the field takes digits only. 50, and on leaving the field the range turns red and the button is off. 750 and the button wakes.
 - [ ] **A top-up:** 750, the button, "Zaplatit" on the gateway's page. "Kredit je dobitý", the new balance counting up, "Dobití kreditu 750 Kč", the document's number once it is rendered, "Zpět na kredit". The new row reads "+750 Kč". "Zrušit" on the gateway's page instead: "Platba je zrušená", "Kredit jsme nedobili. Můžete to zkusit znovu." and the same balance.

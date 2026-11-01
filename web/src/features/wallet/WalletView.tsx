@@ -17,7 +17,16 @@ import { DebtButtons, DebtNotice } from './DebtBlock'
 import { TopUpBlock } from './TopUpBlock'
 import { useDebtBookings } from './wallet.queries'
 import { EntriesSkeleton, WalletEntries } from './WalletEntries'
-import { Columns, FirstColumn, Group, ReadOnlyChips, TopUpCard } from './WalletView.styles'
+import {
+  BalanceCaption,
+  BalanceCard,
+  BalanceSkeleton,
+  Columns,
+  FirstColumn,
+  Group,
+  ReadOnlyChips,
+  TopUpCard,
+} from './WalletView.styles'
 
 import type { ReactNode } from 'react'
 import type { WalletDto } from 'src/api/model'
@@ -28,12 +37,10 @@ const BalanceBlock = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation()
   const { name } = useCentre()
   return (
-    <Group tight>
-      <Typography variant="caption" component="p">
-        {t('wallet.balanceAt', { centre: name })}
-      </Typography>
+    <BalanceCard tight>
+      <BalanceCaption>{t('wallet.balanceAt', { centre: name })}</BalanceCaption>
       {children}
-    </Group>
+    </BalanceCard>
   )
 }
 
@@ -102,7 +109,7 @@ const WalletSkeleton = () => {
     <Columns>
       <FirstColumn>
         <BalanceBlock>
-          <Skeleton variant="text" width="40%" height={figure.size} />
+          <BalanceSkeleton variant="text" width="40%" height={figure.size * figure.lineHeight} />
         </BalanceBlock>
         <TopUpCard>
           <Group aria-hidden>

@@ -1,4 +1,4 @@
-import { createTheme, type CSSObject, type CSSProperties, type Theme } from '@mui/material/styles'
+import { createTheme, type CSSObject, type CSSProperties, getLuminance, type Theme } from '@mui/material/styles'
 
 import { basePalette } from './basePalette'
 import { DEFAULT_FONT_PAIR, FONT_PAIRS } from './fontPairs'
@@ -20,6 +20,7 @@ declare module '@mui/material/styles' {
     accentTint: string
     accentStrong: string
     accentInk: string
+    balanceGradient: string
     successTint: string
     warningTint: string
     dangerTint: string
@@ -34,6 +35,7 @@ declare module '@mui/material/styles' {
     accentTint?: string
     accentStrong?: string
     accentInk?: string
+    balanceGradient?: string
     successTint?: string
     warningTint?: string
     dangerTint?: string
@@ -89,6 +91,16 @@ const scale = ({ size, weight, lineHeight, letterSpacing }: TypeScale): CSSPrope
 
 type Scheme = 'light' | 'dark'
 
+const LIGHT_INK_LUMINANCE = 0.5
+
+// The far stop moves away from the on-accent, so every point of the gradient reads at least as well as the plain fill,
+// which the palette already holds to AA, whatever the centre's accent.
+const balanceGradient = ({ accent, onAccent }: SchemePaletteDto) => {
+  const { angle, shift, farFromLight, farFromDark } = mockupTokens.balanceCard
+  const far = getLuminance(onAccent) > LIGHT_INK_LUMINANCE ? farFromLight : farFromDark
+  return `linear-gradient(${angle}, ${accent}, color-mix(in oklab, ${accent}, ${far} ${String(shift)}%))`
+}
+
 const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
   const color = tokens.color[mode]
   return {
@@ -104,6 +116,7 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
       accentTint: accent.accentTint,
       accentStrong: accent.accentStrong,
       accentInk: accent.accentInk,
+      balanceGradient: balanceGradient(accent),
       successTint: color.successTint,
       warningTint: mockupTokens.color[mode].warningTint,
       dangerTint: mockupTokens.color[mode].dangerTint,

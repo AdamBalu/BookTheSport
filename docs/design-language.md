@@ -58,6 +58,7 @@ The accent is a single colour, supplied per product or per tenant. The reference
 | `on-accent` | `#FFFFFF` | `#06201C` | Text on a filled accent. Chosen automatically: dark text on light accents, white on dark ones (call) |
 | `accent-tint` | `#EEF7F5` | `#13302D` | Hover and selected backgrounds: the accent mixed about 7% into the surface (light) or about 18% into the surface (dark) (call) |
 | `success-tint` | `#E3F4F0` | `#123A33` | Calm confirmed state, such as a booked button (owner, from the confirm interaction) |
+| `balance-gradient` | `135deg`, `accent` to `accent` with 30% `#000000` (oklab) | `135deg`, `accent` to `accent` with 30% `#FFFFFF` (oklab) | The customer's wallet balance, and nothing else (owner, 2026-11-01). The far stop moves away from `on-accent`: towards black under a light `on-accent`, towards white under a dark one, in either theme. Every point therefore reads at least as well as the plain fill, which already reaches AA |
 
 Any accent must reach WCAG AA contrast against `on-accent`. If it can't, the tooling derives the nearest compliant step and says so (call).
 
