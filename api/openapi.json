@@ -29889,6 +29889,11 @@
             "type": "string",
             "format": "date"
           },
+          "importedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "firstName": {
             "type": "string"
           },
@@ -29970,6 +29975,7 @@
           "anonymisedAt",
           "customerNumber",
           "customerSince",
+          "importedAt",
           "firstName",
           "lastName",
           "phoneE164",

@@ -27,10 +27,12 @@ import {
   groupEmails,
   markSkips,
   resolveMembershipOverlaps,
+  spreadSkips,
   STAGING,
   unifyRepeatedIds,
 } from './cross-row.sql'
 import { planPass } from './plan-pass'
+import { findInvalidPriceLists } from './price-list-rules'
 import { checkRow, RowContext, RowResult } from './row-pass'
 
 /** Rows per transaction of the row pass, as `stage` wrote them. */
@@ -111,6 +113,10 @@ export class CheckService {
       await findRepeatedNumbers(tx, batch.id)
       await resolveMembershipOverlaps(tx, batch.id)
       await findBookingOverlaps(tx, batch.id)
+      await findInvalidPriceLists(tx, batch.id, batch.centre.currency)
+      for (const file of stagedFiles.filter((candidate) => candidate.idRepeats && candidate.importClass === 'S')) {
+        await spreadSkips(tx, batch.id, file)
+      }
     })
     await this.db.step(centreId, async (tx) => {
       for (const file of stagedFiles) {
@@ -127,6 +133,7 @@ export class CheckService {
       planPass(tx, scope, {
         fullExport: stage.manifest.fullExport,
         stagedFiles: stagedFiles.map((file) => file.file),
+        cutoverAt: batch.cutoverAt,
       }),
     )
     const batchProblems = [
@@ -341,6 +348,9 @@ export class CheckService {
             reportSha256: written.reportSha256,
             checkedAt: new Date(),
             counts: { stage, check: counts } as unknown as Prisma.InputJsonObject,
+            // Plan P16: a re-check starts the next commit from the beginning; its refs make that harmless.
+            progress: Prisma.DbNull,
+            failureCode: null,
           },
         })
         await this.audit.record(tx, { centreId, batchId, actorAccountId: granteeAccountId }, 'check', {

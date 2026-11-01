@@ -15,6 +15,9 @@ export type CheckCode =
   | 'CONSENT_WITHOUT_DATE'
   | 'PASS_REMAINING_ABOVE_TOTAL'
   | 'PAYMENT_WITHOUT_TARGET'
+  // What a CHECK or the admin's own rule refuses (plan M18, design §3.4).
+  | 'CONFIG_INVALID'
+  | 'PRICE_LIST_INVALID'
   // Across rows (design §5.2, §7.6, §8.1, §10.1, §10.2).
   | 'ID_REPEATED'
   | 'CUSTOMER_UNKNOWN'

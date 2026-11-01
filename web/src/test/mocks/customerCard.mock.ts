@@ -26,6 +26,7 @@ export const evaCard = (role: StaffRole = 'reception', fields: Partial<CustomerC
   anonymisedAt: null,
   customerNumber: '100172',
   customerSince: '2025-05-14',
+  importedAt: null,
   firstName: 'Eva',
   lastName: 'Svobodová',
   phoneE164: '+420605987654',

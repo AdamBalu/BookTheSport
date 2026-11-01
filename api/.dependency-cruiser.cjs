@@ -91,8 +91,16 @@ module.exports = {
       comment:
         'customer-data-gdpr design §8: outside src/customer-data/ only the steps port and the module are reachable; the app module, the cron entries and the platform (restore, the hourly task) reach what they need.',
       severity: 'error',
-      from: { path: '^src/(?!customer-data/|app\\.module\\.ts$|cron/|platform/)' },
+      from: { path: '^src/(?!customer-data/|app\\.module\\.ts$|cron/|platform/|import/)' },
       to: { path: '^src/customer-data/(?!(personal-data\\.port|customer-data\\.module)\\.ts$)' },
+    },
+    {
+      name: 'customer-data-surface-from-import',
+      comment:
+        'data migration design §10.3: an anonymised source row takes the same fixed label, so the tool also reads the label constants, and the same surface as everyone else beyond that.',
+      severity: 'error',
+      from: { path: '^src/import/' },
+      to: { path: '^src/customer-data/(?!(personal-data\\.port|customer-data\\.module|config)\\.ts$)' },
     },
     {
       name: 'personal-data-steps-inject-nothing',
@@ -221,7 +229,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!pricing/|app\\.module\\.ts$)' },
       to: {
-        path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|vat-rates|customer-groups/(group-validity|default-group|group-memberships\\.service))\\.ts$)',
+        path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|vat-rates|customer-groups/(group-validity|default-group|group-memberships\\.service)|price-lists/price-list\\.rules)\\.ts$)',
       },
     },
     {
@@ -321,11 +329,11 @@ module.exports = {
     {
       name: 'booking-public-surface',
       comment:
-        'customer-booking design §8: outside src/booking/ only the module, the deposit a repeat late canceller holds (credit design §2.5), the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8), the personal-data step (customer-data-gdpr design §8; only from its binding, booking-personal-data-step-binding) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
+        'customer-booking design §8: outside src/booking/ only the module, the deposit a repeat late canceller holds (credit design §2.5), the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8), the personal-data step (customer-data-gdpr design §8; only from its binding, booking-personal-data-step-binding) and the pure settings rules (data migration plan M18, P14) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|bookings/booking-payment\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/default-booking-rules|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|bookings/booking-payment\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/(default-booking-rules|booking-rules\\.validate)|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
       },
     },
     {
@@ -389,7 +397,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
       },
     },
     {

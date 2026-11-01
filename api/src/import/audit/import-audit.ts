@@ -5,7 +5,7 @@ import { AuditService } from '../../audit/audit.service'
 import { TenantTx } from '../db/import-db.service'
 
 /** What a command did. Later commands add theirs. */
-export type ImportAuditAction = 'grant_check' | 'stage' | 'check'
+export type ImportAuditAction = 'grant_check' | 'stage' | 'check' | 'commit' | `commit:${string}`
 
 export interface ImportAuditScope {
   centreId: string

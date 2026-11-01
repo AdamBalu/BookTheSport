@@ -1,0 +1,38 @@
+import { activitiesStep } from './activities'
+import { addOnsStep } from './add-ons'
+import { benefitProvidersStep } from './benefit-providers'
+import { centreSettingsStep } from './centre-settings'
+import { companyStep } from './company'
+import { consentsStep } from './consents'
+import { customerGroupsStep } from './customer-groups'
+import { customerNotesStep } from './customer-notes'
+import { customersStep } from './customers'
+import { groupMembershipsStep } from './group-memberships'
+import { numberSeriesStep } from './number-series'
+import { closuresStep, openingExceptionsStep, openingHoursStep } from './opening-hours'
+import { priceListsStep } from './price-lists'
+import { resourcesStep } from './resources'
+import { ImportStep } from './step.types'
+
+/**
+ * Data migration design §3.3, §7.7: the commit's order, a fixed array like `PROFILE_MERGE_STEPS`. A file with rows and no step
+ * here makes `commit` refuse, so nothing drops silently. `import-steps.e2e-spec` pins this against `FORMAT_FILES`.
+ */
+export const IMPORT_STEPS: readonly ImportStep[] = [
+  centreSettingsStep,
+  companyStep,
+  numberSeriesStep,
+  activitiesStep,
+  resourcesStep,
+  addOnsStep,
+  openingHoursStep,
+  openingExceptionsStep,
+  closuresStep,
+  customerGroupsStep,
+  priceListsStep,
+  benefitProvidersStep,
+  customersStep,
+  consentsStep,
+  customerNotesStep,
+  groupMembershipsStep,
+]

@@ -6,6 +6,7 @@ import { Task } from '../../cron/utils/run-task'
 import { scrubbedError } from '../../platform/snapshots/data-job.runner'
 import { ImportAudit } from '../audit/import-audit'
 import { CheckService } from '../check/check.service'
+import { CommitService } from '../commit/commit.service'
 import { ImportDb } from '../db/import-db.service'
 import { ImportGrantService } from '../grant/import-grant.service'
 import { ImportRefusal } from '../refusal'
@@ -27,6 +28,7 @@ export class ImportCliTask implements Task {
     private readonly audit: ImportAudit,
     private readonly stageService: StageService,
     private readonly checkService: CheckService,
+    private readonly commitService: CommitService,
   ) {}
 
   async run(): Promise<void> {
@@ -44,6 +46,7 @@ export class ImportCliTask implements Task {
     if (parsed.command === 'grant-check') return this.grantCheck(requiredFlag(parsed, 'batch'))
     if (parsed.command === 'stage') return this.stage(parsed)
     if (parsed.command === 'check') return this.check(parsed)
+    if (parsed.command === 'commit') return this.commit(parsed)
     throw new Error(`${parsed.command} does not run on the database.`)
   }
 
@@ -74,6 +77,32 @@ export class ImportCliTask implements Task {
     out(`Blockers: ${String(blockerCount)}`)
     out(`Skips to accept: ${String(skipCount)}`)
     out(`Warnings: ${String(warningCount)}`)
+  }
+
+  /** Design §8.1. What this run really wrote, per file: counts and ids only. A run with nothing to do prints all zero. */
+  private async commit(parsed: ParsedCommand): Promise<void> {
+    const acceptSkips = requiredFlag(parsed, 'accept-skips')
+    if (!/^\d+$/.test(acceptSkips)) {
+      throw new ImportRefusal(
+        'SKIPS_NOT_ACCEPTED',
+        'Give --accept-skips the number of rows the report says will not move.',
+      )
+    }
+    const result = await this.commitService.run({
+      batchId: requiredFlag(parsed, 'batch'),
+      reportSha8: requiredFlag(parsed, 'report'),
+      acceptSkips: Number(acceptSkips),
+      ...(parsed.flags.grant === undefined ? {} : { grantId: parsed.flags.grant }),
+    })
+    const out = (line: string): void => void process.stdout.write(`${line}\n`)
+    if (result.alreadyCommitted) out('This batch is already committed. Nothing ran.')
+    else if (result.resumed) out('Resumed on the snapshot this batch already has.')
+    out(`Snapshot ${String(result.snapshotId)}`)
+    for (const { file, inserted, updated, refs } of result.steps) {
+      out(`${file}: inserted ${String(inserted)}, updated ${String(updated)}, refs ${String(refs)}`)
+    }
+    const total = result.steps.reduce((sum, step) => sum + step.inserted + step.updated + step.refs, 0)
+    out(`Written in this run: ${String(total)}`)
   }
 
   /**

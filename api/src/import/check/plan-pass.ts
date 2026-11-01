@@ -1,6 +1,7 @@
 import { TenantTx } from '../db/import-db.service'
+import { NOTE_PART_MAX, NOTE_PREFIX } from '../steps/customer-notes'
 import { BatchProblem } from './codes'
-import { addProblems, BatchScope, STAGING } from './cross-row.sql'
+import { addProblems, BatchScope, notSavedByStaff, resolvedTarget, STAGING } from './cross-row.sql'
 
 const HAS_BLOCKER = `r.problems @> '[{"severity":"blocker"}]'`
 const UUID = `'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'`
@@ -132,34 +133,249 @@ interface AdoptionRule {
   on: string
 }
 
-/** Design §3.4: adopt, then create. A name is exact: a typo creates a new archived row the admin can see and remove. */
+/** With two live rows of a name, the one still in use: bookings must not attach to an archived court when a live one exists. */
+const liveByName = (table: string, extra = ''): string =>
+  `l.id = (SELECT o.id FROM ${table} o
+           WHERE o.centre_id = l.centre_id AND o.name = r.normalized->>'name' ${extra}
+           ORDER BY o.archived_at NULLS FIRST, o.id LIMIT 1)`
+const ACTIVITY = resolvedTarget('activity', 'activity_id', '$4')
+const RESOURCE = resolvedTarget('resource', 'resource_id', '$4')
+
+/** Design §3.3's natural keys, §3.4: adopt, then create. A name is exact: a typo creates a new archived row the admin can see and remove. */
 const ADOPTIONS: readonly AdoptionRule[] = [
   { file: 'centre_settings', table: 'centre_settings', on: 'true' },
   { file: 'company', table: 'centre_company', on: 'true' },
   { file: 'number_series', table: 'billing_number_series', on: `l.kind::text = r.normalized->>'kind'` },
-  { file: 'activities', table: 'catalogue_activity', on: `l.name = r.normalized->>'name'` },
-  { file: 'resources', table: 'catalogue_resource', on: `l.name = r.normalized->>'name'` },
+  { file: 'activities', table: 'catalogue_activity', on: liveByName('catalogue_activity') },
+  {
+    file: 'resources',
+    table: 'catalogue_resource',
+    on: liveByName(
+      'catalogue_resource',
+      `AND EXISTS (SELECT 1 FROM catalogue_resource_activity a WHERE a.resource_id = o.id AND a.activity_id = ${ACTIVITY})`,
+    ),
+  },
   {
     file: 'add_ons',
     table: 'catalogue_add_on',
-    on: `l.name = r.normalized->>'name' AND l.activity_id = (
-           SELECT a.target_id FROM ${STAGING} a WHERE a.batch_id = r.batch_id AND a.file = 'activities'
-             AND a.external_id = r.normalized->>'activity_id' LIMIT 1)`,
+    on: liveByName('catalogue_add_on', `AND o.activity_id = ${ACTIVITY}`),
   },
-  { file: 'customer_groups', table: 'pricing_customer_group', on: `l.name = r.normalized->>'name'` },
+  {
+    file: 'opening_hours',
+    table: 'catalogue_opening_schedule',
+    on: `l.valid_from = (r.normalized->>'valid_from')::date AND l.resource_id IS NOT DISTINCT FROM ${RESOURCE}`,
+  },
+  {
+    file: 'opening_exceptions',
+    table: 'catalogue_opening_exception',
+    on: `l.date_from = (r.normalized->>'date_from')::date AND l.resource_id IS NOT DISTINCT FROM ${RESOURCE}`,
+  },
+  {
+    file: 'closures',
+    table: 'catalogue_resource_closure',
+    on: `l.starts_at = (r.normalized->>'starts_at')::timestamptz AND l.resource_id = ${RESOURCE}`,
+  },
+  { file: 'customer_groups', table: 'pricing_customer_group', on: liveByName('pricing_customer_group') },
   { file: 'price_lists', table: 'pricing_price_list', on: `l.name = r.normalized->>'name'` },
   { file: 'benefit_providers', table: 'benefit_provider', on: `l.name = r.normalized->>'name'` },
 ]
 
-const adoptConfig = async (tx: TenantTx, { batchId, centreId }: BatchScope): Promise<void> => {
+const adoptConfig = async (tx: TenantTx, { batchId, centreId, sourceId }: BatchScope): Promise<void> => {
   for (const { file, table, on } of ADOPTIONS) {
+    // An id that spans rows adopts as one: all its rows take the match any of them found.
     await tx.$executeRawUnsafe(
-      `UPDATE ${STAGING} r SET plan = 'adopt', target_id = l.id
-       FROM ${table} l
-       WHERE r.batch_id = $1::uuid AND r.file = $2 AND ${OPEN} AND l.centre_id = $3::uuid AND ${on}`,
+      `UPDATE ${STAGING} target SET plan = 'adopt', target_id = found.id
+       FROM (SELECT DISTINCT ON (r.seq) r.seq, r.external_id, l.id
+             FROM ${STAGING} r, ${table} l
+             WHERE r.batch_id = $1::uuid AND r.file = $2 AND ${OPEN} AND l.centre_id = $3::uuid AND ${on}
+               AND $4::uuid IS NOT NULL
+             ORDER BY r.seq, l.id) found
+       WHERE target.batch_id = $1::uuid AND target.file = $2 AND target.plan IS NULL
+         AND (target.seq = found.seq OR target.external_id = found.external_id)`,
       batchId,
       file,
       centreId,
+      sourceId,
+    )
+  }
+}
+
+/**
+ * Design §3.4: the settings row always exists. Once an admin has saved the rules, ours win and the row is reported (§5.3);
+ * until then the file's values apply, and the step writes only a real difference.
+ */
+const settleSettings = async (tx: TenantTx, batchId: string): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
+    `SELECT r.seq FROM ${STAGING} r JOIN centre_settings s ON s.centre_id = r.centre_id
+     WHERE r.batch_id = $1::uuid AND r.file = 'centre_settings' AND r.plan = 'adopt' AND NOT ${notSavedByStaff('s')}`,
+    batchId,
+  )
+  await addProblems(
+    tx,
+    batchId,
+    'centre_settings',
+    rows.map(({ seq }) => ({ seq, problem: { code: 'CONFIG_OURS_WINS', column: null, severity: 'warning' } })),
+  )
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r SET plan = 'unchanged'
+     WHERE r.batch_id = $1::uuid AND r.file = 'centre_settings' AND r.seq = ANY($2::int[])`,
+    batchId,
+    rows.map(({ seq }) => seq),
+  )
+}
+
+const PROFILE = resolvedTarget('customer_profile', 'customer_id', '$2')
+const GROUP = resolvedTarget('customer_group', 'group_id', '$2')
+
+/** Rows with no ref of their own (design §3.3, append-only) that are already here: the report says so, and nothing writes. */
+const settleAppendOnly = async (tx: TenantTx, { batchId, sourceId }: BatchScope, cutoverAt: Date): Promise<void> => {
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r SET plan = 'unchanged'
+     WHERE r.batch_id = $1::uuid AND r.file = 'consents' AND r.plan = 'create' AND EXISTS (
+       SELECT 1 FROM customer_consent o
+       WHERE o.customer_profile_id = ${PROFILE} AND o.kind::text = r.normalized->>'kind'
+         AND o.given_at = (r.normalized->>'given_at')::timestamptz AND o.source = 'imported')`,
+    batchId,
+    sourceId,
+  )
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r SET plan = 'unchanged'
+     WHERE r.batch_id = $1::uuid AND r.file = 'customer_notes' AND r.plan = 'create' AND EXISTS (
+       SELECT 1 FROM customer_note o
+       WHERE o.customer_profile_id = ${PROFILE}
+         AND o.created_at = coalesce((r.normalized->>'created_at')::timestamptz, $3::timestamptz)
+         AND o.text = '${NOTE_PREFIX}' || substr(r.normalized->>'text', 1, ${String(NOTE_PART_MAX)}))`,
+    batchId,
+    sourceId,
+    cutoverAt,
+  )
+}
+
+/**
+ * Design §7.6: the exclusion on memberships also counts what is live. The same start is the same membership, adopted. Any
+ * other overlap with a live row: the live one wins, and the row is reported, or the constraint would stop the commit.
+ */
+const settleMemberships = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
+  const during = `daterange((r.normalized->>'valid_from')::date, (r.normalized->>'valid_until')::date, '[]')`
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r SET plan = 'adopt'
+     WHERE r.batch_id = $1::uuid AND r.file = 'group_memberships' AND r.plan = 'create' AND EXISTS (
+       SELECT 1 FROM pricing_group_membership m
+       WHERE m.customer_profile_id = ${PROFILE} AND m.group_id = ${GROUP} AND m.revoked_at IS NULL
+         AND m.valid_from = (r.normalized->>'valid_from')::date)`,
+    batchId,
+    sourceId,
+  )
+  const rows = await tx.$queryRawUnsafe<{ seq: number; row_no: number }[]>(
+    `SELECT r.seq, r.row_no FROM ${STAGING} r
+     WHERE r.batch_id = $1::uuid AND r.file = 'group_memberships' AND r.plan = 'create' AND EXISTS (
+       SELECT 1 FROM pricing_group_membership m
+       WHERE m.customer_profile_id = ${PROFILE} AND m.group_id = ${GROUP} AND m.revoked_at IS NULL
+         AND daterange(m.valid_from, m.valid_until, '[]') && ${during})`,
+    batchId,
+    sourceId,
+  )
+  await addProblems(
+    tx,
+    batchId,
+    'group_membership',
+    rows.map(({ seq, row_no: row }) => ({
+      seq,
+      problem: { code: 'MEMBERSHIP_OVERLAP', column: 'valid_from', severity: 'warning', args: { row: String(row) } },
+    })),
+  )
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r SET plan = 'skip'
+     WHERE r.batch_id = $1::uuid AND r.file = 'group_memberships' AND r.seq = ANY($2::int[])`,
+    batchId,
+    rows.map(({ seq }) => seq),
+  )
+}
+
+/** The rows of one file a live row or an earlier row of the file already holds the place of, as the file's constraint sees it. */
+interface PlaceRule {
+  file: string
+  entityType: string
+  column: string
+  /** The row's place, over `r`, and the same over the other row `o` of the file. */
+  key: (row: string) => string
+  overlaps: (a: string, b: string) => string
+  live: string
+}
+
+const rowResource = (row: string): string =>
+  `coalesce((SELECT t.target_id FROM ${STAGING} t WHERE t.batch_id = ${row}.batch_id AND t.entity_type = 'resource'
+             AND t.external_id = ${row}.normalized->>'resource_id' LIMIT 1),
+            (SELECT x.entity_id::uuid FROM import_external_ref x WHERE x.source_id = $2::uuid AND x.entity_type = 'resource'
+             AND x.external_id = ${row}.normalized->>'resource_id'))`
+const scopeOf = (row: string): string => `coalesce(${rowResource(row)}, '00000000-0000-0000-0000-000000000000'::uuid)`
+const datesOf = (row: string): string =>
+  `daterange((${row}.normalized->>'date_from')::date, (${row}.normalized->>'date_to')::date, '[]')`
+const timesOf = (row: string): string =>
+  `tstzrange((${row}.normalized->>'starts_at')::timestamptz, (${row}.normalized->>'ends_at')::timestamptz, '[)')`
+
+const PLACE_RULES: readonly PlaceRule[] = [
+  {
+    file: 'opening_hours',
+    entityType: 'opening_schedule',
+    column: 'valid_from',
+    key: scopeOf,
+    overlaps: (a, b) =>
+      `${a}.external_id <> ${b}.external_id AND ${a}.normalized->>'valid_from' = ${b}.normalized->>'valid_from'`,
+    live: 'false',
+  },
+  {
+    file: 'opening_exceptions',
+    entityType: 'opening_exception',
+    column: 'date_from',
+    key: scopeOf,
+    overlaps: (a, b) => `${datesOf(a)} && ${datesOf(b)}`,
+    live: `EXISTS (SELECT 1 FROM catalogue_opening_exception l
+                   WHERE l.centre_id = r.centre_id AND l.deleted_at IS NULL AND l.id <> r.target_id
+                     AND coalesce(l.resource_id, '00000000-0000-0000-0000-000000000000'::uuid) = ${scopeOf('r')}
+                     AND daterange(l.date_from, l.date_to, '[]') && ${datesOf('r')})`,
+  },
+  {
+    file: 'closures',
+    entityType: 'resource_closure',
+    column: 'starts_at',
+    key: rowResource,
+    overlaps: (a, b) => `${timesOf(a)} && ${timesOf(b)}`,
+    live: `EXISTS (SELECT 1 FROM catalogue_resource_closure l
+                   WHERE l.centre_id = r.centre_id AND l.deleted_at IS NULL AND l.id <> r.target_id
+                     AND l.resource_id = ${rowResource('r')} AND tstzrange(l.starts_at, l.ends_at, '[)') && ${timesOf('r')})`,
+  },
+]
+
+/** Class S files whose constraints would otherwise refuse a whole chunk at commit (design §8.2): a skip, by row, here. */
+const findTakenPlaces = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
+  for (const { file, entityType, column, key, overlaps, live } of PLACE_RULES) {
+    const rows = await tx.$queryRawUnsafe<{ seq: number; external_id: string | null }[]>(
+      `SELECT r.seq, r.external_id FROM ${STAGING} r
+       WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan = 'create' AND $2::uuid IS NOT NULL
+         AND (${live} OR EXISTS (
+           SELECT 1 FROM ${STAGING} o
+           WHERE o.batch_id = r.batch_id AND o.file = r.file AND o.seq < r.seq AND o.plan = 'create'
+             AND ${key('o')} = ${key('r')} AND ${overlaps('o', 'r')}))`,
+      batchId,
+      sourceId,
+    )
+    const ids = rows.map((row) => row.external_id)
+    const all = await tx.$queryRawUnsafe<{ seq: number }[]>(
+      `SELECT seq FROM ${STAGING} WHERE batch_id = $1::uuid AND file = '${file}' AND plan = 'create' AND external_id = ANY($2::text[])`,
+      batchId,
+      ids,
+    )
+    await addProblems(
+      tx,
+      batchId,
+      entityType,
+      all.map(({ seq }) => ({ seq, problem: { code: 'CONFIG_INVALID', column, severity: 'skip' } })),
+    )
+    await tx.$executeRawUnsafe(
+      `UPDATE ${STAGING} SET plan = 'skip' WHERE batch_id = $1::uuid AND file = '${file}' AND seq = ANY($2::int[])`,
+      batchId,
+      all.map(({ seq }) => seq),
     )
   }
 }
@@ -177,15 +393,24 @@ const adoptProfiles = async (tx: TenantTx, { batchId, centreId }: BatchScope): P
   )
 }
 
-/** The second row of one person takes the first's target, whatever that became. */
-const pointDuplicates = (tx: TenantTx, batchId: string): Promise<number> =>
-  tx.$executeRawUnsafe(
+/** The second row of one person takes the first's target, whatever that became; on a re-run its ref reads as any other's. */
+const pointDuplicates = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
+  await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET target_id = first.target_id
      FROM ${STAGING} first
      WHERE r.batch_id = $1::uuid AND r.file = 'customers' AND r.normalized->>'_duplicate_of' IS NOT NULL
        AND first.batch_id = r.batch_id AND first.file = r.file AND first.external_id = r.normalized->>'_duplicate_of'`,
     batchId,
   )
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r SET plan = CASE WHEN x.checksum = r.checksum THEN 'unchanged' ELSE 'update' END
+     FROM import_external_ref x
+     WHERE r.batch_id = $1::uuid AND r.file = 'customers' AND r.normalized->>'_duplicate_of' IS NOT NULL
+       AND x.source_id = $2::uuid AND x.entity_type = 'customer_profile' AND x.external_id = r.external_id`,
+    batchId,
+    sourceId,
+  )
+}
 
 /** Plan M8: a number a live profile holds, and it isn't this person. The unique index would refuse it at commit. */
 const findTakenNumbers = async (tx: TenantTx, { batchId, centreId }: BatchScope): Promise<void> => {
@@ -281,16 +506,20 @@ const findDeletions = async (
 export const planPass = async (
   tx: TenantTx,
   scope: BatchScope,
-  options: { fullExport: boolean; stagedFiles: readonly string[] },
+  options: { fullExport: boolean; stagedFiles: readonly string[]; cutoverAt: Date },
 ): Promise<BatchProblem[]> => {
   const { batchId } = scope
   await followRefs(tx, scope)
   await followMerges(tx, batchId)
   await settleOwners(tx, batchId)
   await adoptConfig(tx, scope)
+  await settleSettings(tx, batchId)
   await adoptProfiles(tx, scope)
   await tx.$executeRawUnsafe(`UPDATE ${STAGING} r SET plan = 'create' WHERE r.batch_id = $1::uuid AND ${OPEN}`, batchId)
-  await pointDuplicates(tx, batchId)
+  await pointDuplicates(tx, scope)
+  await findTakenPlaces(tx, scope)
+  await settleAppendOnly(tx, scope, options.cutoverAt)
+  await settleMemberships(tx, scope)
   await findTakenNumbers(tx, scope)
   await findLiveOverlaps(tx, scope)
   await tx.$executeRawUnsafe(

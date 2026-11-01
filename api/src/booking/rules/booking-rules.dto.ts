@@ -21,15 +21,17 @@ import { NotRequired } from '../../common/validation/not-required.decorator'
 import { COURT_LIMIT_MAX, COURT_LIMIT_MIN } from '../bookings/court-limit'
 import { KioskDto } from '../kiosk/kiosk.dto'
 import { CheckInModeEnum, FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
+import {
+  HOLD_MINUTES_MAX,
+  HOLD_MINUTES_MIN,
+  LATE_CANCEL_COUNT_MAX,
+  LATE_CANCEL_PERIOD_DAYS_MAX,
+  LATE_CANCEL_PERIOD_DAYS_MIN,
+  lateCancelDepositMissing,
+  MONEY_MAX,
+  REMINDER_LEAD_HOURS_MAX,
+} from './booking-rules.validate'
 
-/** Customer-booking design §2.5 (the `centre_settings_ranges` CHECK) and §4 (`SaveBookingRulesDto`). */
-const HOLD_MINUTES_MIN = 5
-const HOLD_MINUTES_MAX = 60
-const LATE_CANCEL_COUNT_MAX = 20
-const LATE_CANCEL_PERIOD_DAYS_MIN = 1
-const LATE_CANCEL_PERIOD_DAYS_MAX = 365
-/** Also the `fixed` fee bound of the `booking_cancellation_tier_shape` CHECK. */
-const MONEY_MAX = 10_000_000
 /** The `percent` fee bound: 100 % in basis points. */
 export const PERCENT_MAX = 10_000
 const TIERS_MAX = 10
@@ -37,8 +39,6 @@ const TIERS_MAX = 10
 const BEFORE_START_MAX = 10_000
 const PAY_LATER_IDS_MAX = 50
 const COURT_LIMIT_GROUPS_MAX = 50
-/** Notifications design §2.6 (the `centre_settings_reminder_lead` CHECK): 0 turns reminders off. */
-const REMINDER_LEAD_HOURS_MAX = 168
 
 const lowerCase = (value: unknown): unknown => (typeof value === 'string' ? value.toLowerCase() : value)
 
@@ -64,10 +64,8 @@ const DepositWhenRuleOn = () =>
     name: 'depositWhenRuleOn',
     validator: {
       // A count that is not an integer is reported by its own validators, not as a missing deposit.
-      validate: (value: unknown, args) => {
-        const count = (args?.object as SaveLateCancelDto | undefined)?.count
-        return !Number.isInteger(count) || count === 0 || (typeof value === 'number' && value > 0)
-      },
+      validate: (value: unknown, args) =>
+        !lateCancelDepositMissing((args?.object as SaveLateCancelDto | undefined)?.count, value),
       defaultMessage: () =>
         '$property must be greater than 0 while the rule is on: set a deposit, or set count to 0 to turn the rule off.',
     },

@@ -16,6 +16,7 @@ import { jihAt } from '../utils/booking.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
+import { createSupportGrant, deleteSupportGrants } from '../utils/support.utils'
 import { cardBooking, createCardTestApp, deskProfile, JIH } from './card-fixtures'
 
 const AT = '2026-11-04T09:00:00.000Z'
@@ -278,6 +279,7 @@ describe('CustomerCardController', () => {
     id: EVA,
     customerNumber: expect.any(String),
     customerSince: '2025-03-14',
+    importedAt: null,
     firstName: 'Eva',
     lastName: 'Svobodová',
     phoneE164: EVA_PHONE,
@@ -425,6 +427,60 @@ describe('CustomerCardController', () => {
       })
       expect(res.headers['cache-control']).toBe('no-store')
       expect(await db.personalDataAccess.count({ where: { centreId: JIH } })).toBe(0)
+    })
+
+    describe('importedAt (data migration design §10.3, G-M5)', () => {
+      const IMPORTED_AT = '2026-10-01T08:00:00.000Z'
+      const plantRefs = async (centreId: string, entityId: string) => {
+        const grantId = await createSupportGrant(db, 'active', { centreId })
+        await inCentre(db, centreId, async (tx) => {
+          const source = await tx.importSource.create({ data: { centreId, system: 'csv', label: `card-${entityId}` } })
+          const batch = await tx.importBatch.create({
+            data: { centreId, sourceId: source.id, supportGrantId: grantId, cutoverAt: new Date(IMPORTED_AT) },
+          })
+          const ref = {
+            centreId,
+            sourceId: source.id,
+            lastBatchId: batch.id,
+            entityType: 'customer_profile',
+            entityId,
+            checksum: 'x',
+          } as const
+          await tx.externalRef.create({
+            data: { ...ref, externalId: 'later', createdAt: new Date('2026-10-20T08:00:00.000Z') },
+          })
+          await tx.externalRef.create({ data: { ...ref, externalId: 'first', createdAt: new Date(IMPORTED_AT) } })
+        })
+      }
+      const removeRefs = async (centreId: string) => {
+        await inCentre(db, centreId, async (tx) => {
+          await tx.externalRef.deleteMany({ where: { centreId } })
+          await tx.importBatch.deleteMany({ where: { centreId } })
+          await tx.importSource.deleteMany({ where: { centreId } })
+        })
+        await deleteSupportGrants(db)
+      }
+
+      it('is the earliest ref of the profile, for reception and the admin, and null once the refs are gone', async () => {
+        await plantRefs(JIH, EVA)
+        try {
+          expect((await get(EVA)).body.importedAt).toBe(IMPORTED_AT)
+          expect((await get(EVA, 'test-centre-admin')).body.importedAt).toBe(IMPORTED_AT)
+        } finally {
+          await removeRefs(JIH)
+        }
+        expect((await get(EVA)).body.importedAt).toBeNull()
+      })
+
+      it("another profile's ref says nothing about this one, and another centre's imported customer stays 404", async () => {
+        await plantRefs(JIH, PEOPLE_IDS.jihCustomer)
+        try {
+          expect((await get(EVA)).body.importedAt).toBeNull()
+          await expectForeignCentre404(app, 'get', jih(PEOPLE_IDS.severCustomer))
+        } finally {
+          await removeRefs(JIH)
+        }
+      })
     })
 
     it('shows the block with its reason, and no name for a staff member who never activated', async () => {

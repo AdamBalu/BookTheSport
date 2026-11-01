@@ -131,6 +131,7 @@ export interface CardViewer {
 }
 
 export interface CustomerCardExtra {
+  importedAt: Date | null
   memberships: readonly CardMembershipModel[]
   grantable: readonly GrantableGroupModel[]
   summary: CustomerCardBookings
@@ -201,6 +202,7 @@ export class CustomerCardMapper {
       anonymisedAt: profile.anonymisedAt,
       customerNumber: profile.customerNumber,
       customerSince: todayIn(extra.timezone, profile.createdAt),
+      importedAt: extra.importedAt,
       firstName: self.firstName,
       lastName: self.lastName,
       phoneE164: profile.phoneE164,

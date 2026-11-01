@@ -195,6 +195,14 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Tento profil už někdo převzal nebo upravil. Doplní se jen chybějící údaje, nic se nepřepíše.',
     en: 'Someone has claimed or edited this profile. Only missing details are filled in, nothing is overwritten.',
   },
+  CONFIG_INVALID: {
+    cs: 'Tuto hodnotu by nastavení u nás nepřijalo. Opravte ji v souboru.',
+    en: 'Our settings would not accept this value. Correct it in the file.',
+  },
+  PRICE_LIST_INVALID: {
+    cs: 'Tento ceník by u nás nešel uložit, například se v něm překrývají časy. Přenese se bez něj: opravte ho, nebo ho nastavte ručně.',
+    en: 'This price list could not be saved here, for example because its times overlap. The move goes on without it: correct it, or set it up by hand.',
+  },
   CONFIG_OURS_WINS: {
     cs: 'Toto nastavení se změnilo ve starém systému. Zůstane to, co je tady.',
     en: 'This setting changed in the old system. What is here stays.',

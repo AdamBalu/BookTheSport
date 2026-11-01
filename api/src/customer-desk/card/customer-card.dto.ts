@@ -319,6 +319,10 @@ export class CustomerCardDto {
   @ApiProperty({ format: 'date' })
   customerSince: string
 
+  /** Data migration design §10.3: when the profile's earliest source id arrived; null when not imported, and after erasure. */
+  @ApiProperty({ type: Date, nullable: true })
+  importedAt: Date | null
+
   @ApiProperty()
   firstName: string
 

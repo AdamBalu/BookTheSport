@@ -85,16 +85,64 @@ export const markSkips = (tx: TenantTx, batchId: string, file: FormatFile): Prom
     file.file,
   )
 
-/** A file whose id may span rows (a court with two activities): every row of an id means one target. */
+/**
+ * A row the centre's own staff have not saved. `updatedBy` alone can't say: `PlatformCentresService.create` stamps the default
+ * settings and series with the platform admin who made the centre. Only someone with a staff row here can have chosen them.
+ */
+export const notSavedByStaff = (alias: string): string =>
+  `NOT EXISTS (SELECT 1 FROM identity_staff_member m
+               WHERE m.centre_id = ${alias}.centre_id AND m.user_account_id::text = ${alias}.updated_by)`
+
+/**
+ * A row's target, as a SQL expression over the staged row `r`: through this batch's staging, then a ref of this source, and
+ * never a raw uuid from a file (design §4). `sourceParam` is the statement's parameter holding the source id.
+ */
+export const resolvedTarget = (entityType: string, column: string, sourceParam: string): string =>
+  `coalesce(
+     (SELECT t.target_id FROM ${STAGING} t
+      WHERE t.batch_id = r.batch_id AND t.entity_type = '${entityType}' AND t.external_id = r.normalized->>'${column}'
+        AND t.plan IN ('create', 'adopt', 'update', 'unchanged')
+      ORDER BY t.seq LIMIT 1),
+     (SELECT x.entity_id::uuid FROM import_external_ref x
+      WHERE x.source_id = ${sourceParam}::uuid AND x.entity_type = '${entityType}'::import_entity_type
+        AND x.external_id = r.normalized->>'${column}'))`
+
+/**
+ * A file whose id may span rows (a court with two activities): every row of an id means one target, and one checksum, since
+ * one ref holds one (design §5.3). A change in any row of the id then reads as a change of the id, in file order.
+ */
 export const unifyRepeatedIds = (tx: TenantTx, batchId: string, file: FormatFile): Promise<number> =>
   tx.$executeRawUnsafe(
-    `UPDATE ${STAGING} r SET target_id = first.target_id
-     FROM (SELECT DISTINCT ON (external_id) external_id, target_id FROM ${STAGING}
-           WHERE batch_id = $1::uuid AND file = $2 AND external_id IS NOT NULL ORDER BY external_id, seq) first
-     WHERE r.batch_id = $1::uuid AND r.file = $2 AND r.external_id = first.external_id AND r.target_id <> first.target_id`,
+    `UPDATE ${STAGING} r SET target_id = first.target_id, checksum = first.checksum
+     FROM (SELECT external_id, (array_agg(target_id ORDER BY seq))[1] AS target_id,
+                  encode(sha256(convert_to(string_agg(coalesce(checksum, ''), ',' ORDER BY seq), 'UTF8')), 'hex') AS checksum
+           FROM ${STAGING}
+           WHERE batch_id = $1::uuid AND file = $2 AND external_id IS NOT NULL GROUP BY external_id) first
+     WHERE r.batch_id = $1::uuid AND r.file = $2 AND r.external_id = first.external_id`,
     batchId,
     file.file,
   )
+
+/**
+ * An id's rows travel together in a class S file: half a schedule or half a price list would read as the centre's real one.
+ * Every row of an id with a skip becomes a skip, so the report lists what really stays behind.
+ */
+export const spreadSkips = async (tx: TenantTx, batchId: string, file: FormatFile): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
+    `SELECT r.seq FROM ${STAGING} r
+     WHERE r.batch_id = $1::uuid AND r.file = $2 AND NOT coalesce(${HAS_SKIP}, false) AND r.external_id IN (
+       SELECT external_id FROM ${STAGING} s
+       WHERE s.batch_id = $1::uuid AND s.file = $2 AND s.problems @> '[{"severity":"skip"}]')`,
+    batchId,
+    file.file,
+  )
+  await addProblems(
+    tx,
+    batchId,
+    file.entityType,
+    rows.map(({ seq }) => ({ seq, problem: { code: 'CONFIG_INVALID', column: null, severity: 'skip' } })),
+  )
+}
 
 /** Design §3.1: an id is the source's own and stable, so one on two rows of a file that doesn't allow it can't be told apart. */
 export const findRepeatedIds = async (tx: TenantTx, batchId: string, file: FormatFile): Promise<void> => {

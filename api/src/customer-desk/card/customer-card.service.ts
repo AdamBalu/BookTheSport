@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { GroupJoinRule } from '../../../generated/prisma'
+import { GroupJoinRule, ImportEntityType } from '../../../generated/prisma'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
@@ -90,8 +90,14 @@ export class CustomerCardService {
       take: CARD_NOTES_MAX,
     })
     const noteCount = await tx.customerNote.count({ where: { customerProfileId: customerId } })
+    const importedRef = await tx.externalRef.findFirst({
+      where: { entityType: ImportEntityType.customer_profile, entityId: customerId },
+      orderBy: { createdAt: 'asc' },
+      select: { createdAt: true },
+    })
     await this.dataAccess.recordCardView(tx, customerId)
     return this.mapper.mapCustomerCardToDto(profile, {
+      importedAt: importedRef?.createdAt ?? null,
       memberships,
       grantable,
       summary,

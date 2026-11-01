@@ -20,7 +20,7 @@ export const COMMANDS = {
   check: { flags: { batch: 'required', grant: 'optional', out: 'optional' }, runs: 'database' },
   commit: {
     flags: { batch: 'required', report: 'required', 'accept-skips': 'required', grant: 'optional' },
-    runs: 'not_built',
+    runs: 'database',
   },
   verify: { flags: { batch: 'required', grant: 'optional' }, runs: 'not_built' },
   revert: { flags: { batch: 'required', grant: 'optional' }, runs: 'not_built' },

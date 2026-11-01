@@ -9,6 +9,7 @@ import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
 import { ImportAudit } from '../audit/import-audit'
 import { CheckService } from '../check/check.service'
+import { CommitService } from '../commit/commit.service'
 import { ImportDbModule } from '../db/import-db.module'
 import { ImportFilesModule } from '../files/import-files.module'
 import { ImportGrantService } from '../grant/import-grant.service'
@@ -33,6 +34,15 @@ import { ImportCliTask } from './import-cli.task'
     ImportFilesModule,
     DocumentsModule,
   ],
-  providers: [ImportAudit, ImportGrantService, StagingWriter, StageService, ReportService, CheckService, ImportCliTask],
+  providers: [
+    ImportAudit,
+    ImportGrantService,
+    StagingWriter,
+    StageService,
+    ReportService,
+    CheckService,
+    CommitService,
+    ImportCliTask,
+  ],
 })
 export class ImportCliModule {}

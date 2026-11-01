@@ -8,6 +8,7 @@ import { voucherCodeHash, voucherCodeLast4 } from '../../products/vouchers/vouch
 import { FormatFile, ImportCurrency, NormalizedValue } from '../format/format.types'
 import { severityOf, validateRow } from '../format/validate-row'
 import { CheckCode, CheckProblem } from './codes'
+import { CONFIG_RULES } from './config-rules'
 import { readInstant } from './instants'
 import { readPhone } from './phones'
 
@@ -186,6 +187,14 @@ export const checkRow = (file: FormatFile, raw: Readonly<Record<string, string>>
   if (file.file === 'bookings') bookingRules(file, row, status, ctx)
   if (file.file === 'gift_vouchers') voucherRules(row, raw)
   FILE_RULES[file.file]?.(file, row, ctx)
+  const invalidColumn = CONFIG_RULES[file.file]?.(row.normalized)
+  if (invalidColumn) {
+    row.problems.push({
+      code: 'CONFIG_INVALID',
+      column: invalidColumn,
+      severity: severityOf(file, 'VALUE_NOT_ALLOWED', status),
+    })
+  }
   row.checksum = checksumOf(row.normalized)
   return row
 }
