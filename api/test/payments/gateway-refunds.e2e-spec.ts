@@ -497,6 +497,21 @@ describe('Gateway refunds', () => {
       expect(comgateFake.payments.get(transId)?.refunds.map((r) => r.amount)).toEqual([amountMinor - 100, 100])
     })
 
+    it('waits on a prelive centre too: only an active one moves money (data migration design §8.5)', async () => {
+      const { paymentId, amountMinor } = await paid()
+      const refundId = await refunded(paymentId, amountMinor)
+      await db.centre.updateMany({ where: { id: JIH }, data: { status: 'prelive' } })
+      const worker = app.get(PaymentsWorkTask, { strict: false })
+
+      await worker.run(at(MINUTE))
+      expect((await refundOf(refundId)).status).toBe('pending')
+      expect(refundRequests()).toHaveLength(0)
+
+      await db.centre.updateMany({ where: { id: JIH }, data: { status: 'active' } })
+      await worker.run(at(2 * MINUTE))
+      expect((await refundOf(refundId)).status).toBe('accepted')
+    })
+
     it('waits on a suspended centre, and sends once it is back', async () => {
       const { paymentId, amountMinor } = await paid()
       const refundId = await refunded(paymentId, amountMinor)

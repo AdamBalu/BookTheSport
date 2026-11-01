@@ -1,7 +1,7 @@
 import { BeforeApplicationShutdown, HttpStatus, Injectable } from '@nestjs/common'
 import { ClsService } from 'nestjs-cls'
 
-import { Prisma, RestoreStatus, SnapshotStatus } from '../../../generated/prisma'
+import { ImportBatchStatus, Prisma, RestoreStatus, SnapshotStatus } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { toCapturableError } from '../../common/exceptions/error-description'
@@ -141,6 +141,28 @@ export async function assertErasuresReapplied(tx: PlatformTx, centreId: string):
       'Run the restore again: erasures made since the snapshot were not applied.',
     )
   }
+}
+
+export const importInProgress = () =>
+  new AppException(
+    HttpStatus.CONFLICT,
+    ErrorCodeEnum.IMPORT_IN_PROGRESS,
+    'An import is in progress: this centre opens through the import tool.',
+  )
+
+/**
+ * Data migration plan P11: a batch holds its centre once it has written anything and until `golive`, whatever its
+ * verification, so the console never lets a centre skip the gate. A batch never written holds nothing.
+ */
+export async function assertNoImportHolds(tx: PlatformTx, centreId: string): Promise<void> {
+  const holding = await tx.importBatch.count({
+    where: {
+      centreId,
+      status: { in: [ImportBatchStatus.committing, ImportBatchStatus.committed, ImportBatchStatus.failed] },
+      wentLiveAt: null,
+    },
+  })
+  if (holding > 0) throw importInProgress()
 }
 
 /** `pg_advisory_xact_lock` on `centre-data:<id>`: held until the step's transaction ends. */

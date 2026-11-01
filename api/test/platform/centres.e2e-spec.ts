@@ -5,7 +5,7 @@ import { Request } from 'express'
 import { ClsService } from 'nestjs-cls'
 import request from 'supertest'
 
-import { ActorKind, StaffRole } from '../../generated/prisma'
+import { ActorKind, ImportBatchStatus, StaffRole } from '../../generated/prisma'
 import { CENTRE_IDS, seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { seedSite } from '../../prisma/seed/site.seed'
@@ -18,6 +18,7 @@ import {
   SUSPEND_PATH,
 } from '../../src/platform/centres/config'
 import { PLATFORM_TAG } from '../../src/platform/config'
+import { SUPPORT_REQUESTS_PATH } from '../../src/platform/support/support-requests.controller'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { PUBLIC_PATH, SITE_TAG } from '../../src/site/config'
 import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
@@ -196,7 +197,13 @@ describe('PlatformCentresController', () => {
     it('counts the seeded centres by status', async () => {
       const res = await api().get(SUMMARY).set(asPlatform())
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ active: 3, suspended: 1 })
+      expect(res.body).toEqual({ active: 3, suspended: 1, prelive: 0 })
+    })
+
+    it('counts a prelive centre apart', async () => {
+      await db.centre.update({ where: { id: CENTRE_IDS.sever }, data: { status: 'prelive' } })
+      const res = await api().get(SUMMARY).set(asPlatform())
+      expect(res.body).toEqual({ active: 2, suspended: 1, prelive: 1 })
     })
   })
 
@@ -813,6 +820,142 @@ describe('PlatformCentresController', () => {
       expect(unknown.body).toEqual({ statusCode: 404, code: 'NOT_FOUND', message: 'The record was not found.' })
       const malformed = await api().post(reactivateUrl('jih')).set(asPlatform())
       expect(malformed.status).toBe(400)
+    })
+  })
+
+  describe('the import gate (data migration plan P11)', () => {
+    const SEVER = CENTRE_IDS.sever
+    const IMPORT_IN_PROGRESS = {
+      statusCode: 409,
+      code: 'IMPORT_IN_PROGRESS',
+      message: 'An import is in progress: this centre opens through the import tool.',
+    }
+    const batch = (status: ImportBatchStatus, fields: { verifiedAt?: Date; wentLiveAt?: Date } = {}) =>
+      inCentre(db, SEVER, async (tx) => {
+        const source = await tx.importSource.create({ data: { centreId: SEVER, system: 'csv', label: status } })
+        const grant = await tx.supportGrant.create({ data: { centreId: SEVER, reason: 'import gate spec' } })
+        await tx.importBatch.create({
+          data: {
+            centreId: SEVER,
+            sourceId: source.id,
+            supportGrantId: grant.id,
+            cutoverAt: new Date(),
+            status,
+            ...fields,
+          },
+        })
+      })
+    const suspended = () =>
+      db.centre.update({ where: { id: SEVER }, data: { status: 'suspended', suspendedAt: new Date() } })
+    const statusOf = async () =>
+      (await db.centre.findUniqueOrThrow({ where: { id: SEVER }, select: { status: true } })).status
+    const auditOf = (centreId: string) =>
+      db.auditLogEntry.findMany({ where: { entityType: 'Centre', entityId: centreId } })
+
+    afterEach(async () => {
+      await inCentre(db, SEVER, async (tx) => {
+        await tx.importBatch.deleteMany({ where: { centreId: SEVER } })
+        await tx.importSource.deleteMany({ where: { centreId: SEVER } })
+        await tx.supportGrant.deleteMany({ where: { centreId: SEVER } })
+      })
+    })
+
+    it.each([
+      ['committing', ImportBatchStatus.committing, {}],
+      ['committed, not verified', ImportBatchStatus.committed, {}],
+      ['committed and verified', ImportBatchStatus.committed, { verifiedAt: new Date() }],
+      ['failed', ImportBatchStatus.failed, {}],
+    ])('refuses reactivate while a batch holds: %s', async (_name, status, fields) => {
+      await batch(status, fields)
+      await suspended()
+      const res = await api().post(reactivateUrl(SEVER)).set(asPlatform())
+      expect({ status: res.status, body: res.body as unknown }).toEqual({ status: 409, body: IMPORT_IN_PROGRESS })
+      expect(await statusOf()).toBe('suspended')
+    })
+
+    it.each([ImportBatchStatus.staged, ImportBatchStatus.dry_run_reported, ImportBatchStatus.reverted])(
+      'a never-written batch holds nothing: %s',
+      async (status) => {
+        await batch(status)
+        await suspended()
+        await api().post(reactivateUrl(SEVER)).set(asPlatform()).expect(200)
+        expect(await statusOf()).toBe('active')
+      },
+    )
+
+    it('a batch through golive holds nothing', async () => {
+      await batch(ImportBatchStatus.committed, { verifiedAt: new Date(), wentLiveAt: new Date() })
+      await suspended()
+      await api().post(reactivateUrl(SEVER)).set(asPlatform()).expect(200)
+      expect(await statusOf()).toBe('active')
+    })
+
+    it('another centre\u2019s batch holds nothing here', async () => {
+      await inCentre(db, CENTRE_IDS.jih, async (tx) => {
+        const source = await tx.importSource.create({
+          data: { centreId: CENTRE_IDS.jih, system: 'csv', label: 'jih holds' },
+        })
+        const grant = await tx.supportGrant.create({ data: { centreId: CENTRE_IDS.jih, reason: 'import gate spec' } })
+        await tx.importBatch.create({
+          data: {
+            centreId: CENTRE_IDS.jih,
+            sourceId: source.id,
+            supportGrantId: grant.id,
+            cutoverAt: new Date(),
+            status: ImportBatchStatus.committed,
+          },
+        })
+      })
+      try {
+        await suspended()
+        await api().post(reactivateUrl(SEVER)).set(asPlatform()).expect(200)
+      } finally {
+        await inCentre(db, CENTRE_IDS.jih, async (tx) => {
+          await tx.importBatch.deleteMany({ where: { centreId: CENTRE_IDS.jih } })
+          await tx.importSource.deleteMany({ where: { centreId: CENTRE_IDS.jih } })
+          await tx.supportGrant.deleteMany({ where: { centreId: CENTRE_IDS.jih } })
+        })
+      }
+    })
+
+    it('refuses reactivate of a prelive centre, with no batch at all, and writes nothing', async () => {
+      await db.centre.update({ where: { id: SEVER }, data: { status: 'prelive' } })
+      const before = (await auditOf(SEVER)).length
+      const res = await api().post(reactivateUrl(SEVER)).set(asPlatform())
+      expect({ status: res.status, body: res.body as unknown }).toEqual({ status: 409, body: IMPORT_IN_PROGRESS })
+      expect(await statusOf()).toBe('prelive')
+      expect((await auditOf(SEVER)).length).toBe(before)
+    })
+
+    it('suspends a prelive centre', async () => {
+      await db.centre.update({ where: { id: SEVER }, data: { status: 'prelive' } })
+      const res = await api().post(suspendUrl(SEVER)).set(asPlatform())
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(expect.objectContaining({ status: 'suspended', suspendedAt: expect.any(String) }))
+    })
+
+    it('no route sets prelive: the create body refuses a status, and the list only reads it', async () => {
+      const created = await create(newCentre({ slug: 'neprelive', status: 'prelive' }))
+      expect(created.status).toBe(400)
+      expect(created.body.details).toEqual(['property status should not exist'])
+
+      await db.centre.update({ where: { id: SEVER }, data: { status: 'prelive' } })
+      const listed = await api().get(CENTRES).query({ status: 'prelive' }).set(asPlatform())
+      expect(listed.status).toBe(200)
+      expect(listed.body.data).toEqual([expect.objectContaining({ id: SEVER, status: 'prelive' })])
+    })
+
+    it('a support request is allowed in prelive, and still refused when suspended', async () => {
+      const support = () =>
+        api()
+          .post(`${CENTRES}/${SEVER}/${SUPPORT_REQUESTS_PATH}`)
+          .set(asPlatform())
+          .send({ reason: 'Kontrola importovaných dat' })
+      await db.centre.update({ where: { id: SEVER }, data: { status: 'prelive' } })
+      await support().expect(201)
+      await suspended()
+      const refused = await support()
+      expect({ status: refused.status, code: refused.body.code }).toEqual({ status: 409, code: 'CENTRE_SUSPENDED' })
     })
   })
 

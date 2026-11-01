@@ -109,7 +109,7 @@ describe('CentresView', () => {
   })
 
   it('points to "New centre" while there is no centre at all', async () => {
-    server.use(centresListEmptyHandler(), centresSummaryHandler({ active: 0, suspended: 0 }))
+    server.use(centresListEmptyHandler(), centresSummaryHandler({ active: 0, suspended: 0, prelive: 0 }))
     renderWithProviders(<CentresView />)
 
     expect(await screen.findByRole('heading', { name: 'No centres yet' })).toBeInTheDocument()
@@ -135,9 +135,9 @@ describe('CentresView', () => {
   })
 
   it.each([
-    [{ active: 3, suspended: 2 }, '5 center · 2 pozastavená · bez přístupu k osobním údajům zákazníků'],
-    [{ active: 0, suspended: 5 }, '5 center · 5 pozastavených · bez přístupu k osobním údajům zákazníků'],
-    [{ active: 2, suspended: 0 }, '2 centra · bez přístupu k osobním údajům zákazníků'],
+    [{ active: 3, suspended: 2, prelive: 0 }, '5 center · 2 pozastavená · bez přístupu k osobním údajům zákazníků'],
+    [{ active: 0, suspended: 5, prelive: 0 }, '5 center · 5 pozastavených · bez přístupu k osobním údajům zákazníků'],
+    [{ active: 2, suspended: 0, prelive: 0 }, '2 centra · bez přístupu k osobním údajům zákazníků'],
   ])('counts %j in the subtitle with Czech plurals', async (summary, text) => {
     await act(() => getI18n().changeLanguage('cs'))
     server.use(centresListHandler(), centresSummaryHandler(summary))

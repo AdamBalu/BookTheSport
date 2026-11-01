@@ -15196,6 +15196,7 @@
           "CENTRE_HAS_ADMIN",
           "CENTRE_NOT_SUSPENDED",
           "DATA_JOB_RUNNING",
+          "IMPORT_IN_PROGRESS",
           "SNAPSHOT_NOT_READY",
           "SNAPSHOT_SCHEMA_MISMATCH",
           "RESTORE_ACCOUNT_CONFLICT",
@@ -26269,6 +26270,9 @@
           "suspended": {
             "type": "boolean"
           },
+          "prelive": {
+            "type": "boolean"
+          },
           "currency": {
             "allOf": [
               {
@@ -26302,6 +26306,7 @@
           "name",
           "status",
           "suspended",
+          "prelive",
           "currency",
           "defaultLanguage",
           "timezone",
@@ -30986,11 +30991,15 @@
           },
           "suspended": {
             "type": "number"
+          },
+          "prelive": {
+            "type": "number"
           }
         },
         "required": [
           "active",
-          "suspended"
+          "suspended",
+          "prelive"
         ]
       },
       "CreateCentreDto": {

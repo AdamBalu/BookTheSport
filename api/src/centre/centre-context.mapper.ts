@@ -34,6 +34,7 @@ export class CentreContextMapper {
       name: centre.name,
       status: STATUSES[centre.status],
       suspended: centre.status === CentreStatus.suspended,
+      prelive: centre.status === CentreStatus.prelive,
       currency: CURRENCIES[centre.currency],
       defaultLanguage: LANGUAGES[centre.defaultLanguage],
       timezone: centre.timezone,

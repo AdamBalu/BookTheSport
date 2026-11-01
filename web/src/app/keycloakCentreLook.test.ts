@@ -40,6 +40,7 @@ const sever = (): CentreContextDto => ({
   name: 'Sportcentrum Sever',
   status: 'active',
   suspended: false,
+  prelive: false,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',

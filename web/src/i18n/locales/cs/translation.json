@@ -381,6 +381,7 @@
     "CENTRE_DOMAIN_NOT_ALLOWED": "Tuto doménu použít nelze. Zadejte vlastní doménu centra mimo adresy BookTheSport.",
     "CENTRE_SUSPENDED": "Centrum je pozastavené.",
     "CENTRE_HAS_ADMIN": "Centrum už má aktivního správce.",
+    "IMPORT_IN_PROGRESS": "Probíhá import dat. Centrum se otevře nástrojem pro import.",
     "CENTRE_NOT_SUSPENDED": "Nejprve pozastavte centrum.",
     "DATA_JOB_RUNNING": "U tohoto centra už běží export nebo obnovení. Počkejte, až doběhne.",
     "SNAPSHOT_NOT_READY": "Tato záloha ještě není připravená.",

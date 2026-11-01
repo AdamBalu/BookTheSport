@@ -378,6 +378,7 @@
     "CENTRE_DOMAIN_NOT_ALLOWED": "This domain cannot be used. Enter the centre's own domain, outside the BookTheSport addresses.",
     "CENTRE_SUSPENDED": "The centre is suspended.",
     "CENTRE_HAS_ADMIN": "The centre already has an active administrator.",
+    "IMPORT_IN_PROGRESS": "A data import is in progress. The centre opens through the import tool.",
     "CENTRE_NOT_SUSPENDED": "Suspend the centre first.",
     "DATA_JOB_RUNNING": "An export or restore is already running for this centre. Wait until it finishes.",
     "SNAPSHOT_NOT_READY": "This backup is not ready yet.",

@@ -92,6 +92,7 @@ describe('Suspended centre (PLT-2, design §5)', () => {
         name: 'Sportcentrum Západ',
         status: 'suspended',
         suspended: true,
+        prelive: false,
         currency: 'CZK',
         defaultLanguage: 'cs',
         timezone: 'Europe/Prague',

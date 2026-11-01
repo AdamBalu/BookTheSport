@@ -18,7 +18,12 @@ import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { centreWebHosts, webOriginOf } from '../../utils/web-origin.utils'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
-import { assertErasuresReapplied, assertNoRunningRestore } from '../snapshots/data-job.runner'
+import {
+  assertErasuresReapplied,
+  assertNoImportHolds,
+  assertNoRunningRestore,
+  importInProgress,
+} from '../snapshots/data-job.runner'
 import {
   AdminInvitationDto,
   CreateCentreDto,
@@ -114,7 +119,8 @@ export class PlatformCentresService {
     return this.platformDb.run(async (tx) => {
       const active = await tx.centre.count({ where: { deletedAt: null, status: CentreStatus.active } })
       const suspended = await tx.centre.count({ where: { deletedAt: null, status: CentreStatus.suspended } })
-      return { active, suspended }
+      const prelive = await tx.centre.count({ where: { deletedAt: null, status: CentreStatus.prelive } })
+      return { active, suspended, prelive }
     })
   }
 
@@ -249,7 +255,8 @@ export class PlatformCentresService {
   /**
    * Idempotent: a centre already in `status` is answered as it is, with no write and no audit entry. The conditional
    * update makes two concurrent calls change (and audit) it once. The resolver cache is dropped for the slug and the
-   * custom domain either way (other replicas follow within its 60 s TTL, design §5).
+   * custom domain either way (other replicas follow within its 60 s TTL, design §5). No route can set `prelive`, and only
+   * `golive` leaves it for `active` (data migration plan P11); suspending it works.
    */
   private async setStatus(centreId: string, status: CentreStatus): Promise<PlatformCentreDto> {
     const actorId = await this.actor.accountId()
@@ -263,6 +270,8 @@ export class PlatformCentresService {
       if (status === CentreStatus.active) {
         await assertNoRunningRestore(tx, centreId)
         await assertErasuresReapplied(tx, centreId)
+        await assertNoImportHolds(tx, centreId)
+        if (locked.status === CentreStatus.prelive) throw importInProgress()
       }
       const suspendedAt = status === CentreStatus.suspended ? new Date() : null
       const { count } = await tx.centre.updateMany({

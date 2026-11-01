@@ -4,6 +4,7 @@ import { InjectThrottlerStorage, ThrottlerException, ThrottlerStorage } from '@n
 import { Request, Response } from 'express'
 
 import { CentreStatus } from '../../generated/prisma'
+import { getRouteAccess } from '../auth/route-access'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { RateLimitConfigData } from '../config/app-config.service'
@@ -22,7 +23,8 @@ const SUSPENDED_MESSAGE = 'Service unavailable.'
  * First global guard: an unknown centre answers 404 before any 401 (design §b). A client that keeps probing unknown
  * addresses (`miss:<ip>`) answers 429 instead, and while it is blocked it gets no uncached centre lookup at all. A
  * suspended centre answers 503 CENTRE_SUSPENDED, also before any 401, except on `@AvailableWhenSuspended()` routes
- * (PLT-2, design §5).
+ * (PLT-2, design §5). A `prelive` centre answers the same on the routes with no bearer token to tell staff from anyone,
+ * public ones and the kiosk's (data migration plan P18); `AccessGuard` answers every other route, once it knows the caller.
  */
 @Injectable()
 export class CentreGuard implements CanActivate {
@@ -49,7 +51,7 @@ export class CentreGuard implements CanActivate {
       this.rejectIfBlocked(ip, res)
     })
     if (centre) {
-      if (centre.status === CentreStatus.suspended && !isAvailableWhenSuspended(this.reflector, context)) {
+      if (this.isClosed(centre.status, context)) {
         throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodeEnum.CENTRE_SUSPENDED, SUSPENDED_MESSAGE)
       }
       this.store.set(centre)
@@ -62,6 +64,13 @@ export class CentreGuard implements CanActivate {
       )
     }
     return true
+  }
+
+  private isClosed(status: CentreStatus, context: ExecutionContext): boolean {
+    if (status === CentreStatus.active || isAvailableWhenSuspended(this.reflector, context)) return false
+    if (status === CentreStatus.suspended) return true
+    const access = getRouteAccess(this.reflector, [context.getHandler(), context.getClass()])
+    return access?.kind === 'public' || access?.kind === 'kiosk'
   }
 
   private rejectIfBlocked(ip: string, res: Response): void {

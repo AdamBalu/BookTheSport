@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, HttpStatus, Injectable, NotFoundExceptio
 import { Reflector } from '@nestjs/core'
 import { Request } from 'express'
 
+import { CentreStatus } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { AppConfigService } from '../../config/app-config.service'
@@ -26,13 +27,19 @@ const ROLE_RANK: Record<StaffRoleEnum, number> = {
   [StaffRoleEnum.CENTRE_ADMIN]: 2,
 }
 
+/** The same answer as `CentreGuard`'s for a suspended centre (ADR-0014: a 5xx body is generic). */
+const centreNotOpen = () =>
+  new AppException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodeEnum.CENTRE_SUSPENDED, 'Service unavailable.')
+
 /**
  * The fourth global guard (ADR-0016 draft), after the centre, the rate limit and the token: deny by default, staff
  * authorised per request from `StaffMember`. A caller who is not active staff at this centre gets the same 404 as a
  * route that does not exist (XC-3); active staff without 2FA get 403 TWO_FACTOR_REQUIRED (XC-15). On a route declared
  * `Access.staff(min, { support: true })`, a platform admin with no membership here and an active support grant at this
  * centre passes too (XC-20), after the same 2FA check; without a grant it is the same 404. An `Access.kiosk()` route takes
- * a paired tablet's device token and nothing else (check-in design §2.7).
+ * a paired tablet's device token and nothing else (check-in design §2.7). A `prelive` centre answers 503 CENTRE_SUSPENDED
+ * to anyone but its own staff and a two-factor platform admin with a live grant (data migration plan P18); only a request
+ * with no token on a signed-in route still reaches its 401 first, in `JwtAuthGuard`.
  */
 @Injectable()
 export class AccessGuard implements CanActivate {
@@ -71,7 +78,10 @@ export class AccessGuard implements CanActivate {
     const { user } = req
     // A guest on an Access.optionalSignIn() route: JwtAuthGuard let a request without a token through, so no actor.
     if (!user) {
-      if (requirement.kind === 'optionalSignIn') return true
+      if (requirement.kind === 'optionalSignIn') {
+        if (centre?.status === CentreStatus.prelive) throw centreNotOpen()
+        return true
+      }
       throw new Error('A route that needs a token was reached without an authenticated user.')
     }
     const twoFactor = user.amr.includes(OTP_METHOD)
@@ -85,6 +95,7 @@ export class AccessGuard implements CanActivate {
           return { staff: member, grant: active }
         })
       : { staff: null, grant: null }
+    if (centre?.status === CentreStatus.prelive && !staff && !(twoFactor && grant)) throw centreNotOpen()
     this.actors.set({
       subject: user.id,
       email: user.email,

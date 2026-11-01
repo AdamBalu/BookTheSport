@@ -130,7 +130,7 @@ export const centresListEmptyHandler = () =>
     return HttpResponse.json<PlatformCentrePage>({ data: [], pageSize: 100, pageNumber: 0, pageCount: 0, total: 0 })
   })
 
-export const centresSummaryHandler = (summary: PlatformCentreSummaryDto = { active: 3, suspended: 1 }) =>
+export const centresSummaryHandler = (summary: PlatformCentreSummaryDto = { active: 3, suspended: 1, prelive: 0 }) =>
   http.get(SUMMARY_URL, ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     return HttpResponse.json<PlatformCentreSummaryDto>(summary)

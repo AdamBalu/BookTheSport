@@ -21,6 +21,10 @@ export class CentreContextDto {
   @ApiProperty()
   suspended: boolean
 
+  /** `status` is `prelive`: the public site shows the not-yet-open view, staff get in (data migration design §8.5). */
+  @ApiProperty()
+  prelive: boolean
+
   @ApiProperty({ enum: CurrencyEnum, enumName: 'Currency' })
   currency: CurrencyEnum
 

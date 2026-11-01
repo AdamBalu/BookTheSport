@@ -9,7 +9,10 @@ export interface ResolvedCentre {
   slug: string
   timezone: string
   currency: Currency
-  /** A `suspended` centre answers 503 CENTRE_SUSPENDED outside `@AvailableWhenSuspended()` routes (PLT-2). */
+  /**
+   * A `suspended` centre answers 503 CENTRE_SUSPENDED outside `@AvailableWhenSuspended()` routes (PLT-2). A `prelive`
+   * one answers the same, except to its own staff and a platform admin with a live grant (data migration plan P18).
+   */
   status: CentreStatus
   /**
    * The centre's public web host as this request resolved it, built from validated parts only: `<slug>.<matched base

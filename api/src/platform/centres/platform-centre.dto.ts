@@ -102,6 +102,9 @@ export class PlatformCentreSummaryDto {
 
   @ApiProperty()
   suspended: number
+
+  @ApiProperty()
+  prelive: number
 }
 
 /** `POST /platform/centres` (PLT-1). The centre starts with the base design; its first admin is invited. */

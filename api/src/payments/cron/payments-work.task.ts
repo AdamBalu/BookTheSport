@@ -12,8 +12,8 @@ import { ReconcileStep } from './reconcile.step'
 /**
  * Payments design §5.5 (ADR-0057): the payments worker, every minute, per centre, with each step in its own `TenantDb.run`
  * and every external call outside: reconcile first, so a payment it settles has its document rendered in the same run,
- * then the refunds, so an accepted one's credit note does too. A suspended centre reconciles and renders too: only the
- * part that moves money waits. A centre that fails is logged by id and skipped, and the run
+ * then the refunds, so an accepted one's credit note does too. A centre that is not active reconciles and renders too: only
+ * the part that moves money waits. A centre that fails is logged by id and skipped, and the run
  * then exits non-zero. Run by `src/cron/payments-work.ts`.
  */
 @Injectable()
@@ -36,7 +36,7 @@ export class PaymentsWorkTask {
     for (const { id: centreId, status } of centres) {
       try {
         const reconcileFailed = await this.reconcile.run(centreId, now)
-        const sendFailed = status === CentreStatus.suspended ? 0 : await this.refunds.run(centreId, now)
+        const sendFailed = status === CentreStatus.active ? await this.refunds.run(centreId, now) : 0
         const renderFailed = await this.render.run(centreId, now)
         if (reconcileFailed + sendFailed + renderFailed > 0) {
           failed += 1

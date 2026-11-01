@@ -277,6 +277,19 @@ function availableWhenSuspended(app: INestApplication): string[] {
   return handlers.sort()
 }
 
+describe('The import tool has no route (data migration design §2.1, §17.3)', () => {
+  it('nothing under import, and nothing that names prelive', async () => {
+    const app = await createTestApp()
+    try {
+      const names = inventory(app).map(({ route }) => route)
+      expect(names.length).toBeGreaterThan(0)
+      expect(names.filter((route) => /import|prelive/i.test(route))).toEqual([])
+    } finally {
+      await app.close()
+    }
+  })
+})
+
 describe('Suspension allowlist (ADR-0033 draft)', () => {
   it('pins the routes that answer on a suspended centre: the centre context (JSON and .js), public files, the push', async () => {
     const app = await createTestApp()

@@ -8,6 +8,7 @@ export const jihCentre: CentreContextDto = {
   name: 'Sportcentrum Jih',
   status: 'active',
   suspended: false,
+  prelive: false,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
@@ -81,6 +82,7 @@ export const zapadCentre: CentreContextDto = {
   name: 'Sportcentrum Západ',
   status: 'suspended',
   suspended: true,
+  prelive: false,
   look: {
     fontPair: 'manrope',
     logo: null,
