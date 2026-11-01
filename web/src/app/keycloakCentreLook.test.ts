@@ -35,6 +35,7 @@ const palette = {
 }
 
 const sever = (): CentreContextDto => ({
+  offers: { passes: false, memberships: false, vouchers: false, voucherCodes: false, discountCodes: false },
   id: 'a1b2c3d4-0000-4000-8000-000000000002',
   slug: 'sever',
   name: 'Sportcentrum Sever',

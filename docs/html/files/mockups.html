@@ -4614,6 +4614,7 @@ h1.bk-sport{display:flex;min-width:0}
       <span class="refs">BKG-2, BKG-3, BKG-4, BEN-2, RES-5, PRC-7, PAY-6, VOU-2, XC-13</span>
       <h3>Checkout — summary and payment</h3>
       <p>The slot is held from the moment checkout opens (default 15 min, XC-12); the countdown is live and expiry returns to the picker. Payment methods are single-select and offered per activity. The device wallet comes first and only where supported: Google Pay on Android and Chrome, Apple Pay instead on iPhone and Safari, hidden when neither is available; it starts the wallet sheet directly through Comgate (PAY-6). "Card or bank transfer" redirects to the Comgate page. Card details are entered on the gateway's page (XC-13). The price shown is the price charged and is snapshotted on the booking (PRC-7). The second phone shows MultiSport: the card count re-computes coverage and the remainder from the server, and 2 cards at 30 min cover the whole 60 min, so nothing is left (benefit-cards D2). The remainder is settled at the desk only (benefit-cards D1). Desktop: add-ons and payment methods on the left, the order summary with the hold countdown, voucher code and the one pay button on the right. Gap states for v1 without online payment (customer booking design §9.2, D2): one selected method "Na recepci při příchodu", "Potvrdit rezervaci" and the caption under it (G13); the price changed at confirmation (G14); the hold expired (G15); the terms re-consent card (G16); add-ons selected, with a quantity stepper, and one that stopped being offered (G17). Multi-court gap states (design §18.8), drawn last: two courts with one row per court and add-ons per court (G38); the order price changed (G39); the order hold expired (G40). Benefit-card gap states (benefit-cards design §10.2), v1 without online payment: one provider, covered, one card short, an add-on left to pay (G-B3); a customer who must prepay (G-B4); coverage changed or the provider turned off during the hold (G-B5); two courts (G-B6); several providers (G-B7). Every figure comes from the server.</p>
+      <p><b>Changed 2026-11-01 (only what the centre has; owner):</b> the code field is drawn because Jih has codes. It shows where a live discount code, a live voucher product or a voucher with money on it exists; with nothing a code could match it is left out, and a line that names a voucher goes with it.</p>
     </header>
     <div class="stage">
       <div class="phone">
@@ -6725,6 +6726,7 @@ h1.bk-sport{display:flex;min-width:0}
       <span class="refs">CRD-1, CRD-2, CRD-3, CRD-4, CRD-5, CRD-6, BKG-13</span>
       <h3>Credit</h3>
       <p>Credit at this centre only (CRD-3). The balance is the sum of the ledger (CRD-6). Top-up presets come from the centre's settings, and the customer can type any other amount within the centre's minimum and maximum (no top-up bonus in version 1, see CRD-4); payment goes through the gateway (Google Pay, Apple Pay, card). The segmented control switches to screen-account-passes inside the Kredit tab. Second phone: debt state — credit never goes negative; an unpaid fee pauses online booking until paid here or at the desk. Desktop: balance and top-up on the left, the ledger on the right (the debt state keeps the phone layout).</p>
+      <p><b>Changed 2026-11-01 (only what the centre has; owner):</b> the "Kredit | Permanentky" switch is drawn because Jih offers all of it. It shows when the centre has a live pass, membership or voucher product, sold online or at the desk, or this customer holds one, past or present. Otherwise there is no switch and the page is the wallet.</p>
     </header>
     <div class="stage">
       <div class="phone">
@@ -6839,6 +6841,7 @@ h1.bk-sport{display:flex;min-width:0}
       <span class="refs">PAS-1, PAS-2, PAS-3, MEM-1, MEM-2, VOU-1</span>
       <h3>Passes, membership and vouchers</h3>
       <p>Second view of the Kredit tab. A pass may bundle several services, each with its own remaining uses. Membership renewal is manual in v1 with an e-mail reminder before expiry. "Koupit" is the only place passes, memberships and gift vouchers are bought online; each item opens the same checkout (screen-booking-checkout) with that product. Vouchers are delivered as a printable PDF. Desktop: owned passes and membership on the left, the "Koupit" products as a card grid on the right.</p>
+      <p><b>Changed 2026-11-01 (only what the centre has; owner):</b> with nothing on offer and nothing ever held there is no such page: the address goes to the wallet. A kind with nothing has no section, and "Koupit" lists only what is on sale.</p>
     </header>
     <div class="stage">
       <div class="phone">

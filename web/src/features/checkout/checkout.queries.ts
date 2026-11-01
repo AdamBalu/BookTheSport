@@ -5,6 +5,7 @@ import {
   getBookingAvailabilityGetPriceMutationKey,
 } from 'src/api/endpoints/booking-availability/booking-availability'
 import { bookingsGetOrder, bookingsHold, getBookingsHoldMutationKey } from 'src/api/endpoints/bookings/bookings'
+import { useCentre } from 'src/centre/useCentre'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
 import { apiErrorCode } from 'src/utils/apiError'
@@ -122,6 +123,7 @@ const holdQuery = (selection: StartSelection, visit: string, queryClient: QueryC
 // Checkout's entry (G12): the price check first, so a customer who must prepay is told so before any hold is made.
 export const useCheckoutStart = (selection: StartSelection, visit: string) => {
   const queryClient = useQueryClient()
+  const { voucherCodes } = useCentre().offers
   const check = useQuery(
     priceQuery({
       activityId: selection.activityId,
@@ -130,7 +132,7 @@ export const useCheckoutStart = (selection: StartSelection, visit: string) => {
       courts: selection.resourceIds.map((resourceId) => ({ resourceId, addOns: [] })),
     }),
   )
-  const prepay = mustPrepay(check.data?.checkout)
+  const prepay = mustPrepay(check.data?.checkout, voucherCodes)
   const hold = useQuery({ ...holdQuery(selection, visit, queryClient), enabled: check.isSuccess && !prepay })
   return { check, prepay, hold }
 }

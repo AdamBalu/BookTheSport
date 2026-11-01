@@ -9,6 +9,7 @@ import { PROFILE_COMPLETE_ROUTE } from 'src/app/routes'
 import { returnPath } from 'src/auth/returnTo'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
+import { useCentre } from 'src/centre/useCentre'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { mustPrepay } from 'src/utils/mustPrepay'
@@ -31,6 +32,7 @@ type SummaryState = 'guest' | 'onboarding' | 'unpriced' | 'prepay' | 'ready'
 // online (unpriced G3, prepayment G12), or hold the selection and open its checkout. Hold refusals: a taken time is a
 // toast and a refreshed day (G12, G37), the court limit a line in the dock (G35), a block refreshes the day's card.
 export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: () => void) => {
+  const { voucherCodes } = useCentre().offers
   const { t } = useTranslation()
   const auth = useAuth()
   const me = useMe()
@@ -56,7 +58,7 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
         ? 'guest'
         : me.data?.profile === null
           ? 'onboarding'
-          : matches && mustPrepay(price.data?.checkout)
+          : matches && mustPrepay(price.data?.checkout, voucherCodes)
             ? 'prepay'
             : 'ready'
 

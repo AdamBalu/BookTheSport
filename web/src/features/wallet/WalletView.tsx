@@ -9,6 +9,7 @@ import { ErrorView } from 'src/components/ErrorView'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { PageStack } from 'src/components/PageStack'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 import { WalletHeader } from 'src/components/wallet-tabs/WalletHeader'
 import { formatLocalDate } from 'src/utils/localTime'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
@@ -144,10 +145,11 @@ const WalletSkeleton = () => {
 export const WalletView = () => {
   const { t } = useTranslation()
   const wallet = useWalletGetWallet()
-  const { showLoader } = useLoaderVisibility(wallet.isPending)
+  const { known } = usePassesTab()
+  const { showLoader } = useLoaderVisibility(wallet.isPending || !known)
   const content = () => {
     if (wallet.isError) return <ErrorView inline title={t('wallet.loadError')} />
-    if (wallet.data && !showLoader) return <WalletContent wallet={wallet.data} />
+    if (wallet.data && known && !showLoader) return <WalletContent wallet={wallet.data} />
     return showLoader ? <WalletSkeleton /> : null
   }
   return (

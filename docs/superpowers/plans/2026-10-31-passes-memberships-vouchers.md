@@ -529,6 +529,7 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - Review fixes, strict: "Vrátit vstupy" gains G-V11's "Zbude zaplatit", and "Zaplaceno" returns to the panel, cancel and no-show beside a pass when there is other money, reading "Zaplaceno" and not "Zaplaceno kartou" (no tender in the figure). Reverses W4's two deviations.
 - Review fixes, strict, for the owner: a must-prepay customer with a pass on offer and nothing chosen reads "Online tu zaplatíte jen permanentkou. Vyberte ji, nebo rezervujte přímo na recepci." (or "…permanentkou nebo poukazem. Vyberte si, …") beside G-V8's voucher note. Closes W3's open question.
 - Review fixes, strict: the product's late-money mail has its own sentence and "Moje platby" for a button, not drawn on G-P9.
+- Owner-asked, no redraw, a dated note on `screen-account-wallet`, `screen-account-passes` and `screen-booking-checkout`: a customer sees passes, memberships, vouchers and codes only where the centre has them. `CentreContextDto.offers` carries the centre's half from one statement, before the first render; a customer's own holdings keep the tab whatever it says. The frames show all of it because Jih offers all of it.
 
 ### Tradeoffs
 

@@ -1,8 +1,9 @@
-import { generatePath } from 'react-router'
+import { generatePath, Route, Routes } from 'react-router'
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
+import { PASSES_ROUTE, PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
+import { jihCentre, noOffersCentre } from 'src/test/fixtures/centre-context'
 import {
   deskShopHandler,
   holdingsHandler,
@@ -36,6 +37,59 @@ const renderPasses = (
   )
   return renderWithProviders(<PassesView />)
 }
+
+describe('PassesView at a centre that offers none of it', () => {
+  const renderAt = (holdings: Partial<HoldingsDto> | Response, shop: MyShopProductDto[] = []) => {
+    server.use(holdingsHandler(holdings), shopHandler(shop), deskShopHandler([]), fullWalletHandler(walletOf()))
+    return renderWithProviders(
+      <Routes>
+        <Route path={PASSES_ROUTE} element={<PassesView />} />
+        <Route path={WALLET_ROUTE} element={<p>The wallet</p>} />
+      </Routes>,
+      { centre: noOffersCentre, route: PASSES_ROUTE },
+    )
+  }
+
+  it('sends a customer who never held anything to the wallet', async () => {
+    renderAt({})
+
+    expect(await screen.findByText('The wallet')).toBeInTheDocument()
+  })
+
+  it('keeps the page and the tab for a customer holding a pass', async () => {
+    renderAt({ passes: [passOf()] })
+
+    expect(await screen.findByRole('progressbar', { name: 'Squash' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Credit' })).toHaveAttribute('href', WALLET_ROUTE)
+    expect(screen.queryByText('The wallet')).not.toBeInTheDocument()
+  })
+
+  it('keeps them for what has ended, too: a pass, a membership or a voucher', async () => {
+    renderAt({ vouchers: [voucherOf({ state: 'expired' })] })
+
+    expect(await screen.findByRole('link', { name: 'Credit' })).toBeInTheDocument()
+    expect(screen.queryByText('The wallet')).not.toBeInTheDocument()
+  })
+
+  it('says it could not load rather than leaving the page, when the holdings fail', async () => {
+    renderAt(failure(500, 'NOT_FOUND'))
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText('The wallet')).not.toBeInTheDocument()
+  })
+})
+
+describe('PassesView at a centre on offer', () => {
+  it('stays with nothing held and nothing to buy online, and shows no section for an empty kind', async () => {
+    server.use(holdingsHandler({}), shopHandler([]), deskShopHandler([]), fullWalletHandler(walletOf()))
+    renderWithProviders(<PassesView />, { centre: jihCentre })
+
+    expect(await screen.findByText('You have nothing here yet.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Credit' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'My vouchers' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Buy' })).not.toBeInTheDocument()
+  })
+})
 
 describe('PassesView', () => {
   it('shows a pass with a row and a bar per service, from the server', async () => {

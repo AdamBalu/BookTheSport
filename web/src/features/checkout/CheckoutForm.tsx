@@ -3,6 +3,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Trans, useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
 
+import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { HoldCountdown } from 'src/components/hold/HoldCountdown'
 import { useHoldClock } from 'src/components/hold/useHoldClock'
@@ -48,6 +49,7 @@ type CheckoutFormProps = {
 export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: CheckoutFormProps) => {
   const { t } = useTranslation()
   const money = useMoney()
+  const { voucherCodes } = useCentre().offers
   const { order } = checkout
   const courts = order.bookings.length
   const left = useHoldClock(checkout.deadline)
@@ -140,7 +142,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           passWaits={asleep && drawMinor === 0 && !tendered && passOffers.length > 0}
           tendered={tendered}
           restMinor={restMinor}
-          voucherAccepted={voucherAccepted}
+          voucherAccepted={voucherAccepted && voucherCodes}
         />
         <PaymentMethods
           method={method}

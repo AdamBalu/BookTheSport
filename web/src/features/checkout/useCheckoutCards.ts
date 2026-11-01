@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
+import { useCentre } from 'src/centre/useCentre'
 import { apiErrorCode, apiErrorDetails } from 'src/utils/apiError'
 
 import { invalidatePrices, type OrderAddOns, payableMethods, useCheckoutPrice } from './checkout.queries'
@@ -29,6 +30,7 @@ export const useCheckoutCards = (
   tenders: TenderChoice,
 ) => {
   const queryClient = useQueryClient()
+  const { voucherCodes } = useCentre().offers
   const held = order.price.checkout
   const heldMethods = payableMethods(held)
   const payable = heldMethods.length > 0 || payableMethods(held, true).length > 0
@@ -101,7 +103,7 @@ export const useCheckoutCards = (
     quoteError: current ? query.error : null,
     prepayRefused:
       chosen !== null && answered && query.isSuccess && payableMethods(price.checkout, creditOn).length === 0,
-    noMethod: cardsFirst && !(held?.voucherAccepted ?? false) && !chosen && offers.length === 0,
+    noMethod: cardsFirst && !(voucherCodes && (held?.voucherAccepted ?? false)) && !chosen && offers.length === 0,
     choose,
     pick: (offer: BookingBenefitOfferDto) => {
       if (offer.providerId !== chosen?.providerId) choose(startOf(offer, payable))

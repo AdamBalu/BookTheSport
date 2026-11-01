@@ -473,6 +473,7 @@ After `npm run seed`, on Sportcentrum Jih. Dobití: 500, 1 000, 2 000, 5 000 Kč
 - [ ] **A group already held:** `test-customer`, "Členství roční": "Členství v této skupině už máte."
 - [ ] **Blocked by staff:** block a customer on their card: after the tap "Online platba je pro vás teď pozastavená…", the button off.
 - [ ] **Sportcentrum Sever:** no gateway: "Koupit" lists Tenis 5× and Poukaz 20 €, "Koupíte na recepci", and they open nothing.
+- [ ] **A centre with none of it** (archive every product under Produkty, archive the codes, and no voucher holds money): "Kredit" has no switch, `/credit/passes` goes to `/credit`, and checkout has no "Slevový kód nebo dárkový poukaz". A customer who holds something there, even something ended, still has the switch and sees it.
 
 ### Permanentky, členství, poukazy at the desk (`/customers`, as `test-reception` with the app code)
 

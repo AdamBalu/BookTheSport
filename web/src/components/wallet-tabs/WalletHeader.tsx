@@ -9,6 +9,8 @@ import { mockupTokens } from 'src/app/tokens'
 import { TabLink } from 'src/components/product-tabs/ProductTabs.styles'
 import { Track } from 'src/components/SegmentedControl.styles'
 
+import { usePassesTab } from './usePassesTab'
+
 // Mockup .appbar with the .seg.full under it on the phone; .row.between on the desktop, the .seg beside the title.
 const Header = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -29,23 +31,27 @@ const Tab = styled(TabLink)(({ theme }) => ({
 })) as typeof TabLink
 
 // The account's two views of what a customer has: the drawn "Kredit | Permanentky" control (credit CP7, screen-account-passes).
+// With nothing to show under "Permanentky" there is no switch at all.
 export const WalletHeader = ({ title }: { title: string }) => {
   const { t } = useTranslation()
+  const { shown } = usePassesTab()
   return (
     <Header>
       <Title>
         <Typography variant="h1">{title}</Typography>
       </Title>
-      <nav aria-label={t('nav.wallet')}>
-        <Track onSurface={false}>
-          <Tab component={NavLink} to={WALLET_ROUTE} end>
-            {t('wallet.title')}
-          </Tab>
-          <Tab component={NavLink} to={PASSES_ROUTE}>
-            {t('passes.title')}
-          </Tab>
-        </Track>
-      </nav>
+      {shown && (
+        <nav aria-label={t('nav.wallet')}>
+          <Track onSurface={false}>
+            <Tab component={NavLink} to={WALLET_ROUTE} end>
+              {t('wallet.title')}
+            </Tab>
+            <Tab component={NavLink} to={PASSES_ROUTE}>
+              {t('passes.title')}
+            </Tab>
+          </Track>
+        </nav>
+      )}
     </Header>
   )
 }

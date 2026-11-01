@@ -1,12 +1,15 @@
 import { useTranslation } from 'react-i18next'
+import { Navigate } from 'react-router'
 import { Typography } from '@mui/material'
 
 import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { useMyHoldingsGetMine } from 'src/api/endpoints/holdings/holdings'
 import { useMyProductOrdersGetDeskShop, useMyProductOrdersGetShop } from 'src/api/endpoints/payments/payments'
+import { WALLET_ROUTE } from 'src/app/routes'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { PageStack } from 'src/components/PageStack'
 import { useLoaderVisibility } from 'src/components/useLoaderVisibility'
+import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 import { WalletHeader } from 'src/components/wallet-tabs/WalletHeader'
 
 import { BuyList } from './BuyList'
@@ -85,7 +88,8 @@ const PassesContent = ({ holdings, shop, atDesk, debtMinor }: PassesContentProps
 }
 
 // screen-account-passes (G-V5): what the customer holds, what has ended, and "Koupit". Every figure is the server's. A
-// debtor reads the note and the products, and nothing opens a purchase that would be refused.
+// debtor reads the note and the products, and nothing opens a purchase that would be refused. A centre with none of this
+// and a customer who never held any: the page isn't there, and the address goes to the wallet.
 export const PassesView = () => {
   const { t } = useTranslation()
   const holdings = useMyHoldingsGetMine({ query: { refetchOnMount: 'always' } })
@@ -94,6 +98,8 @@ export const PassesView = () => {
   const wallet = useWalletGetWallet({ query: { refetchOnMount: 'always' } })
   const pending = holdings.isPending || shop.isPending || desk.isPending || wallet.isPending
   const { showLoader } = useLoaderVisibility(pending)
+  const tab = usePassesTab()
+  if (tab.known && !tab.shown && !tab.failed) return <Navigate to={WALLET_ROUTE} replace />
   const content = () => {
     if (holdings.isError || shop.isError)
       return (

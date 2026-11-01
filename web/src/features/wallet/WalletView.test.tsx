@@ -3,6 +3,8 @@ import { vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { noOffersCentre } from 'src/test/fixtures/centre-context'
+import { holdingsHandler, passOf } from 'src/test/mocks/passes.mock'
 import { GATEWAY_URL, myPayment, PAYMENT_ID } from 'src/test/mocks/payments.mock'
 import { failure, isAuthorized } from 'src/test/mocks/respond'
 import {
@@ -44,6 +46,53 @@ const started = () =>
   HttpResponse.json({ paymentId: PAYMENT_ID, redirectUrl: GATEWAY_URL, holdExpiresAt: null }, { status: 201 })
 
 const customField = () => screen.findByLabelText('Other amount')
+
+describe('WalletView, the switch to the passes', () => {
+  const TAB = { name: 'Passes' }
+  const atNoOffers = (holdings: Parameters<typeof holdingsHandler>[0]) => {
+    server.use(holdingsHandler(holdings), fullWalletHandler(walletOf()), walletEntriesHandler([entryOf()]))
+    return renderWithProviders(<WalletView />, { centre: noOffersCentre })
+  }
+
+  it('is there at a centre with something on offer, asking nothing of the customer', async () => {
+    let asked = false
+    server.use(
+      http.get(`${API}/me/holdings`, () => {
+        asked = true
+        return HttpResponse.json({ passes: [], memberships: [], vouchers: [] })
+      }),
+    )
+    renderWallet()
+
+    expect(screen.getByRole('link', TAB)).toBeInTheDocument()
+    await screen.findByLabelText('Other amount')
+    expect(asked).toBe(false)
+  })
+
+  it('is gone at a centre with nothing on offer and nothing held: just the wallet', async () => {
+    atNoOffers({})
+
+    await screen.findByLabelText('Other amount')
+    expect(screen.queryByRole('link', TAB)).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Credit' })).not.toBeInTheDocument()
+  })
+
+  it('stays for a customer who holds something there, and comes with the page', async () => {
+    atNoOffers({ passes: [passOf()] })
+
+    expect(screen.queryByLabelText('Other amount')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', TAB)).not.toBeInTheDocument()
+    await screen.findByLabelText('Other amount')
+    expect(screen.getByRole('link', TAB)).toBeInTheDocument()
+  })
+
+  it('leaves the wallet readable when the holdings fail', async () => {
+    atNoOffers(failure(500, 'NOT_FOUND'))
+
+    await screen.findByLabelText('Other amount')
+    expect(screen.queryByRole('link', TAB)).not.toBeInTheDocument()
+  })
+})
 
 describe('WalletView', () => {
   beforeEach(() => {

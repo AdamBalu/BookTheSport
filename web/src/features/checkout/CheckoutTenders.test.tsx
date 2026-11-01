@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ROUTE, BOOKING_CONFIRMED_ROUTE, CHECKOUT_ROUTE, PAYMENT_RETURN_ROUTE } from 'src/app/routes'
+import { jihCentre, noOffersCentre } from 'src/test/fixtures/centre-context'
 import {
   confirmedOrder,
   confirmHandler,
@@ -32,6 +33,7 @@ import type {
   BookingBenefitOfferDto,
   BookingPriceDto,
   BookingPriceRequestDto,
+  CentreContextDto,
   CheckoutPassDto,
   CodeCheckDto,
   CodeReason,
@@ -172,10 +174,12 @@ type Options = {
   codes?: Record<string, CodeCheckDto | Response>
   payAnswers?: Response[]
   confirmAnswers?: Response[]
+  centre?: CentreContextDto
 }
 
 const renderCheckout = (scene: Scene, options: Options = {}) => {
   const { resourceIds = [KURT_2_ID], quote = answerOf(scene), codes = KNOWN, payAnswers, confirmAnswers } = options
+  const { centre = jihCentre } = options
   const prices: BookingPriceRequestDto[] = []
   const pays: PayOrderDto[] = []
   const confirms: ConfirmOrderDto[] = []
@@ -194,7 +198,7 @@ const renderCheckout = (scene: Scene, options: Options = {}) => {
       <Route path={PAYMENT_RETURN_ROUTE} element={<p>Return page</p>} />
       <Route path={`${BOOK_ROUTE}/:activityId`} element={<p>Picker</p>} />
     </Routes>,
-    { route: checkoutPath(ORDER_ID) },
+    { route: checkoutPath(ORDER_ID), centre },
   )
   return { user: userEvent.setup(), prices, pays, confirms }
 }
@@ -620,6 +624,48 @@ describe('CheckoutView, passes and codes', () => {
 
     expect(await screen.findByRole('checkbox', { name: /Mix 8 pass/ })).toBeChecked()
     expect(screen.getByLabelText(FIELD)).toHaveValue('')
+  })
+
+  describe('what the centre has for a code to match', () => {
+    const only = (offers: Partial<typeof jihCentre.offers>) => ({
+      ...noOffersCentre,
+      offers: { ...noOffersCentre.offers, ...offers },
+    })
+
+    it('nothing: no field from the first render, and the rest of the page as ever', async () => {
+      renderCheckout({ offers: [passOf()] }, { centre: noOffersCentre })
+
+      expect(await screen.findByRole('checkbox', { name: /Mix 8 pass/ })).toBeInTheDocument()
+      expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['a live discount code', { discountCodes: true }],
+      ['a voucher to type', { voucherCodes: true }],
+    ])('%s: the field', async (_name, offers) => {
+      renderCheckout({}, { centre: only(offers) })
+
+      expect(await screen.findByLabelText(FIELD)).toBeInTheDocument()
+    })
+
+    it('nothing else takes it and no voucher exists: the refusal, not a promise of a voucher', async () => {
+      renderCheckout({ methods: [] }, { centre: noOffersCentre })
+
+      expect(
+        await screen.findByText(
+          'This booking has to be paid in advance. We do not offer online payment yet; please book at the reception.',
+        ),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/voucher/)).not.toBeInTheDocument()
+    })
+
+    it('only a discount code at the centre: the pass line names no voucher', async () => {
+      renderCheckout({ methods: [], offers: [passOf()] }, { centre: only({ discountCodes: true }) })
+
+      expect(
+        await screen.findByText('Online you can only pay here with a pass. Choose it, or book at the reception.'),
+      ).toBeInTheDocument()
+    })
   })
 
   describe('where nothing else can take it (sever)', () => {

@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
+import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorText, Field, Input, Label } from 'src/components/form/FormTextField.styles'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
@@ -18,15 +19,20 @@ import type { BookingPriceDto } from 'src/api/model'
 type CodeFieldProps = { tenders: CheckoutTendersState; price: BookingPriceDto; voucherAccepted: boolean }
 
 // G-V8: the one field for a discount code and a voucher, with what is applied as rows below it. Enter applies the code
-// and does not submit the checkout. The field goes once both kinds are applied, or a pass leaves nothing for a code.
+// and does not submit the checkout. The field goes once both kinds are applied, or a pass leaves nothing for a code, and
+// isn't there at a centre where no code could match anything.
 export const CodeField = ({ tenders, price, voucherAccepted }: CodeFieldProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const id = useId()
+  const { discountCodes, voucherCodes } = useCentre().offers
   const { discount, voucher, pass } = price
   const { refusal, typed } = tenders
   const voucherRow = voucher !== null && (voucher.amountMinor > 0 || pass === null)
-  const open = !(discount !== null && voucher !== null) && !(pass !== null && price.remainderMinor === 0)
+  const open =
+    (discountCodes || voucherCodes) &&
+    !(discount !== null && voucher !== null) &&
+    !(pass !== null && price.remainderMinor === 0)
   const apply = () => {
     void tenders.apply(voucherAccepted)
   }
