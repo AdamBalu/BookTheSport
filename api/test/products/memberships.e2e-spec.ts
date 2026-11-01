@@ -219,6 +219,25 @@ describe('Memberships', () => {
       const after = await priced('test-customer-blocked', date)
       expect(after).toBeLessThan(before)
     })
+
+    it('its group archived meanwhile: the paid period runs its course, and it can no longer be bought or renewed', async () => {
+      const groupId = await f.membershipGroup()
+      const product = await f.membership({ grantsGroupId: groupId, periodMonths: 1 })
+      const { lineId } = await f.sell(product, WATCH)
+      await f.onJih((tx) => tx.customerGroup.update({ where: { id: groupId }, data: { archivedAt: new Date(NOW) } }))
+      const held = (await get(`/${ME_PATH}/${HOLDINGS_PATH}`).expect(200)).body as {
+        memberships: { state: string; groupName: string }[]
+      }
+      expect(held.memberships).toContainEqual(expect.objectContaining({ state: 'active' }))
+      const row = await f.onJih((tx) =>
+        tx.customerGroupMembership.findFirstOrThrow({
+          where: { membership: { orderLineId: lineId } },
+          select: { revokedAt: true },
+        }),
+      )
+      expect(row.revokedAt).toBeNull()
+      await expect(f.order(product, WATCH)).rejects.toMatchObject({ code: 'PRODUCT_NOT_ON_SALE' })
+    })
   })
 
   describe('holdings', () => {

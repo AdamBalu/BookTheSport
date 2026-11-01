@@ -89,7 +89,7 @@ export const NoShowDialog = ({ open, booking, reading, onChanged, onClose, onWri
             : t('receptionBooking.noShow.feeLabel', { fee: copy.noShowFee(booking) })
         }
         amount={money(noShow.feeMinor)}
-        paid={settled > 0 && booking.passUse === null ? money(settled) : null}
+        paid={settled > 0 ? money(settled) : null}
       />
       <PassUsesLine returned={noShow.passUsesReturned} kept={noShow.passUsesKept} />
       {write.changedFee !== null && (

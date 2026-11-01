@@ -49,7 +49,7 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
       onClose()
     },
   })
-  const settled = booking.payment.settledMinor
+  const settled = booking.payment.settledMinor - (booking.passUse?.coveredMinor ?? 0)
   const waived = waive && cancel.waivable
   const refund = waived ? cancel.refundIfWaivedMinor : cancel.refundMinor
   const locked = write.refused !== null || (refund > 0 && !cancel.refundAllowed)
@@ -101,7 +101,7 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
             money(cancel.feeMinor)
           )
         }
-        paid={settled > 0 && booking.passUse === null ? money(settled) : null}
+        paid={settled > 0 ? money(settled) : null}
       />
       <PassUsesLine
         returned={waived ? cancel.passUsesReturnedIfWaived : cancel.passUsesReturned}

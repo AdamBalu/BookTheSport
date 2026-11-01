@@ -52,7 +52,7 @@ describe('the booking detail, paid by a pass or a voucher (G-V11)', () => {
   it('shows the pass and the voucher as lines of their own, with no "Payment" over them', async () => {
     renderDetail(
       myBooking({
-        passUse: { passName: 'Mix 8', uses: 2 },
+        passUse: { passName: 'Mix 8', uses: 2, coveredMinor: 37000 },
         voucherMinor: 20000,
         status: 'confirmed_paid',
         payment: paid,
@@ -85,7 +85,7 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
   it('no fee: the uses come back', async () => {
     await openSheet(
       myBooking({
-        passUse: { passName: 'Mix 8', uses: 1 },
+        passUse: { passName: 'Mix 8', uses: 1, coveredMinor: 37000 },
         status: 'confirmed_paid',
         payment: paid,
         cancellation: preview({ passUsesReturned: 1 }),
@@ -99,7 +99,7 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
   it('a fee: said before confirming that the uses stay', async () => {
     await openSheet(
       myBooking({
-        passUse: { passName: 'Mix 8', uses: 2 },
+        passUse: { passName: 'Mix 8', uses: 2, coveredMinor: 37000 },
         status: 'confirmed_paid',
         payment: paid,
         cancellation: preview({ feeMinor: 18500, passUsesKept: 2 }),
@@ -108,6 +108,20 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
 
     expect(await screen.findByText('The pass uses (2) do not come back.')).toBeInTheDocument()
     expect(screen.queryByText(/come back\.$/)).toHaveTextContent('do not come back')
+  })
+
+  it('a pass and a paid add-on: the other money has its line', async () => {
+    renderDetail(
+      myBooking({
+        passUse: { passName: 'Mix 8', uses: 1, coveredMinor: 37000 },
+        status: 'confirmed_paid',
+        payment: { ...paid, settledMinor: 42000 },
+      }),
+    )
+
+    expect(await screen.findByText('Mix 8 pass')).toBeInTheDocument()
+    expect(screen.getByText('Payment')).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(plain(5000).replace(/\s/g, '\\s')))).toBeInTheDocument()
   })
 
   it('voucher and card, back to the original method: a line per tender', async () => {

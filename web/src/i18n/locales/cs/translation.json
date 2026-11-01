@@ -2269,6 +2269,8 @@
       "voucher": "Poukaz",
       "nothingLeft": "Doplatit",
       "onlyVoucher": "Online tu zaplatíte jen poukazem. Jinak rezervujte přímo na recepci.",
+      "onlyPass": "Online tu zaplatíte jen permanentkou. Vyberte ji, nebo rezervujte přímo na recepci.",
+      "onlyPassOrVoucher": "Online tu zaplatíte jen permanentkou nebo poukazem. Vyberte si, nebo rezervujte přímo na recepci.",
       "restRefused": "Zbytek {{price}} tu online zaplatit nejde. Rezervujte přímo na recepci."
     }
   },

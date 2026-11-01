@@ -47,7 +47,7 @@ const pickReason = async (user: ReturnType<typeof userEvent.setup>, name: string
 
 const onPass = (extra: Partial<StaffCancelPreviewDto>): ReceptionBookingDto => ({
   ...withCancel({ refundMinor: 0, refundIfWaivedMinor: 0, ...extra }),
-  passUse: { passName: 'Mix 8', uses: 1 },
+  passUse: { passName: 'Mix 8', uses: 1, coveredMinor: 20000 },
 })
 
 describe('a pass and a voucher in the dialogs (G-V11)', () => {
@@ -63,6 +63,16 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
     expect(inside.queryByText('Reason')).not.toBeInTheDocument()
     expect(inside.queryByText('Paid')).not.toBeInTheDocument()
     expect(inside.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument()
+  })
+
+  it('a pass and other money: "Paid" holds only the other money', () => {
+    const { inside } = openCancel({
+      ...onPass({ passUsesReturned: 1 }),
+      payment: { state: 'paid', settledMinor: 25000, outstandingMinor: 0 },
+    })
+
+    expect(inside.getByText('Paid')).toBeInTheDocument()
+    expect(inside.getAllByText(/CZK\s50/u).length).toBeGreaterThan(0)
   })
 
   it('without the Refund permission a pass-only cancel is not refused', () => {
@@ -170,7 +180,7 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
 
   it('a no-show with its fee keeps the uses', () => {
     const booking = panelBooking(ID, {
-      passUse: { passName: 'Mix 8', uses: 1 },
+      passUse: { passName: 'Mix 8', uses: 1, coveredMinor: 20000 },
       actions: {
         ...paid.actions,
         noShow: startedNoShow({ feeMinor: 37000, debtMinor: 0, passUsesKept: 1 }),

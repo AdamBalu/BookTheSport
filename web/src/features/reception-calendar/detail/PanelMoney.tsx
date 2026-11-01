@@ -41,8 +41,8 @@ type PanelMoneyProps = {
 
 // The panel's money (G-R19, G-B13, G-V11). Coverage reads as a settlement: the line stays at the full price and the card
 // row sits under it, so "Zaplaceno" holds only what was paid. A no-show covered nothing, whatever the use's amount reads,
-// so its row names the provider and the count alone. A pass's value sits in what is settled with no figure of its own, so
-// its row stands instead of "Zaplaceno".
+// so its row names the provider and the count alone. So with a pass: its row sits under the line, and "Zaplaceno" holds only
+// other money, when there is any.
 export const PanelMoney = ({ booking, onReturnUses }: PanelMoneyProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -53,7 +53,7 @@ export const PanelMoney = ({ booking, onReturnUses }: PanelMoneyProps) => {
   const lines = shownLines(booking)
   const imported = booking.origin === 'imported_history'
   const covered = benefit?.cardsUsed === null ? 0 : (benefit?.coveredMinor ?? 0)
-  const paid = payment.settledMinor - covered
+  const paid = payment.settledMinor - covered - (passUse?.coveredMinor ?? 0)
   const caption = copy.moneyCaption(booking)
   const lineLabel = (line: BookingLineDto) => {
     if (imported) return t('receptionBooking.panel.line.imported')
@@ -93,7 +93,7 @@ export const PanelMoney = ({ booking, onReturnUses }: PanelMoneyProps) => {
       )}
       {!imported && (
         <>
-          {passUse === null && (benefit === null || paid > 0) && (
+          {(paid > 0 || (benefit === null && passUse === null)) && (
             <MoneyLine>
               <span className="muted">{t('receptionBooking.panel.paid')}</span>
               <span className="tnum">{money(paid)}</span>

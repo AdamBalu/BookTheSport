@@ -84,7 +84,7 @@ describe('Tenders when a booking moves', () => {
     })
     answered(res)
     expect(res.body.status).toBe('confirmed_paid')
-    expect(res.body.passUse).toEqual({ passName: 'Mix 8', uses: 1 })
+    expect(res.body.passUse).toEqual({ passName: 'Mix 8', uses: 1, coveredMinor: 32_000 })
     expect(res.body.payment).toMatchObject({ settledMinor: shown.toTotalMinor, outstandingMinor: 0 })
     expect(await x.remainingOn(passId)).toBe(4)
     expect(await x.usesOf(id)).toEqual([
@@ -122,7 +122,7 @@ describe('Tenders when a booking moves', () => {
     const { shown, res } = await move(id, target('10:00', 2, 90))
     expect(shown).toMatchObject({ passAfterMove: { uses: 2 }, outstandingAfterMinor: 0 })
     answered(res)
-    expect(res.body.passUse).toEqual({ passName: 'Mix 8', uses: 2 })
+    expect(res.body.passUse).toEqual({ passName: 'Mix 8', uses: 2, coveredMinor: 33_000 })
     expect(await x.remainingOn(passId)).toBe(3)
     expect(await x.orderBalance(id)).toBe(0)
     expect(await x.revenue()).toBe(0 - 2 * VALUE_PER_USE)

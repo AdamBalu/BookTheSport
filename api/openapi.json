@@ -17395,11 +17395,15 @@
           },
           "uses": {
             "type": "integer"
+          },
+          "coveredMinor": {
+            "type": "integer"
           }
         },
         "required": [
           "passName",
-          "uses"
+          "uses",
+          "coveredMinor"
         ]
       },
       "CancellationBlock": {

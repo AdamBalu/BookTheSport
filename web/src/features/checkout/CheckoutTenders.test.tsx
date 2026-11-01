@@ -637,6 +637,29 @@ describe('CheckoutView, passes and codes', () => {
       expect(screen.queryByText('You pay at the reception on arrival.')).not.toBeInTheDocument()
     })
 
+    it('a pass on offer and nothing chosen: says why the button sleeps, and a tap wakes it', async () => {
+      const { user } = renderCheckout({ methods: [], offers: [passOf()], voucherAccepted: false })
+      const note = 'Online you can only pay here with a pass. Choose it, or book at the reception.'
+
+      expect(await screen.findByText(note)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeDisabled()
+
+      await user.click(screen.getByRole('checkbox', { name: /Mix 8 pass/ }))
+
+      await enabled('Confirm booking')
+      expect(screen.queryByText(note)).not.toBeInTheDocument()
+    })
+
+    it('a pass on offer where the sport takes vouchers too: the line names both', async () => {
+      renderCheckout({ methods: [], offers: [passOf()], voucherAccepted: true })
+
+      expect(
+        await screen.findByText(
+          'Online you can only pay here with a pass or a voucher. Choose one, or book at the reception.',
+        ),
+      ).toBeInTheDocument()
+    })
+
     it('the voucher pays part: the rest has no way online', async () => {
       const { user } = renderCheckout(offline)
 

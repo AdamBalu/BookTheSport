@@ -2215,6 +2215,8 @@
       "voucher": "Voucher",
       "nothingLeft": "To pay",
       "onlyVoucher": "Online you can only pay here by voucher. Otherwise book at the reception.",
+      "onlyPass": "Online you can only pay here with a pass. Choose it, or book at the reception.",
+      "onlyPassOrVoucher": "Online you can only pay here with a pass or a voucher. Choose one, or book at the reception.",
       "restRefused": "The remaining {{price}} cannot be paid online here. Book at the reception."
     }
   },

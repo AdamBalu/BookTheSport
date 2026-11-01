@@ -11,6 +11,8 @@ type CheckoutNotesProps = {
   tendersChanged: boolean
   // Nothing can take what is left online (G-V8, Sever).
   noWay: boolean
+  // Only a pass on offer can finish online, and none is chosen: the button sleeps until one is.
+  passWaits: boolean
   tendered: boolean
   restMinor: number
   voucherAccepted: boolean
@@ -24,6 +26,7 @@ export const CheckoutNotes = ({
   creditChanged,
   tendersChanged,
   noWay,
+  passWaits,
   tendered,
   restMinor,
   voucherAccepted,
@@ -34,6 +37,7 @@ export const CheckoutNotes = ({
     ...(attemptsUsed ? [t(atDesk ? 'checkout.attemptsUsedDesk' : 'checkout.attemptsUsed')] : []),
     ...(creditChanged ? [t('errors.CREDIT_CHANGED')] : []),
     ...(tendersChanged ? [t('errors.TENDERS_CHANGED')] : []),
+    ...(passWaits ? [t(voucherAccepted ? 'checkout.tender.onlyPassOrVoucher' : 'checkout.tender.onlyPass')] : []),
     ...(noWay
       ? [
           tendered

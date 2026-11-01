@@ -4,8 +4,10 @@ import { Typography } from '@mui/material'
 
 import { useReceptionBookingsReturnPass } from 'src/api/endpoints/reception-bookings/reception-bookings'
 import { mockupTokens } from 'src/app/tokens'
+import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { BookingLine } from 'src/components/booking-fees/FeeDialogParts'
+import { MoneyLine } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { usePanelRefresh } from 'src/components/booking-fees/usePanelRefresh'
 import { useConfirmBeat } from 'src/components/useConfirmBeat'
 import { errorMessageKey } from 'src/utils/apiError'
@@ -21,6 +23,7 @@ export const ReturnUsesDialog = ({ open, booking, onClose }: ReturnUsesDialogPro
   const { written, reload } = usePanelRefresh()
   const mutation = useReceptionBookingsReturnPass()
   const beat = useConfirmBeat()
+  const money = useMoney()
   const uses = booking.passUse?.uses ?? 0
   return (
     <AppDialog
@@ -57,6 +60,10 @@ export const ReturnUsesDialog = ({ open, booking, onClose }: ReturnUsesDialogPro
     >
       <BookingLine booking={booking} />
       <Typography variant="body1">{t('holdings.usesReturned', { count: uses })}</Typography>
+      <MoneyLine>
+        <span className="muted">{t('holdings.leftToPay')}</span>
+        <span className="tnum">{money(booking.payment.outstandingMinor + (booking.passUse?.coveredMinor ?? 0))}</span>
+      </MoneyLine>
     </AppDialog>
   )
 }

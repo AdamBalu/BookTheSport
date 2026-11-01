@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 
-import { LedgerTransactionKind, PassUseKind, PaymentMethod } from '../../../generated/prisma'
+import { LedgerAccountKind, LedgerTransactionKind, PassUseKind, PaymentMethod } from '../../../generated/prisma'
 import { fromLocalDate, LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -48,6 +48,8 @@ export interface PassOffer extends PassCoverage {
 export interface HeldPassUse {
   passName: string
   uses: number
+  /** What the pass settled of the booking, net of what came back. */
+  coveredMinor: number
 }
 
 /** What a draw asks of a pass: `applies` reads this, `apply` writes it. */
@@ -345,6 +347,17 @@ export class ProductsTenders {
         },
       },
     })
+    const settled = await tx.ledgerEntry.groupBy({
+      by: ['bookingId'],
+      where: {
+        bookingId: { in: [...bookingIds] },
+        account: { kind: LedgerAccountKind.order },
+        transaction: { kind: LedgerTransactionKind.pass_settlement },
+      },
+      _sum: { amountMinor: true },
+      orderBy: { bookingId: 'asc' },
+    })
+    const coveredOf = new Map(settled.map((row) => [row.bookingId, 0 - Number(row._sum.amountMinor ?? 0)]))
     const held = new Map<string, HeldPassUse>()
     for (const { bookingId, delta, allowance } of rows) {
       if (bookingId === null) continue
@@ -352,6 +365,7 @@ export class ProductsTenders {
       held.set(bookingId, {
         passName: pass.orderLine?.label ?? pass.product.name,
         uses: (held.get(bookingId)?.uses ?? 0) - delta,
+        coveredMinor: coveredOf.get(bookingId) ?? 0,
       })
     }
     for (const [bookingId, { uses }] of held) if (uses <= 0) held.delete(bookingId)

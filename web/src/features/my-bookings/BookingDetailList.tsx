@@ -32,7 +32,11 @@ export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; 
     .map((line) => t('myBookings.detail.addOn', { name: line.label ?? '', count: line.quantity }))
   const { fee, benefit, passUse, voucherMinor, creditMinor, gatewayMinor, payment } = booking
   const tendered = passUse !== null || voucherMinor > 0
-  const otherMoney = creditMinor > 0 || gatewayMinor > 0 || payment.outstandingMinor > 0
+  const otherMoney =
+    creditMinor > 0 ||
+    gatewayMinor > 0 ||
+    payment.outstandingMinor > 0 ||
+    payment.settledMinor - voucherMinor - (passUse?.coveredMinor ?? 0) > 0
   const feeLabel = FEE_LABEL[booking.status]
   return (
     <ListSurface>

@@ -143,7 +143,7 @@ describe('Tenders when a booking ends', () => {
 
       const res = await x.cancelAsCustomer(id, feeMinor)
       answered(res)
-      expect(res.body.passUse).toEqual({ passName: 'Mix 8', uses: 1 })
+      expect(res.body.passUse).toEqual({ passName: 'Mix 8', uses: 1, coveredMinor: COURT_MINOR })
       expect(await x.remainingOn(passId)).toBe(4)
       expect(await x.orderBalance(id)).toBe(0)
       // The one case where "revenue kept = F" doesn't hold (§5).
@@ -188,6 +188,13 @@ describe('Tenders when a booking ends', () => {
       expect(await x.remainingOn(passId)).toBe(4)
       expect(await x.orderBalance(id)).toBe(0)
       expect(await x.revenue()).toBe(0 - VALUE_PER_USE)
+    })
+
+    it('the panel names what the pass settled, so the rest of what is settled is other money', async () => {
+      const passId = await mix8()
+      const { id } = await x.checkedOut({ passId }, 'none')
+      expect((await x.panel(id)).passUse).toEqual({ passName: 'Mix 8', uses: 1, coveredMinor: COURT_MINOR })
+      expect((await x.myBooking(id)).passUse).toEqual({ passName: 'Mix 8', uses: 1, coveredMinor: COURT_MINOR })
     })
 
     it('a free cancel of a pass and a paid add-on: the uses back, the money through the walk', async () => {

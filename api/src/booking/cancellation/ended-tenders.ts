@@ -33,7 +33,7 @@ export interface EndedTenders {
  * Fee 0: the uses come back. Any fee above 0: they stay drawn, since a fraction of a use does not exist. Nor do they come
  * back onto a voided or expired pass, where the value could be neither spent nor voided again.
  */
-export const usesComeBack = (feeMinor: number, passDead: boolean): boolean => feeMinor === 0 && !passDead
+const usesComeBack = (feeMinor: number, passDead: boolean): boolean => feeMinor === 0 && !passDead
 
 export function endedTenders({
   settledMinor,

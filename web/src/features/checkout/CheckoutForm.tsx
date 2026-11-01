@@ -136,6 +136,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           creditChanged={submit.creditChanged}
           tendersChanged={submit.tendersChanged}
           noWay={asleep && drawMinor === 0 && (restMinor > 0 || !tendered) && passOffers.length === 0}
+          passWaits={asleep && drawMinor === 0 && !tendered && passOffers.length > 0}
           tendered={tendered}
           restMinor={restMinor}
           voucherAccepted={voucherAccepted}

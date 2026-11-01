@@ -271,6 +271,10 @@ export class BookingPassUseDto {
 
   @ApiProperty({ type: 'integer' })
   uses: number
+
+  /** What the pass settled of this booking, not what its uses are worth: "Zaplaceno" is what is settled less this. */
+  @ApiProperty({ type: 'integer' })
+  coveredMinor: number
 }
 
 /** A booking's cards (benefit-cards design §4.2); `coveredMinor` is the confirmed amount, else that of the declared cards. */

@@ -28,7 +28,7 @@ export const BookingPaymentBadges = ({ booking, online }: { booking: MyBookingDt
     ) : (
       due
     )
-  const otherMinor = payment.settledMinor - creditMinor - gatewayMinor - voucherMinor
+  const otherMinor = payment.settledMinor - creditMinor - gatewayMinor - voucherMinor - (passUse?.coveredMinor ?? 0)
   return (
     <PaymentBadges>
       {creditMinor > 0 && (
@@ -37,7 +37,7 @@ export const BookingPaymentBadges = ({ booking, online }: { booking: MyBookingDt
       {gatewayMinor > 0 && (
         <StatusBadge tone="accent">{t('myBookings.detail.paidOnline', { price: money(gatewayMinor) })}</StatusBadge>
       )}
-      {otherMinor > 0 && passUse === null && (
+      {otherMinor > 0 && (
         <StatusBadge tone="accent">{t('myBookings.detail.paid', { price: money(otherMinor) })}</StatusBadge>
       )}
       {payment.outstandingMinor > 0 && due}
