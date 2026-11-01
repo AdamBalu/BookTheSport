@@ -575,6 +575,31 @@ describe('DailyPaymentsController', () => {
       expect(alone.rows.data[0]?.item).toEqual({ kind: 'fee', names: [], withFee: false })
     })
 
+    it('a refund of a fee reads as the fee its payment row names, never as the booking', async () => {
+      const date = freshDay()
+      const fixture = await f.booking(37000)
+      const paymentId = await pay('cash', 37000, noonOf(date, 1), fixture)
+      const refundId = await refund(paymentId, { ...CORRECTION, amountMinor: 1000 }, noonOf(date, 2))
+      await f.onJih(async (tx) => {
+        const fee = await tx.orderDuePart.create({
+          data: {
+            centreId: JIH,
+            orderId: fixture.orderId,
+            seq: 9,
+            purpose: 'fee',
+            amountMinor: 37000,
+            dueAt: noonOf(date, 1),
+          },
+        })
+        await tx.paymentPart.updateMany({ where: { paymentId }, data: { orderDuePartId: fee.id } })
+      })
+      const items = (await daily(date)).rows.data.map((row) => ({ id: row.id, item: row.item }))
+      expect(items).toEqual([
+        { id: refundId, item: { kind: 'fee', names: [], withFee: false } },
+        { id: paymentId, item: { kind: 'fee', names: [], withFee: false } },
+      ])
+    })
+
     it('a customer reads by the current name: merged to the survivor, anonymised by the label', async () => {
       const date = freshDay()
       const merged = await pay('cash', 10000, noonOf(date, 1), await f.booking(10000, PEOPLE_IDS.walkIn))

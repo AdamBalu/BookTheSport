@@ -85,7 +85,15 @@ export const DAILY_REFUND_SELECT = {
   roundingMinor: true,
   acceptedAt: true,
   order: { select: { customerProfileId: true } },
-  payment: { select: { testMode: true } },
+  payment: {
+    select: {
+      testMode: true,
+      parts: {
+        select: { orderId: true, bookingId: true, orderDuePart: { select: { purpose: true } } },
+        orderBy: { id: 'asc' },
+      },
+    },
+  },
   staff: { select: STAFF_NAME_SELECT },
   documents: DOCUMENT_NUMBER,
 } satisfies Prisma.RefundSelect
@@ -114,6 +122,12 @@ export interface DailyLabels {
 export interface DailyRowExtra {
   customers: ReadonlyMap<string, DailyCustomerRow>
   labels: DailyLabels
+}
+
+interface DailyPart {
+  orderId: string
+  bookingId: string | null
+  purpose: DuePartPurpose
 }
 
 const unique = (values: readonly string[]): string[] => [...new Set(values)]
@@ -172,10 +186,7 @@ export class DailyPaymentsMapper {
       paymentId: refund.paymentId,
       at,
       customer: this.customerOf(refund.order.customerProfileId, extra),
-      item: this.itemOf(
-        [{ orderId: refund.orderId, bookingId: refund.bookingId, purpose: DuePartPurpose.charge }],
-        extra.labels,
-      ),
+      item: this.itemOf(this.refundedParts(refund), extra.labels),
       method: this.countedMethod(refund.tender),
       staffName: staffNameOf(refund.staff),
       // What left the drawer: the order's money and the rounding (plan P13).
@@ -183,6 +194,19 @@ export class DailyPaymentsMapper {
       documentNumber: refund.documents[0]?.number ?? null,
       testMode: refund.payment?.testMode ?? false,
     }
+  }
+
+  /** What it gave back reads as what was paid: the payment's parts of this order and booking, so a fee stays a fee. */
+  private refundedParts(refund: DailyRefundRow): DailyPart[] {
+    const parts = (refund.payment?.parts ?? [])
+      .filter(
+        ({ orderId, bookingId }) =>
+          orderId === refund.orderId &&
+          (bookingId === null || refund.bookingId === null || bookingId === refund.bookingId),
+      )
+      .map((part) => ({ ...part, purpose: part.orderDuePart.purpose }))
+    if (parts.length > 0) return parts
+    return [{ orderId: refund.orderId, bookingId: refund.bookingId, purpose: DuePartPurpose.charge }]
   }
 
   /** The sums count what is not a test row; every list folds the same group-by, so they agree with the rows. */
@@ -255,10 +279,7 @@ export class DailyPaymentsMapper {
     return this.desk.mapCustomerToDto(row.mergedInto ?? row)
   }
 
-  private itemOf(
-    parts: readonly { orderId: string; bookingId: string | null; purpose: DuePartPurpose }[],
-    labels: DailyLabels,
-  ): DailyItemDto {
+  private itemOf(parts: readonly DailyPart[], labels: DailyLabels): DailyItemDto {
     const charges = parts.filter((part) => part.purpose === DuePartPurpose.charge)
     if (parts.length > 0 && charges.length === 0) return { kind: DailyItemKindEnum.FEE, names: [], withFee: false }
     const withFee = charges.length < parts.length
