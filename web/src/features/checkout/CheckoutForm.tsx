@@ -12,12 +12,13 @@ import { Notice } from 'src/components/Notice'
 import { BenefitCardsField } from './BenefitCardsField'
 import { BookingSummaryCard } from './BookingSummaryCard'
 import { storedChoice } from './checkout.choice'
-import { type Checkout, payableMethods } from './checkout.queries'
+import { type Checkout, creditDrawOf, payableMethods } from './checkout.queries'
 import { checkoutSchema, type CheckoutValues, chosenAddOns } from './checkout.schema'
 import { CheckoutActions } from './CheckoutActions'
 import { CheckoutStateCard } from './CheckoutStateCard'
 import { CheckoutTitle } from './CheckoutTitle'
 import { FormPage, MainColumn, Page, SideCard } from './CheckoutView.styles'
+import { CreditTile } from './CreditTile'
 import { OrderAddOnsLists } from './OrderAddOnsLists'
 import { PaymentMethods } from './PaymentMethods'
 import { PriceSummary } from './PriceSummary'
@@ -37,7 +38,8 @@ type CheckoutFormProps = {
 // screen-booking-checkout for a held order (§18, G-P1): its courts, add-ons per court (G17), the method, the reception
 // or benefit cards (G13, G-B3–G-B7), the re-consent (G16), the order total gliding to each quote and the button; a
 // changed price or coverage (G14, G39, G-B5), the gateway down or the attempts used up (G-P1), the hold running out
-// (G15, G40). Back from the gateway the page opens on the choice it left with.
+// (G15, G40); credit's tile, what it leaves and a figure that moved (G-KC3). Back from the gateway the page opens on the
+// choice it left with.
 export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: CheckoutFormProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -51,12 +53,19 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
   })
   const accepted = useWatch({ control, name: 'acceptTerms' })
   const chosen = chosenAddOns(useWatch({ control, name: 'addOns' }))
-  const cards = useCheckoutCards(order, chosen, stored?.cards ?? null)
+  const [creditOn, setCreditOn] = useState(stored?.credit ?? true)
+  const cards = useCheckoutCards(order, chosen, stored?.cards ?? null, creditOn)
   const { price, benefit } = cards
-  const method = useCheckoutMethod(payableMethods(price.checkout), stored?.method ?? null)
-  const submit = useCheckoutSubmit({ checkout, cards, method, getValues, setValue, onSettle })
+  const offer = price.checkout?.credit ?? null
+  const drawMinor = creditDrawOf(price.checkout, creditOn)
+  const methods = payableMethods(price.checkout, creditOn)
+  const creditWhole = methods.includes('credit')
+  const method = useCheckoutMethod(creditWhole ? [] : methods, stored?.method ?? null)
+  const submit = useCheckoutSubmit({ checkout, cards, method, creditOn, getValues, setValue, onSettle })
   const { termsVersion, changedTotal, goneNotice } = submit
   const remainderMinor = benefit ? benefit.remainderMinor : price.totalMinor
+  const restMinor = remainderMinor - drawMinor
+  const restRefused = drawMinor > 0 && !cards.chosen && methods.length === 0
   const heldOnline = payableMethods(order.price.checkout).includes('gateway')
 
   if (left === 0)
@@ -123,6 +132,12 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             <span>{t(method.atDesk ? 'checkout.attemptsUsedDesk' : 'checkout.attemptsUsed')}</span>
           </Notice>
         )}
+        {submit.creditChanged && (
+          <Notice tone="caution" role="status">
+            <InfoIcon />
+            <span>{t('errors.CREDIT_CHANGED')}</span>
+          </Notice>
+        )}
         <PaymentMethods
           method={method}
           atDesk={cards.atDesk}
@@ -133,6 +148,16 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             cards.choose(null)
           }}
           onCards={cards.pick}
+          credit={
+            offer && (offer.drawMinor > 0 || offer.spendableMinor === 0) ? (
+              <CreditTile
+                credit={offer}
+                on={creditOn}
+                locked={payableMethods(price.checkout).length === 0}
+                onChange={setCreditOn}
+              />
+            ) : null
+          }
         >
           {cards.goneName !== null && (
             <Notice tone="caution" role="status">
@@ -154,7 +179,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           />
         )}
         {cards.chosen && method.channels.length > 0 && benefit && benefit.remainderMinor > 0 && (
-          <RemainderMethods method={method} amountMinor={benefit.remainderMinor} />
+          <RemainderMethods method={method} amountMinor={restMinor} />
         )}
       </MainColumn>
       <SideCard>
@@ -183,7 +208,12 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             </span>
           </Notice>
         )}
-        <PriceSummary order={order} price={price} benefit={benefit} />
+        <PriceSummary
+          order={order}
+          price={price}
+          benefit={benefit}
+          credit={drawMinor > 0 && !creditWhole ? { drawMinor, restMinor } : null}
+        />
         {termsVersion !== null && <TermsConsent control={control} />}
         {submit.gatewayDown && (
           <Notice tone="caution" role="status">
@@ -191,14 +221,26 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             <span>{t(method.atDesk ? 'checkout.gatewayDownDesk' : 'checkout.gatewayDown')}</span>
           </Notice>
         )}
+        {restRefused && (
+          <Notice tone="caution" role="status">
+            <InfoIcon />
+            <span>{t('checkout.credit.restRefused', { price: money(restMinor) })}</span>
+          </Notice>
+        )}
         <CheckoutActions
           benefit={benefit}
-          payMinor={method.channel ? remainderMinor : null}
+          payMinor={method.channel ? restMinor : null}
+          credit={drawMinor > 0 ? { drawMinor, restMinor, whole: creditWhole } : null}
           prepayRefused={cards.prepayRefused}
-          newSelection={method.attemptsUsed && method.chosen === null ? { to: pickerTo, onLeave } : null}
+          newSelection={
+            method.attemptsUsed && method.chosen === null && !creditWhole ? { to: pickerTo, onLeave } : null
+          }
           loading={submit.checking}
           disabled={
-            cards.waiting || (method.channel !== null && !cards.answered) || (termsVersion !== null && !accepted)
+            cards.waiting ||
+            restRefused ||
+            ((method.channel !== null || drawMinor > 0) && !cards.answered) ||
+            (termsVersion !== null && !accepted)
           }
         />
       </SideCard>

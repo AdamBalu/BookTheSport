@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 
 import { GATEWAY_URL, PAYMENT_ID, walletHandler } from 'src/test/mocks/payments.mock'
 import { isAuthorized, unauthorized } from 'src/test/mocks/respond'
+import { fullWalletHandler, walletOf } from 'src/test/mocks/wallet.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { leavePage } from 'src/utils/leavePage'
@@ -45,6 +46,79 @@ const renderNotice = () => {
 describe('the debt notice', () => {
   beforeEach(() => {
     vi.mocked(leavePage).mockClear()
+  })
+
+  describe('with credit', () => {
+    const spendHandler = (bodies: unknown[], answer: () => Response) =>
+      http.post(`${API}/me/debts/credit-spend`, async ({ request }) => {
+        if (!isAuthorized(request)) return unauthorized()
+        bodies.push(await request.json())
+        return answer()
+      })
+
+    it('offers the figure credit can cover beside the online payment, and only a tap draws it', async () => {
+      const bodies: unknown[] = []
+      server.use(
+        fullWalletHandler(() => walletOf({ availableMinor: 10000, balanceMinor: 10000, debtMinor: 15000 })),
+        spendHandler(bodies, () => HttpResponse.json([{ id: 'p', amountMinor: 10000 }], { status: 201 })),
+      )
+      const user = renderNotice()
+
+      expect(await screen.findByRole('button', { name: 'Pay online' })).toBeInTheDocument()
+      expect(bodies).toEqual([])
+      await user.click(screen.getByRole('button', { name: /^Pay from credit CZK\s100$/ }))
+
+      expect(await screen.findByText(/^We paid CZK\s100 from your credit\.$/)).toBeInTheDocument()
+      expect(bodies).toEqual([{ expectedMinor: 10000 }])
+    })
+
+    it('draws at most the debt', async () => {
+      server.use(fullWalletHandler(() => walletOf({ debtMinor: 15000 })))
+      renderNotice()
+
+      expect(await screen.findByRole('button', { name: /^Pay from credit CZK\s150$/ })).toBeInTheDocument()
+    })
+
+    it('with credit and no gateway there is only the credit button', async () => {
+      server.use(
+        fullWalletHandler(() =>
+          walletOf({ debtMinor: 15000, topUp: { presetsMinor: [], custom: null, online: false } }),
+        ),
+      )
+      renderNotice()
+
+      expect(await screen.findByRole('button', { name: /^Pay from credit/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Pay online' })).not.toBeInTheDocument()
+    })
+
+    it('with no credit it stays the online payment alone', async () => {
+      server.use(fullWalletHandler(() => walletOf({ availableMinor: 0, balanceMinor: 0, debtMinor: 15000 })))
+      renderNotice()
+
+      expect(await screen.findByRole('button', { name: 'Pay online' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Pay from credit/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('the limit', () => {
+    const LIMIT = { reason: 'limit', owedMinor: null, strikes: 2, depositMinor: 100000 } as const
+
+    it('says what to hold, and leads to the top-up', async () => {
+      server.use(fullWalletHandler(() => walletOf({ availableMinor: 0, balanceMinor: 0, depositMinor: 100000 })))
+      renderWithProviders(<BlockedCard blocked={LIMIT} />)
+
+      expect(await screen.findByRole('link', { name: 'Top up credit' })).toHaveAttribute('href', '/credit')
+      expect(screen.getByRole('status')).toHaveTextContent(/2 late cancellations/)
+      expect(screen.getByRole('status')).toHaveTextContent(/CZK\s1,000/)
+    })
+
+    it('has no way out where top-ups do not run online', async () => {
+      server.use(fullWalletHandler(() => walletOf({ topUp: { presetsMinor: [50000], custom: null, online: false } })))
+      renderWithProviders(<BlockedCard blocked={LIMIT} />)
+
+      expect(await screen.findByText(/2 late cancellations/)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Top up credit' })).not.toBeInTheDocument()
+    })
   })
 
   it('has no action where the centre takes no money online', async () => {

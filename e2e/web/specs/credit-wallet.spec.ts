@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { signInCustomerAt } from '../support/booking.ts'
 import { centreClient } from '../support/catalogue.ts'
+import { usesToken } from '../support/css-token.ts'
 import { centreUrl } from '../support/stack.ts'
 
 // The customer's wallet and the top-up's return (credit design §11, G-KC1, G-KC2, G-KC4), on the seeded figures. The
@@ -24,23 +25,6 @@ const walletOf = async (request: Parameters<typeof centreClient>[0], user: strin
     debtMinor: number
   }
 }
-
-// What the theme says the color is, through the custom property it must come from.
-const usesToken = (page: Page, selector: string, property: 'color' | 'backgroundColor', token: string) =>
-  page
-    .locator(selector)
-    .first()
-    .evaluate(
-      (element, { property, token }) => {
-        const probe = document.createElement('span')
-        probe.style.setProperty(property === 'color' ? 'color' : 'background-color', `var(${token})`)
-        element.parentElement?.append(probe)
-        const expected = getComputedStyle(probe)[property]
-        probe.remove()
-        return getComputedStyle(element)[property] === expected
-      },
-      { property, token },
-    )
 
 test.describe('the wallet', () => {
   test('shows the balance, the amounts and the rows, in the drawn layout', async ({ page, request }) => {

@@ -345,7 +345,6 @@ test.describe('At checkout (BEN-2, BKG-5, G-B3–G-B8)', () => {
       await expect(
         page.getByText('Karty a doklady ukážete na recepci. Když jich přinesete méně, rozdíl doplatíte na místě.'),
       ).toBeVisible()
-      await expect(page.locator('body')).not.toContainText(/kredit/i)
 
       await more(page).click()
       await expect(page.getByText('2 karty', { exact: true })).toBeVisible()

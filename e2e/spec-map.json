@@ -217,9 +217,21 @@
       "api/src/sales/credit/**",
       "e2e/web/support/customers.ts"
     ],
+    "credit-checkout.spec.ts": [
+      "web/src/features/checkout/**",
+      "web/src/features/my-bookings/**",
+      "web/src/features/booking/DayNotices.tsx",
+      "web/src/components/credit/**",
+      "e2e/web/support/css-token.ts",
+      "api/src/booking/bookings/**",
+      "api/src/payments/credit/**",
+      "api/src/sales/credit/**",
+      "api/src/sales/ledger/balances.ts"
+    ],
     "credit-wallet.spec.ts": [
       "web/src/features/wallet/**",
       "web/src/components/credit/**",
+      "e2e/web/support/css-token.ts",
       "web/src/components/payment/useLeaveForGateway.ts",
       "web/src/features/payment-return/**",
       "web/src/app/CustomerLayout.tsx",

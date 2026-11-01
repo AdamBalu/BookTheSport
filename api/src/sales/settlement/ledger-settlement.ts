@@ -9,6 +9,7 @@ import {
   creditBalancesOf,
   outstandingByBooking,
   owedRows,
+  paidByOf,
   settledByBooking,
   settledByOrder,
 } from '../ledger/balances'
@@ -24,7 +25,7 @@ import {
 } from '../ledger/posting'
 import { TOTAL_LINE_KINDS } from '../orders/order-lines'
 import { RefundsService } from '../refunds/refunds.service'
-import { OutstandingDuePart, RefundRequest, RefundSplit, Settlement, TenantTx } from './settlement.port'
+import { OutstandingDuePart, PaidBy, RefundRequest, RefundSplit, Settlement, TenantTx } from './settlement.port'
 
 /** A booking ended: what `bookingCancelled` and `bookingNoShow` both post (payments design §2.3). */
 interface BookingEnded {
@@ -62,6 +63,10 @@ export class LedgerSettlement implements Settlement {
 
   settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {
     return settledByBooking(tx, bookingIds)
+  }
+
+  paidByOf(tx: TenantTx, bookingId: string): Promise<PaidBy> {
+    return paidByOf(tx, bookingId)
   }
 
   outstandingByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>> {

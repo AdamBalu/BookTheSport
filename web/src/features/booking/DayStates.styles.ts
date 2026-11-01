@@ -12,7 +12,7 @@ const { booking, space } = mockupTokens
 export const NoticeAction = styled(Notice)(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
-  [theme.breakpoints.down('md')]: { '& > button': { flexBasis: '100%' } },
+  [theme.breakpoints.down('md')]: { '& > button, & > a': { flexBasis: '100%' } },
 }))
 
 export const NoticeActionText = styled('span')({ flex: 1, flexBasis: px(booking.noticeTextMin) })

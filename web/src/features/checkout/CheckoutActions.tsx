@@ -13,18 +13,22 @@ import type { BookingBenefitPriceDto } from 'src/api/model'
 type CheckoutActionsProps = {
   benefit: BookingBenefitPriceDto | null
   payMinor: number | null
+  // What credit draws, and whether that is all of it (G-KC3).
+  credit: { drawMinor: number; restMinor: number; whole: boolean } | null
   prepayRefused: boolean
   newSelection: { to: string; onLeave: () => void } | null
   loading: boolean
   disabled: boolean
 }
 
-// "Potvrdit rezervaci", or "Zaplatit 370 Kč" when the chosen way is the gateway, with what follows from it. G-B4: a
+// "Potvrdit rezervaci", "Zaplatit 370 Kč" when the chosen way is the gateway, or "Zaplatit kreditem 370 Kč" when credit
+// pays all of it (G-KC3), with what follows from it. G-B4: a
 // customer who must prepay cannot leave a remainder; once every card is used, what is left is an add-on, so another
 // card would not help. G-P1: with the attempts used up and no desk, the way out is a new selection.
 export const CheckoutActions = ({
   benefit,
   payMinor,
+  credit,
   prepayRefused,
   newSelection,
   loading,
@@ -33,12 +37,19 @@ export const CheckoutActions = ({
   const { t } = useTranslation()
   const money = useMoney()
   const atMaximum = benefit?.cards === benefit?.maxCards
-  const price = money(benefit?.remainderMinor ?? 0)
+  const price = money(credit ? credit.restMinor : (benefit?.remainderMinor ?? 0))
   const note = () => {
+    if (credit?.whole) return benefit ? t('checkout.benefit.nothingLeft') : null
+    if (credit) return benefit ? t('checkout.benefit.remainderAtDesk', { price }) : t('checkout.credit.restAtDesk')
     if (!benefit) return t('checkout.payAtDeskNote')
     if (benefit.remainderMinor === 0) return t('checkout.benefit.nothingLeft')
     return atMaximum ? t('checkout.benefit.addOnLeft') : t('checkout.benefit.remainderAtDesk', { price })
   }
+  const label = () => {
+    if (credit?.whole) return t('checkout.credit.pay', { price: money(credit.drawMinor) })
+    return payMinor === null ? t('checkout.confirm') : t('checkout.pay', { price: money(payMinor) })
+  }
+  const text = note()
   if (newSelection)
     return (
       <Actions>
@@ -57,13 +68,15 @@ export const CheckoutActions = ({
       )}
       <Actions>
         <Button type="submit" fullWidth loading={loading} disabled={disabled || prepayRefused}>
-          {payMinor === null ? t('checkout.confirm') : t('checkout.pay', { price: money(payMinor) })}
+          {label()}
         </Button>
         {!prepayRefused &&
           (payMinor === null ? (
-            <Typography variant="caption" component="p">
-              {note()}
-            </Typography>
+            text !== null && (
+              <Typography variant="caption" component="p">
+                {text}
+              </Typography>
+            )
           ) : (
             <GatewayNote variant="caption" component="p">
               <LockIcon />

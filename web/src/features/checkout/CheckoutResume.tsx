@@ -26,8 +26,9 @@ import type { PendingPaymentDto } from 'src/api/model'
 type CheckoutResumeProps = { checkout: Checkout; pending: PendingPaymentDto; pickerTo: string }
 
 // G-P1: a live payment found on the page: the choices are gone until it ends, and the order shows the draft it is
-// paying. The amount is the payment's own, which with cards is what they leave. A cancel the gateway answered with
-// anything but "cancelled" may have become money, so the return page reads what it became.
+// paying. The amount is the payment's own, which with cards is what they leave, and credit it reserved is said (G-KC3).
+// A cancel the gateway answered with anything but "cancelled" may have become money, so the return page reads what it
+// became.
 export const CheckoutResume = ({ checkout, pending, pickerTo }: CheckoutResumeProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -51,7 +52,7 @@ export const CheckoutResume = ({ checkout, pending, pickerTo }: CheckoutResumePr
       },
     },
   })
-  const { redirectUrl } = pending
+  const { redirectUrl, creditDrawMinor: drawMinor } = pending
   return (
     <Page>
       <CheckoutTitle to={pickerTo} />
@@ -64,6 +65,7 @@ export const CheckoutResume = ({ checkout, pending, pickerTo }: CheckoutResumePr
             {payment.data && (
               <Typography variant="caption" component="span">
                 {t('checkout.resumeBody', { price: money(payment.data.amountMinor) })}
+                {drawMinor > 0 && ` ${t('checkout.credit.resume', { price: money(drawMinor) })}`}
               </Typography>
             )}
           </ResumeNote>
@@ -71,7 +73,12 @@ export const CheckoutResume = ({ checkout, pending, pickerTo }: CheckoutResumePr
       </MainColumn>
       <SideCard>
         <HoldCountdown left={left} courts={order.bookings.length} />
-        <PriceSummary order={order} price={order.price} benefit={null} />
+        <PriceSummary
+          order={order}
+          price={order.price}
+          benefit={null}
+          credit={drawMinor > 0 && payment.data ? { drawMinor, restMinor: payment.data.amountMinor } : null}
+        />
         <Actions>
           <Button
             fullWidth

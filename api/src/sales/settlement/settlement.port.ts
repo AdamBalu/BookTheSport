@@ -58,6 +58,12 @@ export interface RefundSplit {
   voucherMinor: number
 }
 
+/** What credit and the gateway settled on a booking, each net of what its refunds took back. */
+export interface PaidBy {
+  creditMinor: number
+  gatewayMinor: number
+}
+
 export interface Settlement {
   /** Minor units settled per order (payments, credit, passes, vouchers, benefit cards); every requested id is a key. */
   settled(tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, number>>
@@ -67,6 +73,8 @@ export interface Settlement {
    * the fee. Every requested id is a key.
    */
   settledByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
+  /** "Zaplaceno kreditem" and "Zaplaceno online" (credit design §11). */
+  paidByOf(tx: TenantTx, bookingId: string): Promise<PaidBy>
   /**
    * What a booking still owes (payments design §2.2): max(0, Σ all its entries), so exact after a write-down. Only for
    * ended bookings; an active booking's outstanding is total − settled, which equals it. Every requested id is a key.

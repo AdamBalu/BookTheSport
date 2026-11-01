@@ -17,12 +17,17 @@ const startOf = ({ providerId, maxCards }: BookingBenefitOfferDto, payable: bool
 // The cards of a checkout, and the quote for them. The hold's answer says whether anything takes a remainder at all:
 // a quote with cards says [pay_later] for anyone whose cards cover everything (§2.4). Every figure is the quote's;
 // `answered` means it belongs to the last choice, the only one a confirmation may go on. `restored`: the cards chosen
-// before the page left for the gateway.
-export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns, restored: BenefitCardsReqDto | null) => {
+// before the page left for the gateway. `creditOn`: the credit tile, which can be what takes the remainder.
+export const useCheckoutCards = (
+  order: HeldOrderDto,
+  addOns: OrderAddOns,
+  restored: BenefitCardsReqDto | null,
+  creditOn: boolean,
+) => {
   const queryClient = useQueryClient()
   const held = order.price.checkout
   const heldMethods = payableMethods(held)
-  const payable = heldMethods.length > 0
+  const payable = heldMethods.length > 0 || payableMethods(held, true).length > 0
   const [chosen, setChosen] = useState<BenefitCardsReqDto | null>(() => {
     if (restored) return restored
     const [first] = held?.benefitOffers ?? []
@@ -88,7 +93,8 @@ export const useCheckoutCards = (order: HeldOrderDto, addOns: OrderAddOns, resto
     change: answered ? change : null,
     answered,
     waiting: chosen !== null && !answered,
-    prepayRefused: chosen !== null && answered && query.isSuccess && payableMethods(price.checkout).length === 0,
+    prepayRefused:
+      chosen !== null && answered && query.isSuccess && payableMethods(price.checkout, creditOn).length === 0,
     noMethod: !payable && !chosen && offers.length === 0,
     choose,
     pick: (offer: BookingBenefitOfferDto) => {

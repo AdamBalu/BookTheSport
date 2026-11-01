@@ -64,6 +64,8 @@ test('two courts at their own times, an add-on on one, one QR per court (§18.5,
     // Balls (Míče, 30 Kč) on Kurt 1 only: the first "Míče" row is Kurt 1's section.
     await page.getByText('Míče', { exact: true }).first().click()
     await expect(page.getByText(money(kurt1 + kurt3 + 3000), { exact: true })).toBeVisible()
+    // Credit is on by default and would cover this; with it off the desk comes back (G-KC3).
+    await page.getByRole('checkbox', { name: /^Kredit/ }).uncheck({ force: true })
     await expect(page.getByText('Na recepci při příchodu', { exact: true })).toBeVisible()
 
     await page.getByText('Na recepci při příchodu', { exact: true }).click()

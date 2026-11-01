@@ -162,6 +162,14 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: 'integer' })
   voucherMinor: number
 
+  /** What credit settled on it, net of refunds (credit design §11). */
+  @ApiProperty({ type: 'integer' })
+  creditMinor: number
+
+  /** What the gateway settled on it, net of refunds (credit design §11). */
+  @ApiProperty({ type: 'integer' })
+  gatewayMinor: number
+
   /** The check-in code (CHK-1): only while the booking is upcoming and active; never logged, never in a URL. */
   @ApiProperty({ type: String, nullable: true })
   qrToken: string | null

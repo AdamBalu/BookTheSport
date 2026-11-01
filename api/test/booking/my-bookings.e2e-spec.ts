@@ -270,6 +270,8 @@ describe('MyBookingsController — lists and detail', () => {
       emailQueued: true,
       passUse: null,
       voucherMinor: 0,
+      creditMinor: 0,
+      gatewayMinor: 0,
     })
   })
 

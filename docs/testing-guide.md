@@ -406,6 +406,16 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 - [ ] **Platby dne** (`/reception/payments`, pick the day of a seeded draw, about a week back): a row with "Kredit" under "Způsob", and "Z kreditu" with "1 platba · není příjem" under "Podle způsobu platby". It isn't in "Hotovost" or "Podle personálu".
 - [ ] **Vrácení** (`/reception/refunds`, `test-reception-refund`): turn the payout on in Produkty and pay credit out: the row reads "Výplata kreditu · Hotově · Vráceno", with the credit note's number once its PDF is rendered, "Doklad se připravuje." until then.
 - [ ] **No e-mail:** Bohumil Říha (200 Kč) has no e-mail, so his credit can't be warned about or lapse. Nothing on his card or in the api names a date for it.
+### Kredit: at checkout, on a booking and on a debt
+
+- [ ] **Credit pays it all:** `test-customer`, a Squash court: under "Platba" the tile "Kredit · zůstatek 1 240 Kč", already on, "Použije 300 Kč", with no card or desk tile (MultiSport stays beside it where the sport takes it). The button reads "Zaplatit kreditem 300 Kč". Tap the tile off: the card and the desk come back and the button reads "Zaplatit 300 Kč". On again and pay: "Rezervováno", and the booking reads "Zaplaceno kreditem · 300 Kč". Cancel it for free and the money is back on the balance.
+- [ ] **Credit + card:** four Squash courts for two hours (2 400 Kč): "Použije 1 240 Kč", the methods stay beneath, the summary has "Z kreditu −1 240 Kč" and "Zbývá doplatit 1 160 Kč", the button "Zaplatit 1 160 Kč". Stay on the gateway's page: the courts stay held, and "Kredit" shows the same balance. Open the checkout again: "Platba už probíhá", "Kredit 1 240 Kč použijeme, až platba proběhne.", with "Pokračovat v platbě" and "Zrušit platbu". After "Zaplatit" a court paid both ways reads "Zaplaceno kreditem" and "Zaplaceno online"; `Moje platby` has two receipts. Cancelling it now puts the card part on credit too, by the seeded rule: reseed before repeating.
+- [ ] **Credit + desk:** the same four courts, "Na recepci při příchodu": "Potvrdit rezervaci", "Zbytek zaplatíte na recepci při příchodu."
+- [ ] **The seeded Padel:** in nine days, "Zaplaceno kreditem · 300 Kč" and "Zaplaceno online · 100 Kč".
+- [ ] **An unpaid booking:** with credit, its detail has "Zaplatit z kreditu …" as the filled button and "Zaplatit online …" under it. The tap pays what credit can; the rest stays due.
+- [ ] **A debt on the picker:** `test-customer-debt`: "Dlužíte 150 Kč…" with "Zaplatit z kreditu 100 Kč" and "Zaplatit online". Nothing moves until the tap; 50 Kč then stays owed and the online button stays. A reseed puts it back.
+- [ ] **The limit:** `test-customer-limited`: the picker adds "Pro rezervaci online držte na kreditu aspoň 1 000 Kč." and "Dobít kredit". Top up 1 500 Kč: the block goes, and the tile reads "Kredit · k použití 500 Kč", "Použije 360 Kč · Záloha 1 000 Kč zůstává na kreditu". A price above 500 Kč leaves a rest to pay.
+- [ ] **A figure that moved:** spend the credit in another tab, then pay here: "Zůstatek kreditu se změnil. Zkontrolujte částku.", the new figure, no money moved. Press again to go on.
 
 ### Kredit: what the demo data holds (on jih)
 
@@ -448,10 +458,8 @@ Discount codes: `LETO-4FX9M2KQ7T3H`, 10 % on Squash, works today, no limit. `JAR
 
 ## 3. Coming next (not testable yet)
 
-- **The other credit screens:** the desk's tiles, checkout and the settings arrive with the next tasks. The figures above are what they will show.
 - **The pass, membership and voucher screens:** the same; the figures above are what they will show.
 
-- **The credit screens:** the wallet, checkout and the settings arrive with the next tasks. The figures above are what they will show.
 
 ## 4. If something looks wrong
 

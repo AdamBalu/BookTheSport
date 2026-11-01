@@ -25,6 +25,7 @@ type PaymentMethodsProps = {
   cardsChosen: boolean
   onLeaveCards: () => void
   onCards: (offer: BookingBenefitOfferDto) => void
+  credit?: ReactNode
   children?: ReactNode
 }
 
@@ -32,7 +33,8 @@ type PaymentMethodsProps = {
 // provider's name, or as "Benefitní karta" when there are several to pick from (G-B3, G-B7). With cards chosen the
 // remainder has its own group below (`RemainderMethods`), so here only the way back stays; before Payments, and where
 // a centre has no gateway, that way back is the desk. A customer who must prepay has only the benefit method (G-B4).
-// `children`: what happened to a method (G-B5).
+// `credit`: its tile above them, with no tiles beneath when it covers everything (G-KC3). `children`: what happened to a
+// method (G-B5).
 export const PaymentMethods = ({
   method,
   atDesk,
@@ -41,6 +43,7 @@ export const PaymentMethods = ({
   cardsChosen,
   onLeaveCards,
   onCards,
+  credit,
   children,
 }: PaymentMethodsProps) => {
   const { t } = useTranslation()
@@ -63,28 +66,32 @@ export const PaymentMethods = ({
       return [{ value: WITHOUT_CARDS, title: t('checkout.withoutCards'), caption: null, icon: <CloseIcon /> }]
     return atDesk ? [{ value: PAY_AT_DESK, title: t('checkout.payAtDesk'), caption: null, icon: <CashIcon /> }] : []
   }
+  const options = cardsChosen ? [...wayBack(), ...cardsOption] : [...methodOptions, ...cardsOption]
   return (
     <Section aria-labelledby={headingId}>
       <Typography id={headingId} variant="subtitle1" component="h2">
         {t('checkout.payment')}
       </Typography>
-      <ChoiceGroup
-        name="remainder"
-        label={t('checkout.payment')}
-        srOnlyLabel
-        raised
-        stackOnPhone
-        options={cardsChosen ? [...wayBack(), ...cardsOption] : [...methodOptions, ...cardsOption]}
-        value={cardsChosen ? CARDS : method.chosen}
-        onChange={(value) => {
-          if (value === CARDS) {
-            if (first) onCards(first)
-            return
-          }
-          onLeaveCards()
-          if (value !== WITHOUT_CARDS) method.choose(value as CheckoutMethod)
-        }}
-      />
+      {credit}
+      {options.length > 0 && (
+        <ChoiceGroup
+          name="remainder"
+          label={t('checkout.payment')}
+          srOnlyLabel
+          raised
+          stackOnPhone
+          options={options}
+          value={cardsChosen ? CARDS : method.chosen}
+          onChange={(value) => {
+            if (value === CARDS) {
+              if (first) onCards(first)
+              return
+            }
+            onLeaveCards()
+            if (value !== WITHOUT_CARDS) method.choose(value as CheckoutMethod)
+          }}
+        />
+      )}
       {children}
     </Section>
   )

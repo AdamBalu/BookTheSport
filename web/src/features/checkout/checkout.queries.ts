@@ -32,10 +32,16 @@ export type OrderAddOns = Record<string, BookingAddOnReqDto[]>
 // way to the gateway, which is not leaving the checkout (payments design §10).
 export type Checkout = { order: HeldOrderDto; deadline: number; confirmed: boolean; paying: boolean }
 
-// What this page can offer: with no credit tile yet (the Credit card's), the methods with credit off, so `credit`
-// never reads as a way to pay here.
-export const payableMethods = (checkout: BookingCheckoutDto | null | undefined): RemainderMethod[] =>
-  checkout?.credit?.remainderMethodsWithoutCredit ?? checkout?.remainderMethods ?? []
+// What credit draws of this quote with the tile as it stands: the server's figure, never a `min` of ours (credit §4).
+export const creditDrawOf = (checkout: BookingCheckoutDto | null | undefined, creditOn: boolean) =>
+  creditOn ? (checkout?.credit?.drawMinor ?? 0) : 0
+
+// The ways to settle what is left, with the tile on or off (G-KC3): the quote answers both, and the client works out
+// neither. `credit` among them means the draw covers everything.
+export const payableMethods = (checkout: BookingCheckoutDto | null | undefined, creditOn = false): RemainderMethod[] =>
+  creditDrawOf(checkout, creditOn) > 0
+    ? (checkout?.remainderMethods ?? [])
+    : (checkout?.credit?.remainderMethodsWithoutCredit ?? checkout?.remainderMethods ?? [])
 
 // The price check is a read over the POST route; one request is one quote, so its answer is kept until the
 // confirmation says otherwise (PRICE_CHANGED invalidates it).

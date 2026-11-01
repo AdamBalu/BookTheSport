@@ -6,6 +6,7 @@ import { StatusBadge } from 'src/components/StatusBadge'
 
 import { BookingBenefitRows } from './BookingBenefitRows'
 import { DetailRow, Label, Together, Value } from './BookingDetailView.styles'
+import { BookingPaymentBadges } from './BookingPaymentBadges'
 import { isActive } from './myBookings.badges'
 import { myBookingPath } from './myBookings.queries'
 import { useBookingCopy } from './useBookingCopy'
@@ -28,7 +29,7 @@ export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; 
   const addOns = booking.lines
     .filter((line) => line.kind === 'add_on')
     .map((line) => t('myBookings.detail.addOn', { name: line.label ?? '', count: line.quantity }))
-  const { payment, fee, benefit } = booking
+  const { fee, benefit } = booking
   const feeLabel = FEE_LABEL[booking.status]
   return (
     <ListSurface>
@@ -46,15 +47,7 @@ export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; 
       {paysBooking && !benefit && (
         <DetailRow>
           <Label>{t('myBookings.detail.payment')}</Label>
-          {payment.state === 'paid' ? (
-            <StatusBadge tone="accent">{t('myBookings.detail.paid', { price: money(booking.totalMinor) })}</StatusBadge>
-          ) : (
-            <StatusBadge tone="pending">
-              {t(online ? 'myBookings.badge.unpaid' : 'myBookings.detail.payAtDesk', {
-                price: money(payment.outstandingMinor),
-              })}
-            </StatusBadge>
-          )}
+          <BookingPaymentBadges booking={booking} online={online} />
         </DetailRow>
       )}
       {feeLabel && fee && fee.amountMinor > 0 && (

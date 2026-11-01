@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { useSnackbar } from 'notistack'
-import { IconButton, Typography } from '@mui/material'
+import { Button, IconButton, Typography } from '@mui/material'
 
 import { useMyBookingsGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
@@ -36,6 +36,7 @@ import { payableOnline, statusBadge } from './myBookings.badges'
 import { bookingCalendarPath } from './myBookings.queries'
 import { PayOrderButton } from './PayOrderButton'
 import { useBookingCopy } from './useBookingCopy'
+import { usePayOrderFromCredit } from './usePayOrderFromCredit'
 
 const CALENDAR_FILE = 'booking.ics'
 // A made-up id is refused as malformed (400) or unknown (404): either way there is no such booking.
@@ -55,6 +56,7 @@ export const BookingDetailView = () => {
   const title = useRef<HTMLHeadingElement>(null)
   const payable = detail.data !== undefined && payableOnline(detail.data)
   const online = useOnlinePayment(payable)
+  const credit = usePayOrderFromCredit({ id: bookingId, orderId: detail.data?.orderId ?? '' }, payable)
   if (detail.isError)
     return NO_SUCH_BOOKING.includes(apiErrorStatus(detail.error) ?? 0) ? <NotFoundView /> : <ErrorView inline />
   if (!detail.data) return <BookingDetailSkeleton />
@@ -111,9 +113,15 @@ export const BookingDetailView = () => {
               </Typography>
             </QrCodeCard>
             <Actions>
+              {credit.drawMinor > 0 && (
+                <Button fullWidth loading={credit.spending} onClick={credit.payFromCredit}>
+                  {t('wallet.debt.fromCredit', { amount: copy.money(credit.drawMinor) })}
+                </Button>
+              )}
               {payable && online && (
                 <PayOrderButton
-                  filled
+                  filled={credit.drawMinor === 0}
+                  disabled={credit.spending}
                   orderId={booking.orderId}
                   label={t('payOnline.actionAmount', { price: copy.money(booking.payment.outstandingMinor) })}
                 />

@@ -721,13 +721,13 @@ test.describe('Who cannot book online', () => {
 
   test('a customer in debt sees what they owe and the api refuses the hold (BKG-13)', async ({ page, request }) => {
     await signInCustomerAt(page, 'test-customer-debt', bookUrl(SQUASH, day(9), 'calendar'))
-    await expect(page.getByText('Dlužíte 150 Kč. Online rezervovat můžete po zaplacení na recepci.')).toBeVisible()
+    await expect(page.getByText('Dlužíte 150 Kč. Online rezervovat můžete po zaplacení.')).toBeVisible()
     await blocked(request, 'test-customer-debt', 409, 'BOOKING_BLOCKED_DEBT')
   })
 
   test('a repeat late canceller is sent to the reception (BKG-7)', async ({ page, request }) => {
     await signInCustomerAt(page, 'test-customer-limited', bookUrl(SQUASH, day(9), 'time_slots'))
-    await expect(page.getByText('Máte 2 pozdní storna. Teď rezervujte na recepci.')).toBeVisible()
+    await expect(page.getByText(/^Máte 2 pozdní storna\. Teď rezervujte na recepci\./)).toBeVisible()
     await blocked(request, 'test-customer-limited', 409, 'BOOKING_BLOCKED_LIMIT')
   })
 

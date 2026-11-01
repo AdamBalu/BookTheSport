@@ -48,6 +48,8 @@ export const myBooking = (change: Partial<MyBookingDto> = {}): MyBookingDto => (
   benefit: null,
   passUse: null,
   voucherMinor: 0,
+  creditMinor: 0,
+  gatewayMinor: 0,
   orderId: ORDER_ID,
   siblings: [],
   status: 'confirmed_unpaid',

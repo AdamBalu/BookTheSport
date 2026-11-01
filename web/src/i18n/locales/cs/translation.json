@@ -421,7 +421,7 @@
     "CREDIT_INSUFFICIENT": "Na kreditu je k dispozici jen {{amount}}.",
     "CREDIT_UNAVAILABLE": "Kredit anonymizovaného profilu nejde použít.",
     "CREDIT_PAYOUT_OFF": "Výplata kreditu je v tomto centru vypnutá. Nic jsme nezapsali.",
-    "CREDIT_CHANGED": "Kredit se mezitím změnil. Zkontrolujte částku a zkuste to znovu.",
+    "CREDIT_CHANGED": "Zůstatek kreditu se změnil. Zkontrolujte částku.",
     "ADD_ON_NAME_TAKEN": "Doplněk s tímto názvem už u sportu je.",
     "CATALOGUE_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 50 sportů, 200 kurtů a 30 doplňků u jednoho sportu.",
     "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",
@@ -2207,7 +2207,20 @@
     "resumeTitle": "Platba už probíhá",
     "resumeBody": "Platbu {{price}} můžete dokončit na stránce platební brány, nebo ji zrušit a zvolit jinak.",
     "resume": "Pokračovat v platbě",
-    "cancelPayment": "Zrušit platbu"
+    "cancelPayment": "Zrušit platbu",
+    "credit": {
+      "balance": "Kredit · zůstatek {{price}}",
+      "spendable": "Kredit · k použití {{price}}",
+      "draws": "Použije {{price}}",
+      "keeps": "Záloha {{deposit}} zůstává na kreditu",
+      "fromCredit": "Z kreditu",
+      "drawn": "−{{price}}",
+      "rest": "Zbývá doplatit",
+      "pay": "Zaplatit kreditem {{price}}",
+      "restAtDesk": "Zbytek zaplatíte na recepci při příchodu.",
+      "restRefused": "Zbytek {{price}} teď nejde zaplatit. Vypněte kredit, nebo rezervujte na recepci.",
+      "resume": "Kredit {{price}} použijeme, až platba proběhne."
+    }
   },
   "myBookings": {
     "title": "Moje rezervace",
@@ -2263,6 +2276,8 @@
       "payment": "Platba",
       "paid": "Zaplaceno · {{price}}",
       "payAtDesk": "Na recepci · {{price}}",
+      "paidCredit": "Zaplaceno kreditem · {{price}}",
+      "paidOnline": "Zaplaceno online · {{price}}",
       "cancellationFee": "Storno poplatek",
       "noShowFee": "Poplatek za nedostavení",
       "together": "Rezervováno spolu s <b>{{resource}}</b>",
@@ -2490,7 +2505,8 @@
       "limit_one": "Máte {{count}} pozdní storno. Teď rezervujte na recepci.",
       "limit_few": "Máte {{count}} pozdní storna. Teď rezervujte na recepci.",
       "limit_other": "Máte {{count}} pozdních storen. Teď rezervujte na recepci.",
-      "other": "Online rezervace teď nejsou možné. Rezervujte prosím na recepci."
+      "other": "Online rezervace teď nejsou možné. Rezervujte prosím na recepci.",
+      "topUp": "Dobít kredit"
     }
   },
   "customers": {

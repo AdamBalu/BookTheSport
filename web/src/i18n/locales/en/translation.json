@@ -418,7 +418,7 @@
     "CREDIT_INSUFFICIENT": "Only {{amount}} of credit is available.",
     "CREDIT_UNAVAILABLE": "The credit of an anonymised profile cannot be used.",
     "CREDIT_PAYOUT_OFF": "Credit payouts are off at this centre. Nothing was recorded.",
-    "CREDIT_CHANGED": "The credit has changed in the meantime. Check the amount and try again.",
+    "CREDIT_CHANGED": "Your credit balance has changed. Check the amount.",
     "ADD_ON_NAME_TAKEN": "This sport already has an add-on with this name.",
     "CATALOGUE_LIMIT_REACHED": "Limit reached: at most 50 sports, 200 courts and 30 add-ons per sport.",
     "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
@@ -2157,7 +2157,20 @@
     "resumeTitle": "A payment is already in progress",
     "resumeBody": "You can finish the {{price}} payment on the payment gateway's page, or cancel it and choose again.",
     "resume": "Continue the payment",
-    "cancelPayment": "Cancel the payment"
+    "cancelPayment": "Cancel the payment",
+    "credit": {
+      "balance": "Credit · balance {{price}}",
+      "spendable": "Credit · available {{price}}",
+      "draws": "Uses {{price}}",
+      "keeps": "A deposit of {{deposit}} stays on your credit",
+      "fromCredit": "From credit",
+      "drawn": "−{{price}}",
+      "rest": "Left to pay",
+      "pay": "Pay with credit {{price}}",
+      "restAtDesk": "You pay the rest at the reception on arrival.",
+      "restRefused": "The remaining {{price}} can't be paid right now. Turn credit off, or book at the reception.",
+      "resume": "We use {{price}} of credit once the payment goes through."
+    }
   },
   "myBookings": {
     "title": "My bookings",
@@ -2209,6 +2222,8 @@
       "payment": "Payment",
       "paid": "Paid · {{price}}",
       "payAtDesk": "At the reception · {{price}}",
+      "paidCredit": "Paid with credit · {{price}}",
+      "paidOnline": "Paid online · {{price}}",
       "cancellationFee": "Cancellation fee",
       "noShowFee": "No-show fee",
       "together": "Booked together with <b>{{resource}}</b>",
@@ -2427,7 +2442,8 @@
       "debtOnline": "You owe {{amount}}. You can book online again once it is paid.",
       "limit_one": "You have {{count}} late cancellation. For now, book at the front desk.",
       "limit_other": "You have {{count}} late cancellations. For now, book at the front desk.",
-      "other": "Online booking is not possible right now. Please book at the front desk."
+      "other": "Online booking is not possible right now. Please book at the front desk.",
+      "topUp": "Top up credit"
     }
   },
   "customers": {

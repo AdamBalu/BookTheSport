@@ -730,6 +730,8 @@ describe('BookingsController', () => {
             emailQueued: true,
             passUse: null,
             voucherMinor: 0,
+            creditMinor: 0,
+            gatewayMinor: 0,
           },
         ],
         totalMinor: 37000,

@@ -5,6 +5,7 @@ import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
 import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
 import { currentPriceLines, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
+import type { PaidBy } from '../../sales/settlement/settlement.port'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
@@ -102,6 +103,7 @@ export interface MyBookingExtra extends MyBookingSummaryExtra {
   emailQueued: boolean
   /** What voucher money settled on it, net of refunds. */
   voucherMinor: number
+  paidBy: PaidBy
 }
 
 export const STATUSES: Record<BookingStatusValue, BookingStatusEnum> = {
@@ -231,6 +233,8 @@ export class MyBookingsMapper {
       status,
       passUse: extra.passUse,
       voucherMinor: extra.voucherMinor,
+      creditMinor: extra.paidBy.creditMinor,
+      gatewayMinor: extra.paidBy.gatewayMinor,
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       lines: this.mapLines(row),
       ...this.orderOf(row, extra.now),

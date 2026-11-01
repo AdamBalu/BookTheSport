@@ -1,5 +1,5 @@
 import { Prisma } from '../../../generated/prisma'
-import type { OutstandingRow, TenantTx } from '../settlement/settlement.port'
+import type { OutstandingRow, PaidBy, TenantTx } from '../settlement/settlement.port'
 import { AccountColumns, accountRefOf, EntryDraft, keyOf } from './posting'
 
 /*
@@ -330,6 +330,20 @@ export async function reservedUsesOf(
       AND p.created_at > (${liveSince}::timestamptz AT TIME ZONE 'UTC')
     GROUP BY p.reserved_allowance_id`
   return new Map(rows.map((row) => [row.id, minorOf(row.sum)]))
+}
+
+/** From the entries on the booking's order account, through the payment behind each: its own, or the one a refund is of. */
+export async function paidByOf(tx: TenantTx, bookingId: string): Promise<PaidBy> {
+  const rows = await tx.$queryRaw<{ tender: string; sum: bigint | null }[]>`
+    SELECT p.tender::text AS tender, SUM(e.amount_minor)::bigint AS sum
+    FROM ${ORDER_ENTRIES} ${WITH_TRANSACTION}
+      LEFT JOIN payment_refund r ON r.centre_id = e.centre_id
+        AND t.id IN (r.ledger_transaction_id, r.reversal_transaction_id)
+      JOIN payment p ON p.centre_id = e.centre_id AND (p.ledger_transaction_id = t.id OR p.id = r.payment_id)
+    WHERE ${OF_THE_CENTRE} AND e.booking_id = ${bookingId}::uuid AND p.tender IN ('credit', 'gateway')
+    GROUP BY p.tender`
+  const of = (tender: string) => negate(minorOf(rows.find((row) => row.tender === tender)?.sum ?? null))
+  return { creditMinor: of('credit'), gatewayMinor: of('gateway') }
 }
 
 /** What a booking's pass and voucher stand at, read back from its entries (passes design §5). */

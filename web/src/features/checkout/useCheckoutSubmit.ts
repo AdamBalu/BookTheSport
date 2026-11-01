@@ -11,7 +11,15 @@ import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiErr
 import { leavePage } from 'src/utils/leavePage'
 
 import { storeChoice } from './checkout.choice'
-import { type Checkout, checkoutQuery, goneAddOns, priceQuery } from './checkout.queries'
+import {
+  type Checkout,
+  checkoutQuery,
+  creditDrawOf,
+  goneAddOns,
+  invalidatePrices,
+  payableMethods,
+  priceQuery,
+} from './checkout.queries'
 import { type CheckoutValues, chosenAddOns } from './checkout.schema'
 
 import type { useCheckoutCards } from './useCheckoutCards'
@@ -22,6 +30,7 @@ type CheckoutSubmitOptions = {
   checkout: Checkout
   cards: ReturnType<typeof useCheckoutCards>
   method: CheckoutMethodState
+  creditOn: boolean
   getValues: UseFormGetValues<CheckoutValues>
   setValue: UseFormSetValue<CheckoutValues>
   onSettle: (change: Partial<Checkout>) => void
@@ -36,6 +45,7 @@ export const useCheckoutSubmit = ({
   checkout,
   cards,
   method,
+  creditOn,
   getValues,
   setValue,
   onSettle,
@@ -49,6 +59,7 @@ export const useCheckoutSubmit = ({
   const [gone, setGone] = useState<string[]>([])
   const [goneNotice, setGoneNotice] = useState<string[]>([])
   const [gatewayDown, setGatewayDown] = useState(false)
+  const [creditChanged, setCreditChanged] = useState(false)
   const [checking, setChecking] = useState(false)
   const confirm = useBookingsConfirm()
   const pay = useOrderPaymentsPay()
@@ -84,6 +95,9 @@ export const useCheckoutSubmit = ({
       setGatewayDown(true)
     } else if (code === 'PAYMENT_ATTEMPTS_EXCEEDED') {
       method.attemptsRanOut()
+    } else if (code === 'CREDIT_CHANGED') {
+      setCreditChanged(true)
+      await invalidatePrices(queryClient)
     } else if (code === 'PAYMENT_IN_PROGRESS') {
       await queryClient.invalidateQueries({ queryKey: checkoutQuery(order.orderId).queryKey })
     } else if (!(await dropGone())) {
@@ -95,10 +109,12 @@ export const useCheckoutSubmit = ({
     setChangedTotal(null)
     setGoneNotice([])
     setGatewayDown(false)
+    setCreditChanged(false)
     cards.clearNotes()
     setChecking(true)
     try {
       const quote = await queryClient.query(priceQuery(cards.request))
+      const expectedMinor = creditDrawOf(quote.checkout, creditOn)
       const choices = {
         addOns: Object.entries(chosenAddOns(getValues('addOns'))).flatMap(([bookingId, addOns]) =>
           addOns.map((addOn) => ({ bookingId, ...addOn })),
@@ -111,6 +127,7 @@ export const useCheckoutSubmit = ({
             expectedRemainderMinor: quote.benefit?.remainderMinor ?? quote.totalMinor,
           },
         }),
+        ...(expectedMinor > 0 && { credit: { expectedMinor } }),
       }
       if (method.channel) {
         const { redirectUrl } = await pay.mutateAsync({
@@ -121,6 +138,7 @@ export const useCheckoutSubmit = ({
           orderId: order.orderId,
           method: method.channel,
           cards: cards.chosen,
+          credit: creditOn,
           addOns: getValues('addOns'),
         })
         onSettle({ paying: true })
@@ -129,7 +147,10 @@ export const useCheckoutSubmit = ({
       }
       const confirmed = await confirm.mutateAsync({
         orderId: order.orderId,
-        data: { ...choices, remainder: 'pay_later' },
+        data: {
+          ...choices,
+          remainder: payableMethods(quote.checkout, creditOn).includes('credit') ? 'credit' : 'pay_later',
+        },
       })
       queryClient.setQueryData(getMyOrdersGetQueryKey(order.orderId), confirmed)
       invalidateAvailability(queryClient)
@@ -141,5 +162,5 @@ export const useCheckoutSubmit = ({
     }
   }
 
-  return { submit, termsVersion, changedTotal, gone, goneNotice, gatewayDown, checking }
+  return { submit, termsVersion, changedTotal, gone, goneNotice, gatewayDown, creditChanged, checking }
 }

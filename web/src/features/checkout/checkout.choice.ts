@@ -11,6 +11,7 @@ const choiceSchema = z.object({
   orderId: z.string(),
   method: z.enum([...Object.values(PaymentChannel), RemainderMethod.pay_later]),
   cards: z.object({ providerId: z.string(), cards: z.int().min(1) }).nullable(),
+  credit: z.boolean(),
   addOns: checkoutSchema.shape.addOns,
 })
 

@@ -17636,6 +17636,12 @@
           "voucherMinor": {
             "type": "integer"
           },
+          "creditMinor": {
+            "type": "integer"
+          },
+          "gatewayMinor": {
+            "type": "integer"
+          },
           "qrToken": {
             "type": "string",
             "nullable": true
@@ -17674,6 +17680,8 @@
           "benefit",
           "passUse",
           "voucherMinor",
+          "creditMinor",
+          "gatewayMinor",
           "qrToken",
           "cancellation",
           "emailQueued"

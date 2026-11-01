@@ -546,6 +546,12 @@ describe('Online credit', () => {
       expect(await balanceOf()).toBe(0)
       const [payment] = await creditPaymentsOf(held.orderId)
       expect(payment?.amountMinor).toBe(10_000)
+      const [desk] = await bookingsOf(held.orderId)
+      const deskDetail = await request(server())
+        .get(url(`/me/bookings/${desk?.id ?? ''}`))
+        .set(as('test-customer'))
+        .expect(200)
+      expect(deskDetail.body).toEqual(expect.objectContaining({ creditMinor: 10_000, gatewayMinor: 0 }))
     })
 
     it('credit + desk is refused where pay later is not allowed, and nothing is drawn', async () => {

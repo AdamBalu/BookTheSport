@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 
 import { useWalletTopUp as useTopUpMutation } from 'src/api/endpoints/credit/credit'
+import { useWalletRefresh } from 'src/components/credit/useWalletRefresh'
 import { useLeaveForGateway } from 'src/components/payment/useLeaveForGateway'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { deviceWallet } from 'src/utils/deviceWallet'
-
-import { useWalletRefresh } from './useWalletRefresh'
 
 import type { ErrorCode } from 'src/api/model'
 

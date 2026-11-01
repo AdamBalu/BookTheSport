@@ -93,6 +93,10 @@ export const openCheckout = async (
   await signInCustomerAt(page, user, bookUrl(SQUASH, date, 'calendar', blocksParam(blocks)))
   await page.getByRole('button', { name: 'Pokračovat' }).click()
   await page.waitForURL(/\/book\/checkout\/[0-9a-f-]{36}$/)
+  // These cases are about the cards: a seeded balance would pay what they leave (G-KC3), so its tile goes off.
+  await page.getByText(/^Kurty? držíme ještě/).waitFor()
+  const credit = page.getByRole('checkbox', { name: /^Kredit/ })
+  if ((await credit.count()) > 0 && (await credit.isChecked())) await credit.uncheck({ force: true })
   return page.url().split('/').pop() ?? ''
 }
 

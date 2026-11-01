@@ -2,13 +2,14 @@ import { useTranslation } from 'react-i18next'
 import { Button, Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
+import { debtDrawMinor } from 'src/components/credit/debtDraw'
+import { usePayDebtsFromCredit } from 'src/components/credit/usePayDebtsFromCredit'
 import { AlertIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { PaperButton } from 'src/components/PaperButton'
 import { usePayOnline } from 'src/components/payment/usePayOnline'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 
-import { usePayDebtsFromCredit } from './usePayDebtsFromCredit'
 import { debtName } from './wallet.format'
 import { CentredCaption, DebtActions, Group } from './WalletView.styles'
 
@@ -50,8 +51,8 @@ export const DebtButtons = ({ wallet }: { wallet: WalletDto }) => {
   const money = useMoney()
   const { spending, payFromCredit } = usePayDebtsFromCredit()
   const { paying, payDebts } = usePayOnline()
-  const { debtMinor, availableMinor, topUp } = wallet
-  const draw = Math.min(availableMinor, debtMinor)
+  const { debtMinor, topUp } = wallet
+  const draw = debtDrawMinor(wallet)
   const rest = debtMinor - draw
   if (draw === 0 && !topUp.online) return null
   return (

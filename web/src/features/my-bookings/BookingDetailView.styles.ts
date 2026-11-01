@@ -101,6 +101,14 @@ export const DetailRow = styled(ListRow)(({ theme }) => ({ paddingRight: theme.s
 
 export const Value = styled('span')({ fontVariantNumeric: 'tabular-nums', textAlign: 'right' })
 
+// Mockup .py-amt: the lines of "Platba", at the row's end.
+export const PaymentBadges = styled('span')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-end',
+  gap: theme.spacing(2),
+}))
+
 export const Label = styled('span')(({ theme }) => ({ flex: 1, color: theme.vars.palette.text.secondary }))
 
 export const Together = styled('span')({ flex: 1, minWidth: 0 })

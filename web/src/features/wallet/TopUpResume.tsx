@@ -6,13 +6,13 @@ import { Button, Typography } from '@mui/material'
 import { useMyPaymentsCancel, useMyPaymentsGet } from 'src/api/endpoints/payments/payments'
 import { PAYMENT_RETURN_ROUTE } from 'src/app/routes'
 import { useMoney } from 'src/centre/useMoney'
+import { useWalletRefresh } from 'src/components/credit/useWalletRefresh'
 import { InfoIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { errorMessageKey } from 'src/utils/apiError'
 import { leavePage } from 'src/utils/leavePage'
 
-import { useWalletRefresh } from './useWalletRefresh'
 import { DebtActions, Group } from './WalletView.styles'
 
 type TopUpResumeProps = { paymentId: string; onEnded: () => void }

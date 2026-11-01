@@ -409,7 +409,7 @@ describe('WalletView', () => {
       const user = userEvent.setup()
       renderWithProviders(<WalletView />)
       await user.click(await screen.findByRole('button', { name: /^Pay from credit CZK\s185$/ }))
-      expect(await screen.findByText(/credit has changed/i)).toBeInTheDocument()
+      expect(await screen.findByText(/credit balance has changed/i)).toBeInTheDocument()
       expect(await screen.findByRole('button', { name: /^Pay from credit CZK\s50$/ })).toBeInTheDocument()
     })
   })
