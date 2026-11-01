@@ -1,7 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsInt, IsUUID, Max, Min, ValidateNested } from 'class-validator'
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsUUID,
+  Max,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator'
 
+import { PaymentChannelEnum } from '../../booking/bookings/booking-payment.service'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { HoldingMembershipDto, HoldingPassDto, HoldingVoucherDto } from '../../products/holdings/holdings.dto'
 import { RecordedPaymentsDto } from '../desk/desk-payments.dto'
@@ -56,6 +68,37 @@ export class RecordProductSaleDto {
   @ValidateNested({ each: true })
   @Type(() => ProductSaleTenderDto)
   tenders: ProductSaleTenderDto[]
+}
+
+/** `POST /me/product-orders` (passes design §7). What it costs comes from the server (XC-8). */
+export class ProductOrderReqDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  productId: string
+
+  @ApiProperty({ enum: PaymentChannelEnum, enumName: 'PaymentChannel' })
+  @IsEnum(PaymentChannelEnum)
+  channel: PaymentChannelEnum
+
+  /** The centre's terms version when 409 TERMS_CONSENT_REQUIRED named it; null otherwise. */
+  @ApiProperty({ type: 'integer', nullable: true, minimum: 1 })
+  @ValidateIf((_dto: ProductOrderReqDto, value: unknown) => value !== null)
+  @IsInt()
+  @Min(1)
+  acceptTermsVersion: number | null
+}
+
+export class ProductOrderStartDto {
+  @ApiProperty({ format: 'uuid' })
+  paymentId: string
+
+  /** null when no gateway is needed: credit paid it whole (task V14). */
+  @ApiProperty({ type: String, nullable: true })
+  redirectUrl: string | null
+
+  /** Whether the holding already exists; otherwise it comes with `PAID`. */
+  @ApiProperty()
+  fulfilled: boolean
 }
 
 export class ProductSaleDto {

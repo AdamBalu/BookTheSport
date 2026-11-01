@@ -121,4 +121,8 @@ export class MyPaymentDto {
   /** The money went on the customer's credit: the return page says so and reads the new balance (credit design §4). */
   @ApiProperty()
   topUp: boolean
+
+  /** Raw text (XC-19): what this payment bought, as sold; null when it paid for no product (passes design §8.3). */
+  @ApiProperty({ type: String, nullable: true })
+  productName: string | null
 }

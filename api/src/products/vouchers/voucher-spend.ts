@@ -22,13 +22,7 @@ export class VoucherSpendService {
   ) {}
 
   async spend(tx: TenantTx, voucherId: string, input: VoucherSpend): Promise<Payment> {
-    const [voucher] = await tx.$queryRaw<{ voidedAt: Date | null }[]>`
-      SELECT v.voided_at AS "voidedAt" FROM product_gift_voucher v
-      WHERE v.centre_id = app_current_centre_id() AND v.id = ${voucherId}::uuid
-      FOR NO KEY UPDATE`
-    if (!voucher) throw new Error('A voucher that passed the gate is still there.')
-    const availableMinor =
-      voucher.voidedAt === null ? await this.ledger.voucherAvailable(tx, voucherId, input.paidAt) : 0
+    const availableMinor = await this.available(tx, voucherId, input.paidAt)
     if (input.amountMinor > availableMinor)
       throw new AppException(
         HttpStatus.BAD_REQUEST,
@@ -43,5 +37,15 @@ export class VoucherSpendService {
       roundingMinor: 0,
       tenderedMinor: null,
     })
+  }
+
+  /** What it can spend now, 0 once voided, with its row locked until the transaction ends. */
+  async available(tx: TenantTx, voucherId: string, now: Date): Promise<number> {
+    const [voucher] = await tx.$queryRaw<{ voidedAt: Date | null }[]>`
+      SELECT v.voided_at AS "voidedAt" FROM product_gift_voucher v
+      WHERE v.centre_id = app_current_centre_id() AND v.id = ${voucherId}::uuid
+      FOR NO KEY UPDATE`
+    if (!voucher) throw new Error('A voucher that passed the gate is still there.')
+    return voucher.voidedAt === null ? this.ledger.voucherAvailable(tx, voucherId, now) : 0
   }
 }

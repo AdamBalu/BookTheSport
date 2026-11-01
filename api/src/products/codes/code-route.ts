@@ -34,9 +34,36 @@ class CodeRouteInterceptor implements NestInterceptor {
   }
 }
 
+/** A wrong code counted once the route's own tenant transaction has rolled back. */
+@Injectable()
+class CodeCountInterceptor implements NestInterceptor {
+  constructor(
+    private readonly centres: CentreContextStore,
+    private readonly attempts: CodeAttemptsService,
+  ) {}
+
+  intercept(_context: unknown, next: CallHandler): Observable<unknown> {
+    return next.handle().pipe(
+      catchError((err: unknown) => {
+        const centre = this.centres.get()
+        return err instanceof WrongCodeException && centre
+          ? from(this.attempts.fail(centre.id, err.actor)).pipe(mergeMap(() => throwError(() => err)))
+          : throwError(() => err)
+      }),
+    )
+  }
+}
+
 /**
  * A route whose body may hold a code (passes design §2.6): one tenant transaction as usual, a wrong code counted after
  * it, and the body never logged. The body's code must go through `CodeGate`.
  */
 export const CodeRoute = () =>
   applyDecorators(ManualTenantTransaction(), NoBodyLog(), UseInterceptors(CodeRouteInterceptor))
+
+/**
+ * The same for a route that calls the gateway, which no transaction may span (passes design §8.6): the service opens its
+ * own transaction, and a wrong code is counted after that has rolled back.
+ */
+export const GatewayCodeRoute = () =>
+  applyDecorators(ManualTenantTransaction(), NoBodyLog(), UseInterceptors(CodeCountInterceptor))

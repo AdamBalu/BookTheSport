@@ -9448,6 +9448,67 @@
         ]
       }
     },
+    "/me/product-orders": {
+      "post": {
+        "operationId": "MyProductOrders_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductOrderReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductOrderStartDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/bookings/orders/{orderId}/pay": {
       "post": {
         "operationId": "OrderPayments_pay",
@@ -26880,6 +26941,10 @@
           },
           "topUp": {
             "type": "boolean"
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -26898,7 +26963,8 @@
           "holdExpiresAt",
           "documents",
           "refunds",
-          "topUp"
+          "topUp",
+          "productName"
         ]
       },
       "MyPaymentPage": {
@@ -26939,6 +27005,53 @@
           "google_pay"
         ]
       },
+      "ProductOrderReqDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentChannel"
+              }
+            ]
+          },
+          "acceptTermsVersion": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "productId",
+          "channel",
+          "acceptTermsVersion"
+        ]
+      },
+      "ProductOrderStartDto": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "fulfilled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paymentId",
+          "redirectUrl",
+          "fulfilled"
+        ]
+      },
       "PayOrderDto": {
         "type": "object",
         "properties": {
@@ -26963,6 +27076,23 @@
           },
           "credit": {
             "$ref": "#/components/schemas/CreditDrawReqDto"
+          },
+          "discountCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "voucherCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "pass": {
+            "$ref": "#/components/schemas/ConfirmPassReqDto"
+          },
+          "expectedRemainderMinor": {
+            "type": "integer",
+            "minimum": 0
           },
           "channel": {
             "allOf": [

@@ -369,6 +369,15 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V11: merge count names are `passes`, `productMemberships`, `vouchers`, `codeRedemptions`; `memberships` stays the core's group rows. `membership_expiry` is a private step of `ProductsWorkTask`, so `ProductsCronModule` needs no new provider. "Same group" is `product.grantsGroupId`, shared by sweep and source in `memberships/later-membership.ts`.
 - V11: the guards already pass a restore (V0), so "restore's flag list" needed no code: `snapshots` gains the round trip. The restore caption gains "permanentky a poukazy" in cs and en.
 
+- V9: `confirmPaid` reads what it reserved under the locks before it writes anything: credit, then the pass (`ProductsTenders.applies`), then the voucher (`VoucherSpendService.available`), the same order `confirm` takes them. A shortfall answers `too_late` with no write, logged as `TENDER_SHORT_AT_PAID`, so nothing has to undo a half-confirmed order, and the money's transaction never dies on a 409 to be retried forever.
+- V9: the draw at `PAID` is the stored plan, court by court. `apply` walks only the courts the plan covers (for `confirm` too), because uses given back while the payment was in flight would otherwise cover a court the customer already paid the gateway for, and the money would go back as surplus.
+- V9: `/pay` is `@GatewayCodeRoute()`, not `@CodeRoute()` as V3's note asked: `@CodeRoute()` wraps the handler in a tenant transaction, and the gateway must be called outside any (§8.6). The new decorator only counts a wrong code, after the service's own transaction has rolled back.
+- V9: a discount at `PAID` is `CodeGate.redeemPaid`: the row alone, no `version` guard and no limit (§4.1), with the centre as an argument, since a notification has no resolved one.
+- V9: `fulfilOrders` runs for every payment with no `heldOrderId`, beside `chargeTopUp`, before the surplus read. A debt's orders have no `product` line, so for them it is one more read and nothing else.
+- V9: terms moved to `ConsentService.termsToAccept` and `.acceptTerms`, so a product and a booking refuse alike (409 `TERMS_CONSENT_REQUIRED`, the version in `details`). `assertPayerReachable` moved to `PaymentsService`, shared with the top-up.
+- V9: the gateway's label is the product's name cut to 16 characters and trimmed. "Moje platby" reads the line's `label` as sold (`MyPaymentDto.productName`).
+- V9: `GET /me/products` answers [] with no active gateway account or an incomplete company, what the route would refuse on anyway (§8.3, "no gateway → not offered"). **V14 widens this:** credit covering the price also offers it.
+
 ### Deviations
 
 - M2 was wrong, and so is §15 case 1: **the hold already enforces the activity's horizon for every customer.** `assertWindowsBookable` resolves with `audience: customer`, whose `customerLastDate` empties `bookable` past the horizon, and `bookings.e2e-spec` has pinned it ("past, beyond the horizon, closed hours"); that test passes on `4b65bcb6`, before this task. So V4 adds no second check to `assertBookable`, and no existing test changes. What really stood in MEM-1's way is the opposite: that same cut would have refused a member's wider date. `AvailabilityQuery` gains `lastDate`, passed by the hold, the confirmation and the picker reads; `test/booking/horizon.e2e-spec.ts` pins both. `watches.service.ts` needed no change, since it goes through `getSlots`.
@@ -404,6 +413,11 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V11 (G-V14): subject and body follow the drawing, as decided. The second sentence goes when the product isn't on sale (`isOnSale`) and names only "v účtu" or "na recepci" when it is sold in one place, as the G-V14 note proposed. The drawn button links to `/passes`: W2 must use that route or change `PASSES_PATH` in `membership-mail.source.ts`.
 - V11: the customer's blocker line (`account.data.blocker.pass`) has no frame of its own; it uses the blocker notice as drawn in G-D1, with the same sentence shape as credit. Added in web in this commit because `BlockerText` otherwise fell through to the debt sentence with 0 Kč.
 
+- V9 departs from V3's note in name only: `@GatewayCodeRoute()` is `ManualTenantTransaction`, `NoBodyLog` and the counting interceptor. The inventory test now lists `POST /bookings/orders/{orderId}/pay`; `codes/code-route` stays the one file `products-public-surface` admits for it.
+- V9 widens `Payment.checkoutSnapshot` as M7 asks: `pass` (`passId`, `allowanceId`, `usesNeeded`, per-court uses and cover), `voucher` (`voucherId`, `amountMinor`), `discountCodeId`. §4.1's shape had no `allowanceId` or `usesNeeded`; the reservation and the comparison at `PAID` need them. `snapshotOf` reads a snapshot written before this task as having none of the three. No code and no last four.
+- V9 adds `allowanceId` to `PassOffer` (internal, in no DTO), for `Payment.reservedAllowanceId`.
+- V9: `POST /me/product-orders` takes no `credit` yet, `redirectUrl` is always set and `fulfilled` always false: V14's Files name them. `ProductOrderStartDto` already has §7's nullable shape, so V14 changes no contract there.
+
 ### Tradeoffs
 
 - V4: §15 case 8's readers needed no change. `MyOrdersService.toDto` answers 404 for an order with no booking, `/me/bookings` and `CustomerBookingsReader` read bookings, and debt reads entries, of which an unfulfilled order has none. `fulfilment.e2e-spec` pins them. `exportBookingData` lists a product order's lines, which is correct: it is the person's data.
@@ -424,6 +438,11 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V5: a prepay customer can now hold whenever the activity takes vouchers, and leaves that hold if they have no code. It costs a hold's minutes, and §4.1 asks for it because a voucher cannot be known at hold time.
 - V11: `product_code_attempt` doesn't move on a merge. Attempts are pruned within the hour and block per address as well, so a duplicate's few minutes of history aren't worth a step; an erasure still reaches them through the merged ids.
 
+- V9: an activity's `pass` switch turned off while a payment is in flight reads as a shortfall at `PAID`: the booking is not confirmed and the whole gateway amount goes back, since `applies` is `apply`'s own check. Safe and rare. A voucher has no such recheck: its switch is read only at the start.
+- V9: a membership whose group gained an open-ended row between the start and `PAID` fails `fulfil` on the overlap constraint, so the money's transaction rolls back and reconcile retries it, loudly, until staff end that row. `createOrder` refuses it at the start; only staff can open that window, of minutes.
+- V9: an online voucher waits for `products-work` (every 5 minutes), as §8.5 has it; only the desk calls `prepare` straight after the commit. Holdings read `preparing` until then.
+- V9: while a payment is live, `GET /bookings/orders/:id`'s `price` is the stored draft with its total, and `pendingPayment` names only `creditDrawMinor`. No figures were added for the pass or the voucher, because the resume screen shows no amount today. If W3 wants one, `GET /me/payments/:id` has what the gateway takes.
+
 ### Open questions
 
 - V4, for V7, V9 and W2: `PRODUCT_NOT_ON_SALE` has no cs or en copy in `web/` yet (`errors.*`), because no route answers it until V7 and V9. Whichever web task first shows a sale adds it.
@@ -442,3 +461,6 @@ Fresh `code-quality-engineer` or `/code-review` over the whole card, given the R
 - V5, for V8: a pass-covered or voucher-paid booking can be cancelled now, and until V8 lands its refund walk refuses (`tenderRefund`'s `voucher` row) or reads the pass's money as settled. V8 closes it; nobody can reach it in the UI before W3.
 - V11, for the owner: the design says the reminder honours "Konec studentského statusu a členství", but that switch was never built (notifications plan D2 left it out; only `CustomerProfile.reminderEmails` exists, labelled for booking reminders, and the student status mail reads no setting). V11 reads `reminderEmails`, so someone who turned off booking reminders also gets no membership reminder. Building the drawn second switch needs a column, a DTO field and a web row; it was not done here.
 - V11, for web: `AnonymiseCustomerDialog` sends only `acceptDebt`, so a customer with a pass of value (as with credit, already) answers 409 and the error copy names only bookings and fees. The api takes `acceptPass` and `acceptCredit`, and the preview has `passMinor` and `creditMinor`; no task owns the dialog's half.
+
+- V9, follow-up, not caused here: `test/pg/online-credit-concurrency` "two parallel checkouts on one balance" fails on a plain 409 from a parallel `hold()`, reproducibly, also on `5f611138` without this task's commit. For QE's pg run.
+- V9, for V13: seed products with `soldOnline`; the shop reads empty at sever (no gateway), and at jih only once its company and series are seeded, which T9 does.

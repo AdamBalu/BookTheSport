@@ -33,7 +33,15 @@ export const MY_PAYMENT_SELECT = {
       bookingId: true,
       orderDuePart: { select: { purpose: true } },
       booking: { select: COURT_SELECT },
-      order: { select: { lines: { where: { kind: OrderLineKind.credit_top_up }, select: { id: true }, take: 1 } } },
+      order: {
+        select: {
+          lines: {
+            where: { kind: { in: [OrderLineKind.credit_top_up, OrderLineKind.product] } },
+            select: { kind: true, label: true },
+            orderBy: { id: 'asc' },
+          },
+        },
+      },
     },
     orderBy: { id: 'asc' },
   },
@@ -73,6 +81,7 @@ export class PaymentMapper {
 
   mapMyPaymentToDto(row: MyPaymentRow): MyPaymentDto {
     const lateMoney = row.refunds.some((refund) => refund.reason === RefundReason.payment_too_late)
+    const lines = row.parts.flatMap((part) => part.order.lines)
     return {
       id: row.id,
       status: row.status,
@@ -89,7 +98,8 @@ export class PaymentMapper {
       holdExpiresAt: row.heldOrder?.bookings[0]?.holdExpiresAt ?? null,
       documents: row.documents.map((document) => this.desk.mapDocumentToDto(document)),
       refunds: row.refunds.map(({ amountMinor, target, status, tender }) => ({ amountMinor, target, status, tender })),
-      topUp: row.parts.some((part) => part.order.lines.length > 0),
+      topUp: lines.some((line) => line.kind === OrderLineKind.credit_top_up),
+      productName: lines.find((line) => line.kind === OrderLineKind.product)?.label ?? null,
     }
   }
 

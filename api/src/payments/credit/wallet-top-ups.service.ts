@@ -1,7 +1,5 @@
-import { HttpStatus, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 
-import { ErrorCodeEnum } from '../../common/dto/error.dto'
-import { AppException } from '../../common/exceptions/app.exception'
 import { CreditService } from '../../sales/credit/credit.service'
 import { CreditTopUpsService } from '../../sales/credit/credit-top-ups.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
@@ -30,16 +28,11 @@ export class WalletTopUpsService {
       if (!centre) throw new Error('A credit route ran without a resolved centre.')
       const { profileId, accountId } = await this.payments.payingCaller(tx)
       assertTopUpAmount(await this.credit.rules(tx), amountMinor, centre.currency)
-      const { emailNormalized, phoneE164 } = await tx.customerProfile.findUniqueOrThrow({
-        where: { id: profileId },
-        select: { emailNormalized: true, phoneE164: true },
-      })
-      if (emailNormalized === null && phoneE164 === null)
-        throw new AppException(
-          HttpStatus.CONFLICT,
-          ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE,
-          'The payment gateway needs an e-mail or a phone number. Add one to your profile, or top up at the reception.',
-        )
+      await this.payments.assertPayerReachable(
+        tx,
+        profileId,
+        'The payment gateway needs an e-mail or a phone number. Add one to your profile, or top up at the reception.',
+      )
       await this.payments.lockPayer(tx, profileId)
       const { orderId, duePartId } = await this.topUps.create(tx, {
         profileId,

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common'
 
 import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
+import { CompanyModule } from '../centre/company/company.module'
 import { CustomerModule } from '../customer/customer.module'
 import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
@@ -41,6 +42,7 @@ import { VoucherSpendService } from './vouchers/voucher-spend'
   imports: [
     AuditModule,
     AuthModule,
+    CompanyModule,
     CustomerModule,
     DocumentsModule,
     LoggingModule,

@@ -26,7 +26,7 @@ export interface PassContext {
 export interface TenderQuote {
   key: string
   minutes: number
-  quote: Quote
+  quote: Omit<Quote, 'trace'>
   cardsMinor: number
 }
 
@@ -38,6 +38,18 @@ export interface CheckoutVoucher {
   reservedMinor: number
   amountMinor: number
   remainingAfterMinor: number
+}
+
+/** What `apply` draws: a plan just read, or the one a gateway payment stored (§4.1). */
+export interface TendersToApply {
+  pass: Pick<PassOffer, 'passId' | 'usesNeeded' | 'courts'> | null
+  voucher: Pick<CheckoutVoucher, 'voucherId' | 'amountMinor'> | null
+  remainderMinor: number
+}
+
+/** Whose money and on what, for `apply` and the check before it. */
+export interface TenderContext extends PassContext {
+  courts: readonly TenderQuote[]
 }
 
 /** Steps 2 and 3 for these courts, and what they leave. */
@@ -61,7 +73,7 @@ const coverageCourtOf = ({ key, minutes, quote }: TenderQuote) => ({
 })
 
 /** What step 2 takes of each court: the pass's covered sum or the cards'. */
-const tenderCourtsOf = (courts: readonly TenderQuote[], pass: PassOffer | null) =>
+const tenderCourtsOf = (courts: readonly TenderQuote[], pass: TendersToApply['pass']) =>
   courts.map(({ key, quote, cardsMinor }) => ({
     key,
     totalMinor: quote.totalMinor,
@@ -150,15 +162,32 @@ export class CheckoutTendersService {
   }
 
   /**
-   * The confirmation's tenders (§4.1), after the charge: the pass's settlements, then the voucher across what they leave of
-   * the courts in display order, each under its own lock. The answer is the voucher's payment, for its receipt after
-   * `syncPaid`.
+   * Whether what a gateway payment reserved can still be drawn, under the pass's and the voucher's locks, which `apply` then
+   * holds on to (§4.1). False only after a restore, a void or a mistaken direct write: `confirmPaid` then revives nothing.
+   */
+  async stillAvailable(tx: TenantTx, { pass, voucher }: TendersToApply, ctx: TenderContext): Promise<boolean> {
+    if (pass !== null && !(await this.products.applies(tx, await this.passDraw(tx, pass, ctx), ctx.now))) return false
+    if (voucher === null) return true
+    return voucher.amountMinor <= (await this.vouchers.available(tx, voucher.voucherId, ctx.now))
+  }
+
+  /**
+   * The tenders of a confirmation, or of `PAID` from the stored plan (§4.1), after the charge: the pass's settlements, then
+   * the voucher across what they leave of the courts in display order, each under its own lock. The answer is the voucher's
+   * payment, for its receipt after `syncPaid`.
    */
   async apply(
     tx: TenantTx,
-    { pass, voucher, remainderMinor }: CheckoutTenders,
-    ctx: PassContext & { orderId: string; centreId: string; updatedBy: string; courts: readonly TenderQuote[] },
+    { pass, voucher, remainderMinor }: TendersToApply,
+    ctx: TenderContext & {
+      orderId: string
+      centreId: string
+      updatedBy: string | null
+      /** The customer, confirming; nobody in person at `PAID`, which also passes on the gateway payment's mode. */
+      paid?: { actor: { kind: ActorKind; staffId: null }; testMode: boolean }
+    },
   ): Promise<Payment | null> {
+    const actor = ctx.paid?.actor ?? CUSTOMER
     const voucherMinor = voucher?.amountMinor ?? 0
     if (pass === null && voucherMinor === 0) return null
     const { id: duePartId } = await tx.orderDuePart.findFirstOrThrow({
@@ -168,18 +197,8 @@ export class CheckoutTendersService {
     if (pass !== null)
       await this.products.apply(
         tx,
-        {
-          holderIds: await this.holdersOf(tx, ctx.profileId),
-          activityId: ctx.activityId,
-          date: ctx.date,
-          passId: pass.passId,
-          expectedUses: pass.usesNeeded,
-          orderId: ctx.orderId,
-          duePartId,
-          centreId: ctx.centreId,
-          courts: ctx.courts.map(coverageCourtOf),
-        },
-        CUSTOMER,
+        { ...(await this.passDraw(tx, pass, ctx)), orderId: ctx.orderId, duePartId, centreId: ctx.centreId },
+        actor,
         ctx.now,
       )
     if (voucher === null || voucherMinor === 0) return null
@@ -198,10 +217,10 @@ export class CheckoutTendersService {
         profileId: ctx.profileId,
         parts,
         amountMinor: voucherMinor,
-        actor: CUSTOMER,
+        actor,
         updatedBy: ctx.updatedBy,
         clientRequestId: null,
-        testMode: false,
+        testMode: ctx.paid?.testMode ?? false,
         paidAt: ctx.now,
       })
       .catch((err: unknown) => {
@@ -210,6 +229,18 @@ export class CheckoutTendersService {
           throw tendersChanged(voucherMinor + remainderMinor - Number(err.details?.[0] ?? 0))
         throw err
       })
+  }
+
+  /** The courts the plan covers and no others: uses given back meanwhile must not cover a court the customer paid for. */
+  private async passDraw(tx: TenantTx, pass: NonNullable<TendersToApply['pass']>, ctx: TenderContext) {
+    return {
+      holderIds: await this.holdersOf(tx, ctx.profileId),
+      activityId: ctx.activityId,
+      date: ctx.date,
+      passId: pass.passId,
+      expectedUses: pass.usesNeeded,
+      courts: ctx.courts.filter(({ key }) => pass.courts.some((court) => court.key === key)).map(coverageCourtOf),
+    }
   }
 
   private async holdersOf(tx: TenantTx, profileId: string): Promise<string[]> {

@@ -11,6 +11,7 @@ import {
 import { BookingPaymentService } from '../booking/bookings/booking-payment.service'
 import { BookingSettlementService } from '../booking/settlement/booking-settlement.service'
 import { CustomLogger } from '../logging/logger.service'
+import { ProductSalesService } from '../products/sales/product-sales.service'
 import { BillingService } from '../sales/billing/billing.service'
 import { CreditTopUpsService } from '../sales/credit/credit-top-ups.service'
 import { LedgerService } from '../sales/ledger/ledger.service'
@@ -78,6 +79,7 @@ export class PaymentConfirmer {
     private readonly ledger: LedgerService,
     private readonly settlement: BookingSettlementService,
     private readonly topUps: CreditTopUpsService,
+    private readonly products: ProductSalesService,
     private readonly logger: CustomLogger,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
@@ -168,7 +170,10 @@ export class PaymentConfirmer {
     if (count === 0) return GatewayEventOutcome.duplicate
     // Named point (credit design §8.1, passes design §9): for a payment with no `heldOrderId`, what must exist before
     // the money is allocated goes here: a top-up's charge, a product's fulfilment.
-    if (payment.heldOrderId === null) await this.chargeTopUp(tx, payment, now)
+    if (payment.heldOrderId === null) {
+      await this.chargeTopUp(tx, payment, now)
+      await this.fulfilOrders(tx, payment, now)
+    }
     const held =
       payment.heldOrderId === null
         ? null
@@ -234,6 +239,20 @@ export class PaymentConfirmer {
       SYSTEM,
       now,
     )
+  }
+
+  /**
+   * What the payment's orders sold, delivered before the money is allocated (passes design §8.3, PV4), so the charge exists
+   * for it to settle. Nothing scarce is held, so a product paid after a local `cancelled` is still delivered. A line already
+   * delivered reads `already`: the unique line and the order's lock turn a second caller into a no-op, not an error.
+   */
+  private async fulfilOrders(tx: TenantTx, payment: ConfirmablePayment, now: Date): Promise<void> {
+    const lines = await tx.orderLine.findMany({
+      where: { orderId: { in: payment.parts.map((part) => part.orderId) }, kind: OrderLineKind.product },
+      select: { uid: true, orderId: true },
+      orderBy: { id: 'asc' },
+    })
+    for (const { uid, orderId } of lines) await this.products.fulfil(tx, { orderId, lineId: uid, actor: SYSTEM, now })
   }
 
   /**

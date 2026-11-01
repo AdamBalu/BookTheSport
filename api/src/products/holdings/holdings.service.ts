@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { Prisma, ProductKind, ProductStatus } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { fromLocalDate, LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
+import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { mergedProfileIds } from '../../customer/merged-profiles'
@@ -37,6 +38,7 @@ export class HoldingsService {
     private readonly centres: CentreContextStore,
     private readonly ledger: LedgerService,
     private readonly groups: GroupMembershipsService,
+    private readonly company: CompanyService,
     private readonly mapper: HoldingsMapper,
   ) {}
 
@@ -95,6 +97,9 @@ export class HoldingsService {
   async getShop(): Promise<ShopProductDto[]> {
     const tx = this.txHost.tx
     const profileId = await this.requireOwnProfile()
+    // Online, a product can only be paid through the gateway until credit can pay one too (task V14).
+    if ((await tx.paymentGatewayAccount.count({ where: { archivedAt: null } })) === 0) return []
+    if (!(await this.company.isComplete(tx))) return []
     const today = this.today()
     const profileIds = [profileId, ...(await mergedProfileIds(tx, profileId))]
     const memberships = await tx.membership.findMany({

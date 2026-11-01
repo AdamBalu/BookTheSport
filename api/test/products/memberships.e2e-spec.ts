@@ -279,6 +279,10 @@ describe('Memberships', () => {
   })
 
   describe('the shop', () => {
+    beforeAll(async () => {
+      await f.sellsOnline()
+    })
+
     it('answers a membership with its dates if bought today, and the membership a purchase follows', async () => {
       const groupId = await f.membershipGroup()
       const product = await f.membership({

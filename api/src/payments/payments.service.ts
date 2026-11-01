@@ -18,6 +18,7 @@ import {
   GATEWAY_MINIMUM_MINOR,
   PaymentChannelEnum,
   PayOrderDto,
+  TenderReservation,
 } from '../booking/bookings/booking-payment.service'
 import { CompanyService } from '../centre/company/company.service'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
@@ -150,11 +151,11 @@ export class PaymentsService {
   ) {}
 
   /** `POST /bookings/orders/:orderId/pay`: prepare, then the gateway outside any transaction, then record (§2.5). */
-  async startForHeldOrder(orderId: string, body: PayOrderDto): Promise<PaymentStartDto> {
+  async startForHeldOrder(orderId: string, body: PayOrderDto, ip: string): Promise<PaymentStartDto> {
     const centre = this.centre()
     const now = new Date()
     const start = await this.tenantDb.run(centre.id, async (tx) => {
-      const prepared = await this.bookingPayments.prepare(orderId, body, now)
+      const prepared = await this.bookingPayments.prepare(orderId, body, now, ip)
       return this.writeStart(
         tx,
         centre,
@@ -170,6 +171,7 @@ export class PaymentsService {
           holdExpiresAt: prepared.holdExpiresAt,
           heldOrderId: orderId,
           creditReservedMinor: prepared.creditDrawMinor,
+          reservation: prepared.reservation,
           checkoutSnapshot: prepared.snapshot as unknown as Prisma.InputJsonValue,
         },
       )
@@ -378,6 +380,16 @@ export class PaymentsService {
     return { profileId, profileIds: [profileId, ...merged], accountId: account.id }
   }
 
+  /** The gateway requires a way to reach the payer (§5.4). A held order learns this from the checkout's options. */
+  async assertPayerReachable(tx: TenantTx, profileId: string, message: string): Promise<void> {
+    const { emailNormalized, phoneE164 } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      select: { emailNormalized: true, phoneE164: true },
+    })
+    if (emailNormalized === null && phoneE164 === null)
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.PAYMENT_METHOD_UNAVAILABLE, message)
+  }
+
   /**
    * At most one live payment per profile on the routes with no hold (§2.12): the profile's row lock makes two parallel
    * starts wait, and the second finds the first. A payment reconcile has given up on no longer counts, so it can't
@@ -421,6 +433,7 @@ export class PaymentsService {
       heldOrderId: string | null
       checkoutSnapshot?: Prisma.InputJsonValue
       creditReservedMinor?: number
+      reservation?: TenderReservation
     },
   ): Promise<GatewayStart> {
     const active = await this.credentials.active(tx, PROVIDER)
@@ -437,6 +450,7 @@ export class PaymentsService {
         status: PaymentStatus.created,
         amountMinor: payment.amountMinor,
         creditReservedMinor: extra.creditReservedMinor ?? 0,
+        ...extra.reservation,
         currency: centre.currency,
         testMode: active.testMode,
         ...(extra.checkoutSnapshot === undefined ? {} : { checkoutSnapshot: extra.checkoutSnapshot }),

@@ -166,25 +166,6 @@ describe('Checkout tenders', () => {
       })
       expect(zero.status).toBe(400)
     })
-
-    it('the payment route takes no tender yet (V9)', async () => {
-      const { orderId } = await customer.hold([{ n: 2 }])
-      const res = await request(app.getHttpServer())
-        .post(jih(`/bookings/orders/${orderId}/pay`))
-        .set(getAuthHeader('test-customer'))
-        .send({
-          addOns: [],
-          channel: 'all',
-          expectedFingerprint: 'a'.repeat(64),
-          acceptTermsVersion: null,
-          voucherCode: 'KOD',
-          pass: { passId: orderId, expectedUses: 1 },
-          expectedRemainderMinor: 0,
-        })
-      expect(res.status).toBe(400)
-      for (const field of ['voucherCode', 'pass', 'expectedRemainderMinor'])
-        expect(res.body.details).toContain(`property ${field} should not exist`)
-    })
   })
 
   describe('a pass', () => {

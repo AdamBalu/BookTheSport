@@ -26,6 +26,7 @@ export const myPayment = (change: Partial<MyPaymentDto> = {}): MyPaymentDto => (
   documents: [],
   refunds: [],
   topUp: false,
+  productName: null,
   ...change,
 })
 

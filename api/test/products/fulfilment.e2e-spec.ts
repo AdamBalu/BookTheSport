@@ -421,6 +421,10 @@ describe('Fulfilment and holdings', () => {
   })
 
   describe('the shop', () => {
+    beforeAll(async () => {
+      await f.sellsOnline()
+    })
+
     it('sells each channel what it sells, and nothing off sale', async () => {
       await f.mix8({ name: 'Jen online', soldAtDesk: false })
       await f.mix8({ name: 'Jen recepce', soldOnline: false })

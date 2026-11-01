@@ -45,7 +45,8 @@ import { PaymentMapper } from './payment.mapper'
 import { PaymentConfirmer } from './payment-confirmer'
 import { MyPaymentsController, OrderPaymentsController, PayLaterController } from './payments.controller'
 import { PaymentsService } from './payments.service'
-import { ProductSalesController } from './products/product-sales.controller'
+import { ProductOrdersService } from './products/product-orders.service'
+import { MyProductOrdersController, ProductSalesController } from './products/product-sales.controller'
 import { DeskProductSalesService } from './products/product-sales.service'
 import { ManualRefundsService } from './refunds/manual-refunds.service'
 import { RefundMapper } from './refunds/refund.mapper'
@@ -82,6 +83,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     MeCreditSpendController,
     MyBillingDocumentsController,
     MyPaymentsController,
+    MyProductOrdersController,
     OrderPaymentsController,
     PayLaterController,
     PaymentGatewayController,
@@ -107,6 +109,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     DeskPaymentsService,
     DeskPayoutsService,
     DeskProductSalesService,
+    ProductOrdersService,
     ManualRefundsService,
     MeCreditSpendService,
     PaymentConfirmer,

@@ -111,6 +111,7 @@ describe('Code attempts', () => {
       expect(routes.sort()).toEqual([
         'POST /booking/price',
         'POST /bookings/orders/{orderId}/confirm',
+        'POST /bookings/orders/{orderId}/pay',
         'POST /codes/check',
         'POST /reception/codes/check',
         'POST /reception/payments',

@@ -10,16 +10,43 @@ export interface CheckoutCourt {
   quote: Quote
 }
 
+/** The pass a payment reserved: what `confirmPaid` draws, court by court, never recomputed from what the pass has then. */
+interface SnapshotPass {
+  passId: string
+  allowanceId: string
+  usesNeeded: number
+  courts: { bookingId: string; uses: number; coveredMinor: number }[]
+}
+
 /**
- * What a payment was started on (payments design §2.5): `Payment.checkoutSnapshot`, ids, counts, minor amounts and the
- * price as shown, no personal data. The trace stays on the booking. `confirmPaid` declares the cards from it, and a
- * reload shows it instead of re-quoting.
+ * What a payment was started on (payments design §2.5, passes design §4.1): `Payment.checkoutSnapshot`, ids, counts, minor
+ * amounts and the price as shown, no personal data and **never a code**. The trace stays on the booking. `confirmPaid`
+ * declares the cards and applies the tenders from it, and a reload shows it instead of re-quoting. A court's `coveredMinor`
+ * is what its cards or the pass cover.
  */
 export interface CheckoutSnapshot {
   totalMinor: number
   benefit: { providerId: string; minutesPerCard: number } | null
   courts: (Omit<CheckoutCourt, 'quote'> & { quote: Omit<Quote, 'trace'> })[]
+  pass: SnapshotPass | null
+  voucher: { voucherId: string; amountMinor: number } | null
+  discountCodeId: string | null
 }
+
+/** A live payment's hold on a pass and a voucher, in the columns every availability read subtracts (credit design §2.4). */
+export interface TenderReservation {
+  reservedVoucherId: string | null
+  reservedVoucherMinor: number
+  reservedAllowanceId: string | null
+  reservedUses: number
+}
+
+export const reservationOf = ({ pass, voucher }: Pick<CheckoutSnapshot, 'pass' | 'voucher'>): TenderReservation => ({
+  reservedVoucherId: voucher?.voucherId ?? null,
+  reservedVoucherMinor: voucher?.amountMinor ?? 0,
+  reservedAllowanceId: pass?.allowanceId ?? null,
+  reservedUses: pass?.usesNeeded ?? 0,
+})
 
 /**
  * What cards or a pass leave, cut across the tenders (credit design §2.4, passes design §4.1): the courts in display order,
@@ -47,7 +74,10 @@ export function tenderShares(
 
 export const snapshotOf = (stored: Prisma.JsonValue): CheckoutSnapshot => {
   if (stored === null) throw new Error('A payment of a held order is born with its snapshot.')
-  return stored as unknown as CheckoutSnapshot
+  // A payment started before the tenders reached this route has none of the three.
+  const snapshot = stored as unknown as Partial<CheckoutSnapshot> &
+    Omit<CheckoutSnapshot, 'pass' | 'voucher' | 'discountCodeId'>
+  return { pass: null, voucher: null, discountCodeId: null, ...snapshot }
 }
 
 /** The stored draft as priced bookings, in the rows' order. Only the answer reads them, and it reads no trace. */

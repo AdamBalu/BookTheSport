@@ -257,13 +257,7 @@ export enum PaymentChannelEnum {
 }
 
 /** `POST /bookings/orders/:orderId/pay` (payments design §4): what a confirmation sends, the method being this route. */
-export class PayOrderDto extends OmitType(ConfirmOrderDto, [
-  'remainder',
-  'discountCode',
-  'voucherCode',
-  'pass',
-  'expectedRemainderMinor',
-] as const) {
+export class PayOrderDto extends OmitType(ConfirmOrderDto, ['remainder'] as const) {
   @ApiProperty({ enum: PaymentChannelEnum, enumName: 'PaymentChannel' })
   @IsEnum(PaymentChannelEnum)
   channel: PaymentChannelEnum

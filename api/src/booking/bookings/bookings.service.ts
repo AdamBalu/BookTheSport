@@ -9,7 +9,6 @@ import {
   BookingOrigin,
   BookingSource,
   BookingStatus,
-  ConsentSource,
   DuePartPurpose,
   PersonRelation,
   Prisma,
@@ -531,14 +530,14 @@ export class BookingsService {
    * past the gateway's expiry. A deferred release is taken back for good: the longer of the original expiry and the new
    * one, and `originalHoldExpiresAt` cleared, so no later read can shorten it and the hold never reads as left.
    */
-  async draftForPayment(orderId: string, body: OrderChoices, now: Date): Promise<PaymentDraft> {
+  async draftForPayment(orderId: string, body: OrderChoices, now: Date, ip: string): Promise<PaymentDraft> {
     const caller = await this.requireCaller()
-    const checked = await this.checkedOrder(caller, orderId, body, RemainderMethodEnum.GATEWAY, now, null)
+    const checked = await this.checkedOrder(caller, orderId, body, RemainderMethodEnum.GATEWAY, now, ip)
     const tx = this.txHost.tx
     const attempts = await tx.payment.count({ where: { heldOrderId: orderId } })
     if (attempts >= MAX_PAYMENT_ATTEMPTS)
       throw conflict(ErrorCodeEnum.PAYMENT_ATTEMPTS_EXCEEDED, 'This order has had too many payment attempts.')
-    const { rows, priced, coverage } = checked
+    const { rows, priced, coverage, tenders } = checked
     const updatedBy = caller.accountId
     const part = { purpose: DuePartPurpose.charge, amountMinor: checked.totalMinor, dueAt: lastEndOf(rows) }
     let holdExpiresAt = new Date(now.getTime() + PAYMENT_HOLD_MS)
@@ -577,7 +576,13 @@ export class BookingsService {
     })
     const courts = priced.map(({ row, quote }): CheckoutCourt => {
       const covered = coverage?.courts.find((court) => court.bookingId === row.id)
-      return { bookingId: row.id, cards: covered?.cards ?? 0, coveredMinor: covered?.coveredMinor ?? 0, quote }
+      const byPass = tenders.pass?.courts.find((court) => court.key === row.id)
+      return {
+        bookingId: row.id,
+        cards: covered?.cards ?? 0,
+        coveredMinor: covered?.coveredMinor ?? byPass?.coveredMinor ?? 0,
+        quote,
+      }
     })
     return {
       creditDrawMinor: checked.creditDrawMinor,
@@ -591,6 +596,24 @@ export class BookingsService {
         benefit:
           coverage === null ? null : { providerId: coverage.providerId, minutesPerCard: coverage.minutesPerCard },
         courts: courts.map(({ quote: { trace: _trace, ...quote }, ...court }) => ({ ...court, quote })),
+        pass:
+          tenders.pass === null
+            ? null
+            : {
+                passId: tenders.pass.passId,
+                allowanceId: tenders.pass.allowanceId,
+                usesNeeded: tenders.pass.usesNeeded,
+                courts: tenders.pass.courts.map(({ key, uses, coveredMinor }) => ({
+                  bookingId: key,
+                  uses,
+                  coveredMinor,
+                })),
+              },
+        voucher:
+          tenders.voucher === null || tenders.voucher.amountMinor === 0
+            ? null
+            : { voucherId: tenders.voucher.voucherId, amountMinor: tenders.voucher.amountMinor },
+        discountCodeId: checked.discount?.id ?? null,
       },
     }
   }
@@ -629,7 +652,10 @@ export class BookingsService {
             actor: { customerProfileId: caller.profile.id, ip },
             now,
           })
-    await this.acceptTerms(caller.profile, body.acceptTermsVersion)
+    await this.consents.acceptTerms(
+      { centreId: caller.profile.centreId, customerProfileId: caller.profile.id },
+      body.acceptTermsVersion,
+    )
     const ids = new Set(rows.map((row) => row.id))
     if (body.addOns.some((addOn) => !ids.has(addOn.bookingId.toLowerCase()))) throw bookingNotFound()
 
@@ -1094,28 +1120,6 @@ export class BookingsService {
   }
 
   /** The centre's terms version when the caller's latest terms consent is older; null when none is needed. */
-  private async termsToAccept(customerProfileId: string): Promise<number | null> {
-    const site = await this.txHost.tx.centreSite.findFirst({ select: { termsVersion: true } })
-    if (!site) return null
-    const accepted = await this.consents.latestTermsVersion(customerProfileId)
-    return accepted !== null && accepted >= site.termsVersion ? null : site.termsVersion
-  }
-
-  /** A newer terms version must be accepted at confirmation (409 TERMS_CONSENT_REQUIRED) and is then recorded. */
-  private async acceptTerms(profile: CallerProfile, acceptTermsVersion: number | null): Promise<void> {
-    const version = await this.termsToAccept(profile.id)
-    if (version === null) return
-    if (acceptTermsVersion !== version)
-      throw conflict(ErrorCodeEnum.TERMS_CONSENT_REQUIRED, 'The centre has new terms to accept first.', [
-        String(version),
-      ])
-    await this.consents.recordTerms(
-      { centreId: profile.centreId, customerProfileId: profile.id },
-      version,
-      ConsentSource.checkout,
-    )
-  }
-
   /** The bookings of the caller's own order, in court display order; another customer's, foreign or unknown → 404. */
   private async ownOrder(caller: Caller, orderId: string): Promise<OrderBooking[]> {
     const rows = await this.txHost.tx.booking.findMany({
@@ -1154,7 +1158,7 @@ export class BookingsService {
         quotes: priced.map(({ quote }) => quote),
         checkout: ctx.checkout,
         addOns,
-        termsVersion: await this.termsToAccept(ctx.caller.profile.id),
+        termsVersion: await this.consents.termsToAccept(ctx.caller.profile.id),
         serverNow: ctx.now,
         pendingPayment: ctx.pendingPayment,
       },

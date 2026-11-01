@@ -208,6 +208,17 @@ export class CodeGate {
     })
   }
 
+  /**
+   * The use of a discount a gateway payment carried, at `PAID` (design §4.1). The customer paid the price shown, so no limit
+   * refuses it: in-flight payments can overrun `maxUses` by at most their number. A notification has no resolved centre.
+   */
+  async redeemPaid(
+    tx: TenantTx,
+    use: { centreId: string; discountCodeId: string; orderId: string; customerProfileId: string },
+  ): Promise<void> {
+    await tx.discountCodeRedemption.create({ data: use, select: { id: true } })
+  }
+
   private centre(): ResolvedCentre {
     const centre = this.centres.get()
     if (!centre) throw new Error('A code route ran without a resolved centre.')

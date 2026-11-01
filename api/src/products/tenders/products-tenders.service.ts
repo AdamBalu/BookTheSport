@@ -22,6 +22,8 @@ interface PassContext {
 /** One pass that can cover at least one of the courts. */
 export interface PassOffer extends PassCoverage {
   passId: string
+  /** What a gateway payment reserves on (`Payment.reservedAllowanceId`). */
+  allowanceId: string
   name: string
   validUntil: string | null
   usesGranted: number
@@ -34,6 +36,13 @@ export interface PassOffer extends PassCoverage {
 export interface HeldPassUse {
   passName: string
   uses: number
+}
+
+/** What a draw asks of a pass: `applies` reads this, `apply` writes it. */
+interface PassDraw extends PassContext {
+  passId: string
+  expectedUses: number
+  courts: readonly CoverageCourt[]
 }
 
 const usableAllowance = (pass: LockedPass, activityId: string) => {
@@ -97,6 +106,7 @@ export class ProductsTenders {
         {
           ...coverage,
           passId: row.id,
+          allowanceId: allowance.id,
           name: row.orderLine?.label ?? row.product.name,
           validUntil: row.validUntil === null ? null : toLocalDate(row.validUntil),
           usesGranted: allowance.usesGranted,
@@ -114,33 +124,11 @@ export class ProductsTenders {
    */
   async apply(
     tx: TenantTx,
-    plan: PassContext & {
-      passId: string
-      expectedUses: number
-      orderId: string
-      duePartId: string
-      centreId: string
-      courts: readonly CoverageCourt[]
-    },
+    plan: PassDraw & { orderId: string; duePartId: string; centreId: string },
     actor: LedgerActor,
     now: Date,
   ): Promise<PassCoverage> {
-    const pass = await this.uses.lock(tx, plan.passId)
-    const allowance = usableAllowance(pass, plan.activityId)
-    if (
-      allowance === null ||
-      pass.voidedAt !== null ||
-      !plan.holderIds.includes(pass.holderProfileId) ||
-      !validOn(pass, plan.date)
-    )
-      throw passNotApplicable('This pass does not apply to this booking.')
-    const usesLeft = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
-    const coverage = passCoverage(plan.courts, { minutesPerUse: allowance.minutesPerUse, usesLeft })
-    if (coverage.courts.length === 0) throw passNotApplicable('This pass has too few uses for this booking.')
-    if (coverage.usesNeeded !== plan.expectedUses)
-      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.TENDERS_CHANGED, 'The figures have changed.', [
-        String(coverage.usesNeeded),
-      ])
+    const { pass, allowance, coverage } = await this.drawable(tx, plan, now)
     let balanceMinor = (await this.ledger.passBalances(tx, [pass.id])).get(pass.id) ?? 0
     let wholePassLeft = pass.allowances.reduce((sum, row) => sum + remainingOf(row), 0)
     let version = allowance.version
@@ -181,6 +169,38 @@ export class ProductsTenders {
       version += 1
     }
     return coverage
+  }
+
+  /** Whether `apply` would go through now, with the pass locked until the transaction ends. It writes nothing. */
+  async applies(tx: TenantTx, plan: PassDraw, now: Date): Promise<boolean> {
+    try {
+      await this.drawable(tx, plan, now)
+      return true
+    } catch (err: unknown) {
+      if (err instanceof AppException) return false
+      throw err
+    }
+  }
+
+  /** The pass under its lock, re-read: refused when it is not the holder's, does not apply, or no longer has these uses. */
+  private async drawable(tx: TenantTx, plan: PassDraw, now: Date) {
+    const pass = await this.uses.lock(tx, plan.passId)
+    const allowance = usableAllowance(pass, plan.activityId)
+    if (
+      allowance === null ||
+      pass.voidedAt !== null ||
+      !plan.holderIds.includes(pass.holderProfileId) ||
+      !validOn(pass, plan.date)
+    )
+      throw passNotApplicable('This pass does not apply to this booking.')
+    const usesLeft = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
+    const coverage = passCoverage(plan.courts, { minutesPerUse: allowance.minutesPerUse, usesLeft })
+    if (coverage.courts.length === 0) throw passNotApplicable('This pass has too few uses for this booking.')
+    if (coverage.usesNeeded !== plan.expectedUses)
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.TENDERS_CHANGED, 'The figures have changed.', [
+        String(coverage.usesNeeded),
+      ])
+    return { pass, allowance, coverage }
   }
 
   /** The pass and uses a booking stands on now, or null: uses drawn less uses returned. */

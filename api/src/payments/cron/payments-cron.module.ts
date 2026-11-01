@@ -8,6 +8,7 @@ import { DocumentsModule } from '../../documents/documents.module'
 import { LoggingModule } from '../../logging/logging.module'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
+import { ProductsModule } from '../../products/products.module'
 import { SalesModule } from '../../sales/sales.module'
 import { TenancyModule } from '../../tenancy/tenancy.module'
 import { BillingDocumentsRenderStep } from '../documents/billing-documents-render.step'
@@ -35,6 +36,7 @@ import { ReconcileStep } from './reconcile.step'
     BookingModule,
     ComgateModule,
     GatewayCredentialsModule,
+    ProductsModule,
     SalesModule,
   ],
   providers: [

@@ -4,28 +4,34 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { ActorKind, BookingStatus, Payment, Prisma } from '../../../generated/prisma'
 import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
+import { localPartsOf } from '../../catalogue/availability/local-time'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CodeGate } from '../../products/codes/code-gate.service'
 import { CreditService } from '../../sales/credit/credit.service'
 import { CreditSpendService } from '../../sales/credit/credit-spend.service'
 import { AllocatedPart } from '../../sales/payments/allocation'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { PayOrderDto } from './bookings.dto'
 import { BookingsService, PaymentDraft } from './bookings.service'
-import { snapshotOf, tenderShares } from './checkout-snapshot'
+import { CheckoutSnapshot, reservationOf, snapshotOf, TenderReservation, tenderShares } from './checkout-snapshot'
+import { CheckoutTendersService, TenderContext, TendersToApply } from './checkout-tenders.service'
 import { bookingConfirmedRow, confirmedEvent } from './order-confirmed'
 
 export { PaymentChannelEnum, PayOrderDto } from './bookings.dto'
 export { GATEWAY_MINIMUM_MINOR } from './checkout.service'
+export type { TenderReservation } from './checkout-snapshot'
 
 const MINUTE_MS = 60_000
 /** A payment cancelled at the gateway leaves this long to retry or pick the desk (payments design §2.5). */
 const AFTER_CANCEL_MS = 10 * MINUTE_MS
+const SYSTEM = { kind: ActorKind.system, staffId: null }
 
 /** A held order ready to be paid: the booking side of the start, for the `Payment` that `src/payments` writes. */
 export interface PreparedPayment extends Omit<PaymentDraft, 'courts' | 'duePartId'> {
   amountMinor: number
   parts: AllocatedPart[]
+  reservation: TenderReservation
 }
 
 /** What `PAID` did to a held order: nothing, or the confirmation with the money it drew beside the gateway's. */
@@ -48,6 +54,20 @@ interface PaidGatewayPayment {
   parts: readonly { orderDuePartId: string }[]
 }
 
+/** The stored plan as `apply` reads it: exactly what was reserved and shown. */
+const tendersOf = ({ pass, voucher }: CheckoutSnapshot, payment: { creditReservedMinor: number }): TendersToApply => ({
+  pass:
+    pass === null
+      ? null
+      : {
+          passId: pass.passId,
+          usesNeeded: pass.usesNeeded,
+          courts: pass.courts.map(({ bookingId, uses, coveredMinor }) => ({ key: bookingId, uses, coveredMinor })),
+        },
+  voucher,
+  remainderMinor: payment.creditReservedMinor,
+})
+
 /**
  * A held order and its payment, on the booking's side (payments design §2.5, plan P10): `src/payments` reaches booking
  * tables only through here. Every method runs in the caller's tenant transaction, never across a gateway call.
@@ -60,23 +80,31 @@ export class BookingPaymentService {
     private readonly benefitCards: BenefitCardUsesService,
     private readonly credit: CreditService,
     private readonly creditSpend: CreditSpendService,
+    private readonly tenders: CheckoutTendersService,
+    private readonly codes: CodeGate,
     private readonly logger: CustomLogger,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
   ) {}
 
   /** Step 1 of a start; the caller writes the `Payment` from the answer, in this same transaction. */
-  async prepare(orderId: string, body: PayOrderDto, now: Date): Promise<PreparedPayment> {
-    const { courts, duePartId, ...draft } = await this.bookings.draftForPayment(orderId, body, now)
-    const { gatewayMinor, gatewayParts } = tenderShares({ orderId, duePartId }, courts, draft.creditDrawMinor)
-    return { ...draft, amountMinor: gatewayMinor, parts: gatewayParts }
+  async prepare(orderId: string, body: PayOrderDto, now: Date, ip: string): Promise<PreparedPayment> {
+    const { courts, duePartId, ...draft } = await this.bookings.draftForPayment(orderId, body, now, ip)
+    const { gatewayMinor, gatewayParts } = tenderShares(
+      { orderId, duePartId },
+      courts,
+      draft.creditDrawMinor,
+      draft.snapshot.voucher?.amountMinor ?? 0,
+    )
+    return { ...draft, amountMinor: gatewayMinor, parts: gatewayParts, reservation: reservationOf(draft.snapshot) }
   }
 
   /**
    * `PAID` on a held order (§2.5), with the order locked. If every booking is still stored `held`, even past its time
    * (it still holds the constraint, nobody took the court), the order is confirmed at the price paid, with no re-quote
-   * (PRC-7). Otherwise nothing is revived: `too_late`, and the caller sends the money back. So too when the reserved
-   * credit has somehow fallen short (a restore, a mistaken direct write): nothing is half-confirmed (credit design §2.4).
-   * The gateway payment is no longer live here, so its reservation no longer counts against itself.
+   * (PRC-7). Otherwise nothing is revived: `too_late`, and the caller sends the money back. So too when what it reserved
+   * of credit, a pass or a voucher has somehow fallen short (a restore, a void, a mistaken direct write): nothing is
+   * half-confirmed (credit design §2.4, passes design §4.1). The gateway payment is no longer live here, so its
+   * reservations no longer count against themselves.
    */
   async confirmPaid(
     tx: TenantTx,
@@ -86,7 +114,16 @@ export class BookingPaymentService {
     const orderId = payment.heldOrderId
     const rows = await tx.booking.findMany({
       where: { orderId },
-      select: { id: true, centreId: true, status: true, version: true, bookerProfileId: true },
+      select: {
+        id: true,
+        centreId: true,
+        activityId: true,
+        startsAt: true,
+        endsAt: true,
+        status: true,
+        version: true,
+        bookerProfileId: true,
+      },
     })
     const [first] = rows
     if (!first || rows.some((row) => row.status !== BookingStatus.held)) {
@@ -108,6 +145,36 @@ export class BookingPaymentService {
       }
     }
     const snapshot = snapshotOf(payment.checkoutSnapshot)
+    const { centre } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: profileId },
+      select: { centre: { select: { timezone: true } } },
+    })
+    const tenders = tendersOf(snapshot, payment)
+    const tenderContext: TenderContext = {
+      profileId,
+      activityId: first.activityId,
+      date: localPartsOf(first.startsAt, centre.timezone).date,
+      now,
+      courts: snapshot.courts.map((court) => {
+        const row = rows.find((candidate) => candidate.id === court.bookingId)
+        if (!row) throw new Error(`Booking ${court.bookingId} of a payment's snapshot is not in its order.`)
+        return {
+          key: court.bookingId,
+          minutes: (row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS,
+          quote: court.quote,
+          cardsMinor: court.coveredMinor,
+        }
+      }),
+    }
+    if (!(await this.tenders.stillAvailable(tx, tenders, tenderContext))) {
+      this.logger.errorWithCapture({
+        message: 'The pass or voucher a paid payment reserved is no longer there. The gateway money goes back.',
+        code: 'TENDER_SHORT_AT_PAID',
+        paymentId: payment.id,
+      })
+      await this.shortenHold(tx, orderId, now)
+      return { outcome: 'too_late' }
+    }
     if (snapshot.benefit !== null)
       await this.benefitCards.declare(tx, {
         order: { ...snapshot.benefit, courts: snapshot.courts },
@@ -148,9 +215,26 @@ export class BookingPaymentService {
       skipDuplicates: true,
     })
     await this.settlement.bookingConfirmed(tx, { orderId, totalMinor: snapshot.totalMinor })
-    // Named point (credit design §8.1, passes design §7): after `order_charge`, before the caller posts the gateway's
-    // money. Pass settlements, the voucher's and credit's `Payment` go here, in that order; a shortfall answers `too_late`.
-    const payments = payment.creditReservedMinor > 0 ? [await this.spendReserved(tx, payment, profileId, now)] : []
+    // Named point (credit design §8.1, passes design §4.1): after `order_charge`, before the caller posts the gateway's
+    // money. The pass's settlements, the voucher's `Payment`, then credit's, in that order; shortfalls were read above.
+    if (snapshot.discountCodeId !== null)
+      await this.codes.redeemPaid(tx, {
+        centreId: first.centreId,
+        discountCodeId: snapshot.discountCodeId,
+        orderId,
+        customerProfileId: profileId,
+      })
+    const voucherPayment = await this.tenders.apply(tx, tenders, {
+      ...tenderContext,
+      orderId,
+      centreId: first.centreId,
+      updatedBy: payment.updatedBy,
+      paid: { actor: SYSTEM, testMode: payment.testMode },
+    })
+    const payments = [
+      ...(voucherPayment === null ? [] : [voucherPayment]),
+      ...(payment.creditReservedMinor > 0 ? [await this.spendReserved(tx, payment, profileId, now)] : []),
+    ]
     return { outcome: 'confirmed', payments, bookingIds: rows.map((row) => row.id) }
   }
 
@@ -163,13 +247,13 @@ export class BookingPaymentService {
   ): Promise<Payment> {
     const duePartId = payment.parts[0]?.orderDuePartId
     if (duePartId === undefined) throw new Error('A gateway payment of a held order has its parts.')
-    const { courts } = snapshotOf(payment.checkoutSnapshot)
+    const { courts, voucher } = snapshotOf(payment.checkoutSnapshot)
     const order = { orderId: payment.heldOrderId, duePartId }
     return this.creditSpend.spend(tx, {
       profileId,
-      parts: tenderShares(order, courts, payment.creditReservedMinor).creditParts,
+      parts: tenderShares(order, courts, payment.creditReservedMinor, voucher?.amountMinor ?? 0).creditParts,
       amountMinor: payment.creditReservedMinor,
-      actor: { kind: ActorKind.system, staffId: null },
+      actor: SYSTEM,
       updatedBy: payment.updatedBy,
       clientRequestId: null,
       testMode: payment.testMode,

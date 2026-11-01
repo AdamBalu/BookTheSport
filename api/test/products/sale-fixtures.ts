@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 
 import { Product } from '../../generated/prisma'
+import { seedDefaultNumberSeries } from '../../prisma/seed/billing.seed'
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
@@ -104,5 +105,28 @@ export function saleFixtures(app: INestApplication, db: ExtendedPrismaClient) {
     return sold
   }
 
-  return { onJih, mix8, voucher, membership, membershipGroup, order, fulfil, sell }
+  /** What the shop asks before it offers anything online: a complete company and an active gateway account. */
+  const sellsOnline = async () => {
+    await seedDefaultNumberSeries(db)
+    await onJih(async (tx) => {
+      const fields = {
+        legalName: 'Sportcentrum s.r.o.',
+        ico: '87654321',
+        addressLines: ['Hlavní 1'],
+        country: 'CZ' as const,
+      }
+      await tx.centreCompany.upsert({ where: { centreId: JIH }, create: { centreId: JIH, ...fields }, update: fields })
+      await tx.paymentGatewayAccount.create({
+        data: {
+          centreId: JIH,
+          provider: 'comgate',
+          merchantId: 'shop-merchant',
+          secretCiphertext: Buffer.from('not-a-secret'),
+          keyRef: 'shop-key',
+        },
+      })
+    })
+  }
+
+  return { onJih, mix8, voucher, membership, membershipGroup, order, fulfil, sell, sellsOnline }
 }

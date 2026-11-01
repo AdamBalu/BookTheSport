@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseInterceptors } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Ip, Param, ParseUUIDPipe, Post, Query, UseInterceptors } from '@nestjs/common'
 import {
   ApiBadGatewayResponse,
   ApiConflictResponse,
@@ -13,6 +13,7 @@ import { PayOrderDto } from '../booking/bookings/booking-payment.service'
 import { ErrorDto } from '../common/dto/error.dto'
 import { GetPaginatedDto, PaginatedQuery, Paginator } from '../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../common/interceptors/no-store.interceptor'
+import { GatewayCodeRoute } from '../products/codes/code-route'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
 import { createPaginatedDto } from '../utils/paginator.utils'
 import {
@@ -33,7 +34,7 @@ import { PaymentsService } from './payments.service'
 
 /**
  * Paying a held order (payments design §2.5). It lives here and not with the order routes, because booking must not
- * import payments. No request transaction: the gateway is called with no connection held.
+ * import payments. No request transaction: the gateway is called with no connection held. The body may hold a code.
  */
 @Access.signedIn()
 @ApiTags(PAYMENTS_TAG)
@@ -43,14 +44,18 @@ export class OrderPaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   @Post(`:orderId/${ORDER_PAY_PATH}`)
-  @ManualTenantTransaction()
+  @GatewayCodeRoute()
   @ApiCreatedResponse({ type: PaymentStartDto })
   @ApiNotFoundResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   @ApiBadGatewayResponse({ type: ErrorDto })
   @HttpCode(201)
-  pay(@Param('orderId', ParseUUIDPipe) orderId: string, @Body() body: PayOrderDto): Promise<PaymentStartDto> {
-    return this.payments.startForHeldOrder(orderId, body)
+  pay(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() body: PayOrderDto,
+    @Ip() ip: string,
+  ): Promise<PaymentStartDto> {
+    return this.payments.startForHeldOrder(orderId, body, ip)
   }
 }
 
