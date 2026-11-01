@@ -145,6 +145,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
 
 ### Reception calendar (`/calendar`, as `test-reception` with the app code)
 
+- [ ] **A dialog across the breakpoint:** open "Zrušit rezervaci" from the panel on a wide window, narrow it below 1100 px and widen it again: the dialog stays open. What was typed into it starts over.
 The demo data fills the day of the last `npm run seed`. A seed run after 12:00 shows the morning's check marks and the no-show; a run before 12:00 shows them as ordinary paid and unpaid bookings.
 
 - [ ] **The day:** "Kalendář" is first in the menu, and `/admin` leads here too. Squash today, Kurt 1–6:
@@ -330,6 +331,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 
 ### Taking a payment at the desk (`/calendar`, as `test-reception` with the app code)
 
+- [ ] **"Zaplatit teď" on a court next month, left unrecorded:** no debt yet. The customer can still book online, Kredit shows no debt, and the panel reads "Platba na recepci" with no "navíc dluh". Once the court has been played it is a debt. "navíc dluh" only ever names what is owed besides the booking on screen.
 - [ ] **From the panel:** open an unpaid booking. "Přijmout platbu" lists what is due, all ticked: this booking plus any debt of the customer. Type "Přijato hotově": "Vrátit" appears, and letters do not go in. "Přijmout {částka}" records it. The dialog then shows what was taken and the receipt's number, or "Doklad se připravuje." until its PDF is rendered. The block turns neutral within 5 seconds.
 - [ ] **A split:** tick both "Hotově" and "Terminál". Type one amount and the other takes the rest. The terminal is not connected: charge it there, record it here.
 - [ ] **A part only:** lower "Částka". "Zůstane k úhradě" shows what stays, and the booking stays unpaid until it is all in.
@@ -343,6 +345,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 - [ ] **With it** (`test-reception-refund` or `test-centre-admin`): the dialog shows "Vrátit", how it splits ("… hotově", "… na kartu přes Comgate") or "na kredit zákazníka", "Kam vrátit" and "Důvod". Confirming without a reason asks for one; "Jiný důvod" asks for a note. A cancel under a closure has "Uzavírka" already chosen.
 ### Platby dne (`/reception/payments`, as `test-reception` with the app code)
 
+- [ ] **A refund of a fee** reads "Vrácení · Poplatek", as its payment row reads "Poplatek", not "Vrácení · Rezervace Kurt 1".
 - [ ] **The day:** the rows of today with "Podle způsobu platby", "Podle personálu" and "Hotovost" beside them, plain lists with no tiles. ‹ › moves a day, and the day between them opens the calendar, with past months and on a phone with "Použít"; a day with nothing says "Tento den žádné platby." and "Export CSV" is off.
 - [ ] **A refund and a test row:** a refund reads negative, "Vrácení · …". A payment made on the local stand-in for Comgate is marked "Test" and stays out of every sum ("1 testovací se nepočítá").
 - [ ] **The filter:** "Všichni" is a dropdown of the staff; a pick narrows the rows and the lists.
@@ -360,6 +363,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 
 ### Platba online (as `test-customer`, on jih)
 
+- [ ] **Back to a paid order's checkout** (browser back from the confirmation, or its `/book/checkout/<order>` address): "Rezervováno" with "Zaplaceno" and "Moje rezervace", never "Čas na dokončení vypršel". A released hold still reads "Čas na dokončení vypršel".
 The live copy pays through a local stand-in for Comgate, with a plain page that has "Zaplatit" and "Zrušit". No real money moves.
 
 - [ ] Pick a Squash time and go on to "Shrnutí a platba". "Platba" lists the device's wallet (Google Pay in Chrome or on Android, Apple Pay on an iPhone), "Karta nebo bankovní převod" and "Na recepci při příchodu". The button says "Zaplatit 370 Kč"; with the desk chosen it says "Potvrdit rezervaci".
@@ -372,6 +376,7 @@ The live copy pays through a local stand-in for Comgate, with a plain page that 
 
 ### Moje platby and paying later (on jih)
 
+- [ ] **The order:** rows read newest first by the date each one shows: when it was paid, or when it started if the money hasn't come.
 - [ ] **Moje platby** (`test-customer`): Profil, the row "Moje platby". Each payment shows what it was for, the date and how it was paid ("online", "hotově", "terminál"), the amount and its status. Documents are links to their PDFs; until a PDF is rendered the row says "Doklad se připravuje".
 - [ ] **Invoice:** "Vystavit fakturu" on a paid payment. A wrong IČO or DIČ says what is wrong. Once issued, the invoice is on the row and the button is gone: a payment has one invoice. A payment refunded whole, or late money going back, has no button at all. An invoice carries today as its issue date and "Datum platby" on a line of its own.
 - [ ] **An unpaid booking:** `test-customer`, "Moje rezervace": the Tenis in six days has "Zaplatit online" on its card and "Zaplatit online 550 Kč" in its detail. "Zaplatit" on the gateway's page and the booking reads paid.
