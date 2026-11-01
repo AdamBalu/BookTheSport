@@ -14,6 +14,7 @@ import { CustomLogger } from '../../logging/logger.service'
 import { ErrorCodeEnum, ErrorDto } from '../dto/error.dto'
 import { AppException } from '../exceptions/app.exception'
 import { toCapturableError } from '../exceptions/error-description'
+import { isWriteConflict } from '../exceptions/write-conflict'
 
 const STATUS_CODES: Partial<Record<number, ErrorCodeEnum>> = {
   [HttpStatus.UNAUTHORIZED]: ErrorCodeEnum.UNAUTHORIZED,
@@ -26,6 +27,13 @@ const STATUS_CODES: Partial<Record<number, ErrorCodeEnum>> = {
 const PRISMA_ERRORS: Partial<Record<string, ErrorDto>> = {
   P2025: { statusCode: HttpStatus.NOT_FOUND, code: ErrorCodeEnum.NOT_FOUND, message: 'The record was not found.' },
   P2002: { statusCode: HttpStatus.CONFLICT, code: ErrorCodeEnum.CONFLICT, message: 'The record already exists.' },
+}
+
+/** PostgreSQL ended the transaction to break a deadlock: nothing was written, and doing it again may well pass. */
+const WRITE_CONFLICT: ErrorDto = {
+  statusCode: HttpStatus.CONFLICT,
+  code: ErrorCodeEnum.CONFLICT,
+  message: 'Another change got there first; try again.',
 }
 
 const INTERNAL_ERROR: ErrorDto = {
@@ -49,6 +57,7 @@ const exposedClientStatus = (exception: unknown): number | undefined => {
  * Every error answers `ErrorDto { statusCode, code, message, details? }` (ADR-0014); a 5xx never echoes its exception's
  * body. The one pass-through is the health check's 503 (Terminus' report, for monitoring). Unexpected errors go to
  * Sentry, Prisma ones by name and code only (NFR-11); a deliberate 503 (incl. CENTRE_SUSPENDED) is logged, not captured.
+ * A write conflict answers 409 on every route and is logged, so a lock order worth fixing still shows.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -62,6 +71,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return response.status(exception.getStatus()).json(exception.getResponse())
     }
     const body = this.toErrorDto(exception)
+    if (isWriteConflict(exception)) this.logger.warn({ message: 'Write conflict', code: 'WRITE_CONFLICT' })
     if (body.statusCode >= 500) {
       const record = { message: 'Unhandled exception', code: 'UNHANDLED_EXCEPTION' }
       if (exception instanceof AppException && exception.code === ErrorCodeEnum.CENTRE_SUSPENDED) {
@@ -78,7 +88,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   private toErrorDto(exception: unknown): ErrorDto {
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
-      return PRISMA_ERRORS[exception.code] ?? INTERNAL_ERROR
+      return isWriteConflict(exception) ? WRITE_CONFLICT : (PRISMA_ERRORS[exception.code] ?? INTERNAL_ERROR)
     }
     if (exception instanceof AppException) {
       const { details } = exception
