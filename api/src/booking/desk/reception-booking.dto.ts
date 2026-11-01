@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 
+import { Tender } from '../../../generated/prisma'
+import { BillingDocumentDto } from '../../common/dto/billing-document.dto'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingBenefitDto, BookingPassUseDto, BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
@@ -55,6 +57,25 @@ export class ReceptionPaymentDto {
 
   @ApiProperty({ type: 'integer' })
   outstandingMinor: number
+}
+
+/** One payment on this booking, whatever day it was paid: its share here and its documents. */
+export class ReceptionBookingPaymentDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string
+
+  @ApiProperty({ enum: Tender, enumName: 'Tender' })
+  tender: Tender
+
+  /** What it paid on this booking; its document may hold more, when it paid other things too. */
+  @ApiProperty({ type: 'integer' })
+  amountMinor: number
+
+  @ApiProperty({ type: Date, nullable: true })
+  paidAt: Date | null
+
+  @ApiProperty({ type: [BillingDocumentDto] })
+  documents: BillingDocumentDto[]
 }
 
 /** The closure over the booking (RES-7), with its reason as text (raw, XC-19). */
@@ -411,6 +432,9 @@ export class ReceptionBookingDto extends BookingWhenDto {
 
   @ApiProperty({ type: ReceptionPaymentDto })
   payment: ReceptionPaymentDto
+
+  @ApiProperty({ type: [ReceptionBookingPaymentDto] })
+  payments: ReceptionBookingPaymentDto[]
 
   /** The booking's benefit cards; null without a use (benefit-cards design §4.2). */
   @ApiProperty({ type: BookingBenefitDto, nullable: true })

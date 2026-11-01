@@ -3,10 +3,12 @@ import request from 'supertest'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ME_TAG } from '../../src/customer/config'
+import { DocumentService } from '../../src/documents/document.service'
 import {
   BILLING_DOCUMENT_PDF_PATH,
   BILLING_DOCUMENTS_PATH,
   RECEPTION_BILLING_DOCUMENTS_PATH,
+  RECEPTION_PAYMENTS_PATH,
 } from '../../src/payments/config'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
@@ -65,19 +67,183 @@ describe('Billing document downloads', () => {
     await api().get(onSever).set(getAuthHeader('test-sever-reception')).expect(404)
   })
 
-  it('not rendered yet → 409 DOCUMENT_NOT_READY, on both routes', async () => {
+  it('not rendered yet: the download renders it there and then, on both routes, and the second holds the same bytes', async () => {
+    const own = await h.paidBooking()
+    const ownReceipt = await h.receiptOf(own.paymentId)
+    const first = await api().get(meUrl(ownReceipt.id)).set(getAuthHeader('test-customer')).buffer(true).parse(binary)
+    expect(first.status).toBe(200)
+    expect((first.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-')
+    expect(first.headers['x-content-type-options']).toBe('nosniff')
+    expect(first.headers['content-disposition']).toBe(`attachment; filename="${ownReceipt.number}.pdf"`)
+    expect(pdfText(first.body as Buffer)).toContain(ownReceipt.number)
+    const second = await api().get(meUrl(ownReceipt.id)).set(getAuthHeader('test-customer')).buffer(true).parse(binary)
+    expect((second.body as Buffer).equals(first.body as Buffer)).toBe(true)
+
+    const desk = await h.paidBooking()
+    const deskReceipt = await h.receiptOf(desk.paymentId)
+    const res = await api().get(deskUrl(deskReceipt.id)).set(getAuthHeader('test-reception')).buffer(true).parse(binary)
+    expect(res.status).toBe(200)
+    expect(res.headers['x-content-type-options']).toBe('nosniff')
+    expect(pdfText(res.body as Buffer)).toContain(deskReceipt.number)
+    expect((await h.documentOf(deskReceipt.id)).documentId).toBe(deskReceipt.id)
+  })
+
+  it('renders through the same path as the worker: the receipt mail row is written once, and the worker finds nothing', async () => {
     const { paymentId } = await h.paidBooking()
     const receipt = await h.receiptOf(paymentId)
-    const notReady = {
-      statusCode: 409,
-      code: 'DOCUMENT_NOT_READY',
-      message: 'This document is not ready yet.',
-    }
-    const desk = await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception'))
-    expect({ status: desk.status, body: desk.body }).toEqual({ status: 409, body: expect.objectContaining(notReady) })
-    const own = await api().get(meUrl(receipt.id)).set(getAuthHeader('test-customer'))
-    expect({ status: own.status, body: own.body }).toEqual({ status: 409, body: expect.objectContaining(notReady) })
+    await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception')).expect(200)
     await h.render.run(JIH)
+    const mails = await h.onJih((tx) =>
+      tx.notificationOutbox.count({
+        where: { centreId: JIH, payload: { path: ['billingDocumentId'], equals: receipt.id } },
+      }),
+    )
+    expect(mails).toBe(1)
+  })
+
+  it('a foreign centre or customer gets 404 and renders nothing', async () => {
+    const { paymentId } = await h.paidBooking()
+    const receipt = await h.receiptOf(paymentId)
+    const onSever = centreUrl(
+      'sever',
+      `/${RECEPTION_BILLING_DOCUMENTS_PATH}/${receipt.id}/${BILLING_DOCUMENT_PDF_PATH}`,
+    )
+    await api().get(onSever).set(getAuthHeader('test-sever-reception')).expect(404)
+    await api().get(meUrl(receipt.id)).set(getAuthHeader('test-customer-trusted')).expect(404)
+    expect((await h.documentOf(receipt.id)).documentId).toBeNull()
+    await h.render.run(JIH)
+  })
+
+  it('a render that fails answers 503 DOCUMENT_RENDER_FAILED with no file, and the next try gets the PDF', async () => {
+    const { paymentId } = await h.paidBooking()
+    const receipt = await h.receiptOf(paymentId)
+    const store = h.app.get(DocumentService, { strict: false })
+    jest.spyOn(store, 'storePdf').mockRejectedValueOnce(new Error('disk full'))
+    const failed = await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception'))
+    expect(failed.status).toBe(503)
+    expect(failed.body).toEqual(expect.objectContaining({ code: 'DOCUMENT_RENDER_FAILED' }))
+    expect(failed.headers['content-type']).not.toContain('application/pdf')
+    expect((await h.documentOf(receipt.id)).documentId).toBeNull()
+    await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception')).expect(200)
+  })
+
+  it('past its retention the number stays and the file does not: 404, and `ready` says so', async () => {
+    const { paymentId } = await h.paidBooking()
+    const receipt = await h.receiptOf(paymentId)
+    await h.render.run(JIH)
+    await h.onJih(async (tx) => {
+      await tx.$executeRaw`ALTER TABLE billing_document DISABLE TRIGGER billing_document_immutable`
+      await tx.billingDocument.update({ where: { id: receipt.id }, data: { documentId: null } })
+      await tx.$executeRaw`ALTER TABLE billing_document ENABLE TRIGGER billing_document_immutable`
+    })
+    await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception')).expect(404)
+    const read = await api()
+      .get(centreUrl('jih', `/${RECEPTION_PAYMENTS_PATH}/${paymentId}`))
+      .set(getAuthHeader('test-reception'))
+      .expect(200)
+    expect(read.body.documents).toEqual([expect.objectContaining({ number: receipt.number, ready: false })])
+  })
+
+  describe('where staff find them later', () => {
+    const cardUrl = (customerId: string, query = '') => centreUrl('jih', `/customers/${customerId}/payments${query}`)
+
+    it('the customer card route is staff only, and another centre cannot read it', async () => {
+      await expectStaffProtected(h.app, 'get', cardUrl(PEOPLE_IDS.jihCustomer), { minRole: StaffRoleEnum.RECEPTION })
+      await api()
+        .get(centreUrl('sever', `/customers/${PEOPLE_IDS.jihCustomer}/payments`))
+        .set(getAuthHeader('test-sever-reception'))
+        .expect(404)
+    })
+
+    it('the customer card lists payments newest first, paged, with documents and no way to the gateway', async () => {
+      const older = await h.paidBooking()
+      const newer = await h.paidBooking()
+      const res = await api()
+        .get(cardUrl(PEOPLE_IDS.jihCustomer, '?pageSize=1'))
+        .set(getAuthHeader('test-reception'))
+        .expect(200)
+      expect(res.body.pageCount).toBeGreaterThan(1)
+      expect(res.body.data).toEqual([
+        expect.objectContaining({
+          id: newer.paymentId,
+          tender: 'cash',
+          redirectUrl: null,
+          invoiceAllowed: true,
+          documents: [expect.objectContaining({ kind: 'receipt', ready: true })],
+        }),
+      ])
+      const next = await api()
+        .get(cardUrl(PEOPLE_IDS.jihCustomer, '?pageSize=1&pageNumber=1'))
+        .set(getAuthHeader('test-reception'))
+        .expect(200)
+      expect(next.body.data[0].id).toBe(older.paymentId)
+    })
+
+    it('a merged duplicate’s payments show on the survivor; the duplicate’s own card answers CUSTOMER_MERGED', async () => {
+      const duplicate = await h.onJih(async (tx) => {
+        const profile = await tx.customerProfile.create({ data: { centreId: JIH, language: 'cs' } })
+        await tx.person.create({
+          data: {
+            centreId: JIH,
+            customerProfileId: profile.id,
+            relation: 'self',
+            firstName: 'Dvojník',
+            lastName: 'Zákazník',
+          },
+        })
+        return profile.id
+      })
+      const paid = await h.paidBooking({ profileId: duplicate })
+      await h.onJih((tx) =>
+        tx.customerProfile.update({
+          where: { id: duplicate },
+          data: { mergedIntoId: PEOPLE_IDS.jihCustomer, mergedAt: new Date() },
+        }),
+      )
+      const res = await api()
+        .get(cardUrl(PEOPLE_IDS.jihCustomer, '?pageSize=50'))
+        .set(getAuthHeader('test-reception'))
+        .expect(200)
+      expect(res.body.data.map(({ id }: { id: string }) => id)).toContain(paid.paymentId)
+      const merged = await api().get(cardUrl(duplicate)).set(getAuthHeader('test-reception')).expect(409)
+      expect(merged.body.code).toBe('CUSTOMER_MERGED')
+    })
+
+    it('an anonymised customer’s card keeps the payments and their documents', async () => {
+      const gone = await h.onJih(async (tx) => {
+        const profile = await tx.customerProfile.create({ data: { centreId: JIH, language: 'cs' } })
+        return profile.id
+      })
+      const paid = await h.paidBooking({ profileId: gone })
+      const receipt = await h.receiptOf(paid.paymentId)
+      await h.onJih((tx) =>
+        tx.customerProfile.update({ where: { id: gone }, data: { anonymisedAt: new Date(), deletedAt: new Date() } }),
+      )
+      const res = await api().get(cardUrl(gone)).set(getAuthHeader('test-reception')).expect(200)
+      expect(res.body.data.map(({ id }: { id: string }) => id)).toEqual([paid.paymentId])
+      await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception')).expect(200)
+    })
+
+    it('the booking panel lists the payments on this booking with its share, whatever day they were paid', async () => {
+      const paid = await h.paidBooking()
+      const receipt = await h.receiptOf(paid.paymentId)
+      await h.onJih((tx) =>
+        tx.payment.update({ where: { id: paid.paymentId }, data: { paidAt: new Date('2026-01-05T10:00:00.000Z') } }),
+      )
+      const res = await api()
+        .get(centreUrl('jih', `/reception/bookings/${paid.bookingId}`))
+        .set(getAuthHeader('test-reception'))
+        .expect(200)
+      expect(res.body.payments).toEqual([
+        {
+          id: paid.paymentId,
+          tender: 'cash',
+          amountMinor: 37000,
+          paidAt: '2026-01-05T10:00:00.000Z',
+          documents: [expect.objectContaining({ id: receipt.id, number: receipt.number, ready: true })],
+        },
+      ])
+    })
   })
 
   it('a customer reads their own receipt through its payment, with no subject on it; another customer gets 404', async () => {

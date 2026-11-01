@@ -3,9 +3,10 @@ import { Transform } from 'class-transformer'
 import { IsArray, IsEnum } from 'class-validator'
 
 import { RefundStatus } from '../../../generated/prisma'
+import { BillingDocumentDto } from '../../common/dto/billing-document.dto'
 import { GetPaginatedDto, PaginatedQuery } from '../../common/dto/paginator.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
-import { BillingDocumentDto, DeskCustomerDto } from '../desk/desk-payments.dto'
+import { DeskCustomerDto } from '../desk/desk-payments.dto'
 import { RefundDto } from './refunds.dto'
 
 /** The two blocks of "Vrácení" (G-P4). */

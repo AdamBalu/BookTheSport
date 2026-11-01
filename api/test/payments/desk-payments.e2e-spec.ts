@@ -280,7 +280,7 @@ describe('DeskPaymentsController', () => {
               totalMinor: 37000,
               currency: 'CZK',
               testMode: false,
-              ready: false,
+              ready: true,
             },
           },
         ],

@@ -1,5 +1,11 @@
 import { Controller, Get, Header, Param, ParseUUIDPipe, StreamableFile, UseInterceptors } from '@nestjs/common'
-import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger'
+import {
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiProduces,
+  ApiServiceUnavailableResponse,
+  ApiTags,
+} from '@nestjs/swagger'
 
 import { AuthenticatedUser } from '../../auth/authentication/jwt.types'
 import { User } from '../../auth/authentication/user.decorator'
@@ -33,7 +39,7 @@ export class MyBillingDocumentsController {
   @ApiProduces('application/pdf')
   @ApiOkResponse(PDF_SCHEMA)
   @ApiNotFoundResponse({ type: ErrorDto })
-  @ApiConflictResponse({ type: ErrorDto })
+  @ApiServiceUnavailableResponse({ type: ErrorDto })
   download(@User() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
     return this.documents.downloadOwn(user, id)
   }
@@ -53,7 +59,7 @@ export class ReceptionBillingDocumentsController {
   @ApiProduces('application/pdf')
   @ApiOkResponse(PDF_SCHEMA)
   @ApiNotFoundResponse({ type: ErrorDto })
-  @ApiConflictResponse({ type: ErrorDto })
+  @ApiServiceUnavailableResponse({ type: ErrorDto })
   download(@Param('id', ParseUUIDPipe) id: string): Promise<StreamableFile> {
     return this.documents.downloadForStaff(id)
   }

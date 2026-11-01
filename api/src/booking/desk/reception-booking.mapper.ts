@@ -8,12 +8,14 @@ import {
   CheckInMethod,
   ClosureReasonKind,
   OrderLineKind,
+  PaymentStatus,
   PersonRelation,
   Prisma,
   RefundTarget,
 } from '../../../generated/prisma'
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { localPartsOf } from '../../catalogue/availability/local-time'
+import { billingDocumentToDto } from '../../common/dto/billing-document.dto'
 import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { RefundSplit } from '../../sales/settlement/settlement.port'
@@ -40,6 +42,7 @@ import {
   BookingHistoryDto,
   NoShowPreviewDto,
   ReceptionBookingDto,
+  ReceptionBookingPaymentDto,
   StaffCancelPreviewDto,
 } from './reception-booking.dto'
 import {
@@ -101,6 +104,17 @@ export const RECEPTION_BOOKING_SELECT = {
       },
     },
   },
+  // What came in for this booking, on whatever day: an attempt that took no money has no row.
+  paymentParts: {
+    where: { payment: { status: PaymentStatus.paid } },
+    select: {
+      amountMinor: true,
+      payment: {
+        select: { id: true, tender: true, paidAt: true, documents: { orderBy: { issuedAt: 'asc' } } },
+      },
+    },
+    orderBy: { id: 'asc' },
+  },
   // Newest first: the panel lists the history with the oldest entry last (design §4.2).
   events: {
     select: {
@@ -117,6 +131,24 @@ export const RECEPTION_BOOKING_SELECT = {
 } satisfies Prisma.BookingSelect
 
 export type ReceptionBookingRow = Prisma.BookingGetPayload<{ select: typeof RECEPTION_BOOKING_SELECT }>
+
+/** One row per payment, with its share on this booking: one payment may pay several parts here, and other bookings. */
+const paymentsOf = ({ paymentParts }: Pick<ReceptionBookingRow, 'paymentParts'>): ReceptionBookingPaymentDto[] => {
+  const rows = new Map<string, ReceptionBookingPaymentDto>()
+  for (const { amountMinor, payment } of paymentParts) {
+    const row = rows.get(payment.id)
+    if (row) row.amountMinor += amountMinor
+    else
+      rows.set(payment.id, {
+        id: payment.id,
+        tender: payment.tender,
+        amountMinor,
+        paidAt: payment.paidAt,
+        documents: payment.documents.map(billingDocumentToDto),
+      })
+  }
+  return [...rows.values()]
+}
 
 /** The panel's previews (`staff-fee-preview.ts`, `desk-rules.ts`) at the extra's `now`. */
 export interface ReceptionPreviews {
@@ -292,6 +324,7 @@ export class ReceptionBookingMapper {
       lines: this.myBookings.mapLines(row),
       totalMinor,
       payment: { state, settledMinor, outstandingMinor },
+      payments: paymentsOf(row),
       // The settlement holds a confirmed use's own amount too: only the rest is the others' (benefit-cards design §5.2).
       benefit:
         use === null

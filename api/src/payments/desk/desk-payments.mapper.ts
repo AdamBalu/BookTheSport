@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common'
 
 import { BillingDocument, DuePartPurpose, Prisma, Tender } from '../../../generated/prisma'
+import { BillingDocumentDto, billingDocumentToDto } from '../../common/dto/billing-document.dto'
 import { invoiceAllowed } from '../../sales/billing/billing.service'
 import { STAFF_NAME_SELECT, staffNameOf } from '../refunds/refund.mapper'
 import {
-  BillingDocumentDto,
   DeskCustomerDto,
   DeskDueItemDto,
   DeskPaymentDto,
@@ -104,16 +104,7 @@ export class DeskPaymentsMapper {
   }
 
   mapDocumentToDto(document: BillingDocument): BillingDocumentDto {
-    return {
-      id: document.id,
-      number: document.number,
-      kind: document.kind,
-      issuedAt: document.issuedAt,
-      totalMinor: document.totalMinor,
-      currency: document.currency,
-      testMode: document.testMode,
-      ready: document.renderedAt !== null,
-    }
+    return billingDocumentToDto(document)
   }
 
   mapRecordedToDto(

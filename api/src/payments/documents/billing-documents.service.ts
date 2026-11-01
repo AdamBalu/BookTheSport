@@ -8,21 +8,40 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { LIVE_PROFILE } from '../../customer/live-profile'
 import { mergedProfileIds } from '../../customer/merged-profiles'
 import { DocumentBytes } from '../../documents/document-bytes.service'
+import { CustomLogger } from '../../logging/logger.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
+import { BillingDocumentsRenderStep } from './billing-documents-render.step'
 import { documentFileName } from './document-file-name'
 
 const PDF_TYPE = 'application/pdf'
 
 const notFound = () => new NotFoundException('This document was not found.')
 
-const notReady = () =>
-  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.DOCUMENT_NOT_READY, 'This document is not ready yet.')
+const renderFailed = () =>
+  new AppException(
+    HttpStatus.SERVICE_UNAVAILABLE,
+    ErrorCodeEnum.DOCUMENT_RENDER_FAILED,
+    'This document could not be prepared. Try again.',
+  )
+
+type TenantTx = Parameters<Parameters<TenantDb['run']>[1]>[0]
+
+interface DocumentRow {
+  id: string
+  number: string
+  renderedAt: Date | null
+  hasBuyer: boolean
+  subjectProfileId: string | null
+  storageKey: string | null
+}
 
 /**
  * Payments design §2.13: the two PDF downloads. `@ManualTenantTransaction()`: the row in one step, then the bytes outside
  * any transaction. A document is its customer's by its subject, through its payment or through its refund's order, since
- * a receipt names no subject; a merged duplicate's documents are the survivor's. Anything else is 404.
+ * a receipt names no subject; a merged duplicate's documents are the survivor's. Anything else is 404, before anything
+ * is rendered. One not rendered yet is rendered there and then: its number and contents were fixed when it was issued,
+ * so this is the same PDF sooner.
  */
 @Injectable()
 export class BillingDocumentsService {
@@ -31,10 +50,12 @@ export class BillingDocumentsService {
     private readonly bytes: DocumentBytes,
     private readonly centres: CentreContextStore,
     private readonly dataAccess: PersonalDataAccessService,
+    private readonly render: BillingDocumentsRenderStep,
+    private readonly logger: CustomLogger,
   ) {}
 
   async downloadOwn(user: AuthenticatedUser, id: string): Promise<StreamableFile> {
-    const stored = await this.tenantDb.run(this.centreId(), async (tx) => {
+    const row = await this.tenantDb.run(this.centreId(), async (tx) => {
       const profile = await tx.customerProfile.findFirst({
         where: { userAccount: { keycloakSubject: user.id }, ...LIVE_PROFILE },
         select: { id: true },
@@ -49,30 +70,59 @@ export class BillingDocumentsService {
           { refund: { order: { customerProfileId: profileIds } } },
         ],
       }
-      return this.readStored(tx, owned)
+      return this.readRow(tx, owned)
     })
-    return this.fileOf(stored)
+    return this.deliver(row)
   }
 
   /** XC-16: a download of a document naming a buyer leaves a line in the access log; a receipt names nobody. */
   async downloadForStaff(id: string): Promise<StreamableFile> {
-    const stored = await this.tenantDb.run(this.centreId(), async (tx) => {
-      const row = await this.readStored(tx, { id })
-      if (row.hasBuyer && row.subjectProfileId !== null) {
-        await this.dataAccess.recordDocumentDownload(tx, row.subjectProfileId)
-      }
-      return row
+    const row = await this.tenantDb.run(this.centreId(), (tx) => this.readRow(tx, { id }))
+    return this.deliver(row, async (tx, { hasBuyer, subjectProfileId }) => {
+      if (hasBuyer && subjectProfileId !== null) await this.dataAccess.recordDocumentDownload(tx, subjectProfileId)
     })
-    return this.fileOf(stored)
   }
 
-  private async readStored(
-    tx: Parameters<Parameters<TenantDb['run']>[1]>[0],
-    where: Prisma.BillingDocumentWhereInput,
-  ): Promise<{ number: string; storageKey: string; hasBuyer: boolean; subjectProfileId: string | null }> {
+  /** The caller has already said the row is theirs. `onServed` writes in the read that has the file. */
+  private async deliver(
+    { id, renderedAt }: DocumentRow,
+    onServed?: (tx: TenantTx, row: DocumentRow) => Promise<void>,
+  ): Promise<StreamableFile> {
+    if (renderedAt === null) await this.renderNow(id)
+    const { number, storageKey } = await this.tenantDb.run(this.centreId(), async (tx) => {
+      const read = await this.readRow(tx, { id })
+      if (read.storageKey === null) {
+        // Past its retention the PDF is gone and the number stays (§2.13): nothing is left to download.
+        if (read.renderedAt !== null) throw notFound()
+        throw renderFailed()
+      }
+      await onServed?.(tx, read)
+      return { number: read.number, storageKey: read.storageKey }
+    })
+    return this.fileOf({ number, storageKey })
+  }
+
+  /** A failure may be a race lost: `deliver`'s read finds the winner's file, and answers an error only when there is none. */
+  private async renderNow(id: string): Promise<void> {
+    const centreId = this.centreId()
+    try {
+      await this.render.renderNow(centreId, id)
+    } catch (err: unknown) {
+      this.logger.error({
+        message: 'A billing document could not be rendered on request',
+        code: 'BILLING_DOCUMENT_RENDER_FAILED',
+        centreId,
+        billingDocumentId: id,
+        reason: err instanceof Error ? err.name : 'unknown',
+      })
+    }
+  }
+
+  private async readRow(tx: TenantTx, where: Prisma.BillingDocumentWhereInput): Promise<DocumentRow> {
     const row = await tx.billingDocument.findFirst({
       where,
       select: {
+        id: true,
         number: true,
         renderedAt: true,
         buyer: true,
@@ -81,14 +131,13 @@ export class BillingDocumentsService {
       },
     })
     if (!row) throw notFound()
-    if (row.renderedAt === null) throw notReady()
-    // Past its retention the PDF is gone and the number stays (§2.13): nothing is left to download.
-    if (!row.document) throw notFound()
     return {
+      id: row.id,
       number: row.number,
-      storageKey: row.document.storageKey,
+      renderedAt: row.renderedAt,
       hasBuyer: row.buyer !== null,
       subjectProfileId: row.subjectProfileId,
+      storageKey: row.document?.storageKey ?? null,
     }
   }
 

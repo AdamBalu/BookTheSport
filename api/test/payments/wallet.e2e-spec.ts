@@ -524,7 +524,7 @@ describe('Credit wallet (CRD-3, CRD-6, credit design §2.2, §2.10, §4)', () =>
           totalMinor: 6_000,
           currency: 'CZK',
           testMode: false,
-          ready: false,
+          ready: true,
         },
       }),
       row(13, 1_000, 'expiry_restored'),

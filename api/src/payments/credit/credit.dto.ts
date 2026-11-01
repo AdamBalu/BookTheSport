@@ -3,9 +3,10 @@ import { IsInt, Max, Min } from 'class-validator'
 
 import { Currency, Tender } from '../../../generated/prisma'
 import type { LocalDate } from '../../catalogue/availability/local-time'
+import { BillingDocumentDto } from '../../common/dto/billing-document.dto'
 import { GetPaginatedDto } from '../../common/dto/paginator.dto'
 import { ProductKindEnum } from '../../products/holdings/holdings.enum'
-import { AMOUNT_MAX, BillingDocumentDto } from '../desk/desk-payments.dto'
+import { AMOUNT_MAX } from '../desk/desk-payments.dto'
 import { PayOnlineDto } from '../payments.dto'
 import { CreditEntryKindEnum, CreditEntryMethodEnum } from './credit.enum'
 

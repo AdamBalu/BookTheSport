@@ -11,6 +11,7 @@ import {
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
+import { BillingDocumentDto } from '../../common/dto/billing-document.dto'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
@@ -27,7 +28,6 @@ import {
   WRITE_OFF_PATH,
 } from '../config'
 import {
-  BillingDocumentDto,
   DeskDueDto,
   DeskDueQuery,
   DeskPaymentDto,

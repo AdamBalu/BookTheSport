@@ -162,6 +162,7 @@ describe('ReceptionBookingsController', () => {
         payment: { state: 'unpaid', settledMinor: 0, outstandingMinor: 30_000 },
         benefit: null,
         customerDebtMinor: 15_000,
+        payments: [],
         customerOtherDebtMinor: 15_000,
         orderId: expect.any(String),
         siblings: [],

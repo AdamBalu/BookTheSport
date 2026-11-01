@@ -34,6 +34,7 @@ import {
   ReceptionBillingDocumentsController,
 } from './documents/billing-documents.controller'
 import { BillingDocumentsService } from './documents/billing-documents.service'
+import { BillingDocumentsRenderStep } from './documents/billing-documents-render.step'
 import { PAYMENT_GATEWAYS, PaymentGateways } from './gateway/payment-gateway.port'
 import { GatewayCredentialsModule } from './gateway-account/gateway-credentials.module'
 import { PaymentGatewayController } from './gateway-account/payment-gateway.controller'
@@ -43,7 +44,12 @@ import { ComgateNotifyController } from './notifications/comgate-notify.controll
 import { ComgateNotifyService } from './notifications/comgate-notify.service'
 import { PaymentMapper } from './payment.mapper'
 import { PaymentConfirmer } from './payment-confirmer'
-import { MyPaymentsController, OrderPaymentsController, PayLaterController } from './payments.controller'
+import {
+  CustomerPaymentsController,
+  MyPaymentsController,
+  OrderPaymentsController,
+  PayLaterController,
+} from './payments.controller'
 import { PaymentsService } from './payments.service'
 import { ProductOrdersService } from './products/product-orders.service'
 import { MyProductOrdersController, ProductSalesController } from './products/product-sales.controller'
@@ -81,6 +87,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     DeskCreditController,
     // Before the desk's `:paymentId` (plan P17).
     DailyPaymentsController,
+    CustomerPaymentsController,
     DeskPaymentsController,
     DuePartsController,
     MeCreditSpendController,
@@ -103,6 +110,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
       useFactory: (comgate: ComgateGateway): PaymentGateways => ({ comgate }),
       inject: [ComgateGateway],
     },
+    BillingDocumentsRenderStep,
     BillingDocumentsService,
     ComgateNotifyService,
     ConfigScope,

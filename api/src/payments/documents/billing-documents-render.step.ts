@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common'
 
 import {
-  BillingDocument,
   BillingDocumentKind,
   DocumentKind,
   DocumentSensitivity,
   NotificationKind,
+  Prisma,
   Tender,
 } from '../../../generated/prisma'
 import { centreLogoPng } from '../../documents/centre-logo'
@@ -27,32 +27,37 @@ const FILE_KIND: Readonly<Record<BillingDocumentKind, DocumentKind>> = {
   [BillingDocumentKind.credit_note]: DocumentKind.credit_note_pdf,
 }
 
-type Rendering = Pick<
-  BillingDocument,
-  | 'id'
-  | 'kind'
-  | 'number'
-  | 'totalMinor'
-  | 'currency'
-  | 'language'
-  | 'testMode'
-  | 'issuedAt'
-  | 'buyer'
-  | 'snapshot'
-  | 'subjectProfileId'
-  | 'retainUntil'
-  | 'paymentId'
-  | 'refundId'
->
+const RENDERING_SELECT = {
+  id: true,
+  kind: true,
+  number: true,
+  totalMinor: true,
+  currency: true,
+  language: true,
+  testMode: true,
+  issuedAt: true,
+  buyer: true,
+  snapshot: true,
+  subjectProfileId: true,
+  retainUntil: true,
+  paymentId: true,
+  refundId: true,
+} satisfies Prisma.BillingDocumentSelect
+
+type Rendering = Prisma.BillingDocumentGetPayload<{ select: typeof RENDERING_SELECT }>
 
 /**
  * Payments design §2.13, §5.5 step 3: renders outside any transaction, stores the PDF, links its `Document` and only then
  * writes the outbox row, so a mail always has its PDF and a failed render retries with no money fact lost. One document
  * that fails is logged and comes back next run; it never holds back the others. A document with a buyer is personal
- * data, with its subject and retention; a receipt names nobody, so its PDF is internal and is never swept.
+ * data, with its subject and retention; a receipt names nobody, so its PDF is internal and is never swept. A download
+ * asks for one document through `renderNow`, the same path: the same file, the same claim, the same mail row.
  */
 @Injectable()
 export class BillingDocumentsRenderStep {
+  /** One render per document in this process: a double click, or two tabs, wait for the same one. */
+  private readonly rendering = new Map<string, Promise<void>>()
+
   constructor(
     private readonly tenantDb: TenantDb,
     private readonly documents: DocumentService,
@@ -65,22 +70,7 @@ export class BillingDocumentsRenderStep {
     const rows = await this.tenantDb.run(centreId, (tx) =>
       tx.billingDocument.findMany({
         where: { renderedAt: null },
-        select: {
-          id: true,
-          kind: true,
-          number: true,
-          totalMinor: true,
-          currency: true,
-          language: true,
-          testMode: true,
-          issuedAt: true,
-          buyer: true,
-          snapshot: true,
-          subjectProfileId: true,
-          retainUntil: true,
-          paymentId: true,
-          refundId: true,
-        },
+        select: RENDERING_SELECT,
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
         take: RENDER_BATCH,
       }),
@@ -103,6 +93,24 @@ export class BillingDocumentsRenderStep {
     return failed
   }
 
+  /** A document somebody asks for now. Rejects when it cannot be rendered; nothing is left half done, the worker retries. */
+  renderNow(centreId: string, id: string, now: Date = new Date()): Promise<void> {
+    const running = this.rendering.get(id)
+    if (running) return running
+    const render = this.readAndRender(centreId, id, now).finally(() => {
+      this.rendering.delete(id)
+    })
+    this.rendering.set(id, render)
+    return render
+  }
+
+  private async readAndRender(centreId: string, id: string, now: Date): Promise<void> {
+    const row = await this.tenantDb.run(centreId, (tx) =>
+      tx.billingDocument.findFirst({ where: { id, renderedAt: null }, select: RENDERING_SELECT }),
+    )
+    if (row) await this.renderOne(centreId, row, now)
+  }
+
   private async renderOne(centreId: string, row: Rendering, now: Date): Promise<void> {
     const snapshot = row.snapshot as unknown as BillingSnapshot
     const pdf = await renderBillingPdf(
@@ -123,6 +131,11 @@ export class BillingDocumentsRenderStep {
         snapshot.look.logoDocumentId,
       ),
     )
+    // Whoever finished while this one rendered keeps their file: the bytes under a stored row's key are not rewritten.
+    const open = await this.tenantDb.run(centreId, (tx) =>
+      tx.billingDocument.count({ where: { id: row.id, renderedAt: null } }),
+    )
+    if (open === 0) return
     const hasBuyer = row.buyer !== null
     await this.documents.storePdf(
       {

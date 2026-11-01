@@ -9,14 +9,19 @@ import {
 } from '@nestjs/swagger'
 
 import { Access } from '../auth/authorization/access.decorator'
+import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
 import { PayOrderDto } from '../booking/bookings/booking-payment.service'
+import { BillingDocumentDto } from '../common/dto/billing-document.dto'
 import { ErrorDto } from '../common/dto/error.dto'
 import { GetPaginatedDto, PaginatedQuery, Paginator } from '../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../common/interceptors/no-store.interceptor'
+import { CUSTOMERS_TAG } from '../customer/config'
 import { GatewayCodeRoute } from '../products/codes/code-route'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
 import { createPaginatedDto } from '../utils/paginator.utils'
 import {
+  CREDIT_CUSTOMER_PARAM,
+  CUSTOMER_PAYMENTS_PATH,
   ME_PATH,
   MY_DEBT_PAYMENTS_PATH,
   MY_ORDER_PAYMENTS_PATH,
@@ -28,7 +33,7 @@ import {
   PAYMENT_REFRESH_PATH,
   PAYMENTS_TAG,
 } from './config'
-import { BillingDocumentDto, InvoiceRequestDto } from './desk/desk-payments.dto'
+import { InvoiceRequestDto } from './desk/desk-payments.dto'
 import { MyPaymentDto, PaymentStartDto, PayOnlineDto } from './payments.dto'
 import { PaymentsService } from './payments.service'
 
@@ -143,5 +148,26 @@ export class MyPaymentsController {
     @Body() body: InvoiceRequestDto,
   ): Promise<BillingDocumentDto> {
     return this.payments.issueInvoice(paymentId, body)
+  }
+}
+
+/** The same list as the reception reads it on the customer card. Support sees no money route in v1 (credit design §4). */
+@Access.staff(StaffRoleEnum.RECEPTION)
+@ApiTags(PAYMENTS_TAG)
+@UseInterceptors(NoStoreInterceptor)
+@Controller(CUSTOMERS_TAG)
+export class CustomerPaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Get(CUSTOMER_PAYMENTS_PATH)
+  @ApiOkResponse({ type: GetPaginatedDto(MyPaymentDto) })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  async getAll(
+    @Param(CREDIT_CUSTOMER_PARAM, ParseUUIDPipe) customerId: string,
+    @Query() query: PaginatedQuery,
+  ): Promise<Paginator<MyPaymentDto>> {
+    const { data, total } = await this.payments.getOfCustomer(customerId, query)
+    return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
   }
 }

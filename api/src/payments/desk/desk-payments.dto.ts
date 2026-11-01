@@ -18,6 +18,7 @@ import {
 } from 'class-validator'
 
 import { PaymentStatus, Tender } from '../../../generated/prisma'
+import { BillingDocumentDto } from '../../common/dto/billing-document.dto'
 import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
@@ -134,33 +135,6 @@ export class DeskPaymentPreviewDto {
 
   @ApiProperty({ type: 'integer' })
   totalMinor: number
-}
-
-export class BillingDocumentDto {
-  @ApiProperty({ format: 'uuid' })
-  id: string
-
-  @ApiProperty()
-  number: string
-
-  @ApiProperty({ enum: ['receipt', 'invoice', 'credit_note'], enumName: 'BillingDocumentKind' })
-  kind: 'receipt' | 'invoice' | 'credit_note'
-
-  @ApiProperty()
-  issuedAt: Date
-
-  @ApiProperty({ type: 'integer' })
-  totalMinor: number
-
-  @ApiProperty()
-  currency: string
-
-  @ApiProperty()
-  testMode: boolean
-
-  /** The PDF is there to download (rendered after commit, payments design §2.13). */
-  @ApiProperty()
-  ready: boolean
 }
 
 export class RecordedPaymentDto {

@@ -269,6 +269,7 @@ describe('DeskBookingsController', () => {
         benefit: null,
         // "Zaplatit teď" left unrecorded is due at the end of the slot, like "Zaplatit později" (payments design §13.10).
         customerDebtMinor: 0,
+        payments: [],
         customerOtherDebtMinor: 0,
         // The panel's previews (T4): a booking ahead moves, is not yet a no-show and cancels free (no tiers here).
         actions: {

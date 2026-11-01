@@ -18,6 +18,7 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { BookingSettlementService } from '../../booking/settlement/booking-settlement.service'
 import { addDays, instantAt, todayIn } from '../../catalogue/availability/local-time'
 import { CompanyService } from '../../centre/company/company.service'
+import { BillingDocumentDto } from '../../common/dto/billing-document.dto'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { CustomerProfileLock } from '../../customer/profile-lock'
@@ -37,7 +38,6 @@ import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { assertTopUpAmount } from '../credit/top-up-amount'
 import {
-  BillingDocumentDto,
   DeskDueDto,
   DeskDueQuery,
   DeskPaymentDto,

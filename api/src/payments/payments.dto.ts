@@ -12,7 +12,7 @@ import {
   Tender,
 } from '../../generated/prisma'
 import { PaymentChannelEnum } from '../booking/bookings/booking-payment.service'
-import { BillingDocumentDto } from './desk/desk-payments.dto'
+import { BillingDocumentDto } from '../common/dto/billing-document.dto'
 
 /** What the return page and "Moje platby" say happened; `returned` = late money went back. */
 export enum PaymentOutcomeEnum {

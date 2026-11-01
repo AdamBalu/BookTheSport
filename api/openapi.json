@@ -8639,6 +8639,77 @@
         ]
       }
     },
+    "/customers/{customerId}/payments": {
+      "get": {
+        "operationId": "CustomerPayments_getAll",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPaymentPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/reception/payments/due": {
       "get": {
         "operationId": "DeskPayments_getDue",
@@ -9165,7 +9236,7 @@
               }
             }
           },
-          "409": {
+          "503": {
             "description": "",
             "content": {
               "application/pdf": {
@@ -10387,7 +10458,7 @@
               }
             }
           },
-          "409": {
+          "503": {
             "description": "",
             "content": {
               "application/pdf": {
@@ -15125,7 +15196,7 @@
           "CODE_ATTEMPTS_BLOCKED",
           "VOUCHER_EMPTY",
           "VOUCHER_NOT_READY",
-          "DOCUMENT_NOT_READY",
+          "DOCUMENT_RENDER_FAILED",
           "CREDIT_TOP_UP_AMOUNT_INVALID",
           "CREDIT_TOP_UP_OFF",
           "CREDIT_INSUFFICIENT",
@@ -18733,6 +18804,106 @@
           "outstandingMinor"
         ]
       },
+      "Tender": {
+        "type": "string",
+        "enum": [
+          "gateway",
+          "cash",
+          "card_terminal",
+          "credit",
+          "voucher"
+        ]
+      },
+      "BillingDocumentKind": {
+        "type": "string",
+        "enum": [
+          "receipt",
+          "invoice",
+          "credit_note"
+        ]
+      },
+      "BillingDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingDocumentKind"
+              }
+            ]
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "testMode": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "issuedAt",
+          "totalMinor",
+          "currency",
+          "testMode",
+          "ready"
+        ]
+      },
+      "ReceptionBookingPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "tender",
+          "amountMinor",
+          "paidAt",
+          "documents"
+        ]
+      },
       "BookingMoveBlock": {
         "type": "string",
         "enum": [
@@ -19309,6 +19480,12 @@
           "payment": {
             "$ref": "#/components/schemas/ReceptionPaymentDto"
           },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceptionBookingPaymentDto"
+            }
+          },
           "benefit": {
             "nullable": true,
             "type": "object",
@@ -19359,6 +19536,7 @@
           "lines",
           "totalMinor",
           "payment",
+          "payments",
           "benefit",
           "customerDebtMinor",
           "customerOtherDebtMinor",
@@ -22792,14 +22970,6 @@
           }
         }
       },
-      "BillingDocumentKind": {
-        "type": "string",
-        "enum": [
-          "receipt",
-          "invoice",
-          "credit_note"
-        ]
-      },
       "NumberSeriesDto": {
         "type": "object",
         "properties": {
@@ -26013,16 +26183,6 @@
           }
         }
       },
-      "Tender": {
-        "type": "string",
-        "enum": [
-          "gateway",
-          "cash",
-          "card_terminal",
-          "credit",
-          "voucher"
-        ]
-      },
       "CreditLastTopUpDto": {
         "type": "object",
         "properties": {
@@ -26206,51 +26366,6 @@
         "required": [
           "kind",
           "name"
-        ]
-      },
-      "BillingDocumentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "number": {
-            "type": "string"
-          },
-          "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BillingDocumentKind"
-              }
-            ]
-          },
-          "issuedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "totalMinor": {
-            "type": "integer"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "testMode": {
-            "type": "boolean"
-          },
-          "ready": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "number",
-          "kind",
-          "issuedAt",
-          "totalMinor",
-          "currency",
-          "testMode",
-          "ready"
         ]
       },
       "CreditEntryDto": {
@@ -27062,6 +27177,291 @@
           "date"
         ]
       },
+      "PaymentOutcome": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "paid",
+          "cancelled",
+          "failed",
+          "returned"
+        ]
+      },
+      "DuePartPurpose": {
+        "type": "string",
+        "enum": [
+          "charge",
+          "fee"
+        ]
+      },
+      "MyPaymentItemDto": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuePartPurpose"
+              }
+            ]
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "resourceName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bookingStatus": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purpose",
+          "activityName",
+          "resourceName",
+          "bookingStatus"
+        ]
+      },
+      "MyPaymentRefundDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "integer"
+          },
+          "target": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundTarget"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundStatus"
+              }
+            ]
+          },
+          "tender": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RefundReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amountMinor",
+          "target",
+          "status",
+          "tender",
+          "reason"
+        ]
+      },
+      "MyPaymentMembershipDto": {
+        "type": "object",
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "example": "2026-11-02"
+          },
+          "endsOn": {
+            "type": "string",
+            "example": "2027-11-01"
+          }
+        },
+        "required": [
+          "startsOn",
+          "endsOn"
+        ]
+      },
+      "MyPaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentStatus"
+              }
+            ]
+          },
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentOutcome"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "tender": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tender"
+              }
+            ]
+          },
+          "invoiceAllowed": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPaymentItemDto"
+            }
+          },
+          "orderIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bookingIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "heldOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "redirectUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "holdExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingDocumentDto"
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPaymentRefundDto"
+            }
+          },
+          "topUp": {
+            "type": "boolean"
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          },
+          "productKind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "membership": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyPaymentMembershipDto"
+              }
+            ]
+          },
+          "creditDrawMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "outcome",
+          "amountMinor",
+          "currency",
+          "createdAt",
+          "paidAt",
+          "tender",
+          "invoiceAllowed",
+          "items",
+          "orderIds",
+          "bookingIds",
+          "heldOrderId",
+          "redirectUrl",
+          "holdExpiresAt",
+          "documents",
+          "refunds",
+          "topUp",
+          "productName",
+          "productKind",
+          "membership",
+          "creditDrawMinor"
+        ]
+      },
+      "MyPaymentPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPaymentDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
+        ]
+      },
       "DueKind": {
         "type": "string",
         "enum": [
@@ -27538,291 +27938,6 @@
         },
         "required": [
           "expectedMinor"
-        ]
-      },
-      "PaymentOutcome": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "paid",
-          "cancelled",
-          "failed",
-          "returned"
-        ]
-      },
-      "DuePartPurpose": {
-        "type": "string",
-        "enum": [
-          "charge",
-          "fee"
-        ]
-      },
-      "MyPaymentItemDto": {
-        "type": "object",
-        "properties": {
-          "purpose": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DuePartPurpose"
-              }
-            ]
-          },
-          "activityName": {
-            "type": "string",
-            "nullable": true
-          },
-          "resourceName": {
-            "type": "string",
-            "nullable": true
-          },
-          "bookingStatus": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BookingStatus"
-              }
-            ]
-          }
-        },
-        "required": [
-          "purpose",
-          "activityName",
-          "resourceName",
-          "bookingStatus"
-        ]
-      },
-      "MyPaymentRefundDto": {
-        "type": "object",
-        "properties": {
-          "amountMinor": {
-            "type": "integer"
-          },
-          "target": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundTarget"
-              }
-            ]
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundStatus"
-              }
-            ]
-          },
-          "tender": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Tender"
-              }
-            ]
-          },
-          "reason": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RefundReason"
-              }
-            ]
-          }
-        },
-        "required": [
-          "amountMinor",
-          "target",
-          "status",
-          "tender",
-          "reason"
-        ]
-      },
-      "MyPaymentMembershipDto": {
-        "type": "object",
-        "properties": {
-          "startsOn": {
-            "type": "string",
-            "example": "2026-11-02"
-          },
-          "endsOn": {
-            "type": "string",
-            "example": "2027-11-01"
-          }
-        },
-        "required": [
-          "startsOn",
-          "endsOn"
-        ]
-      },
-      "MyPaymentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentStatus"
-              }
-            ]
-          },
-          "outcome": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PaymentOutcome"
-              }
-            ]
-          },
-          "amountMinor": {
-            "type": "integer"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "paidAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "tender": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Tender"
-              }
-            ]
-          },
-          "invoiceAllowed": {
-            "type": "boolean"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MyPaymentItemDto"
-            }
-          },
-          "orderIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "bookingIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "heldOrderId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "redirectUrl": {
-            "type": "string",
-            "nullable": true
-          },
-          "holdExpiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "documents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillingDocumentDto"
-            }
-          },
-          "refunds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MyPaymentRefundDto"
-            }
-          },
-          "topUp": {
-            "type": "boolean"
-          },
-          "productName": {
-            "type": "string",
-            "nullable": true
-          },
-          "productKind": {
-            "nullable": true,
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ProductKind"
-              }
-            ]
-          },
-          "membership": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MyPaymentMembershipDto"
-              }
-            ]
-          },
-          "creditDrawMinor": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "outcome",
-          "amountMinor",
-          "currency",
-          "createdAt",
-          "paidAt",
-          "tender",
-          "invoiceAllowed",
-          "items",
-          "orderIds",
-          "bookingIds",
-          "heldOrderId",
-          "redirectUrl",
-          "holdExpiresAt",
-          "documents",
-          "refunds",
-          "topUp",
-          "productName",
-          "productKind",
-          "membership",
-          "creditDrawMinor"
-        ]
-      },
-      "MyPaymentPage": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MyPaymentDto"
-            }
-          },
-          "pageSize": {
-            "type": "number"
-          },
-          "pageNumber": {
-            "type": "number"
-          },
-          "pageCount": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "data",
-          "pageSize",
-          "pageNumber",
-          "pageCount",
-          "total"
         ]
       },
       "MyShopProductDto": {

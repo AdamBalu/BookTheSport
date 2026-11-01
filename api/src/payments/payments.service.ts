@@ -21,10 +21,12 @@ import {
   TenderReservation,
 } from '../booking/bookings/booking-payment.service'
 import { CompanyService } from '../centre/company/company.service'
+import { BillingDocumentDto } from '../common/dto/billing-document.dto'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { PaginatedQuery } from '../common/dto/paginator.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { AppConfigService } from '../config/app-config.service'
+import { mergedProfileIds } from '../customer/merged-profiles'
 import { OnlineStandingService } from '../customer/online-standing'
 import { ownProfileId } from '../customer/own-profile'
 import { logSafeReason } from '../logging/log-safe-reason'
@@ -39,7 +41,7 @@ import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.st
 import { TenantDb } from '../tenancy/tenant-db.service'
 import { webOriginOf } from '../utils/web-origin.utils'
 import { PAYMENT_RETURN_PATH } from './config'
-import { BillingDocumentDto, InvoiceRequestDto } from './desk/desk-payments.dto'
+import { InvoiceRequestDto } from './desk/desk-payments.dto'
 import { DeskPaymentsMapper } from './desk/desk-payments.mapper'
 import {
   GatewayCredentials,
@@ -277,8 +279,33 @@ export class PaymentsService {
   /** `GET /me/payments`: the page and its total in one transaction. */
   @Transactional()
   async getAll(query: PaginatedQuery): Promise<{ data: MyPaymentDto[]; total: number }> {
+    return this.pageOf(await this.ownProfileIds(this.txHost.tx), query)
+  }
+
+  /**
+   * `GET /customers/:customerId/payments`: the same list as the customer's own, a merged duplicate's on the survivor. An
+   * anonymised profile's money stays (§7.4), its PDFs until the retention sweep. No way to the gateway at the desk.
+   */
+  async getOfCustomer(customerId: string, query: PaginatedQuery): Promise<{ data: MyPaymentDto[]; total: number }> {
     const tx = this.txHost.tx
-    const profileIds = await this.ownProfileIds(tx)
+    const { mergedIntoId } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: customerId },
+      select: { mergedIntoId: true },
+    })
+    if (mergedIntoId !== null)
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.CUSTOMER_MERGED,
+        'This customer was merged into another profile.',
+        [mergedIntoId],
+      )
+    const page = await this.pageOf([customerId, ...(await mergedProfileIds(tx, customerId))], query)
+    for (const payment of page.data) payment.redirectUrl = null
+    return page
+  }
+
+  private async pageOf(profileIds: string[], query: PaginatedQuery): Promise<{ data: MyPaymentDto[]; total: number }> {
+    const tx = this.txHost.tx
     const where = { customerProfileId: { in: profileIds }, status: { in: LISTED } }
     // By the date the row shows. The id makes the order total, so a page boundary neither repeats nor loses a row. No
     // index of its own: one customer's payments, found through (centre, profile), are few enough to sort.
