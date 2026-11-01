@@ -3,6 +3,7 @@ import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
 import { ActorKind, BookingEventKind, NotificationKind, OrderLineKind, Prisma } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
 import { assertMayRefund } from '../../auth/authorization/staff-permissions'
@@ -11,11 +12,13 @@ import { InstantRange } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { mergedProfileIds } from '../../customer/merged-profiles'
 import { outboxRow } from '../../notifications/outbox'
 import { Quote } from '../../pricing/engine/pricing.types'
 import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { keptDiscountOf } from '../../products/discounts/discount-inputs'
+import { PassFitPlan, ProductsTenders } from '../../products/tenders/products-tenders.service'
 import {
   currentPriceLines,
   linesFromQuote,
@@ -29,6 +32,7 @@ import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlem
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { rethrowBookingOverlap, slotTaken } from '../bookings/booking-overlap'
 import { effectiveStatus, ENDED_STATUSES } from '../bookings/booking-status'
+import { buildCoverageCourts } from '../bookings/coverage-courts'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { CancellationService } from '../cancellation/cancellation.service'
 import { MyBookingsMapper } from '../me/my-bookings.mapper'
@@ -92,6 +96,12 @@ interface MovePlan extends BookingPreviews {
   quote: Quote
   fromTotalMinor: number
   refundMinor: number
+  /** What is settled apart from the pass: the move re-draws the pass, and only this can go back as money. */
+  settledByOthersMinor: number
+  /** Null when no pass stands on the booking after the move. */
+  passAfter: { uses: number; coveredMinor: number } | null
+  /** Whose passes count, and the court as coverage reads it at the target. */
+  passContext: PassFitPlan
   slotFree: boolean
 }
 
@@ -142,6 +152,8 @@ export class BookingMoveService {
     private readonly benefitCards: BenefitCardUsesService,
     private readonly bookingSettlement: BookingSettlementService,
     private readonly panelMapper: ReceptionBookingMapper,
+    private readonly tenders: ProductsTenders,
+    private readonly audit: AuditService,
   ) {}
 
   /** `POST /reception/bookings/:bookingId/move-preview`: one consistent snapshot, nothing written. */
@@ -151,7 +163,7 @@ export class BookingMoveService {
     const now = new Date()
     const row = await tx.booking.findFirstOrThrow({ where: { id: bookingId, deletedAt: null }, select: MOVE_SELECT })
     const plan = await this.plan(tx, row, body, now)
-    const { quote, fromTotalMinor, settledMinor, refundMinor, window } = plan
+    const { quote, fromTotalMinor, settledMinor, settledByOthersMinor, passAfter, refundMinor, window } = plan
     const { timezone } = this.centre()
     const start = localPartsOf(window.startsAt, timezone)
     const end = localPartsOf(window.endsAt, timezone)
@@ -171,7 +183,8 @@ export class BookingMoveService {
       toTotalMinor: quote.totalMinor,
       differenceMinor: quote.totalMinor - fromTotalMinor,
       settledMinor,
-      outstandingAfterMinor: Math.max(0, quote.totalMinor - settledMinor),
+      outstandingAfterMinor: Math.max(0, quote.totalMinor - settledByOthersMinor - (passAfter?.coveredMinor ?? 0)),
+      passAfterMove: passAfter === null ? null : { uses: passAfter.uses },
       refundMinor,
       refundSplit: await this.settlement.refundSplit(tx, { bookingId: row.id, amountMinor: refundMinor }),
       refundTarget: this.panelMapper.mapRefundTarget(row.cancellationPolicy.refundTarget),
@@ -248,6 +261,14 @@ export class BookingMoveService {
       'This booking was paid, and refunds are not available yet.',
     )
     const cards = await this.benefitCards.bookingMoved(tx, { bookingId: row.id, minutes: plan.minutes, updatedBy })
+    await this.settlement.bookingMoved(tx, {
+      orderId: row.orderId,
+      bookingId: row.id,
+      fromTotalMinor,
+      toTotalMinor: quote.totalMinor,
+      chargeDuePartId: duePartId,
+    })
+    const passUses = await this.reapplyPass(tx, plan, duePartId, updatedBy, now)
     await tx.bookingEvent.create({
       data: {
         centreId: row.centreId,
@@ -283,20 +304,13 @@ export class BookingMoveService {
           language: row.bookerProfile.language,
           kind: NotificationKind.booking_moved,
           dedupeIds: [row.id, String(revision)],
-          payload: { bookingId: row.id, revision },
+          payload: { bookingId: row.id, revision, ...passUses },
           sendAfter: now,
         }),
       ],
       skipDuplicates: true,
     })
     await this.notifyFreed(tx, row, window, now)
-    await this.settlement.bookingMoved(tx, {
-      orderId: row.orderId,
-      bookingId: row.id,
-      fromTotalMinor,
-      toTotalMinor: quote.totalMinor,
-      chargeDuePartId: duePartId,
-    })
     await this.bookingSettlement.syncPaid(tx, [row.id], { kind: ActorKind.staff, accountId: updatedBy }, now)
     await this.cancellation.refundDocuments(tx, row, refundMinor)
     return this.panels.panel(tx, row.id, now)
@@ -309,6 +323,7 @@ export class BookingMoveService {
    */
   private async plan(tx: TenantTx, row: MoveRow, body: MoveTargetDto, now: Date, write = false): Promise<MovePlan> {
     const previews = await this.panels.previewsOf(tx, row, now)
+    const settledByOthersMinor = previews.settledMinor - previews.passMinor
     const minutes = body.minutes ?? (row.endsAt.getTime() - row.startsAt.getTime()) / MINUTE_MS
     const startsAt = new Date(body.startsAt)
     const window = {
@@ -340,6 +355,14 @@ export class BookingMoveService {
       },
       now,
     )
+    const [priced] = buildCoverageCourts([{ bookingId: row.id, resourceId: body.resourceId, minutes, quote }])
+    if (priced === undefined) throw new Error('One court is one coverage court.')
+    const passContext = {
+      holderIds: [row.bookerProfileId, ...(await mergedProfileIds(tx, row.bookerProfileId))],
+      activityId: row.activityId,
+      date: localPartsOf(startsAt, this.centre().timezone).date,
+      court: { ...priced, key: row.id, settledByOthersMinor },
+    }
     return {
       ...previews,
       row,
@@ -349,9 +372,47 @@ export class BookingMoveService {
       minutes,
       quote,
       fromTotalMinor: bookingTotalOf(row.orderLines),
-      refundMinor: Math.max(0, previews.settledMinor - quote.totalMinor),
+      refundMinor: Math.max(0, settledByOthersMinor - quote.totalMinor),
+      settledByOthersMinor,
+      passAfter: await this.tenders.usesAfterMove(tx, { ...passContext, bookingId: row.id }, now),
+      passContext,
       slotFree,
     }
+  }
+
+  /**
+   * After the delta is posted (passes design §5): the pass drawn again at the target. What no longer fits reopens the
+   * play, due as a pay-later court's is, since the customer did not owe it a moment ago. Answers the uses for the mail.
+   */
+  private async reapplyPass(
+    tx: TenantTx,
+    plan: MovePlan,
+    duePartId: string,
+    updatedBy: string,
+    now: Date,
+  ): Promise<{ passUsesReturned?: number }> {
+    const { row } = plan
+    const moved = await this.tenders.reapply(
+      tx,
+      { ...plan.passContext, bookingId: row.id, orderId: row.orderId, duePartId, centreId: row.centreId },
+      { kind: ActorKind.staff, staffId: this.staff().staffMemberId },
+      now,
+    )
+    if (moved === null) return {}
+    await this.audit.record(tx, {
+      entityType: 'Pass',
+      entityId: moved.passId,
+      oldValues: {},
+      newValues: { action: 'moved', bookingId: row.id, returnedUses: moved.returnedUses, drawnUses: moved.drawnUses },
+      anchors: { customerProfileId: row.bookerProfileId },
+    })
+    if (moved.drawnUses > 0) return {}
+    await this.orders.replanCharge(tx, row.orderId, {
+      amountMinor: await this.orderTotalOf(tx, row.orderId),
+      dueAt: await this.lastEndOf(tx, row.orderId),
+      updatedBy,
+    })
+    return { passUsesReturned: moved.returnedUses }
   }
 
   /** The reversals of the current revision and the quote's lines at the next one (`OrdersService.appendRevision`). */

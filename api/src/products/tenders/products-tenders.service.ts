@@ -8,7 +8,14 @@ import { LedgerService } from '../../sales/ledger/ledger.service'
 import { passSettlementEntries, reversalEntries } from '../../sales/ledger/product-postings'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CoverageCourt, drawValue, PassCoverage, passCoverage } from '../passes/pass-coverage'
-import { LockedPass, passNotApplicable, PassUsesService, remainingOf, validOn } from '../passes/pass-uses.service'
+import {
+  LockedAllowance,
+  LockedPass,
+  passNotApplicable,
+  PassUsesService,
+  remainingOf,
+  validOn,
+} from '../passes/pass-uses.service'
 
 type LedgerActor = Parameters<LedgerService['post']>[1]['actor']
 
@@ -17,6 +24,11 @@ interface PassContext {
   holderIds: readonly string[]
   activityId: string
   date: LocalDate
+}
+
+/** What a move asks of the pass a booking stands on: whose it may be, and the court as it would be at the target. */
+export interface PassFitPlan extends PassContext {
+  court: CoverageCourt
 }
 
 /** One pass that can cover at least one of the courts. */
@@ -45,9 +57,24 @@ interface PassDraw extends PassContext {
   courts: readonly CoverageCourt[]
 }
 
-const usableAllowance = (pass: LockedPass, activityId: string) => {
+const usableAllowance = (pass: LockedPass, activityId: string): LockedAllowance | null => {
   const allowance = pass.allowances.find((row) => row.activityId === activityId)
   return allowance?.activity.paymentMethods.includes(PaymentMethod.pass) ? allowance : null
+}
+
+const applies = (pass: LockedPass, context: Pick<PassContext, 'holderIds' | 'date'>): boolean =>
+  pass.voidedAt === null && context.holderIds.includes(pass.holderProfileId) && validOn(pass, context.date)
+
+/** What a pass would cover of one court now, or null: anything less than that court whole leaves it on no pass. */
+const fitOf = (
+  pass: LockedPass,
+  allowance: LockedAllowance | null,
+  plan: Pick<PassContext, 'holderIds' | 'date'> & { court: CoverageCourt },
+  usesLeft: number,
+): PassCoverage | null => {
+  if (allowance === null || !applies(pass, plan)) return null
+  const coverage = passCoverage([plan.court], { minutesPerUse: allowance.minutesPerUse, usesLeft })
+  return coverage.courts.length === 0 ? null : coverage
 }
 
 /**
@@ -129,6 +156,20 @@ export class ProductsTenders {
     now: Date,
   ): Promise<PassCoverage> {
     const { pass, allowance, coverage } = await this.drawable(tx, plan, now)
+    await this.draw(tx, pass, allowance, coverage, plan, actor, now)
+    return coverage
+  }
+
+  /** One `pass_settlement` and one `PassUse` per court; a use that leaves the whole pass at 0 takes what is left (E18). */
+  private async draw(
+    tx: TenantTx,
+    pass: LockedPass,
+    allowance: LockedAllowance,
+    coverage: PassCoverage,
+    plan: { orderId: string; duePartId: string; centreId: string },
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<void> {
     let balanceMinor = (await this.ledger.passBalances(tx, [pass.id])).get(pass.id) ?? 0
     let wholePassLeft = pass.allowances.reduce((sum, row) => sum + remainingOf(row), 0)
     let version = allowance.version
@@ -168,7 +209,51 @@ export class ProductsTenders {
       )
       version += 1
     }
-    return coverage
+  }
+
+  /**
+   * A move (passes design §5): this booking's settlement reversed and drawn again at the new length, date and price, for
+   * any cause, since a new price at the same length still needs a new `c`. What no longer fits stays returned, and the
+   * caller's `syncPaid` reopens the play. Null when the booking stands on no pass.
+   */
+  async reapply(
+    tx: TenantTx,
+    plan: PassFitPlan & { bookingId: string; orderId: string; duePartId: string; centreId: string },
+    actor: LedgerActor,
+    now: Date,
+  ): Promise<{ passId: string; returnedUses: number; drawnUses: number } | null> {
+    const returned = await this.returnUses(tx, { bookingId: plan.bookingId, centreId: plan.centreId }, actor, now)
+    if (returned === null) return null
+    const pass = await this.uses.lock(tx, returned.passId)
+    const allowance = usableAllowance(pass, plan.activityId)
+    const usesLeft = allowance === null ? 0 : ((await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0)
+    const coverage = fitOf(pass, allowance, plan, usesLeft)
+    if (allowance !== null && coverage !== null) await this.draw(tx, pass, allowance, coverage, plan, actor, now)
+    return { passId: returned.passId, returnedUses: returned.uses, drawnUses: coverage?.usesNeeded ?? 0 }
+  }
+
+  /** What `reapply` would draw, nothing written: the move's preview. Null when no pass would stand on the booking. */
+  async usesAfterMove(
+    tx: TenantTx,
+    plan: PassFitPlan & { bookingId: string },
+    now: Date,
+  ): Promise<{ uses: number; coveredMinor: number } | null> {
+    const held = await this.heldByBooking(tx, plan.bookingId)
+    if (held === null) return null
+    const pass = await this.uses.read(tx, held.passId)
+    const allowance = usableAllowance(pass, plan.activityId)
+    if (allowance === null) return null
+    const reserved = (await this.ledger.reservedUsesOf(tx, [allowance.id], now)).get(allowance.id) ?? 0
+    const usesLeft = Math.max(0, remainingOf(allowance) + held.uses - reserved)
+    const coverage = fitOf(pass, allowance, plan, usesLeft)
+    return coverage === null ? null : { uses: coverage.usesNeeded, coveredMinor: coverage.coveredMinor }
+  }
+
+  /** The figures a preview needs of the pass a booking stands on: what it settled and its uses; zeros with none. */
+  async standingOn(tx: TenantTx, bookingId: string): Promise<{ passMinor: number; passUses: number }> {
+    const held = await this.heldByBooking(tx, bookingId)
+    if (held === null) return { passMinor: 0, passUses: 0 }
+    return { passMinor: (await this.ledger.tenderEntriesOf(tx, bookingId)).passMinor, passUses: held.uses }
   }
 
   /** Whether `apply` would go through now, with the pass locked until the transaction ends. It writes nothing. */
@@ -186,13 +271,7 @@ export class ProductsTenders {
   private async drawable(tx: TenantTx, plan: PassDraw, now: Date) {
     const pass = await this.uses.lock(tx, plan.passId)
     const allowance = usableAllowance(pass, plan.activityId)
-    if (
-      allowance === null ||
-      pass.voidedAt !== null ||
-      !plan.holderIds.includes(pass.holderProfileId) ||
-      !validOn(pass, plan.date)
-    )
-      throw passNotApplicable('This pass does not apply to this booking.')
+    if (allowance === null || !applies(pass, plan)) throw passNotApplicable('This pass does not apply to this booking.')
     const usesLeft = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
     const coverage = passCoverage(plan.courts, { minutesPerUse: allowance.minutesPerUse, usesLeft })
     if (coverage.courts.length === 0) throw passNotApplicable('This pass has too few uses for this booking.')

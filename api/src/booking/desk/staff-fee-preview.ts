@@ -6,6 +6,7 @@
  */
 import type { BookingStatusValue } from '../bookings/booking-status'
 import { cancellationFeeAt, feeOf, PolicyTier } from '../cancellation/cancellation-fee'
+import { endedTenders } from '../cancellation/ended-tenders'
 
 type FeeKindValue = 'percent' | 'fixed'
 
@@ -26,6 +27,9 @@ export interface FeeBooking {
   tiers: readonly PolicyTier[]
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** What the pass settled of that, and its uses (passes design §5). */
+  passMinor: number
+  passUses: number
 }
 
 /** The booker's BKG-7 state: the centre's rule (`count` 0 = off) and the strikes counted now (`strikes.ts`). */
@@ -56,6 +60,8 @@ export interface NoShowPreview {
   feeMinor: number
   debtMinor: number
   refundMinor: number
+  passUsesReturned: number
+  passUsesKept: number
   refundAllowed: boolean
   strike: StrikePreview
 }
@@ -69,6 +75,10 @@ export interface StaffCancelPreview {
   waivable: boolean
   debtMinor: number
   refundMinor: number
+  /** What goes back if the admin waives the fee, the uses' covered amount aside. */
+  refundIfWaivedMinor: number
+  passUsesReturned: number
+  passUsesKept: number
   refundAllowed: boolean
   strike: StrikePreview
 }
@@ -86,14 +96,19 @@ function strikeOf(state: StrikeState, adds: boolean): StrikePreview {
   }
 }
 
-/** The fee against what was settled: the rest of the settled amount is refunded, the unsettled part of the fee owed. */
-const moneyOf = (feeMinor: number, settledMinor: number) => ({
-  feeMinor,
-  debtMinor: feeMinor - Math.min(feeMinor, settledMinor),
-  refundMinor: Math.max(0, settledMinor - feeMinor),
-})
+/** The fee against what was settled: what goes back is `endedTenders`' walk, the unsettled part of the fee is owed. */
+const moneyOf = (feeMinor: number, booking: FeeBooking) => {
+  const { walkRefundMinor, passUsesReturned, passUsesKept } = endedTenders({ ...booking, feeMinor })
+  return {
+    feeMinor,
+    debtMinor: feeMinor - Math.min(feeMinor, booking.settledMinor),
+    refundMinor: walkRefundMinor,
+    passUsesReturned,
+    passUsesKept,
+  }
+}
 
-const NOTHING = { feeMinor: 0, debtMinor: 0, refundMinor: 0 }
+const NOTHING = { feeMinor: 0, debtMinor: 0, refundMinor: 0, passUsesReturned: 0, passUsesKept: 0 }
 
 /** Only a confirmed booking of this system is ended by staff; imported history is read-only. */
 const confirmed = (booking: FeeBooking): boolean =>
@@ -113,7 +128,7 @@ export function noShowPreview(booking: FeeBooking, strikes: StrikeState, viewer:
   const markable = confirmed(booking) || (booking.status === 'completed' && booking.origin !== 'imported_history')
   const reason: NoShowBlock | null = !markable ? 'not_active' : booking.startsAt > now ? 'not_started' : null
   const allowed = reason === null
-  const money = allowed ? moneyOf(feeOf({ feeKind, feeValue }, booking.baseMinor), booking.settledMinor) : NOTHING
+  const money = allowed ? moneyOf(feeOf({ feeKind, feeValue }, booking.baseMinor), booking) : NOTHING
   return {
     allowed,
     reason,
@@ -144,11 +159,12 @@ export function staffCancelPreview(
     allowed && free === null
       ? cancellationFeeAt({ startsAt: booking.startsAt, baseMinor: booking.baseMinor }, booking.tiers, now)
       : null
-  const money = allowed ? moneyOf(fee?.feeMinor ?? 0, booking.settledMinor) : NOTHING
+  const money = allowed ? moneyOf(fee?.feeMinor ?? 0, booking) : NOTHING
   return {
     allowed,
     reason,
     ...money,
+    refundIfWaivedMinor: allowed ? moneyOf(0, booking).refundMinor : 0,
     tierBeforeStartMinutes: fee?.tierBeforeStartMinutes ?? null,
     free: allowed ? free : null,
     waivable: viewer.centreAdmin && money.feeMinor > 0,

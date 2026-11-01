@@ -1,3 +1,4 @@
+import { INestApplication } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { randomUUID } from 'node:crypto'
 import request from 'supertest'
@@ -24,6 +25,28 @@ import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { FakeMailSender } from '../utils/fake-mail-sender'
 
 export { JIH }
+
+/** The two workers a mail goes through, the document's render and the send, against a fake sender. */
+export function mailWorkers(app: INestApplication) {
+  const logger = app.get(CustomLogger, { strict: false })
+  const tenantDb = app.get(TenantDb)
+  const sender = new FakeMailSender()
+  const config = app.get(AppConfigService, { strict: false })
+  const bytes = app.get(DocumentBytes, { strict: false })
+  const render = new BillingDocumentsRenderStep(tenantDb, app.get(DocumentService, { strict: false }), bytes, logger)
+  const send = new NotificationsSendTask(
+    app.get(TransactionHost),
+    tenantDb,
+    new MailCentreReader(config),
+    config,
+    logger,
+    bytes,
+    sender,
+    [new BookingMailSource(), new PaymentMailSource()],
+  )
+  return { sender, render, send }
+}
+
 const PAYMENTS = centreUrl('jih', `/${RECEPTION_PAYMENTS_PATH}`)
 export const BUYER = {
   companyName: 'Firma s.r.o.',
@@ -91,22 +114,7 @@ export async function documentHarness(): Promise<DocumentHarness> {
     }
     await tx.centreCompany.upsert({ where: { centreId: JIH }, create: { centreId: JIH, ...fields }, update: fields })
   })
-  const logger = app.get(CustomLogger, { strict: false })
-  const tenantDb = app.get(TenantDb)
-  const sender = new FakeMailSender()
-  const config = app.get(AppConfigService, { strict: false })
-  const bytes = app.get(DocumentBytes, { strict: false })
-  const render = new BillingDocumentsRenderStep(tenantDb, app.get(DocumentService, { strict: false }), bytes, logger)
-  const send = new NotificationsSendTask(
-    app.get(TransactionHost),
-    tenantDb,
-    new MailCentreReader(config),
-    config,
-    logger,
-    bytes,
-    sender,
-    [new BookingMailSource(), new PaymentMailSource()],
-  )
+  const { sender, render, send } = mailWorkers(app)
   let hour = 0
   const paidBooking: DocumentHarness['paidBooking'] = async ({
     totalMinor = 37000,

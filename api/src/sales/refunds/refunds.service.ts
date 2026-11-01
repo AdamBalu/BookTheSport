@@ -13,7 +13,9 @@ import {
   RefundReason,
   RefundStatus,
   RefundTarget,
+  Tender,
 } from '../../../generated/prisma'
+import { LocalDate, localPartsOf, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { BillingService } from '../billing/billing.service'
@@ -23,6 +25,7 @@ import { accountRefOf, adjustmentEntries, EntryDraft, LedgerActor } from '../led
 import { RefundInitiator, RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
 import {
   capToShares,
+  DEAD_VOUCHER_MONEY,
   IMPORTED_MONEY,
   mayServe,
   RefundMoney,
@@ -96,6 +99,25 @@ export interface RefundOutcomePosting {
 /** System refunds write nothing down (`requestSystemForPayment`), so a top-up's has no credit to give back. */
 const SYSTEM_REASONS: readonly RefundReason[] = [RefundReason.payment_too_late, RefundReason.surplus]
 
+/** Money never returns to something that can't spend it (passes design §5): past its date or voided, it goes to credit. */
+const moneyOf = (
+  payment: { tender: Tender; giftVoucher: { validUntil: Date | null; voidedAt: Date | null } | null },
+  today: LocalDate | null,
+): RefundMoney => {
+  const { tender, giftVoucher } = payment
+  if (tender !== Tender.voucher || giftVoucher === null || today === null) return tender
+  const past = giftVoucher.validUntil !== null && toLocalDate(giftVoucher.validUntil) < today
+  return past || giftVoucher.voidedAt !== null ? DEAD_VOUCHER_MONEY : tender
+}
+
+const isVoucherMoney = ({ tender }: RemainingPart): boolean =>
+  tender === Tender.voucher || tender === DEAD_VOUCHER_MONEY
+
+const partition = <T>(rows: readonly T[], test: (row: T) => boolean): [T[], T[]] => [
+  rows.filter((row) => test(row)),
+  rows.filter((row) => !test(row)),
+]
+
 type RefundAsk = Pick<RefundRequest, 'orderId' | 'bookingId' | 'amountMinor' | 'target' | 'initiator'>
 
 /**
@@ -115,12 +137,15 @@ export class RefundsService {
 
   /**
    * The walk over one booking's money, newest first, and imported money last, as the oldest (data-migration design §7.4).
+   * Voucher money comes after the rest, however it was paid, so the card gets its money first and a fee stays on the
+   * voucher (passes design §5, G-V11): a voucher's `Payment` can even be the later row of one instant.
    * It never assumes every settled crown has a `Payment`: a benefit card's settlement is the provider's money, so it is
    * `unbackedMinor` and never refunded.
    */
   async split(tx: TenantTx, req: { bookingId: string; amountMinor: number }): Promise<RefundWalk> {
     const remaining = await this.remainingOf(tx, { bookingId: req.bookingId })
-    return walkParts([...remaining, ...(await this.importedOf(tx, req.bookingId))], req.amountMinor)
+    const [vouchers, others] = partition(remaining, isVoucherMoney)
+    return walkParts([...others, ...vouchers, ...(await this.importedOf(tx, req.bookingId))], req.amountMinor)
   }
 
   async splitByTender(tx: TenantTx, req: { bookingId: string; amountMinor: number }): Promise<RefundSplit> {
@@ -477,7 +502,9 @@ export class RefundsService {
         amountMinor: true,
         orderDuePart: { select: { purpose: true } },
         booking: { select: { status: true } },
-        payment: { select: { tender: true, paidAt: true } },
+        payment: {
+          select: { tender: true, paidAt: true, giftVoucher: { select: { validUntil: true, voidedAt: true } } },
+        },
       },
       orderBy: [{ payment: { paidAt: 'desc' } }, { paymentId: 'desc' }, { id: 'desc' }],
     })
@@ -489,6 +516,7 @@ export class RefundsService {
       select: REFUND_TAKES,
     })
     const taken = takenByRefunds(refunds)
+    const today = await this.todayOf(tx, parts)
     return parts.flatMap((part): RemainingPart[] => {
       const key = refundKey(part.paymentId, part.orderDuePartId, part.bookingId)
       const already = Math.min(part.amountMinor, taken.get(key) ?? 0)
@@ -497,7 +525,7 @@ export class RefundsService {
       return [
         {
           paymentId: part.paymentId,
-          tender: part.payment.tender,
+          tender: moneyOf(part.payment, today),
           orderId: part.orderId,
           orderDuePartId: part.orderDuePartId,
           bookingId: part.bookingId,
@@ -507,6 +535,13 @@ export class RefundsService {
         },
       ]
     })
+  }
+
+  /** The centre's local date, read only when a voucher's validity needs it. */
+  private async todayOf(tx: TenantTx, parts: readonly { payment: { tender: Tender } }[]): Promise<LocalDate | null> {
+    if (!parts.some((part) => part.payment.tender === Tender.voucher)) return null
+    const { timezone } = await tx.centre.findFirstOrThrow({ select: { timezone: true } })
+    return localPartsOf(new Date(), timezone).date
   }
 
   /**

@@ -13,15 +13,25 @@ import {
   RefundReason,
   RefundTarget,
 } from '../../../generated/prisma'
+import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { outboxRow } from '../../notifications/outbox'
+import { ProductsTenders } from '../../products/tenders/products-tenders.service'
 import { OrdersService, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
-import { RefundChoice, RefundRequest, SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
+import {
+  RefundChoice,
+  RefundRequest,
+  RefundSplit,
+  SETTLEMENT,
+  Settlement,
+  TenantTx,
+} from '../../sales/settlement/settlement.port'
 import { effectiveStatus } from '../bookings/booking-status'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { BookingCaller } from '../me/booking-caller.service'
 import { cancellationFeeAt, FeeTier, feeTiersOf } from './cancellation-fee'
+import { endedTenders, usesComeBack } from './ended-tenders'
 
 /** Only a confirmed booking is cancelled by its customer online (design §5.3). */
 const CANCELLABLE: readonly BookingStatus[] = [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid]
@@ -65,7 +75,11 @@ export interface CancellationPreview {
   tiers: (FeeTier & { current: boolean })[]
   noShow: { feeKind: FeeKind; feeValue: number }
   feeMinor: number
+  /** `endedTenders`' walk: the money that goes back, never a pass's value. */
   refundMinor: number
+  refundSplit: RefundSplit
+  passUsesReturned: number
+  passUsesKept: number
   refundTarget: RefundTarget
   becomesDebt: boolean
   freeUntil: Date | null
@@ -82,6 +96,7 @@ type EndedRow = Pick<
 /** What the customer's or the staff's own checks decided (reception-calendar design §2.5). */
 export interface CancelCoreInput {
   feeMinor: number
+  /** `endedTenders`' walk: the only figure `refund` receives. */
   refundMinor: number
   /** Where the refund goes and why; null when nothing goes back. */
   refund: RefundChoice | null
@@ -134,6 +149,8 @@ export class CancellationService {
     private readonly orders: OrdersService,
     private readonly holds: HoldExpiryService,
     @Inject(SETTLEMENT) private readonly settlement: Settlement,
+    private readonly tenders: ProductsTenders,
+    private readonly audit: AuditService,
   ) {}
 
   /** The preview for a booking that is not cancelled or expired; null for those. */
@@ -148,7 +165,8 @@ export class CancellationService {
     const policy = row.cancellationPolicy
     const fee = cancellationFeeAt({ startsAt: row.startsAt, baseMinor: baseOf(row) }, policy.tiers, now)
     const feeMinor = fee.feeMinor
-    const refundMinor = fee.started ? 0 : Math.max(0, settledMinor - feeMinor)
+    const ended = endedTenders({ settledMinor, feeMinor, ...(await this.tenders.standingOn(tx, row.id)) })
+    const refundMinor = fee.started ? 0 : ended.walkRefundMinor
     let reason: CancellationBlock | null = null
     if (!CANCELLABLE.includes(status)) reason = 'not_active'
     else if (fee.started) reason = 'started'
@@ -173,6 +191,9 @@ export class CancellationService {
       noShow: { feeKind: noShow?.feeKind ?? FeeKind.percent, feeValue: noShow?.feeValue ?? 0 },
       feeMinor,
       refundMinor,
+      refundSplit: await this.settlement.refundSplit(tx, { bookingId: row.id, amountMinor: refundMinor }),
+      passUsesReturned: fee.started ? 0 : ended.passUsesReturned,
+      passUsesKept: fee.started ? 0 : ended.passUsesKept,
       refundTarget: policy.refundTarget,
       becomesDebt: feeMinor - Math.min(feeMinor, settledMinor) > 0,
       freeUntil: largest ? new Date(row.startsAt.getTime() - largest.beforeStartMinutes * MINUTE_MS) : null,
@@ -226,6 +247,7 @@ export class CancellationService {
     const { feeMinor, refundMinor, now } = input
     const updatedBy = input.actor.accountId
     await this.end(tx, row, BookingStatus.cancelled, updatedBy, input.lost)
+    const passUses = await this.settleUsesOnEnd(tx, row, feeMinor, input.actor, now)
     await this.refund(
       tx,
       row,
@@ -277,7 +299,7 @@ export class CancellationService {
           language: input.recipient.language,
           kind: NotificationKind.booking_cancelled,
           dedupeIds: [row.id],
-          payload: { bookingId: row.id, feeMinor },
+          payload: { bookingId: row.id, feeMinor, ...passUses },
           sendAfter: now,
         }),
       ],
@@ -319,6 +341,40 @@ export class CancellationService {
       data: { status, version: { increment: 1 }, updatedBy },
     })
     if (count === 0) throw await lost()
+  }
+
+  /**
+   * The uses rule on an ended booking (passes design §5), before any refund: fee 0, the settlement is reversed from its
+   * own entries and the uses come back; a fee, they stay. It answers the figures for the booking's mail, nothing with no
+   * pass. Staff's return is an audit entry; a customer's is not, as there is no staff actor.
+   */
+  async settleUsesOnEnd(
+    tx: TenantTx,
+    row: Pick<EndedRow, 'id' | 'centreId' | 'bookerProfileId'>,
+    feeMinor: number,
+    actor: { kind: ActorKind; staffId: string | null },
+    now: Date,
+  ): Promise<{ passUsesReturned?: number; passUsesKept?: number }> {
+    if (!usesComeBack(feeMinor)) {
+      const held = await this.tenders.heldByBooking(tx, row.id)
+      return held === null ? {} : { passUsesKept: held.uses }
+    }
+    const returned = await this.tenders.returnUses(
+      tx,
+      { bookingId: row.id, centreId: row.centreId },
+      { kind: actor.kind, staffId: actor.staffId },
+      now,
+    )
+    if (returned === null) return {}
+    if (actor.kind === ActorKind.staff)
+      await this.audit.record(tx, {
+        entityType: 'Pass',
+        entityId: returned.passId,
+        oldValues: {},
+        newValues: { action: 'returned', bookingId: row.id, uses: returned.uses },
+        anchors: { customerProfileId: row.bookerProfileId },
+      })
+    return { passUsesReturned: returned.uses }
   }
 
   /**

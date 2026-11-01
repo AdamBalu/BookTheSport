@@ -4,8 +4,11 @@ import type { RefundInitiator, RefundSplit } from '../settlement/settlement.port
 /** Settled money no `Payment` backs because the old system took it (data-migration design §7.4). */
 export const IMPORTED_MONEY = 'imported'
 
+/** Voucher money whose voucher can no longer spend it: past its date, or voided (passes design §5). */
+export const DEAD_VOUCHER_MONEY = 'dead_voucher'
+
 /** What the money behind a refund was. */
-export type RefundMoney = Tender | typeof IMPORTED_MONEY
+export type RefundMoney = Tender | typeof IMPORTED_MONEY | typeof DEAD_VOUCHER_MONEY
 
 /** Money still on one due part and booking: the walk's input, newest first, imported money last. */
 export interface RemainingPart {
@@ -51,6 +54,8 @@ interface TenderRefund {
   toCredit: boolean
   /** It goes to credit whatever was asked: credit money never reaches a tender (credit design §2.4). */
   onlyToCredit: boolean
+  /** It goes back where it came from whatever was asked: voucher money never leaves as cash (passes design §5). */
+  onlyBack: boolean
   /** Where a preview lists it. */
   bucket: keyof RefundSplit | null
 }
@@ -61,6 +66,7 @@ const BACK_TO_CREDIT: TenderRefund = {
   initiators: ['staff', 'customer'],
   toCredit: true,
   onlyToCredit: true,
+  onlyBack: false,
   bucket: null,
 }
 
@@ -74,6 +80,7 @@ export function tenderRefund(tender: RefundMoney): TenderRefund {
         initiators: ['staff', 'customer', 'system'],
         toCredit: true,
         onlyToCredit: false,
+        onlyBack: false,
         bucket: 'gatewayMinor',
       }
     case Tender.cash:
@@ -83,6 +90,7 @@ export function tenderRefund(tender: RefundMoney): TenderRefund {
         initiators: ['staff'],
         toCredit: true,
         onlyToCredit: false,
+        onlyBack: false,
         bucket: 'cashMinor',
       }
     case Tender.card_terminal:
@@ -92,20 +100,22 @@ export function tenderRefund(tender: RefundMoney): TenderRefund {
         initiators: ['staff'],
         toCredit: true,
         onlyToCredit: false,
+        onlyBack: false,
         bucket: 'terminalMinor',
       }
     case Tender.credit:
     case IMPORTED_MONEY:
+    case DEAD_VOUCHER_MONEY:
       return BACK_TO_CREDIT
     case Tender.voucher:
-      // Refused until the passes card says what a voucher's money does (V5).
       return {
         status: RefundStatus.accepted,
         rounds: false,
-        initiators: [],
-        toCredit: false,
+        initiators: ['staff', 'customer'],
+        toCredit: true,
         onlyToCredit: false,
-        bucket: null,
+        onlyBack: true,
+        bucket: 'voucherMinor',
       }
   }
 }
@@ -164,7 +174,7 @@ export function capToShares(parts: readonly RemainingPart[], caps: readonly Shar
 
 /** A refund by the tender of the money behind it, as the previews show it (payments design §4). */
 export function splitByTender(slices: readonly RefundSlice[]): RefundSplit {
-  const split: RefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 }
+  const split: RefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 }
   for (const slice of slices) {
     const { bucket } = tenderRefund(slice.tender)
     if (bucket !== null) split[bucket] += slice.amountMinor

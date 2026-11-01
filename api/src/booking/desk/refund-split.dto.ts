@@ -10,4 +10,8 @@ export class RefundSplitDto {
 
   @ApiProperty({ type: 'integer' })
   terminalMinor: number
+
+  /** Goes back on the voucher, whatever the target says. Nothing here and a refund above 0: it goes to credit. */
+  @ApiProperty({ type: 'integer' })
+  voucherMinor: number
 }

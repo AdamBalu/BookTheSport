@@ -12,6 +12,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { CancellationService, feeChanged, notAllowed } from '../cancellation/cancellation.service'
+import { endedTenders } from '../cancellation/ended-tenders'
 import { NoShowBookingDto, StaffCancelDto } from './booking-fees.dto'
 import { bookingChangedNow, readLockedBooking } from './booking-version'
 import { ReceptionBookingDto } from './reception-booking.dto'
@@ -77,6 +78,13 @@ export class BookingFeesService {
     const refund = refundChoiceOf(refundMinor, body.refund)
 
     await this.cancellation.end(tx, row, BookingStatus.no_show, updatedBy, () => bookingChangedNow(tx, bookingId))
+    await this.cancellation.settleUsesOnEnd(
+      tx,
+      row,
+      feeMinor,
+      { kind: ActorKind.staff, staffId: this.staff().staffMemberId },
+      now,
+    )
     await this.cancellation.refund(
       tx,
       row,
@@ -128,7 +136,7 @@ export class BookingFeesService {
    */
   @Transactional()
   async cancel(bookingId: string, body: StaffCancelDto): Promise<ReceptionBookingDto> {
-    const { tx, now, updatedBy, row, viewer, settledMinor, previews } = await this.begin(
+    const { tx, now, updatedBy, row, viewer, settledMinor, passMinor, passUses, previews } = await this.begin(
       bookingId,
       body.expectedVersion,
     )
@@ -142,7 +150,7 @@ export class BookingFeesService {
     if (preview.feeMinor !== body.expectedFeeMinor) throw feeChanged(preview.feeMinor)
     const waivedFeeMinor = waive ? preview.feeMinor : 0
     const feeMinor = preview.feeMinor - waivedFeeMinor
-    const refundMinor = Math.max(0, settledMinor - feeMinor)
+    const { walkRefundMinor: refundMinor } = endedTenders({ settledMinor, feeMinor, passMinor, passUses })
     if (refundMinor > 0) assertMayRefund(this.staff())
     const refund = refundChoiceOf(refundMinor, body.refund)
 

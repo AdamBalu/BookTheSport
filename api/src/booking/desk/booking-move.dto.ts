@@ -82,6 +82,12 @@ export class MoveTargetSummaryDto {
   minutes: number
 }
 
+/** The uses drawn again at the target (passes design §5). */
+export class MovePassDto {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  uses: number
+}
+
 /**
  * The move as it would happen now (design §4.2, G-R20 "+100 Kč k doplacení"): the re-priced lines and the difference
  * against what `SETTLEMENT` says was settled. Read-only; the free slot is a courtesy (the move still answers 409
@@ -115,6 +121,10 @@ export class MovePreviewDto {
   /** What stays to be paid after the move. */
   @ApiProperty({ type: 'integer' })
   outstandingAfterMinor: number
+
+  /** The pass the booking stands on, if it still fits the target; null means no pass, or its uses come back. */
+  @ApiProperty({ type: MovePassDto, nullable: true })
+  passAfterMove: MovePassDto | null
 
   /** What was settled above the new price: a refund. */
   @ApiProperty({ type: 'integer' })

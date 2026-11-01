@@ -42,6 +42,9 @@ export interface BookingPreviews {
   viewer: FeeViewer
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** What a pass settled of that, and its uses (passes design §5). */
+  passMinor: number
+  passUses: number
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
   day: CourtDay | null
@@ -133,6 +136,7 @@ export class ReceptionBookingsService {
     const outsideHours = attentionOf(row, day && { open: day.open, closures: [] }, 0, false, now) === 'outside_hours'
     const free: FreeReason | null = attention === 'closure' || attention === 'outside_hours' ? attention : null
     const limit = await this.customerBookings.limitOf(tx, row.bookerProfileId, now)
+    const { passMinor, passUses } = await this.products.standingOn(tx, row.id)
     const strikes = { limitCount: limit.count, strikes: limit.strikes }
     const fees = {
       status: effectiveStatus(row, now),
@@ -142,12 +146,16 @@ export class ReceptionBookingsService {
       baseMinor,
       tiers: row.cancellationPolicy.tiers,
       settledMinor,
+      passMinor,
+      passUses,
     }
     const noShow = noShowPreview(fees, strikes, viewer, now)
     const cancel = staffCancelPreview(fees, free, strikes, viewer, now)
     return {
       viewer,
       settledMinor,
+      passMinor,
+      passUses,
       use,
       day,
       attention,

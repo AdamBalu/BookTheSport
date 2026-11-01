@@ -71,6 +71,11 @@ export class PassUsesService {
       SELECT p.id FROM product_pass p
       WHERE p.centre_id = app_current_centre_id() AND p.id = ${passId}::uuid
       FOR NO KEY UPDATE`
+    return this.read(tx, passId)
+  }
+
+  /** The pass as it is now, unlocked: what a preview reads. */
+  read(tx: TenantTx, passId: string): Promise<LockedPass> {
     return tx.pass.findUniqueOrThrow({ where: { id: passId }, select: LOCKED_PASS })
   }
 

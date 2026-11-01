@@ -16833,6 +16833,29 @@
           "feeValue"
         ]
       },
+      "RefundSplitDto": {
+        "type": "object",
+        "properties": {
+          "gatewayMinor": {
+            "type": "integer"
+          },
+          "cashMinor": {
+            "type": "integer"
+          },
+          "terminalMinor": {
+            "type": "integer"
+          },
+          "voucherMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gatewayMinor",
+          "cashMinor",
+          "terminalMinor",
+          "voucherMinor"
+        ]
+      },
       "RefundTarget": {
         "type": "string",
         "enum": [
@@ -16869,6 +16892,15 @@
           "refundMinor": {
             "type": "integer"
           },
+          "refundSplit": {
+            "$ref": "#/components/schemas/RefundSplitDto"
+          },
+          "passUsesReturned": {
+            "type": "integer"
+          },
+          "passUsesKept": {
+            "type": "integer"
+          },
           "refundTarget": {
             "allOf": [
               {
@@ -16892,6 +16924,9 @@
           "noShow",
           "feeMinor",
           "refundMinor",
+          "refundSplit",
+          "passUsesReturned",
+          "passUsesKept",
           "refundTarget",
           "becomesDebt",
           "freeUntil"
@@ -18075,25 +18110,6 @@
           "not_active"
         ]
       },
-      "RefundSplitDto": {
-        "type": "object",
-        "properties": {
-          "gatewayMinor": {
-            "type": "integer"
-          },
-          "cashMinor": {
-            "type": "integer"
-          },
-          "terminalMinor": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "gatewayMinor",
-          "cashMinor",
-          "terminalMinor"
-        ]
-      },
       "StrikePreviewDto": {
         "type": "object",
         "properties": {
@@ -18154,6 +18170,12 @@
           "refundMinor": {
             "type": "integer"
           },
+          "passUsesReturned": {
+            "type": "integer"
+          },
+          "passUsesKept": {
+            "type": "integer"
+          },
           "refundSplit": {
             "$ref": "#/components/schemas/RefundSplitDto"
           },
@@ -18182,6 +18204,8 @@
           "feeMinor",
           "debtMinor",
           "refundMinor",
+          "passUsesReturned",
+          "passUsesKept",
           "refundSplit",
           "refundTarget",
           "refundCreditAllowed",
@@ -18241,6 +18265,15 @@
           "refundMinor": {
             "type": "integer"
           },
+          "refundIfWaivedMinor": {
+            "type": "integer"
+          },
+          "passUsesReturned": {
+            "type": "integer"
+          },
+          "passUsesKept": {
+            "type": "integer"
+          },
           "refundSplit": {
             "$ref": "#/components/schemas/RefundSplitDto"
           },
@@ -18270,6 +18303,9 @@
           "waivable",
           "debtMinor",
           "refundMinor",
+          "refundIfWaivedMinor",
+          "passUsesReturned",
+          "passUsesKept",
           "refundSplit",
           "refundTarget",
           "refundCreditAllowed",
@@ -19599,6 +19635,18 @@
           "minutes"
         ]
       },
+      "MovePassDto": {
+        "type": "object",
+        "properties": {
+          "uses": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "uses"
+        ]
+      },
       "MovePreviewDto": {
         "type": "object",
         "properties": {
@@ -19630,6 +19678,15 @@
           },
           "outstandingAfterMinor": {
             "type": "integer"
+          },
+          "passAfterMove": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MovePassDto"
+              }
+            ]
           },
           "refundMinor": {
             "type": "integer"
@@ -19672,6 +19729,7 @@
           "differenceMinor",
           "settledMinor",
           "outstandingAfterMinor",
+          "passAfterMove",
           "refundMinor",
           "refundSplit",
           "refundTarget",

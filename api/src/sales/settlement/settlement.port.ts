@@ -54,6 +54,8 @@ export interface RefundSplit {
   gatewayMinor: number
   cashMinor: number
   terminalMinor: number
+  /** Goes back on the voucher, whatever the target says. What no bucket names goes to credit. */
+  voucherMinor: number
 }
 
 export interface Settlement {

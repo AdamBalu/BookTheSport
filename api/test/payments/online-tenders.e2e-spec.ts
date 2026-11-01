@@ -26,7 +26,7 @@ import { PriceBody, TenderChoice, tenderFixtures } from '../products/tender-fixt
 import { plantCredit } from '../sales/credit-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { freezeDate } from '../utils/clock.utils'
-import { bookingSpecApp, court, freeTheCourts, JIH } from '../utils/my-bookings.utils'
+import { bookingSpecApp, court, freeTheCourts, JIH, JIH_TIERS, setJihTiers } from '../utils/my-bookings.utils'
 import { expectSignedIn } from '../utils/security.utils'
 
 const CUSTOMER = PEOPLE_IDS.jihCustomer
@@ -514,6 +514,48 @@ describe('Tenders on a gateway payment', () => {
       ])
       expect(voucherPayment.documents).toHaveLength(1)
       expect(await f.onJih((tx) => tx.billingDocument.count({ where: { paymentId: started.paymentId } }))).toBe(1)
+      expect(await ledgerSum()).toBe(0)
+    })
+
+    it('E12 cancelled at a fee (V8): the gateway’s money first, the fee stays on the voucher', async () => {
+      await f.onJih((tx) => setJihTiers(tx, JIH_TIERS))
+      const { code, id } = await voucherWith()
+      const started = await start([1], { voucherCode: code })
+      await paid(started)
+      const [bookingId = ''] = started.bookingIds
+      // 11 h before the court: the 50 % tier, 110 Kč on 220, and 70 Kč went through the gateway.
+      freezeDate('2026-11-11T22:00:00.000Z')
+      const url = jih(`/me/bookings/${bookingId}`)
+      const shown = await request(server()).get(url).set(auth).expect(200)
+      expect(shown.body.cancellation).toMatchObject({
+        feeMinor: COURT_MINOR / 2,
+        refundMinor: COURT_MINOR / 2,
+        refundSplit: {
+          gatewayMinor: COURT_MINOR - VOUCHER_MINOR,
+          cashMinor: 0,
+          terminalMinor: 0,
+          voucherMinor: VOUCHER_MINOR - COURT_MINOR / 2,
+        },
+      })
+      await request(server())
+        .post(`${url}/cancel`)
+        .set(auth)
+        .send({ expectedFeeMinor: COURT_MINOR / 2 })
+        .expect(200)
+      const refunds = await f.onJih((tx) =>
+        tx.refund.findMany({
+          where: { bookingId },
+          select: { tender: true, amountMinor: true, status: true },
+          orderBy: { amountMinor: 'desc' },
+        }),
+      )
+      expect(refunds).toEqual([
+        // The seeded policy sends a customer's refund to credit: the gateway's money may go there, a voucher's never.
+        { tender: null, amountMinor: COURT_MINOR - VOUCHER_MINOR, status: 'accepted' },
+        { tender: 'voucher', amountMinor: VOUCHER_MINOR - COURT_MINOR / 2, status: 'accepted' },
+      ])
+      expect(await voucherLeft(id)).toBe(VOUCHER_MINOR - COURT_MINOR / 2)
+      expect(await orderBalance(started.orderId)).toBe(0)
       expect(await ledgerSum()).toBe(0)
     })
 

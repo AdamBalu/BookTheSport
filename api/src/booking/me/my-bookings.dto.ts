@@ -6,6 +6,7 @@ import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingBenefitDto, BookingPassUseDto, BookingWhenDto } from '../bookings/bookings.dto'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
 import { CancellationBlockEnum } from '../cancellation/cancellation.enum'
+import { RefundSplitDto } from '../desk/refund-split.dto'
 import { NoShowFeeDto } from '../rules/booking-rules.dto'
 import { FeeKindEnum, RefundTargetEnum } from '../rules/booking-rules.enum'
 import { MyBookingsScopeEnum } from './my-bookings.enum'
@@ -82,9 +83,21 @@ export class CancellationPreviewDto {
   @ApiProperty({ type: 'integer' })
   feeMinor: number
 
-  /** What was settled beyond the fee and would go back to `refundTarget`. */
+  /** The money that goes back: what was settled beyond the fee and beyond a pass's kept or returned uses. */
   @ApiProperty({ type: 'integer' })
   refundMinor: number
+
+  /** `refundMinor` by the tender of the money behind it. */
+  @ApiProperty({ type: RefundSplitDto })
+  refundSplit: RefundSplitDto
+
+  /** Passes design §5: fee 0, the uses come back. */
+  @ApiProperty({ type: 'integer' })
+  passUsesReturned: number
+
+  /** Any fee above 0: they stay drawn and meet it. */
+  @ApiProperty({ type: 'integer' })
+  passUsesKept: number
 
   @ApiProperty({ enum: RefundTargetEnum, enumName: 'RefundTarget' })
   refundTarget: RefundTargetEnum

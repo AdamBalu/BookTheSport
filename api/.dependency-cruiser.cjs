@@ -233,11 +233,11 @@ module.exports = {
     {
       name: 'reception-calendar-pure',
       comment:
-        'reception-calendar design §9: attention, the grid span, the staff fee preview and the desk rules are pure: no Nest, no Prisma, no generated client, nothing outside each other but the effective status, the cancellation fee, the catalogue availability types and local-time conversions and the pricing engine types and money helpers.',
+        'reception-calendar design §9: attention, the grid span, the staff fee preview and the desk rules are pure: no Nest, no Prisma, no generated client, nothing outside each other but the effective status, the cancellation fee, the ended tenders, the catalogue availability types and local-time conversions and the pricing engine types and money helpers.',
       severity: 'error',
       from: { path: '^src/booking/(calendar/(attention|grid-span)|desk/(staff-fee-preview|desk-rules))\\.ts$' },
       to: {
-        path: '^(src/(?!booking/(calendar/(attention|grid-span)|desk/(staff-fee-preview|desk-rules)|bookings/booking-status|cancellation/cancellation-fee)\\.ts$|catalogue/availability/(availability\\.types|local-time)\\.ts$|pricing/engine/(money|pricing\\.types)\\.ts$)|generated|node_modules/@nestjs|node_modules/@prisma)',
+        path: '^(src/(?!booking/(calendar/(attention|grid-span)|desk/(staff-fee-preview|desk-rules)|bookings/booking-status|cancellation/(cancellation-fee|ended-tenders))\\.ts$|catalogue/availability/(availability\\.types|local-time)\\.ts$|pricing/engine/(money|pricing\\.types)\\.ts$)|generated|node_modules/@nestjs|node_modules/@prisma)',
       },
     },
     {

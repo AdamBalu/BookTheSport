@@ -8,13 +8,14 @@ import {
   RefundReason,
   RefundStatus,
   RefundTarget,
+  Tender,
 } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { roundCash } from '../ledger/cash-rounding'
 import { LedgerService } from '../ledger/ledger.service'
-import { LedgerActor, refundEntries } from '../ledger/posting'
+import { LedgerActor, RefundDestination, refundEntries } from '../ledger/posting'
 import type { TenantTx } from '../settlement/settlement.port'
-import { IMPORTED_MONEY, RefundSlice, tenderRefund } from './refund-split'
+import { DEAD_VOUCHER_MONEY, IMPORTED_MONEY, RefundSlice, tenderRefund } from './refund-split'
 
 /** Who the money goes to and in what currency. */
 export interface RefundHolder {
@@ -55,8 +56,9 @@ export class RefundWriter {
     clientRequestId: string | null,
   ): Promise<Refund> {
     const route = tenderRefund(slice.tender)
-    const toCredit = context.target === RefundTarget.credit || route.onlyToCredit
-    const tender = toCredit || slice.tender === IMPORTED_MONEY ? null : slice.tender
+    const toCredit = route.onlyToCredit || (context.target === RefundTarget.credit && !route.onlyBack)
+    const tender =
+      toCredit || slice.tender === IMPORTED_MONEY || slice.tender === DEAD_VOUCHER_MONEY ? null : slice.tender
     const roundingMinor =
       tender !== null && route.rounds ? roundCash(slice.amountMinor, holder.currency).roundingMinor : 0
     const posted = await this.ledger.post(tx, {
@@ -65,7 +67,7 @@ export class RefundWriter {
       occurredAt: context.now,
       entries: refundEntries(
         slice,
-        tender === null ? { creditProfileId: holder.creditProfileId ?? '' } : { tender },
+        await this.destinationOf(tx, slice.paymentId, tender, holder.creditProfileId),
         roundingMinor,
       ),
     })
@@ -80,7 +82,7 @@ export class RefundWriter {
         ledgerTransactionId: posted.transactionId,
         staffId: context.staffId,
         actorKind: context.actor.kind,
-        target: toCredit ? RefundTarget.credit : context.target,
+        target: toCredit ? RefundTarget.credit : RefundTarget.original_method,
         tender,
         status,
         reason: context.reason,
@@ -113,5 +115,23 @@ export class RefundWriter {
         anchors: { customerProfileId: holder.customerProfileId },
       })
     return refund
+  }
+
+  /** The account the money lands on: a voucher's own, read from its payment, the tender's, or the holder's credit. */
+  private async destinationOf(
+    tx: TenantTx,
+    paymentId: string | null,
+    tender: Tender | null,
+    creditProfileId: string | null,
+  ): Promise<RefundDestination> {
+    if (tender === null) return { creditProfileId: creditProfileId ?? '' }
+    if (tender !== Tender.voucher) return { tender }
+    if (paymentId === null) throw new Error('A voucher refund names its payment.')
+    const { giftVoucherId } = await tx.payment.findUniqueOrThrow({
+      where: { id: paymentId },
+      select: { giftVoucherId: true },
+    })
+    if (giftVoucherId === null) throw new Error('A voucher payment names its voucher.')
+    return { voucherId: giftVoucherId }
   }
 }

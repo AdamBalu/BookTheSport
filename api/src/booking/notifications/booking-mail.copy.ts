@@ -21,8 +21,11 @@ interface BookingMailCopy {
     fee: (fee: string) => string
     refundToCredit: (amount: string, centre: string) => string
     refundToOriginal: (amount: string) => string
+    refundToVoucher: (amount: string) => string
     bookAgain: string
   }
+  /** The uses as they went (passes design §13.3); the mails say what has happened, the previews what will. */
+  passUses: { returned: (uses: number) => string; kept: (uses: number) => string }
   moved: KindCopy & { now: string; was: string; newPrice: (total: string) => string; codeStays: string }
   expired: KindCopy & { body: string }
   closure: KindCopy & { body: string; reception: (contact: string) => string }
@@ -54,7 +57,12 @@ export const BOOKING_MAIL_COPY: Readonly<Record<Language, BookingMailCopy>> = {
       fee: (fee) => `Storno poplatek: ${fee}`,
       refundToCredit: (amount, centre) => `Vrácení ${amount}: na váš kredit u ${centre}`,
       refundToOriginal: (amount) => `Vrácení ${amount}: původním způsobem platby`,
+      refundToVoucher: (amount) => `Vrácení ${amount}: na poukaz`,
       bookAgain: 'Rezervovat znovu',
+    },
+    passUses: {
+      returned: (uses) => `Vstupy z permanentky (${String(uses)}) jsme vrátili.`,
+      kept: (uses) => `Vstupy z permanentky (${String(uses)}) se nevrací.`,
     },
     moved: {
       subject: (what) => `Rezervace přesunuta: ${what}`,
@@ -105,7 +113,12 @@ export const BOOKING_MAIL_COPY: Readonly<Record<Language, BookingMailCopy>> = {
       fee: (fee) => `Cancellation fee: ${fee}`,
       refundToCredit: (amount, centre) => `Refund of ${amount}: to your credit at ${centre}`,
       refundToOriginal: (amount) => `Refund of ${amount}: by the original payment method`,
+      refundToVoucher: (amount) => `Refund of ${amount}: to the voucher`,
       bookAgain: 'Book again',
+    },
+    passUses: {
+      returned: (uses) => `The uses from your pass (${String(uses)}) have been returned.`,
+      kept: (uses) => `The uses from your pass (${String(uses)}) are not returned.`,
     },
     moved: {
       subject: (what) => `Booking moved: ${what}`,

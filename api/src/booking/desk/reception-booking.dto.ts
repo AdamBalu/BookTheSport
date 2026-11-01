@@ -134,6 +134,14 @@ export class NoShowPreviewDto {
   @ApiProperty({ type: 'integer' })
   refundMinor: number
 
+  /** Passes design §5: fee 0, the uses come back. */
+  @ApiProperty({ type: 'integer' })
+  passUsesReturned: number
+
+  /** Any fee above 0: they stay drawn and meet it. */
+  @ApiProperty({ type: 'integer' })
+  passUsesKept: number
+
   /** `refundMinor` by the tender of the money behind it. */
   @ApiProperty({ type: RefundSplitDto })
   refundSplit: RefundSplitDto
@@ -182,6 +190,18 @@ export class StaffCancelPreviewDto {
 
   @ApiProperty({ type: 'integer' })
   refundMinor: number
+
+  /** What goes back if the admin waives the fee: a pass's covered amount comes back as uses, never as money. */
+  @ApiProperty({ type: 'integer' })
+  refundIfWaivedMinor: number
+
+  /** Passes design §5: fee 0, the uses come back. */
+  @ApiProperty({ type: 'integer' })
+  passUsesReturned: number
+
+  /** Any fee above 0: they stay drawn and meet it. */
+  @ApiProperty({ type: 'integer' })
+  passUsesKept: number
 
   /** `refundMinor` by the tender of the money behind it. */
   @ApiProperty({ type: RefundSplitDto })

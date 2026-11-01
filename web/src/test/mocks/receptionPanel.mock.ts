@@ -9,7 +9,7 @@ const API = 'http://localhost/api/reception/bookings'
 
 export const CUSTOMER_ID = 'c0000000-0000-4000-8000-0000000000e1'
 
-const noRefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0 }
+const noRefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 }
 
 const noStrike: StrikePreviewDto = { ruleOn: true, adds: false, strikesAfter: 0, limitCount: 2, reachesLimit: false }
 export const strike: StrikePreviewDto = {
@@ -73,6 +73,8 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
       feeMinor: 0,
       debtMinor: 0,
       refundMinor: 0,
+      passUsesReturned: 0,
+      passUsesKept: 0,
       refundSplit: noRefundSplit,
       refundTarget: 'credit' as const,
       refundCreditAllowed: true,
@@ -88,6 +90,9 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
       waivable: false,
       debtMinor: 18500,
       refundMinor: 0,
+      refundIfWaivedMinor: 0,
+      passUsesReturned: 0,
+      passUsesKept: 0,
       refundSplit: noRefundSplit,
       refundTarget: 'credit' as const,
       refundCreditAllowed: true,
@@ -117,6 +122,8 @@ export const startedNoShow = (extra: Partial<ReceptionBookingDto['actions']['noS
   feeMinor: 37000,
   debtMinor: 37000,
   refundMinor: 0,
+  passUsesReturned: 0,
+  passUsesKept: 0,
   refundSplit: noRefundSplit,
   refundTarget: 'credit' as const,
   refundCreditAllowed: true,
@@ -141,6 +148,7 @@ export const movePreview = (extra: Partial<MovePreviewDto> = {}): MovePreviewDto
   differenceMinor: 10000,
   settledMinor: 30000,
   outstandingAfterMinor: 10000,
+  passAfterMove: null,
   refundMinor: 0,
   refundSplit: noRefundSplit,
   refundTarget: 'credit' as const,

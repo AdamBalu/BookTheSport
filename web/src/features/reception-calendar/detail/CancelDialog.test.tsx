@@ -27,7 +27,7 @@ const withCancel = (extra: Partial<StaffCancelPreviewDto>): ReceptionBookingDto 
       refundAllowed: true,
       refundCreditAllowed: true,
       refundTarget: 'original_method',
-      refundSplit: { gatewayMinor: 12000, cashMinor: 8000, terminalMinor: 0 },
+      refundSplit: { gatewayMinor: 12000, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0 },
       ...extra,
     },
   },
@@ -135,7 +135,7 @@ describe('the refund section (G-P3)', () => {
       refundMinor: 20000,
       refundAllowed: true,
       refundCreditAllowed: true,
-      refundSplit: { gatewayMinor: 0, cashMinor: 20000, terminalMinor: 0 },
+      refundSplit: { gatewayMinor: 0, cashMinor: 20000, terminalMinor: 0, voucherMinor: 0 },
     })
     const booking = { ...paid, actions: { ...paid.actions, noShow: started } }
     const seen = { 'no-show': [], cancel: [], 'move-preview': [], move: [] } as Record<string, unknown[]>

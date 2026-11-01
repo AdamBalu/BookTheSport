@@ -35,6 +35,7 @@ interface PaymentMailCopy {
     credit: (amount: string, centre: string) => string
     cash: (amount: string) => string
     terminal: (amount: string) => string
+    voucher: (amount: string) => string
   }
   late: { subject: string; heading: string; body: (amount: string) => string; bookAgain: string }
 }
@@ -60,6 +61,7 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
       credit: (amount, centre) => `${amount} jsme vrátili na váš kredit u ${centre}.`,
       cash: (amount) => `${amount} vám bylo vráceno hotově na recepci.`,
       terminal: (amount) => `${amount} vám bylo vráceno na kartu přes terminál na recepci.`,
+      voucher: (amount) => `${amount} jsme vrátili na poukaz.`,
     },
     late: {
       subject: 'Platba dorazila po vypršení rezervace',
@@ -89,6 +91,7 @@ const PAYMENT_MAIL_COPY: Readonly<Record<Language, PaymentMailCopy>> = {
       credit: (amount, centre) => `${amount} has been returned to your credit at ${centre}.`,
       cash: (amount) => `${amount} was refunded to you in cash at the reception.`,
       terminal: (amount) => `${amount} was refunded to your card through the terminal at the reception.`,
+      voucher: (amount) => `${amount} has been returned to the voucher.`,
     },
     late: {
       subject: 'Your payment arrived after the booking expired',
@@ -147,8 +150,7 @@ const refundText = (
     case Tender.credit:
       return copy.credit(amount, centreName)
     case Tender.voucher:
-      // The vouchers card sets how a voucher's money goes back, and fills this in with its copy.
-      throw new Error('A refund to a voucher has no mail yet.')
+      return copy.voucher(amount)
   }
 }
 

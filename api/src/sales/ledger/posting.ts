@@ -236,6 +236,15 @@ export function writeOffEntries(
   ])
 }
 
+/** Where a refund lands: the tender's own account, the customer's credit, or the voucher it came from. */
+export type RefundDestination = { tender: Tender } | { creditProfileId: string } | { voucherId: string }
+
+const refundAccountOf = (to: RefundDestination): AccountRef => {
+  if ('tender' in to) return { kind: 'system', system: outsideAccount(to.tender) }
+  if ('voucherId' in to) return { kind: 'gift_voucher', voucherId: to.voucherId }
+  return { kind: 'customer_credit', profileId: to.creditProfileId }
+}
+
 /**
  * A refund (payments design §2.3, plan P13): Dr the order where it was settled, Cr where it goes. `roundingMinor` is the
  * sum handed back minus the order money, so a cash refund rounded up is Dr `cash_rounding`, and refunding a rounded
@@ -248,13 +257,10 @@ export function refundEntries(
     amountMinor: number
     shares: readonly { orderDuePartId: string; amountMinor: number }[]
   },
-  to: { tender: Tender } | { creditProfileId: string },
+  to: RefundDestination,
   roundingMinor: number,
 ): EntryDraft[] {
-  const account: AccountRef =
-    'tender' in to
-      ? { kind: 'system', system: outsideAccount(to.tender) }
-      : { kind: 'customer_credit', profileId: to.creditProfileId }
+  const account = refundAccountOf(to)
   return [
     ...refund.shares.map((share): EntryDraft => ({
       account: { kind: 'order', orderId: refund.orderId },

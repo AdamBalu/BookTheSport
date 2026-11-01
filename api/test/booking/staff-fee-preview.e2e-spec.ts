@@ -60,6 +60,8 @@ function bookingOf(c: ProbeCase): FeeBooking {
     baseMinor: c.baseMinor ?? 30_000,
     tiers: c.tiers ?? TIERS,
     settledMinor: c.settledMinor ?? 0,
+    passMinor: 0,
+    passUses: 0,
   }
 }
 

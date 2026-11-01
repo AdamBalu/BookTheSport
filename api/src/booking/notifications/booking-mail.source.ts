@@ -7,6 +7,7 @@ import {
   Prisma,
   RefundStatus,
   RefundTarget,
+  Tender,
 } from '../../../generated/prisma'
 import { localPartsOf, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { mailDay, mailMoney, mailPhone } from '../../notifications/mail/mail-format'
@@ -78,6 +79,16 @@ const whatOf = (courts: readonly Court[], { timezone }: MailCentre, language: La
   )
   const when = mailStart(earliest, timezone, language)
   return courts.length === 1 ? `${first.activity.name}, ${when}` : when
+}
+
+/** What became of the booking's uses, as the row was written (passes design §5): nothing with no pass. */
+const passUsesBlocks = (payload: unknown, copy: (typeof BOOKING_MAIL_COPY)[Language]) => {
+  const returned = numberOf(payload, 'passUsesReturned')
+  const kept = numberOf(payload, 'passUsesKept')
+  return [
+    ...(returned === null ? [] : [{ kind: 'text' as const, text: copy.passUses.returned(returned) }]),
+    ...(kept === null ? [] : [{ kind: 'text' as const, text: copy.passUses.kept(kept) }]),
+  ]
 }
 
 const courtBlocks = (courts: readonly Court[], { timezone }: MailCentre, language: Language) =>
@@ -276,6 +287,7 @@ export class BookingMailSource implements NotificationSource {
         ...(fee > 0
           ? [{ kind: 'text' as const, text: copy.cancelled.fee(mailMoney(fee, centre.currency, language)) }]
           : []),
+        ...passUsesBlocks(payload, copy),
         ...refunds.map((text) => ({ kind: 'text' as const, text })),
       ],
       codes: [],
@@ -297,18 +309,27 @@ export class BookingMailSource implements NotificationSource {
     language: Language,
   ): Promise<string[]> {
     const refunds = await tx.refund.groupBy({
-      by: ['target'],
+      by: ['target', 'tender'],
       where: { bookingId, status: { not: RefundStatus.failed } },
       _sum: { amountMinor: true },
-      orderBy: { target: 'asc' },
+      orderBy: [{ target: 'asc' }, { tender: 'asc' }],
     })
     const copy = BOOKING_MAIL_COPY[language].cancelled
-    return refunds.flatMap(({ target, _sum }) => {
+    const toOriginal = new Map<boolean, number>()
+    const lines: string[] = []
+    for (const { target, tender, _sum } of refunds) {
       const amount = _sum.amountMinor ?? 0
-      if (amount <= 0) return []
-      const text = mailMoney(amount, currency, language)
-      return [target === RefundTarget.credit ? copy.refundToCredit(text, name) : copy.refundToOriginal(text)]
-    })
+      if (amount <= 0) continue
+      if (target === RefundTarget.credit) lines.push(copy.refundToCredit(mailMoney(amount, currency, language), name))
+      else toOriginal.set(tender === Tender.voucher, (toOriginal.get(tender === Tender.voucher) ?? 0) + amount)
+    }
+    const original = toOriginal.get(false)
+    const voucher = toOriginal.get(true)
+    return [
+      ...lines,
+      ...(original === undefined ? [] : [copy.refundToOriginal(mailMoney(original, currency, language))]),
+      ...(voucher === undefined ? [] : [copy.refundToVoucher(mailMoney(voucher, currency, language))]),
+    ]
   }
 
   private async moved(
@@ -361,6 +382,7 @@ export class BookingMailSource implements NotificationSource {
         ...(priceChanged
           ? [{ kind: 'text' as const, text: copy.moved.newPrice(mailMoney(toTotal, centre.currency, language)) }]
           : []),
+        ...passUsesBlocks(payload, copy),
       ],
       codes: [{ caption: copy.moved.codeStays, alt: copy.codeAlt, token: court.qrToken }],
       action: myBookingsAction([court], centre, language),
