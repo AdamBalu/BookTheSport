@@ -1360,6 +1360,12 @@ test.describe('Fidelity, strict: 390 and 1440 px, light and dark (G-D1 to G-D5)'
         await expect(page.getByText(CARD_READY)).toBeVisible()
         const dialog = await openAnonymise(page)
         const confirm = dialog.getByRole('button', { name: 'Anonymizovat', exact: true })
+        // Her debt holds it back: disabled, it reads muted like every disabled button; accepted, it is the danger colour.
+        await expect(confirm).toBeDisabled()
+        await expectThemeColour(confirm, 'color', 'palette-text-secondary')
+        await dialog.getByText('Ponechat dluh bez jména').click()
+        await expect(confirm).toBeEnabled()
+        await pageSettled(page)
         await expectThemeColour(confirm, 'color', 'palette-error-main')
         await expectMinTarget(confirm)
         await expectMinTarget(dialog.getByRole('button', { name: 'Zrušit' }))

@@ -6,6 +6,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 import { bookUrl, day, H, signInCustomerAt, SQUASH } from '../support/booking.ts'
 import { centreClient } from '../support/catalogue.ts'
 import { reseed } from '../support/customers.ts'
+import { pageSettled } from '../support/page.ts'
 import {
   cancelOnGateway,
   CARD_TILE,
@@ -102,6 +103,8 @@ const audit = async (page: Page, screen: string, primary?: Locator, reopen?: () 
         await page.screenshot({ path: join(SHOTS, `${screen}-${String(width)}-${theme}.png`), fullPage: true })
       }
       if (primary) {
+        // The theme just changed, and a button's fill fades for 300 ms.
+        await pageSettled(page)
         const colours = await primary.evaluate((el) => {
           const probe = document.createElement('i')
           probe.style.color = 'var(--mui-palette-primary-main)'
