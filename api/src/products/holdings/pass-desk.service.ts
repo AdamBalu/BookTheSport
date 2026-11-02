@@ -59,21 +59,35 @@ export class PassDeskService {
         ErrorCodeEnum.PASS_USE_NEEDS_BOOKING,
         'Court time goes through a booking.',
       )
-    const now = new Date()
+    await this.drawCore(tx, pass, allowance, body.uses, body.clientRequestId, new Date())
+    return this.holdings.getPass(passId)
+  }
+
+  /**
+   * One draw on a pass the caller holds locked (`PassUsesService.lock`): a desk visit, and an entry with no booking (centre
+   * modules design §6.2). Whether the service may be drawn at the desk at all is the caller's to say.
+   */
+  async drawCore(
+    tx: TenantTx,
+    pass: LockedPass,
+    allowance: LockedAllowance,
+    uses: number,
+    clientRequestId: string,
+    now: Date,
+  ): Promise<void> {
     if (!validOn(pass, todayIn(this.centre().timezone, now))) throw passNotApplicable('This pass is not valid today.')
     const available = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
-    if (body.uses > available) throw passNotApplicable('This pass has too few uses left.')
-    const valueMinor = await this.uses.valueOfDraw(tx, pass, allowance, body.uses)
+    if (uses > available) throw passNotApplicable('This pass has too few uses left.')
+    const valueMinor = await this.uses.valueOfDraw(tx, pass, allowance, uses)
     await this.move(tx, pass, allowance, {
       kind: PassUseKind.desk_visit,
-      delta: 0 - body.uses,
+      delta: 0 - uses,
       valueMinor,
       reason: null,
-      clientRequestId: body.clientRequestId,
+      clientRequestId,
       action: 'drawn',
       now,
     })
-    return this.holdings.getPass(passId)
   }
 
   /**
