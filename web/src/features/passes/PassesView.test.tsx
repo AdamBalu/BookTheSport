@@ -138,6 +138,39 @@ describe('PassesView at a centre that offers none of it', () => {
   })
 })
 
+describe('PassesView with one kind of holding switched off', () => {
+  const off = (module: 'passes' | 'vouchers') => ({ ...jihCentre, modules: { ...jihCentre.modules, [module]: false } })
+  const renderOff = (centre: typeof jihCentre, holdings: Partial<HoldingsDto>) => {
+    server.use(holdingsHandler(holdings), shopHandler([]), deskShopHandler([]), fullWalletHandler(walletOf()))
+    return renderWithProviders(<PassesView />, { centre, route: PASSES_ROUTE })
+  }
+  const pdf = () => screen.queryByRole('button', { name: 'Download PDF' })
+
+  it('Poukazy off: a voucher still says what is left, with no PDF to ask for', async () => {
+    renderOff(off('vouchers'), { passes: [passOf()], vouchers: [voucherOf()] })
+
+    expect(await screen.findByText('Poukaz 1 000 Kč')).toBeInTheDocument()
+    expect(screen.getByText(/800/u)).toBeInTheDocument()
+    expect(pdf()).not.toBeInTheDocument()
+  })
+
+  it('Poukazy on: the PDF is there', async () => {
+    renderOff(off('passes'), { vouchers: [voucherOf()] })
+
+    await screen.findByText('Poukaz 1 000 Kč')
+    expect(pdf()).toBeInTheDocument()
+  })
+
+  it('Permanentky off: a pass and a membership read as held, with nothing to press', async () => {
+    renderOff(off('passes'), { passes: [passOf()], memberships: [membershipOf()] })
+
+    expect(await screen.findByText('Mix 8')).toBeInTheDocument()
+    expect(screen.getByText('Členství roční')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Renew/u })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
 describe('PassesView at a centre selling only vouchers', () => {
   const renderAt = (holdings: Partial<HoldingsDto>) => {
     server.use(holdingsHandler(holdings), shopHandler([]), deskShopHandler([]), fullWalletHandler(walletOf()))

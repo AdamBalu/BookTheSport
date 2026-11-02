@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { GiftIcon } from 'src/components/icons/icons'
 import { DownloadLink } from 'src/components/payment/DownloadLink'
@@ -15,10 +16,11 @@ import type { HoldingVoucherDto } from 'src/api/model'
 const voucherPdfPath = (id: string) => `/me/vouchers/${id}/pdf`
 
 // "Moje poukazy" (G-V5): last 4, what is left, validity and its PDF; one with no PDF (seeded, or brought from an old
-// system) has no such action. "Připravuje se" until its code exists.
+// system) has no such action, nor has one with Poukazy off. "Připravuje se" until its code exists.
 export const VoucherRow = ({ voucher }: { voucher: HoldingVoucherDto }) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
+  const { vouchers: moduleOn } = useCentreModules()
   const line = voucherLine(voucher, i18n.language, t)
   const preparing = voucher.state === 'preparing'
   return (
@@ -39,7 +41,7 @@ export const VoucherRow = ({ voucher }: { voucher: HoldingVoucherDto }) => {
       ) : (
         <RowFigure>{t('passes.voucher.left', { amount: money(voucher.remainingMinor) })}</RowFigure>
       )}
-      {!preparing && voucher.hasPdf && (
+      {moduleOn && !preparing && voucher.hasPdf && (
         <RowDocument>
           <DownloadLink
             path={voucherPdfPath(voucher.id)}

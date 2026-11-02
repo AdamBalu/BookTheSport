@@ -1,6 +1,7 @@
 import { Typography } from '@mui/material'
 
 import { hasStaffRole } from 'src/auth/staffRole'
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { TicketIcon } from 'src/components/icons/icons'
 
@@ -15,9 +16,10 @@ type HoldingPassRowProps = { card: CustomerCardDto; pass: HoldingPassDto; onDial
 
 // G-V9: one bookable service reads as a figure at the row's end; several, or one that can't be booked, as lines, with
 // "Odečíst vstup" where the use is drawn at the desk. A pass from a membership goes with the membership, so it has no
-// "Vrátit a zrušit" of its own.
+// "Vrátit a zrušit" of its own. With Permanentky off it still says what is left, and nothing here would be answered.
 export const HoldingPassRow = ({ card, pass, onDialog }: HoldingPassRowProps) => {
   const { t, date } = useCardCopy()
+  const { passes: moduleOn } = useCentreModules()
   const admin = card.viewer.role !== null && hasStaffRole(card.viewer.role, 'centre_admin')
   const upcoming = pass.state === 'upcoming'
   const [only] = pass.allowances
@@ -43,55 +45,60 @@ export const HoldingPassRow = ({ card, pass, onDialog }: HoldingPassRowProps) =>
           )}
         </div>
         {!single &&
-          pass.allowances.map((allowance) => (
-            <AllowanceLine key={allowance.id} action={!upcoming && !allowance.bookable && allowance.remaining > 0}>
-              <span className="grow">{allowance.activityName}</span>
-              {!upcoming && !allowance.bookable && allowance.remaining > 0 && (
-                <Button
-                  variant="text"
-                  size="small"
-                  onClick={() => {
-                    onDialog({ kind: 'draw', pass, allowance })
-                  }}
-                >
-                  {t('holdings.draw.title')}
-                </Button>
-              )}
-              <HoldingFigure>
-                {t('holdings.remainingOf', { remaining: allowance.remaining, granted: allowance.usesGranted })}
-              </HoldingFigure>
-            </AllowanceLine>
-          ))}
+          pass.allowances.map((allowance) => {
+            const drawable = moduleOn && !upcoming && !allowance.bookable && allowance.remaining > 0
+            return (
+              <AllowanceLine key={allowance.id} action={drawable}>
+                <span className="grow">{allowance.activityName}</span>
+                {drawable && (
+                  <Button
+                    variant="text"
+                    size="small"
+                    onClick={() => {
+                      onDialog({ kind: 'draw', pass, allowance })
+                    }}
+                  >
+                    {t('holdings.draw.title')}
+                  </Button>
+                )}
+                <HoldingFigure>
+                  {t('holdings.remainingOf', { remaining: allowance.remaining, granted: allowance.usesGranted })}
+                </HoldingFigure>
+              </AllowanceLine>
+            )
+          })}
       </HoldingText>
       {single && (
         <HoldingFigure>
           {t('holdings.remainingOfUses', { remaining: single.remaining, granted: single.usesGranted })}
         </HoldingFigure>
       )}
-      <HoldingMenu
-        name={pass.name}
-        onVoid={
-          pass.refundable && !pass.fromMembership
-            ? () => {
-                onDialog({
-                  kind: 'void',
-                  target: {
-                    kind: 'pass',
-                    id: pass.id,
-                    line: t('holdings.void.passLine', { name: pass.name, remaining, granted }),
-                  },
-                })
-              }
-            : undefined
-        }
-        onAdjust={
-          admin
-            ? () => {
-                onDialog({ kind: 'adjust', pass })
-              }
-            : undefined
-        }
-      />
+      {moduleOn && (
+        <HoldingMenu
+          name={pass.name}
+          onVoid={
+            pass.refundable && !pass.fromMembership
+              ? () => {
+                  onDialog({
+                    kind: 'void',
+                    target: {
+                      kind: 'pass',
+                      id: pass.id,
+                      line: t('holdings.void.passLine', { name: pass.name, remaining, granted }),
+                    },
+                  })
+                }
+              : undefined
+          }
+          onAdjust={
+            admin
+              ? () => {
+                  onDialog({ kind: 'adjust', pass })
+                }
+              : undefined
+          }
+        />
+      )}
     </HoldingItem>
   )
 }

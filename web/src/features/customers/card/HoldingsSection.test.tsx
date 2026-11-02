@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { jihCentre } from 'src/test/fixtures/centre-context'
 import { evaCard } from 'src/test/mocks/customerCard.mock'
 import {
   holdingsHandlers,
@@ -22,25 +23,35 @@ import { mockViewport } from 'src/test/viewport'
 
 import { HoldingsSection } from './HoldingsSection'
 
-import type { MeDto } from 'src/api/model'
+import type { CentreContextDto, MeDto } from 'src/api/model'
 
 const everything = { passes: [squash10, mix8], memberships: [yearly], vouchers: [voucher1000] }
 const BOOKING_ID = 'b0000000-0000-4000-8000-000000000041'
 
-type Options = Parameters<typeof holdingsHandlers>[0] & { role?: 'reception' | 'centre_admin'; canRefund?: boolean }
+type Options = Parameters<typeof holdingsHandlers>[0] & {
+  role?: 'reception' | 'centre_admin'
+  canRefund?: boolean
+  centre?: CentreContextDto
+}
 
 const withRefund = (role: 'reception' | 'centre_admin', canRefund: boolean): MeDto => {
   const me = staffMe(role)
   return { ...me, staff: me.staff && { ...me.staff, canRefund } }
 }
 
-const open = ({ role = 'reception', canRefund = false, holdings = () => everything, ...scenario }: Options = {}) => {
+const open = ({
+  role = 'reception',
+  canRefund = false,
+  holdings = () => everything,
+  centre = jihCentre,
+  ...scenario
+}: Options = {}) => {
   const seen = seenHoldings()
   server.use(
     meHandler(() => withRefund(role, canRefund)),
     ...holdingsHandlers({ holdings, seen, ...scenario }),
   )
-  renderWithProviders(<HoldingsSection card={evaCard(role)} />)
+  renderWithProviders(<HoldingsSection card={evaCard(role)} />, { centre })
   return { seen, user: userEvent.setup() }
 }
 
@@ -159,6 +170,56 @@ describe('the holdings on the customer card (G-V9)', () => {
     await waitFor(() => {
       expect(seen.draws[0]).toMatchObject({ allowanceId: mix8.allowances[1]?.id, uses: 1 })
     })
+  })
+
+  describe('with one kind of holding switched off, while the other keeps the section', () => {
+    const off = (module: 'passes' | 'vouchers') => ({
+      ...jihCentre,
+      modules: { ...jihCentre.modules, [module]: false },
+    })
+    const printing = () => screen.queryByRole('button', { name: 'Print the voucher' })
+    const menuOf = (name: string) => screen.queryByRole('button', { name: `More actions · ${name}` })
+
+    it('Poukazy off: a voucher still with its balance says what is left and offers nothing', async () => {
+      open({ role: 'centre_admin', canRefund: true, centre: off('vouchers') })
+
+      expect(await screen.findByText(voucher1000.name)).toBeInTheDocument()
+      expect(screen.getByText(/800/u)).toBeInTheDocument()
+      expect(printing()).not.toBeInTheDocument()
+      expect(menuOf(voucher1000.name)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Draw a use' })).toBeInTheDocument()
+      expect(menuOf(mix8.name)).toBeInTheDocument()
+      expect(menuOf(yearly.name)).toBeInTheDocument()
+    })
+
+    it('Permanentky off: a pass and a membership say what they hold and offer nothing', async () => {
+      open({ role: 'centre_admin', canRefund: true, centre: off('passes') })
+
+      expect(await screen.findByText('7 of 10 uses')).toBeInTheDocument()
+      expect(screen.getByText(mix8.name)).toBeInTheDocument()
+      expect(screen.getByText(yearly.name)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Draw a use' })).not.toBeInTheDocument()
+      for (const { name } of [squash10, mix8, yearly]) expect(menuOf(name)).not.toBeInTheDocument()
+      expect(printing()).toBeInTheDocument()
+      expect(menuOf(voucher1000.name)).toBeInTheDocument()
+    })
+
+    it.each(['used_up', 'expired', 'void'] as const)(
+      'Poukazy off: a %s voucher is history, no action',
+      async (state) => {
+        const { user } = open({
+          role: 'centre_admin',
+          canRefund: true,
+          centre: off('vouchers'),
+          holdings: () => ({ ...noHoldings, vouchers: [{ ...voucher1000, state }] }),
+        })
+
+        await user.click(await screen.findByRole('button', { name: /^Ended/u }))
+        expect(await screen.findByText(voucher1000.name)).toBeInTheDocument()
+        expect(printing()).not.toBeInTheDocument()
+        expect(menuOf(voucher1000.name)).not.toBeInTheDocument()
+      },
+    )
   })
 
   describe('the void (G-V9)', () => {

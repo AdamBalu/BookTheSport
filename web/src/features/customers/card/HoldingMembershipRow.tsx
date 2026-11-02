@@ -1,5 +1,6 @@
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { ShieldIcon } from 'src/components/icons/icons'
 import { useProductCopy } from 'src/components/product-sale/useProductCopy'
 
@@ -12,10 +13,11 @@ import type { HoldingMembershipDto } from 'src/api/model'
 
 type HoldingMembershipRowProps = { membership: HoldingMembershipDto; onDialog: (dialog: HoldingDialog) => void }
 
-// G-V9: the membership, what it gives, and how long.
+// G-V9: the membership, what it gives, and how long; with Permanentky off, nothing to do with it.
 export const HoldingMembershipRow = ({ membership, onDialog }: HoldingMembershipRowProps) => {
   const { t, date } = useCardCopy()
   const { perks } = useProductCopy()
+  const { passes: moduleOn } = useCentreModules()
   const until = t('holdings.until', { date: date(membership.endsOn) })
   const perksLine = perks(membership.horizonDays, membership.freeMinutes)
   return (
@@ -34,15 +36,17 @@ export const HoldingMembershipRow = ({ membership, onDialog }: HoldingMembership
       <HoldingFigure>
         {membership.state === 'upcoming' ? t('holdings.from', { date: date(membership.startsOn) }) : until}
       </HoldingFigure>
-      <HoldingMenu
-        name={membership.name}
-        onVoid={() => {
-          onDialog({
-            kind: 'void',
-            target: { kind: 'membership', id: membership.id, line: `${membership.name} · ${until}` },
-          })
-        }}
-      />
+      {moduleOn && (
+        <HoldingMenu
+          name={membership.name}
+          onVoid={() => {
+            onDialog({
+              kind: 'void',
+              target: { kind: 'membership', id: membership.id, line: `${membership.name} · ${until}` },
+            })
+          }}
+        />
+      )}
     </HoldingItem>
   )
 }
