@@ -3904,7 +3904,9 @@
   },
   "entries": {
     "desk": {
-      "title": "Entries"
+      "title": "Entries",
+      "scanCaption": "Point the camera at the customer's entry code",
+      "search": "No code: name or phone…"
     },
     "code": {
       "title": "Entry code",
@@ -3913,6 +3915,46 @@
       "loadError": "The code couldn't be loaded.",
       "retry": "Try again",
       "enlarge": "Enlarge the entry code"
+    },
+    "panel": {
+      "idle": "Scan a code or pick a customer",
+      "unknown": "This code doesn't belong to a customer of this centre",
+      "loading": "Loading…",
+      "taken": "1 entry taken: {{pass}} · {{activity}}",
+      "left": "{{remaining}} of {{granted}} left",
+      "membership": "{{name}} is valid until {{date}}.",
+      "from": "Take from",
+      "take": "Take entry",
+      "record": "Record entry",
+      "already": "Already has an entry today at {{time}}.",
+      "takeAnother": "Take another entry",
+      "close": "Close",
+      "nothing": "Has no valid pass or membership.",
+      "ended": "Pass {{pass}} ended on {{date}}.",
+      "sell": "Sell an entry",
+      "undo": "Return entry",
+      "undone": "Entry returned.",
+      "undoRefused": "An entry from another day can be corrected by an admin.",
+      "blocked": "This customer is blocked."
+    },
+    "option": {
+      "pass": "{{name}} · {{activity}}",
+      "passField": "{{name}} · {{activity}} · {{n}} left",
+      "passCaption": "{{n}} of {{granted}} left · until {{date}}",
+      "passCaptionOpen": "{{n}} of {{granted}} left · no end date",
+      "membershipField": "{{name}} · until {{date}}",
+      "membershipCaption": "valid until {{date}}"
+    },
+    "today": {
+      "title": "Today · {{count}}",
+      "heading": "Today",
+      "empty": "No one yet today.",
+      "loadError": "The list couldn't be loaded.",
+      "retry": "Try again",
+      "more": "and {{count}} more",
+      "undo": "Return",
+      "undoFor": "Return entry: {{name}}",
+      "rowCaption": "{{pass}} · {{activity}} · {{n}} left"
     }
   },
   "checkIn": {

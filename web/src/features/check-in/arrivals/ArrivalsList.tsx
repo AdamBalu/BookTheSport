@@ -15,17 +15,14 @@ import { StatusBadge } from 'src/components/StatusBadge'
 import { HiddenText } from 'src/components/visuallyHidden'
 import { formatMinute } from 'src/utils/localTime'
 
+import { TimeColumn } from '../CheckInView.styles'
+
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ArrivalDto, ArrivalsDto } from 'src/api/model'
 
 const { checkIn: ck } = mockupTokens
 const SKELETON_ROWS = [0, 1, 2]
 
-const Time = styled('span')(({ theme }) => ({
-  ...theme.typography.subtitle1,
-  width: ck.timeColumn,
-  flex: '0 0 auto',
-}))
 const Grow = styled('div')({ flex: 1, minWidth: 0 })
 // Mockup .list .item.rc-active: the booking open in the result.
 const ArrivalRow = styled(ListRowButton)(({ theme }) => ({
@@ -97,7 +94,7 @@ const ArrivalsContent = ({ arrivals, pickedName, openBookingId, onOpen }: Arriva
               onOpen(arrival)
             }}
           >
-            <Time className="tnum">{formatMinute(arrival.startMinute)}</Time>
+            <TimeColumn className="tnum">{formatMinute(arrival.startMinute)}</TimeColumn>
             <Grow>
               <Typography variant="subtitle1">{arrival.customerName}</Typography>
               <Typography variant="caption" component="p">

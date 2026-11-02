@@ -84,6 +84,13 @@ export const ResultColumn = styled('div')(({ theme }) => ({
   top: theme.spacing(layout.gap),
 }))
 
+// A list row's time, at its drawn width.
+export const TimeColumn = styled('span')(({ theme }) => ({
+  ...theme.typography.subtitle1,
+  width: ck.timeColumn,
+  flex: '0 0 auto',
+}))
+
 // Mockup .tablet's off state: the whole screen says so (G-K11).
 export const OffArea = styled('main')(({ theme }) => ({
   flex: 1,

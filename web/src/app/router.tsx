@@ -15,8 +15,8 @@ import { BenefitCardsView } from 'src/features/benefit-cards/BenefitCardsView'
 import { BookingView } from 'src/features/booking/BookingView'
 import { BookingRulesView } from 'src/features/booking-rules/BookingRulesView'
 import { ResourcesView } from 'src/features/catalogue/ResourcesView'
+import { CheckInPage } from 'src/features/check-in/CheckInPage'
 import { CheckInShell } from 'src/features/check-in/CheckInShell'
-import { CheckInView } from 'src/features/check-in/CheckInView'
 import { CheckoutStartView } from 'src/features/checkout/CheckoutStartView'
 import { CheckoutView } from 'src/features/checkout/CheckoutView'
 import { ConfirmedView } from 'src/features/checkout/ConfirmedView'
@@ -267,7 +267,7 @@ export const appRoutes: RouteObject[] = [
             <RequireStaff minRole="reception">
               <RequireModule needs="checkIn">
                 <CheckInShell>
-                  <CheckInView />
+                  <CheckInPage />
                 </CheckInShell>
               </RequireModule>
             </RequireStaff>

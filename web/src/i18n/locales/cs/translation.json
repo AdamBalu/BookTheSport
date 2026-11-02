@@ -4053,7 +4053,9 @@
   },
   "entries": {
     "desk": {
-      "title": "Vstupy"
+      "title": "Vstupy",
+      "scanCaption": "Namiřte kameru na vstupní kód zákazníka",
+      "search": "Bez kódu: jméno nebo telefon…"
     },
     "code": {
       "title": "Vstupní kód",
@@ -4062,6 +4064,46 @@
       "loadError": "Kód se nepodařilo načíst.",
       "retry": "Zkusit znovu",
       "enlarge": "Zvětšit vstupní kód"
+    },
+    "panel": {
+      "idle": "Naskenujte kód nebo vyberte zákazníka",
+      "unknown": "Kód nepatří k zákazníkovi tohoto centra",
+      "loading": "Načítám…",
+      "taken": "Odečten 1 vstup: {{pass}} · {{activity}}",
+      "left": "Zbývá {{remaining}} z {{granted}}",
+      "membership": "{{name}} platí do {{date}}.",
+      "from": "Odečíst z",
+      "take": "Odečíst vstup",
+      "record": "Zapsat vstup",
+      "already": "Dnes už má zapsaný vstup ve {{time}}.",
+      "takeAnother": "Odečíst další vstup",
+      "close": "Zavřít",
+      "nothing": "Nemá platnou permanentku ani členství.",
+      "ended": "Permanentka {{pass}} skončila {{date}}.",
+      "sell": "Prodat vstup",
+      "undo": "Vrátit vstup",
+      "undone": "Vstup vrácen.",
+      "undoRefused": "Vstup z jiného dne může opravit správce.",
+      "blocked": "Tento zákazník je zablokovaný."
+    },
+    "option": {
+      "pass": "{{name}} · {{activity}}",
+      "passField": "{{name}} · {{activity}} · zbývá {{n}}",
+      "passCaption": "zbývá {{n}} z {{granted}} · do {{date}}",
+      "passCaptionOpen": "zbývá {{n}} z {{granted}} · bez omezení",
+      "membershipField": "{{name}} · do {{date}}",
+      "membershipCaption": "platí do {{date}}"
+    },
+    "today": {
+      "title": "Dnes · {{count}}",
+      "heading": "Dnes",
+      "empty": "Dnes zatím nikdo.",
+      "loadError": "Seznam se nepodařilo načíst.",
+      "retry": "Zkusit znovu",
+      "more": "a dalších {{count}}",
+      "undo": "Vrátit",
+      "undoFor": "Vrátit vstup: {{name}}",
+      "rowCaption": "{{pass}} · {{activity}} · zbývá {{n}}"
     }
   },
   "checkIn": {

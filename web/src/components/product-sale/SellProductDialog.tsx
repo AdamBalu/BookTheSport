@@ -26,6 +26,8 @@ type SellProductDialogProps = {
   // What credit can draw; null where it can't be read, so no tile.
   creditMinor: number | null
   onClose: () => void
+  // The sale went through; the dialog stays on what it shows afterwards.
+  onSold?: () => void
 }
 
 const Saved = ({ sale, product }: { sale: ProductSale; product: ShopProductDto | null }) => {
@@ -78,10 +80,10 @@ const Saved = ({ sale, product }: { sale: ProductSale; product: ShopProductDto |
   )
 }
 
-const Body = ({ open, customerId, customerName, creditMinor, onClose }: SellProductDialogProps) => {
+const Body = ({ open, customerId, customerName, creditMinor, onClose, onSold }: SellProductDialogProps) => {
   const { t } = useTranslation()
   const money = useMoney()
-  const sale = useProductSale({ open, customerId, creditMinor })
+  const sale = useProductSale({ open, customerId, creditMinor, onSold })
   const { saved, product } = sale
   const nothing = sale.shop.isSuccess && sale.products.length === 0
   const finished = saved !== null || nothing || sale.shop.isError

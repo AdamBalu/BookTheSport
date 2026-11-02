@@ -24,6 +24,7 @@ type ProductSaleOptions = {
   customerId: string
   // What credit can draw, or null where the card has no credit to read.
   creditMinor: number | null
+  onSold?: () => void
 }
 
 const RENDER_POLL_MS = 3000
@@ -32,7 +33,7 @@ const isSaleTender = (tender: DeskTender): tender is ProductSaleTender => tender
 
 // One open of the dialog (G-V9): the chosen product's price is the sum, split across the methods as in "Přijmout platbu",
 // its rounding and change from the same preview. A sale is paid on the spot: nothing else is offered.
-export const useProductSale = ({ open, customerId, creditMinor }: ProductSaleOptions) => {
+export const useProductSale = ({ open, customerId, creditMinor, onSold }: ProductSaleOptions) => {
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const queryClient = useQueryClient()
@@ -174,6 +175,7 @@ export const useProductSale = ({ open, customerId, creditMinor }: ProductSaleOpt
           onSuccess: () => {
             refreshCredit()
             void queryClient.invalidateQueries({ queryKey: getReceptionHoldingsGetOfCustomerQueryKey(customerId) })
+            onSold?.()
           },
           onError: (error) => {
             const code = apiErrorCode(error)

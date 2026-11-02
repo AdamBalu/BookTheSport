@@ -125,6 +125,12 @@
     "customer-nav.spec.ts": ["web/src/app/CustomerLayout*", "web/src/app/AccountLink*", "web/src/app/useCustomerNavItems.tsx"],
     "admin-booking-rules.spec.ts": ["web/src/features/booking-rules/**", "api/src/booking/**"],
     "admin-customer-groups.spec.ts": ["web/src/features/customer-groups/**", "api/src/pricing/**"],
+    "entry-desk.spec.ts": [
+      "web/src/features/check-in/**",
+      "web/src/components/product-sale/**",
+      "api/src/products/entries/**",
+      "e2e/web/support/check-in.ts"
+    ],
     "product-start-date.spec.ts": ["web/src/features/passes/**", "web/src/components/product-sale/**", "api/src/products/sales/**", "api/src/products/holdings/**"],
     "admin-products.spec.ts": ["web/src/features/products/**", "web/src/components/product-tabs/**", "api/src/products/catalogue/**", "api/src/products/discounts/**"],
     "admin-opening-hours.spec.ts": ["web/src/features/opening-hours/**", "api/src/catalogue/**"],
