@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common'
 
-import { CentreSite, Document } from '../../../generated/prisma'
+import { CentreSite, Document, ProductKind } from '../../../generated/prisma'
+import { toLocalDate } from '../../catalogue/availability/local-time'
 import { ImageMapper } from '../../documents/image.mapper'
-import { PublicAddressDto, PublicSiteDto } from './public-site.dto'
+import { ProductKindEnum } from '../../products/holdings/holdings.enum'
+import { HoldingsService } from '../../products/holdings/holdings.service'
+import { PublicAddressDto, PublicProductDto, PublicSiteDto } from './public-site.dto'
 
 type ImageDocument = Pick<Document, 'id' | 'imageWidth' | 'imageHeight'>
 
@@ -11,6 +14,18 @@ export type PublicSiteRow = CentreSite & { mapDocument: ImageDocument | null }
 export interface PublicSiteExtra {
   /** The photos' Documents, in display order. */
   photos: readonly { document: ImageDocument }[]
+}
+
+type PublicProductRow = Awaited<ReturnType<HoldingsService['getOnSaleToGuests']>>[number]
+
+export interface PublicProductExtra {
+  onlinePayments: boolean
+}
+
+const KINDS: Record<ProductKind, ProductKindEnum> = {
+  [ProductKind.pass]: ProductKindEnum.PASS,
+  [ProductKind.membership]: ProductKindEnum.MEMBERSHIP,
+  [ProductKind.gift_voucher]: ProductKindEnum.GIFT_VOUCHER,
 }
 
 @Injectable()
@@ -41,5 +56,23 @@ export class PublicSiteMapper {
       rulesText: site.rulesText,
       privacyText: site.privacyText,
     }
+  }
+
+  mapPublicProductToDto(product: PublicProductRow, extra: PublicProductExtra): PublicProductDto {
+    return {
+      id: product.id,
+      kind: KINDS[product.kind],
+      name: product.name,
+      priceMinor: product.priceMinor,
+      validityMonths: product.validityMonths,
+      validUntilDate: product.validUntilDate === null ? null : toLocalDate(product.validUntilDate),
+      periodMonths: product.periodMonths,
+      items: product.items.map((item) => ({ activityName: item.activity.name, uses: item.uses })),
+      onlinePurchase: product.soldOnline && extra.onlinePayments,
+    }
+  }
+
+  mapArrayPublicProductToDto(products: readonly PublicProductRow[], extra: PublicProductExtra): PublicProductDto[] {
+    return products.map((product) => this.mapPublicProductToDto(product, extra))
   }
 }

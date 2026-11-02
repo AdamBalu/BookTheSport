@@ -209,3 +209,9 @@ export class MarketingConsentReqDto {
   @IsBoolean()
   granted: boolean
 }
+
+/** `POST /me/entry-code` (centre modules design §6.5): what the desk scans. Never in a URL or a log. */
+export class EntryCodeDto {
+  @ApiProperty({ example: 'q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA' })
+  token: string
+}

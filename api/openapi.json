@@ -6139,6 +6139,37 @@
         ]
       }
     },
+    "/me/entry-code": {
+      "post": {
+        "operationId": "Me_entryCode",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryCodeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/customers/walk-in": {
       "post": {
         "operationId": "WalkIn_create",
@@ -15367,6 +15398,50 @@
           "site"
         ]
       }
+    },
+    "/site/public/products": {
+      "get": {
+        "operationId": "PublicSite_products",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicProductDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "site"
+        ]
+      }
     }
   },
   "info": {
@@ -24447,6 +24522,18 @@
           "granted"
         ]
       },
+      "EntryCodeDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
       "CreateWalkInDto": {
         "type": "object",
         "properties": {
@@ -33518,6 +33605,75 @@
           "terms",
           "rulesText",
           "privacyText"
+        ]
+      },
+      "PublicProductItemDto": {
+        "type": "object",
+        "properties": {
+          "activityName": {
+            "type": "string"
+          },
+          "uses": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "activityName",
+          "uses"
+        ]
+      },
+      "PublicProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductKind"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "priceMinor": {
+            "type": "number"
+          },
+          "validityMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "validUntilDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-03-31"
+          },
+          "periodMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProductItemDto"
+            }
+          },
+          "onlinePurchase": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "priceMinor",
+          "validityMonths",
+          "validUntilDate",
+          "periodMonths",
+          "items",
+          "onlinePurchase"
         ]
       }
     }

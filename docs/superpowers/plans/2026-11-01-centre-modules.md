@@ -607,6 +607,9 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T6: a pass a membership issued (its free hours) is no option and can't be named at `POST /reception/entries`, beyond §6.1's list. The stack's real `Členství roční` showed why: without this, every member with free hours lands on `choose`, and decision 13's "a membership counts as an entry" never takes on a scan. Those uses are court time with no value behind them.
 - T6: `entry_view` is logged on `arrive` and on `take` (coalesced), not on undo or a replay: those show what the desk already opened.
 - T6: `arrive` carries `@NoBodyLog()`, as `LOG_BODY_ENABLED` would otherwise write the code to the log; the booking lookup's body has no such guard (not touched here).
+- T7: a product only the web sells leaves `GET /site/public/products` with Online platby off, beyond the plan's "both false: out". The desk can't sell it, and the tile would read "Koupíte na recepci" of something nobody can buy. So `onlinePurchase: false` always means the desk sells it, and T13 can rely on that.
+- T7: the list's order is `kind` ascending, the native enum's declared order (`pass`, `membership`, `gift_voucher`), then the catalogue order. A new kind declares its place there.
+- T7: `entryCode`'s write also carries `LIVE_PROFILE`, and a null on the re-read answers `PROFILE_NOT_FOUND`: a profile merged or erased after the first read gets no code. `updatedBy` is the account id, as every write in `MeService`. No audit row: the code isn't data anyone edits, and `entry_view` already logs its use.
 
 ### Deviations
 
@@ -641,6 +644,7 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T6: `booking-public-surface` no longer covers `src/products/entries/`, which `entries-through-check-in-pure` holds to the stricter `reason-rules` only. `products-not-to-domain` gains that one file.
 - T6: `ErrorCodeEnum.ENTRY_NOT_UNDOABLE`'s `errors.*` copy and the audit log's `View.entry_view` label and icon are in the web now, as the audit action's type and `errors` map move with the spec. Not in the plan's file list. `docs/spec.md` CHK-5, PAS-2 had landed in T1.
 - T6: `test/products/entries` joins `jest-e2e-pg.json`'s list, or the plan's `test:e2e:pg` run finds nothing.
+- T7: beyond the plan's list: `src/products/holdings/holdings.service.ts` (`getOnSaleToGuests`, as `kindsOn` and `isOnSale` are outside the products surface), `src/customer/me.service.ts`, `me.dto.ts`, `config.ts`, `src/site/config.ts`, `site.module.ts` (imports `ProductsModule`), `test/auth/route-access-inventory.e2e-spec.ts`, and T2's promised `@Public()` case in `test/centre/module-refusal.e2e-spec.ts`. `PublicSiteMapper` has its own `KINDS`, as `holdings.mapper` is outside the surface.
 
 ### Tradeoffs
 
@@ -651,3 +655,4 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 ### Open questions
 
 - T4: a new centre's policy refunds to credit (`defaultBookingRows`), so `refund_to_credit` refuses Kredit off until someone changes it, and `PUT /booking/rules` is `all(reservations)`. A centre with Rezervace already off can't change it without Rezervace coming back on. Built as §5 reads, as the order Kredit first, then Rezervace, works. T8 must seed `stena`'s policy as `original_method`, or the console shows "Vypnuto, ale" on its Kredit.
+- T7: `onlinePurchase` is §10's `soldOnline && onlinePayments`, built as written. It doesn't ask for a gateway account or a complete company, both of which `GET /me/products` does, as a guest's answer can't know what credit would pay and products can't read the gateway's rule. So a centre with Online platby on and neither gets a tile linking to a checkout that doesn't list the product. T13 must answer that case at `PRODUCT_CHECKOUT_ROUTE`, not leave a dead end.

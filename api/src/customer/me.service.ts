@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
+import { randomBytes } from 'node:crypto'
 
 import { BookingPickMode, ConsentKind, Language, PersonRelation, Prisma } from '../../generated/prisma'
 import { AuthenticatedUser } from '../auth/authentication/jwt.types'
@@ -18,7 +19,14 @@ import { TenantDb } from '../tenancy/tenant-db.service'
 import { ConsentService } from './consent.service'
 import { VERIFIED_DOCUMENT_MEMBERSHIP } from './document-status'
 import { LIVE_PROFILE } from './live-profile'
-import { CreateMyProfileDto, MeDto, MyProfileCreatedDto, MyProfileDto, UpdateMyProfileDto } from './me.dto'
+import {
+  CreateMyProfileDto,
+  EntryCodeDto,
+  MeDto,
+  MyProfileCreatedDto,
+  MyProfileDto,
+  UpdateMyProfileDto,
+} from './me.dto'
 import { PreferredPickModeEnum } from './me.enum'
 import { MeMapper, ProfileExtra, ProfileWithSelf } from './me.mapper'
 import { normalizePhone, phoneRegionFor } from './phone'
@@ -29,6 +37,9 @@ const PICK_MODES: Record<PreferredPickModeEnum, BookingPickMode> = {
   [PreferredPickModeEnum.CALENDAR]: BookingPickMode.calendar,
   [PreferredPickModeEnum.TIME_SLOTS]: BookingPickMode.time_slots,
 }
+
+/** The booking token's shape, so `search-query.ts`'s `QR_TOKEN` already keeps it out of a name search. */
+const ENTRY_TOKEN_BYTES = 32
 
 /** The `self` person, the latest marketing consent and the verified document groups: what `MyProfileDto` shows. */
 const PROFILE_INCLUDE = {
@@ -214,6 +225,25 @@ export class MeService {
   async setMarketingConsent(user: AuthenticatedUser, granted: boolean): Promise<void> {
     const { profile } = await this.requireOwnProfile(user)
     await this.consents.setMarketing({ centreId: profile.centreId, customerProfileId: profile.id }, granted)
+  }
+
+  /**
+   * The customer's code (centre modules design §6.5). Written only where none stands, then read back: of two tabs, the
+   * second waits on the row, writes nothing and reads the first's. A profile merged or erased between the steps gets none.
+   */
+  async entryCode(user: AuthenticatedUser): Promise<EntryCodeDto> {
+    const { profile, accountId } = await this.requireOwnProfile(user)
+    const tx = this.txHost.tx
+    await tx.customerProfile.updateMany({
+      where: { id: profile.id, entryToken: null, ...LIVE_PROFILE },
+      data: { entryToken: randomBytes(ENTRY_TOKEN_BYTES).toString('base64url'), updatedBy: accountId },
+    })
+    const { entryToken } = await tx.customerProfile.findUniqueOrThrow({
+      where: { id: profile.id },
+      select: { entryToken: true },
+    })
+    if (entryToken === null) throw profileNotFound()
+    return { token: entryToken }
   }
 
   private centre(): ResolvedCentre {

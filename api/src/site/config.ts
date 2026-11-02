@@ -9,3 +9,4 @@ export const PHOTOS_PATH = 'photos'
 export const PHOTO_ORDER_PATH = `${PHOTOS_PATH}/order`
 export const PHOTO_PARAM = 'photoId'
 export const PUBLIC_PATH = 'public'
+export const PUBLIC_PRODUCTS_PATH = `${PUBLIC_PATH}/products`

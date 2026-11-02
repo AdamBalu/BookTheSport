@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 
 import { ImageDto } from '../../documents/image.dto'
+import { ProductKindEnum } from '../../products/holdings/holdings.enum'
 
 export class PublicAddressDto {
   @ApiProperty({ type: String, nullable: true })
@@ -79,4 +80,45 @@ export class PublicSiteDto {
 
   @ApiProperty({ type: String, nullable: true })
   privacyText: string | null
+}
+
+export class PublicProductItemDto {
+  /** Raw text: clients render it as text only (XC-19). */
+  @ApiProperty()
+  activityName: string
+
+  @ApiProperty()
+  uses: number
+}
+
+/** `GET /site/public/products` (centre modules design §10): one thing on sale, as a guest reads it. No person in it. */
+export class PublicProductDto {
+  @ApiProperty()
+  id: string
+
+  @ApiProperty({ enum: ProductKindEnum, enumName: 'ProductKind' })
+  kind: ProductKindEnum
+
+  /** Raw text: clients render it as text only (XC-19). */
+  @ApiProperty()
+  name: string
+
+  @ApiProperty()
+  priceMinor: number
+
+  @ApiProperty({ type: Number, nullable: true })
+  validityMonths: number | null
+
+  @ApiProperty({ type: String, nullable: true, example: '2027-03-31' })
+  validUntilDate: string | null
+
+  @ApiProperty({ type: Number, nullable: true })
+  periodMonths: number | null
+
+  @ApiProperty({ type: [PublicProductItemDto] })
+  items: PublicProductItemDto[]
+
+  /** Sold online with Online platby on. False: it is sold at the reception. */
+  @ApiProperty()
+  onlinePurchase: boolean
 }

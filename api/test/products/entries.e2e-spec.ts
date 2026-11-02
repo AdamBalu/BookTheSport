@@ -2,9 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
+import { TestUsername } from '../../prisma/seed/identities.seed'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { addDays, fromLocalDate, todayIn } from '../../src/catalogue/availability/local-time'
-import { CUSTOMERS_TAG, ME_TAG } from '../../src/customer/config'
+import { CUSTOMERS_TAG, ENTRY_CODE_PATH, ME_TAG } from '../../src/customer/config'
 import { ANONYMISE_PATH, CUSTOMER_PARAM, ME_DATA_EXPORT_PATH } from '../../src/customer-data/config'
 import { CustomLogger } from '../../src/logging/logger.service'
 import {
@@ -26,7 +27,7 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, setCentreModules } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { constraintAssertions } from '../utils/constraint.utils'
-import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
+import { expectForeignCentre404, expectSignedIn, expectStaffProtected } from '../utils/security.utils'
 
 const TZ = 'Europe/Prague'
 const NIL = '00000000-0000-4000-8000-000000000000'
@@ -1151,6 +1152,85 @@ describe('EntriesController', () => {
         (tx) => tx.customerProfile.update({ where: { id: b.id }, data: { entryToken: a.code } }),
         ['entry_token'],
       )
+    })
+  })
+
+  describe('[POST] /me/entry-code', () => {
+    const CODE = centreUrl('jih', `/${ME_TAG}/${ENTRY_CODE_PATH}`)
+    const entryCode = (identity: TestUsername = 'test-customer') =>
+      request(server()).post(CODE).set(getAuthHeader(identity))
+    const tokenOf = async (id: string) =>
+      (await f.onJih((tx) => tx.customerProfile.findUniqueOrThrow({ where: { id }, select: { entryToken: true } })))
+        .entryToken
+    const clear = (id: string) =>
+      f.onJih((tx) => tx.customerProfile.update({ where: { id }, data: { entryToken: null } }))
+
+    beforeEach(() => clear(CUSTOMER))
+
+    it('creates the code once, in the shape a desk scans, and never lets it be stored', async () => {
+      const first = await entryCode().expect(200)
+      expect(first.headers['cache-control']).toBe('no-store')
+      expect(first.body).toEqual({ token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) })
+      expect(await tokenOf(CUSTOMER)).toBe(first.body.token)
+      const second = await entryCode().expect(200)
+      expect(second.body).toEqual(first.body)
+    })
+
+    it('agrees across two tabs', async () => {
+      const [one, two] = await Promise.all([entryCode().expect(200), entryCode().expect(200)])
+      expect(one.body).toEqual(two.body)
+      expect(await tokenOf(CUSTOMER)).toBe(one.body.token)
+    })
+
+    it('gives another profile another code, and a desk that scans it finds that person', async () => {
+      const mine = await entryCode().expect(200)
+      const theirs = await entryCode('test-customer-trusted').expect(200)
+      expect(theirs.body.token).not.toBe(mine.body.token)
+      const found = await arrive({ qr: mine.body.token }).expect(200)
+      expect(found.body.customerProfileId).toBe(CUSTOMER)
+    })
+
+    it('answers 404 PROFILE_NOT_FOUND to an account with no profile here', async () => {
+      const res = await entryCode('test-reception').expect(404)
+      expect(res.body).toEqual({
+        statusCode: 404,
+        code: 'PROFILE_NOT_FOUND',
+        message: 'You have no profile at this centre yet.',
+      })
+    })
+
+    it('is signed in only', async () => {
+      await expectSignedIn(f.app, 'post', CODE)
+    })
+
+    it('answers MODULE_OFF with Check-in off, with Permanentky off, and writes nothing', async () => {
+      const refused = { statusCode: 404, code: 'MODULE_OFF', message: 'This is not available at this centre.' }
+      await setCentreModules(f.app, f.db, JIH, { moduleCheckIn: false })
+      expect((await entryCode().expect(404)).body).toEqual(refused)
+      await setCentreModules(f.app, f.db, JIH, { moduleCheckIn: true, moduleReservations: true, modulePasses: false })
+      expect((await entryCode().expect(404)).body).toEqual(refused)
+      await setCentreModules(f.app, f.db, JIH, { modulePasses: true, moduleReservations: false })
+      expect(await tokenOf(CUSTOMER)).toBeNull()
+    })
+
+    it('stays open with Rezervace on, as the entry routes do', async () => {
+      await setCentreModules(f.app, f.db, JIH, { moduleReservations: true })
+      await entryCode().expect(200)
+      await setCentreModules(f.app, f.db, JIH, { moduleReservations: false })
+    })
+
+    it('writes the code to no log', async () => {
+      const logger = f.app.get(CustomLogger)
+      const spies = [
+        jest.spyOn(logger, 'log'),
+        jest.spyOn(logger, 'warn'),
+        jest.spyOn(logger, 'error'),
+        jest.spyOn(logger, 'errorWithCapture'),
+      ]
+      const res = await entryCode().expect(200)
+      expect(spies[0]).toHaveBeenCalled()
+      expect(JSON.stringify(spies.map((spy) => spy.mock.calls))).not.toContain(res.body.token)
+      for (const spy of spies) spy.mockRestore()
     })
   })
 

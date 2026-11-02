@@ -268,6 +268,7 @@ const PINNED_BY_MODULE: Record<string, string[]> = {
   ],
   'all:checkIn+passes': [
     'GET /reception/entries',
+    'POST /me/entry-code',
     'POST /reception/entries',
     'POST /reception/entries/:entryId/undo',
     'POST /reception/entries/arrive',
@@ -394,6 +395,7 @@ const PINNED_BY_MODULE: Record<string, string[]> = {
     'GET /reception/customers/:customerId/holdings',
     'GET /reception/products',
     'GET /reception/products/:productId/dates',
+    'GET /site/public/products',
     'PATCH /products/:productId',
     'POST /products',
     'POST /products/:productId/archive',

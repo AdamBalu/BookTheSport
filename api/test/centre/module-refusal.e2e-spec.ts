@@ -20,6 +20,7 @@ const CENTRE_SUSPENDED = { statusCode: 503, code: 'CENTRE_SUSPENDED', message: '
 const CALENDAR = '/reception/calendar/activities'
 const RULES = '/booking/rules'
 const PICKER = '/booking/activities'
+const PUBLIC_PRODUCTS = '/site/public/products'
 const CUSTOMER_BOOKINGS = `/customers/${ANY_ID}/bookings`
 const SELF_CHECK_IN = '/self-check-in'
 
@@ -202,6 +203,15 @@ describe('A switched-off module', () => {
       expect({ status: guest.status, body: guest.body as unknown }).toEqual({ status: 503, body: CENTRE_SUSPENDED })
       const staff = await api().get(jih(CALENDAR)).set(getAuthHeader('test-reception'))
       expect({ status: staff.status, body: staff.body as unknown }).toEqual({ status: 404, body: MODULE_OFF })
+    })
+
+    it('answers a guest 503 on the public products of a prelive centre, and MODULE_OFF at a live one', async () => {
+      await setOff(CentreModuleEnum.PASSES, CentreModuleEnum.VOUCHERS)
+      const live = await api().get(jih(PUBLIC_PRODUCTS))
+      expect({ status: live.status, body: live.body as unknown }).toEqual({ status: 404, body: MODULE_OFF })
+      await setStatus('prelive')
+      const guest = await api().get(jih(PUBLIC_PRODUCTS))
+      expect({ status: guest.status, body: guest.body as unknown }).toEqual({ status: 503, body: CENTRE_SUSPENDED })
     })
 
     it('answers a support reader MODULE_OFF on a pinned read of an off module', async () => {

@@ -166,6 +166,16 @@ export class HoldingsService {
     )
   }
 
+  /**
+   * `GET /site/public/products`: what a guest can see on sale, passes, then memberships, then vouchers (the kind's declared
+   * order). Sold at the desk, or online where the centre takes online payments: what only the web sells, with Online
+   * platby off, no one can buy, and "Koupíte na recepci" would be untrue of it.
+   */
+  async getOnSaleToGuests(): Promise<SoldProduct[]> {
+    const online = this.centres.modules().onlinePayments ? [{ soldOnline: true }] : []
+    return this.live({ OR: [{ soldAtDesk: true }, ...online] }, [{ kind: 'asc' }, ...CATALOGUE_ORDER], this.today())
+  }
+
   /** `GET /me/products/:productId/dates`: what a start on this day gives the caller, refused as the sale would refuse it. */
   async getMyDates(productId: string, validFrom: LocalDate): Promise<ProductDatesDto> {
     return this.datesFrom(productId, await this.requireOwnProfile(), validFrom, 'soldOnline', 'customer')
@@ -250,10 +260,18 @@ export class HoldingsService {
   }
 
   /** The products a channel sells today, in catalogue order: only the kinds this centre has (§7.3). */
-  private async onSale(channel: SaleChannel, today: LocalDate): Promise<SoldProduct[]> {
+  private onSale(channel: SaleChannel, today: LocalDate): Promise<SoldProduct[]> {
+    return this.live({ [channel]: true }, CATALOGUE_ORDER, today)
+  }
+
+  private async live(
+    sold: Prisma.ProductWhereInput,
+    orderBy: Prisma.ProductOrderByWithRelationInput[],
+    today: LocalDate,
+  ): Promise<SoldProduct[]> {
     const products = await this.txHost.tx.product.findMany({
-      where: { status: ProductStatus.active, [channel]: true, kind: { in: kindsOn(this.centres.modules()) } },
-      orderBy: CATALOGUE_ORDER,
+      where: { ...sold, status: ProductStatus.active, kind: { in: kindsOn(this.centres.modules()) } },
+      orderBy,
       include: SOLD_PRODUCT,
     })
     return products.filter((product) => isOnSale(product, today))

@@ -5,6 +5,7 @@ import { AuditModule } from '../audit/audit.module'
 import { AuthModule } from '../auth/auth.module'
 import { DocumentsModule } from '../documents/documents.module'
 import { LoggingModule } from '../logging/logging.module'
+import { ProductsModule } from '../products/products.module'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { SiteDetailsController } from './details/site-details.controller'
 import { SiteDetailsMapper } from './details/site-details.mapper'
@@ -27,7 +28,7 @@ import { SiteScope } from './site-scope'
  * details, photos and public site (A3) add their controllers and services here.
  */
 @Module({
-  imports: [AuditModule, AuthModule, DocumentsModule, LoggingModule, MapTilesModule, TenancyModule],
+  imports: [AuditModule, AuthModule, DocumentsModule, LoggingModule, MapTilesModule, ProductsModule, TenancyModule],
   controllers: [SiteController, SiteLookController, SiteDetailsController, SitePhotosController, PublicSiteController],
   providers: [
     SiteService,

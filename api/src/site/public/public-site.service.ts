@@ -4,9 +4,10 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { IMAGE_DOCUMENT_SELECT } from '../../documents/image.mapper'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { HoldingsService } from '../../products/holdings/holdings.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { PHOTO_ORDER } from '../photos/site-photos.service'
-import { PublicSiteDto } from './public-site.dto'
+import { PublicProductDto, PublicSiteDto } from './public-site.dto'
 import { PublicSiteMapper } from './public-site.mapper'
 
 @Injectable()
@@ -14,6 +15,7 @@ export class PublicSiteService {
   constructor(
     private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>,
     private readonly centres: CentreContextStore,
+    private readonly holdings: HoldingsService,
     private readonly mapper: PublicSiteMapper,
   ) {}
 
@@ -32,5 +34,10 @@ export class PublicSiteService {
       orderBy: PHOTO_ORDER,
     })
     return this.mapper.mapPublicSiteToDto(site, { photos })
+  }
+
+  async products(): Promise<PublicProductDto[]> {
+    const { onlinePayments } = this.centres.modules()
+    return this.mapper.mapArrayPublicProductToDto(await this.holdings.getOnSaleToGuests(), { onlinePayments })
   }
 }

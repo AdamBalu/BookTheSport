@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Put } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Patch, Post, Put, UseInterceptors } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -14,11 +14,14 @@ import { AuthenticatedUser } from '../auth/authentication/jwt.types'
 import { User } from '../auth/authentication/user.decorator'
 import { Access } from '../auth/authorization/access.decorator'
 import { ErrorDto } from '../common/dto/error.dto'
+import { NoStoreInterceptor } from '../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
 import { Needs } from '../tenancy/needs.decorator'
-import { MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from './config'
+import { ENTRY_CODE_PATH, MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from './config'
 import {
   CreateMyProfileDto,
+  EntryCodeDto,
   MarketingConsentReqDto,
   MeDto,
   MyProfileCreatedDto,
@@ -72,5 +75,15 @@ export class MeController {
   @ApiNotFoundResponse({ type: ErrorDto })
   setMarketingConsent(@User() user: AuthenticatedUser, @Body() body: MarketingConsentReqDto): Promise<void> {
     return this.me.setMarketingConsent(user, body.granted)
+  }
+
+  /** Created on the first call and the same ever after (centre modules design §6.5): a POST, as a read may write it. */
+  @Needs.all(CentreModuleEnum.CHECK_IN, CentreModuleEnum.PASSES)
+  @UseInterceptors(NoStoreInterceptor)
+  @Post(ENTRY_CODE_PATH)
+  @HttpCode(200)
+  @ApiOkResponse({ type: EntryCodeDto })
+  entryCode(@User() user: AuthenticatedUser): Promise<EntryCodeDto> {
+    return this.me.entryCode(user)
   }
 }
