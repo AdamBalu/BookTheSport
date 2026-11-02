@@ -138,6 +138,14 @@ describe('Import: golive', () => {
       expect(await statusOf(centre)).toBe('active')
     }, 120_000)
 
+    it('review L2: a published list that only starts later prices nothing at the opening', async () => {
+      const { centre } = await ready()
+      await onCentre(centre, async (tx) => {
+        await tx.priceList.updateMany({ where: { centreId: centre.id }, data: { validFrom: new Date('2099-01-01') } })
+      })
+      await refusedFor(centre, 'ACTIVITY_WITHOUT_PRICES')
+    }, 120_000)
+
     it('a pending outbox row; --drop-pending marks it skipped, stale', async () => {
       const { centre } = await ready()
       const rowId = await onCentre(centre, async (tx) => {

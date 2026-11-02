@@ -212,7 +212,11 @@ export const reviewedByAdmin = (db: ExtendedPrismaClient, centreId: string) =>
       const lists = await tx.priceList.findMany({ where: { centreId, activityId }, orderBy: { id: 'asc' }, take: 1 })
       const [first] = lists
       if (first) {
-        await tx.priceList.update({ where: { id: first.id }, data: { status: 'published' } })
+        // The fixture's lists start in 2030, and the gate reads the real clock.
+        await tx.priceList.update({
+          where: { id: first.id },
+          data: { status: 'published', validFrom: new Date('2020-01-01T00:00:00.000Z') },
+        })
       } else {
         await tx.priceList.create({
           data: {

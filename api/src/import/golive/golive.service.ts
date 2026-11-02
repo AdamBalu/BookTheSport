@@ -142,7 +142,11 @@ export class GoliveService {
         archivedAt: null,
         bookable: true,
         priceLists: {
-          none: { status: PriceListStatus.published, OR: [{ validTo: null }, { validTo: { gte: today } }] },
+          none: {
+            status: PriceListStatus.published,
+            validFrom: { lte: today },
+            OR: [{ validTo: null }, { validTo: { gte: today } }],
+          },
         },
       },
     })

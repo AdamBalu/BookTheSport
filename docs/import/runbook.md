@@ -153,7 +153,7 @@ The gate refuses, listing all of these at once:
 | `NOT_VERIFIED`, `DIFFERENCES` | Run `verify`, and explain every difference. |
 | `BATCH_HALF_WRITTEN` | A batch is `committing`, `failed`, or re-checked after failing. Finish or revert it. |
 | `FUTURE_BOOKING_ON_ARCHIVED` | Created courts and activities land archived. The admin unarchives those with bookings. |
-| `ACTIVITY_WITHOUT_PRICES` | A live, bookable activity has no published price list that is still valid. Imported lists land as drafts. |
+| `ACTIVITY_WITHOUT_PRICES` | A live, bookable activity has no published price list valid today. One that only starts later doesn't count. Imported lists land as drafts. |
 | `PENDING_OUTBOX` | Staff caused messages in `prelive`, which would go out at opening if younger than 48 h. Use `--drop-pending` to end them `skipped`, `stale`. |
 | `HELD_BOOKING` | Finish or cancel it. |
 
