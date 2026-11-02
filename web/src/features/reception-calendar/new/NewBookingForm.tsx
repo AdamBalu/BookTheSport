@@ -213,6 +213,7 @@ export const NewBookingForm = ({ open, target, onClose, onCreated }: NewBookingF
               walkIn={walkIn !== null}
               groupNames={customer?.groups.map((group) => group.name) ?? []}
               quote={price.quote}
+              unpriced={price.unpriced}
               error={price.error}
             />
           )}

@@ -33,11 +33,20 @@ export const useNewBookingPrice = ({ activityId, date, customerProfileId, chosen
       query: { enabled: settled !== null, placeholderData: keepPreviousData, retry: false },
     },
   )
+  const quote = price.data?.priced ? price.data : undefined
   return {
     payLater: chosen ? (payLater.data ?? null) : null,
-    quote: price.data,
+    quote,
+    // The answer for this choice, not a kept one: the time has no price (G-R16).
+    unpriced: price.data?.priced === false && !price.isPlaceholderData,
     error: price.error,
     // The shown price belongs to the current choice, so its fingerprint is the one the create compares (ADR-0043).
-    current: body !== null && body === settled && !price.isPlaceholderData && !price.isFetching && !price.isError,
+    current:
+      quote !== undefined &&
+      body !== null &&
+      body === settled &&
+      !price.isPlaceholderData &&
+      !price.isFetching &&
+      !price.isError,
   }
 }

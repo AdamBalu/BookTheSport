@@ -151,6 +151,7 @@ const deskQuote = (body: DeskQuoteRequestDto): DeskQuoteDto => {
   })
   const total = courts.reduce((sum, court) => sum + court.totalMinor, 0)
   return {
+    priced: true,
     currency: 'CZK',
     totalMinor: total,
     regularTotalMinor: total,

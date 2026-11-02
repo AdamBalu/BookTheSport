@@ -5,7 +5,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
-import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
+import { errorMessageKey } from 'src/utils/apiError'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
 import { CourtAmount, PriceRow as Row } from './NewBookingDialog.styles'
@@ -21,18 +21,19 @@ type PriceRowProps = {
   // Two or more picked courts get a price line each (G-R12).
   courts: readonly { id: string; name: string }[]
   minutes: number
+  unpriced: boolean
   error: unknown
 }
 
 // The price of the current choice (screen-reception-new-booking): "Cena · 17:00–18:00", which group's price it is
 // and the add-ons (D5, G-R18), the figure gliding to each new desk quote; an unpriced slot reads "Bez ceny" with the
 // reason (G-R16); several courts list their prices above it (G-R12). Every amount is the desk quote's (XC-8).
-export const PriceRow = ({ window, walkIn, groupNames, quote, courts, minutes, error }: PriceRowProps) => {
+export const PriceRow = ({ window, walkIn, groupNames, quote, courts, minutes, unpriced, error }: PriceRowProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const list = (names: readonly string[]) => names.join(t('receptionBooking.new.and'))
 
-  if (error)
+  if (unpriced || error)
     return (
       <Row>
         <div>
@@ -40,9 +41,7 @@ export const PriceRow = ({ window, walkIn, groupNames, quote, courts, minutes, e
             {t('receptionBooking.new.price', { window })}
           </Typography>
           <Typography variant="caption" component="p">
-            {apiErrorCode(error) === 'PRICE_UNAVAILABLE'
-              ? t('receptionBooking.new.unpricedReason')
-              : t(errorMessageKey(error, 'common.error.unexpected'))}
+            {unpriced ? t('receptionBooking.new.unpricedReason') : t(errorMessageKey(error, 'common.error.unexpected'))}
           </Typography>
         </div>
         <Typography variant="h2" component="p" color="textSecondary">

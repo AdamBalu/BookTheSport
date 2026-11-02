@@ -1,3 +1,4 @@
+import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
@@ -22,9 +23,10 @@ import { formatMoney } from 'src/utils/money'
 import { NewBookingDialog } from './NewBookingDialog'
 
 import type { NewBookingTarget } from './newBooking.model'
-import type { CreateDeskBookingDto, DeskQuoteRequestDto, ErrorCode } from 'src/api/model'
+import type { CreateDeskBookingDto, DeskQuoteRequestDto, ErrorCode, UnpricedQuoteDto } from 'src/api/model'
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
+const UNPRICED_REASON = 'The price list has no price for this time. The centre admin adds it.'
 const EIGHT = 480
 const NINE = 540
 const NOON = 720
@@ -198,6 +200,22 @@ describe('NewBookingDialog', () => {
     expect(screen.getByText(/already taken/)).toBeInTheDocument()
     expect(submit()).toBeDisabled()
     expect(seen.creates).toHaveLength(1)
+  })
+
+  it('reads a time without a price as "No price" with the reason, and creates nothing (G-R16)', async () => {
+    const { user, seen } = renderDialog()
+    server.use(
+      http.post('http://localhost/api/pricing/desk-quotes', () =>
+        HttpResponse.json<UnpricedQuoteDto>({ priced: false, reason: 'no_price_list', date: TOMORROW, minute: NINE }),
+      ),
+    )
+
+    await pickJana(user)
+
+    expect(await screen.findByText('No price')).toBeInTheDocument()
+    expect(screen.getByText(UNPRICED_REASON)).toBeInTheDocument()
+    expect(submit()).toBeDisabled()
+    expect(seen.creates).toEqual([])
   })
 
   it('from the header asks for the start and the court, with taken and closed courts disabled', async () => {

@@ -239,6 +239,16 @@ describe('CheckoutView', () => {
     expect(confirms[0]?.acceptTermsVersion).toBe(3)
   })
 
+  it('refuses a time that has no price before any hold, as the hold itself would', async () => {
+    const { holds } = renderCheckout({
+      price: () => HttpResponse.json({ priced: false, reason: 'no_price_list', date: '2026-11-02', minute: 1080 }),
+    })
+
+    expect(await screen.findByText('The price list has no price for this slot.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Choose again' })).toBeInTheDocument()
+    expect(holds).toEqual([])
+  })
+
   it('drops an add-on that stopped being offered and says so', async () => {
     const { user } = renderCheckout({
       price: (body) => {

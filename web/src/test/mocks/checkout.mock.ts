@@ -191,7 +191,7 @@ export const priceHandler = (
     requests.push(body)
     await held
     const answered = answer(body)
-    return answered instanceof Response ? answered : HttpResponse.json(answered)
+    return answered instanceof Response ? answered : HttpResponse.json({ priced: true, ...answered })
   })
 
 /** POST /bookings records each hold and answers `order`, or the api's refusal `[code, details]`. */

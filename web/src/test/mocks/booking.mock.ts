@@ -7,12 +7,13 @@ import type {
   BookingBenefitOfferDto,
   BookingDayDto,
   BookingDaysDto,
-  BookingPriceDto,
+  BookingPriceAnswerDto,
   BookingSlotsDto,
   DayMeDto,
   DayResourceDto,
   ErrorCode,
   SlotChipDto,
+  UnpricedQuoteDto,
   WatchDto,
 } from 'src/api/model'
 
@@ -194,14 +195,20 @@ export const BENEFIT_OFFER: BookingBenefitOfferDto = {
 // POST /booking/price: each court at 200 Kč; `checkout` only for a signed-in caller (pay later unless `prepay`).
 export const priceHandler = (
   seen: unknown[] = [],
-  { prepay = false, offers = [] }: { prepay?: boolean; offers?: BookingBenefitOfferDto[] } = {},
+  {
+    prepay = false,
+    offers = [],
+    unpriced,
+  }: { prepay?: boolean; offers?: BookingBenefitOfferDto[]; unpriced?: UnpricedQuoteDto } = {},
 ) =>
   http.post(BOOKING_URLS.price, async ({ request }) => {
     const body = (await request.json()) as { resourceId?: string; courts?: { resourceId: string }[] }
     seen.push(body)
+    if (unpriced) return HttpResponse.json(unpriced)
     const courts = body.courts?.length ?? 1
     const signedIn = isAuthorized(request)
-    const answer: BookingPriceDto = {
+    const answer: BookingPriceAnswerDto = {
+      priced: true,
       currency: 'CZK',
       totalMinor: courts * COURT_PRICE,
       lines: [],

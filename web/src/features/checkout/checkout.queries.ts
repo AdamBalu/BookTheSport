@@ -8,7 +8,7 @@ import { bookingsGetOrder, bookingsHold, getBookingsHoldMutationKey } from 'src/
 import { useCentre } from 'src/centre/useCentre'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { useDebouncedValue } from 'src/common/useDebouncedValue'
-import { apiErrorCode } from 'src/utils/apiError'
+import { apiErrorCode, PriceUnavailableError } from 'src/utils/apiError'
 import { mustPrepay } from 'src/utils/mustPrepay'
 
 import type { StartSelection } from './checkout.selection'
@@ -18,6 +18,7 @@ import type {
   BenefitCardsReqDto,
   BookingAddOnReqDto,
   BookingCheckoutDto,
+  BookingPriceDto,
   BookingPriceRequestDto,
   ErrorCode,
   HeldOrderDto,
@@ -46,11 +47,16 @@ export const payableMethods = (checkout: BookingCheckoutDto | null | undefined, 
     : (checkout?.credit?.remainderMethodsWithoutCredit ?? checkout?.remainderMethods ?? [])
 
 // The price check is a read over the POST route; one request is one quote, so its answer is kept until the
-// confirmation says otherwise (PRICE_CHANGED invalidates it).
+// confirmation says otherwise (PRICE_CHANGED invalidates it). Checkout cannot go on without a price, so a time that has
+// none reads here as the refusal the hold or the confirmation would answer.
 export const priceQuery = (request: BookingPriceRequestDto) =>
   queryOptions({
     queryKey: [...getBookingAvailabilityGetPriceMutationKey(), request],
-    queryFn: ({ signal }) => bookingAvailabilityGetPrice(request, signal),
+    queryFn: async ({ signal }): Promise<BookingPriceDto> => {
+      const answer = await bookingAvailabilityGetPrice(request, signal)
+      if (!answer.priced) throw new PriceUnavailableError(answer)
+      return answer
+    },
     staleTime: Infinity,
   })
 

@@ -47,18 +47,19 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
     activityId: picked.activity.id,
     items: picked.blocks.map(({ id, startsAt, minutes }) => ({ resourceId: id, startsAt, minutes })),
   }
-  const { query: price, matches } = useSelectionPrice(request)
+  const { query, matches } = useSelectionPrice(request)
+  const price = query.data?.priced ? query.data : undefined
   const requestKey = JSON.stringify(request)
   const back = restorePath(pathname, search)
   const guest = !auth.isLoading && !auth.isAuthenticated
   const state: SummaryState =
-    matches && apiErrorCode(price.error) === 'PRICE_UNAVAILABLE'
+    matches && query.data?.priced === false
       ? 'unpriced'
       : guest
         ? 'guest'
         : me.data?.profile === null
           ? 'onboarding'
-          : matches && mustPrepay(price.data?.checkout, voucherCodes)
+          : matches && mustPrepay(price?.checkout, voucherCodes)
             ? 'prepay'
             : 'ready'
 

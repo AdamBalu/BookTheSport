@@ -24,8 +24,8 @@ export const useSummaryContent = (
   const total =
     state === 'unpriced' ? (
       t('booking.summary.unpriced')
-    ) : price.data ? (
-      <NumberGlide value={price.data.totalMinor} format={money} step={MINOR_PER_MAJOR} />
+    ) : price ? (
+      <NumberGlide value={price.totalMinor} format={money} step={MINOR_PER_MAJOR} />
     ) : null
   const hint = issue
     ? issue.kind === 'tooShort'
@@ -39,7 +39,7 @@ export const useSummaryContent = (
           ? t('booking.summary.onboarding')
           : null
   const courtPrice = (resourceId: string) => {
-    const court = price.data?.courts.find((candidate) => candidate.resourceId === resourceId)
+    const court = price?.courts.find((candidate) => candidate.resourceId === resourceId)
     return court ? money(court.totalMinor) : null
   }
   return {

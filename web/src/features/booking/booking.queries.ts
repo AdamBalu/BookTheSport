@@ -44,7 +44,8 @@ const priceQuery = ({ activityId, items }: PriceRequest) =>
         },
         signal,
       ),
-    staleTime: Infinity,
+    // A time without a price is asked again when it is picked again: the centre may have priced it meanwhile.
+    staleTime: ({ state }) => (state.data?.priced === false ? 0 : Infinity),
     retry: false,
   })
 
