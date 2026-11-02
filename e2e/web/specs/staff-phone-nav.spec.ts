@@ -198,6 +198,9 @@ test('the rail: an item grows out of it, over the page, on hover and on keyboard
   const main = page.getByRole('main')
   const active = nav.getByRole('link', { name: 'Audit log' })
   await expect(active).toHaveAttribute('aria-current', 'page')
+  // Measured once the list has replaced its skeleton (whose rows are hidden from the role query): the rows' arrival is
+  // the only thing that may change the page's height here.
+  await expect(page.getByRole('table', { name: 'Audit log' }).getByRole('row').nth(1)).toBeVisible()
   const mainBefore = await main.boundingBox()
 
   await active.hover()
@@ -215,6 +218,7 @@ test('the rail: an item grows out of it, over the page, on hover and on keyboard
   await expect(grown).toContainText('Personál')
   await expectThemeColour(grown, 'color', 'palette-text-primary')
   await expect.poll(async () => (await grown.boundingBox())?.width ?? 0).toBeGreaterThan(RAIL)
+  expect(await main.boundingBox()).toEqual(mainBefore)
   const box = await grown.boundingBox()
   await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) - 8, (box?.y ?? 0) + 22, { steps: 5 })
   await expect(grown).toContainText('Personál')
