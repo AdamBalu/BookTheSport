@@ -339,6 +339,20 @@ describe('A restore behind the switch to live', () => {
     expect(await active()).toEqual([expect.objectContaining({ testMode: false })])
   })
 
+  it('a live merchant disconnected since stays disconnected, and the centre stays live', async () => {
+    const snapshotId = await exportCentre()
+    await goLive()
+    await request(server()).delete(GATEWAY_URL).set(asAdmin()).expect(204)
+
+    await restoreAndResume(snapshotId)
+
+    expect(await active()).toEqual([])
+    expect(await accounts()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ testMode: false, wentLiveAt: new Date(NOW) })]),
+    )
+    await connect(FIRST).expect(200)
+  })
+
   it('a centre that never went live: the archive stands, whatever merchant came after', async () => {
     const before = await active()
     const snapshotId = await exportCentre()

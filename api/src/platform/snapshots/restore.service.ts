@@ -35,6 +35,8 @@ import {
 } from './catalog'
 import { DataJobFailure, DataJobRunner, dataJobRunning, lockCentreData, scrubbedError } from './data-job.runner'
 import {
+  accessOf,
+  carryAccess,
   carryGatewayAccounts,
   carrySupportGrants,
   gatewayAccountsOf,
@@ -148,7 +150,7 @@ function orderSelfReferenced(rows: Row[], references: ForeignKey[]): Row[] {
  * again before the job reports `completed` (customer-data-gdpr design §2.8); a centre restored from nothing has no later
  * log, so into an absent centre the archive's state stands. Going live stays one-way (ADR-0126): a centre that has gone
  * live keeps its merchant rows as they are now, and test money the restore brought back is taken back again. Support grants
- * stay as they are now (XC-20).
+ * stay as they are now (XC-20), and so does access taken away from staff and tablets.
  */
 @Injectable()
 export class RestoreService {
@@ -464,6 +466,7 @@ export class RestoreService {
     const currentSeries = existed ? await this.seriesOf(tx, centreId) : []
     const currentAccounts = existed ? await gatewayAccountsOf(tx, centreId) : []
     const currentGrants = existed ? await supportGrantsOf(tx, centreId) : []
+    const currentAccess = existed ? await accessOf(tx, centreId) : { staff: [], kiosks: [] }
     const leftBehind = existed ? await leftBehindSince(tx, centreId, takenAt) : null
 
     if (existed) {
@@ -487,6 +490,7 @@ export class RestoreService {
 
     await this.insertArchivedRows(tx, manifest, catalog, accountMap, existed)
     const gateway = await carryGatewayAccounts(tx, centreId, currentAccounts, new Date())
+    const access = await carryAccess(tx, centreId, currentAccess)
     const grants = await carrySupportGrants(tx, centreId, currentGrants, new Date())
     const carried: Record<string, number> = {
       [CONSENT_TABLE]: await this.carryConsents(tx, centreId, laterConsents),
@@ -510,7 +514,8 @@ export class RestoreService {
       }
     }
     // After the post-check: into an absent centre it counts the append-only log too.
-    await this.auditCarried(tx, restoreId, centreId, accountId, { ...gateway.audit, ...grants.audit }, leftBehind)
+    const said = { ...gateway.audit, ...grants.audit, ...access }
+    await this.auditCarried(tx, restoreId, centreId, accountId, said, leftBehind)
     // Commits with the rows: `counts` on an unfinished job is what keeps the centre from reactivation (data-job.runner).
     await tx.centreRestore.update({ where: { id: restoreId }, data: { counts } })
     const kept = new Set(await this.storageKeysOf(tx, centreId))

@@ -115,6 +115,7 @@ Then it suspends and waits 65 s, because the api caches a centre's status for 60
 - **Audit entries**, because the log is append-only.
 - **Staging,** so a corrected re-commit needs no new `stage`. It always needs a new `check`.
 - **Number series** stay at the higher number, because a printed number is never issued twice.
+- **Access taken away.** A staff member the snapshot also holds keeps the role, permissions and deactivation they have now, and a tablet revoked since stays revoked.
 - **Support grants,** as they are now, because they are the centre's decision and a restore needs no grant. Revoked and declined stay so. One approved since keeps its approval and its own `validUntil`, on the centre's list, where it can still be revoked. A live grant only the snapshot holds comes back revoked. The batch holds the grant it held then, so continue with `--grant <id>` if that one is no longer live.
 
 **What comes back as it was, so do it again:**

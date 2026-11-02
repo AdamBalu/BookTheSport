@@ -132,6 +132,60 @@ export async function carrySupportGrants(
   }
 }
 
+const STAFF_ACCESS = { id: true, role: true, canRefund: true, canExport: true, deactivatedAt: true } as const
+
+/** Read before the delete: who may get in at this centre now. */
+export async function accessOf(tx: PlatformTx, centreId: string) {
+  return {
+    staff: await tx.staffMember.findMany({ where: { centreId }, select: { ...STAFF_ACCESS, updatedBy: true } }),
+    kiosks: await tx.checkInKiosk.findMany({
+      where: { centreId, revokedAt: { not: null } },
+      select: { id: true, revokedAt: true, updatedBy: true },
+    }),
+  }
+}
+
+/**
+ * Who may get in is not data to rewind. A staff member the snapshot also holds keeps the role, the permissions and the
+ * deactivation they have now, and a tablet revoked since stays revoked. One invited or paired since goes with the snapshot:
+ * that takes access away, and it is said in the runbook.
+ */
+export async function carryAccess(
+  tx: PlatformTx,
+  centreId: string,
+  current: Awaited<ReturnType<typeof accessOf>>,
+): Promise<{ staffAccessKept?: string[]; kiosksRevoked?: string[] }> {
+  const restored = await tx.staffMember.findMany({ where: { centreId }, select: STAFF_ACCESS })
+  const was = new Map(restored.map((member) => [member.id, member]))
+  const staffAccessKept: string[] = []
+  for (const { id, updatedBy, ...access } of current.staff) {
+    const old = was.get(id)
+    if (!old) continue
+    const same =
+      old.role === access.role &&
+      old.canRefund === access.canRefund &&
+      old.canExport === access.canExport &&
+      old.deactivatedAt?.getTime() === access.deactivatedAt?.getTime()
+    if (same) continue
+    await tx.staffMember.update({ where: { id }, data: { ...access, updatedBy }, select: { id: true } })
+    staffAccessKept.push(id)
+  }
+  const unrevoked = await tx.checkInKiosk.findMany({
+    where: { centreId, revokedAt: null, id: { in: current.kiosks.map(({ id }) => id) } },
+    select: { id: true },
+  })
+  const kiosksRevoked = unrevoked.map(({ id }) => id)
+  for (const { id, revokedAt, updatedBy } of current.kiosks) {
+    if (kiosksRevoked.includes(id)) {
+      await tx.checkInKiosk.update({ where: { id }, data: { revokedAt, updatedBy }, select: { id: true } })
+    }
+  }
+  return {
+    ...(staffAccessKept.length > 0 ? { staffAccessKept } : {}),
+    ...(kiosksRevoked.length > 0 ? { kiosksRevoked } : {}),
+  }
+}
+
 /**
  * Real card money since the snapshot, which the restore takes off the books while it stays moved: the console's dialog says
  * so before the restore (`platform.restore.caption`), the `pre_restore` snapshot holds the rows, and this says how much.
