@@ -627,6 +627,11 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T9: sheet 6's line reads "Modul X je vypnutý: řádků, kterých se to týká" with the count in the sheet's second column. §12 asks for the line and gives no text. Distinct rows, of all three codes.
 - T9: `golive` is built, so §12's amendment is built with it: `MODULE_OFF_LIVE` in the gate, through `everyModuleLiveOf`. It runs before the platform step, since `TenantDb` refuses to nest, and reads all eight, so a module switched off between the read and the row lock is still seen. The flags are read under that lock.
 - T9: the gate's `ACTIVITY_WITHOUT_PRICES` counts nothing with Rezervace off. Beyond §12, by decision 16: nothing is bookable then, and an imported activity lands with `bookable` true, so a centre with no reservations could never open.
+- T12: `AppDialog` gains `titleCaption`, the one line G-CM2 draws under the title (`titleNote` sits at the header's end and doesn't wrap, so a long centre name would overflow a phone), and draws no footer when `noSubmit`, `noCancel` and no extra action leave it empty. Every other dialog renders as before.
+- T12: a locked switch is `aria-disabled`, not `disabled`, so it stays in the tab order; a click is ignored and focus lifts the fade to keep the ring at full contrast. `StatusSwitchRow`'s `lockedReason` keeps its own disabled-with-tooltip behaviour, so the row is its own component, `CentreModuleRow`.
+- T12: a `MODULE_LIVE` refusal is the sentence and hides the X, as G-CM3 draws an empty status slot. `MODULE_NEEDS` and `MODULE_CORE_REQUIRED` only reach a dialog gone stale: they are the X with their `errors.*` copy, and the re-read brings the row's caption up to date.
+- T12: each save ends in a re-read of the set, after writing its answer to the cache, as two switches can save at once and their answers can cross. The dialog's body owns the query with `gcTime: 0` and unmounts with it, so reopening starts from the skeleton and recomputes. `same` is `neverSame`: a value that sprang back has to save again.
+- T12: an off row that is also locked, say Benefitní karty off with an unconfirmed card and Rezervace off, shows both lines, as both are true; `aria-describedby` names both.
 
 ### Deviations
 
@@ -673,6 +678,8 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T9: `row-pass.ts` is unchanged, against the plan's file list and §12's "to `FILE_RULES`". See the first T9 decision. `golive.service.ts`, `import-cli.module.ts`, `.dependency-cruiser.cjs` (`import-platform-surface`), `test/import/golive.e2e-spec.ts` and `test/pg/import-golive.e2e-spec.ts` join the list, as `golive` is built.
 - T9: a batch left `committing` by a dead run is told "Set them back and run commit again, or revert.", not §12's "Run check again.": `check` refuses that status (`BATCH_NOT_CHECKABLE`), so §12's sentence would be no way out. Same code.
 - T9: `MODULES_CHANGED` is English only, as every `ImportRefusal` is: the console has no language. §12's Czech sentence isn't in the code.
+- T12: copy §11 lacks, added: `platform.centres.modules.retry` "Zkusit znovu", `errors.MODULE_LIVE` (a refusal whose kinds this build can't name), `errors.MODULE_NEEDS`, `errors.MODULE_CORE_REQUIRED` (the core caption's text), `errors.TEST_MONEY_VOID_FAILED` (the restore fix).
+- T12: the failed read uses the app's `EmptyBlock` with `StateIcon warn` and `OnCardButton`, as the audit log's failed read does, where G-CM2 draws a danger icon. Guided: consistent with the implemented screens.
 
 ### Tradeoffs
 

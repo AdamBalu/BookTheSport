@@ -35,6 +35,8 @@ export const TitleRow = styled('div')(({ theme }) => ({
   minWidth: 0,
 }))
 
+export const TitleText = styled('div')({ minWidth: 0 })
+
 // The confirm interaction's done state: the button calms into the success tint and takes no second press.
 export const confirmed = (theme: Theme) => ({
   backgroundColor: theme.vars.palette.successTint,

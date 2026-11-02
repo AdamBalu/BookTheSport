@@ -230,6 +230,7 @@ export const mockupTokens = {
     restoreDialogWidth: 560,
     requestDialogWidth: 560,
     resetDialogWidth: 560,
+    modulesDialogWidth: 520,
   },
   // The staff list (screen-admin-staff, G-A2): the row menu and the two-factor reset dialog.
   staff: { menuWidth: 320, resetDialogWidth: 520 },

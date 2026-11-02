@@ -6,7 +6,7 @@ import { usePageSettled } from 'src/components/motion/useSettled'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
-import { centreMeta } from './centre.format'
+import { centreMeta, centreModulesOff } from './centre.format'
 import { CentreRowMenu } from './CentreRowMenu'
 import { CentreStatusAction } from './CentreStatusAction'
 import { RowActions, StaggerBody, TwoLines } from './CentresView.styles'
@@ -16,6 +16,7 @@ import type { PlatformCentreDto } from 'src/api/model'
 
 type CentresTableProps = {
   centres: PlatformCentreDto[]
+  onModules: (centre: PlatformCentreDto) => void
   onInvite: (centre: PlatformCentreDto) => void
   onRestore: (centre: PlatformCentreDto) => void
   onRequestSupport: (centre: PlatformCentreDto) => void
@@ -48,6 +49,7 @@ const Status = ({ centre }: { centre: PlatformCentreDto }) => {
 // The centres of screen-platform-centres: name with its configuration, booking domain, status, actions.
 export const CentresTable = ({
   centres,
+  onModules,
   onInvite,
   onRestore,
   onRequestSupport,
@@ -76,6 +78,11 @@ export const CentresTable = ({
                 <Typography variant="caption" component="p">
                   {centreMeta(centre, t)}
                 </Typography>
+                {centre.modulesOff.length > 0 && (
+                  <Typography variant="caption" component="p">
+                    {centreModulesOff(centre, t)}
+                  </Typography>
+                )}
               </td>
               <td>
                 {centre.webHost}
@@ -93,6 +100,9 @@ export const CentresTable = ({
                   <CentreStatusAction centre={centre} />
                   <CentreRowMenu
                     centre={centre}
+                    onModules={() => {
+                      onModules(centre)
+                    }}
                     onExport={() => {
                       exportCentre(centre)
                     }}

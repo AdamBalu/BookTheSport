@@ -536,7 +536,11 @@
     "VALID_FROM_NOT_ALLOWED": "This product doesn’t let you choose its start.",
     "VALID_FROM_IN_PAST": "The start can’t be in the past.",
     "VALID_FROM_TOO_FAR": "That start is further ahead than this product allows.",
-    "VALID_FROM_AFTER_END": "That start is after the product’s last day."
+    "VALID_FROM_AFTER_END": "That start is after the product’s last day.",
+    "MODULE_LIVE": "This module can't be turned off yet: something in it is still in use.",
+    "MODULE_NEEDS": "This module needs another one that's off.",
+    "MODULE_CORE_REQUIRED": "Reservations, or Passes and memberships, must stay on.",
+    "TEST_MONEY_VOID_FAILED": "The restore stopped: the test money couldn't be taken back."
   },
   "components": {
     "select": {
@@ -1239,6 +1243,7 @@
         "reactivate": "Resume"
       },
       "menu": {
+        "modules": "Modules",
         "label": "More actions: {{name}}",
         "export": "Export data",
         "restore": "Restore from backup",
@@ -1263,6 +1268,41 @@
       "none": {
         "title": "No centres yet",
         "body": "Create the first one with \"New centre\"."
+      },
+      "modules": {
+        "title": "Centre modules",
+        "off": "Off: {{names}}",
+        "needs": "Needs {{names}}.",
+        "neededBy": "Turn {{names}} off first.",
+        "core": "Reservations, or Passes and memberships, must stay on.",
+        "refused": "Can't be turned off: {{items}}.",
+        "liveWhileOff": "Off, but: {{items}}.",
+        "loadError": "The modules couldn't be loaded.",
+        "loading": "Loading…",
+        "retry": "Try again",
+        "live": {
+          "upcoming_bookings_one": "{{count}} upcoming booking",
+          "upcoming_bookings_other": "{{count}} upcoming bookings",
+          "open_bookings_one": "{{count}} unclosed booking",
+          "open_bookings_other": "{{count}} unclosed bookings",
+          "unpaid_items_one": "{{count}} unpaid item",
+          "unpaid_items_other": "{{count}} unpaid items",
+          "live_passes_one": "{{count}} pass with uses left",
+          "live_passes_other": "{{count}} passes with uses left",
+          "live_memberships_one": "{{count}} valid membership",
+          "live_memberships_other": "{{count}} valid memberships",
+          "live_vouchers_one": "{{count}} voucher with a balance",
+          "live_vouchers_other": "{{count}} vouchers with a balance",
+          "credit_balances_one": "{{count}} customer with credit",
+          "credit_balances_other": "{{count}} customers with credit",
+          "refund_to_credit": "cancellations refund to credit",
+          "live_payments_one": "{{count}} online payment in progress",
+          "live_payments_other": "{{count}} online payments in progress",
+          "live_refunds_one": "{{count}} refund in progress",
+          "live_refunds_other": "{{count}} refunds in progress",
+          "unconfirmed_cards_one": "{{count}} unconfirmed benefit card",
+          "unconfirmed_cards_other": "{{count}} unconfirmed benefit cards"
+        }
       }
     },
     "create": {
@@ -1353,6 +1393,16 @@
         "title": "No requests yet",
         "body": "Ask for access to a centre's customers from the centre's ⋯ menu."
       }
+    },
+    "modules": {
+      "reservations": "Reservations",
+      "passes": "Passes and memberships",
+      "vouchers": "Vouchers and discount codes",
+      "credit": "Credit",
+      "onlinePayments": "Online payments",
+      "studentStatus": "Student status",
+      "benefitCards": "Benefit cards",
+      "checkIn": "Check-in"
     }
   },
   "openingHours": {

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { MenuItem, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
-import { DownloadIcon, HistoryIcon, LockIcon, MailIcon, ShieldIcon } from 'src/components/icons/icons'
+import { DownloadIcon, HistoryIcon, LockIcon, MailIcon, SettingsIcon, ShieldIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
@@ -13,6 +13,7 @@ import type { PlatformCentreDto } from 'src/api/model'
 
 type CentreRowMenuProps = {
   centre: PlatformCentreDto
+  onModules: () => void
   onExport?: () => void
   onRestore?: () => void
   onInvite: () => void
@@ -20,11 +21,12 @@ type CentreRowMenuProps = {
   onResetAdmin: () => void
 }
 
-// The ⋯ menu of a centre row (design §9): export, restore (a suspended centre only), while the centre has no active
+// The ⋯ menu of a centre row (design §9): the modules, on every status, export, restore (a suspended centre only), while the centre has no active
 // administrator an invitation, the support request (G-S2) when the table offers one, and the administrator's
 // two-factor reset (G-A2). An export or restore without its handler renders disabled.
 export const CentreRowMenu = ({
   centre,
+  onModules,
   onExport,
   onRestore,
   onInvite,
@@ -59,6 +61,10 @@ export const CentreRowMenu = ({
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
+        <MenuItem onClick={pick(onModules)}>
+          <SettingsIcon />
+          {t('platform.centres.menu.modules')}
+        </MenuItem>
         <MenuItem disabled={!onExport} onClick={onExport && pick(onExport)}>
           <DownloadIcon />
           {t('platform.centres.menu.export')}

@@ -1,5 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 
+import { CentreModule } from 'src/api/model'
+
 import { failure, isAuthorized, unauthorized } from './respond'
 
 import type {
@@ -10,9 +12,12 @@ import type {
   CreateRestoreDto,
   ErrorCode,
   PlatformCentreDto,
+  PlatformCentreModuleDto,
+  PlatformCentreModulesDto,
   PlatformCentrePage,
   PlatformCentreSummaryDto,
   PlatformMeDto,
+  PutCentreModuleReqDto,
 } from 'src/api/model'
 
 const PLATFORM_URL = 'http://localhost/api/platform'
@@ -21,6 +26,8 @@ const CENTRES_URL = `${PLATFORM_URL}/centres`
 const SUMMARY_URL = `${CENTRES_URL}/summary`
 const CENTRE_URL = `${CENTRES_URL}/:centreId`
 const SNAPSHOTS_URL = `${CENTRE_URL}/snapshots`
+const MODULES_URL = `${CENTRE_URL}/modules`
+const MODULE_URL = `${MODULES_URL}/:module`
 const RESTORES_URL = `${PLATFORM_URL}/restores`
 
 const platformAdminMe: PlatformMeDto = {
@@ -303,3 +310,74 @@ export const restoreHandlers = (
 
 export const restoreStartFailsHandler = (status: number, code: ErrorCode) =>
   http.post(RESTORES_URL, () => failure(status, code))
+
+const moduleRow = (module: CentreModule, fields: Partial<PlatformCentreModuleDto> = {}): PlatformCentreModuleDto => ({
+  module,
+  enabled: true,
+  blockedBy: [],
+  blockReason: null,
+  live: [],
+  ...fields,
+})
+
+const MODULE_ORDER = Object.values(CentreModule)
+
+/** The eight rows in the api's order, all on and free but for the `rows` given. */
+export const centreModules = (rows: Partial<Record<CentreModule, Partial<PlatformCentreModuleDto>>> = {}) => ({
+  modules: MODULE_ORDER.map((module) => moduleRow(module, rows[module])),
+})
+
+type ModulesRefusal = { status: number; code: ErrorCode; details?: string[] } | 'network'
+
+/**
+ * GET and PUT /platform/centres/:centreId/modules over one remembered set, as the api: a PUT that's let through flips
+ * its row and answers the whole set. `refuse` answers instead, once per value in it.
+ */
+export const centreModulesHandlers = (
+  initial: PlatformCentreModulesDto = centreModules(),
+  {
+    refuse = [],
+    onPut = () => undefined,
+  }: { refuse?: ModulesRefusal[]; onPut?: (module: string, enabled: boolean) => void } = {},
+) => {
+  let current = initial
+  const pending = [...refuse]
+  return [
+    http.get(MODULES_URL, ({ request }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      return HttpResponse.json<PlatformCentreModulesDto>(current)
+    }),
+    http.put<{ module: string }, PutCentreModuleReqDto>(MODULE_URL, async ({ request, params }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      const { enabled } = await request.json()
+      onPut(params.module, enabled)
+      const refusal = pending.shift()
+      if (refusal === 'network') return HttpResponse.error()
+      if (refusal) return failure(refusal.status, refusal.code, refusal.details)
+      current = {
+        modules: current.modules.map((row) => (row.module === params.module ? { ...row, enabled, live: [] } : row)),
+      }
+      return HttpResponse.json<PlatformCentreModulesDto>(current)
+    }),
+  ]
+}
+
+/** GET /platform/centres/:centreId/modules fails until `recover()`, then answers. */
+export const centreModulesReadFails = () => {
+  let failing = true
+  return {
+    recover: () => {
+      failing = false
+    },
+    handler: http.get(MODULES_URL, () =>
+      failing ? failure(500, 'INTERNAL') : HttpResponse.json<PlatformCentreModulesDto>(centreModules()),
+    ),
+  }
+}
+
+/** GET /platform/centres/:centreId/modules never answers within a test. */
+export const centreModulesSlowHandler = () =>
+  http.get(MODULES_URL, async () => {
+    await delay('infinite')
+    return HttpResponse.json<PlatformCentreModulesDto>(centreModules())
+  })

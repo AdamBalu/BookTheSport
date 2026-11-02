@@ -17,6 +17,7 @@ import { PillChip } from 'src/components/PillChip.styles'
 import { StateView } from 'src/components/StateView'
 
 import { centresSummary } from './centre.format'
+import { CentreModulesDialog } from './CentreModulesDialog'
 import { CentresTable } from './CentresTable'
 import { CentresTableSkeleton } from './CentresTableSkeleton'
 import { FilterChips, SearchField, Toolbar } from './CentresView.styles'
@@ -41,6 +42,7 @@ export const CentresView = () => {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [creating, setCreating] = useState(false)
+  const [modulesOf, setModulesOf] = useState<PlatformCentreDto | null>(null)
   const [inviting, setInviting] = useState<PlatformCentreDto | null>(null)
   const [restoring, setRestoring] = useState<PlatformCentreDto | null>(null)
   const [requesting, setRequesting] = useState<PlatformCentreDto | null>(null)
@@ -150,6 +152,7 @@ export const CentresView = () => {
           ) : (
             <CentresTable
               centres={centres.data.data}
+              onModules={setModulesOf}
               onInvite={setInviting}
               onRestore={setRestoring}
               onRequestSupport={setRequesting}
@@ -162,6 +165,12 @@ export const CentresView = () => {
         open={creating}
         onClose={() => {
           setCreating(false)
+        }}
+      />
+      <CentreModulesDialog
+        centre={modulesOf}
+        onClose={() => {
+          setModulesOf(null)
         }}
       />
       <InviteAdminDialog

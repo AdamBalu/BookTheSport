@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 
 import { openRowMenu } from 'src/test/menu'
 import {
+  centreModulesHandlers,
   centresListEmptyHandler,
   centresListFailsHandler,
   centresListHandler,
@@ -66,6 +67,64 @@ describe('CentresView', () => {
     expect(within(lipova).getByText('od 1. 10. 2026')).toBeInTheDocument()
     expect(within(await row('Sportcentrum Jih')).getByText('CZK · čeština · Europe/Prague')).toBeInTheDocument()
     expect(screen.getByText('4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků')).toBeInTheDocument()
+  })
+
+  describe('modules (G-CM1)', () => {
+    it('offers Modules above Export on every status', async () => {
+      server.use(centresListHandler(undefined, [jihRow, lipovaRow, preliveRow]), centresSummaryHandler())
+      const user = userEvent.setup()
+      renderWithProviders(<CentresView />)
+
+      for (const name of ['Sportcentrum Jih', 'Tenisový klub Lipová', 'Squash Club Ostrov']) {
+        const menu = await openRowMenu(user, name)
+        const items = within(menu).getAllByRole('menuitem')
+        expect(items[0]).toHaveTextContent('Modules')
+        expect(items[0]).toBeEnabled()
+        expect(items[1]).toHaveTextContent('Export')
+        await user.keyboard('{Escape}')
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+        })
+      }
+    })
+
+    it('opens the switches of the row it was picked on', async () => {
+      server.use(...centreModulesHandlers())
+      const user = renderCentres()
+
+      await user.click(within(await openRowMenu(user, 'Sportcentrum Jih')).getByRole('menuitem', { name: 'Modules' }))
+
+      const dialog = await screen.findByRole('dialog', { name: 'Centre modules' })
+      expect(within(dialog).getByText('Sportcentrum Jih')).toBeInTheDocument()
+      expect(await within(dialog).findAllByRole('switch')).toHaveLength(8)
+    })
+
+    it('reads the centres again once a switch has saved', async () => {
+      const lists = vi.fn()
+      server.use(...centreModulesHandlers())
+      const user = renderCentres(lists)
+
+      await user.click(within(await openRowMenu(user, 'Sportcentrum Jih')).getByRole('menuitem', { name: 'Modules' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Centre modules' })
+      const reads = lists.mock.calls.length
+      await user.click(await within(dialog).findByRole('switch', { name: 'Credit' }))
+
+      await waitFor(() => {
+        expect(lists.mock.calls.length).toBeGreaterThan(reads)
+      })
+    })
+
+    it('says in one caption what a row has off, and nothing when all is on', async () => {
+      server.use(
+        centresListHandler(undefined, [{ ...preliveRow, modulesOff: ['reservations', 'credit'] }, jihRow]),
+        centresSummaryHandler(),
+      )
+      renderWithProviders(<CentresView />)
+
+      const off = await row('Squash Club Ostrov')
+      expect(within(off).getByText('Off: Reservations, Credit')).toBeInTheDocument()
+      expect(within(await row('Sportcentrum Jih')).queryByText(/^Off:/)).not.toBeInTheDocument()
+    })
   })
 
   describe('a centre before opening (G-M3)', () => {

@@ -14,6 +14,7 @@ import {
   SecondaryButton,
   Surface,
   TitleRow,
+  TitleText,
 } from './AppDialog.styles'
 import { Button } from './Button'
 import { ConfirmLabel } from './ConfirmLabel'
@@ -31,6 +32,8 @@ type AppDialogProps = {
   titleIcon?: ReactNode
   // A short note at the header's end (mockup .row > .cap: who a payment is from).
   titleNote?: ReactNode
+  // One caption line under the title (mockup .row > div > .t-card + .cap: whose switches these are).
+  titleCaption?: string
   onSubmit: SubmitEventHandler<HTMLFormElement>
   submitLabel: string
   // Nothing to confirm: a refusal or an empty state, only the way out stays.
@@ -65,6 +68,7 @@ export const AppDialog = ({
   title,
   titleIcon,
   titleNote,
+  titleCaption,
   onSubmit,
   submitLabel,
   noSubmit = false,
@@ -98,9 +102,16 @@ export const AppDialog = ({
       <Header>
         <TitleRow>
           {titleIcon}
-          <Typography id={titleId} variant="h2" component="h2">
-            {title}
-          </Typography>
+          <TitleText>
+            <Typography id={titleId} variant="h2" component="h2">
+              {title}
+            </Typography>
+            {titleCaption !== undefined && (
+              <Typography variant="caption" component="p">
+                {titleCaption}
+              </Typography>
+            )}
+          </TitleText>
         </TitleRow>
         {titleNote && <HeaderNote>{titleNote}</HeaderNote>}
         <IconButton aria-label={t('common.action.close')} onClick={onClose} disabled={closeDisabled}>
@@ -108,31 +119,33 @@ export const AppDialog = ({
         </IconButton>
       </Header>
       {children}
-      <Actions stacked={sheet}>
-        {extraAction && <ExtraAction>{extraAction}</ExtraAction>}
-        {!noCancel && (
-          <SecondaryButton size="small" fullWidth={sheet} onClick={onClose} disabled={closeDisabled}>
-            {cancelLabel ?? t('common.action.cancel')}
-          </SecondaryButton>
-        )}
-        {!noSubmit && (
-          <Submit
-            type="submit"
-            size="small"
-            fullWidth={sheet}
-            loading={submitting}
-            disabled={submitDisabled}
-            aria-label={submitting ? submittingLabel : undefined}
-            data-done={done}
-          >
-            {doneLabel === undefined ? (
-              submitLabel
-            ) : (
-              <ConfirmLabel label={submitLabel} doneLabel={doneLabel} done={done} />
-            )}
-          </Submit>
-        )}
-      </Actions>
+      {(!noSubmit || !noCancel || extraAction) && (
+        <Actions stacked={sheet}>
+          {extraAction && <ExtraAction>{extraAction}</ExtraAction>}
+          {!noCancel && (
+            <SecondaryButton size="small" fullWidth={sheet} onClick={onClose} disabled={closeDisabled}>
+              {cancelLabel ?? t('common.action.cancel')}
+            </SecondaryButton>
+          )}
+          {!noSubmit && (
+            <Submit
+              type="submit"
+              size="small"
+              fullWidth={sheet}
+              loading={submitting}
+              disabled={submitDisabled}
+              aria-label={submitting ? submittingLabel : undefined}
+              data-done={done}
+            >
+              {doneLabel === undefined ? (
+                submitLabel
+              ) : (
+                <ConfirmLabel label={submitLabel} doneLabel={doneLabel} done={done} />
+              )}
+            </Submit>
+          )}
+        </Actions>
+      )}
     </Surface>
   )
   if (!sheet)

@@ -1,3 +1,5 @@
+import { moduleNames } from './moduleLive.format'
+
 import type { TFunction } from 'i18next'
 import type { PlatformCentreDto, PlatformCentreSummaryDto } from 'src/api/model'
 
@@ -19,5 +21,9 @@ export const centreMeta = ({ currency, defaultLanguage, timezone }: PlatformCent
     language: t(`platform.centres.language.${defaultLanguage}`),
     timezone,
   })
+
+// "Vypnuto: Rezervace, Kredit" under the meta line (G-CM1); nothing when every module is on.
+export const centreModulesOff = ({ modulesOff }: PlatformCentreDto, t: TFunction) =>
+  modulesOff.length === 0 ? null : t('platform.centres.modules.off', { names: moduleNames(modulesOff, t) })
 
 export const TIME_ZONES = Intl.supportedValuesOf('timeZone')

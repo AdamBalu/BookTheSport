@@ -540,7 +540,11 @@
     "VALID_FROM_NOT_ALLOWED": "U tohoto produktu nejde začátek platnosti zvolit.",
     "VALID_FROM_IN_PAST": "Začátek platnosti nemůže být v minulosti.",
     "VALID_FROM_TOO_FAR": "Tak daleko dopředu začátek platnosti zvolit nejde.",
-    "VALID_FROM_AFTER_END": "Začátek platnosti je až po konci platnosti produktu."
+    "VALID_FROM_AFTER_END": "Začátek platnosti je až po konci platnosti produktu.",
+    "MODULE_LIVE": "Modul teď nejde vypnout, ještě se v něm něco používá.",
+    "MODULE_NEEDS": "Tento modul vyžaduje jiný, který je vypnutý.",
+    "MODULE_CORE_REQUIRED": "Rezervace, nebo Permanentky a členství musí zůstat zapnuté.",
+    "TEST_MONEY_VOID_FAILED": "Obnovení se zastavilo: testovací peníze se nepodařilo vzít zpět."
   },
   "components": {
     "select": {
@@ -1265,6 +1269,7 @@
         "reactivate": "Obnovit provoz"
       },
       "menu": {
+        "modules": "Moduly",
         "label": "Další akce: {{name}}",
         "export": "Exportovat data",
         "restore": "Obnovit ze zálohy",
@@ -1289,6 +1294,61 @@
       "none": {
         "title": "Zatím tu není žádné centrum",
         "body": "První založíte tlačítkem „Nové centrum“."
+      },
+      "modules": {
+        "title": "Moduly centra",
+        "off": "Vypnuto: {{names}}",
+        "needs": "Vyžaduje {{names}}.",
+        "neededBy": "Nejdřív vypněte {{names}}.",
+        "core": "Rezervace, nebo Permanentky a členství musí zůstat zapnuté.",
+        "refused": "Nejde vypnout: {{items}}.",
+        "liveWhileOff": "Vypnuto, ale: {{items}}.",
+        "loadError": "Moduly se nepodařilo načíst.",
+        "loading": "Načítám…",
+        "retry": "Zkusit znovu",
+        "live": {
+          "upcoming_bookings_one": "{{count}} nadcházející rezervace",
+          "upcoming_bookings_few": "{{count}} nadcházející rezervace",
+          "upcoming_bookings_many": "{{count}} nadcházející rezervace",
+          "upcoming_bookings_other": "{{count}} nadcházejících rezervací",
+          "open_bookings_one": "{{count}} neuzavřená rezervace",
+          "open_bookings_few": "{{count}} neuzavřené rezervace",
+          "open_bookings_many": "{{count}} neuzavřené rezervace",
+          "open_bookings_other": "{{count}} neuzavřených rezervací",
+          "unpaid_items_one": "{{count}} neuhrazená položka",
+          "unpaid_items_few": "{{count}} neuhrazené položky",
+          "unpaid_items_many": "{{count}} neuhrazené položky",
+          "unpaid_items_other": "{{count}} neuhrazených položek",
+          "live_passes_one": "{{count}} permanentka se zbývajícími vstupy",
+          "live_passes_few": "{{count}} permanentky se zbývajícími vstupy",
+          "live_passes_many": "{{count}} permanentky se zbývajícími vstupy",
+          "live_passes_other": "{{count}} permanentek se zbývajícími vstupy",
+          "live_memberships_one": "{{count}} platné členství",
+          "live_memberships_few": "{{count}} platná členství",
+          "live_memberships_many": "{{count}} platná členství",
+          "live_memberships_other": "{{count}} platných členství",
+          "live_vouchers_one": "{{count}} poukaz se zůstatkem",
+          "live_vouchers_few": "{{count}} poukazy se zůstatkem",
+          "live_vouchers_many": "{{count}} poukazy se zůstatkem",
+          "live_vouchers_other": "{{count}} poukazů se zůstatkem",
+          "credit_balances_one": "{{count}} zákazník s kreditem",
+          "credit_balances_few": "{{count}} zákazníci s kreditem",
+          "credit_balances_many": "{{count}} zákazníci s kreditem",
+          "credit_balances_other": "{{count}} zákazníků s kreditem",
+          "refund_to_credit": "storna vrací peníze na kredit",
+          "live_payments_one": "{{count}} rozpracovaná online platba",
+          "live_payments_few": "{{count}} rozpracované online platby",
+          "live_payments_many": "{{count}} rozpracované online platby",
+          "live_payments_other": "{{count}} rozpracovaných online plateb",
+          "live_refunds_one": "{{count}} rozpracované vrácení",
+          "live_refunds_few": "{{count}} rozpracovaná vrácení",
+          "live_refunds_many": "{{count}} rozpracovaná vrácení",
+          "live_refunds_other": "{{count}} rozpracovaných vrácení",
+          "unconfirmed_cards_one": "{{count}} nepotvrzená benefitní karta",
+          "unconfirmed_cards_few": "{{count}} nepotvrzené benefitní karty",
+          "unconfirmed_cards_many": "{{count}} nepotvrzené benefitní karty",
+          "unconfirmed_cards_other": "{{count}} nepotvrzených benefitních karet"
+        }
       }
     },
     "create": {
@@ -1379,6 +1439,16 @@
         "title": "Zatím žádné žádosti",
         "body": "O přístup k zákazníkům centra požádáte v nabídce ⋯ u centra."
       }
+    },
+    "modules": {
+      "reservations": "Rezervace",
+      "passes": "Permanentky a členství",
+      "vouchers": "Poukazy a slevové kódy",
+      "credit": "Kredit",
+      "onlinePayments": "Online platby",
+      "studentStatus": "Studentský status",
+      "benefitCards": "Benefitní karty",
+      "checkIn": "Check-in"
     }
   },
   "openingHours": {
