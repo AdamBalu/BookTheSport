@@ -2,21 +2,35 @@ import { INestApplication } from '@nestjs/common'
 import { createHash, randomUUID } from 'node:crypto'
 import request from 'supertest'
 
+import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
-import { CUSTOMERS_TAG } from '../../src/customer/config'
-import { CARD_PATH, CUSTOMER_PARAM } from '../../src/customer-desk/config'
+import { BOOKINGS_PATH } from '../../src/booking/config'
+import { CUSTOMERS_TAG, ME_TAG, PROFILE_PATH } from '../../src/customer/config'
+import { ANONYMISE_PATH } from '../../src/customer-data/config'
+import { BLOCK_PATH, CARD_PATH, CUSTOMER_PARAM, MERGE_PATH } from '../../src/customer-desk/config'
 import { CENTRES_PATH, REACTIVATE_PATH, SUSPEND_PATH } from '../../src/platform/centres/config'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { RESTORES_PATH } from '../../src/platform/snapshots/config'
 import { DataJobRunner } from '../../src/platform/snapshots/data-job.runner'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { createCardTestApp, JIH } from '../customer-desk/card-fixtures'
+import { createCardTestApp, deskProfile, JIH } from '../customer-desk/card-fixtures'
+import { customerUrl } from '../customer-desk/desk-fixtures'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
 
 const CENTRES = `/${PLATFORM_TAG}/${CENTRES_PATH}`
 const RESTORES_URL = `/${PLATFORM_TAG}/${RESTORES_PATH}`
 const CARD = centreUrl('jih', `/${CUSTOMERS_TAG}/${CARD_PATH.replace(`:${CUSTOMER_PARAM}`, PEOPLE_IDS.evaSvobodova)}`)
+const BOOKINGS = centreUrl('jih', `/${BOOKINGS_PATH}`)
+const ME_PROFILE = centreUrl('jih', `/${ME_TAG}/${PROFILE_PATH}`)
+/** Any court: the staff block refuses a hold before it looks at the time. */
+const HOLD = {
+  activityId: CATALOGUE_IDS.activities.squash,
+  resourceIds: [CATALOGUE_IDS.resources.squashKurt4],
+  startsAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+  minutes: 60,
+}
+const BOOKING_BLOCKED = 'BOOKING_BLOCKED'
 
 /**
  * Who may get in is not data to rewind: the staff member let go and the tablet revoked since a snapshot stay so through its
@@ -128,6 +142,196 @@ describe('A restore and the access withdrawn since its snapshot', () => {
     )
     expect(kiosks).toEqual([{ id: stolen.id, revokedAt }])
     expect(await carriedOf(restoreId)).toEqual([{ carried: { kiosksRevoked: [stolen.id] } }])
+  })
+
+  describe('what the centre or the customer decided about a customer since', () => {
+    const { jihCustomer: CUSTOMER, jihBlocked: BLOCKED } = PEOPLE_IDS
+    const reception = () => getAuthHeader('test-reception')
+    const admin = () => getAuthHeader('test-centre-admin')
+    const block = (id: string, reason = 'Opakovaně nezaplacené rezervace.') =>
+      api().put(customerUrl(BLOCK_PATH, id)).set(reception()).send({ reason }).expect(200)
+    const unblock = (id: string) => api().delete(customerUrl(BLOCK_PATH, id)).set(reception()).expect(204)
+    const holdAs = (username: 'test-customer' | 'test-customer-blocked') =>
+      api().post(BOOKINGS).set(getAuthHeader(username)).send(HOLD)
+    const reminders = (reminderEmails: boolean) =>
+      api().patch(ME_PROFILE).set(getAuthHeader('test-customer')).send({ reminderEmails }).expect(200)
+    const profile = (id: string) =>
+      inCentre(db, JIH, (tx) =>
+        tx.customerProfile.findUniqueOrThrow({
+          where: { id },
+          select: {
+            blockedAt: true,
+            blockReason: true,
+            blockedByStaffId: true,
+            reminderEmails: true,
+            anonymisedAt: true,
+          },
+        }),
+      )
+    const walkIn = (firstName: string) =>
+      inCentre(db, JIH, (tx) => deskProfile(tx, { firstName, lastName: 'Obnovený', phoneE164: null }))
+
+    afterEach(async () => {
+      await unblock(CUSTOMER)
+      await reminders(true)
+    })
+
+    it('a customer blocked since stays blocked, with the reason and its author, and can not book online', async () => {
+      const snapshotId = await exportJih()
+      await block(CUSTOMER)
+      const blocked = await profile(CUSTOMER)
+      expect(blocked.blockedAt).not.toBeNull()
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect(await profile(CUSTOMER)).toEqual(blocked)
+      const held = await holdAs('test-customer')
+      expect({ status: held.status, code: held.body.code }).toEqual({ status: 409, code: BOOKING_BLOCKED })
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { customersBlocked: [CUSTOMER] } }])
+    })
+
+    it('a customer unblocked since stays unblocked, and the block no longer stops a booking', async () => {
+      await block(BLOCKED)
+      expect((await holdAs('test-customer-blocked')).body.code).toBe(BOOKING_BLOCKED)
+      const snapshotId = await exportJih()
+      await unblock(BLOCKED)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect(await profile(BLOCKED)).toMatchObject({ blockedAt: null, blockReason: null, blockedByStaffId: null })
+      expect((await holdAs('test-customer-blocked')).body.code).not.toBe(BOOKING_BLOCKED)
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { customersUnblocked: [BLOCKED] } }])
+    })
+
+    it('reminders turned off since stay off', async () => {
+      const snapshotId = await exportJih()
+      await reminders(false)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect((await profile(CUSTOMER)).reminderEmails).toBe(false)
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { remindersOff: [CUSTOMER] } }])
+    })
+
+    it('reminders turned on again since stay on', async () => {
+      await reminders(false)
+      const snapshotId = await exportJih()
+      await reminders(true)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect((await profile(CUSTOMER)).reminderEmails).toBe(true)
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { remindersOn: [CUSTOMER] } }])
+    })
+
+    it('a customer only the snapshot holds comes back as it says, blocked and with reminders off', async () => {
+      const before = await exportJih()
+      const id = await walkIn('Jenom')
+      await block(id, 'Jen v zálohách.')
+      await inCentre(db, JIH, (tx) => tx.customerProfile.update({ where: { id }, data: { reminderEmails: false } }))
+      const held = await profile(id)
+      const withThem = await exportJih()
+      await restoreJih(before)
+      expect(await inCentre(db, JIH, (tx) => tx.customerProfile.count({ where: { id } }))).toBe(0)
+
+      await restoreJih(withThem)
+
+      expect(await profile(id)).toEqual(held)
+    })
+
+    it('a customer erased since stays erased, whatever the snapshot said of their block', async () => {
+      const id = await walkIn('Vymazaný')
+      await block(id, 'Před výmazem.')
+      const snapshotId = await exportJih()
+      const erased = await api().post(customerUrl(ANONYMISE_PATH, id)).set(admin()).send({ acceptDebt: false })
+      expect(erased.status).toBe(200)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect(await profile(id)).toMatchObject({
+        anonymisedAt: expect.any(Date),
+        blockedAt: null,
+        blockReason: null,
+        blockedByStaffId: null,
+        reminderEmails: false,
+      })
+      expect(await carriedOf(restoreId)).toEqual([])
+    })
+
+    it('a block by someone the snapshot does not hold stays and names them, and they stay out', async () => {
+      const id = await walkIn('Blokovaný')
+      const snapshotId = await exportJih()
+      const userAccountId = await accountIdOf(db, 'test-customer-trusted')
+      const author = await inCentre(db, JIH, (tx) =>
+        tx.staffMember.create({ data: { centreId: JIH, userAccountId, role: 'reception', activatedAt: new Date() } }),
+      )
+      await inCentre(db, JIH, (tx) =>
+        tx.customerProfile.update({
+          where: { id },
+          data: {
+            blockedAt: new Date(),
+            blockReason: 'Blokoval nový kolega.',
+            blockedByStaffId: author.id,
+            updatedBy: userAccountId,
+          },
+        }),
+      )
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect(await profile(id)).toMatchObject({ blockReason: 'Blokoval nový kolega.', blockedByStaffId: author.id })
+      const kept = await inCentre(db, JIH, (tx) => tx.staffMember.findUniqueOrThrow({ where: { id: author.id } }))
+      expect(kept.deactivatedAt).toEqual(expect.any(Date))
+      expect(await carriedOf(restoreId)).toEqual([
+        { carried: { customersBlocked: [id], blockAuthorsKept: [author.id] } },
+      ])
+      await inCentre(db, JIH, async (tx) => {
+        await tx.customerProfile.update({
+          where: { id },
+          data: { blockedAt: null, blockReason: null, blockedByStaffId: null },
+        })
+        await tx.staffMember.delete({ where: { id: author.id } })
+      })
+    })
+
+    it('a block an import wrote goes with the import: nobody decided it', async () => {
+      const id = await walkIn('Importovaný')
+      const snapshotId = await exportJih()
+      const { id: acting } = await staffOf('test-reception')
+      await inCentre(db, JIH, (tx) =>
+        tx.customerProfile.update({
+          where: { id },
+          data: { blockedAt: new Date(), blockReason: 'Import', blockedByStaffId: acting },
+        }),
+      )
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect((await profile(id)).blockedAt).toBeNull()
+      expect(await carriedOf(restoreId)).toEqual([])
+    })
+
+    it('a duplicate blocked and merged since is still blocked when the merge goes', async () => {
+      const survivor = await walkIn('Přeživší')
+      const duplicate = await walkIn('Duplicitní')
+      const snapshotId = await exportJih()
+      await block(duplicate)
+      const merged = await api().post(customerUrl(MERGE_PATH, survivor)).set(admin()).send({ duplicateId: duplicate })
+      expect(merged.status).toBeLessThan(300)
+
+      await restoreJih(snapshotId)
+
+      const after = await inCentre(db, JIH, (tx) =>
+        tx.customerProfile.findMany({
+          where: { id: { in: [survivor, duplicate] } },
+          select: { blockReason: true, mergedAt: true },
+        }),
+      )
+      expect(after).toEqual([
+        { blockReason: 'Opakovaně nezaplacené rezervace.', mergedAt: null },
+        { blockReason: 'Opakovaně nezaplacené rezervace.', mergedAt: null },
+      ])
+    })
   })
 
   it('nothing withdrawn since: the centre log gains nothing', async () => {

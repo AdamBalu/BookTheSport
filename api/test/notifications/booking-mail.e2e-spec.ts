@@ -399,6 +399,21 @@ describe('Booking e-mails', () => {
       })
       await expectStale(id)
     })
+
+    it('ends stale once the customer turned reminders off, as a row a restore brought back would', async () => {
+      const { orderId, startsAt } = await booking()
+      const id = await queue('booking_reminder', 'cs', { orderId, startsAt: startsAt.toISOString() })
+      const setReminders = (reminderEmails: boolean) =>
+        inCentre(db, JIH, (tx) =>
+          tx.customerProfile.update({ where: { id: PEOPLE_IDS.jihCustomer }, data: { reminderEmails } }),
+        )
+      await setReminders(false)
+      try {
+        await expectStale(id)
+      } finally {
+        await setReminders(true)
+      }
+    })
   })
 
   describe('booking_cancelled', () => {

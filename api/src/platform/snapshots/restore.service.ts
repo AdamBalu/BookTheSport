@@ -37,8 +37,10 @@ import { DataJobFailure, DataJobRunner, dataJobRunning, lockCentreData, scrubbed
 import {
   accessOf,
   carryAccess,
+  carryCustomerDecisions,
   carryGatewayAccounts,
   carrySupportGrants,
+  customerDecisionsOf,
   gatewayAccountsOf,
   LeftBehind,
   leftBehindSince,
@@ -57,6 +59,7 @@ const CONSENT_TABLE = 'customer_consent'
 const TOMBSTONE_TABLE = 'import_tombstone'
 const GATEWAY_TABLE = 'payment_gateway_account'
 const SUPPORT_GRANT_TABLE = 'centre_support_grant'
+const STAFF_TABLE = 'identity_staff_member'
 
 /** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
 const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
@@ -467,6 +470,7 @@ export class RestoreService {
     const currentAccounts = existed ? await gatewayAccountsOf(tx, centreId) : []
     const currentGrants = existed ? await supportGrantsOf(tx, centreId) : []
     const currentAccess = existed ? await accessOf(tx, centreId) : { staff: [], kiosks: [] }
+    const currentCustomers = existed ? await customerDecisionsOf(tx, centreId) : { customers: [], blockAuthors: [] }
     const leftBehind = existed ? await leftBehindSince(tx, centreId, takenAt) : null
 
     if (existed) {
@@ -491,12 +495,14 @@ export class RestoreService {
     await this.insertArchivedRows(tx, manifest, catalog, accountMap, existed)
     const gateway = await carryGatewayAccounts(tx, centreId, currentAccounts, new Date())
     const access = await carryAccess(tx, centreId, currentAccess)
+    const customers = await carryCustomerDecisions(tx, centreId, currentCustomers, new Date())
     const grants = await carrySupportGrants(tx, centreId, currentGrants, new Date())
     const carried: Record<string, number> = {
       [CONSENT_TABLE]: await this.carryConsents(tx, centreId, laterConsents),
       [TOMBSTONE_TABLE]: await this.carryTombstones(tx, centreId, laterTombstones),
       [GATEWAY_TABLE]: gateway.created,
       [SUPPORT_GRANT_TABLE]: grants.created,
+      [STAFF_TABLE]: customers.created,
     }
     await this.keepSeriesHigh(tx, centreId, currentSeries)
 
@@ -514,7 +520,7 @@ export class RestoreService {
       }
     }
     // After the post-check: into an absent centre it counts the append-only log too.
-    const said = { ...gateway.audit, ...grants.audit, ...access }
+    const said = { ...gateway.audit, ...grants.audit, ...access, ...customers.audit }
     await this.auditCarried(tx, restoreId, centreId, accountId, said, leftBehind)
     // Commits with the rows: `counts` on an unfinished job is what keeps the centre from reactivation (data-job.runner).
     await tx.centreRestore.update({ where: { id: restoreId }, data: { counts } })

@@ -243,13 +243,16 @@ export class BookingMailSource implements NotificationSource {
 
   private async reminder(
     tx: TenantTx,
-    { payload, language }: OutboxRowView,
+    { payload, language, recipientProfileId }: OutboxRowView,
     centre: MailCentre,
     now: Date,
   ): Promise<MailContent | null> {
     const orderId = textOf(payload, 'orderId')
     const startsAt = instantOf(payload, 'startsAt')
     if (orderId === null || startsAt === null) return null
+    // A row queued before an opt-out, or brought back by a restore, is no longer wanted.
+    const wanted = await tx.customerProfile.count({ where: { id: recipientProfileId, reminderEmails: true } })
+    if (wanted === 0) return null
     const bookings = await this.orderCourts(tx, orderId)
     if (!isStillTrue('booking_reminder', { bookings, startsAt }, now)) return null
     const courts = bookings.filter((booking) => startsThen(booking, startsAt))

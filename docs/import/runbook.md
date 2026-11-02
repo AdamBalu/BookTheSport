@@ -144,11 +144,12 @@ Then it suspends and waits 65 s, because the api caches a centre's status for 60
 - **Staging,** so a corrected re-commit needs no new `stage`. It always needs a new `check`.
 - **Number series** stay at the higher number, because a printed number is never issued twice.
 - **Access taken away.** A staff member the snapshot also holds keeps the role, permissions and deactivation they have now, and a tablet revoked since stays revoked.
+- **Customer blocks and reminder settings.** A customer the snapshot also holds keeps the block and the `reminder_emails` setting they have now, blocked or not, on or off. The author of a block whom the snapshot doesn't hold comes back deactivated, to name it. A block an import wrote goes with the import, unless someone has edited that customer since. A customer added since goes with the snapshot, and any block with them.
 - **Support grants,** as they are now, because they are the centre's decision and a restore needs no grant. Revoked and declined stay so. One approved since keeps its approval and its own `validUntil`, on the centre's list, where it can still be revoked. A live grant only the snapshot holds comes back revoked. The batch holds the grant it held then, so continue with `--grant <id>` if that one is no longer live.
 
 **What comes back as it was, so do it again:**
 - **A source archived after the snapshot is unarchived.** `revert` says so with a count: **run `archive-source` again.**
-- **Staff invited after the snapshot, and a batch staged after it, are gone.** The purge removes that batch's staging rows and files at once.
+- **Staff invited after the snapshot (except a block's author, above), and a batch staged after it, are gone.** The purge removes that batch's staging rows and files at once.
 
 **After a revert:** the batch is `reverted`, the centre `prelive`. Run `check`, then `commit`, which takes a new snapshot. A batch that was the only one holds nothing any more, so the centre can leave `prelive` through the console's suspend and reactivate, if it should open with no import at all. After reverting a forward fix on a centre that had been live, the same two console steps put it back in service.
 

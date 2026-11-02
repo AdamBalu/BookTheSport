@@ -1,4 +1,4 @@
-import { PaymentStatus, Tender } from '../../../generated/prisma'
+import { PaymentStatus, Prisma, Tender } from '../../../generated/prisma'
 import { activeSupportGrantWhere } from '../../auth/authorization/support-grant.reader'
 import { PlatformTx } from '../db/platform-db.service'
 
@@ -184,6 +184,122 @@ export async function carryAccess(
     ...(staffAccessKept.length > 0 ? { staffAccessKept } : {}),
     ...(kiosksRevoked.length > 0 ? { kiosksRevoked } : {}),
   }
+}
+
+const CUSTOMER_DECISIONS = {
+  id: true,
+  blockedAt: true,
+  blockReason: true,
+  blockedByStaffId: true,
+  reminderEmails: true,
+} as const
+
+/**
+ * Read before the delete: what staff and customers decided about a customer, with whoever wrote each block, since a block's
+ * author may go with the snapshot. Only rows someone touched: an import leaves `updatedBy` null, and its blocks are its own,
+ * which undoing the import takes with it, as with its consents. An erased customer is the re-apply's, never this carry's.
+ */
+export async function customerDecisionsOf(tx: PlatformTx, centreId: string) {
+  const customers = await tx.customerProfile.findMany({
+    where: { centreId, anonymisedAt: null, updatedBy: { not: null } },
+    select: { ...CUSTOMER_DECISIONS, updatedBy: true },
+  })
+  const authors = [...new Set(customers.flatMap(({ blockedByStaffId }) => blockedByStaffId ?? []))]
+  return { customers, blockAuthors: await tx.staffMember.findMany({ where: { centreId, id: { in: authors } } }) }
+}
+
+/** Ids only (customers design §6.3), never a reason; a key with no id is left out. */
+type CarriedCustomers = Partial<
+  Record<'customersBlocked' | 'customersUnblocked' | 'remindersOff' | 'remindersOn' | 'blockAuthorsKept', string[]>
+>
+
+/**
+ * CUS-7, NOT-1: a block is the centre's decision and the reminder toggle the customer's, and a restore undoes neither. A
+ * customer in both keeps both as they are now, either way; one only the snapshot holds comes back as it says, and one only
+ * the centre holds goes with the snapshot. A block needs its author (`customer_profile_block`), so an author the snapshot
+ * doesn't hold stays as a deactivated staff member, who names the block and gets nobody in.
+ */
+export async function carryCustomerDecisions(
+  tx: PlatformTx,
+  centreId: string,
+  current: Awaited<ReturnType<typeof customerDecisionsOf>>,
+  now: Date,
+): Promise<{ created: number; audit: CarriedCustomers }> {
+  const restored = await tx.customerProfile.findMany({
+    where: { centreId, anonymisedAt: null },
+    select: CUSTOMER_DECISIONS,
+  })
+  const was = new Map(restored.map((customer) => [customer.id, customer]))
+  const changed = current.customers.filter((customer) => {
+    const old = was.get(customer.id)
+    return old !== undefined && !(sameBlock(old, customer) && old.reminderEmails === customer.reminderEmails)
+  })
+  const { authorOf, blockAuthorsKept } = await keepBlockAuthors(tx, centreId, current.blockAuthors, changed, now)
+  const audit: Required<CarriedCustomers> = {
+    customersBlocked: [],
+    customersUnblocked: [],
+    remindersOff: [],
+    remindersOn: [],
+    blockAuthorsKept,
+  }
+  for (const { id, updatedBy, reminderEmails, blockedByStaffId, ...block } of changed) {
+    const old = was.get(id)
+    if (!old) continue
+    await tx.customerProfile.update({
+      where: { id },
+      data: { ...block, blockedByStaffId: blockedByStaffId && authorOf(blockedByStaffId), reminderEmails, updatedBy },
+      select: { id: true },
+    })
+    if (!sameBlock(old, { ...block, blockedByStaffId })) {
+      ;(block.blockedAt ? audit.customersBlocked : audit.customersUnblocked).push(id)
+    }
+    if (old.reminderEmails !== reminderEmails) (reminderEmails ? audit.remindersOn : audit.remindersOff).push(id)
+  }
+  return {
+    created: blockAuthorsKept.length,
+    audit: Object.fromEntries(Object.entries(audit).filter(([, ids]) => ids.length > 0)),
+  }
+}
+
+type CustomerBlock = Pick<
+  Prisma.CustomerProfileGetPayload<{ select: typeof CUSTOMER_DECISIONS }>,
+  'blockedAt' | 'blockReason' | 'blockedByStaffId'
+>
+
+const sameBlock = (a: CustomerBlock, b: CustomerBlock): boolean =>
+  a.blockedAt?.getTime() === b.blockedAt?.getTime() &&
+  a.blockReason === b.blockReason &&
+  a.blockedByStaffId === b.blockedByStaffId
+
+/**
+ * The staff row each carried block names. One the snapshot doesn't hold comes back deactivated; one that returned under
+ * another id, for the same account, is that row, as a second row would break the one-per-account unique.
+ */
+async function keepBlockAuthors(
+  tx: PlatformTx,
+  centreId: string,
+  authors: Awaited<ReturnType<typeof customerDecisionsOf>>['blockAuthors'],
+  changed: { blockedByStaffId: string | null }[],
+  now: Date,
+): Promise<{ authorOf: (staffId: string) => string; blockAuthorsKept: string[] }> {
+  const needed = new Set(changed.map(({ blockedByStaffId }) => blockedByStaffId))
+  const staff = await tx.staffMember.findMany({ where: { centreId }, select: { id: true, userAccountId: true } })
+  const byId = new Map(staff.map(({ id }) => [id, id]))
+  const byAccount = new Map(staff.map(({ id, userAccountId }) => [userAccountId, id]))
+  const blockAuthorsKept: string[] = []
+  for (const author of authors) {
+    if (!needed.has(author.id) || byId.has(author.id)) continue
+    const sameAccount = byAccount.get(author.userAccountId)
+    if (sameAccount) {
+      byId.set(author.id, sameAccount)
+      continue
+    }
+    const data = { ...author, deactivatedAt: author.deactivatedAt ?? now }
+    await tx.staffMember.create({ data, select: { id: true } })
+    byId.set(author.id, author.id)
+    blockAuthorsKept.push(author.id)
+  }
+  return { authorOf: (staffId) => byId.get(staffId) ?? staffId, blockAuthorsKept }
 }
 
 /**
