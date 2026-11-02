@@ -149,7 +149,8 @@ Then it suspends and waits 65 s, because the api caches a centre's status for 60
 - **Staging,** so a corrected re-commit needs no new `stage`. It always needs a new `check`.
 - **Number series** stay at the higher number, because a printed number is never issued twice.
 - **Access taken away.** A staff member the snapshot also holds keeps the role, permissions and deactivation they have now, and a tablet revoked since stays revoked.
-- **Customer blocks and reminder settings.** A customer the snapshot also holds keeps the block and the `reminder_emails` setting they have now, blocked or not, on or off. The author of a block whom the snapshot doesn't hold comes back deactivated, to name it. A block an import wrote goes with the import, unless someone has edited that customer since. A customer added since goes with the snapshot, and any block with them.
+- **What was decided about a customer.** A customer the snapshot also holds keeps the block, trusted pay later, the lifted booking limit and the `reminder_emails` setting they have now, whichever way each went. The author of a block whom the snapshot doesn't hold comes back deactivated, to name it. A block an import wrote goes with the import, unless someone has edited that customer since. A customer added since goes with the snapshot, and any block with them.
+- **Watches removed.** A watch removed since the snapshot stays removed, so it sends no e-mail. A watch added since goes with the snapshot.
 - **Support grants,** as they are now, because they are the centre's decision and a restore needs no grant. Revoked and declined stay so. One approved since keeps its approval and its own `validUntil`, on the centre's list, where it can still be revoked. A live grant only the snapshot holds comes back revoked. The batch holds the grant it held then, so continue with `--grant <id>` if that one is no longer live.
 
 **What comes back as it was, so do it again:**

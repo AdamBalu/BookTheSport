@@ -4,10 +4,19 @@ import request from 'supertest'
 
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
-import { BOOKINGS_PATH } from '../../src/booking/config'
+import { HoldExpiryService } from '../../src/booking/bookings/hold-expiry.service'
+import { BOOKING_PATH, BOOKINGS_PATH, WATCHES_PATH } from '../../src/booking/config'
+import { fromLocalDate } from '../../src/catalogue/availability/local-time'
 import { CUSTOMERS_TAG, ME_TAG, PROFILE_PATH } from '../../src/customer/config'
 import { ANONYMISE_PATH } from '../../src/customer-data/config'
-import { BLOCK_PATH, CARD_PATH, CUSTOMER_PARAM, MERGE_PATH } from '../../src/customer-desk/config'
+import {
+  BLOCK_PATH,
+  BOOKING_LIMIT_LIFT_PATH,
+  CARD_PATH,
+  CUSTOMER_PARAM,
+  MERGE_PATH,
+  PAY_LATER_PATH,
+} from '../../src/customer-desk/config'
 import { CENTRES_PATH, REACTIVATE_PATH, SUSPEND_PATH } from '../../src/platform/centres/config'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { RESTORES_PATH } from '../../src/platform/snapshots/config'
@@ -16,6 +25,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createCardTestApp, deskProfile, JIH } from '../customer-desk/card-fixtures'
 import { customerUrl } from '../customer-desk/desk-fixtures'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
+import { jihAt, ownerBooking } from '../utils/booking.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
 
 const CENTRES = `/${PLATFORM_TAG}/${CENTRES_PATH}`
@@ -155,6 +165,11 @@ describe('A restore and the access withdrawn since its snapshot', () => {
       api().post(BOOKINGS).set(getAuthHeader(username)).send(HOLD)
     const reminders = (reminderEmails: boolean) =>
       api().patch(ME_PROFILE).set(getAuthHeader('test-customer')).send({ reminderEmails }).expect(200)
+    const payLater = (trusted: boolean) =>
+      api().put(customerUrl(PAY_LATER_PATH, CUSTOMER)).set(admin()).send({ trusted }).expect(200)
+    const liftLimit = () => api().post(customerUrl(BOOKING_LIMIT_LIFT_PATH, CUSTOMER)).set(reception()).expect(200)
+    const setLift = (bookingLimitLiftedAt: Date | null) =>
+      inCentre(db, JIH, (tx) => tx.customerProfile.update({ where: { id: CUSTOMER }, data: { bookingLimitLiftedAt } }))
     const profile = (id: string) =>
       inCentre(db, JIH, (tx) =>
         tx.customerProfile.findUniqueOrThrow({
@@ -164,6 +179,8 @@ describe('A restore and the access withdrawn since its snapshot', () => {
             blockReason: true,
             blockedByStaffId: true,
             reminderEmails: true,
+            trustedPayLater: true,
+            bookingLimitLiftedAt: true,
             anonymisedAt: true,
           },
         }),
@@ -174,6 +191,8 @@ describe('A restore and the access withdrawn since its snapshot', () => {
     afterEach(async () => {
       await unblock(CUSTOMER)
       await reminders(true)
+      await payLater(false)
+      await setLift(null)
     })
 
     it('a customer blocked since stays blocked, with the reason and its author, and can not book online', async () => {
@@ -222,6 +241,118 @@ describe('A restore and the access withdrawn since its snapshot', () => {
 
       expect((await profile(CUSTOMER)).reminderEmails).toBe(true)
       expect(await carriedOf(restoreId)).toEqual([{ carried: { remindersOn: [CUSTOMER] } }])
+    })
+
+    it('trusted pay later withdrawn since stays withdrawn', async () => {
+      await payLater(true)
+      const snapshotId = await exportJih()
+      await payLater(false)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect((await profile(CUSTOMER)).trustedPayLater).toBe(false)
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { payLaterOff: [CUSTOMER] } }])
+    })
+
+    it('trusted pay later given since stays given', async () => {
+      const snapshotId = await exportJih()
+      await payLater(true)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect((await profile(CUSTOMER)).trustedPayLater).toBe(true)
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { payLaterOn: [CUSTOMER] } }])
+    })
+
+    it('a booking limit lifted since stays lifted', async () => {
+      const snapshotId = await exportJih()
+      await liftLimit()
+      const { bookingLimitLiftedAt } = await profile(CUSTOMER)
+      expect(bookingLimitLiftedAt).toEqual(expect.any(Date))
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect((await profile(CUSTOMER)).bookingLimitLiftedAt).toEqual(bookingLimitLiftedAt)
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { bookingLimitLiftsKept: [CUSTOMER] } }])
+    })
+
+    it('a lift the customer no longer has does not come back', async () => {
+      await setLift(new Date())
+      const snapshotId = await exportJih()
+      await setLift(null)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect((await profile(CUSTOMER)).bookingLimitLiftedAt).toBeNull()
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { bookingLimitLiftsKept: [CUSTOMER] } }])
+    })
+
+    it('a watch removed since stays removed and sends nothing; one left alone still does', async () => {
+      const day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)
+      const watching = (customerProfileId: string) => ({
+        centreId: JIH,
+        customerProfileId,
+        activityId: CATALOGUE_IDS.activities.squash,
+        date: fromLocalDate(day),
+        part: 'all_day' as const,
+      })
+      const [removed, kept] = await inCentre(db, JIH, (tx) =>
+        Promise.all([
+          tx.bookingWatch.create({ data: watching(CUSTOMER), select: { id: true } }),
+          tx.bookingWatch.create({ data: watching(PEOPLE_IDS.jihTrusted), select: { id: true } }),
+        ]),
+      )
+      const snapshotId = await exportJih()
+      await api()
+        .delete(centreUrl('jih', `/${BOOKING_PATH}/${WATCHES_PATH}/${removed.id}`))
+        .set(getAuthHeader('test-customer'))
+        .expect(204)
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect(await carriedOf(restoreId)).toEqual([{ carried: { watchesRemoved: [removed.id] } }])
+      const told = await inCentre(db, JIH, async (tx) => {
+        await ownerBooking(tx, {
+          centreId: JIH,
+          profileId: PEOPLE_IDS.jihLimited,
+          activityId: CATALOGUE_IDS.activities.squash,
+          resourceId: CATALOGUE_IDS.resources.squashKurt4,
+          startsAt: jihAt(day, '18:00'),
+          endsAt: jihAt(day, '19:00'),
+          status: 'held',
+          holdExpiresAt: new Date(Date.now() - 60_000),
+        })
+        const holds = app.get(HoldExpiryService, { strict: false })
+        await holds.expireBatch(tx, { id: JIH, timezone: 'Europe/Prague' }, new Date(), 10)
+        return tx.notificationOutbox.findMany({
+          where: { kind: 'watch_slot_free', recipientProfileId: { in: [CUSTOMER, PEOPLE_IDS.jihTrusted] } },
+          select: { recipientProfileId: true, payload: true },
+        })
+      })
+      expect(told).toEqual([
+        { recipientProfileId: PEOPLE_IDS.jihTrusted, payload: expect.objectContaining({ watchId: kept.id }) },
+      ])
+    })
+
+    it('a watch added since goes with the snapshot', async () => {
+      const snapshotId = await exportJih()
+      const { id } = await inCentre(db, JIH, (tx) =>
+        tx.bookingWatch.create({
+          data: {
+            centreId: JIH,
+            customerProfileId: CUSTOMER,
+            activityId: CATALOGUE_IDS.activities.squash,
+            date: fromLocalDate(new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10)),
+            part: 'all_day',
+          },
+          select: { id: true },
+        }),
+      )
+
+      const restoreId = await restoreJih(snapshotId)
+
+      expect(await inCentre(db, JIH, (tx) => tx.bookingWatch.count({ where: { id } }))).toBe(0)
+      expect(await carriedOf(restoreId)).toEqual([])
     })
 
     it('a customer only the snapshot holds comes back as it says, blocked and with reminders off', async () => {

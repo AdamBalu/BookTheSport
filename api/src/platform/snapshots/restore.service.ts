@@ -39,11 +39,13 @@ import {
   carryAccess,
   carryCustomerDecisions,
   carryGatewayAccounts,
+  carryRemovedWatches,
   carrySupportGrants,
   customerDecisionsOf,
   gatewayAccountsOf,
   LeftBehind,
   leftBehindSince,
+  removedWatchesOf,
   supportGrantsOf,
 } from './restore-carry'
 import { snapshotNotReady, SnapshotService, VerifiedArchive } from './snapshot.service'
@@ -471,6 +473,7 @@ export class RestoreService {
     const currentGrants = existed ? await supportGrantsOf(tx, centreId) : []
     const currentAccess = existed ? await accessOf(tx, centreId) : { staff: [], kiosks: [] }
     const currentCustomers = existed ? await customerDecisionsOf(tx, centreId) : { customers: [], blockAuthors: [] }
+    const removedWatches = existed ? await removedWatchesOf(tx, centreId) : []
     const leftBehind = existed ? await leftBehindSince(tx, centreId, takenAt) : null
 
     if (existed) {
@@ -496,6 +499,7 @@ export class RestoreService {
     const gateway = await carryGatewayAccounts(tx, centreId, currentAccounts, new Date())
     const access = await carryAccess(tx, centreId, currentAccess)
     const customers = await carryCustomerDecisions(tx, centreId, currentCustomers, new Date())
+    const watches = await carryRemovedWatches(tx, centreId, removedWatches)
     const grants = await carrySupportGrants(tx, centreId, currentGrants, new Date())
     const carried: Record<string, number> = {
       [CONSENT_TABLE]: await this.carryConsents(tx, centreId, laterConsents),
@@ -520,7 +524,7 @@ export class RestoreService {
       }
     }
     // After the post-check: into an absent centre it counts the append-only log too.
-    const said = { ...gateway.audit, ...grants.audit, ...access, ...customers.audit }
+    const said = { ...gateway.audit, ...grants.audit, ...access, ...customers.audit, ...watches }
     await this.auditCarried(tx, restoreId, centreId, accountId, said, leftBehind)
     // Commits with the rows: `counts` on an unfinished job is what keeps the centre from reactivation (data-job.runner).
     await tx.centreRestore.update({ where: { id: restoreId }, data: { counts } })

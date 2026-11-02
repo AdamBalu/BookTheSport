@@ -192,6 +192,8 @@ const CUSTOMER_DECISIONS = {
   blockReason: true,
   blockedByStaffId: true,
   reminderEmails: true,
+  trustedPayLater: true,
+  bookingLimitLiftedAt: true,
 } as const
 
 /**
@@ -210,13 +212,23 @@ export async function customerDecisionsOf(tx: PlatformTx, centreId: string) {
 
 /** Ids only (customers design §6.3), never a reason; a key with no id is left out. */
 type CarriedCustomers = Partial<
-  Record<'customersBlocked' | 'customersUnblocked' | 'remindersOff' | 'remindersOn' | 'blockAuthorsKept', string[]>
+  Record<
+    | 'customersBlocked'
+    | 'customersUnblocked'
+    | 'remindersOff'
+    | 'remindersOn'
+    | 'payLaterOff'
+    | 'payLaterOn'
+    | 'bookingLimitLiftsKept'
+    | 'blockAuthorsKept',
+    string[]
+  >
 >
 
 /**
- * CUS-7, NOT-1: a block is the centre's decision and the reminder toggle the customer's, and a restore undoes neither. A
- * customer in both keeps both as they are now, either way; one only the snapshot holds comes back as it says, and one only
- * the centre holds goes with the snapshot. A block needs its author (`customer_profile_block`), so an author the snapshot
+ * CUS-7, BKG-5, BKG-7, NOT-1: a block, trusted pay later and a lifted booking limit are the centre's decisions and the
+ * reminder toggle the customer's, and a restore undoes none of them. A customer in both keeps them as they are now, either
+ * way; one only the snapshot holds comes back as it says, and one only the centre holds goes with the snapshot. A block needs its author (`customer_profile_block`), so an author the snapshot
  * doesn't hold stays as a deactivated staff member, who names the block and gets nobody in.
  */
 export async function carryCustomerDecisions(
@@ -232,7 +244,7 @@ export async function carryCustomerDecisions(
   const was = new Map(restored.map((customer) => [customer.id, customer]))
   const changed = current.customers.filter((customer) => {
     const old = was.get(customer.id)
-    return old !== undefined && !(sameBlock(old, customer) && old.reminderEmails === customer.reminderEmails)
+    return old !== undefined && !(sameBlock(old, customer) && sameSettings(old, customer))
   })
   const { authorOf, blockAuthorsKept } = await keepBlockAuthors(tx, centreId, current.blockAuthors, changed, now)
   const audit: Required<CarriedCustomers> = {
@@ -240,20 +252,40 @@ export async function carryCustomerDecisions(
     customersUnblocked: [],
     remindersOff: [],
     remindersOn: [],
+    payLaterOff: [],
+    payLaterOn: [],
+    bookingLimitLiftsKept: [],
     blockAuthorsKept,
   }
-  for (const { id, updatedBy, reminderEmails, blockedByStaffId, ...block } of changed) {
+  for (const {
+    id,
+    updatedBy,
+    reminderEmails,
+    trustedPayLater,
+    bookingLimitLiftedAt,
+    blockedByStaffId,
+    ...block
+  } of changed) {
     const old = was.get(id)
     if (!old) continue
     await tx.customerProfile.update({
       where: { id },
-      data: { ...block, blockedByStaffId: blockedByStaffId && authorOf(blockedByStaffId), reminderEmails, updatedBy },
+      data: {
+        ...block,
+        blockedByStaffId: blockedByStaffId && authorOf(blockedByStaffId),
+        reminderEmails,
+        trustedPayLater,
+        bookingLimitLiftedAt,
+        updatedBy,
+      },
       select: { id: true },
     })
     if (!sameBlock(old, { ...block, blockedByStaffId })) {
       ;(block.blockedAt ? audit.customersBlocked : audit.customersUnblocked).push(id)
     }
     if (old.reminderEmails !== reminderEmails) (reminderEmails ? audit.remindersOn : audit.remindersOff).push(id)
+    if (old.trustedPayLater !== trustedPayLater) (trustedPayLater ? audit.payLaterOn : audit.payLaterOff).push(id)
+    if (old.bookingLimitLiftedAt?.getTime() !== bookingLimitLiftedAt?.getTime()) audit.bookingLimitLiftsKept.push(id)
   }
   return {
     created: blockAuthorsKept.length,
@@ -270,6 +302,16 @@ const sameBlock = (a: CustomerBlock, b: CustomerBlock): boolean =>
   a.blockedAt?.getTime() === b.blockedAt?.getTime() &&
   a.blockReason === b.blockReason &&
   a.blockedByStaffId === b.blockedByStaffId
+
+type CustomerSettings = Pick<
+  Prisma.CustomerProfileGetPayload<{ select: typeof CUSTOMER_DECISIONS }>,
+  'reminderEmails' | 'trustedPayLater' | 'bookingLimitLiftedAt'
+>
+
+const sameSettings = (a: CustomerSettings, b: CustomerSettings): boolean =>
+  a.reminderEmails === b.reminderEmails &&
+  a.trustedPayLater === b.trustedPayLater &&
+  a.bookingLimitLiftedAt?.getTime() === b.bookingLimitLiftedAt?.getTime()
 
 /**
  * The staff row each carried block names. One the snapshot doesn't hold comes back deactivated; one that returned under
@@ -300,6 +342,34 @@ async function keepBlockAuthors(
     blockAuthorsKept.push(author.id)
   }
   return { authorOf: (staffId) => byId.get(staffId) ?? staffId, blockAuthorsKept }
+}
+
+/** Read before the delete. Past the soft-delete filter on purpose: its `deletedAt` comes first, and this overrides it. */
+export function removedWatchesOf(tx: PlatformTx, centreId: string) {
+  return tx.bookingWatch.findMany({
+    where: { centreId, deletedAt: { not: null } },
+    select: { id: true, deletedAt: true },
+  })
+}
+
+/**
+ * BKG-16: a watch taken away since the snapshot stays away, so it can't send `watch_slot_free`, and the rows it left in the
+ * outbox end stale. A watch added since goes with the snapshot. Nothing is created, so the post-check's count stands.
+ */
+export async function carryRemovedWatches(
+  tx: PlatformTx,
+  centreId: string,
+  removed: Awaited<ReturnType<typeof removedWatchesOf>>,
+): Promise<{ watchesRemoved?: string[] }> {
+  const live = await tx.bookingWatch.findMany({ where: { centreId }, select: { id: true } })
+  const here = new Set(live.map(({ id }) => id))
+  const watchesRemoved: string[] = []
+  for (const { id, deletedAt } of removed) {
+    if (!here.has(id)) continue
+    await tx.bookingWatch.update({ where: { id }, data: { deletedAt }, select: { id: true } })
+    watchesRemoved.push(id)
+  }
+  return watchesRemoved.length > 0 ? { watchesRemoved } : {}
 }
 
 /**
