@@ -11,6 +11,7 @@ import {
 import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { CentreScope } from '../../tenancy/centre-scope.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { PLATFORM_TAG } from '../config'
 import { RESTORE_PARAM, RESTORES_PATH } from './config'
 import { RestoreService } from './restore.service'
@@ -20,6 +21,7 @@ import { CentreRestoreDto, CreateRestoreDto } from './snapshots.dto'
 @CentreScope('none')
 @Access.platformAdmin()
 @ApiTags(PLATFORM_TAG)
+@Needs.core()
 @Controller(PLATFORM_TAG)
 export class RestoresController {
   constructor(private readonly restoreService: RestoreService) {}

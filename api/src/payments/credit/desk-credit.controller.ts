@@ -14,6 +14,8 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { CUSTOMERS_TAG } from '../../customer/config'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   CREDIT_CUSTOMER_PARAM,
   CREDIT_PAYOUTS_PATH,
@@ -33,6 +35,7 @@ import { WalletService } from './wallet.service'
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CREDIT_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.CREDIT)
 @Controller(RECEPTION_CUSTOMERS_PATH)
 export class DeskCreditController {
   constructor(
@@ -72,6 +75,7 @@ export class DeskCreditController {
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(CREDIT_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.CREDIT)
 @Controller(CUSTOMERS_TAG)
 export class CreditRestoreController {
   constructor(private readonly walletService: WalletService) {}

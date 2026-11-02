@@ -14,6 +14,7 @@ import { ErrorCodeEnum } from '../../src/common/dto/error.dto'
 import { AppException } from '../../src/common/exceptions/app.exception'
 import { CustomLogger } from '../../src/logging/logger.service'
 import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 
 const PROBE_PATH = '/error-probe'
@@ -22,6 +23,7 @@ const SECRET = 'upstream-secret-value'
 /** Spec-local: handlers that fail with 5xx HttpExceptions carrying a body that must never reach the client. */
 @Public()
 @CentreScope('none')
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class ErrorProbeController {
   @Get('bad-gateway')

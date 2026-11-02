@@ -14,6 +14,7 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   PAYMENT_REFUNDS_PATH,
@@ -31,6 +32,7 @@ import { CreateRefundDto, RefundDto, RefundPreviewDto, RefundPreviewQuery, Resol
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(PAYMENTS_PATH)
 export class RefundsController {
   constructor(private readonly manualRefunds: ManualRefundsService) {}
@@ -64,6 +66,7 @@ export class RefundsController {
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(REFUNDS_PATH)
 export class RefundsQueueController {
   constructor(private readonly manualRefunds: ManualRefundsService) {}

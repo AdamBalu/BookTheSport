@@ -14,7 +14,9 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { NoBodyLog } from '../../logging/no-body-log.decorator'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   GATEWAY_MODE_PATH,
   GATEWAY_MODE_PREVIEW_PATH,
@@ -35,6 +37,7 @@ import { PaymentGatewayService } from './payment-gateway.service'
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(PAYMENT_GATEWAY_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.ONLINE_PAYMENTS)
 @Controller(PAYMENT_GATEWAY_PATH)
 export class PaymentGatewayController {
   constructor(private readonly paymentGatewayService: PaymentGatewayService) {}

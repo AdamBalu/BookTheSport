@@ -11,6 +11,8 @@ import {
 import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { ARCHIVE_PATH, DISCOUNT_CODE_PARAM, DISCOUNT_CODES_TAG } from '../config'
 import {
   CreateDiscountCodeDto,
@@ -25,6 +27,7 @@ const DISCOUNT_CODE_PATH = `:${DISCOUNT_CODE_PARAM}`
 /** VOU-3: the centre admin's discount codes (passes design §2.5, §7). A code has no way back from the archive. */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(DISCOUNT_CODES_TAG)
+@Needs.all(CentreModuleEnum.VOUCHERS)
 @Controller(DISCOUNT_CODES_TAG)
 export class DiscountCodesController {
   constructor(private readonly discountCodesService: DiscountCodesService) {}

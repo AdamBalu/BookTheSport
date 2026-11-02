@@ -15,6 +15,7 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { ME_TAG } from '../../customer/config'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   BILLING_DOCUMENT_PDF_PATH,
   BILLING_DOCUMENTS_PATH,
@@ -28,6 +29,7 @@ const PDF_SCHEMA = { schema: { type: 'string', format: 'binary' } }
 /** Payments design §4: a customer's own document. Another customer's, or another centre's, is 404. */
 @Access.signedIn()
 @ApiTags(PAYMENTS_TAG)
+@Needs.core()
 @Controller(ME_TAG)
 @UseInterceptors(NoStoreInterceptor)
 export class MyBillingDocumentsController {
@@ -48,6 +50,7 @@ export class MyBillingDocumentsController {
 /** Payments design §4: any document of this centre, for the desk. */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
+@Needs.core()
 @Controller(RECEPTION_BILLING_DOCUMENTS_PATH)
 @UseInterceptors(NoStoreInterceptor)
 export class ReceptionBillingDocumentsController {

@@ -26,6 +26,7 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { ParseInt32Pipe } from '../../common/validation/parse-int32.pipe'
 import { CUSTOMERS_TAG } from '../../customer/config'
+import { Needs } from '../../tenancy/needs.decorator'
 import { CustomerMembershipDto } from '../card/customer-card.dto'
 import { CUSTOMER_DESK_TAG, CUSTOMER_PARAM, GROUP_MEMBERSHIPS_PATH, MEMBERSHIP_PARAM, REVOKE_PATH } from '../config'
 import { GrantedMembershipDto, GrantMembershipDto } from './customer-memberships.dto'
@@ -37,6 +38,7 @@ import { CustomerMembershipsService } from './customer-memberships.service'
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CUSTOMER_DESK_TAG)
+@Needs.core()
 @Controller(CUSTOMERS_TAG)
 @UseInterceptors(NoStoreInterceptor)
 export class CustomerMembershipsController {

@@ -13,6 +13,7 @@ import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { CustomLogger, LogRecord } from '../../src/logging/logger.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CentreScope } from '../../src/tenancy/centre-scope.decorator'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, seedTestCentres } from '../utils/centre.utils'
@@ -34,6 +35,7 @@ const KIOSK_PATH = `/${KIOSK}`
 
 /** Spec-local: class-level `Access.staff(centre_admin)` with per-method overrides, answering the actor context. */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
+@Needs.core()
 @Controller(PROBE)
 class AccessProbeController {
   constructor(private readonly actors: ActorContextStore) {}
@@ -64,6 +66,7 @@ class AccessProbeController {
 
 /** Spec-local: a `@Public()` class whose method declares `Access.staff` — the method wins, token and staff rules apply. */
 @Public()
+@Needs.core()
 @Controller(PUBLIC_CLASS)
 class PublicClassProbeController {
   constructor(private readonly actors: ActorContextStore) {}
@@ -83,6 +86,7 @@ class PublicClassProbeController {
 /** Spec-local: `Access.signedIn` on a route explicitly scoped `optional` runs with or without a centre. */
 @CentreScope('optional')
 @Access.signedIn()
+@Needs.core()
 @Controller(OPTIONAL_SCOPE_PATH.slice(1))
 class OptionalScopeProbeController {
   constructor(private readonly actors: ActorContextStore) {}
@@ -95,6 +99,7 @@ class OptionalScopeProbeController {
 
 /** Spec-local: `Access.optionalSignIn()` (customer-booking ADR draft C), answering who the caller is, if anyone. */
 @Access.optionalSignIn()
+@Needs.core()
 @Controller(OPTIONAL_SIGN_IN)
 class OptionalSignInProbeController {
   constructor(private readonly actors: ActorContextStore) {}
@@ -107,6 +112,7 @@ class OptionalSignInProbeController {
 
 /** Spec-local: `Access.kiosk()` (check-in design §2.7), answering which tablet is calling and that no actor exists. */
 @Access.kiosk()
+@Needs.core()
 @Controller(KIOSK)
 class KioskProbeController {
   constructor(
@@ -121,6 +127,7 @@ class KioskProbeController {
 }
 
 /** Spec-local: neither `@Public()` nor `Access.*`. */
+@Needs.core()
 @Controller(UNDECLARED)
 class UndeclaredProbeController {
   @Get()

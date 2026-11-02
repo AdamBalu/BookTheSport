@@ -6,6 +6,7 @@ import { AppConfigModule } from '../config/app-config.module'
 import { AppConfigService } from '../config/app-config.service'
 import { LoggingModule } from '../logging/logging.module'
 import { CentreGuard } from '../tenancy/centre.guard'
+import { CentreModuleGuard } from '../tenancy/centre-module.guard'
 import { TenancyModule } from '../tenancy/tenancy.module'
 import { CentreThrottlerGuard } from '../throttling/centre-throttler.guard'
 import { ThrottlingModule } from '../throttling/throttling.module'
@@ -37,11 +38,12 @@ import { SupportGrantReader } from './authorization/support-grant.reader'
     KioskContextStore,
     ActorContextStore,
     // The one ordered global guard list (design §b, ADR-0016 draft): unknown centre 404 → rate limit 429 → 401 →
-    // access (deny by default; not staff here 404, no 2FA 403, role too low 403).
+    // access (deny by default; not staff here 404, no 2FA 403, role too low 403) → the centre's modules (404 MODULE_OFF).
     { provide: APP_GUARD, useClass: CentreGuard },
     { provide: APP_GUARD, useClass: CentreThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
+    { provide: APP_GUARD, useClass: CentreModuleGuard },
   ],
   exports: [ActorContextStore, KioskContextStore, StaffAccessReader],
 })

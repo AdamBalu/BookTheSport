@@ -13,6 +13,7 @@ import {
   weekdayOf,
 } from '../../src/catalogue/availability/local-time'
 import { CentreContextStore } from '../../src/tenancy/centre-context.store'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { TenancyModule } from '../../src/tenancy/tenancy.module'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
@@ -22,6 +23,7 @@ const HOUR_MS = 3_600_000
 
 /** Spec-local: the conversions as a centre-scoped request sees them, in the resolved centre's timezone. */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class LocalTimeProbeController {
   constructor(private readonly centres: CentreContextStore) {}

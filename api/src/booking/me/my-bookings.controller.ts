@@ -3,6 +3,8 @@ import { ApiOkResponse, ApiProduces, ApiTags } from '@nestjs/swagger'
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { BookingErrorResponses } from '../booking-error-responses'
 import { BOOKING_PARAM, CALENDAR_PATH, CANCEL_PATH, MY_BOOKINGS_PATH, MY_BOOKINGS_TAG } from '../config'
@@ -14,6 +16,7 @@ const BOOKING_ID_PATH = `:${BOOKING_PARAM}`
 /** Design §5.3: the customer's own bookings, their cancellation and calendar export (BKG-6, BKG-11, CHK-1). */
 @Access.signedIn()
 @ApiTags(MY_BOOKINGS_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(MY_BOOKINGS_PATH)
 export class MyBookingsController {
   constructor(private readonly myBookingsService: MyBookingsService) {}

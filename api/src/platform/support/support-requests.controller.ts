@@ -12,6 +12,7 @@ import {
 import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { CentreScope } from '../../tenancy/centre-scope.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { CENTRE_PARAM, CENTRES_PATH } from '../centres/config'
 import { PLATFORM_TAG } from '../config'
 import { CreateSupportRequestReqDto, PlatformSupportRequestDto } from './support-requests.dto'
@@ -25,6 +26,7 @@ export const SUPPORT_REQUESTS_PATH = 'support-requests'
 @ApiTags(PLATFORM_TAG)
 @ApiForbiddenResponse({ type: ErrorDto })
 @ApiNotFoundResponse({ type: ErrorDto })
+@Needs.core()
 @Controller(PLATFORM_TAG)
 export class SupportRequestsController {
   constructor(private readonly requests: SupportRequestsService) {}

@@ -13,6 +13,7 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { EXCEPTION_PARAM, EXCEPTIONS_PATH, OPENING_HOURS_TAG } from '../config'
 import { OpeningExceptionDto, OpeningExceptionQueryDto, SaveOpeningExceptionDto } from './opening-exceptions.dto'
@@ -23,6 +24,7 @@ const EXCEPTION_PATH = `${EXCEPTIONS_PATH}/:${EXCEPTION_PARAM}`
 /** RES-2 date exceptions: reception reads them, the centre admin manages them (design §4). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(OPENING_HOURS_TAG)
+@Needs.core()
 @Controller(OPENING_HOURS_TAG)
 export class OpeningExceptionsController {
   constructor(private readonly openingExceptionsService: OpeningExceptionsService) {}

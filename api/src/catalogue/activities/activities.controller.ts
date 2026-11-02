@@ -12,6 +12,7 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { ACTIVITIES_PATH, ACTIVITY_PARAM, ARCHIVE_PATH, CATALOGUE_TAG, RESTORE_PATH } from '../config'
 import { ActivityDto, ActivityQueryDto, CreateActivityDto, UpdateActivityDto } from './activities.dto'
@@ -22,6 +23,7 @@ const ACTIVITY_PATH = `${ACTIVITIES_PATH}/:${ACTIVITY_PARAM}`
 /** RES-1 / RES-4 / BKG-14: reception reads the activities, the centre admin manages them (design §4). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CATALOGUE_TAG)
+@Needs.core()
 @Controller(CATALOGUE_TAG)
 export class ActivitiesController {
   constructor(private readonly activitiesService: ActivitiesService) {}

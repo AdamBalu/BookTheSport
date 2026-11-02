@@ -6,6 +6,7 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { AuditLogActorDto, AuditLogFilterDto, AuditLogQueryDto, AuditLogRowDto } from './audit-log.dto'
 import { AuditLogService } from './audit-log.service'
@@ -18,6 +19,7 @@ export const EXPORT_PATH = 'export'
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(AUDIT_LOG_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(AUDIT_LOG_TAG)
 export class AuditLogController {
   constructor(private readonly auditLogService: AuditLogService) {}

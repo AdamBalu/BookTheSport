@@ -5,6 +5,7 @@ import { HealthCheck, HealthCheckService, HealthIndicatorResult } from '@nestjs/
 import { Public } from '../auth/authentication/public.decorator'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../prisma/prisma.client'
 import { CentreScope } from '../tenancy/centre-scope.decorator'
+import { Needs } from '../tenancy/needs.decorator'
 
 const HEALTH_TAG = 'health'
 export const HEALTH_PATH = `/${HEALTH_TAG}`
@@ -12,6 +13,7 @@ export const HEALTH_PATH = `/${HEALTH_TAG}`
 // No centre, no tenant transaction, never rate limited (CentreThrottlerGuard skips scope `none`).
 @CentreScope('none')
 @ApiTags(HEALTH_TAG)
+@Needs.core()
 @Controller(HEALTH_TAG)
 export class HealthController {
   constructor(

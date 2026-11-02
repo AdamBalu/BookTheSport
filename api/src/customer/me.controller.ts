@@ -15,6 +15,7 @@ import { User } from '../auth/authentication/user.decorator'
 import { Access } from '../auth/authorization/access.decorator'
 import { ErrorDto } from '../common/dto/error.dto'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../tenancy/needs.decorator'
 import { MARKETING_CONSENT_PATH, ME_TAG, PROFILE_PATH } from './config'
 import {
   CreateMyProfileDto,
@@ -28,6 +29,7 @@ import { MeService } from './me.service'
 
 @Access.signedIn()
 @ApiTags(ME_TAG)
+@Needs.core()
 @Controller(ME_TAG)
 export class MeController {
   constructor(private readonly me: MeService) {}

@@ -13,6 +13,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { CHECK_IN_TAG, KIOSK_PARAM, KIOSKS_PATH, RECEPTION_PATH } from '../config'
 import { PairedKioskDto, PairKioskDto } from './kiosk.dto'
 import { KiosksService } from './kiosks.service'
@@ -21,6 +23,7 @@ import { KiosksService } from './kiosks.service'
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CHECK_IN_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.RESERVATIONS, CentreModuleEnum.CHECK_IN)
 @Controller(RECEPTION_PATH)
 export class KiosksController {
   constructor(private readonly kiosksService: KiosksService) {}

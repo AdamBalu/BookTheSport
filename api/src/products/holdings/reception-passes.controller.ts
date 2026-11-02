@@ -12,6 +12,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { ADJUST_PATH, DRAW_PATH, HOLDINGS_TAG, PASS_PARAM, RECEPTION_PASSES_PATH } from '../config'
 import { AdjustPassReqDto, DrawPassReqDto, HoldingPassDto } from './holdings.dto'
 import { PassDeskService } from './pass-desk.service'
@@ -21,6 +23,7 @@ const PASS_ID_PATH = `:${PASS_PARAM}`
 /** PAS-2: a visit to a service that is not booked, and the centre admin's correction (passes design §7). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(HOLDINGS_TAG)
+@Needs.all(CentreModuleEnum.PASSES)
 @Controller(RECEPTION_PASSES_PATH)
 @UseInterceptors(NoStoreInterceptor)
 export class ReceptionPassesController {

@@ -3,6 +3,8 @@ import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { CodeRoute } from '../../products/codes/code-route'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { BookingErrorResponses } from '../booking-error-responses'
 import {
   BOOKINGS_PATH,
@@ -25,6 +27,7 @@ const ORDER_ID_PATH = `${ORDERS_PATH}/:${ORDER_PARAM}`
  */
 @Access.signedIn()
 @ApiTags(BOOKINGS_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(BOOKINGS_PATH)
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}

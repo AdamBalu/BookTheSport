@@ -13,6 +13,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { BOOKINGS_PATH, PAY_LATER_PATH, RECEPTION_BOOKINGS_TAG, RECEPTION_PATH } from '../config'
 import { CreateDeskBookingDto, DeskPayLaterDto, DeskPayLaterQuery } from './desk-bookings.dto'
 import { DeskBookingsService } from './desk-bookings.service'
@@ -25,6 +27,7 @@ import { ReceptionBookingDto } from './reception-booking.dto'
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(RECEPTION_BOOKINGS_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(`${RECEPTION_PATH}/${BOOKINGS_PATH}`)
 @UseInterceptors(NoStoreInterceptor)
 export class DeskBookingsController {

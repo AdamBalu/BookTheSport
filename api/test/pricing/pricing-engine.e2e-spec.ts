@@ -5,6 +5,7 @@ import { Public } from '../../src/auth/authentication/public.decorator'
 import { fingerprintOf } from '../../src/pricing/engine/fingerprint'
 import { quote } from '../../src/pricing/engine/pricing.engine'
 import type { PricingConfig, PricingList, QuoteLine, QuoteRequest } from '../../src/pricing/engine/pricing.types'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
@@ -32,6 +33,7 @@ interface ProbeBody {
 
 /** Spec-local: the pure engine behind an HTTP probe, fed fixture configs as JSON (the local-time spec's pattern). */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class PricingEngineProbeController {
   /** `fingerprintOf` over lines exactly as posted (their key order included). */

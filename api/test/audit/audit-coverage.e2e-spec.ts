@@ -2,6 +2,7 @@ import { Controller, INestApplication, Module, Post } from '@nestjs/common'
 
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { inventory } from '../utils/route-inventory.utils'
 
@@ -141,6 +142,7 @@ const PROBE_ROUTE = 'POST /audit-coverage-probe'
 
 /** Spec-local: a new staff write with no decision. */
 @Access.staff(StaffRoleEnum.RECEPTION)
+@Needs.core()
 @Controller('audit-coverage-probe')
 class UndeclaredWriteController {
   @Post()

@@ -10,12 +10,14 @@ import {
   coverageOptions,
   maxCards,
 } from '../../src/benefit-cards/coverage/card-coverage'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
 const PROBE_PATH = '/card-coverage-probe'
 
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH)
 class CardCoverageProbeController {
   @Post('max')

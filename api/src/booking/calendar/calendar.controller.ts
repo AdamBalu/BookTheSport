@@ -12,6 +12,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   ACTIVITIES_PATH,
   DAY_PATH,
@@ -47,6 +49,7 @@ const ViewErrors = () =>
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(RECEPTION_CALENDAR_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(`${RECEPTION_PATH}/${RECEPTION_CALENDAR_PATH}`)
 @UseInterceptors(NoStoreInterceptor)
 export class CalendarController {

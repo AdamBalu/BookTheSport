@@ -15,6 +15,7 @@ import { StaffRoleEnum } from '../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../common/dto/paginator.dto'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../tenancy/needs.decorator'
 import { createPaginatedDto } from '../utils/paginator.utils'
 import { INVITATION_PATH, STAFF_MEMBER_PARAM, STAFF_TAG, TWO_FACTOR_RESET_PATH } from './config'
 import { InviteStaffDto, StaffMemberDto, StaffQueryDto, UpdateStaffDto } from './staff.dto'
@@ -25,6 +26,7 @@ const STAFF_MEMBER_PATH = `:${STAFF_MEMBER_PARAM}`
 /** ADM-2: the centre admin manages the staff of their centre (design §6). */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(STAFF_TAG)
+@Needs.core()
 @Controller(STAFF_TAG)
 export class StaffController {
   constructor(private readonly staffService: StaffService) {}

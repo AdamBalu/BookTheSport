@@ -6,6 +6,7 @@ import request from 'supertest'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { Public } from '../../src/auth/authentication/public.decorator'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
@@ -15,6 +16,7 @@ const FAILED_WRITE = 'The probe write is rolled back.'
 
 /** Spec-local: what a centre-scoped handler sees inside the real request pipeline. */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class TenancyProbeController {
   constructor(private readonly txHost: TransactionHost<TransactionalAdapterPrisma<ExtendedPrismaClient>>) {}

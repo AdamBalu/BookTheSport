@@ -14,7 +14,9 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { PaginatedQuery, Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { CUSTOMERS_TAG } from '../../customer/config'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   CREDIT_CUSTOMER_PARAM,
@@ -34,6 +36,7 @@ import { WalletTopUpsService } from './wallet-top-ups.service'
 @Access.signedIn()
 @ApiTags(CREDIT_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(WALLET_PATH)
 export class WalletController {
   constructor(
@@ -48,6 +51,7 @@ export class WalletController {
     return this.walletService.getWallet()
   }
 
+  @Needs.all(CentreModuleEnum.CREDIT)
   @Get(WALLET_ENTRIES_PATH)
   @ApiOkResponse({ type: CreditEntryPage })
   @ApiConflictResponse({ type: ErrorDto })
@@ -57,6 +61,7 @@ export class WalletController {
   }
 
   /** No request transaction: the gateway is called with no connection held. */
+  @Needs.all(CentreModuleEnum.CREDIT, CentreModuleEnum.ONLINE_PAYMENTS)
   @Post(WALLET_TOP_UPS_PATH)
   @ManualTenantTransaction()
   @ApiCreatedResponse({ type: PaymentStartDto })
@@ -72,6 +77,7 @@ export class WalletController {
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CREDIT_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.CREDIT)
 @Controller(CUSTOMERS_TAG)
 export class CustomerCreditController {
   constructor(private readonly walletService: WalletService) {}

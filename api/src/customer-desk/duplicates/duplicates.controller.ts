@@ -14,6 +14,7 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { CUSTOMERS_TAG } from '../../customer/config'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { CUSTOMER_DESK_TAG, DISMISSALS_PATH, DUPLICATES_PATH } from '../config'
 import { DismissDuplicateReqDto, DuplicatePairDto, DuplicatesQuery } from './duplicates.dto'
@@ -22,6 +23,7 @@ import { CustomerDuplicatesService } from './duplicates.service'
 /** CUS-4 (customers design §4.1): the centre's possible duplicates and "not the same person" dismissals. */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CUSTOMER_DESK_TAG)
+@Needs.core()
 @Controller(CUSTOMERS_TAG)
 @UseInterceptors(NoStoreInterceptor)
 export class CustomerDuplicatesController {

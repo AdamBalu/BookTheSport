@@ -6,6 +6,7 @@ import { BookingStatusValue } from '../../src/booking/bookings/booking-status'
 import { attentionOf, paymentOf } from '../../src/booking/calendar/attention'
 import { minutesOf, spanOf } from '../../src/booking/calendar/grid-span'
 import { instantAt } from '../../src/catalogue/availability/local-time'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
@@ -37,6 +38,7 @@ const range = ([from, to]: Range) => ({ startsAt: at(from), endsAt: at(to) })
 
 /** Spec-local: the pure attention and grid-span helpers (reception-calendar design §2.2, §2.6, plan P1) behind a route. */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class CalendarAttentionProbeController {
   @Post('attention')

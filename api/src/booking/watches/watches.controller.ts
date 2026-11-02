@@ -2,6 +2,8 @@ import { Body, Controller, Delete, HttpCode, Param, ParseUUIDPipe, Put } from '@
 import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 
 import { Access } from '../../auth/authorization/access.decorator'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { WatchDto } from '../availability/booking-availability.dto'
 import { BookingErrorResponses } from '../booking-error-responses'
 import { BOOKING_PATH, BOOKING_WATCHES_TAG, WATCH_PARAM, WATCHES_PATH } from '../config'
@@ -11,6 +13,7 @@ import { WatchesService } from './watches.service'
 /** Design §2.8, §5.4: a customer watches a sold-out day or part of it (BKG-16). */
 @Access.signedIn()
 @ApiTags(BOOKING_WATCHES_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(`${BOOKING_PATH}/${WATCHES_PATH}`)
 export class WatchesController {
   constructor(private readonly watchesService: WatchesService) {}

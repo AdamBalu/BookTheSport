@@ -13,7 +13,9 @@ import {
 import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { SELF_CHECK_IN_PATH, SELF_CHECK_IN_TAG } from '../config'
 import { SelfCheckInDto, SelfCheckInResultDto } from './self-check-in.dto'
 import { SelfCheckInService } from './self-check-in.service'
@@ -25,6 +27,7 @@ import { SelfCheckInService } from './self-check-in.service'
 @Access.kiosk()
 @ApiTags(SELF_CHECK_IN_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.RESERVATIONS, CentreModuleEnum.CHECK_IN)
 @Controller(SELF_CHECK_IN_PATH)
 export class SelfCheckInController {
   constructor(private readonly selfCheckIn: SelfCheckInService) {}

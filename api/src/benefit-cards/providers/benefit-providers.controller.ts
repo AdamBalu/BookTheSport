@@ -23,6 +23,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { ACTIVITY_PARAM, BENEFIT_PROVIDERS_PATH, BENEFIT_PROVIDERS_TAG, COVERAGE_PATH, PROVIDER_PARAM } from '../config'
 import {
   BenefitProviderDto,
@@ -39,6 +41,7 @@ const PROVIDER_PATH = `:${PROVIDER_PARAM}`
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(BENEFIT_PROVIDERS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.BENEFIT_CARDS)
 @Controller(BENEFIT_PROVIDERS_PATH)
 export class BenefitProvidersController {
   constructor(private readonly benefitProvidersService: BenefitProvidersService) {}

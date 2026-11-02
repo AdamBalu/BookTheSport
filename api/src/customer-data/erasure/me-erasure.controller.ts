@@ -16,6 +16,7 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { ME_TAG, PROFILE_PATH } from '../../customer/config'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { CUSTOMER_DATA_TAG, ME_ACCOUNT_PATH, ME_ERASURE_PREVIEW_PATH } from '../config'
 import { AccountErasureService } from './account-erasure.service'
 import { ErasurePreviewDto, ErasureResultDto } from './erasure.dto'
@@ -27,6 +28,7 @@ import { NoBodyInterceptor } from './no-body.interceptor'
  */
 @Access.signedIn()
 @ApiTags(CUSTOMER_DATA_TAG)
+@Needs.core()
 @Controller(ME_TAG)
 @UseInterceptors(NoStoreInterceptor)
 export class MeErasureController {

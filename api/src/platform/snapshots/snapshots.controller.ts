@@ -12,6 +12,7 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { CentreScope } from '../../tenancy/centre-scope.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { PLATFORM_TAG } from '../config'
 import { CENTRE_PARAM, SNAPSHOTS_PATH } from './config'
@@ -22,6 +23,7 @@ import { CentreSnapshotDto, CentreSnapshotQueryDto } from './snapshots.dto'
 @CentreScope('none')
 @Access.platformAdmin()
 @ApiTags(PLATFORM_TAG)
+@Needs.core()
 @Controller(PLATFORM_TAG)
 export class SnapshotsController {
   constructor(private readonly snapshotService: SnapshotService) {}

@@ -4,6 +4,7 @@ import { ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } fro
 import { Access } from '../auth/authorization/access.decorator'
 import { ErrorDto } from '../common/dto/error.dto'
 import { CentreScope } from '../tenancy/centre-scope.decorator'
+import { Needs } from '../tenancy/needs.decorator'
 import { PLATFORM_ME_PATH, PLATFORM_TAG } from './config'
 import { PlatformMeDto } from './platform-me.dto'
 import { PlatformMeService } from './platform-me.service'
@@ -11,6 +12,7 @@ import { PlatformMeService } from './platform-me.service'
 @CentreScope('none')
 @Access.platformAdmin()
 @ApiTags(PLATFORM_TAG)
+@Needs.core()
 @Controller(PLATFORM_TAG)
 export class PlatformMeController {
   constructor(private readonly platformMe: PlatformMeService) {}

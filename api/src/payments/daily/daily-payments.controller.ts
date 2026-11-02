@@ -5,6 +5,7 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { Needs } from '../../tenancy/needs.decorator'
 import { DAILY_EXPORT_PATH, DAILY_PATH, PAYMENTS_TAG, RECEPTION_PAYMENTS_PATH } from '../config'
 import { DailyPaymentsDto, DailyPaymentsExportReqDto, DailyPaymentsQuery } from './daily-payments.dto'
 import { DailyPaymentsService } from './daily-payments.service'
@@ -16,6 +17,7 @@ import { DailyPaymentsService } from './daily-payments.service'
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(RECEPTION_PAYMENTS_PATH)
 export class DailyPaymentsController {
   constructor(private readonly daily: DailyPaymentsService) {}

@@ -9,6 +9,7 @@ import {
 
 import { Public } from '../../auth/authentication/public.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { Needs } from '../../tenancy/needs.decorator'
 import { OPENING_HOURS_TAG, PUBLIC_PATH } from '../config'
 import { PublicOpeningHoursDto } from './public-opening-hours.dto'
 import { PublicOpeningHoursService } from './public-opening-hours.service'
@@ -21,6 +22,7 @@ const PUBLIC_HOURS_CACHE_CONTROL = 'private, no-cache'
 /** Public: the home's opening-hours card for guests (design §4, §10.1); centre-level hours only. Centre required. */
 @Public()
 @ApiTags(OPENING_HOURS_TAG)
+@Needs.core()
 @Controller(OPENING_HOURS_TAG)
 export class PublicOpeningHoursController {
   constructor(private readonly publicOpeningHoursService: PublicOpeningHoursService) {}

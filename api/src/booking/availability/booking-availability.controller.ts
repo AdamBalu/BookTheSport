@@ -13,6 +13,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { pricedOrUnpriced, UnpricedQuoteDto } from '../../pricing/quotes/pricing-quote.service'
 import { CodeRoute } from '../../products/codes/code-route'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   ACTIVITIES_PATH,
   BOOKING_AVAILABILITY_TAG,
@@ -50,6 +52,7 @@ const ReadErrors = () =>
  */
 @Access.optionalSignIn()
 @ApiTags(BOOKING_AVAILABILITY_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(BOOKING_PATH)
 export class BookingAvailabilityController {
   constructor(private readonly availabilityService: BookingAvailabilityService) {}

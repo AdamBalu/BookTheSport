@@ -5,7 +5,9 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   CUSTOMER_PARAM,
   HOLDINGS_TAG,
@@ -24,6 +26,7 @@ import { HoldingsService } from './holdings.service'
 /** PAS-3: what the desk sells, and what a customer holds on their card (passes design §7). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(HOLDINGS_TAG)
+@Needs.any(CentreModuleEnum.PASSES, CentreModuleEnum.VOUCHERS)
 @Controller(RECEPTION_PATH)
 @UseInterceptors(NoStoreInterceptor)
 export class ReceptionHoldingsController {
@@ -58,6 +61,7 @@ export class ReceptionHoldingsController {
   }
 
   @ManualTenantTransaction()
+  @Needs.all(CentreModuleEnum.VOUCHERS)
   @Get(VOUCHER_PDF_PATH)
   @Header('X-Content-Type-Options', 'nosniff')
   @ApiProduces('application/pdf')

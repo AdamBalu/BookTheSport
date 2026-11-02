@@ -7,6 +7,7 @@ import { NoBodyLog } from '../../logging/no-body-log.decorator'
 import { AvailableWhenSuspended } from '../../tenancy/available-when-suspended.decorator'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { COMGATE_NOTIFY_PATH } from '../config'
 import { ComgateNotifyService } from './comgate-notify.service'
 
@@ -16,6 +17,7 @@ import { ComgateNotifyService } from './comgate-notify.service'
  * a suspended centre still receives money it was already owed. No request transaction: the gateway is asked with no
  * connection held. A push is answered by its status alone, so no framework error body is ever sent to it.
  */
+@Needs.core()
 @Controller(COMGATE_NOTIFY_PATH)
 export class ComgateNotifyController {
   constructor(

@@ -12,6 +12,7 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { Needs } from '../../tenancy/needs.decorator'
 import { APPROVE_PATH, DECLINE_PATH, GRANT_PARAM, SUPPORT_GRANTS_TAG, SUPPORT_REVOKE_PATH } from '../config'
 import { ApproveSupportGrantReqDto, SupportGrantDto } from './support-grants.dto'
 import { SupportGrantsService } from './support-grants.service'
@@ -21,6 +22,7 @@ import { SupportGrantsService } from './support-grants.service'
 @ApiTags(SUPPORT_GRANTS_TAG)
 @ApiForbiddenResponse({ type: ErrorDto })
 @ApiNotFoundResponse({ type: ErrorDto })
+@Needs.core()
 @Controller(SUPPORT_GRANTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
 export class SupportGrantsController {

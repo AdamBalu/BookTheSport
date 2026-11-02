@@ -6,6 +6,7 @@ import { BookingStatusValue } from '../../src/booking/bookings/booking-status'
 import { CheckInReason } from '../../src/booking/check-in/check-in-reasons.port'
 import { CheckInModeValue, checkInState, needsCheckIn, undoState } from '../../src/booking/check-in/check-in-rules'
 import { documentFindings, DocumentMembership, paymentReasons } from '../../src/booking/check-in/reason-rules'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
@@ -29,6 +30,7 @@ const startOf = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE_M
 
 /** Spec-local: the pure check-in rules (check-in design §2.2, §2.3, §2.6) behind a route, as the probe specs do. */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class CheckInRulesProbeController {
   @Post('state')

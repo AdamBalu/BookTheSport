@@ -5,6 +5,7 @@ import { ModulesContainer, Reflector } from '@nestjs/core'
 import { getRouteAccess, KIOSK_ROUTES, SUPPORT_ROUTES } from '../../src/auth/route-access'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { getCentreScopeOf } from '../../src/tenancy/centre-scope.decorator'
+import { getModuleRequirement, ModuleRequirement } from '../../src/tenancy/needs.decorator'
 
 export interface RouteEntry {
   /** `<METHOD> /<path>`, path parameters as declared (`:centreId`). */
@@ -12,6 +13,8 @@ export interface RouteEntry {
   access: 'public' | 'signedIn' | 'optionalSignIn' | 'staff' | 'platformAdmin' | 'kiosk' | 'none'
   /** `Access.staff(min, { support: true })` (XC-20). */
   support?: true
+  /** What the centre must have (centre modules design §7.1); absent on a route with no tag, which is a problem. */
+  modules?: ModuleRequirement
   /** A declaration the guards would deny or that cannot work; the app must have none. */
   problem?:
     | 'undeclared'
@@ -26,6 +29,8 @@ export interface RouteEntry {
     | 'kiosk route not pinned'
     | 'pinned kiosk route without kiosk access'
     | 'public money route not pinned'
+    | 'no module tag'
+    | 'module tag without a required centre'
 }
 
 /** Payments design §11.1: the only `@Public()` route that touches money; its own secret and source stand in for a token. */
@@ -95,7 +100,13 @@ function moneyProblem(route: string, access: RouteEntry['access']): RouteEntry['
     : undefined
 }
 
-/** Every route of the app with what it declares, resolved exactly as JwtAuthGuard and AccessGuard resolve it. */
+/** Centre modules design §7.4: `core` is declared, never assumed, and a module can only be off at a centre. */
+function moduleProblem(modules: ModuleRequirement | undefined, scope: string): RouteEntry['problem'] {
+  if (!modules) return 'no module tag'
+  return modules.kind !== 'core' && scope !== 'required' ? 'module tag without a required centre' : undefined
+}
+
+/** Every route of the app with what it declares, resolved exactly as the guards resolve it. */
 export function inventory(app: INestApplication): RouteEntry[] {
   const reflector = app.get(Reflector)
   const routes: RouteEntry[] = []
@@ -118,16 +129,20 @@ export function inventory(app: INestApplication): RouteEntry[] {
           continue
         }
         const support = access.kind === 'staff' && access.support === true
+        const scope = getCentreScopeOf(reflector, targets)
+        const modules = getModuleRequirement(reflector, targets)
         const problem =
-          scopeProblem(access.kind, getCentreScopeOf(reflector, targets)) ??
+          scopeProblem(access.kind, scope) ??
           pathProblem(access.kind, url) ??
           supportProblem(route, support) ??
           kioskProblem(route, access.kind) ??
-          moneyProblem(route, access.kind)
+          moneyProblem(route, access.kind) ??
+          moduleProblem(modules, scope)
         routes.push({
           route,
           access: access.kind,
           ...(support ? { support: true as const } : {}),
+          ...(modules ? { modules } : {}),
           ...(problem ? { problem } : {}),
         })
       }

@@ -12,6 +12,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { ARCHIVE_PATH, CATALOGUE_TAG, RESOURCE_PARAM, RESOURCES_PATH, RESTORE_PATH } from '../config'
 import { CreateResourceDto, ResourceDto, ResourceQueryDto, UpdateResourceDto } from './resources.dto'
@@ -22,6 +24,7 @@ const RESOURCE_PATH = `${RESOURCES_PATH}/:${RESOURCE_PARAM}`
 /** RES-1 / RES-2 / RES-3 / RES-8: reception reads the resources, the centre admin manages them (design §4). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CATALOGUE_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(CATALOGUE_TAG)
 export class ResourcesController {
   constructor(private readonly resourcesService: ResourcesService) {}

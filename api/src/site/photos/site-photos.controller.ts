@@ -27,6 +27,7 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { ParseInt32Pipe } from '../../common/validation/parse-int32.pipe'
 import { IMAGE_UPLOAD_BODY, ImageUploadInterceptor, UploadedImageFile } from '../../documents/image-upload'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { PHOTO_ORDER_PATH, PHOTO_PARAM, PHOTOS_PATH, SITE_TAG } from '../config'
 import { CentrePhotoDto, UpdatePhotoOrderDto } from './site-photos.dto'
 import { SitePhotosService } from './site-photos.service'
@@ -36,6 +37,7 @@ const PHOTO_PATH = `${PHOTOS_PATH}/:${PHOTO_PARAM}`
 /** TEN-6 / ADM-3: the centre admin manages the public photos (design §3). */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(SITE_TAG)
+@Needs.core()
 @Controller(SITE_TAG)
 export class SitePhotosController {
   constructor(private readonly sitePhotosService: SitePhotosService) {}

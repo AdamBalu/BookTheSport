@@ -12,6 +12,7 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { CUSTOMERS_TAG } from '../../customer/config'
+import { Needs } from '../../tenancy/needs.decorator'
 import { CUSTOMER_DESK_TAG, CUSTOMER_PARAM, MERGE_PATH, MERGE_PREVIEW_PATH } from '../config'
 import { MergePreviewDto, MergePreviewQuery, MergeReqDto, MergeResultDto } from './merge.dto'
 import { ProfileMergeService } from './profile-merge.service'
@@ -22,6 +23,7 @@ import { ProfileMergeService } from './profile-merge.service'
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CUSTOMER_DESK_TAG)
+@Needs.core()
 @Controller(CUSTOMERS_TAG)
 @UseInterceptors(NoStoreInterceptor)
 export class MergeController {

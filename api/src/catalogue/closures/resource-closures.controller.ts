@@ -13,6 +13,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { CLOSURE_PARAM, IMPACT_PATH, RESOURCE_CLOSURES_TAG } from '../config'
 import {
@@ -29,6 +31,7 @@ const CLOSURE_PATH = `:${CLOSURE_PARAM}`
 /** RES-2 / RES-7: reception reads the closures (calendar, desk); the centre admin manages them (design §4, §6). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(RESOURCE_CLOSURES_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(RESOURCE_CLOSURES_TAG)
 export class ResourceClosuresController {
   constructor(private readonly resourceClosuresService: ResourceClosuresService) {}

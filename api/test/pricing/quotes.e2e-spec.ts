@@ -16,6 +16,7 @@ import { PricingModule } from '../../src/pricing/pricing.module'
 import { PricingQuoteService } from '../../src/pricing/quotes/pricing-quote.service'
 import { DeskQuoteDto as DeskQuote } from '../../src/pricing/quotes/quotes.dto'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { invalid, RECORD_NOT_FOUND, UNKNOWN_ID } from '../utils/catalogue-items.utils'
@@ -93,6 +94,7 @@ interface PriceSlotsBody {
 
 /** Spec-local: `PricingQuoteService.priceSlots` (customer-booking design §5.1) behind a centre-scoped route. */
 @Public()
+@Needs.core()
 @Controller(PRICE_SLOTS_PROBE.slice(1))
 class PriceSlotsProbeController {
   constructor(private readonly quotes: PricingQuoteService) {}

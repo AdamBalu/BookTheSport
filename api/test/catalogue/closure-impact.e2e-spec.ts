@@ -15,6 +15,7 @@ import {
 } from '../../src/catalogue/closures/closure-impact.port'
 import { IMPACT_PATH, RESOURCE_CLOSURES_TAG } from '../../src/catalogue/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { jihAt, ownerBooking } from '../utils/booking.utils'
@@ -32,6 +33,7 @@ const SAVED: SavedClosure = { ...WINDOW, closureId: 'closure-1', reasonKind: 're
 
 /** Spec-local: calls the port the way the closure service will, inside the request's tenant transaction. */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class ClosureImpactProbeController {
   constructor(

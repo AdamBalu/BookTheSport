@@ -14,7 +14,9 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { ShopProductDto } from '../../products/holdings/holdings.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   ME_PATH,
   MY_DESK_SHOP_PATH,
@@ -37,6 +39,7 @@ import { DeskProductSalesService } from './product-sales.service'
 @Access.signedIn()
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.any(CentreModuleEnum.PASSES, CentreModuleEnum.VOUCHERS)
 @Controller(ME_PATH)
 export class MyProductOrdersController {
   constructor(private readonly productOrders: ProductOrdersService) {}
@@ -55,6 +58,7 @@ export class MyProductOrdersController {
     return this.productOrders.getDeskShop()
   }
 
+  @Needs.all(CentreModuleEnum.ONLINE_PAYMENTS)
   @Post(MY_PRODUCT_ORDERS_PATH)
   @ManualTenantTransaction()
   @ApiCreatedResponse({ type: ProductOrderStartDto })
@@ -71,6 +75,7 @@ export class MyProductOrdersController {
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.any(CentreModuleEnum.PASSES, CentreModuleEnum.VOUCHERS)
 @Controller(RECEPTION_PRODUCT_SALES_PATH)
 export class ProductSalesController {
   constructor(private readonly productSales: DeskProductSalesService) {}

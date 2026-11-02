@@ -12,6 +12,7 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   ARCHIVE_PATH,
@@ -37,6 +38,7 @@ const GROUP_PATH = `${CUSTOMER_GROUPS_PATH}/:${GROUP_PARAM}`
 /** PRC-3 / XC-26: reception reads the groups (customer card, desk), the centre admin manages them (design §4). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CUSTOMER_GROUPS_TAG)
+@Needs.core()
 @Controller(PRICING_PATH)
 export class CustomerGroupsController {
   constructor(private readonly customerGroupsService: CustomerGroupsService) {}

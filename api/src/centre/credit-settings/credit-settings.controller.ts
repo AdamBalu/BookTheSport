@@ -5,6 +5,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { CREDIT_SETTINGS_PATH, CREDIT_SETTINGS_TAG } from './config'
 import { CreditSettingsDto, PatchCreditSettingsDto } from './credit-settings.dto'
 import { CreditSettingsService } from './credit-settings.service'
@@ -13,6 +15,7 @@ import { CreditSettingsService } from './credit-settings.service'
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(CREDIT_SETTINGS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.CREDIT)
 @Controller(CREDIT_SETTINGS_PATH)
 export class CreditSettingsController {
   constructor(private readonly creditSettingsService: CreditSettingsService) {}

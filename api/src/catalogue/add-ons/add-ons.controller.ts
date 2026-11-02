@@ -12,6 +12,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   ACTIVITIES_PATH,
@@ -31,6 +33,7 @@ const ADD_ON_PATH = `${ADD_ONS_PATH}/:${ADD_ON_PARAM}`
 /** RES-5: an activity's add-ons; reception reads them, the centre admin manages them (design §4). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CATALOGUE_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(CATALOGUE_TAG)
 export class AddOnsController {
   constructor(private readonly addOnsService: AddOnsService) {}

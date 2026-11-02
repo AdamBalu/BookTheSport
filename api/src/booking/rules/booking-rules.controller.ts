@@ -11,6 +11,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { BOOKING_PATH, BOOKING_RULES_TAG, RULES_PATH } from '../config'
 import { BookingRulesDto, SaveBookingRulesDto } from './booking-rules.dto'
 import { BookingRulesService } from './booking-rules.service'
@@ -19,6 +21,7 @@ import { BookingRulesService } from './booking-rules.service'
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(BOOKING_RULES_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(BOOKING_PATH)
 export class BookingRulesController {
   constructor(private readonly bookingRulesService: BookingRulesService) {}

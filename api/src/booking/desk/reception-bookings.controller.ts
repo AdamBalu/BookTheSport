@@ -24,6 +24,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   BOOKING_PARAM,
   BOOKINGS_PATH,
@@ -69,6 +71,7 @@ const DeskActionResponses = () =>
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(RECEPTION_BOOKINGS_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(`${RECEPTION_PATH}/${BOOKINGS_PATH}`)
 @UseInterceptors(NoStoreInterceptor)
 export class ReceptionBookingsController {
@@ -143,6 +146,7 @@ export class ReceptionBookingsController {
     return this.fees.noShow(bookingId, body)
   }
 
+  @Needs.all(CentreModuleEnum.RESERVATIONS, CentreModuleEnum.PASSES)
   @Get(`${BOOKING_ID_PATH}/${PASS_OPTIONS_PATH}`)
   @ApiOkResponse({ type: [PassOfferDto] })
   @ApiBadRequestResponse({ type: ErrorDto })
@@ -151,6 +155,7 @@ export class ReceptionBookingsController {
     return this.passes.options(bookingId)
   }
 
+  @Needs.all(CentreModuleEnum.RESERVATIONS, CentreModuleEnum.PASSES)
   @Post(`${BOOKING_ID_PATH}/${PASS_PATH}`)
   @DeskActionResponses()
   @HttpCode(200)
@@ -161,6 +166,7 @@ export class ReceptionBookingsController {
     return this.passes.apply(bookingId, body)
   }
 
+  @Needs.all(CentreModuleEnum.RESERVATIONS, CentreModuleEnum.PASSES)
   @Delete(`${BOOKING_ID_PATH}/${PASS_PATH}`)
   @DeskActionResponses()
   @HttpCode(200)

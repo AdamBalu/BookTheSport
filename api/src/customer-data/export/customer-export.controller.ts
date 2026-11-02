@@ -16,6 +16,7 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { CUSTOMERS_TAG } from '../../customer/config'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { CUSTOMER_DATA_EXPORT_PATH, CUSTOMER_DATA_TAG, CUSTOMER_LIST_EXPORT_PATH, CUSTOMER_PARAM } from '../config'
 import { CustomerListExportService } from './customer-list-export.service'
 import { CustomerExportDto } from './export.dto'
@@ -27,6 +28,7 @@ import { PersonalDataExportService } from './personal-data-export.service'
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CUSTOMER_DATA_TAG)
+@Needs.core()
 @Controller(CUSTOMERS_TAG)
 @UseInterceptors(NoStoreInterceptor)
 export class CustomerExportController {

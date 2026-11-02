@@ -14,6 +14,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   ARCHIVE_PATH,
@@ -41,6 +43,7 @@ const PRICE_LIST_PATH = `${PRICE_LISTS_PATH}/:${PRICE_LIST_PARAM}`
 /** PRC-1 / PRC-2 / XC-26: reception and the customer card read the price lists, the centre admin manages them (§4). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PRICE_LISTS_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(PRICING_PATH)
 export class PriceListsController {
   constructor(

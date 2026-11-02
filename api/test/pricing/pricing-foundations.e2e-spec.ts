@@ -13,6 +13,7 @@ import { ACTIVITIES_PATH, CATALOGUE_TAG } from '../../src/catalogue/config'
 import { defaultValidUntil } from '../../src/pricing/customer-groups/group-validity'
 import { isVatRateOf, VAT_RATES_BP } from '../../src/pricing/vat-rates'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
@@ -21,6 +22,7 @@ const PROBE_PATH = '/pricing-probe'
 
 /** Spec-local: the validity rule and the VAT rates as a centre-scoped request sees them (design §2.1, §2.3). */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class PricingProbeController {
   /** `defaultValidUntil` for one rule; absent parameters are null. */

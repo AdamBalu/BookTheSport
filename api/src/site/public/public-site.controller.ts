@@ -3,6 +3,7 @@ import { ApiNotFoundResponse, ApiOkResponse, ApiTags, ApiTooManyRequestsResponse
 
 import { Public } from '../../auth/authentication/public.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { Needs } from '../../tenancy/needs.decorator'
 import { PUBLIC_PATH, SITE_TAG } from '../config'
 import { PublicSiteDto } from './public-site.dto'
 import { PublicSiteService } from './public-site.service'
@@ -15,6 +16,7 @@ const PUBLIC_SITE_CACHE_CONTROL = 'private, no-cache'
 /** Public: guests see the centre's home and text pages (TEN-6); no personal data. Centre required (404). */
 @Public()
 @ApiTags(SITE_TAG)
+@Needs.core()
 @Controller(SITE_TAG)
 export class PublicSiteController {
   constructor(private readonly publicSiteService: PublicSiteService) {}

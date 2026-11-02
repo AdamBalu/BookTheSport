@@ -16,6 +16,7 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { CentreScope } from '../../tenancy/centre-scope.decorator'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import { PLATFORM_TAG } from '../config'
 import {
@@ -44,6 +45,7 @@ const CENTRE_PATH = `${CENTRES_PATH}/:${CENTRE_PARAM}`
 @ApiTags(PLATFORM_TAG)
 @ApiForbiddenResponse({ type: ErrorDto })
 @ApiNotFoundResponse({ type: ErrorDto })
+@Needs.core()
 @Controller(PLATFORM_TAG)
 export class PlatformCentresController {
   constructor(private readonly centres: PlatformCentresService) {}

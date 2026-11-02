@@ -5,6 +5,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { BENEFIT_REPORT_PATH, BENEFIT_REPORT_TAG, VISITS_CSV_PATH } from '../config'
 import { BenefitReportDto, BenefitReportQuery } from './benefit-report.dto'
 import { BenefitReportService } from './benefit-report.service'
@@ -13,6 +15,7 @@ import { BenefitReportService } from './benefit-report.service'
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(BENEFIT_REPORT_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.BENEFIT_CARDS)
 @Controller(BENEFIT_REPORT_PATH)
 export class BenefitReportController {
   constructor(private readonly benefitReportService: BenefitReportService) {}

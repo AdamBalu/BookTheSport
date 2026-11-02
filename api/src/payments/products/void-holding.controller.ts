@@ -12,6 +12,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   MEMBERSHIP_VOID_PATH,
   PASS_VOID_PATH,
@@ -32,6 +34,7 @@ import { VoidHoldingService } from './void-holding.service'
 @ApiForbiddenResponse({ type: ErrorDto })
 @ApiNotFoundResponse({ type: ErrorDto })
 @ApiConflictResponse({ type: ErrorDto })
+@Needs.all(CentreModuleEnum.PASSES)
 @Controller(RECEPTION_PATH)
 export class VoidHoldingController {
   constructor(private readonly voids: VoidHoldingService) {}
@@ -43,6 +46,7 @@ export class VoidHoldingController {
     return this.voids.voidPass(id, body)
   }
 
+  @Needs.all(CentreModuleEnum.VOUCHERS)
   @Post(VOUCHER_VOID_PATH)
   @ApiOkResponse({ type: [RefundDto] })
   @HttpCode(200)
@@ -66,6 +70,7 @@ export class VoidHoldingController {
     return this.voids.preview({ kind: 'pass', id }, undefined)
   }
 
+  @Needs.all(CentreModuleEnum.VOUCHERS)
   @Get(`${VOUCHER_VOID_PATH}/${VOID_PREVIEW_PATH}`)
   @ApiOkResponse({ type: VoidPreviewDto })
   previewVoucher(@Param('voucherId', ParseUUIDPipe) id: string): Promise<VoidPreviewDto> {

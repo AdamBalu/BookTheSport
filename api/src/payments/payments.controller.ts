@@ -17,7 +17,9 @@ import { GetPaginatedDto, PaginatedQuery, Paginator } from '../common/dto/pagina
 import { NoStoreInterceptor } from '../common/interceptors/no-store.interceptor'
 import { CUSTOMERS_TAG } from '../customer/config'
 import { GatewayCodeRoute } from '../products/codes/code-route'
+import { CentreModuleEnum } from '../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../tenancy/needs.decorator'
 import { createPaginatedDto } from '../utils/paginator.utils'
 import {
   CREDIT_CUSTOMER_PARAM,
@@ -44,6 +46,7 @@ import { PaymentsService } from './payments.service'
 @Access.signedIn()
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.ONLINE_PAYMENTS)
 @Controller(PAY_ORDERS_PATH)
 export class OrderPaymentsController {
   constructor(private readonly payments: PaymentsService) {}
@@ -71,6 +74,7 @@ export class OrderPaymentsController {
 @Access.signedIn()
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.all(CentreModuleEnum.ONLINE_PAYMENTS)
 @Controller(ME_PATH)
 export class PayLaterController {
   constructor(private readonly payments: PaymentsService) {}
@@ -101,6 +105,7 @@ export class PayLaterController {
 @Access.signedIn()
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(MY_PAYMENTS_PATH)
 export class MyPaymentsController {
   constructor(private readonly payments: PaymentsService) {}
@@ -155,6 +160,7 @@ export class MyPaymentsController {
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(CUSTOMERS_TAG)
 export class CustomerPaymentsController {
   constructor(private readonly payments: PaymentsService) {}

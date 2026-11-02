@@ -11,6 +11,8 @@ import {
 import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import { DESK_QUOTES_PATH, PRICING_PATH, QUOTES_PATH, QUOTES_TAG } from '../config'
 import { PricingQuoteService } from './pricing-quote.service'
 import {
@@ -44,6 +46,7 @@ const QuoteResponses = (type: ClassType<QuoteDto>) =>
 @Access.signedIn()
 @ApiTags(QUOTES_TAG)
 @ApiExtraModels(...QUOTE_LINE_DTOS)
+@Needs.all(CentreModuleEnum.RESERVATIONS)
 @Controller(PRICING_PATH)
 export class QuotesController {
   constructor(private readonly quoteService: PricingQuoteService) {}

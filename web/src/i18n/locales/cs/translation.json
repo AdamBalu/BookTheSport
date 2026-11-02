@@ -391,6 +391,7 @@
     "CENTRE_DOMAIN_TAKEN": "Tuto doménu už má jiné centrum.",
     "CENTRE_DOMAIN_NOT_ALLOWED": "Tuto doménu použít nelze. Zadejte vlastní doménu centra mimo adresy BookTheSport.",
     "CENTRE_SUSPENDED": "Centrum je pozastavené.",
+    "MODULE_OFF": "Tohle v tomto centru není k dispozici.",
     "CENTRE_HAS_ADMIN": "Centrum už má aktivního správce.",
     "IMPORT_IN_PROGRESS": "Probíhá import dat. Centrum se otevře nástrojem pro import.",
     "CENTRE_NOT_SUSPENDED": "Nejprve pozastavte centrum.",

@@ -16,6 +16,7 @@ import { ErrorDto } from '../../common/dto/error.dto'
 import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { CodeRoute } from '../../products/codes/code-route'
+import { Needs } from '../../tenancy/needs.decorator'
 import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   DUE_PARTS_PATH,
@@ -47,6 +48,7 @@ import { WriteOffService } from './write-off.service'
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(RECEPTION_PAYMENTS_PATH)
 export class DeskPaymentsController {
   constructor(private readonly deskPayments: DeskPaymentsService) {}
@@ -112,6 +114,7 @@ export class DeskPaymentsController {
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
 @ApiTags(PAYMENTS_TAG)
 @UseInterceptors(NoStoreInterceptor)
+@Needs.core()
 @Controller(DUE_PARTS_PATH)
 export class DuePartsController {
   constructor(private readonly writeOffs: WriteOffService) {}

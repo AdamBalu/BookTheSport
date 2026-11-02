@@ -10,6 +10,7 @@ import { AuditService } from '../../src/audit/audit.service'
 import { Access } from '../../src/auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
 import { asApp as asAppIn, centreUrl, inCentre as inCentreAs, OwnerTx, seedTestCentres } from '../utils/centre.utils'
@@ -22,6 +23,7 @@ const RLS_VIOLATION = /row-level security policy/
 
 /** Spec-local: audited changes made inside the real request transaction of a centre-admin route. */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
+@Needs.core()
 @Controller(PROBE)
 class AuditProbeController {
   constructor(

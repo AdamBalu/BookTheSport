@@ -18,6 +18,7 @@ import { DocumentService } from '../documents/document.service'
 import { AvailableWhenSuspended } from '../tenancy/available-when-suspended.decorator'
 import { CentreContextStore } from '../tenancy/centre-context.store'
 import { ManualTenantTransaction } from '../tenancy/manual-tenant-transaction.decorator'
+import { Needs } from '../tenancy/needs.decorator'
 import { DOCUMENT_PARAM, FILES_TAG } from './config'
 
 const DOCUMENT_PATH = `:${DOCUMENT_PARAM}`
@@ -39,6 +40,7 @@ const FILE_HEADERS: Readonly<Record<string, string>> = {
 @Public()
 @AvailableWhenSuspended()
 @ApiTags(FILES_TAG)
+@Needs.core()
 @Controller(FILES_TAG)
 export class FilesController {
   constructor(

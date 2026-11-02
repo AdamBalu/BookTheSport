@@ -7,6 +7,7 @@ import { dayStateOf, freeStartsOf, freeTimeOf, runsOf } from '../../src/booking/
 import { slotGridOf } from '../../src/booking/availability/slot-grid'
 import { blocksTime, BookingStatusValue } from '../../src/booking/bookings/booking-status'
 import { instantAt } from '../../src/catalogue/availability/local-time'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
@@ -75,6 +76,7 @@ function daysOf(body: ProbeDay) {
 
 /** Spec-local: the pure free-time core (design §2.9–2.11) behind a route, as the local-time spec probes its conversions. */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class FreeTimeProbeController {
   @Post('day')

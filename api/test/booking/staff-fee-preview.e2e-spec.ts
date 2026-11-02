@@ -13,6 +13,7 @@ import {
   staffCancelPreview,
   StrikeState,
 } from '../../src/booking/desk/staff-fee-preview'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { centreUrl, seedTestCentres } from '../utils/centre.utils'
 
@@ -68,6 +69,7 @@ function bookingOf(c: ProbeCase): FeeBooking {
 
 /** Spec-local: the pure staff fee previews and the move rule (reception-calendar design §2.4, §2.5) behind a route. */
 @Public()
+@Needs.core()
 @Controller(PROBE_PATH.slice(1))
 class StaffFeePreviewProbeController {
   @Post('no-show')

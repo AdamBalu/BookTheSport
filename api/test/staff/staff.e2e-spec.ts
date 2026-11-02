@@ -10,6 +10,7 @@ import { Access } from '../../src/auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { INVITATION_PATH, STAFF_TAG } from '../../src/staff/config'
+import { Needs } from '../../src/tenancy/needs.decorator'
 import { createTestApp } from '../create-app'
 import { keycloakAdminFake } from '../mocks/keycloak-admin.mock'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -34,6 +35,7 @@ const INVITATION_LIFESPAN_SECONDS = String(72 * 3_600)
 
 /** Spec-local control for the transaction probe: a Keycloak call made inside an ordinary request transaction. */
 @Access.staff(StaffRoleEnum.CENTRE_ADMIN)
+@Needs.core()
 @Controller(TX_PROBE)
 class KeycloakTxProbeController {
   constructor(private readonly keycloak: KeycloakAdminService) {}

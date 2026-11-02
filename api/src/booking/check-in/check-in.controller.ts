@@ -12,6 +12,8 @@ import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { Needs } from '../../tenancy/needs.decorator'
 import {
   ARRIVALS_PATH,
   BOOKING_PARAM,
@@ -44,6 +46,7 @@ import { CheckInLookupService } from './check-in-lookup.service'
  */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(CHECK_IN_TAG)
+@Needs.all(CentreModuleEnum.RESERVATIONS, CentreModuleEnum.CHECK_IN)
 @Controller(RECEPTION_PATH)
 @UseInterceptors(NoStoreInterceptor)
 export class CheckInController {

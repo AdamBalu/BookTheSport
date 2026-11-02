@@ -13,6 +13,7 @@ import { ErrorDto } from '../common/dto/error.dto'
 import { AppConfigService } from '../config/app-config.service'
 import { AvailableWhenSuspended } from '../tenancy/available-when-suspended.decorator'
 import { CentreScope } from '../tenancy/centre-scope.decorator'
+import { Needs } from '../tenancy/needs.decorator'
 import { CentreContextDto } from './centre-context.dto'
 import { CentreContextService } from './centre-context.service'
 import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from './config'
@@ -30,6 +31,7 @@ const CENTRE_CONTEXT_CACHE_CONTROL = 'private, no-cache'
 @Public()
 @AvailableWhenSuspended()
 @ApiTags(CENTRE_CONTEXT_TAG)
+@Needs.core()
 @Controller()
 export class CentreContextController {
   constructor(

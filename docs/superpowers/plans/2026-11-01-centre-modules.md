@@ -566,6 +566,10 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T1: `effectiveCheckInMode` is typed on the generated `CheckInMode`, as `CheckInModeValue` lives in `booking/`, which the pure file can't import. Both are the same three values.
 - T1: `MODULE_COLUMNS_SELECT` joins `centre-modules.ts`: the resolver's `select` beside the row type it fills, and the place T4 reads the same columns from.
 - T1: test helpers `ALL_MODULES_ON` and `setCentreModules` in `test/utils/centre.utils.ts`. A flag written outside them needs its own `invalidateCentre`, as the resolver caches for 60 s. T2's sweep can use them.
+- T2: `Needs.all` and `Needs.any` carry the Swagger 404 themselves, so the tag is the one place that documents a refusable route and nobody can tag a route and forget it. `openapi.json`'s diff is additions only.
+- T2: three controllers §7.2 doesn't name took `core`, the family of their neighbours: `DuePartsController` (a write-off, beside `DeskPayments`), `CustomerPaymentsController` (a person's payments on the card, as `/me/payments`) and `RefundsQueueController` (§7.2's "every refund route").
+- T2: `requireModule` and the guard share one `moduleOff()`, so a service gate and a tag can't drift apart in their message.
+- T2: the inventory pins every non-core route by tag, and the must-stay-core names, not the 118 core routes. A new core route shows only in its own diff; T6 and T7 add to the pinned lists.
 
 ### Deviations
 
@@ -574,6 +578,9 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T1: ERD `Design choices` gains only "Module flags are columns" (Choice 127). The other two lines of §4.3 describe the entry columns and land with their schema change in T6.
 - T1: `web/src/test/fixtures/centre-context.ts` gains `modules` and `documentGroup`, ahead of T11. The regenerated type requires both, so without them the web's `ts:check` is red from this commit until Batch D.
 - T1: the spec's other pinned boot-data readers also gained the new fields: `test/tenancy/suspended-centre.e2e-spec.ts`, and `modules` on the hand-built `ResolvedCentre` of `customer-bookings-reader`, `personal-data-access` and `files`. Not in the plan's file list.
+- T2: the sweep is one `it` per case walking the inventory and reporting every wrong answer at once, not `describe.each`: Jest declares tests before an app can boot, and the inventory needs a booted app. It stays built from the inventory, so a new route needs no change there.
+- T2: `prelive` guest on a public tagged route uses `GET /booking/activities` (optional sign-in), as no `@Public()` route carries a tag until T7's `GET /site/public/products`. `CentreGuard` answers both kinds the same way for a guest.
+- T2: the probe controllers of 16 other specs gained `@Needs.core()`, as the guard refuses a route with no tag. Not in the plan's file list.
 
 ### Tradeoffs
 
