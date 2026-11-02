@@ -133,7 +133,12 @@ export class CommitService {
     const resumed = batch.preImportSnapshotId !== null
     const snapshotId = batch.preImportSnapshotId ?? (await this.takeSnapshot(batch, grant))
     // Plan P9, review focus 15: after the snapshot, whose `claim` would otherwise meet this very lock and refuse.
-    const steps = await this.underSessionLock(batch.centreId, () => this.write(batch, stage, grant, snapshotId))
+    const steps = await this.underSessionLock(batch.centreId, async () => {
+      // Review L4: the snapshot and the wait for this lock take minutes. What was true before them is asked again, with nothing written.
+      const current = await this.loadBatch(batch.id)
+      await this.assertPreconditions(current, stage, input)
+      return this.write(current, stage, grant, snapshotId)
+    })
     return { alreadyCommitted: false, resumed, snapshotId, steps }
   }
 

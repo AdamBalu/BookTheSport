@@ -8,6 +8,7 @@ import { ImportCliModule } from '../../src/import/cli/import-cli.module'
 import { FORMAT_FILES } from '../../src/import/format/format'
 import { IMPORT_STEPS } from '../../src/import/steps/import-steps'
 import { tenantTableNames } from '../../src/platform/snapshots/catalog'
+import { SnapshotService } from '../../src/platform/snapshots/snapshot.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestTaskContext } from '../create-app'
 import { inCentre } from '../utils/centre.utils'
@@ -98,6 +99,54 @@ describe('Commit: what it refuses', () => {
     await expect(harness.commit(input)).rejects.toMatchObject({ code: 'CENTRE_ACTIVE' })
     await expectNothingWritten(centre.id)
   }, 60_000)
+
+  describe('what changed while the snapshot ran (review L4)', () => {
+    const whileSnapshotting = (change: () => Promise<unknown>) => {
+      const snapshots = context.get(SnapshotService, { strict: false })
+      const real = snapshots.exportPreImport.bind(snapshots)
+      return jest.spyOn(snapshots, 'exportPreImport').mockImplementationOnce(async (...args) => {
+        const id = await real(...args)
+        await change()
+        return id
+      })
+    }
+
+    it('the centre went active: refused, and no row written', async () => {
+      const centre = await freshCentre(db)
+      const input = await prepared(centre)
+      const spy = whileSnapshotting(() => db.centre.update({ where: { id: centre.id }, data: { status: 'active' } }))
+
+      await expect(harness.commit(input)).rejects.toMatchObject({ code: 'CENTRE_ACTIVE' })
+
+      spy.mockRestore()
+      await inCentre(db, centre.id, async (tx) => {
+        expect(await tx.customerProfile.count({ where: { centreId: centre.id } })).toBe(0)
+        expect((await tx.importBatch.findUniqueOrThrow({ where: { id: input.batchId } })).status).toBe(
+          'dry_run_reported',
+        )
+      })
+    }, 90_000)
+
+    it('someone was erased: refused as a stale report, and no row written', async () => {
+      const centre = await freshCentre(db)
+      const input = await prepared(centre)
+      const spy = whileSnapshotting(() =>
+        inCentre(db, centre.id, async (tx) => {
+          const { sourceId } = await tx.importBatch.findUniqueOrThrow({ where: { id: input.batchId } })
+          await tx.importTombstone.create({
+            data: { centreId: centre.id, sourceId, hash: 'a'.repeat(64), kind: 'email' },
+          })
+        }),
+      )
+
+      await expect(harness.commit(input)).rejects.toMatchObject({ code: 'REPORT_STALE' })
+
+      spy.mockRestore()
+      await inCentre(db, centre.id, async (tx) => {
+        expect(await tx.customerProfile.count({ where: { centreId: centre.id } })).toBe(0)
+      })
+    }, 90_000)
+  })
 
   it('a suspended centre is allowed', async () => {
     const centre = await freshCentre(db)
