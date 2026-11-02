@@ -109,6 +109,8 @@ export const severLook: CentreLookDto = {
   },
 }
 
+export const preliveCentre: CentreContextDto = { ...jihCentre, status: 'prelive', prelive: true }
+
 export const severCentre: CentreContextDto = {
   ...jihCentre,
   id: 'a1b2c3d4-0000-4000-8000-000000000002',

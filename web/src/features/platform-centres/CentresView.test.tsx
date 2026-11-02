@@ -17,6 +17,7 @@ import {
   inviteAdminHandler,
   jihRow,
   lipovaRow,
+  preliveRow,
   snapshotsListHandler,
 } from 'src/test/mocks/platform.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -65,6 +66,56 @@ describe('CentresView', () => {
     expect(within(lipova).getByText('od 1. 10. 2026')).toBeInTheDocument()
     expect(within(await row('Sportcentrum Jih')).getByText('CZK · čeština · Europe/Prague')).toBeInTheDocument()
     expect(screen.getByText('4 centra · 1 pozastavené · bez přístupu k osobním údajům zákazníků')).toBeInTheDocument()
+  })
+
+  describe('a centre before opening (G-M3)', () => {
+    const renderWithPrelive = () => {
+      server.use(centresListHandler(undefined, [jihRow, preliveRow]), centresSummaryHandler())
+      const user = userEvent.setup()
+      renderWithProviders(<CentresView />)
+      return user
+    }
+
+    it('shows its own status, in both languages, and can only be suspended', async () => {
+      renderWithPrelive()
+
+      const ostrov = await row('Squash Club Ostrov')
+      expect(within(ostrov).getByText('Before opening')).toBeInTheDocument()
+      expect(within(ostrov).getByRole('button', { name: 'Suspend' })).toBeInTheDocument()
+      expect(within(ostrov).queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument()
+
+      await act(() => getI18n().changeLanguage('cs'))
+      expect(within(ostrov).getByText('Před spuštěním')).toBeInTheDocument()
+      await act(() => getI18n().changeLanguage('en'))
+    })
+
+    it('keeps the support request, because the import needs a live grant; restore stays disabled', async () => {
+      const user = renderWithPrelive()
+
+      const menu = await openRowMenu(user, 'Squash Club Ostrov')
+      expect(within(menu).getByRole('menuitem', { name: 'Request access to customers' })).toBeInTheDocument()
+      expect(within(menu).getByRole('menuitem', { name: /Restore from backup/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+    })
+
+    it('can be filtered for', async () => {
+      const queries: URLSearchParams[] = []
+      server.use(
+        centresListHandler((params) => queries.push(params), [jihRow, preliveRow]),
+        centresSummaryHandler(),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(<CentresView />)
+      await row('Sportcentrum Jih')
+
+      await user.click(screen.getByRole('button', { name: 'Before opening' }))
+
+      await waitFor(() => {
+        expect(queries.at(-1)?.get('status')).toBe('prelive')
+      })
+    })
   })
 
   it('filters by status with the chips and searches by name or domain', async () => {

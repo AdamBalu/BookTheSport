@@ -9,6 +9,7 @@ import { Main, Sidebar } from 'src/components/SidebarShell.styles'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 
+import { PreliveBanner } from './PreliveBanner'
 import { CUSTOMERS_ROUTE, RECEPTION_CALENDAR_ROUTE } from './routes'
 import { SidebarLogo, StaffShell, StaffSideLinks } from './StaffLayout.styles'
 import { StaffNav } from './StaffNav'
@@ -56,6 +57,7 @@ export const StaffLayout = () => {
         </Sidebar>
       )}
       <Main uncapped={calendar}>
+        <PreliveBanner />
         <ShellOutlet />
       </Main>
     </StaffShell>

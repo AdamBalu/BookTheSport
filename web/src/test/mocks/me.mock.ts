@@ -75,6 +75,13 @@ const errorResponse = (statusCode: number, code: ErrorCode) =>
 export const meHandler = (me: () => MeDto) =>
   http.get(ME_URL, ({ request }) => (isAuthorized(request) ? HttpResponse.json(me()) : unauthorized()))
 
+/** GET /me refuses, as the api does for a customer before a centre opens (503) or for anything else. */
+export const meFailsHandler = (status: number, code: ErrorCode, onCall: () => void = () => undefined) =>
+  http.get(ME_URL, () => {
+    onCall()
+    return errorResponse(status, code)
+  })
+
 export const RENEWED_ACCESS_TOKEN = 'renewed-access-token'
 
 /** GET /me once the api no longer accepts the session: 401 to every token but a renewed one; records each header. */

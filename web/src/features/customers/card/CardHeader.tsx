@@ -24,7 +24,8 @@ type CardHeaderProps = {
 }
 
 // G-C2: the avatar, the name, the contact line (a desk profile says it has no account and when the desk created it)
-// and the badges (block, groups, debt, as G-C3 draws them); edit and ⋯ for staff, nothing for support (G-C13).
+// and the badges (block, groups, debt, as G-C3 draws them); edit and ⋯ for staff, nothing for support (G-C13). An imported
+// profile says since when, on one caption line (G-M5).
 export const CardHeader = ({ card, onEditContact, onSell, onBlock, onMerge, onAnonymise }: CardHeaderProps) => {
   const copy = useCardCopy()
   const { t } = copy
@@ -68,6 +69,11 @@ export const CardHeader = ({ card, onEditContact, onSell, onBlock, onMerge, onAn
               </span>
             )}
           </ContactLine>
+          {card.importedAt && (
+            <Typography variant="caption" component="p" className="tnum">
+              {t('customerCard.header.imported', { date: copy.instantDate(card.importedAt) })}
+            </Typography>
+          )}
           {(card.blocked !== null || card.debt.owedMinor > 0 || card.groups.length > 0) && (
             <Badges>
               {card.blocked && <StatusBadge tone="danger">{t('customers.badge.blocked')}</StatusBadge>}

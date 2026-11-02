@@ -31,6 +31,7 @@ export const useCardCopy = () => {
     staff: (name: string | null) => (name === null ? null : shortStaffName(name)),
     join: (...parts: (string | null | false)[]) => parts.filter(Boolean).join(SEPARATOR),
     debtTitle: (item: DebtItemDto) => {
+      if (item.label) return item.label
       const rate = item.feeRateBp === null ? null : formatPercent(item.feeRateBp, i18n.language)
       return rate === null
         ? t(`customerCard.debt.kind.${item.kind}`)

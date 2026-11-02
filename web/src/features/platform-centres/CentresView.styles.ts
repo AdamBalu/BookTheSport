@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles'
 import { staggerChildren } from 'src/app/motion'
 import { layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
+import { Chips } from 'src/components/PillChip.styles'
 
 // Mockup .row.wrap: the search field, then the status chips.
 export const Toolbar = styled('div')(({ theme }) => ({
@@ -12,6 +13,9 @@ export const Toolbar = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
 }))
+
+// Four filters don't fit one row on a phone.
+export const FilterChips = styled(Chips)({ flexWrap: 'wrap' })
 
 // Mockup .input-wrap with the search icon, at most 420 px wide.
 export const SearchField = styled(InputBase)(({ theme }) => ({

@@ -43,13 +43,13 @@ type PanelMoneyProps = {
 // The panel's money (G-R19, G-B13, G-V11). Coverage reads as a settlement: the line stays at the full price and the card
 // row sits under it, so "Zaplaceno" holds only what was paid. A no-show covered nothing, whatever the use's amount reads,
 // so its row names the provider and the count alone. So with a pass: its row sits under the line, and "Zaplaceno" holds only
-// other money, when there is any.
+// other money, when there is any. What the old system holds is by order, so its line says so (G-M4).
 export const PanelMoney = ({ booking, onReturnUses }: PanelMoneyProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const copy = usePanelCopy()
   const benefitRow = useBenefitRow()
-  const { payment, passUse, status } = booking
+  const { payment, passUse, status, paidInSourceMinor } = booking
   const benefit = status === 'cancelled' || status === 'expired' ? null : booking.benefit
   const lines = shownLines(booking)
   const imported = booking.origin === 'imported_history'
@@ -57,13 +57,13 @@ export const PanelMoney = ({ booking, onReturnUses }: PanelMoneyProps) => {
   const paid = payment.settledMinor - covered - (passUse?.coveredMinor ?? 0)
   const caption = copy.moneyCaption(booking)
   const lineLabel = (line: BookingLineDto) => {
-    if (imported) return t('receptionBooking.panel.line.imported')
+    if (imported || line.kind === 'imported') return t('receptionBooking.panel.line.imported')
     if (line.kind === 'court_time') return t('receptionBooking.panel.line.court', { count: line.quantity })
     if (line.kind === 'cancellation_fee') return t('receptionBooking.panel.line.cancellationFee')
     if (line.kind === 'no_show_fee') return t('receptionBooking.panel.line.noShowFee')
     return line.label ?? ''
   }
-  if (lines.length === 0 && benefit === null && passUse === null) return null
+  if (lines.length === 0 && benefit === null && passUse === null && paidInSourceMinor === null) return null
   return (
     <Tight>
       {lines.map((line) => (
@@ -72,6 +72,12 @@ export const PanelMoney = ({ booking, onReturnUses }: PanelMoneyProps) => {
           <span className="tnum">{money(line.amountMinor)}</span>
         </MoneyLine>
       ))}
+      {paidInSourceMinor !== null && (
+        <MoneyLine>
+          <span className="muted">{t('receptionBooking.panel.paidInSource')}</span>
+          <span className="tnum">{money(paidInSourceMinor)}</span>
+        </MoneyLine>
+      )}
       {benefit && (
         <MoneyLine>
           <span className="muted">{benefitRow(booking, benefit)}</span>

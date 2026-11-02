@@ -49,6 +49,8 @@ const valueText = (value: string, field: string, kind: AuditChangeDto['kind'], c
   if (kind === 'date') return WITH_TIME.test(value) ? context.instant(value) : context.localDate(value)
   if (field === 'role') return t(`staff.role.${value}`, { defaultValue: value })
   if (field === 'status') return t(`auditLog.status.${value}`, { defaultValue: value })
+  // An import's step; a commit's per file reads "commit:<file>".
+  if (field === 'action') return t(`auditLog.importStep.${value.split(':')[0] ?? value}`, { defaultValue: value })
   return shortened(value)
 }
 

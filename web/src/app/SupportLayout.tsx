@@ -1,12 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
-import { styled } from '@mui/material/styles'
 
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
 import { useCentre } from 'src/centre/useCentre'
 import { useInstantText } from 'src/common/useInstantText'
-import { AdminNote } from 'src/components/AdminNote'
+import { AdminNoteLine } from 'src/components/AdminNote'
 import { ShieldIcon, UsersIcon } from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { Main, Shell, Sidebar, SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
@@ -18,9 +17,6 @@ import { shortName } from 'src/utils/shortName'
 import { CUSTOMERS_ROUTE } from './routes'
 import { SidebarLogo } from './StaffLayout.styles'
 import { useSupportSessionWatch } from './useSupportSessionWatch'
-
-// Mockup G-S3 .ad-note with align-items:center: the session's one-line banner.
-const Banner = styled(AdminNote)({ alignItems: 'center' })
 
 type SupportLayoutProps = { validUntil: string; ended: boolean }
 
@@ -66,13 +62,13 @@ export const SupportLayout = ({ validUntil, ended }: SupportLayoutProps) => {
           />
         ) : (
           <>
-            <Banner tone="accent" role="status">
+            <AdminNoteLine tone="accent" role="status">
               <ShieldIcon />
               <Typography variant="inherit" component="p">
                 <b>{t('supportSession.banner.title')}</b>
                 {t('supportSession.banner.rest', { until })}
               </Typography>
-            </Banner>
+            </AdminNoteLine>
             <ShellOutlet />
           </>
         )}

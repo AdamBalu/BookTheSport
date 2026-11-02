@@ -27,6 +27,8 @@ type CentresTableProps = {
 const Status = ({ centre }: { centre: PlatformCentreDto }) => {
   const { t, i18n } = useTranslation()
   if (centre.status === 'active') return <StatusBadge tone="done">{t('platform.centres.status.active')}</StatusBadge>
+  if (centre.status === 'prelive')
+    return <StatusBadge tone="accent">{t('platform.centres.status.prelive')}</StatusBadge>
   return (
     <TwoLines>
       <span>
@@ -101,7 +103,7 @@ export const CentresTable = ({
                       onInvite(centre)
                     }}
                     onRequestSupport={
-                      centre.status === 'active' && !openRequestCentreIds.has(centre.id)
+                      centre.status !== 'suspended' && !openRequestCentreIds.has(centre.id)
                         ? () => {
                             onRequestSupport(centre)
                           }

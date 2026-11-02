@@ -2,8 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from 'react-oidc-context'
 import { matchPath, useLocation } from 'react-router'
 
+import { isSignInCallback } from 'src/auth/returnTo'
 import { SignInButton } from 'src/auth/SignInButton'
 import { useMe } from 'src/auth/useMe'
+import { CentrePreliveView } from 'src/centre/CentrePreliveView'
+import { useCentre } from 'src/centre/useCentre'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { toastFloor } from 'src/components/toastFloor'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
@@ -24,7 +27,7 @@ import { useCustomerNavItems } from './useCustomerNavItems'
 // Customer shell (screen-customer-nav, screen-account-profile): phone bottom tab bar; desktop floating top bar at every
 // width. A guest (the public pages, screen-public-home) gets "Přihlásit se" and no tab bar. The desktop reaches the
 // profile through the account link alone (owner 2026-11-01); the phone keeps its tab.
-export const CustomerLayout = () => {
+const CustomerShell = () => {
   const { t } = useTranslation()
   const auth = useAuth()
   const guest = !auth.isLoading && !auth.isAuthenticated
@@ -68,4 +71,11 @@ export const CustomerLayout = () => {
       )}
     </Shell>
   )
+}
+
+// Before opening (G-M1) the whole shell gives way to one page. A sign-in answer still reaches HomeRoute, which moves it on.
+export const CustomerLayout = () => {
+  const { prelive } = useCentre()
+  const { search, hash } = useLocation()
+  return prelive && !isSignInCallback(search, hash) ? <CentrePreliveView /> : <CustomerShell />
 }

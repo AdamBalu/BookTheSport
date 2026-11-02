@@ -1,5 +1,6 @@
+import { getI18n } from 'react-i18next'
 import { generatePath, Route, Routes, useLocation } from 'react-router'
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE, RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
@@ -44,6 +45,45 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
 
 describe('CustomerCardView', () => {
   freezeDate('2026-10-30T10:00:00.000Z')
+
+  describe('an imported profile (G-M5)', () => {
+    it('says since when on one caption line', async () => {
+      server.use(cardHandler(() => evaCard('reception', { importedAt: '2026-03-22T23:30:00.000Z' })))
+      renderCard()
+
+      expect(await screen.findByText(/^Imported profile · since .*2026$/)).toBeInTheDocument()
+    })
+
+    it('reads in Czech', async () => {
+      await act(() => getI18n().changeLanguage('cs'))
+      server.use(cardHandler(() => evaCard('reception', { importedAt: '2026-03-22T23:30:00.000Z' })))
+      renderCard()
+
+      expect(await screen.findByText('Importovaný profil · od 23. 3. 2026')).toBeInTheDocument()
+      await act(() => getI18n().changeLanguage('en'))
+    })
+
+    it('has no caption on a profile with no import', async () => {
+      server.use(cardHandler(() => evaCard()))
+      renderCard()
+
+      await screen.findByRole('heading', { name: 'Eva Svobodová', level: 1 })
+      expect(screen.queryByText(/^Imported profile/)).not.toBeInTheDocument()
+    })
+
+    it("titles a debt by the source's label when it has one", async () => {
+      const card = evaCard()
+      const [first] = card.debt.items
+      if (!first) throw new Error('The seeded card has a debt')
+      server.use(
+        cardHandler(() => ({ ...card, debt: { ...card.debt, items: [{ ...first, label: 'Dluh ze zdroje' }] } })),
+      )
+      renderCard()
+
+      expect(await screen.findByText('Dluh ze zdroje')).toBeInTheDocument()
+      expect(screen.queryByText('Cancellation fee 75 %')).not.toBeInTheDocument()
+    })
+  })
 
   it('shows the seeded card as drawn: header, debt, bookings, groups, the BKG-7 limit and the notes', async () => {
     server.use(cardHandler(() => evaCard()))

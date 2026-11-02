@@ -13,13 +13,13 @@ import { Button } from 'src/components/Button'
 import { AlertIcon, BuildingIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
-import { Chips, PillChip } from 'src/components/PillChip.styles'
+import { PillChip } from 'src/components/PillChip.styles'
 import { StateView } from 'src/components/StateView'
 
 import { centresSummary } from './centre.format'
 import { CentresTable } from './CentresTable'
 import { CentresTableSkeleton } from './CentresTableSkeleton'
-import { SearchField, Toolbar } from './CentresView.styles'
+import { FilterChips, SearchField, Toolbar } from './CentresView.styles'
 import { CreateCentreDialog } from './CreateCentreDialog'
 import { InviteAdminDialog } from './InviteAdminDialog'
 import { ResetAdminTwoFactorDialog } from './ResetAdminTwoFactorDialog'
@@ -32,7 +32,7 @@ import type { CentreStatus, PlatformCentreDto } from 'src/api/model'
 const CENTRES_PAGE_SIZE = 100
 
 type StatusFilter = 'all' | CentreStatus
-const FILTERS: StatusFilter[] = ['all', 'active', 'suspended']
+const FILTERS: StatusFilter[] = ['all', 'active', 'suspended', 'prelive']
 
 // screen-platform-centres: the operator's list of centres with their domain and status; create, suspend, resume
 // and invite an administrator. Aggregates and configuration only, never customer data (PLT-1, PLT-2).
@@ -96,7 +96,7 @@ export const CentresView = () => {
             maxLength: platformCentresGetAllQuerySearchMax,
           }}
         />
-        <Chips role="group" aria-label={t('platform.centres.filter.label')}>
+        <FilterChips role="group" aria-label={t('platform.centres.filter.label')}>
           {FILTERS.map((value) => (
             <PillChip
               key={value}
@@ -108,7 +108,7 @@ export const CentresView = () => {
               {t(`platform.centres.filter.${value}`)}
             </PillChip>
           ))}
-        </Chips>
+        </FilterChips>
       </Toolbar>
       {centres.isError && (
         <StateView

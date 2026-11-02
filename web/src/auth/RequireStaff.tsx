@@ -1,8 +1,8 @@
-import { ErrorView } from 'src/components/ErrorView'
 import { ForbiddenView } from 'src/components/ForbiddenView'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { PageLoader } from 'src/components/PageLoader'
 
+import { MeErrorView } from './MeErrorView'
 import { hasStaffRole } from './staffRole'
 import { useTwoFactorStore } from './twoFactor.store'
 import { TwoFactorRequiredView } from './TwoFactorRequiredView'
@@ -15,7 +15,7 @@ import type { StaffRole } from 'src/api/model'
 export const RequireStaff = ({ minRole, children }: { minRole: StaffRole; children: ReactNode }) => {
   const me = useMe()
   const twoFactorRequired = useTwoFactorStore((s) => s.required)
-  if (me.isError) return <ErrorView />
+  if (me.isError) return <MeErrorView error={me.error} />
   if (!me.isSuccess) return <PageLoader />
   const { staff, twoFactor } = me.data
   if (staff === null) return <NotFoundView />

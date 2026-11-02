@@ -558,6 +558,14 @@ As `test-customer`, Squash on any day a week or more ahead, up to the booking wi
 - [ ] **A sport or court you set up yourself:** with the same name in the file it keeps your sport and surface, whatever the file says, and the report says nothing about it.
 - [ ] **A second run** of the same files reads "Written in this run: 0".
 
+### A centre before opening (a centre moved in by the import tool; only once the live copy holds one)
+
+- [ ] **Signed out, or as a customer:** the centre's address shows its logo, its name and "Tady se brzy otevírá rezervace.", with no menu. Signed out the link reads "Přihlásit se"; a customer who signs in stays on this page and the link reads "Odhlásit se".
+- [ ] **As the centre's staff with the app code:** the normal staff app, with "Centrum ještě není spuštěné…" above every page but Check-in. The logo leads to the page above, whose link now reads "Zpět do aplikace".
+- [ ] **Platform console:** the centre reads "Před spuštěním", the filter of the same name finds it, and its only status action is "Pozastavit".
+- [ ] **Imported data at the desk:** a profile reads "Importovaný profil · od …" under its contact line. A past imported booking's panel has "Zaplaceno ve starém systému za objednávku", the whole order's sum on each of its bookings.
+- [ ] **Audit log, as `test-centre-admin`:** the import's steps read in words ("Krok: Ověření zapsaných dat"), never as a raw token.
+
 ## 3. Coming next (not testable yet)
 
 - **The pass, membership and voucher screens:** the same; the figures above are what they will show.

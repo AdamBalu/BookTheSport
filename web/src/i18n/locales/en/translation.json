@@ -33,7 +33,8 @@
     "checkIn": "Check-in",
     "company": "Company and payments",
     "dailyPayments": "Payments of the day",
-    "refunds": "Refunds"
+    "refunds": "Refunds",
+    "preliveBanner": "This centre has not opened yet. Customers cannot get in here and no e-mails go out."
   },
   "languages": {
     "cs": "Čeština",
@@ -292,7 +293,9 @@
     "shown": "Showing {{shown}} of {{total}}."
   },
   "boot": {
-    "suspended": "Bookings at this centre are not available right now."
+    "suspended": "Bookings at this centre are not available right now.",
+    "prelive": "Bookings are opening here soon.",
+    "preliveBack": "Back to the app"
   },
   "centre": {
     "notFound": {
@@ -1206,7 +1209,8 @@
         "label": "Centre status",
         "all": "All",
         "active": "Active",
-        "suspended": "Suspended"
+        "suspended": "Suspended",
+        "prelive": "Before opening"
       },
       "column": {
         "centre": "Centre",
@@ -1222,7 +1226,8 @@
       "customDomain": "Custom domain",
       "status": {
         "active": "Active",
-        "suspended": "Suspended"
+        "suspended": "Suspended",
+        "prelive": "Before opening"
       },
       "suspendedSince": "since {{date}}",
       "action": {
@@ -2703,7 +2708,8 @@
       "number": "no. {{number}}",
       "since": "customer since {{month}}/{{year}}",
       "deskProfile": "No account · created at the desk on {{date}}",
-      "editContact": "Edit contact"
+      "editContact": "Edit contact",
+      "imported": "Imported profile · since {{date}}"
     },
     "menu": {
       "download": "Download customer's data",
@@ -3035,7 +3041,10 @@
     "status": {
       "draft": "Draft",
       "published": "Published",
-      "archived": "Archived"
+      "archived": "Archived",
+      "active": "Active",
+      "suspended": "Suspended",
+      "prelive": "Before opening"
     },
     "action": {
       "Activity": {
@@ -3357,7 +3366,20 @@
       "indoor": "Indoor",
       "floodlights": "Floodlights",
       "minutesPerCard": "Minutes per card",
-      "onlineEnabled": "Online"
+      "onlineEnabled": "Online",
+      "action": "Step"
+    },
+    "importStep": {
+      "grant_check": "Support access check",
+      "grant_replaced": "Support access replaced",
+      "stage": "Files loaded",
+      "check": "Data check",
+      "commit": "Data written",
+      "verify": "Written data verified",
+      "revert_started": "Revert started",
+      "revert": "Reverted",
+      "golive": "Centre opened",
+      "archive_source": "Data source closed"
     }
   },
   "supportAccess": {
@@ -3571,7 +3593,8 @@
         "cancellationFee": "Cancellation fee",
         "noShowFee": "No-show fee"
       },
-      "credit": " · credit {{amount}}"
+      "credit": " · credit {{amount}}",
+      "paidInSource": "Paid in the old system for the order"
     },
     "strike": {
       "count": "Strike {{strikes}} of {{limit}}",

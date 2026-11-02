@@ -1,5 +1,5 @@
 import { tokens } from 'src/app/tokens'
-import { jihCentre, severCentre, zapadCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, preliveCentre, severCentre, zapadCentre } from 'src/test/fixtures/centre-context'
 
 import { boot } from './boot'
 
@@ -49,6 +49,10 @@ describe('boot', () => {
     expect(context).toEqual({ kind: 'suspended', centre: zapadCentre })
     expect(theme.colorSchemes.light?.palette.primary.main).toBe('#B4532A')
     expect(language).toBe('cs')
+  })
+
+  it('boots the app for a centre before opening, so its staff reach their screens', () => {
+    expect(bootWith(preliveCentre).context).toEqual({ kind: 'ok', centre: preliveCentre })
   })
 
   it('boots the app for a centre that is not suspended', () => {

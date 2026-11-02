@@ -153,6 +153,43 @@ describe('AuditLogView', () => {
     await act(() => getI18n().changeLanguage('en'))
   })
 
+  describe("an import's steps", () => {
+    const step = (id: string, to: string): AuditLogRowDto => ({
+      ...priceRow,
+      id,
+      changes: [{ field: 'action', kind: 'text', from: null, to }],
+    })
+    const STEPS = [
+      ['grant_check', 'Kontrola přístupu podpory', 'Support access check'],
+      ['verify', 'Ověření zapsaných dat', 'Written data verified'],
+      ['revert_started', 'Začátek vrácení zpět', 'Revert started'],
+      ['revert', 'Vrácení zpět', 'Reverted'],
+      ['golive', 'Spuštění centra', 'Centre opened'],
+      ['commit:customers', 'Zápis dat', 'Data written'],
+    ] as const
+
+    it.each(STEPS)('labels %s in Czech and English, never raw', async (raw, cs, en) => {
+      await act(() => getI18n().changeLanguage('cs'))
+      renderView(() => ({ rows: [step('audit:20', raw)] }))
+
+      expect(await screen.findByText(`Krok: ${cs}`)).toBeInTheDocument()
+      await act(() => getI18n().changeLanguage('en'))
+      expect(await screen.findByText(`Step: ${en}`)).toBeInTheDocument()
+    })
+
+    it('reads the status of the centre an import opened', async () => {
+      await act(() => getI18n().changeLanguage('cs'))
+      renderView(() => ({
+        rows: [
+          { ...priceRow, id: 'audit:21', changes: [{ field: 'status', kind: 'text', from: 'prelive', to: 'active' }] },
+        ],
+      }))
+
+      expect(await screen.findByText('Stav: Před spuštěním → Aktivní')).toBeInTheDocument()
+      await act(() => getI18n().changeLanguage('en'))
+    })
+  })
+
   it('reads a customer export as G-A1 draws it, with or without a group', async () => {
     await act(() => getI18n().changeLanguage('cs'))
     const customerExport = (id: string, group: string | null, rowCount: string): AuditLogRowDto => ({

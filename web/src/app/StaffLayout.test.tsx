@@ -1,11 +1,12 @@
+import { getI18n } from 'react-i18next'
 import { Route, Routes } from 'react-router'
 import { http, HttpResponse } from 'msw'
 import { vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
-import { jihCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, preliveCentre } from 'src/test/fixtures/centre-context'
 import { jihRules } from 'src/test/mocks/bookingRules.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -43,6 +44,47 @@ const grownLink = () => {
 describe('StaffLayout', () => {
   beforeEach(() => {
     mockViewport('desktop')
+  })
+
+  describe('the note before opening (G-M2)', () => {
+    it('sits above the page of a centre that has not opened, and the page still renders', async () => {
+      server.use(meHandler(() => staffMe('reception')))
+      renderWithProviders(
+        <Routes>
+          <Route element={<StaffLayout />}>
+            <Route index element={<p>The staff page</p>} />
+          </Route>
+        </Routes>,
+        { centre: preliveCentre },
+      )
+
+      const note = await screen.findByRole('status')
+      expect(note).toHaveTextContent(
+        'This centre has not opened yet. Customers cannot get in here and no e-mails go out.',
+      )
+      expect(note.compareDocumentPosition(screen.getByText('The staff page'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('reads in Czech', async () => {
+      await act(() => getI18n().changeLanguage('cs'))
+      server.use(meHandler(() => staffMe('reception')))
+      renderWithProviders(<StaffLayout />, { centre: preliveCentre })
+
+      expect(
+        await screen.findByText(
+          'Centrum ještě není spuštěné. Zákazníci sem nemají přístup a neodcházejí žádné e-maily.',
+        ),
+      ).toBeInTheDocument()
+      await act(() => getI18n().changeLanguage('en'))
+    })
+
+    it('is not there once the centre is open', async () => {
+      server.use(meHandler(() => staffMe('reception')))
+      renderWithProviders(<StaffLayout />)
+
+      expect(await screen.findByRole('link', { name: 'Customers' })).toBeInTheDocument()
+      expect(screen.queryByText(/has not opened yet/)).not.toBeInTheDocument()
+    })
   })
 
   it('shows who is signed in and signs out from the sidebar', async () => {

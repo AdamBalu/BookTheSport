@@ -33,7 +33,8 @@
     "checkIn": "Check-in",
     "company": "Firma a platby",
     "dailyPayments": "Platby dne",
-    "refunds": "Vrácení"
+    "refunds": "Vrácení",
+    "preliveBanner": "Centrum ještě není spuštěné. Zákazníci sem nemají přístup a neodcházejí žádné e-maily."
   },
   "languages": {
     "cs": "Čeština",
@@ -295,7 +296,9 @@
     "shown": "Zobrazeno {{shown}} z {{total}}."
   },
   "boot": {
-    "suspended": "Rezervace v tomto centru jsou nyní nedostupné."
+    "suspended": "Rezervace v tomto centru jsou nyní nedostupné.",
+    "prelive": "Tady se brzy otevírá rezervace.",
+    "preliveBack": "Zpět do aplikace"
   },
   "centre": {
     "notFound": {
@@ -1232,7 +1235,8 @@
         "label": "Stav centra",
         "all": "Všechna",
         "active": "Aktivní",
-        "suspended": "Pozastavená"
+        "suspended": "Pozastavená",
+        "prelive": "Před spuštěním"
       },
       "column": {
         "centre": "Centrum",
@@ -1248,7 +1252,8 @@
       "customDomain": "Vlastní doména",
       "status": {
         "active": "Aktivní",
-        "suspended": "Pozastaveno"
+        "suspended": "Pozastaveno",
+        "prelive": "Před spuštěním"
       },
       "suspendedSince": "od {{date}}",
       "action": {
@@ -2784,7 +2789,8 @@
       "number": "č. {{number}}",
       "since": "v centru od {{month}}. {{year}}",
       "deskProfile": "Bez účtu · vytvořen na recepci {{date}}",
-      "editContact": "Upravit kontakt"
+      "editContact": "Upravit kontakt",
+      "imported": "Importovaný profil · od {{date}}"
     },
     "menu": {
       "download": "Stáhnout údaje zákazníka",
@@ -3132,7 +3138,10 @@
     "status": {
       "draft": "Koncept",
       "published": "Zveřejněno",
-      "archived": "Archivováno"
+      "archived": "Archivováno",
+      "active": "Aktivní",
+      "suspended": "Pozastaveno",
+      "prelive": "Před spuštěním"
     },
     "action": {
       "Activity": {
@@ -3454,7 +3463,20 @@
       "indoor": "Hala",
       "floodlights": "Osvětlení",
       "minutesPerCard": "Minut na kartu",
-      "onlineEnabled": "Online"
+      "onlineEnabled": "Online",
+      "action": "Krok"
+    },
+    "importStep": {
+      "grant_check": "Kontrola přístupu podpory",
+      "grant_replaced": "Výměna přístupu podpory",
+      "stage": "Načtení souborů",
+      "check": "Kontrola dat",
+      "commit": "Zápis dat",
+      "verify": "Ověření zapsaných dat",
+      "revert_started": "Začátek vrácení zpět",
+      "revert": "Vrácení zpět",
+      "golive": "Spuštění centra",
+      "archive_source": "Uzavření zdroje dat"
     }
   },
   "supportAccess": {
@@ -3677,7 +3699,8 @@
         "cancellationFee": "Storno poplatek",
         "noShowFee": "Poplatek za nedostavení"
       },
-      "credit": " · kredit {{amount}}"
+      "credit": " · kredit {{amount}}",
+      "paidInSource": "Zaplaceno ve starém systému za objednávku"
     },
     "strike": {
       "count": "{{strikes}}. přestupek z {{limit}}",

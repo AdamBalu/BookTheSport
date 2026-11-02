@@ -1,3 +1,4 @@
+import { getI18n } from 'react-i18next'
 import { useLocation } from 'react-router'
 import { http, HttpResponse } from 'msw'
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -395,6 +396,62 @@ describe('the booking panel', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Cancel booking' }))
     expect(dialog.getByText(/someone with the Refunds permission/)).toBeInTheDocument()
     expect(dialog.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+  })
+})
+
+describe('what the old system holds (G-M4)', () => {
+  const importedLine = {
+    kind: 'imported',
+    label: null,
+    amountMinor: 148000,
+    quantity: 1,
+    addOnId: null,
+    startsAt: null,
+  }
+  const line = 'Paid in the old system for the order'
+  const history = (paidInSourceMinor: number | null) =>
+    panelBooking(ID, {
+      origin: 'imported_history',
+      status: 'completed',
+      paidInSourceMinor,
+      lines: [importedLine],
+    } as Partial<ReceptionBookingDto>)
+
+  it("names the order, because the sum is the whole order's, not this booking's", async () => {
+    open(() => history(148000))
+
+    const shown = await panel()
+    expect((await shown.findByText(line)).nextElementSibling).toHaveTextContent(/CZK.1,480/u)
+    expect(shown.getByText('Price from the previous system')).toBeInTheDocument()
+  })
+
+  it('reads in Czech', async () => {
+    await act(() => getI18n().changeLanguage('cs'))
+    open(() => history(148000))
+
+    const shown = within(await screen.findByRole('complementary', { name: 'Rezervace' }))
+    expect(await shown.findByText('Zaplaceno ve starém systému za objednávku')).toBeInTheDocument()
+    await act(() => getI18n().changeLanguage('en'))
+  })
+
+  it('shows a payment and its refund as 0', async () => {
+    open(() => history(0))
+
+    expect((await (await panel()).findByText(line)).nextElementSibling).toHaveTextContent(/CZK.0/u)
+  })
+
+  it('has no line without a record in the source', async () => {
+    open(() => history(null))
+
+    const shown = await panel()
+    await shown.findByText('Price from the previous system')
+    expect(shown.queryByText(line)).not.toBeInTheDocument()
+  })
+
+  it('names an imported line on a future booking by what it is, without a label of its own', async () => {
+    open(() => panelBooking(ID, { lines: [importedLine] } as Partial<ReceptionBookingDto>))
+
+    expect(await (await panel()).findByText('Price from the previous system')).toBeInTheDocument()
   })
 })
 

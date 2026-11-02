@@ -2,7 +2,7 @@ import { Route, Routes } from 'react-router'
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { jihCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, preliveCentre } from 'src/test/fixtures/centre-context'
 import { customerMe, customerProfile, meHandler, platformAdminMe, staffMe, supportMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -26,6 +26,38 @@ describe('CustomerLayout', () => {
     expect(await screen.findByRole('link', { name: /^Account/, hidden: true })).toBeInTheDocument()
     // One text link to the profile, the phone's tab: the desktop bar has only the account link.
     expect(screen.getAllByRole('link', { name: 'Profile', hidden: true })).toHaveLength(1)
+  })
+
+  describe('before opening (G-M1)', () => {
+    it('shows a guest the page in place of the whole shell, its link going to the start page', async () => {
+      renderWithProviders(
+        <Routes>
+          <Route element={<CustomerLayout />}>
+            <Route index element={<p>Public home</p>} />
+          </Route>
+        </Routes>,
+        { signedIn: false, centre: preliveCentre },
+      )
+
+      expect(screen.getByRole('heading', { name: jihCentre.name, level: 1 })).toBeInTheDocument()
+      expect(screen.getByText('Bookings are opening here soon.')).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', START_ROUTE)
+      expect(screen.queryByText('Public home')).not.toBeInTheDocument()
+      expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    })
+
+    it('lets a sign-in answer through, or the sign-in would never reach the start page', () => {
+      renderWithProviders(
+        <Routes>
+          <Route element={<CustomerLayout />}>
+            <Route index element={<p>Sign-in answer handled</p>} />
+          </Route>
+        </Routes>,
+        { signedIn: false, centre: preliveCentre, route: '/?code=abc&state=xyz' },
+      )
+
+      expect(screen.getByText('Sign-in answer handled')).toBeInTheDocument()
+    })
   })
 
   it('renders a centre name with markup as literal text (XC-19)', () => {

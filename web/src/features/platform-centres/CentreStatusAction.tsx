@@ -9,7 +9,8 @@ import { useCentresRefresh } from './useCentresRefresh'
 
 import type { PlatformCentreDto } from 'src/api/model'
 
-// The row's main action: suspend an active centre (its api answers 503 from then on, PLT-2) or resume a suspended one.
+// The row's main action: suspend a centre (its api answers 503 from then on, PLT-2) or resume a suspended one. A centre
+// before opening can only be suspended here: opening it is the import tool's (G-M3).
 export const CentreStatusAction = ({ centre }: { centre: PlatformCentreDto }) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()

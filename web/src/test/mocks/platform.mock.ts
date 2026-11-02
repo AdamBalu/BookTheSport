@@ -72,6 +72,13 @@ export const lipovaRow = centre('4', {
   suspendedAt: '2026-10-01T08:00:00.000Z',
   adminStatus: 'none',
 })
+export const preliveRow = centre('5', {
+  name: 'Squash Club Ostrov',
+  slug: 'ostrov',
+  webHost: 'ostrov.bookthesport.test',
+  status: 'prelive',
+})
+
 const centres = [kopecRow, severRow, jihRow, lipovaRow]
 
 /** GET /platform/me answers the caller (with `fields` over the default admin), or fails like the api does for a non-admin (404) or no second factor. */
@@ -87,14 +94,14 @@ export const platformMeHandler = (
   })
 
 /** GET /platform/centres filters the rows by `status` and `search` as the api does; `onQuery` sees each query. */
-export const centresListHandler = (onQuery: (params: URLSearchParams) => void = () => undefined) =>
+export const centresListHandler = (onQuery: (params: URLSearchParams) => void = () => undefined, listed = centres) =>
   http.get(CENTRES_URL, ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const params = new URL(request.url).searchParams
     onQuery(params)
     const status = params.get('status')
     const search = params.get('search')?.toLocaleLowerCase()
-    const data = centres
+    const data = listed
       .filter((row) => status === null || row.status === status)
       .filter((row) => !search || `${row.name} ${row.webHost}`.toLocaleLowerCase().includes(search))
     return HttpResponse.json<PlatformCentrePage>({

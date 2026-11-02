@@ -24,3 +24,6 @@ export const AdminNote = styled('div', { shouldForwardProp: (prop) => prop !== '
     color: tone === 'accent' ? theme.vars.palette.accentStrong : theme.vars.palette.warning.main,
   },
 }))
+
+// Mockup G-S3 .ad-note with align-items:center: a session's or a centre's one line above the page.
+export const AdminNoteLine = styled(AdminNote)({ alignItems: 'center' })
