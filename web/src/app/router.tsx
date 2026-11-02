@@ -253,9 +253,11 @@ export const appRoutes: RouteObject[] = [
           {
             path: MY_ORDER_ROUTE,
             element: (
-              <RequireProfile>
-                <MyOrderView />
-              </RequireProfile>
+              <RequireModule needs="reservations">
+                <RequireProfile>
+                  <MyOrderView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
         ],

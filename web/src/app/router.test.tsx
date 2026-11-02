@@ -24,6 +24,7 @@ import {
   CHECKOUT_START_ROUTE,
   MY_BOOKING_ROUTE,
   MY_BOOKINGS_ROUTE,
+  MY_ORDER_ROUTE,
   PASSES_ROUTE,
   PRODUCT_CHECKOUT_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
@@ -43,6 +44,7 @@ vi.mock('src/features/checkout/ConfirmedView', () => ({ ConfirmedView: () => 'th
 vi.mock('src/features/credit-settings/CreditSettingsView', () => ({ CreditSettingsView: () => 'the view' }))
 vi.mock('src/features/my-bookings/BookingDetailView', () => ({ BookingDetailView: () => 'the view' }))
 vi.mock('src/features/my-bookings/MyBookingsView', () => ({ MyBookingsView: () => 'the view' }))
+vi.mock('src/features/my-bookings/MyOrderView', () => ({ MyOrderView: () => 'the view' }))
 vi.mock('src/features/passes/PassesView', () => ({ PassesView: () => 'the view' }))
 vi.mock('src/features/passes/ProductCheckoutView', () => ({ ProductCheckoutView: () => 'the view' }))
 vi.mock('src/features/price-lists/PriceListsView', () => ({ PriceListsView: () => 'the view' }))
@@ -80,6 +82,7 @@ describe('the routes of a module switched off (design §9.1)', () => {
     [BOOKING_CONFIRMED_ROUTE, ['reservations']],
     [MY_BOOKINGS_ROUTE, ['reservations']],
     [MY_BOOKING_ROUTE, ['reservations']],
+    [MY_ORDER_ROUTE, ['reservations']],
     [PASSES_ROUTE, ['passes', 'vouchers']],
     [PRODUCT_CHECKOUT_ROUTE, ['passes', 'vouchers']],
     [RECEPTION_CALENDAR_ROUTE, ['reservations']],
