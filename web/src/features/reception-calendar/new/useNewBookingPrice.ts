@@ -8,6 +8,8 @@ import type { DeskQuoteRequestDto } from 'src/api/model'
 
 // §11: the desk price follows the dialog's choices 200 ms after they settle.
 const QUOTE_DEBOUNCE_MS = 200
+// The app's default for a read: a priced answer keeps it.
+const PRICED_FRESH_MS = 30_000
 
 type PriceQuery = {
   activityId: string
@@ -30,7 +32,13 @@ export const useNewBookingPrice = ({ activityId, date, customerProfileId, chosen
   const price = useQuotesDeskQuote(
     settled === null ? ({} as DeskQuoteRequestDto) : (JSON.parse(settled) as DeskQuoteRequestDto),
     {
-      query: { enabled: settled !== null, placeholderData: keepPreviousData, retry: false },
+      query: {
+        enabled: settled !== null,
+        placeholderData: keepPreviousData,
+        retry: false,
+        // A time without a price is asked again when it is picked again: the centre may have priced it meanwhile.
+        staleTime: ({ state }) => (state.data?.priced === false ? 0 : PRICED_FRESH_MS),
+      },
     },
   )
   const quote = price.data?.priced ? price.data : undefined

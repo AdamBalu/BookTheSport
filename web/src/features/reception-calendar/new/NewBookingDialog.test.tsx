@@ -54,10 +54,14 @@ const renderDialog = (target: NewBookingTarget = fromSlot, refusal?: { code: Err
   const onClose = vi.fn()
   const onCreated = vi.fn()
   const user = userEvent.setup()
-  renderWithProviders(<NewBookingDialog target={target} onClose={onClose} onCreated={onCreated} />)
-  return { user, seen, queries, onClose, onCreated }
+  const { queryClient } = renderWithProviders(
+    <NewBookingDialog target={target} onClose={onClose} onCreated={onCreated} />,
+  )
+  return { user, seen, queries, onClose, onCreated, queryClient }
 }
 
+// The debounce, the request and the figure's glide.
+const GLIDE = { timeout: 3000 }
 const submit = () => screen.getByRole('button', { name: 'Create booking' })
 const length = (name: string) => screen.getByRole('radio', { name })
 // The create waits for the desk quote of the current choice (its fingerprint).
@@ -216,6 +220,35 @@ describe('NewBookingDialog', () => {
     expect(screen.getByText(UNPRICED_REASON)).toBeInTheDocument()
     expect(submit()).toBeDisabled()
     expect(seen.creates).toEqual([])
+  })
+
+  it('asks again for a time without a price when it is picked again, so a new price list shows at once', async () => {
+    const { user, queryClient } = renderDialog()
+    // The test client has no staleTime; the app's default is what held "No price" for 30 s.
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 30_000 } })
+    let published = false
+    server.use(
+      // Once a list is published it falls through to the priced answer of the dialog's handlers.
+      http.post('http://localhost/api/pricing/desk-quotes', () =>
+        published
+          ? undefined
+          : HttpResponse.json<UnpricedQuoteDto>({
+              priced: false,
+              reason: 'no_price_list',
+              date: TOMORROW,
+              minute: NINE,
+            }),
+      ),
+    )
+    expect(await screen.findByText('No price')).toBeInTheDocument()
+
+    published = true
+    await user.click(length('90 min'))
+    expect(await screen.findByText(exactly(czk(55500)), undefined, GLIDE)).toBeInTheDocument()
+    await user.click(length('60 min'))
+
+    expect(await screen.findByText(exactly(czk(37000)), undefined, GLIDE)).toBeInTheDocument()
+    expect(screen.queryByText('No price')).not.toBeInTheDocument()
   })
 
   it('from the header asks for the start and the court, with taken and closed courts disabled', async () => {
