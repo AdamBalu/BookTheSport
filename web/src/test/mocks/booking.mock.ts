@@ -213,7 +213,7 @@ export const priceHandler = (
   http.post(BOOKING_URLS.price, async ({ request }) => {
     const body = (await request.json()) as { resourceId?: string; courts?: { resourceId: string }[] }
     seen.push(body)
-    if (unpriced) return HttpResponse.json(unpriced)
+    if (unpriced) return HttpResponse.json<BookingPriceAnswerDto | UnpricedQuoteDto>(unpriced)
     const courts = body.courts?.length ?? 1
     const signedIn = isAuthorized(request)
     const answer: BookingPriceAnswerDto = {
@@ -240,7 +240,7 @@ export const priceHandler = (
           }
         : null,
     }
-    return HttpResponse.json(answer)
+    return HttpResponse.json<BookingPriceAnswerDto | UnpricedQuoteDto>(answer)
   })
 
 export const holdHandler = (seen: unknown[], refusal?: [ErrorCode, string[]]) =>

@@ -7,6 +7,7 @@ import type {
   BookingBenefitOfferDto,
   BookingBenefitPriceDto,
   BookingCheckoutDto,
+  BookingPriceAnswerDto,
   BookingPriceDto,
   BookingPriceRequestDto,
 } from 'src/api/model'
@@ -96,5 +97,5 @@ export const gatedPriceHandler = (
     if (!isAuthorized(request)) return unauthorized()
     const body = (await request.json()) as BookingPriceRequestDto
     await gate(body)
-    return HttpResponse.json({ priced: true, ...answer(body) })
+    return HttpResponse.json<BookingPriceAnswerDto>({ priced: true, ...answer(body) })
   })
