@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
 import { AutosaveField } from 'src/components/form/AutosaveField'
@@ -95,11 +96,12 @@ const FreeTimeFields = ({ product, writes }: { product: ProductDto; writes: Retu
   )
 }
 
-// G-V1: a membership's period, group, price and VAT, how far ahead it books, and its free hours.
+// G-V1: a membership's period, group, price and VAT; with reservations, how far ahead it books and its free hours.
 export const MembershipEditor = ({ product, onArchived }: { product: ProductDto; onArchived: () => void }) => {
   const { t } = useTranslation()
   const writes = useProductWrites()
   const groups = useMembershipGroups()
+  const { reservations } = useCentreModules()
   return (
     <ProductEditorCard product={product} writes={writes} onArchived={onArchived}>
       <EditorGrid>
@@ -123,19 +125,23 @@ export const MembershipEditor = ({ product, onArchived }: { product: ProductDto;
         />
         <PriceField product={product} writes={writes} label={t('products.price')} />
         <VatField product={product} writes={writes} />
-        <WholeRow>
-          <AutosaveField
-            label={t('products.membership.horizon')}
-            hint={t('products.membership.horizonHint')}
-            number={{ kind: 'whole', unit: t('products.membership.daysUnit') }}
-            initial={product.horizonDays === null ? '' : String(product.horizonDays)}
-            schema={horizonSchema}
-            format={(days) => (days === null ? '' : String(days))}
-            save={(horizonDays) => writes.patch(product.id, { horizonDays })}
-            describe={writes.describe}
-          />
-        </WholeRow>
-        <FreeTimeFields product={product} writes={writes} />
+        {reservations && (
+          <>
+            <WholeRow>
+              <AutosaveField
+                label={t('products.membership.horizon')}
+                hint={t('products.membership.horizonHint')}
+                number={{ kind: 'whole', unit: t('products.membership.daysUnit') }}
+                initial={product.horizonDays === null ? '' : String(product.horizonDays)}
+                schema={horizonSchema}
+                format={(days) => (days === null ? '' : String(days))}
+                save={(horizonDays) => writes.patch(product.id, { horizonDays })}
+                describe={writes.describe}
+              />
+            </WholeRow>
+            <FreeTimeFields product={product} writes={writes} />
+          </>
+        )}
       </EditorGrid>
     </ProductEditorCard>
   )

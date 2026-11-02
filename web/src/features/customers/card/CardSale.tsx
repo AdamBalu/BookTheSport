@@ -1,4 +1,5 @@
 import { useCustomerCreditGet } from 'src/api/endpoints/credit/credit'
+import { useCentreModules } from 'src/centre/useCentre'
 import { SellProductDialog } from 'src/components/product-sale/SellProductDialog'
 
 import type { CustomerCardDto } from 'src/api/model'
@@ -7,7 +8,8 @@ type CardSaleProps = { card: CustomerCardDto; open: boolean; onClose: () => void
 
 // The sale dialog on the card, from the row's "Prodat produkt" (D4).
 export const CardSale = ({ card, open, onClose }: CardSaleProps) => {
-  const { data: credit } = useCustomerCreditGet(card.id)
+  const { credit: creditOn } = useCentreModules()
+  const { data: credit } = useCustomerCreditGet(card.id, { query: { enabled: creditOn } })
   return (
     <SellProductDialog
       open={open}

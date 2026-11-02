@@ -8,7 +8,7 @@ import {
   useOpeningExceptionsUpdate,
 } from 'src/api/endpoints/opening-hours/opening-hours'
 import { mockupTokens } from 'src/app/tokens'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { DatePickerField } from 'src/components/date/DatePickerField'
@@ -47,6 +47,7 @@ export const ExceptionDialog = ({ open, exception, resourceChoices, today, onClo
   })
   const kind = useWatch({ control, name: 'kind' })
   const { timezone } = useCentre()
+  const { reservations } = useCentreModules()
   const create = useOpeningExceptionsCreate()
   const update = useOpeningExceptionsUpdate()
   const remove = useOpeningExceptionsDelete()
@@ -116,13 +117,15 @@ export const ExceptionDialog = ({ open, exception, resourceChoices, today, onClo
           />
         ))}
       </Grid2>
-      <FormSelectField
-        control={control}
-        name="scope"
-        label={t('openingHours.exception.scope')}
-        options={scopeOptions(resourceChoices, t)}
-        onSurface
-      />
+      {reservations && (
+        <FormSelectField
+          control={control}
+          name="scope"
+          label={t('openingHours.exception.scope')}
+          options={scopeOptions(resourceChoices, t)}
+          onSurface
+        />
+      )}
       <FormChipField
         control={control}
         name="kind"

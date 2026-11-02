@@ -2,6 +2,7 @@ import { type Control, Controller } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { DatePickerField } from 'src/components/date/DatePickerField'
 import { FormDayMonthField } from 'src/components/form/FormDayMonthField'
 import { FormSelectField } from 'src/components/form/FormSelectField'
@@ -30,7 +31,8 @@ type ValidityFieldsProps = {
 const KINDS = ['permanent', 'until_date', 'yearly', 'months'] as const satisfies GroupValidityKind[]
 
 // G9: "Platnost členství ve skupině" and the kind's own input beside it — a date, a day and month, a month count;
-// "Do konce platnosti dokladu" only for a group verified at reception. An edited rule says what it was before;
+// "Do konce platnosti dokladu" only for a group verified at reception, with Studentský status on or on a group that
+// already has it. An edited rule says what it was before;
 // `onRuleChange` follows every edit of the rule.
 export const ValidityFields = ({
   control,
@@ -43,7 +45,9 @@ export const ValidityFields = ({
   onRuleChange,
 }: ValidityFieldsProps) => {
   const { t, i18n } = useTranslation()
-  const kinds = joinRule === 'desk_verified' ? [...KINDS, 'document' as const] : KINDS
+  const { studentStatus } = useCentreModules()
+  const byDocument = joinRule === 'desk_verified' && (studentStatus || saved?.kind === 'document')
+  const kinds = byDocument ? [...KINDS, 'document' as const] : KINDS
   const select = (
     <FormSelectField
       control={control}

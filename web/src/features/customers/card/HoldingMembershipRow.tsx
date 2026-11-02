@@ -17,15 +17,18 @@ export const HoldingMembershipRow = ({ membership, onDialog }: HoldingMembership
   const { t, date } = useCardCopy()
   const { perks } = useProductCopy()
   const until = t('holdings.until', { date: date(membership.endsOn) })
+  const perksLine = perks(membership.horizonDays, membership.freeMinutes)
   return (
     <HoldingItem>
       <ShieldIcon />
       <HoldingText>
         <div>
           <Typography variant="subtitle1">{membership.name}</Typography>
-          <Typography variant="caption" component="p" className="tnum">
-            {perks(membership.horizonDays, membership.freeMinutes)}
-          </Typography>
+          {perksLine !== '' && (
+            <Typography variant="caption" component="p" className="tnum">
+              {perksLine}
+            </Typography>
+          )}
         </div>
       </HoldingText>
       <HoldingFigure>

@@ -232,7 +232,8 @@
     },
     "roleShort": {
       "reception": "Bookings and check-in",
-      "centre_admin": "Plus settings and staff"
+      "centre_admin": "Plus settings and staff",
+      "receptionNoBooking": "Work at the reception"
     },
     "permission": {
       "refund": "Refunds",
@@ -540,7 +541,9 @@
     "MODULE_LIVE": "This module can't be turned off yet: something in it is still in use.",
     "MODULE_NEEDS": "This module needs another one that's off.",
     "MODULE_CORE_REQUIRED": "Reservations, or Passes and memberships, must stay on.",
-    "TEST_MONEY_VOID_FAILED": "The restore stopped: the test money couldn't be taken back."
+    "TEST_MONEY_VOID_FAILED": "The restore stopped: the test money couldn't be taken back.",
+    "HOLD_LIMIT_REACHED": "You can't have more courts in progress at once. Finish or cancel your previous selection.",
+    "BOOKING_BLOCKED": "Online booking and purchases are paused for you right now. Please contact the reception."
   },
   "components": {
     "select": {
@@ -1037,6 +1040,11 @@
       "on": "It has courts and customers find it in bookings.",
       "off": "No courts or bookings. A use is taken off a pass at reception.",
       "none": "No bookings"
+    },
+    "sportsOnly": {
+      "caption": "No courts or bookings. An entry is taken from a pass at reception.",
+      "captionNoEntries": "No courts or bookings.",
+      "loadError": "The sports couldn't be loaded."
     }
   },
   "products": {
@@ -1108,7 +1116,8 @@
       "empty": "No pass yet.",
       "namePlaceholder": "e.g. Squash 10×",
       "onlineCaption": "Customers buy it in their account and pay by card or credit",
-      "deskCaption": "Reception sells it on the customer’s card"
+      "deskCaption": "Reception sells it on the customer’s card",
+      "onlineCaptionNoCredit": "The customer buys it in their account and pays by card"
     },
     "membership": {
       "new": "New membership",
@@ -1136,7 +1145,8 @@
       "hoursInvalid": "Enter the hours as a number, e.g. 2 or 1.5.",
       "hoursZero": "Enter a number of hours above 0.",
       "hoursTooLarge": "The number of hours can be at most 1,666.",
-      "freeHoursHint": "The number of uses follows from the sport’s shortest booking."
+      "freeHoursHint": "The number of uses follows from the sport’s shortest booking.",
+      "onlineCaptionNoCredit": "The customer buys it in their account and pays by card"
     },
     "voucher": {
       "new": "New voucher",
@@ -1202,7 +1212,8 @@
       "days": "How far ahead",
       "daysInvalid": "Enter a number of days from 1 to 365.",
       "daysUnit": "days"
-    }
+    },
+    "captionDesk": "Sold at reception"
   },
   "platform": {
     "brand": "BookTheSport",
@@ -1452,7 +1463,8 @@
       "deleteUpcoming": "Delete upcoming schedule",
       "ownHours": "Own opening hours",
       "followsCentre": "Follows the centre's opening hours",
-      "loadError": "The schedule could not be loaded."
+      "loadError": "The schedule could not be loaded.",
+      "footnoteNoBooking": "The change applies from the chosen day. Earlier days stay as they are."
     },
     "toast": {
       "saved": "The schedule is saved.",
@@ -1530,7 +1542,8 @@
       "saved": "The closure is saved.",
       "deleted": "The closure is removed.",
       "startAtDayEnd": "Enter a start at 24:00 as 0:00 of the next day."
-    }
+    },
+    "captionNoBooking": "The centre's weekly opening hours and their exceptions"
   },
   "customerGroups": {
     "title": "Customer groups",
@@ -1614,7 +1627,10 @@
       "editNote": "Finished bookings, sold passes and memberships do not change. The change is recorded in the audit log.",
       "create": "Create group",
       "save": "Save changes",
-      "archive": "Archive group"
+      "archive": "Archive group",
+      "createNoteNoPrices": "The validity is set when a customer is added to the group.",
+      "createMembershipNoteNoPrices": "The purchased membership sets the validity. The reception doesn't add anyone to this group.",
+      "editNoteNoPrices": "Passes and memberships already sold don't change. The change is written to the audit log."
     },
     "impact": {
       "title_one": "Affects {{count}} customer in the group",
@@ -1633,7 +1649,8 @@
       "documentNote": "Reception enters a document's expiry when verifying it, so it cannot be recalculated for existing members.",
       "conflictCaption": "The recalculation would overlap a customer's other membership of the group",
       "loadError": "The impact of the change could not be loaded"
-    }
+    },
+    "captionNoPrices": "Who belongs to a group and until when"
   },
   "pricing": {
     "weekday": {
@@ -2044,7 +2061,8 @@
       "googlePay": "Google Pay",
       "applePay": "Apple Pay",
       "bank": "Bank transfer"
-    }
+    },
+    "captionNoGateway": "What the documents print"
   },
   "bookingRules": {
     "checkIn": {
@@ -2722,7 +2740,8 @@
       "confirmDone": "Anonymised",
       "done": "The profile is anonymised.",
       "failed": "Anonymising failed and nothing changed. Please try again.",
-      "previewFailed": "We could not load what would happen. Close the dialog and try again."
+      "previewFailed": "We could not load what would happen. Close the dialog and try again.",
+      "bodyNoBookings": "The name and contacts go, notes and groups are deleted. Accounting records stay, with no name. This cannot be undone."
     },
     "search": {
       "label": "Search customers",
@@ -2755,7 +2774,8 @@
       "groupUntil": "{{name}} until {{date}}",
       "moreShort": "+{{count}}",
       "more_one": "and {{count}} more",
-      "more_other": "and {{count}} more"
+      "more_other": "and {{count}} more",
+      "blockedSales": "Online purchases blocked"
     },
     "new": {
       "title": "New customer",
@@ -2796,18 +2816,22 @@
       "unblock": "Unblock",
       "trust": "Allow pay later",
       "untrust": "Withdraw pay later",
-      "merge": "Merge profiles"
+      "merge": "Merge profiles",
+      "blockSales": "Block online purchases"
     },
     "blocked": {
       "title": "Online booking is blocked",
-      "unblock": "Unblock"
+      "unblock": "Unblock",
+      "titleSales": "Online purchases are blocked"
     },
     "block": {
       "title": "Block online booking",
       "reason": "Reason",
       "reasonHint": "Only the centre staff see the reason.",
       "note": "The customer will not be able to book online. The desk still serves the customer.",
-      "submit": "Block"
+      "submit": "Block",
+      "titleSales": "Block online purchases",
+      "noteSales": "The customer won't be able to buy online. The reception can still serve them."
     },
     "contact": {
       "title": "Edit contact",
@@ -2887,7 +2911,8 @@
       "revoke": "Remove from group",
       "revokeTitle": "Remove from {{name}}?",
       "revokeBody": "{{customer}} loses the {{name}} prices from today. Bookings already confirmed keep their price.",
-      "revokeConfirm": "Remove"
+      "revokeConfirm": "Remove",
+      "revokeBodyNoBooking": "{{customer}} leaves the group {{name}} from today."
     },
     "grant": {
       "title": "Add to group",
@@ -2949,7 +2974,9 @@
       "grantedUntil": "Added to {{name}} until {{date}}.",
       "renewed": "{{name}} is renewed.",
       "renewedUntil": "{{name}} is valid until {{date}}.",
-      "revoked": "Removed from {{name}}."
+      "revoked": "Removed from {{name}}.",
+      "blockedSales": "Online purchases are blocked.",
+      "unblockedSales": "Online purchases are allowed again."
     }
   },
   "customersList": {

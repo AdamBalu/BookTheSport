@@ -12,7 +12,7 @@ import {
   useOpeningSchedulesGetAll,
   useOpeningSchedulesSave,
 } from 'src/api/endpoints/opening-hours/opening-hours'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { DiscardChangesDialog } from 'src/components/DiscardChangesDialog'
@@ -47,6 +47,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
   const refresh = useHoursRefresh()
   const formId = useId()
   const today = centreToday(useCentre().timezone)
+  const { reservations } = useCentreModules()
   const [scope, setScope] = useState(CENTRE_SCOPE)
   const [versionId, setVersionId] = useState<string | null>(null)
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null)
@@ -133,7 +134,7 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
         <TitleBlock>
           <Typography variant="h1">{t('openingHours.title')}</Typography>
           <Typography variant="caption" component="p">
-            {t('openingHours.caption')}
+            {t(reservations ? 'openingHours.caption' : 'openingHours.captionNoBooking')}
           </Typography>
         </TitleBlock>
         <Button
@@ -146,17 +147,19 @@ export const ScheduleEditor = ({ resourceChoices, aside }: ScheduleEditorProps) 
           {t('openingHours.save')}
         </Button>
       </PageHeader>
-      <ScopeSelect
-        value={scope}
-        options={scopeOptions(resourceChoices, t)}
-        onChange={(next) => {
-          if (next === scope) return
-          guard(() => {
-            setScope(next)
-            setVersionId(null)
-          })
-        }}
-      />
+      {reservations && (
+        <ScopeSelect
+          value={scope}
+          options={scopeOptions(resourceChoices, t)}
+          onChange={(next) => {
+            if (next === scope) return
+            guard(() => {
+              setScope(next)
+              setVersionId(null)
+            })
+          }}
+        />
+      )}
       <ColumnsGrid>
         {loaded && !holding && (
           <WeeklyScheduleCard

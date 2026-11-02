@@ -6,6 +6,7 @@ import {
   useCustomerStandingUnblock,
 } from 'src/api/endpoints/customer-desk/customer-desk'
 
+import { useBlockCopy } from './useBlockCopy'
 import { useCardFeedback } from './useCardFeedback'
 
 // The card's one-click standing writes (G-C7 to G-C9): unblock, pay later on or off, lift the BKG-7 limit; each ends
@@ -13,12 +14,13 @@ import { useCardFeedback } from './useCardFeedback'
 export const useStandingActions = (customerId: string) => {
   const { t } = useTranslation()
   const feedback = useCardFeedback(customerId)
+  const blockCopy = useBlockCopy()
   const unblock = useCustomerStandingUnblock()
   const payLater = useCustomerStandingSetPayLater()
   const lift = useCustomerStandingLiftBookingLimit()
   return {
     unblock: () => {
-      unblock.mutate({ customerId }, feedback(t('customerCard.toast.unblocked')))
+      unblock.mutate({ customerId }, feedback(blockCopy.unblocked))
     },
     setPayLater: (trusted: boolean) => {
       payLater.mutate(

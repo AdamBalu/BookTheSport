@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card, Typography } from '@mui/material'
 
 import {
   type ActivitiesGetAllQueryResult,
@@ -8,17 +7,15 @@ import {
   useActivitiesGetAll,
   useResourcesGetAll,
 } from 'src/api/endpoints/catalogue/catalogue'
-import { Button } from 'src/components/Button'
-import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon, CourtIcon } from 'src/components/icons/icons'
+import { useCentreModules } from 'src/centre/useCentre'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
-import { StateView } from 'src/components/StateView'
 
 import { ActivityEditor } from './ActivityEditor'
 import { CATALOGUE_PAGE_SIZE } from './catalogue.format'
-import { CatalogueHeader } from './CatalogueHeader'
-import { NewActivityDialog } from './NewActivityDialog'
+import { CatalogueEmpty } from './CatalogueEmpty'
+import { CatalogueLoadError } from './CatalogueLoadError'
 import { ResourcesSkeleton } from './ResourcesSkeleton'
+import { SportsCatalogue } from './SportsCatalogue'
 
 import type { UseQueryResult } from '@tanstack/react-query'
 
@@ -32,28 +29,16 @@ type ResourcesContentProps = {
 const ResourcesContent = ({ activities, resources }: ResourcesContentProps) => {
   const { t } = useTranslation()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
 
   if (activities.isPending || resources.isPending) return null
   if (activities.isError || resources.isError)
     return (
-      <StateView
-        inline
-        tone="warning"
-        icon={<AlertIcon />}
-        title={t('catalogue.loadError')}
-        message={t('common.error.retryLater')}
-        action={
-          <Button
-            loading={activities.isFetching || resources.isFetching}
-            onClick={() => {
-              void activities.refetch()
-              void resources.refetch()
-            }}
-          >
-            {t('common.action.reload')}
-          </Button>
-        }
+      <CatalogueLoadError
+        retrying={activities.isFetching || resources.isFetching}
+        onRetry={() => {
+          void activities.refetch()
+          void resources.refetch()
+        }}
       />
     )
 
@@ -64,29 +49,11 @@ const ResourcesContent = ({ activities, resources }: ResourcesContentProps) => {
 
   if (!selected)
     return (
-      <>
-        <CatalogueHeader
-          summary={t('catalogue.summaryEmpty')}
-          onNew={() => {
-            setCreating(true)
-          }}
-        />
-        <Card>
-          <EmptyBlock>
-            <CourtIcon />
-            <Typography variant="subtitle1">{t('catalogue.empty')}</Typography>
-          </EmptyBlock>
-        </Card>
-        <NewActivityDialog
-          open={creating}
-          onClose={() => {
-            setCreating(false)
-          }}
-          onCreated={(created) => {
-            setSelectedId(created.id)
-          }}
-        />
-      </>
+      <CatalogueEmpty
+        onCreated={(created) => {
+          setSelectedId(created.id)
+        }}
+      />
     )
 
   return (
@@ -104,7 +71,7 @@ const ResourcesContent = ({ activities, resources }: ResourcesContentProps) => {
   )
 }
 
-export const ResourcesView = () => {
+const CourtsCatalogue = () => {
   const activities = useActivitiesGetAll({ includeArchived: true, pageSize: CATALOGUE_PAGE_SIZE })
   const resources = useResourcesGetAll({ pageSize: CATALOGUE_PAGE_SIZE })
   return (
@@ -113,3 +80,5 @@ export const ResourcesView = () => {
     </LoadSwap>
   )
 }
+
+export const ResourcesView = () => (useCentreModules().reservations ? <CourtsCatalogue /> : <SportsCatalogue />)

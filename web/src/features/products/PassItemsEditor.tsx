@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { productsCreateBodyItemsMax } from 'src/api/zod/products/products.zod'
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { type FieldSaveState, IDLE, runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
@@ -24,6 +25,7 @@ export const PassItemsEditor = ({ product, writes }: { product: ProductDto; writ
   const { t } = useTranslation()
   const headingId = useId()
   const activities = useProductActivities()
+  const { reservations } = useCentreModules()
   const [rows, setRows] = useState(() => itemRowsOf(product.items))
   const [edited, setEdited] = useState<string | null>(null)
   const autosave = useFieldAutosave<ProductItemInputDto[] | null>({
@@ -104,7 +106,7 @@ export const PassItemsEditor = ({ product, writes }: { product: ProductDto; writ
             {t('products.items.add')}
           </Button>
         )}
-        <Typography variant="caption">{t('products.items.caption')}</Typography>
+        {reservations && <Typography variant="caption">{t('products.items.caption')}</Typography>}
       </AddItemRow>
     </ItemsColumn>
   )

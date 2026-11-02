@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { AlertIcon, PlusIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -24,6 +25,7 @@ export const CustomerGroupsView = () => {
   const groups = useAllCustomerGroups()
   const dialog = useItemDialog<CustomerGroupDto>()
   const all = groups.data ?? []
+  const { reservations } = useCentreModules()
 
   return (
     <>
@@ -31,7 +33,7 @@ export const CustomerGroupsView = () => {
         <TitleBlock>
           <Typography variant="h1">{t('customerGroups.title')}</Typography>
           <Typography variant="caption" component="p">
-            {t('customerGroups.caption')}
+            {t(reservations ? 'customerGroups.caption' : 'customerGroups.captionNoPrices')}
           </Typography>
         </TitleBlock>
         <Button

@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { PageHeader, TitleBlock } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
-import { isProductTab, type ProductTab, productTabPath } from 'src/components/product-tabs/productTab'
+import { isProductTab, type ProductTab, productTabPath, productTabsOf } from 'src/components/product-tabs/productTab'
 import { ProductTabs } from 'src/components/product-tabs/ProductTabs'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 
@@ -27,7 +28,12 @@ export const ProductsView = () => {
   const { tab } = useParams()
   const [params] = useSearchParams()
   const phone = useSheetLayout()
-  if (!isProductTab(tab)) return <Navigate to={productTabPath('passes')} replace />
+  const modules = useCentreModules()
+  const tabs = productTabsOf(modules)
+  if (!isProductTab(tab) || !tabs.includes(tab)) {
+    const [first = 'passes'] = tabs
+    return <Navigate to={productTabPath(first)} replace />
+  }
   return (
     <PageStack>
       {!(phone && params.has(ITEM_PARAM)) && (
@@ -37,7 +43,7 @@ export const ProductsView = () => {
               <Typography variant="h1">{t('products.title')}</Typography>
               {tab !== 'codes' && (
                 <Typography variant="caption" component="p">
-                  {t('products.caption')}
+                  {t(modules.onlinePayments ? 'products.caption' : 'products.captionDesk')}
                 </Typography>
               )}
             </TitleBlock>

@@ -1,6 +1,6 @@
 import { CardIcon, CashIcon, GiftIcon, WalletIcon } from 'src/components/icons/icons'
 
-import type { DeskTender } from 'src/api/model'
+import type { CentreModulesDto, DeskTender } from 'src/api/model'
 
 type DeskTenderTile = {
   tender: DeskTender
@@ -48,3 +48,9 @@ export const DESK_TENDER_TILES: readonly DeskTenderTile[] = [
     takesTendered: false,
   },
 ]
+
+// Whether this centre has the method at all: cash and the terminal need no module.
+export const deskTenderOn = (
+  tender: DeskTender,
+  { credit, vouchers }: Pick<CentreModulesDto, 'credit' | 'vouchers'>,
+) => (tender === 'credit' ? credit : tender === 'voucher' ? vouchers : true)

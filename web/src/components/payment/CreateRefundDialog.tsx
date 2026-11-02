@@ -14,7 +14,7 @@ import {
   useRefundsCreate,
   useRefundsPreview,
 } from 'src/api/endpoints/payments/payments'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { useCurrencySign, useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
@@ -64,7 +64,8 @@ const RefundForm = ({ payment, amountMinor, open, onClose }: FormProps) => {
   const { timezone } = useCentre()
   const queryClient = useQueryClient()
   const beat = useConfirmBeat()
-  const creditAllowed = !payment.customer.anonymised
+  const { credit: creditOn } = useCentreModules()
+  const creditAllowed = creditOn && !payment.customer.anonymised
   const choice = useRefundChoice({ target: 'original_method', creditAllowed, closure: false })
   const target = useWatch({ control: choice.control, name: 'target' })
   const [limitMinor, setLimitMinor] = useState(payment.refundableMinor)

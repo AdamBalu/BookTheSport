@@ -33,11 +33,13 @@ export const HoldingFigure = styled('span')(({ theme }) => ({
 export const AllowanceLine = styled('div', { shouldForwardProp: (prop) => prop !== 'action' })<{ action: boolean }>(
   ({ theme, action }) => ({
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing(4),
+    overflowWrap: 'normal',
     minHeight: action ? px(tokens.space.minTarget) : undefined,
-    '& > .grow': { flex: 1, minWidth: 0 },
+    '& > .grow': { flex: '1 1 auto', minWidth: 0 },
   }),
 )
 

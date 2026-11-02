@@ -6,7 +6,7 @@ import {
   useActivitiesGetAll,
   useResourcesGetAll,
 } from 'src/api/endpoints/catalogue/catalogue'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { AlertIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -25,6 +25,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 
 // Archived courts and sports too: an exception or closure may still name one.
 const CATALOGUE_PARAMS = { pageSize: LIST_PAGE_SIZE, includeArchived: true }
+const NO_COURTS = courtsOf([], [])
 
 // screen-admin-opening-hours: the weekly hours of the centre or one court, the exceptions and the court closures.
 type OpeningHoursContentProps = {
@@ -73,7 +74,7 @@ const OpeningHoursContent = ({ resources, activities }: OpeningHoursContentProps
   )
 }
 
-export const OpeningHoursView = () => {
+const WithCourts = () => {
   const resources = useResourcesGetAll(CATALOGUE_PARAMS)
   const activities = useActivitiesGetAll(CATALOGUE_PARAMS)
   return (
@@ -82,3 +83,20 @@ export const OpeningHoursView = () => {
     </LoadSwap>
   )
 }
+
+// With Rezervace off there are no courts to read or close: the centre's week and its exceptions.
+const WithoutCourts = () => {
+  const today = centreToday(useCentre().timezone)
+  return (
+    <ScheduleEditor
+      resourceChoices={NO_COURTS.choices}
+      aside={
+        <SectionColumn>
+          <ExceptionsCard courts={NO_COURTS} today={today} />
+        </SectionColumn>
+      }
+    />
+  )
+}
+
+export const OpeningHoursView = () => (useCentreModules().reservations ? <WithCourts /> : <WithoutCourts />)

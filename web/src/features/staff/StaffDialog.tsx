@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Typography } from '@mui/material'
 
 import { useStaffCreate, useStaffUpdate } from 'src/api/endpoints/staff/staff'
+import { useCentreModules } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { CaptionNote } from 'src/components/CaptionNote'
 import { ChoiceCards } from 'src/components/form/ChoiceCards'
@@ -41,6 +42,7 @@ const defaultsFor = (member: StaffWithLogin | null): StaffDialogValues => ({
 // screen-admin-staff, second state: invite (member null) or edit a member's role and extra permissions.
 export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
   const { t } = useTranslation()
+  const { reservations } = useCentreModules()
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useStaffRefresh()
   const editing = member !== null
@@ -158,7 +160,9 @@ export const StaffDialog = ({ member, open, onClose }: StaffDialogProps) => {
         options={(['reception', 'centre_admin'] satisfies StaffRole[]).map((value) => ({
           value,
           title: t(`staff.role.${value}`),
-          caption: t(`staff.roleShort.${value}`),
+          caption: t(
+            value === 'reception' && !reservations ? 'staff.roleShort.receptionNoBooking' : `staff.roleShort.${value}`,
+          ),
         }))}
       />
       <ListSurface>

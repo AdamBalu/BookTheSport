@@ -3,6 +3,7 @@ import { Typography } from '@mui/material'
 
 import { useCompanyGet, useCompanyGetNumberSeries } from 'src/api/endpoints/centre-company/centre-company'
 import { usePaymentGatewayGet } from 'src/api/endpoints/payment-gateway/payment-gateway'
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { ColumnsGrid } from 'src/components/ColumnsGrid'
 import { AlertIcon } from 'src/components/icons/icons'
@@ -23,12 +24,14 @@ import { NumberSeriesCard } from './NumberSeriesCard'
 import { useCompanyWrites } from './useCompanyWrites'
 import { VatCard } from './VatCard'
 
-// screen-admin-company-payments (G-P7): what the documents print, each field saving by itself, and the payment gateway.
+// screen-admin-company-payments (G-P7): what the documents print, each field saving by itself, and, with Online platby
+// on, the payment gateway.
 export const CompanyView = () => {
   const { t, i18n } = useTranslation()
   const company = useCompanyGet()
   const series = useCompanyGetNumberSeries()
-  const gateway = usePaymentGatewayGet()
+  const { onlinePayments } = useCentreModules()
+  const gateway = usePaymentGatewayGet({ query: { enabled: onlinePayments } })
   const writes = useCompanyWrites()
   const failed = company.isError || series.isError || gateway.isError
   const missing = company.data ? missingCompanyFields(company.data) : []
@@ -39,7 +42,7 @@ export const CompanyView = () => {
         <TitleBlock>
           <Typography variant="h1">{t('company.title')}</Typography>
           <Typography variant="caption" component="p">
-            {t('company.caption')}
+            {t(onlinePayments ? 'company.caption' : 'company.captionNoGateway')}
           </Typography>
         </TitleBlock>
       </PageHeader>
@@ -56,7 +59,7 @@ export const CompanyView = () => {
               onClick={() => {
                 void company.refetch()
                 void series.refetch()
-                void gateway.refetch()
+                if (onlinePayments) void gateway.refetch()
               }}
             >
               {t('common.action.reload')}
@@ -64,8 +67,11 @@ export const CompanyView = () => {
           }
         />
       ) : (
-        <LoadSwap loading={company.isPending || series.isPending || gateway.isPending} skeleton={<CompanySkeleton />}>
-          {company.data && series.data && gateway.data && (
+        <LoadSwap
+          loading={company.isPending || series.isPending || (onlinePayments && gateway.isPending)}
+          skeleton={<CompanySkeleton />}
+        >
+          {company.data && series.data && (!onlinePayments || gateway.data) && (
             <>
               {!company.data.complete && (
                 <Notice tone="caution" role="status">
@@ -87,11 +93,13 @@ export const CompanyView = () => {
                   <VatCard company={company.data} writes={writes} />
                   <NumberSeriesCard series={series.data} writes={writes} />
                 </CardColumn>
-                <CardColumn>
-                  <GatewayCard gateway={gateway.data} companyComplete={company.data.complete} />
-                  <GatewaySetupCard gateway={gateway.data} />
-                  <GatewayMethodsCard connected={gateway.data.account !== null} />
-                </CardColumn>
+                {gateway.data && (
+                  <CardColumn>
+                    <GatewayCard gateway={gateway.data} companyComplete={company.data.complete} />
+                    <GatewaySetupCard gateway={gateway.data} />
+                    <GatewayMethodsCard connected={gateway.data.account !== null} />
+                  </CardColumn>
+                )}
               </ColumnsGrid>
             </>
           )}

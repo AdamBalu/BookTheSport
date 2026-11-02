@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { addDays, centreToday, formatLocalDate, formatMinute } from 'src/utils/localTime'
 
@@ -19,12 +19,18 @@ export const useHitBadges = () => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const { timezone } = useCentre()
+  const { reservations } = useCentreModules()
   const today = centreToday(timezone)
 
   return (hit: BadgeSource): HitBadge[] => {
     const badges: HitBadge[] = []
-    if (hit.standing === 'blocked') badges.push({ key: 'blocked', tone: 'danger', label: t('customers.badge.blocked') })
-    if (hit.standing === 'limited')
+    if (hit.standing === 'blocked')
+      badges.push({
+        key: 'blocked',
+        tone: 'danger',
+        label: t(reservations ? 'customers.badge.blocked' : 'customers.badge.blockedSales'),
+      })
+    if (reservations && hit.standing === 'limited')
       badges.push({ key: 'limited', tone: 'pending', label: t('customers.badge.limited') })
     if (hit.owedMinor > 0)
       badges.push({ key: 'debt', tone: 'pending', label: t('customers.badge.debt', { amount: money(hit.owedMinor) }) })

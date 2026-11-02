@@ -5,6 +5,7 @@ import { LockIcon } from 'src/components/icons/icons'
 import { PaperButton } from 'src/components/PaperButton'
 
 import { BlockedBanner, Grow } from './CustomerCardView.styles'
+import { useBlockCopy } from './useBlockCopy'
 import { useCardCopy } from './useCardCopy'
 import { useStandingActions } from './useStandingActions'
 
@@ -14,6 +15,7 @@ import type { CustomerCardDto } from 'src/api/model'
 export const BlockedNotice = ({ card }: { card: CustomerCardDto }) => {
   const copy = useCardCopy()
   const titleId = useId()
+  const blockCopy = useBlockCopy()
   const { unblock, unblocking } = useStandingActions(card.id)
   if (!card.blocked) return null
   const { since, reason, byName } = card.blocked
@@ -22,7 +24,7 @@ export const BlockedNotice = ({ card }: { card: CustomerCardDto }) => {
       <LockIcon />
       <Grow>
         <Typography id={titleId} variant="subtitle1">
-          {copy.t('customerCard.blocked.title')}
+          {blockCopy.banner}
         </Typography>
         <Typography variant="caption" component="p">
           {copy.join(reason, copy.staff(byName), copy.instantDate(since))}

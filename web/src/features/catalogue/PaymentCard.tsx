@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useActivitiesUpdate } from 'src/api/endpoints/catalogue/catalogue'
 import { usePaymentGatewayGet } from 'src/api/endpoints/payment-gateway/payment-gateway'
+import { useCentreModules } from 'src/centre/useCentre'
 import { describeSaveError } from 'src/components/fieldSave/describeSaveError'
 import { useSaveQueue } from 'src/components/fieldSave/useSaveQueue'
 import { AutosaveSwitchRow } from 'src/components/form/AutosaveSwitchRow'
@@ -22,7 +23,8 @@ export const PaymentCard = ({ activity }: { activity: ActivityDto }) => {
   const { t } = useTranslation()
   const refresh = useCatalogueRefresh()
   const update = useActivitiesUpdate()
-  const gateway = usePaymentGatewayGet()
+  const { onlinePayments, credit, passes, vouchers } = useCentreModules()
+  const gateway = usePaymentGatewayGet({ query: { enabled: onlinePayments } })
   const queue = useSaveQueue()
   const methods = useRef(activity.paymentMethods)
   const row = (method: PaymentMethod) => ({
@@ -41,34 +43,42 @@ export const PaymentCard = ({ activity }: { activity: ActivityDto }) => {
   return (
     <SectionCard title={t('catalogue.payment.title')}>
       <ListSurface>
-        <AutosaveSwitchRow
-          label={t('catalogue.payment.online')}
-          caption={(online) =>
-            t(
-              !online
-                ? 'catalogue.payment.atDesk'
-                : gateway.data?.account === null
-                  ? 'catalogue.payment.noGateway'
-                  : 'catalogue.payment.withGateway',
-            )
-          }
-          {...row('gateway')}
-        />
-        <AutosaveSwitchRow
-          label={t('catalogue.payment.credit')}
-          caption={(on) => t(on ? 'catalogue.payment.withCredit' : 'catalogue.payment.noCredit')}
-          {...row('credit')}
-        />
-        <AutosaveSwitchRow
-          label={t('catalogue.payment.pass')}
-          caption={t('catalogue.payment.passCaption')}
-          {...row('pass')}
-        />
-        <AutosaveSwitchRow
-          label={t('catalogue.payment.voucher')}
-          caption={t('catalogue.payment.voucherCaption')}
-          {...row('voucher')}
-        />
+        {onlinePayments && (
+          <AutosaveSwitchRow
+            label={t('catalogue.payment.online')}
+            caption={(online) =>
+              t(
+                !online
+                  ? 'catalogue.payment.atDesk'
+                  : gateway.data?.account === null
+                    ? 'catalogue.payment.noGateway'
+                    : 'catalogue.payment.withGateway',
+              )
+            }
+            {...row('gateway')}
+          />
+        )}
+        {credit && (
+          <AutosaveSwitchRow
+            label={t('catalogue.payment.credit')}
+            caption={(on) => t(on ? 'catalogue.payment.withCredit' : 'catalogue.payment.noCredit')}
+            {...row('credit')}
+          />
+        )}
+        {passes && (
+          <AutosaveSwitchRow
+            label={t('catalogue.payment.pass')}
+            caption={t('catalogue.payment.passCaption')}
+            {...row('pass')}
+          />
+        )}
+        {vouchers && (
+          <AutosaveSwitchRow
+            label={t('catalogue.payment.voucher')}
+            caption={t('catalogue.payment.voucherCaption')}
+            {...row('voucher')}
+          />
+        )}
       </ListSurface>
     </SectionCard>
   )

@@ -4,7 +4,7 @@ import { RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
 import { CashIcon, PlusIcon, TicketIcon, WalletIcon } from 'src/components/icons/icons'
 
 import type { NavigateFunction } from 'react-router'
-import type { CustomerCardDto, CustomerCreditDto } from 'src/api/model'
+import type { CentreModulesDto, CustomerCardDto, CustomerCreditDto } from 'src/api/model'
 
 type CardActionContext = {
   navigate: NavigateFunction
@@ -18,7 +18,7 @@ export type CardAction = {
   labelKey: string
   icon: ReactNode
   // `credit` is undefined until it is read: an action that depends on it waits rather than flashes.
-  visible: (card: CustomerCardDto, credit: CustomerCreditDto | undefined) => boolean
+  visible: (card: CustomerCardDto, credit: CustomerCreditDto | undefined, modules: CentreModulesDto) => boolean
   onSelect: (card: CustomerCardDto, context: CardActionContext) => void
 }
 
@@ -38,7 +38,7 @@ export const cardActions: readonly CardAction[] = [
     key: 'newBooking',
     labelKey: 'receptionCalendar.newBooking',
     icon: createElement(PlusIcon),
-    visible: () => true,
+    visible: (_card, _credit, { reservations }) => reservations,
     // The calendar's next empty slot opens the dialog with this customer picked (§7.3, G-R26).
     onSelect: (card, { navigate }) => {
       void navigate(RECEPTION_CALENDAR_ROUTE, { state: { pickCustomerId: card.id } })
@@ -58,7 +58,7 @@ export const cardActions: readonly CardAction[] = [
     key: 'sell',
     labelKey: 'productSale.title',
     icon: createElement(TicketIcon),
-    visible: () => true,
+    visible: (_card, _credit, { passes, vouchers }) => passes || vouchers,
     onSelect: (_card, { sell }) => {
       sell()
     },

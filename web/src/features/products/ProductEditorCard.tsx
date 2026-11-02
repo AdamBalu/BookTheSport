@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { useProductsArchive } from 'src/api/endpoints/products/products'
+import { useCentreModules } from 'src/centre/useCentre'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { AutosaveField } from 'src/components/form/AutosaveField'
 import { AutosaveSwitchRow } from 'src/components/form/AutosaveSwitchRow'
@@ -40,6 +41,8 @@ export const ProductEditorCard = ({ product, writes, onArchived, children }: Pro
   const key = KIND_KEY[product.kind]
   const onSale = isOnSale(product)
   const fixedEnd = product.validUntilDate !== null
+  const { credit, onlinePayments } = useCentreModules()
+  const onlineCaption = credit || product.kind === 'gift_voucher' ? 'onlineCaption' : 'onlineCaptionNoCredit'
   return (
     <StackCard component="section" aria-labelledby={titleId}>
       <EditorTitle>
@@ -62,13 +65,15 @@ export const ProductEditorCard = ({ product, writes, onArchived, children }: Pro
       />
       {children}
       <ListSurface>
-        <AutosaveSwitchRow
-          label={t('products.soldOnline')}
-          caption={t(`products.${key}.onlineCaption`)}
-          initial={product.soldOnline}
-          save={(soldOnline) => writes.patch(product.id, { soldOnline })}
-          describe={writes.describe}
-        />
+        {onlinePayments && (
+          <AutosaveSwitchRow
+            label={t('products.soldOnline')}
+            caption={t(`products.${key}.${onlineCaption}`)}
+            initial={product.soldOnline}
+            save={(soldOnline) => writes.patch(product.id, { soldOnline })}
+            describe={writes.describe}
+          />
+        )}
         <AutosaveSwitchRow
           label={t('products.soldAtDesk')}
           caption={t(`products.${key}.deskCaption`)}

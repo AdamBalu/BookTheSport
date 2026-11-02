@@ -5,6 +5,7 @@ import { Card, Typography } from '@mui/material'
 
 import { type CustomerCardGetQueryResult, useCustomerCardGet } from 'src/api/endpoints/customer-desk/customer-desk'
 import { CUSTOMER_ROUTE, CUSTOMERS_ROUTE } from 'src/app/routes'
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { EmptyBlock } from 'src/components/EmptyBlock'
@@ -49,6 +50,8 @@ const CustomerCard = ({ query }: { query: UseQueryResult<CustomerCardGetQueryRes
   const [dialog, setDialog] = useState<'contact' | 'sell' | 'block' | 'anonymise' | null>(null)
   const merge = useItemDialog<MergePair>()
   const navigate = useNavigate()
+  const { reservations, credit, passes, vouchers } = useCentreModules()
+  const sells = passes || vouchers
   useMergedToast(query.data)
   const close = () => {
     setDialog(null)
@@ -121,23 +124,27 @@ const CustomerCard = ({ query }: { query: UseQueryResult<CustomerCardGetQueryRes
       <BlockedNotice card={card} />
       <Columns>
         <SectionColumn>
-          <DebtCard debt={card.debt} />
-          <UpcomingBookings card={card} />
-          <HoldingsSection card={card} />
+          <DebtCard debt={card.debt} bookable={reservations} />
+          {reservations && <UpcomingBookings card={card} />}
+          {sells && <HoldingsSection card={card} />}
           <PaymentsSection card={card} />
           <DuplicateNotice duplicates={card.duplicates} onMerge={card.viewer.support ? undefined : mergeWith} />
         </SectionColumn>
         <SectionColumn>
-          <CreditRow card={card} />
+          {credit && <CreditRow card={card} />}
           <GroupsList card={card} />
-          <LimitCard card={card} />
-          <TrustedPayLater trusted={card.trustedPayLater} />
+          {reservations && (
+            <>
+              <LimitCard card={card} />
+              <TrustedPayLater trusted={card.trustedPayLater} />
+            </>
+          )}
           <NotesList card={card} />
         </SectionColumn>
       </Columns>
       {!card.viewer.support && (
         <>
-          <CardSale card={card} open={dialog === 'sell'} onClose={close} />
+          {sells && <CardSale card={card} open={dialog === 'sell'} onClose={close} />}
           <EditContactDialog card={card} open={dialog === 'contact'} onClose={close} />
           <BlockDialog card={card} open={dialog === 'block'} onClose={close} />
           <AnonymiseCustomerDialog card={card} open={dialog === 'anonymise'} onClose={close} />

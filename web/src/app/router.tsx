@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
+import { createBrowserRouter, Outlet, type RouteObject } from 'react-router'
 
 import { setSignInNavigator } from 'src/auth/oidc'
 import { RequireProfile } from 'src/auth/RequireProfile'
@@ -6,7 +6,7 @@ import { RequireSignIn } from 'src/auth/RequireSignIn'
 import { RequireStaff } from 'src/auth/RequireStaff'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { PageLoader } from 'src/components/PageLoader'
-import { productTabPath } from 'src/components/product-tabs/productTab'
+import { ProductsHomeRedirect } from 'src/components/product-tabs/ProductsHomeRedirect'
 import { MyPaymentsView } from 'src/features/account/MyPaymentsView'
 import { ProfileCompleteView } from 'src/features/account/ProfileCompleteView'
 import { ProfileView } from 'src/features/account/ProfileView'
@@ -375,7 +375,7 @@ export const appRoutes: RouteObject[] = [
             path: ADMIN_PRODUCTS_HOME_ROUTE,
             element: (
               <RequireModule anyOf={['passes', 'vouchers']}>
-                <Navigate to={productTabPath('passes')} replace />
+                <ProductsHomeRedirect />
               </RequireModule>
             ),
           },

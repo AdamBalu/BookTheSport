@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { CaptionNote } from 'src/components/CaptionNote'
 import {
@@ -26,19 +27,19 @@ import { Grow, Item } from '../card/CustomerCardView.styles'
 import { Section } from './MergeDialog.styles'
 
 import type { ReactNode } from 'react'
-import type { MergePreviewDto } from 'src/api/model'
+import type { CentreModulesDto, MergePreviewDto } from 'src/api/model'
 
 // "Do profilu … se přesune": a generic list of merge-preview's counts, in this order; a later card's step adds its
-// row here (and its copy), a zero row stays shown. Orders follow their bookings and get no row.
-const MOVE_ROWS: { key: string; icon: ReactNode }[] = [
-  { key: 'bookings', icon: <CalendarIcon /> },
-  { key: 'watches', icon: <BellIcon /> },
+// row here (and its copy), a zero row stays shown unless its module is off. Orders follow their bookings and get no row.
+const MOVE_ROWS: { key: string; icon: ReactNode; module?: keyof CentreModulesDto }[] = [
+  { key: 'bookings', icon: <CalendarIcon />, module: 'reservations' },
+  { key: 'watches', icon: <BellIcon />, module: 'reservations' },
   { key: 'memberships', icon: <StudentIcon /> },
   { key: 'notes', icon: <EditIcon /> },
-  { key: 'passes', icon: <TicketIcon /> },
-  { key: 'productMemberships', icon: <CardIcon /> },
-  { key: 'vouchers', icon: <TicketIcon /> },
-  { key: 'codeRedemptions', icon: <TagIcon /> },
+  { key: 'passes', icon: <TicketIcon />, module: 'passes' },
+  { key: 'productMemberships', icon: <CardIcon />, module: 'passes' },
+  { key: 'vouchers', icon: <TicketIcon />, module: 'vouchers' },
+  { key: 'codeRedemptions', icon: <TagIcon />, module: 'vouchers' },
 ]
 
 type MergeOutcomeProps = { preview: MergePreviewDto; survivor: string; duplicate: string }
@@ -60,6 +61,11 @@ const Change = ({ icon, title, caption }: { icon: ReactNode; title: string; capt
 export const MergeOutcome = ({ preview, survivor, duplicate }: MergeOutcomeProps) => {
   const { t } = useTranslation()
   const money = useMoney()
+  const modules = useCentreModules()
+  const moves = MOVE_ROWS.filter(
+    ({ key, module }) => module === undefined || modules[module] || (preview.moves[key] ?? 0) > 0,
+  )
+  const creditMoves = modules.credit || (preview.moves.creditMinor ?? 0) > 0
   const names = { survivor, duplicate }
   const from = preview.duplicate
   const changes = [
@@ -103,7 +109,7 @@ export const MergeOutcome = ({ preview, survivor, duplicate }: MergeOutcomeProps
           {t('customerMerge.moves', names)}
         </Typography>
         <ListSurface>
-          {MOVE_ROWS.map((row) => (
+          {moves.map((row) => (
             <Item key={row.key}>
               {row.icon}
               <Typography variant="body1" className="grow">
@@ -114,15 +120,17 @@ export const MergeOutcome = ({ preview, survivor, duplicate }: MergeOutcomeProps
               </Typography>
             </Item>
           ))}
-          <Item>
-            <WalletIcon />
-            <Typography variant="body1" className="grow">
-              {t('customerMerge.move.creditMinor')}
-            </Typography>
-            <Typography variant="subtitle1" className="count">
-              {money(preview.moves.creditMinor ?? 0)}
-            </Typography>
-          </Item>
+          {creditMoves && (
+            <Item>
+              <WalletIcon />
+              <Typography variant="body1" className="grow">
+                {t('customerMerge.move.creditMinor')}
+              </Typography>
+              <Typography variant="subtitle1" className="count">
+                {money(preview.moves.creditMinor ?? 0)}
+              </Typography>
+            </Item>
+          )}
         </ListSurface>
       </Section>
       {changes.length > 0 && (

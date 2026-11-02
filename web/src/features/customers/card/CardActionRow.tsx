@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { useCustomerCreditGet } from 'src/api/endpoints/credit/credit'
+import { useCentreModules } from 'src/centre/useCentre'
 import { TopUpDialog } from 'src/components/credit/TopUpDialog'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
@@ -23,16 +24,18 @@ export const CardActionRow = ({ card, onSell }: CardActionRowProps) => {
   const navigate = useNavigate()
   const [paying, setPaying] = useState(false)
   const [toppingUp, setToppingUp] = useState(false)
-  const reading = useCustomerCreditGet(card.id, { query: { enabled: !card.viewer.support } })
+  const modules = useCentreModules()
+  const readsCredit = modules.credit && !card.viewer.support
+  const reading = useCustomerCreditGet(card.id, { query: { enabled: readsCredit } })
   const { data: credit } = reading
-  const holding = useSkeletonHold(reading.isPending && !card.viewer.support)
+  const holding = useSkeletonHold(reading.isPending && readsCredit)
   const actions = card.viewer.support
     ? []
-    : cardActions.filter((action) => action.visible(card, holding ? undefined : credit))
+    : cardActions.filter((action) => action.visible(card, holding ? undefined : credit, modules))
   if (actions.length === 0) return null
   return (
     <ActionRow>
-      <CheckInAction customerId={card.id} />
+      {modules.reservations && modules.checkIn && <CheckInAction customerId={card.id} />}
       {actions.map((action) => (
         <CardPaperButton
           key={action.key}

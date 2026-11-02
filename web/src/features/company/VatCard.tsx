@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveSwitchAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
@@ -28,6 +29,7 @@ const NAMED_RATES: Partial<Record<string, readonly (readonly ['sport' | 'goods',
 // non-payer has no rates to read.
 export const VatCard = ({ company, writes }: { company: CompanyDto; writes: CompanyWrites }) => {
   const { t, i18n } = useTranslation()
+  const { reservations } = useCentreModules()
   const toggle = useRef<HTMLInputElement>(null)
   const [vatPayer, setVatPayer] = useState(company.vatPayer)
   const save = useFieldAutosave<boolean>({
@@ -87,9 +89,11 @@ export const VatCard = ({ company, writes }: { company: CompanyDto; writes: Comp
               </ReadRow>
             )}
           </div>
-          <Typography variant="caption" component="p">
-            {t('company.vat.perList')}
-          </Typography>
+          {reservations && (
+            <Typography variant="caption" component="p">
+              {t('company.vat.perList')}
+            </Typography>
+          )}
         </>
       )}
     </StackCard>

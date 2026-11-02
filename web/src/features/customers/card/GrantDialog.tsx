@@ -21,7 +21,12 @@ import { useCardRefresh } from './useCardRefresh'
 
 import type { CustomerCardDto } from 'src/api/model'
 
-type GrantDialogProps = { card: CustomerCardDto; open: boolean; onClose: () => void }
+type GrantDialogProps = {
+  card: CustomerCardDto
+  groups: CustomerCardDto['grantableGroups']
+  open: boolean
+  onClose: () => void
+}
 
 const EMPTY: GrantValues = { groupId: '', validUntil: '' }
 
@@ -29,7 +34,7 @@ const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase() + text.s
 
 // G-C6: add the customer to a group the viewer may grant (desk-verified, plus manual for a centre admin), with the
 // validity the group's rule gives today, or the document's expiry; a group already held is renewed instead.
-export const GrantDialog = ({ card, open, onClose }: GrantDialogProps) => {
+export const GrantDialog = ({ card, groups, open, onClose }: GrantDialogProps) => {
   const { t, i18n } = useTranslation()
   const copy = useCardCopy()
   const { grant, pending } = useGrantMembership(card.id, useCardRefresh(card.id))
@@ -38,7 +43,7 @@ export const GrantDialog = ({ card, open, onClose }: GrantDialogProps) => {
     defaultValues: EMPTY,
   })
   const groupId = useWatch({ control, name: 'groupId' })
-  const group = card.grantableGroups.find((candidate) => candidate.groupId === groupId)
+  const group = groups.find((candidate) => candidate.groupId === groupId)
   const held = group && currentMembership(card, group.groupId)
   const computed = group && grantValidUntil(group.validity, copy.today)
   const byDocument = group?.validity.kind === 'document'
@@ -73,7 +78,7 @@ export const GrantDialog = ({ card, open, onClose }: GrantDialogProps) => {
         name="groupId"
         label={t('customerCard.grant.group')}
         placeholder={t('customerCard.grant.pick')}
-        options={card.grantableGroups.map((option) => ({
+        options={groups.map((option) => ({
           value: option.groupId,
           label: option.name,
           caption: validityText(option.validity, i18n.language, t),

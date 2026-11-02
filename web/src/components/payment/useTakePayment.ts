@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 
 import { useDeskPaymentsGetDue, useDeskPaymentsRecord } from 'src/api/endpoints/payments/payments'
+import { useCentreModules } from 'src/centre/useCentre'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { parseMoney } from 'src/utils/money'
 
-import { DESK_TENDER_TILES } from './deskTenders'
+import { DESK_TENDER_TILES, deskTenderOn } from './deskTenders'
 import {
   allocateItems,
   type AmountEdit,
@@ -42,6 +43,7 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
   const [creditShortMinor, setCreditShortMinor] = useState<number | null>(null)
   const inFlight = useRef(false)
   const voucher = useVoucherTender()
+  const modules = useCentreModules()
   const clearDraft = () => {
     setEdits([])
     setTendered('')
@@ -53,7 +55,9 @@ export const useTakePayment = ({ open, query }: TakePaymentOptions) => {
   const totalMinor = sumDue(chosen)
   // Null for an anonymised person, who has no tile (credit design §8.3); nothing to draw leaves the tile unpickable.
   const creditMinor = due.data === undefined ? 0 : due.data.creditAvailableMinor
-  const tiles = DESK_TENDER_TILES.filter((tile) => tile.tender !== 'credit' || creditMinor !== null)
+  const tiles = DESK_TENDER_TILES.filter(
+    (tile) => deskTenderOn(tile.tender, modules) && (tile.tender !== 'credit' || creditMinor !== null),
+  )
   const tenders = tiles
     .map((tile) => tile.tender)
     .filter((tender) => picked.has(tender) && (tender !== 'credit' || (creditMinor ?? 0) > 0))

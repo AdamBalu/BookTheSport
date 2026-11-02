@@ -10,7 +10,7 @@ import {
   useCustomerGroupsUpdate,
 } from 'src/api/endpoints/customer-groups/customer-groups'
 import { mockupTokens } from 'src/app/tokens'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { ChoiceCards } from 'src/components/form/ChoiceCards'
@@ -55,6 +55,7 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const { timezone } = useCentre()
+  const { reservations, passes } = useCentreModules()
   const today = centreToday(timezone)
   const refresh = useGroupsRefresh()
   const create = useCustomerGroupsCreate()
@@ -159,7 +160,7 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
             raised
             threeInRow
             onChange={changeJoinRule}
-            options={JOIN_RULES.map((value) => ({
+            options={JOIN_RULES.filter((value) => value !== 'membership' || passes).map((value) => ({
               value,
               title: t(`customerGroups.joinRule.${value}`),
               caption: t(`customerGroups.joinOptionCaption.${value}`),
@@ -205,11 +206,13 @@ export const GroupDialog = ({ open, group, onClose }: GroupDialogProps) => {
       {group?.joinRule !== 'membership' && (
         <Typography variant="caption" component="p">
           {t(
-            group
-              ? 'customerGroups.dialog.editNote'
-              : joinRule === 'membership'
-                ? 'customerGroups.dialog.createMembershipNote'
-                : 'customerGroups.dialog.createNote',
+            `${
+              group
+                ? 'customerGroups.dialog.editNote'
+                : joinRule === 'membership'
+                  ? 'customerGroups.dialog.createMembershipNote'
+                  : 'customerGroups.dialog.createNote'
+            }${reservations ? '' : 'NoPrices'}`,
           )}
         </Typography>
       )}

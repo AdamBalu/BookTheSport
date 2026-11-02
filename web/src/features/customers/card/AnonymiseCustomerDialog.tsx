@@ -16,6 +16,7 @@ import {
 } from 'src/api/endpoints/reception-calendar/reception-calendar'
 import { mockupTokens } from 'src/app/tokens'
 import { useMe } from 'src/auth/useMe'
+import { useCentreModules } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { Avatar } from 'src/components/Avatar'
@@ -65,9 +66,10 @@ export const AnonymiseCustomerDialog = ({ card, open, onClose }: AnonymiseCustom
   const creditMinor = facts?.creditMinor ?? 0
   const passMinor = facts?.passMinor ?? 0
   const staff = useMe().data?.staff
+  const modules = useCentreModules()
   const [paying, setPaying] = useState(false)
   const credit = useCustomerCreditGet(card.id, {
-    query: { enabled: (facts?.payoutAllowed ?? false) && creditMinor > 0 && mayRefund(staff) },
+    query: { enabled: modules.credit && (facts?.payoutAllowed ?? false) && creditMinor > 0 && mayRefund(staff) },
   })
   const payable = facts?.payoutAllowed && mayRefund(staff) && (credit.data?.availableMinor ?? 0) > 0
   const close = () => {
@@ -175,7 +177,9 @@ export const AnonymiseCustomerDialog = ({ card, open, onClose }: AnonymiseCustom
         )}
         {!waiting && facts && !refused && (
           <>
-            <Typography variant="body1">{t('customers.anonymise.body')}</Typography>
+            <Typography variant="body1">
+              {t(modules.reservations ? 'customers.anonymise.body' : 'customers.anonymise.bodyNoBookings')}
+            </Typography>
             {debtMinor > 0 && (
               <>
                 <DebtSurface>

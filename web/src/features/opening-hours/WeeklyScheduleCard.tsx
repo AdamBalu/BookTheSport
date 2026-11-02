@@ -2,7 +2,7 @@ import { type Control, Controller, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { DangerTextButton } from 'src/components/DangerTextButton'
 import { DatePickerField } from 'src/components/date/DatePickerField'
@@ -56,6 +56,7 @@ export const WeeklyScheduleCard = ({
   const { t, i18n } = useTranslation()
   const ownHours = useWatch({ control, name: 'ownHours' })
   const { timezone } = useCentre()
+  const { reservations } = useCentreModules()
   const dayName = (index: number) => t(`openingHours.weekday.${String(WEEKDAYS[index])}`)
   const date = (day: string) => formatDates(day, day, { language: i18n.language, today }, t)
 
@@ -164,7 +165,11 @@ export const WeeklyScheduleCard = ({
           ))}
         </FollowedDays>
       )}
-      {!viewing && ownHours && <Typography variant="caption">{t('openingHours.week.footnote')}</Typography>}
+      {!viewing && ownHours && (
+        <Typography variant="caption">
+          {t(reservations ? 'openingHours.week.footnote' : 'openingHours.week.footnoteNoBooking')}
+        </Typography>
+      )}
       {viewing && (
         <div>
           <DangerTextButton variant="text" size="small" loading={deleting} onClick={onDelete}>

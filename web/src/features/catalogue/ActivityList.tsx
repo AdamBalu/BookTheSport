@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { Check, HiddenInput } from 'src/components/form/SelectableCard.styles'
 import { CheckIcon } from 'src/components/icons/icons'
@@ -24,6 +25,7 @@ type ActivityListProps = {
 // sports below, behind "Archivované (N)" (G5).
 export const ActivityList = ({ activities, archived, selectedId, onSelect }: ActivityListProps) => {
   const { t } = useTranslation()
+  const { reservations } = useCentreModules()
   const row = (activity: ActivityDto) => {
     const isArchived = activity.archivedAt !== null
     return (
@@ -42,7 +44,7 @@ export const ActivityList = ({ activities, archived, selectedId, onSelect }: Act
           <Typography variant="subtitle1" component="span" noWrap>
             {activity.name}
           </Typography>
-          <Typography variant="caption">{activityCaption(activity, t)}</Typography>
+          {reservations && <Typography variant="caption">{activityCaption(activity, t)}</Typography>}
         </RowText>
         {isArchived ? (
           <StatusBadge tone="neutral">{t('catalogue.archivedBadge')}</StatusBadge>

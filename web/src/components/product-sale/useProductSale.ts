@@ -10,14 +10,21 @@ import {
   useReceptionHoldingsGetShop,
 } from 'src/api/endpoints/holdings/holdings'
 import { useProductSalesSell } from 'src/api/endpoints/payments/payments'
+import { useCentreModules } from 'src/centre/useCentre'
 import { useCreditRefresh } from 'src/components/credit/useCreditRefresh'
-import { DESK_TENDER_TILES } from 'src/components/payment/deskTenders'
+import { DESK_TENDER_TILES, deskTenderOn } from 'src/components/payment/deskTenders'
 import { type AmountEdit, amountText, tenderAmounts, typedEdits } from 'src/components/payment/takePaymentDraft'
 import { useDeskPaymentPreview } from 'src/components/payment/useDeskPaymentPreview'
 import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiError'
 import { parseMoney } from 'src/utils/money'
 
-import type { DeskPaymentPreviewReqDto, DeskTender, ProductSaleTender } from 'src/api/model'
+import type {
+  CentreModulesDto,
+  DeskPaymentPreviewReqDto,
+  DeskTender,
+  ProductSaleTender,
+  ShopProductDto,
+} from 'src/api/model'
 
 type ProductSaleOptions = {
   open: boolean
@@ -30,6 +37,9 @@ type ProductSaleOptions = {
 const RENDER_POLL_MS = 3000
 
 const isSaleTender = (tender: DeskTender): tender is ProductSaleTender => tender !== 'voucher'
+
+const kindOn = ({ kind }: ShopProductDto, { passes, vouchers }: CentreModulesDto) =>
+  kind === 'gift_voucher' ? vouchers : passes
 
 // One open of the dialog (G-V9): the chosen product's price is the sum, split across the methods as in "Přijmout platbu",
 // its rounding and change from the same preview. A sale is paid on the spot: nothing else is offered.
@@ -47,9 +57,11 @@ export const useProductSale = ({ open, customerId, creditMinor, onSold }: Produc
   const [refusal, setRefusal] = useState<'company_incomplete' | 'not_on_sale' | null>(null)
   const [creditShortMinor, setCreditShortMinor] = useState<number | null>(null)
   const inFlight = useRef(false)
+  const modules = useCentreModules()
+  const sells = open && (modules.passes || modules.vouchers)
 
-  const shop = useReceptionHoldingsGetShop({ query: { enabled: open, refetchOnMount: 'always' } })
-  const products = shop.data ?? []
+  const shop = useReceptionHoldingsGetShop({ query: { enabled: sells, refetchOnMount: 'always' } })
+  const products = (shop.data ?? []).filter((candidate) => kindOn(candidate, modules))
   const product = products.find(({ id }) => id === chosenId) ?? null
   // "Platí od": today unless staff pick another day. A voucher has none.
   const validFrom = product?.startChoice ? (pickedStart ?? product.startChoice.earliest) : null
@@ -64,7 +76,7 @@ export const useProductSale = ({ open, customerId, creditMinor, onSold }: Produc
   const preparing = saved?.voucher?.state === 'preparing'
   const holdings = useReceptionHoldingsGetOfCustomer(customerId, {
     query: {
-      enabled: open,
+      enabled: sells,
       // The desk prepares a voucher right after the commit; the print button replaces the line when it is done.
       refetchInterval: ({ state }) =>
         preparing && state.data?.vouchers.find(({ id }) => id === saved.voucher?.id)?.state === 'preparing'
@@ -75,7 +87,9 @@ export const useProductSale = ({ open, customerId, creditMinor, onSold }: Produc
 
   const tiles = DESK_TENDER_TILES.filter(
     ({ tender }) =>
-      isSaleTender(tender) && (tender !== 'credit' || (creditMinor !== null && product?.kind !== 'gift_voucher')),
+      isSaleTender(tender) &&
+      deskTenderOn(tender, modules) &&
+      (tender !== 'credit' || (creditMinor !== null && product?.kind !== 'gift_voucher')),
   )
   const tenders = tiles
     .map((tile) => tile.tender)

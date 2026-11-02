@@ -1,5 +1,6 @@
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { TagIcon, UserIcon } from 'src/components/icons/icons'
 import { SectionColumn } from 'src/components/SectionColumn'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -19,6 +20,7 @@ import type { CustomerCardDto } from 'src/api/model'
 export const AnonymisedCard = ({ card, anonymisedAt }: { card: CustomerCardDto; anonymisedAt: string }) => {
   const copy = useCardCopy()
   const { t } = copy
+  const { reservations } = useCentreModules()
   const [year = '', month = ''] = card.customerSince.split('-')
   return (
     <>
@@ -47,7 +49,7 @@ export const AnonymisedCard = ({ card, anonymisedAt }: { card: CustomerCardDto; 
       <Columns>
         <SectionColumn>
           <DebtCard debt={card.debt} bookable={false} />
-          <UpcomingBookings card={card} />
+          {reservations && <UpcomingBookings card={card} />}
           <PaymentsSection card={card} readOnly />
         </SectionColumn>
         <SectionColumn>

@@ -9,6 +9,7 @@ import {
   useReceptionBookingsApplyPass,
   useReceptionBookingsReturnPass,
 } from 'src/api/endpoints/reception-bookings/reception-bookings'
+import { useCentreModules } from 'src/centre/useCentre'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import type { DeskDueItemDto, PassOfferDto } from 'src/api/model'
@@ -33,7 +34,12 @@ export const useDeskPassTiles = ({ items, onChanged }: DeskPassOptions) => {
   const apply = useReceptionBookingsApplyPass()
   const giveBack = useReceptionBookingsReturnPass()
   const charges = items.filter((item) => item.kind !== 'fee')
-  const bookingIds = [...new Set(charges.flatMap((item) => (item.bookingId === null ? [] : [item.bookingId])))]
+  const { reservations, passes } = useCentreModules()
+  // An old debt can name a booking after Rezervace went off: the pass routes need both modules.
+  const bookingIds =
+    reservations && passes
+      ? [...new Set(charges.flatMap((item) => (item.bookingId === null ? [] : [item.bookingId])))]
+      : []
   const options = useQueries({
     queries: bookingIds.map((bookingId) => getReceptionBookingsPassOptionsQueryOptions(bookingId)),
   })

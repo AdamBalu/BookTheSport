@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Card, Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { VerifyDocumentDialog } from 'src/components/group-membership/VerifyDocumentDialog'
 import { PlusIcon } from 'src/components/icons/icons'
@@ -16,13 +17,16 @@ import { useCardRefresh } from './useCardRefresh'
 
 import type { CustomerCardDto, CustomerMembershipDto } from 'src/api/model'
 
-// G-C6: the groups the customer is in today or later, "Přidat do skupiny" where the viewer may grant one.
+// G-C6: the groups the customer is in today or later, "Přidat do skupiny" where the viewer may grant one. With Studentský
+// status off a document's group is granted and verified no more; its members stay listed.
 export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
   const { t } = useCardCopy()
   const refresh = useCardRefresh(card.id)
   const [granting, setGranting] = useState(false)
   const [verifying, setVerifying] = useState<CustomerMembershipDto | null>(null)
-  const canGrant = !isReadOnlyCard(card) && card.grantableGroups.length > 0
+  const { studentStatus } = useCentreModules()
+  const grantable = card.grantableGroups.filter((group) => studentStatus || group.validity.kind !== 'document')
+  const canGrant = !isReadOnlyCard(card) && grantable.length > 0
   return (
     <Block>
       <BlockHead bare={!canGrant}>
@@ -49,7 +53,7 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
               key={membership.id}
               card={card}
               membership={membership}
-              documentGroup={isDocumentGroup(card, membership.groupId)}
+              documentGroup={studentStatus && isDocumentGroup(card, membership.groupId)}
               onVerify={() => {
                 setVerifying(membership)
               }}
@@ -66,6 +70,7 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
       {canGrant && (
         <GrantDialog
           card={card}
+          groups={grantable}
           open={granting}
           onClose={() => {
             setGranting(false)

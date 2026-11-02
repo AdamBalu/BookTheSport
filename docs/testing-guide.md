@@ -569,7 +569,7 @@ As `test-customer`, Squash on any day a week or more ahead, up to the booking wi
 
 ### Centrum bez rezervací ("Boulder Stěna", on `http://stena.localhost:4173`)
 
-Rezervace, Poukazy a slevové kódy, Kredit and Benefitní karty are off here; Permanentky, Online platby, Studentský status and Check-in are on. Every other centre has everything on. The screens that follow these switches land with this card's web tasks: until then this centre still shows the full menu, and only "What it holds" below is true.
+Rezervace, Poukazy a slevové kódy, Kredit and Benefitní karty are off here; Permanentky, Online platby, Studentský status and Check-in are on. Every other centre has everything on. The screens follow these switches: what a switched-off module owns isn't in the menu, on the customer's card or in a dialog.
 
 **What it holds:**
 
@@ -579,7 +579,7 @@ Rezervace, Poukazy a slevové kódy, Kredit and Benefitní karty are off here; P
 - **`test-reception`, `test-centre-admin`:** staff here too, with the same app codes as at Jih.
 - **At reception, with no account:** Hana Nová (a pass ending in 5 days and Měsíční členství), Filip Konečný (only a pass that ended 10 days ago), and today's two earlier entries: Ondřej Malý from "10 vstupů" and Karolína Veselá on Měsíční členství.
 
-**Where to look, once the web tasks are in:**
+**Where to look:**
 
 - [ ] **Signed out:** the home page has "Koupit" instead of "Rezervovat", with the three products. "1 vstup" reads "Koupíte na recepci". Under the tiles, one line says student status is verified at reception. No link anywhere offers a booking.
 - [ ] **As `test-customer`:** no calendar and no booking item in the navigation; the entry code is on the phone. Buying "10 vstupů" online goes through the test gateway and adds a pass.
@@ -588,8 +588,18 @@ Rezervace, Poukazy a slevové kódy, Kredit and Benefitní karty are off here; P
   - Hana Nová: asks what to take, with the membership first.
   - Filip Konečný: nothing to take, and says which pass ended when.
   - Ondřej Malý: says the entry was already taken today.
+- [ ] **As `test-reception`, a customer's card:** "Přijmout platbu" and "Prodat produkt"; no "Nová rezervace". No bookings, no history, no limit, no credit row. In a pass, "Odečíst vstup" on every service. "Přijmout platbu" and "Prodat produkt" offer Hotově and Terminál only. The ⋯ menu says "Zablokovat online nákupy", as that's what a block still stops. A verified student keeps "Ověřit: Studenti".
+- [ ] **The customer list:** no Kredit and no Rezervací column, and on a phone no credit figure.
+- [ ] **As `test-centre-admin`:**
+  - **Sporty** (`/admin/resources`): titled "Sporty", two sports with no captions, the selected one's name and ⋯ and one line, "Bez kurtů a rezervací. Vstup se odečítá z permanentky na recepci." No courts, no add-ons, no "Rezervuje se", no save button. "Nový sport" asks the sport and its name.
+  - **Otevírací doba:** the centre's week and "Výjimky". No court closures and no choice of court.
+  - **Produkty:** the tabs Permanentky and Členství, nothing else. A link to `/admin/products/vouchers`, `/codes` or `/credit`: the first two land on Permanentky, the last says the page isn't there. A pass's "Prodávat online" says "zaplatí kartou". A membership has no "Rezervovat dopředu" and no "Hodiny zdarma".
+  - **Skupiny zákazníků:** the caption doesn't speak of a price list. "Do konce platnosti dokladu" is still there, as Studentský status is on.
+  - **Firma a platby:** the gateway stays, as Online platby is on. "Sazbu jednotlivého ceníku…" is gone.
+- [ ] **A desk check with no phone:** the seed's fixed entry codes are `STENA_ENTRY_CODES` in `api/prisma/seed/stena.seed.ts`, one per seeded person. Feed one to the desk's scanner as if a phone showed it.
 - [ ] **As `test-platform-admin`:** the console lists Boulder Stěna with "Vypnuto: Rezervace, Poukazy a slevové kódy, Kredit, Benefitní karty". No off module reads "Vypnuto, ale".
 - [ ] **Fresh demo data:** `npm run seed` gives all of this back, including any entries you took today.
+- [ ] **Another combination, on a copy you can spare:** in the console's "Moduly", with Online platby off at a centre, "Firma a platby" is the documents alone and "Prodávat online" goes. With Kredit off, the card has no credit row and no "Dobít kredit", the dialogs no credit tile, and "Kam vrátit" is gone from a refund. With Passes and Poukazy off and Kredit on, "Produkty" is the credit settings with no tabs.
 
 ## 3. Coming next (not testable yet)
 

@@ -1,5 +1,6 @@
 import { IconButton, Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { EditIcon, MailIcon, PhoneIcon, StudentIcon, TagIcon, UserIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCustomerNumber } from 'src/utils/customerNumber'
@@ -31,9 +32,10 @@ export const CardHeader = ({ card, onEditContact, onSell, onBlock, onMerge, onAn
   const { t } = copy
   const number = t('customerCard.header.number', { number: formatCustomerNumber(card.customerNumber) })
   const [year = '', month = ''] = card.customerSince.split('-')
+  const { reservations, studentStatus } = useCentreModules()
   const groupBadges = card.groups.map((membership) => ({
     membership,
-    documentGroup: isDocumentGroup(card, membership.groupId),
+    documentGroup: studentStatus && isDocumentGroup(card, membership.groupId),
   }))
   return (
     <HeaderCard>
@@ -76,7 +78,11 @@ export const CardHeader = ({ card, onEditContact, onSell, onBlock, onMerge, onAn
           )}
           {(card.blocked !== null || card.debt.owedMinor > 0 || card.groups.length > 0) && (
             <Badges>
-              {card.blocked && <StatusBadge tone="danger">{t('customers.badge.blocked')}</StatusBadge>}
+              {card.blocked && (
+                <StatusBadge tone="danger">
+                  {t(reservations ? 'customers.badge.blocked' : 'customers.badge.blockedSales')}
+                </StatusBadge>
+              )}
               {groupBadges.map(({ membership, documentGroup }) => (
                 <StatusBadge key={membership.id} tone="accent">
                   {documentGroup && <StudentIcon />}

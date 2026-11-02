@@ -13,6 +13,7 @@ import { InfoIcon } from 'src/components/icons/icons'
 import { formatPhone } from 'src/utils/phone'
 
 import { blockSchema, type BlockValues } from './card.schema'
+import { useBlockCopy } from './useBlockCopy'
 import { useCardCopy } from './useCardCopy'
 import { useCardFeedback } from './useCardFeedback'
 
@@ -26,6 +27,7 @@ export const BlockDialog = ({ card, open, onClose }: BlockDialogProps) => {
   const copy = useCardCopy()
   const feedback = useCardFeedback(card.id)
   const block = useCustomerStandingBlock()
+  const blockCopy = useBlockCopy()
   const { control, handleSubmit, reset } = useForm<BlockValues>({
     resolver: zodResolver(blockSchema),
     defaultValues: { reason: '' },
@@ -35,16 +37,13 @@ export const BlockDialog = ({ card, open, onClose }: BlockDialogProps) => {
     onClose()
   }
   const onSubmit = handleSubmit(({ reason }) => {
-    block.mutate(
-      { customerId: card.id, data: { reason: reason.trim() } },
-      feedback(t('customerCard.toast.blocked'), close),
-    )
+    block.mutate({ customerId: card.id, data: { reason: reason.trim() } }, feedback(blockCopy.blocked, close))
   })
   return (
     <AppDialog
       open={open}
       onClose={close}
-      title={t('customerCard.block.title')}
+      title={blockCopy.title}
       onSubmit={(event) => void onSubmit(event)}
       submitLabel={t('customerCard.block.submit')}
       submitting={block.isPending}
@@ -66,7 +65,7 @@ export const BlockDialog = ({ card, open, onClose }: BlockDialogProps) => {
       <AdminNote tone="accent">
         <InfoIcon />
         <Typography variant="inherit" component="p">
-          {t('customerCard.block.note')}
+          {blockCopy.note}
         </Typography>
       </AdminNote>
     </AppDialog>

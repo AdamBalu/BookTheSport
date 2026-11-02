@@ -235,7 +235,8 @@
     },
     "roleShort": {
       "reception": "Rezervace a check-in",
-      "centre_admin": "Navíc nastavení a personál"
+      "centre_admin": "Navíc nastavení a personál",
+      "receptionNoBooking": "Práce na recepci"
     },
     "permission": {
       "refund": "Refundace",
@@ -544,7 +545,9 @@
     "MODULE_LIVE": "Modul teď nejde vypnout, ještě se v něm něco používá.",
     "MODULE_NEEDS": "Tento modul vyžaduje jiný, který je vypnutý.",
     "MODULE_CORE_REQUIRED": "Rezervace, nebo Permanentky a členství musí zůstat zapnuté.",
-    "TEST_MONEY_VOID_FAILED": "Obnovení se zastavilo: testovací peníze se nepodařilo vzít zpět."
+    "TEST_MONEY_VOID_FAILED": "Obnovení se zastavilo: testovací peníze se nepodařilo vzít zpět.",
+    "HOLD_LIMIT_REACHED": "Víc kurtů najednou mít rozpracovaných nejde. Dokončete nebo zrušte předchozí výběr.",
+    "BOOKING_BLOCKED": "Online rezervace a nákupy jsou pro vás teď pozastavené. Obraťte se prosím na recepci."
   },
   "components": {
     "select": {
@@ -1057,6 +1060,11 @@
       "on": "Má kurty a zákazníci ho najdou v rezervacích.",
       "off": "Bez kurtů a rezervací. Vstup se odečítá z permanentky na recepci.",
       "none": "Bez rezervací"
+    },
+    "sportsOnly": {
+      "caption": "Bez kurtů a rezervací. Vstup se odečítá z permanentky na recepci.",
+      "captionNoEntries": "Bez kurtů a rezervací.",
+      "loadError": "Sporty se nepodařilo načíst."
     }
   },
   "products": {
@@ -1132,7 +1140,8 @@
       "empty": "Zatím žádná permanentka.",
       "namePlaceholder": "např. Squash 10×",
       "onlineCaption": "Zákazník ji koupí v účtu a zaplatí kartou nebo kreditem",
-      "deskCaption": "Recepce ji prodá zákazníkovi na jeho kartě"
+      "deskCaption": "Recepce ji prodá zákazníkovi na jeho kartě",
+      "onlineCaptionNoCredit": "Zákazník ji koupí v účtu a zaplatí kartou"
     },
     "membership": {
       "new": "Nové členství",
@@ -1160,7 +1169,8 @@
       "hoursInvalid": "Zadejte počet hodin jako číslo, např. 2 nebo 1,5.",
       "hoursZero": "Zadejte počet hodin vyšší než 0.",
       "hoursTooLarge": "Počet hodin může být nejvýš 1 666.",
-      "freeHoursHint": "Počet vstupů se spočítá z nejkratší rezervace sportu."
+      "freeHoursHint": "Počet vstupů se spočítá z nejkratší rezervace sportu.",
+      "onlineCaptionNoCredit": "Zákazník ho koupí v účtu a zaplatí kartou"
     },
     "voucher": {
       "new": "Nový poukaz",
@@ -1230,7 +1240,8 @@
       "days": "Jak daleko dopředu",
       "daysInvalid": "Zadejte počet dnů od 1 do 365.",
       "daysUnit": "dnů"
-    }
+    },
+    "captionDesk": "Prodávají se na recepci"
   },
   "platform": {
     "brand": "BookTheSport",
@@ -1504,7 +1515,8 @@
       "deleteUpcoming": "Smazat nadcházející rozvrh",
       "ownHours": "Vlastní otevírací doba",
       "followsCentre": "Řídí se otevírací dobou centra",
-      "loadError": "Rozvrh se nepodařilo načíst."
+      "loadError": "Rozvrh se nepodařilo načíst.",
+      "footnoteNoBooking": "Změna platí od zvoleného dne. Dřívější dny se nemění."
     },
     "toast": {
       "saved": "Rozvrh je uložený.",
@@ -1584,7 +1596,8 @@
       "saved": "Uzavření je uložené.",
       "deleted": "Uzavření je odstraněné.",
       "startAtDayEnd": "Začátek ve 24:00 zadejte jako 0:00 následujícího dne."
-    }
+    },
+    "captionNoBooking": "Týdenní otevírací doba centra a výjimky z ní"
   },
   "customerGroups": {
     "title": "Skupiny zákazníků",
@@ -1674,7 +1687,10 @@
       "editNote": "Hotové rezervace, prodané permanentky a členství se nemění. Změna se zapíše do audit logu.",
       "create": "Vytvořit skupinu",
       "save": "Uložit změny",
-      "archive": "Archivovat skupinu"
+      "archive": "Archivovat skupinu",
+      "createNoteNoPrices": "Platnost se zákazníkovi nastaví při přidání do skupiny.",
+      "createMembershipNoteNoPrices": "Platnost určí koupené členství. Recepce do skupiny nepřidává.",
+      "editNoteNoPrices": "Prodané permanentky a členství se nemění. Změna se zapíše do audit logu."
     },
     "impact": {
       "title_one": "Týká se {{count}} zákazníka ve skupině",
@@ -1695,7 +1711,8 @@
       "documentNote": "Platnost dokladu zadává recepce při ověření, stávajícím ji proto nejde přepočítat.",
       "conflictCaption": "Přepočet by se některému zákazníkovi překryl s jeho dalším členstvím ve skupině",
       "loadError": "Dopad změny se nepodařilo načíst"
-    }
+    },
+    "captionNoPrices": "Kdo do skupiny patří a dokdy"
   },
   "pricing": {
     "weekday": {
@@ -2108,7 +2125,8 @@
       "googlePay": "Google Pay",
       "applePay": "Apple Pay",
       "bank": "Bankovní převod"
-    }
+    },
+    "captionNoGateway": "Údaje na dokladech"
   },
   "bookingRules": {
     "checkIn": {
@@ -2834,7 +2852,8 @@
       "confirmDone": "Anonymizováno",
       "done": "Profil je anonymizovaný.",
       "failed": "Anonymizace se nepovedla a nic se nezměnilo. Zkuste to znovu.",
-      "previewFailed": "Nepodařilo se načíst, co se stane. Zavřete dialog a zkuste to znovu."
+      "previewFailed": "Nepodařilo se načíst, co se stane. Zavřete dialog a zkuste to znovu.",
+      "bodyNoBookings": "Jméno a kontakty zmizí, poznámky a skupiny se smažou. Účetní záznamy zůstanou bez jména. Nelze to vrátit."
     },
     "search": {
       "label": "Hledat zákazníka",
@@ -2871,7 +2890,8 @@
       "more_one": "a {{count}} další",
       "more_few": "a {{count}} další",
       "more_many": "a {{count}} dalších",
-      "more_other": "a {{count}} dalších"
+      "more_other": "a {{count}} dalších",
+      "blockedSales": "Blokace online nákupů"
     },
     "new": {
       "title": "Nový zákazník",
@@ -2912,18 +2932,22 @@
       "unblock": "Odblokovat",
       "trust": "Povolit platbu později",
       "untrust": "Zrušit platbu později",
-      "merge": "Sloučit profily"
+      "merge": "Sloučit profily",
+      "blockSales": "Zablokovat online nákupy"
     },
     "blocked": {
       "title": "Online rezervace jsou zablokované",
-      "unblock": "Odblokovat"
+      "unblock": "Odblokovat",
+      "titleSales": "Online nákupy jsou zablokované"
     },
     "block": {
       "title": "Zablokovat online rezervace",
       "reason": "Důvod",
       "reasonHint": "Důvod uvidí jen personál centra.",
       "note": "Zákazník nebude moct rezervovat online. Na recepci zákazníka dál obsloužíte.",
-      "submit": "Zablokovat"
+      "submit": "Zablokovat",
+      "titleSales": "Zablokovat online nákupy",
+      "noteSales": "Zákazník nebude moct nakupovat online. Na recepci zákazníka dál obsloužíte."
     },
     "contact": {
       "title": "Upravit kontakt",
@@ -3005,7 +3029,8 @@
       "revoke": "Odebrat ze skupiny",
       "revokeTitle": "Odebrat ze skupiny {{name}}?",
       "revokeBody": "{{customer}} od dneška ztratí ceny skupiny {{name}}. Už potvrzené rezervace si svou cenu ponechají.",
-      "revokeConfirm": "Odebrat"
+      "revokeConfirm": "Odebrat",
+      "revokeBodyNoBooking": "{{customer}} od dneška nebude ve skupině {{name}}."
     },
     "grant": {
       "title": "Přidat do skupiny",
@@ -3069,7 +3094,9 @@
       "grantedUntil": "Přidáno do skupiny {{name}} do {{date}}.",
       "renewed": "Skupina {{name}} je obnovená.",
       "renewedUntil": "Skupina {{name}} platí do {{date}}.",
-      "revoked": "Odebráno ze skupiny {{name}}."
+      "revoked": "Odebráno ze skupiny {{name}}.",
+      "blockedSales": "Online nákupy jsou zablokované.",
+      "unblockedSales": "Online nákupy jsou zase povolené."
     }
   },
   "customersList": {

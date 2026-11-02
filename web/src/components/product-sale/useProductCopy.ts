@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { formatLocalDate } from 'src/utils/localTime'
 
@@ -18,19 +18,23 @@ export const useProductCopy = () => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const { currency } = useCentre()
+  const { reservations } = useCentreModules()
   const date = (day: string) => formatLocalDate(day, i18n.language, true)
+  // Prices, how far ahead and free hours all say what a membership does for bookings: with none, nothing to say.
   const perks = (horizonDays: number | null, freeMinutes: number | null) =>
-    [
-      t('holdings.memberPrices'),
-      ...(horizonDays === null ? [] : [t('holdings.horizon', { count: horizonDays })]),
-      ...(freeMinutes === null
-        ? []
-        : [
-            freeMinutes % MINUTES_PER_HOUR === 0
-              ? t('holdings.freeHours', { count: freeMinutes / MINUTES_PER_HOUR })
-              : t('holdings.freeMinutes', { count: freeMinutes }),
-          ]),
-    ].join(SEPARATOR)
+    !reservations
+      ? ''
+      : [
+          t('holdings.memberPrices'),
+          ...(horizonDays === null ? [] : [t('holdings.horizon', { count: horizonDays })]),
+          ...(freeMinutes === null
+            ? []
+            : [
+                freeMinutes % MINUTES_PER_HOUR === 0
+                  ? t('holdings.freeHours', { count: freeMinutes / MINUTES_PER_HOUR })
+                  : t('holdings.freeMinutes', { count: freeMinutes }),
+              ]),
+        ].join(SEPARATOR)
   const validity = ({ validityMonths, validUntilDate }: ShopProductDto) => {
     if (validUntilDate !== null) return t('productSale.validUntil', { date: date(validUntilDate) })
     return validityMonths === null ? null : t('productSale.validMonths', { count: validityMonths })
@@ -59,7 +63,7 @@ export const useProductCopy = () => {
             ? t('productSale.startsOn', { date: date(chosen.startsOn) })
             : t('productSale.membershipDates', { from: date(chosen.startsOn), to: date(chosen.endsOn) })
       if (product.kind === 'membership') {
-        if (chosenDates !== null) return [chosenDates, perks(product.horizonDays, product.freeMinutes)]
+        if (chosenDates !== null) return [chosenDates, perks(product.horizonDays, product.freeMinutes)].filter(Boolean)
         const running = holdings?.memberships
           .filter(
             ({ groupName, state }) =>
@@ -77,7 +81,7 @@ export const useProductCopy = () => {
                   to: date(product.endsOnIfBought),
                 })
               : null
-        return [dates, perks(product.horizonDays, product.freeMinutes)].filter((line) => line !== null)
+        return [dates, perks(product.horizonDays, product.freeMinutes)].filter((line) => line !== null && line !== '')
       }
       const items = product.items
         .map(({ uses, activityName }) => `${String(uses)}× ${activityName.toLocaleLowerCase(i18n.language)}`)

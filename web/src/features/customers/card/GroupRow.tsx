@@ -3,6 +3,7 @@ import { Typography } from '@mui/material'
 
 import { useCustomerMembershipsRevoke } from 'src/api/endpoints/customer-desk/customer-desk'
 import { mockupTokens } from 'src/app/tokens'
+import { useCentreModules } from 'src/centre/useCentre'
 import { ShieldIcon, StudentIcon, UsersIcon } from 'src/components/icons/icons'
 
 import { ConfirmDialog } from './ConfirmDialog'
@@ -30,6 +31,7 @@ export const GroupRow = ({ card, membership, documentGroup, onVerify }: GroupRow
   const revoke = useCustomerMembershipsRevoke()
   const [confirming, setConfirming] = useState(false)
   const staff = !isReadOnlyCard(card)
+  const { reservations } = useCentreModules()
   const name = membership.groupName
   const granted = copy.instantDate(membership.grantedAt)
   const origin = {
@@ -83,7 +85,10 @@ export const GroupRow = ({ card, membership, documentGroup, onVerify }: GroupRow
           <ConfirmDialog
             open={confirming}
             title={t('customerCard.groups.revokeTitle', { name })}
-            body={t('customerCard.groups.revokeBody', { customer: `${card.firstName} ${card.lastName}`, name })}
+            body={t(reservations ? 'customerCard.groups.revokeBody' : 'customerCard.groups.revokeBodyNoBooking', {
+              customer: `${card.firstName} ${card.lastName}`,
+              name,
+            })}
             confirmLabel={t('customerCard.groups.revokeConfirm')}
             pending={revoke.isPending}
             onConfirm={confirmRevoke}

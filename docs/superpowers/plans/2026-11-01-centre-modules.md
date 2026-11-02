@@ -648,6 +648,14 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T14: the credit read for the sale's tile is off with Kredit off, as `GET /customers/:id/credit` would answer `MODULE_OFF` and reload the page. `CardSale` still reads it unconditionally: T15's to look at.
 - T14: `e2e/web/specs/entry-desk.spec.ts` sells to a new customer created from the search on each walk, so the four walks (two widths, two themes) read one seed, and `Filip` stays a read-only `nothing` with an ended pass. It also fails on any `MODULE_OFF` answer during the walk, which is Review Focus 7 for this screen.
 - T14: the panel takes the focus when its state changes and the focus has fallen to the page: the button just pressed goes with its state ("Vrátit vstup"), and on a phone width a sheet with no focus inside doesn't close on Esc.
+- T15: nothing a switched-off module owns stays in a shared screen, wider than §9.5's rows, as nothing off may be visible to staff. The customers list drops its Kredit and Rezervací columns and the phone's credit figure, each by its own flag.
+- T15: `ResourcesView` picks between two whole pages rather than disabling queries: `SportsCatalogue` never mounts a courts read. `OpeningHoursView` does the same. `useXxx` with `enabled: false` reads as pending, and a page of `reservations && isPending` is what would go wrong next.
+- T15: a block stays with Rezervace off, as `online-standing` also stops an online sale and an existing block needs a way off. It names the sale (`useBlockCopy`), in the menu, dialog, banner, toasts and badge. Pay later and the BKG-7 limit go, as their routes are `all(reservations)`.
+- T15: `MergeOutcome` hides a row of an off module only at zero: a merge moving old bookings has to say so.
+- T15: a membership reads no perks with Rezervace off: member prices, how far ahead and free hours all describe bookings. Its editor keeps those values stored and hides the fields, as off writes nothing.
+- T15: `ValidityFields` keeps "Do konce platnosti dokladu" on a group that already has it with Studentský status off, or the select has no value to show. A group by membership can't be created with Permanentky off, as nothing would feed it.
+- T15: `useDeskPassTiles` asks for no pass options without both `reservations` and `passes`, as an old debt can name a booking after Rezervace went off.
+- T15: `deskTenderOn` filters the tiles by flag as well as by the server's null, so the two can't disagree for the 60 s of a switch.
 
 ### Deviations
 
@@ -704,6 +712,10 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T14: the blocked notice also shows on `already_today` and `nothing`, where the answer carries `blocked` too. §9.6 has it on `choose`; reception decides there as well.
 - T14: copy §11 lacks: `entries.option.*` (T10's drawn dropdown text, plus "bez omezení" for a pass with no end, as G-CM10 draws), `entries.today.heading` "Dnes" (G-CM13's loading and failed frames), `entries.today.retry`, `entries.today.rowCaption`, `entries.today.undoFor` "Vrátit vstup: {{name}}" (each row's accessible name, or every row reads "Vrátit"). Notes reuse `checkIn.confirmation.*`, so a valid status reads "Studenti: platné do …" as at check-in, not G-CM9's "platný".
 - T14: beyond the plan's file list: `features/check-in/CheckInPage.tsx` (the route's choice), `components/check-in/ResultSkeleton.tsx` (out of `CheckInPanel`, with its label as a prop), `TimeColumn` in `CheckInView.styles.ts` (out of `ArrivalsList`, second occurrence), `useProductSale.ts`, `src/test/mocks/entries.mock.ts`, `e2e/spec-map.json`. `CheckInShell.tsx` is unchanged: T11 landed it.
+- T15: most tests are in `features/modulesOff.test.tsx` and `CustomerCardModules.test.tsx`, not beside each screen as the plan has it: the existing suites' helpers take no centre, and one `it.each` per screen reads better than threading it through each.
+- T15: copy §11 lacks, added: `catalogue.sportsOnly.*`, `products.captionDesk`, `products.{pass,membership}.onlineCaptionNoCredit`, `openingHours.captionNoBooking`, `openingHours.week.footnoteNoBooking`, `customerGroups.captionNoPrices`, `customerGroups.dialog.*NoPrices`, `company.captionNoGateway`, `customers.anonymise.bodyNoBookings`, `customers.badge.blockedSales`, `customerCard.*Sales`, `customerCard.groups.revokeBodyNoBooking`, `staff.roleShort.receptionNoBooking`. Also `errors.HOLD_LIMIT_REACHED` (no count) and `errors.BOOKING_BLOCKED`, which `ErrorCode` has and no locale did.
+- T15: G-CM14's caption promises "Vstup se odečítá z permanentky na recepci" only with Permanentky and Check-in on; otherwise it reads "Bez kurtů a rezervací."
+- T15: `AllowanceLine` wraps instead of breaking a word: with "Odečíst vstup" on every service, a phone split "Bouldering" mid-word. It also applies at an all-on centre, where the same row showed the same break on a non-bookable service.
 
 ### Tradeoffs
 
@@ -714,6 +726,7 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T9: `ImportCliModule` now boots the domain modules `ModuleLiveModule` reaches through `SettlementModule` (booking, products, customer data, Keycloak admin and others), every command, `golive` or not. It adds no boot hook: `OnApplicationBootstrap` is on the snapshot sweep only, whose module isn't in the graph, and no schedule module is loaded.
 - T9: the gate's read and its row lock are two transactions, as §5's switch is. A staff write landing between them is what §5's 60 s window already accepts, and an off module refuses it anyway.
 - T13: `G-CM7` draws "1 vstup · Koupíte na recepci" in the passes page's Koupit, but `GET /me/products/at-desk` answers `[]` where a gateway is, so at `stena` the desk's product shows on the home page and not on the passes page. The API's rule is T3's; left as it is.
+- T15: what staff can still see of an off module, left on purpose: the look editor's preview draws a booking; the audit log's "Rezervace" filter, as old records exist; the customer export's columns from the api; `customerMerge`'s "Blokace online rezervací se přenese"; the gateway's go-live dialog counting bookings and credit; `customers.anonymise.upcoming` and the debt wording on old bookings, which only old data reaches; the nav's "Firma a platby" with Online platby off. None asks a refused route.
 
 ### Open questions
 

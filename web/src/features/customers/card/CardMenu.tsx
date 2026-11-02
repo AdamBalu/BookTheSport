@@ -5,12 +5,14 @@ import { MenuItem } from '@mui/material'
 import { mockupTokens } from 'src/app/tokens'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
+import { useCentreModules } from 'src/centre/useCentre'
 import { DownloadIcon, LockIcon, ShieldIcon, UserIcon, UsersIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
 import { mayExport } from '../mayExport'
 import { DangerItem } from './CustomerCardView.styles'
+import { useBlockCopy } from './useBlockCopy'
 import { useCustomerDataDownload } from './useCustomerDataDownload'
 import { useStandingActions } from './useStandingActions'
 
@@ -34,6 +36,8 @@ export const CardMenu = ({ card, onBlock, onMerge, onAnonymise }: CardMenuProps)
   const admin = card.viewer.role !== null && hasStaffRole(card.viewer.role, 'centre_admin')
   const canExport = mayExport(useMe().data?.staff)
   const download = useCustomerDataDownload(card.id)
+  const { reservations } = useCentreModules()
+  const blockCopy = useBlockCopy()
   const close = () => {
     setAnchor(null)
   }
@@ -68,9 +72,9 @@ export const CardMenu = ({ card, onBlock, onMerge, onAnonymise }: CardMenuProps)
           }}
         >
           <LockIcon />
-          {t(card.blocked ? 'customerCard.menu.unblock' : 'customerCard.menu.block')}
+          {card.blocked ? t('customerCard.menu.unblock') : blockCopy.menu}
         </MenuItem>
-        {admin && (
+        {admin && reservations && (
           <MenuItem
             onClick={() => {
               close()

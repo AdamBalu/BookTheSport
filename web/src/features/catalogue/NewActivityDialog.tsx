@@ -7,7 +7,7 @@ import { Typography } from '@mui/material'
 
 import { useActivitiesCreate, useActivitiesUpdate } from 'src/api/endpoints/catalogue/catalogue'
 import { mockupTokens } from 'src/app/tokens'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { FormSelectField } from 'src/components/form/FormSelectField'
 import { FormSwitchRow } from 'src/components/form/FormSwitchRow'
@@ -43,6 +43,7 @@ export const NewActivityDialog = ({ open, editing, onClose, onCreated }: NewActi
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const { defaultLanguage } = useCentre()
+  const { reservations } = useCentreModules()
   const refresh = useCatalogueRefresh()
   const create = useActivitiesCreate()
   const update = useActivitiesUpdate()
@@ -143,7 +144,7 @@ export const NewActivityDialog = ({ open, editing, onClose, onCreated }: NewActi
         inputRef={nameInput}
         onSurface
       />
-      {sport === CUSTOM_SPORT && (
+      {reservations && sport === CUSTOM_SPORT && (
         <ListSurface>
           <FormSwitchRow
             control={control}
@@ -153,7 +154,7 @@ export const NewActivityDialog = ({ open, editing, onClose, onCreated }: NewActi
           />
         </ListSurface>
       )}
-      {!editing && (
+      {reservations && !editing && (
         <>
           <FormSelectField
             control={control}

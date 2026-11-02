@@ -3,7 +3,7 @@ import { generatePath } from 'react-router'
 import { Typography } from '@mui/material'
 
 import { CUSTOMER_ROUTE } from 'src/app/routes'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { HitBadges } from 'src/components/customer-search/HitBadges'
 import { useHitBadges } from 'src/components/customer-search/useHitBadges'
@@ -42,11 +42,12 @@ const useContactLine = () => {
       : (row.email ?? t('customers.hit.number', { number: formatCustomerNumber(row.customerNumber) }))
 }
 
-// G-KC6's phone frame: who with one contact and the credit; a row opens the card.
+// G-KC6's phone frame: who with one contact and, with Kredit on, the credit; a row opens the card.
 const CustomerCards = ({ rows, busy }: { rows: CustomerRowDto[]; busy: boolean }) => {
   const { t } = useTranslation()
   const money = useMoney()
   const contact = useContactLine()
+  const { credit } = useCentreModules()
   return (
     <ListSurface aria-label={t('customers.title')} aria-busy={busy}>
       {rows.map((row) => (
@@ -59,9 +60,11 @@ const CustomerCards = ({ rows, busy }: { rows: CustomerRowDto[]; busy: boolean }
               {contact(row)}
             </Typography>
           </CardLines>
-          <CardCredit variant="subtitle1" component="span">
-            {money(row.creditMinor)}
-          </CardCredit>
+          {credit && (
+            <CardCredit variant="subtitle1" component="span">
+              {money(row.creditMinor)}
+            </CardCredit>
+          )}
           <ChevronRightIcon />
         </ListRowLink>
       ))}
@@ -70,13 +73,15 @@ const CustomerCards = ({ rows, busy }: { rows: CustomerRowDto[]; busy: boolean }
 }
 
 // The table of screen-admin-customers (G-KC6): who with one contact, the badges, the credit, the last visit and the
-// bookings ever confirmed; a row opens the card. On a phone, the list of the phone frame.
+// bookings ever confirmed, each money and booking column only with its module on; a row opens the card. On a phone, the
+// list of the phone frame.
 export const CustomersTable = ({ rows, busy }: { rows: CustomerRowDto[]; busy: boolean }) => {
   const { t } = useTranslation()
   const badgesOf = useHitBadges()
   const visit = useVisitLabel()
   const money = useMoney()
   const contact = useContactLine()
+  const { credit, reservations } = useCentreModules()
   if (useSheetLayout()) return <CustomerCards rows={rows} busy={busy} />
   return (
     <TableFrame>
@@ -85,13 +90,17 @@ export const CustomersTable = ({ rows, busy }: { rows: CustomerRowDto[]; busy: b
           <tr>
             <th scope="col">{t('customersList.column.customer')}</th>
             <th scope="col">{t('customersList.column.groups')}</th>
-            <th scope="col" className="num">
-              {t('customersList.column.credit')}
-            </th>
+            {credit && (
+              <th scope="col" className="num">
+                {t('customersList.column.credit')}
+              </th>
+            )}
             <th scope="col">{t('customersList.column.lastVisit')}</th>
-            <th scope="col" className="num">
-              {t('customersList.column.bookings')}
-            </th>
+            {reservations && (
+              <th scope="col" className="num">
+                {t('customersList.column.bookings')}
+              </th>
+            )}
             <th aria-hidden />
           </tr>
         </thead>
@@ -115,9 +124,9 @@ export const CustomersTable = ({ rows, busy }: { rows: CustomerRowDto[]; busy: b
                     <Typography variant="caption">{NONE}</Typography>
                   )}
                 </td>
-                <td className="num">{money(row.creditMinor)}</td>
+                {credit && <td className="num">{money(row.creditMinor)}</td>}
                 <td>{visit(row.lastVisitDate)}</td>
-                <td className="num">{row.bookingCount}</td>
+                {reservations && <td className="num">{row.bookingCount}</td>}
                 <td className="chevron" aria-hidden>
                   <ChevronRightIcon />
                 </td>

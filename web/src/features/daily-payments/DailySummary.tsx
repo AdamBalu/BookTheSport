@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Avatar } from 'src/components/Avatar'
 import { MoneyLine, Rule } from 'src/components/booking-fees/FeeDialogParts.styles'
@@ -27,6 +28,7 @@ const METHOD_ROWS = [
 export const DailySummary = ({ day }: { day: DailyPaymentsDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
+  const { onlinePayments } = useCentreModules()
   const counts = ({ count, refundCount, testCount = 0 }: { count: number; refundCount: number; testCount?: number }) =>
     [
       t('dailyPayments.count.payments', { count }),
@@ -46,7 +48,8 @@ export const DailySummary = ({ day }: { day: DailyPaymentsDto }) => {
             const sum = day.byMethod.find((row) => row.method === method)
             if (!sum) return null
             const credit = method === 'credit'
-            if ((credit || method === 'voucher') && sum.count + sum.refundCount === 0) return null
+            const optional = credit || method === 'voucher' || (method === 'online' && !onlinePayments)
+            if (optional && sum.count + sum.refundCount === 0) return null
             return (
               <SumRow key={method}>
                 <Icon />

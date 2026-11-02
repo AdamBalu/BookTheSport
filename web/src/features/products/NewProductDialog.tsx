@@ -9,7 +9,7 @@ import { useProductsCreate } from 'src/api/endpoints/products/products'
 import { productsCreateBodyItemsMax } from 'src/api/zod/products/products.zod'
 import { ADMIN_CUSTOMER_GROUPS_ROUTE } from 'src/app/routes'
 import { mockupTokens } from 'src/app/tokens'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { AppDialog } from 'src/components/AppDialog'
 import { Button } from 'src/components/Button'
 import { DatePickerField } from 'src/components/date/DatePickerField'
@@ -125,6 +125,7 @@ const ItemRows = ({ control }: { control: Control<NewProductValues> }) => {
 // there is nothing to create yet, and the link goes to the groups.
 export const NewProductDialog = ({ open, kind, onClose, onCreated }: NewProductDialogProps) => {
   const { t, i18n } = useTranslation()
+  const { onlinePayments } = useCentreModules()
   const { enqueueSnackbar } = useSnackbar()
   const { currency, timezone } = useCentre()
   const refresh = useProductsRefresh()
@@ -287,7 +288,7 @@ export const NewProductDialog = ({ open, kind, onClose, onCreated }: NewProductD
         </EditorGrid>
       )}
       <ListSurface>
-        <FormSwitchRow control={control} name="soldOnline" title={t('products.soldOnline')} />
+        {onlinePayments && <FormSwitchRow control={control} name="soldOnline" title={t('products.soldOnline')} />}
         <FormSwitchRow control={control} name="soldAtDesk" title={t('products.soldAtDesk')} />
       </ListSurface>
     </AppDialog>
