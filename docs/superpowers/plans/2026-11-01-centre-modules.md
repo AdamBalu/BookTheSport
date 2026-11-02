@@ -716,6 +716,10 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T15: copy §11 lacks, added: `catalogue.sportsOnly.*`, `products.captionDesk`, `products.{pass,membership}.onlineCaptionNoCredit`, `openingHours.captionNoBooking`, `openingHours.week.footnoteNoBooking`, `customerGroups.captionNoPrices`, `customerGroups.dialog.*NoPrices`, `company.captionNoGateway`, `customers.anonymise.bodyNoBookings`, `customers.badge.blockedSales`, `customerCard.*Sales`, `customerCard.groups.revokeBodyNoBooking`, `staff.roleShort.receptionNoBooking`. Also `errors.HOLD_LIMIT_REACHED` (no count) and `errors.BOOKING_BLOCKED`, which `ErrorCode` has and no locale did.
 - T15: G-CM14's caption promises "Vstup se odečítá z permanentky na recepci" only with Permanentky and Check-in on; otherwise it reads "Bez kurtů a rezervací."
 - T15: `AllowanceLine` wraps instead of breaking a word: with "Odečíst vstup" on every service, a phone split "Bouldering" mid-word. It also applies at an all-on centre, where the same row showed the same break on a non-bookable service.
+- After close: `MY_ORDER_ROUTE` needs `reservations`, as `MY_BOOKING_ROUTE` does: §9.1's table doesn't name it, and with Rezervace off an old order link showed a code and a cancel that answer `MODULE_OFF`.
+- After close: on a multi-court order card a no-show court adds no payment badge, only "Dluh" from its fee, as its own card does: measured on the real stack, `payment.outstandingMinor` holds the fee (order 220 Kč due, fee 220 Kč due), so the card read "Na recepci · 220 Kč" and "Dluh 220 Kč" for one debt. Web only.
+- After close: with a kind's module off, a live holding the race of §5 left keeps its row, as it says what is left, and loses its actions: print, PDF and void with Poukazy off; "Odečíst vstup", void and adjust with Permanentky off. Ended rows never had actions.
+- After close: `BookingPicker`'s sport dropdown is `uncapped` up to `SEARCH_THRESHOLD`, as `ActivitySelect` since `e28c4424`.
 
 ### Tradeoffs
 
