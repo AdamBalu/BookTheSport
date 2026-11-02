@@ -49,12 +49,22 @@ const seeded = (
   [slotMinutes, minMinutes, maxMinutes]: [number, number, number],
   offeredMinutes: number[],
   defaultPickMode: string,
-  derived: { resourceCount: number; surfaces: string[]; season?: { startMmdd: number; endMmdd: number } },
+  {
+    sportPreset,
+    racket,
+    ...derived
+  }: {
+    sportPreset: string
+    racket: boolean
+    resourceCount: number
+    surfaces: string[]
+    season?: { startMmdd: number; endMmdd: number }
+  },
 ) => ({
   id,
   name,
-  sportPreset: null as string | null,
-  racket: false,
+  sportPreset,
+  racket,
   sortOrder,
   slotMinutes,
   minMinutes,
@@ -72,27 +82,39 @@ const seeded = (
 })
 
 const SQUASH = seeded(ACT.squash, 'Squash', 0, [30, 30, 120], [30, 60, 90, 120], 'calendar', {
+  sportPreset: 'squash',
+  racket: true,
   resourceCount: 6,
   surfaces: ['wood'],
 })
 const BADMINTON = seeded(ACT.badminton, 'Badminton', 1, [30, 60, 120], [60, 90, 120], 'time_slots', {
+  sportPreset: 'badminton',
+  racket: true,
   resourceCount: 4,
   surfaces: [],
 })
 const PADEL = seeded(ACT.padel, 'Padel', 2, [30, 60, 90], [60, 90], 'time_slots', {
+  sportPreset: 'padel',
+  racket: true,
   resourceCount: 2,
   surfaces: ['artificial_grass'],
 })
 const TENIS = seeded(ACT.tenis, 'Tenis', 3, [60, 60, 120], [60, 120], 'calendar', {
+  sportPreset: 'tennis',
+  racket: true,
   resourceCount: 5,
   surfaces: ['clay', 'carpet', 'concrete'],
 })
 const BEACH = seeded(ACT.beach, 'Beach volejbal', 4, [60, 60, 120], [60, 120], 'calendar', {
+  sportPreset: 'beach_volleyball',
+  racket: false,
   resourceCount: 2,
   surfaces: ['sand'],
   season: { startMmdd: 501, endMmdd: 930 },
 })
 const NOHEJBAL = seeded(ACT.nohejbal, 'Nohejbal', 5, [60, 60, 120], [60, 120], 'calendar', {
+  sportPreset: 'nohejbal',
+  racket: false,
   resourceCount: 1,
   surfaces: ['concrete'],
 })

@@ -328,7 +328,7 @@ describe('CalendarController', () => {
       expect(squash).toEqual({
         id: ACT.squash,
         name: 'Squash',
-        sportPreset: null,
+        sportPreset: 'squash',
         slotMinutes: 30,
         minMinutes: 30,
         maxMinutes: 120,

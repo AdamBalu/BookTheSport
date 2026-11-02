@@ -370,8 +370,9 @@ describe('BookingHoldsExpireTask', () => {
       [{ id: JIH, timezone: 'Europe/Prague' }, 200],
       [{ id: JIH, timezone: 'Europe/Prague' }, 200],
       [{ id: CENTRE_IDS.skript, timezone: 'Europe/Prague' }, 200],
+      [{ id: CENTRE_IDS.vychod, timezone: 'Europe/Prague' }, 200],
     ])
-    expect(await Promise.all(batches.mock.results.map((r) => r.value as Promise<number>))).toEqual([200, 1, 0])
+    expect(await Promise.all(batches.mock.results.map((r) => r.value as Promise<number>))).toEqual([200, 1, 0, 0])
     const left = await onJih((tx) => tx.booking.count({ where: { centreId: JIH, status: 'held' } }))
     expect({ expired: many, left }).toEqual({ expired: 201, left: 0 })
     expect(await outbox(JIH)).toHaveLength(201)

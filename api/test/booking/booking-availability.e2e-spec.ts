@@ -267,7 +267,7 @@ describe('BookingAvailabilityController', () => {
       expect(body[0]).toEqual({
         id: ACT.squash,
         name: 'Squash',
-        sportPreset: null,
+        sportPreset: 'squash',
         slotMinutes: 30,
         offeredMinutes: [30, 60, 90, 120],
         defaultMinutes: 60,
