@@ -699,7 +699,42 @@ export const mockupTokens = {
   // Checkout's skeleton: the payment methods, the passes and codes, the note card and the summary card.
   checkoutBones: { methods: 162, tenders: 234, note: 76, summary: 102, summaryPhone: 114 },
   // The wallet's skeleton: the top-up's amount field under its chips.
-  wallet: { skeletonAmountField: 100, skeletonDockBalance: 120 },
+  wallet: {
+    skeletonAmountField: 100,
+    skeletonDockBalance: 120,
+    skeletonDockAction: 124,
+    // The phone's dock row: the button's own height and this above and below it make 64 px.
+    dockRowInset: 6,
+    // Below this the scroll is a finger's noise, not a direction.
+    dockAwayDelta: 12,
+    resultColumn: 420,
+    momentMark: 88,
+    momentMarkGap: 6,
+    momentRingScale: 1.42,
+    momentRingFrom: 0.55,
+    momentRingWidth: 3,
+    momentSettleScale: 1.06,
+    momentLandScale: 1.04,
+    momentTrack: 22,
+    momentPlusRise: 6,
+    heroFigure: 44,
+    plusInk: 18,
+    dockAway: 220,
+    // A top-up's success (G-KC2): the circle fills, the check draws in it, one ring leaves as it lands, and the balance
+    // counts up beginning under the ring. Each is [delay, duration] from the moment the page knows the money is here.
+    moment: {
+      fill: [0, 420],
+      check: [260, 340],
+      settle: [500, 320],
+      ring: [500, 440],
+      card: [160, 470],
+      count: [460, 1050],
+      land: 340,
+      fillEase: 'cubic-bezier(.3,1.3,.5,1)',
+      drawEase: 'cubic-bezier(.65,0,.3,1)',
+      ringEase: 'cubic-bezier(.2,.6,.3,1)',
+    },
+  },
   dailyPayments: {
     skeletonDrawer: 120,
     summaryColumn: 360,

@@ -151,6 +151,10 @@ Layout uses the full width available, then gives components air through `gap` an
 2. **Confirm.** The button keeps its width: it reserves the wider of its two labels from the start, so the success state never shifts the layout (owner). The label fades out over 160 ms; the button calms into `success-tint` with accent-dark text; the new label (a check and "Booked") rises in over `enter-duration`.
 3. **Number glide.** A changing number (price, total, balance) counts to its new value over `enter-duration` with an ease-out curve, instead of jumping.
 
+### 5.2.1 A top-up's success (owner, 2026-11-02)
+
+Customer top-up only, on the return page, once the server says the money is here, once per payment. No particles or confetti (owner). Delay and duration from that moment: a 22 % accent tint and the accent circle filling it from the centre, 0 / 420 ms, `cubic-bezier(.3,1.3,.5,1)`; the check drawing itself, 260 / 340 ms, `cubic-bezier(.65,0,.3,1)`; the mark settling to 1.06 and back, 500 / 320 ms; one 3 px ring, 500 / 440 ms, scale 1 to 1.42, opacity .55 to 0; the balance card and the button arriving, 160 / 470 ms; the count-up from the balance before, 460 / 1050 ms, ending in a 1.04 settle of 340 ms. Transforms and opacity, plus `stroke-dashoffset` for the check. Reduced motion: the finished state with a plain fade.
+
 ### 5.3 Page entrance and loading (owner, 2026-11-01)
 
 The owner disliked two things: a skeleton flashing for a moment and then snapping to content of another size, and a fast page blinking in. One shared mechanism replaces both, on every page (`ShellOutlet` and `LoadSwap`).

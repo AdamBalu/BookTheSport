@@ -4,6 +4,9 @@ import { signInCustomerAt } from '../support/booking.ts'
 import { centreClient } from '../support/catalogue.ts'
 import { usesToken } from '../support/css-token.ts'
 import { reseed } from '../support/customers.ts'
+import { mailsTo } from '../support/mailpit.ts'
+import { sendMail } from '../support/notifications.ts'
+import { paymentsWork } from '../support/payments.ts'
 import { centreUrl } from '../support/stack.ts'
 
 // The customer's wallet and the top-up's return (credit design §11, G-KC1, G-KC2, G-KC4), on the seeded figures. The
@@ -52,7 +55,7 @@ test.describe('the wallet', () => {
       await page.emulateMedia({ colorScheme: scheme })
       // The button's own background-color transition takes 0.3 s after a scheme change: read it once settled.
       await expect
-        .poll(() => usesToken(page, 'button:has-text("Dobít")', 'backgroundColor', '--mui-palette-primary-main'))
+        .poll(() => usesToken(page, 'button[aria-label^="Dobít"]', 'backgroundColor', '--mui-palette-primary-main'))
         .toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     }
@@ -74,6 +77,184 @@ test.describe('the wallet', () => {
     await page.getByRole('link', { name: 'Zpět na kredit' }).click()
     await expect(page.getByText(/^\+750\sKč$/).first()).toBeVisible()
     expect((await walletOf(request, 'test-customer')).balanceMinor).toBe(before.balanceMinor + 75000)
+  })
+
+  test('the phone: one slim row, the note above it, and the last entry clear of it', async ({ page }) => {
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))
+    for (const [width, height] of [
+      [375, 812],
+      [412, 915],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(() => {
+        window.scrollTo(0, 0)
+      })
+      const pay = page.getByRole('button', { name: /^Dobít/ }).last()
+      await expect(pay).toBeVisible()
+      await expect(pay).toHaveText(/^(Google Pay|Apple Pay|Dobít)$/)
+      expect((await pay.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      const dock = pay.locator('xpath=../..')
+      await expect.poll(async () => (await dock.boundingBox())?.height).toBeLessThanOrEqual(64)
+      await expect(page.getByText('Zaplatíte na zabezpečené stránce platební brány.')).toBeVisible()
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight)
+      })
+      await expect
+        .poll(() =>
+          dock.evaluate(
+            (row) =>
+              (row.previousElementSibling?.getBoundingClientRect().bottom ?? 0) <= row.getBoundingClientRect().top,
+          ),
+        )
+        .toBe(true)
+    }
+  })
+
+  test('the phone: with no amount the row goes to the field', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))
+    const field = page.getByLabel('Jiná částka')
+    await field.fill('7')
+    await page.getByRole('button', { name: 'Dobít', exact: true }).last().focus()
+    await page.getByRole('button', { name: 'Dobít', exact: true }).last().click()
+    await expect(field).toBeFocused()
+    await field.fill('750')
+    await expect(page.getByRole('button', { name: /^Dobít přes|^Dobít 750/ })).toBeVisible()
+  })
+
+  test('the phone: the row steps away down the entries and comes back, and nothing moves', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 420 })
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))
+    const pay = page.getByRole('button', { name: /^Dobít/ }).last()
+    await expect(pay).toBeVisible()
+    const dock = pay.locator('xpath=../..')
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    const end = height - 420
+    await page.mouse.move(180, 200)
+    const down = Math.min(end - 40, 620)
+    await page.mouse.wheel(0, down)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(down - 20)
+    await page.mouse.wheel(0, 20)
+    await expect(dock).toHaveCSS('opacity', '0')
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height)
+    await page.mouse.wheel(0, -60)
+    await expect(dock).toHaveCSS('opacity', '1')
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height)
+  })
+
+  test('the moment: never while waiting, once when the money is here, from the real figure', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(180_000)
+    test.skip(!process.env.E2E_FAKE_COMGATE_URL, 'needs the stack to run the Comgate simulator')
+    const before = await walletOf(request, 'test-customer')
+    await page.addInitScript(() => {
+      const seen: string[] = []
+      const read = () => {
+        const figure = document.querySelector('main section p:nth-of-type(2)')?.textContent
+        if (figure && seen.at(-1) !== figure) seen.push(figure)
+        requestAnimationFrame(read)
+      }
+      requestAnimationFrame(read)
+      Object.assign(window, { seenFigures: seen })
+    })
+    const api = await centreClient(request, 'test-customer', 'jih', customer)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))
+    await page.route('**/me/payments/*/refresh', async (route) => {
+      const paymentId = /payments\/([^/]+)\/refresh/.exec(route.request().url())?.[1] ?? ''
+      const shown = await api.json<object>('GET', `/me/payments/${paymentId}`, 200)
+      const origin = route.request().headers().origin
+      await route.fulfill({
+        headers: origin ? { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' } : {},
+        json: { ...shown, outcome: 'pending', status: 'pending' },
+      })
+    })
+    await page.getByLabel('Jiná částka').fill('500')
+    await page
+      .getByRole('button', { name: /^Dobít/ })
+      .last()
+      .click()
+    await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Čekáme na potvrzení platby' })).toBeVisible()
+    await page.waitForTimeout(3500)
+    await expect(page.getByTestId('top-up-mark')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Kredit je dobitý' })).toHaveCount(0)
+
+    await page.unroute('**/me/payments/*/refresh')
+    await expect(page.getByTestId('top-up-mark')).toHaveAttribute('data-moment', 'play')
+    const newBalance = before.balanceMinor + 50000
+    await expect(page.getByRole('status')).toContainText('Nový zůstatek')
+    await expect(page.getByText(/^\+500\sKč$/)).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Zpět na kredit' })).toBeVisible()
+    await expect(money(page, newBalance).locator('visible=true').first()).toBeVisible()
+    const seen = await page.evaluate(() => (window as unknown as { seenFigures: string[] }).seenFigures)
+    const minor = seen.map((text) => Number(text.replace(/\D/g, '')) * 100)
+    expect(minor[0]).toBe(before.balanceMinor)
+    expect(minor.at(-1)).toBe(newBalance)
+    expect(minor.length).toBeGreaterThan(5)
+    expect([...minor].sort((a, b) => a - b)).toEqual(minor)
+    await expect(page.getByRole('button', { name: /^(Doklad |TEST-)/ })).toHaveCount(0)
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Kredit je dobitý' })).toBeVisible()
+    await expect(page.getByTestId('top-up-mark')).toHaveAttribute('data-moment', 'still')
+    await expect(money(page, newBalance).locator('visible=true').first()).toBeVisible()
+
+    // The document's two homes: "Moje platby", and the mail with the same number.
+    const paymentId = /payment\/return\/([^/?#]+)/.exec(page.url())?.[1] ?? ''
+    paymentsWork()
+    const { documents } = await api.json<{ documents: { number: string; kind: string }[] }>(
+      'GET',
+      `/me/payments/${paymentId}`,
+      200,
+    )
+    const number = documents.find(({ kind }) => kind === 'receipt')?.number ?? ''
+    expect(number).not.toBe('')
+    await page.goto(centreUrl('jih', '/profile/payments'))
+    await expect(page.getByRole('button', { name: number })).toBeVisible()
+    await expect
+      .poll(
+        async () => {
+          await sendMail()
+          const mails = await mailsTo(request, 'test-customer@example.com')
+          return mails.some(({ Subject }) => Subject === `Doklad o platbě ${number}`)
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true)
+  })
+
+  test('the moment: reduced motion has the finished state at once, on one axis at every width', async ({
+    page,
+    request,
+  }) => {
+    test.skip(!process.env.E2E_FAKE_COMGATE_URL, 'needs the stack to run the Comgate simulator')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const before = await walletOf(request, 'test-customer')
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))
+    await page.getByLabel('Jiná částka').fill('100')
+    await page
+      .getByRole('button', { name: /^Dobít/ })
+      .last()
+      .click()
+    await page.getByRole('button', { name: 'Zaplatit', exact: true }).click()
+    await expect(page.getByTestId('top-up-mark')).toHaveAttribute('data-moment', 'still')
+    await expect(
+      money(page, before.balanceMinor + 10000)
+        .locator('visible=true')
+        .first(),
+    ).toBeVisible()
+    for (const width of [375, 412, 1280, 2560]) {
+      await page.setViewportSize({ width, height: 800 })
+      const back = await page.getByRole('link', { name: 'Zpět na kredit' }).boundingBox()
+      const mark = await page.getByTestId('top-up-mark').boundingBox()
+      if (!back || !mark) throw new Error('Nothing to measure')
+      expect(Math.abs(back.x + back.width / 2 - (mark.x + mark.width / 2))).toBeLessThanOrEqual(1)
+      expect(Math.abs(back.x + back.width / 2 - width / 2)).toBeLessThanOrEqual(1)
+      expect(back.width).toBeLessThanOrEqual(420)
+    }
   })
 
   test('cancelled at the gateway: nothing is posted, whatever the URL says', async ({ page, request }) => {

@@ -34,7 +34,6 @@ import {
   OkBadge,
 } from './OrderConfirmation.styles'
 
-import type { ReactNode } from 'react'
 import type { MyBookingDto, MyOrderDto } from 'src/api/model'
 
 const CALENDAR_FILE = 'booking.ics'
@@ -47,14 +46,13 @@ type OrderConfirmationProps = {
   first: MyBookingDto
   title: string
   paymentLabel: string
-  document?: ReactNode
 }
 
 // screen-booking-confirmed (G18; several courts G41): one check-in code per court, what and when, the payment, "Přidat
 // do kalendáře" (one .ics for the order) and "Moje rezervace". "Potvrzení posíláme na …", not "poslali": the worker
 // sends within a minute (D3). G-B8: with cards, the use and what is left replace the payment row, summed over the
-// order. The return page (G-P2) shows the same composition with its own title and the payment's document.
-export const OrderConfirmation = ({ order, first, title, paymentLabel, document }: OrderConfirmationProps) => {
+// order. The return page (G-P2) shows the same composition with its own title.
+export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderConfirmationProps) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const { enqueueSnackbar } = useSnackbar()
@@ -116,7 +114,6 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel, document 
   )
   const actions = (
     <>
-      {document}
       <ActionStack>
         <CardPaperButton startIcon={<DownloadIcon />} loading={downloading} onClick={() => void addToCalendar()}>
           {t('checkout.confirmed.calendar')}

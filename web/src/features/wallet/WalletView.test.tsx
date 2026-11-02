@@ -17,6 +17,7 @@ import {
 } from 'src/test/mocks/wallet.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { mockViewport } from 'src/test/viewport'
 import { deviceWallet } from 'src/utils/deviceWallet'
 import { leavePage } from 'src/utils/leavePage'
 
@@ -182,7 +183,8 @@ describe('WalletView', () => {
     expect(field).toHaveValue('75')
   })
 
-  it('shows the range and leaves the button off for an amount outside it, until a valid one is typed', async () => {
+  it('on the desktop, shows the range and leaves the button off for an amount outside it, until a valid one', async () => {
+    mockViewport('desktop')
     const user = userEvent.setup()
     renderWallet()
     const field = await customField()
@@ -204,6 +206,21 @@ describe('WalletView', () => {
     expect(screen.getByRole('button', { name: 'Top up' })).toBeDisabled()
   })
 
+  it('on the phone, with no amount the row is one action that goes to the field', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const user = userEvent.setup()
+    renderWallet(
+      walletOf({ topUp: { presetsMinor: [], custom: { minMinor: 10000, maxMinor: 2000000 }, online: true } }),
+    )
+    const field = await customField()
+    expect(screen.queryByText(/^new balance/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Top up' }))
+    expect(field).toHaveFocus()
+    await user.type(field, '750')
+    expect(screen.getByRole('button', { name: /^Top up CZK\s750$/ })).toBeEnabled()
+    expect(screen.getByText(/^new balance/)).toBeInTheDocument()
+  })
+
   it('names the device wallet on the button and sends its channel, then goes to the gateway', async () => {
     vi.mocked(deviceWallet).mockReturnValue('google_pay')
     const bodies: unknown[] = []
@@ -215,7 +232,8 @@ describe('WalletView', () => {
       expect(leavePage).toHaveBeenCalledWith(GATEWAY_URL)
     })
     expect(bodies).toEqual([{ amountMinor: 200000, channel: 'google_pay' }])
-    expect(screen.getByText("on the payment gateway's secure page")).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Top up with Google Pay' })).toHaveTextContent(/^Google Pay/)
+    expect(screen.getByText("You pay on the payment gateway's secure page.")).toBeInTheDocument()
   })
 
   it('names the amount where the device has no wallet and sends the typed amount', async () => {

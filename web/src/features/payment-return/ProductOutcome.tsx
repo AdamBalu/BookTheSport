@@ -7,7 +7,6 @@ import { AlertIcon, CheckIcon, CloseIcon } from 'src/components/icons/icons'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 
-import { PaymentDocument } from './PaymentDocument'
 import { ProductPaidSummary, ProductSummary } from './ProductSummary'
 import { ReturnLayout } from './ReturnLayout'
 
@@ -33,7 +32,6 @@ export const ProductOutcome = ({ payment }: { payment: MyPaymentDto }) => {
         }
       >
         <ProductPaidSummary payment={payment} />
-        <PaymentDocument payment={payment} />
       </ReturnLayout>
     )
   const cancelled = payment.outcome === 'cancelled'

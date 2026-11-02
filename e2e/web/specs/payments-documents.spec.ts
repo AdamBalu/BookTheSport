@@ -69,7 +69,8 @@ test('PAY-4, NOT-2: a receipt, a refund and late money each reach the mailbox, w
   const since = new Date()
   const paid = await payCourtOnline(page, 2, day(13))
   const paidAmount = money((await fakePayment(paid.transId)).price)
-  await expect(page.getByRole('button', { name: /^Doklad / })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Zaplaceno' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Doklad / })).toHaveCount(0)
   paymentsWork()
 
   const customer = await centreClient(request, WATCH, 'jih', customerOnly)

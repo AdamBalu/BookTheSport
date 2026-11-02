@@ -4328,6 +4328,7 @@
       },
       "newBalance": "new balance",
       "gatewayNote": "on the payment gateway's secure page",
+      "gatewayNotePage": "You pay on the payment gateway's secure page.",
       "atDesk": "You can top up your credit at reception."
     },
     "caption": {
@@ -4379,6 +4380,8 @@
     "topUp": {
       "done": "Your credit is topped up",
       "newBalance": "New balance",
+      "charged": "Paid {{amount}} · {{method}}",
+      "doneStatus": "Your credit is topped up. New balance {{balance}}.",
       "item": "Credit top-up",
       "notPosted": "We did not top up your credit. You can try again.",
       "back": "Back to credit"
@@ -4398,8 +4401,7 @@
     },
     "paid": {
       "title": "Paid",
-      "debt": "Your debt of {{price}} is paid.",
-      "document": "Document {{number}}"
+      "debt": "Your debt of {{price}} is paid."
     },
     "cancelled": {
       "title": "The payment is cancelled",

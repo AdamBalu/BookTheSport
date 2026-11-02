@@ -5,6 +5,7 @@ import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
+import { BalanceCaption, BalanceCard, BalanceSkeleton } from 'src/components/credit/BalanceCard.styles'
 import { ErrorView } from 'src/components/ErrorView'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
@@ -19,9 +20,6 @@ import { TopUpBlock } from './TopUpBlock'
 import { useDebtBookings } from './wallet.queries'
 import { EntriesSkeleton, WalletEntries } from './WalletEntries'
 import {
-  BalanceCaption,
-  BalanceCard,
-  BalanceSkeleton,
   Columns,
   DockAction,
   DockAmount,
@@ -29,6 +27,7 @@ import {
   DockNote,
   FirstColumn,
   Group,
+  PageNote,
   ReadOnlyChips,
   TopUpCard,
   TopUpDock,
@@ -44,7 +43,7 @@ const BalanceBlock = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation()
   const { name } = useCentre()
   return (
-    <BalanceCard tight>
+    <BalanceCard>
       <BalanceCaption>{t('wallet.balanceAt', { centre: name })}</BalanceCaption>
       {children}
     </BalanceCard>
@@ -154,6 +153,9 @@ const WalletSkeleton = () => {
               ))}
             </ReadOnlyChips>
             <Skeleton variant="rounded" height={mockupTokens.wallet.skeletonAmountField} />
+            <PageNote>
+              <Skeleton variant="text" width="70%" />
+            </PageNote>
           </Group>
           <TopUpDock aria-hidden>
             <DockAmount>
@@ -163,7 +165,11 @@ const WalletSkeleton = () => {
               <Skeleton variant="text" width={mockupTokens.wallet.skeletonDockBalance} />
             </DockBalance>
             <DockAction>
-              <Skeleton variant="rounded" height={tokens.space.buttonHeight} />
+              <Skeleton
+                variant="rounded"
+                width={mockupTokens.wallet.skeletonDockAction}
+                height={tokens.space.buttonHeight}
+              />
             </DockAction>
             <DockNote>
               <Skeleton variant="text" />

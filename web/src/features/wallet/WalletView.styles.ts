@@ -1,15 +1,17 @@
-import { Card, Skeleton } from '@mui/material'
-import { styled } from '@mui/material/styles'
+import { Card } from '@mui/material'
+import { type CSSObject, styled } from '@mui/material/styles'
 
-import { enterAnimation, motion } from 'src/app/motion'
+import { enterAnimation, motion, ms, reducedMotionQuery } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { TOAST_FLOOR } from 'src/components/toastFloor'
 
-const { booking } = mockupTokens
+const { booking, wallet } = mockupTokens
 
 const DOCK_LAST = 1
+const REDUCED = `@media ${reducedMotionQuery}`
+const dockEnter = enterAnimation(motion.surfaceRise)
 
 // Mockup .cd-half: one flat column on the phone, where the dock and the debt's buttons follow the entries; two columns
 // from the desktop breakpoint, where they stay in the first.
@@ -46,23 +48,6 @@ export const Group = styled('section', { shouldForwardProp: (prop) => prop !== '
   }),
 )
 
-// The balance on the centre's accent, its caption and figure in the on-accent: an owner's exception to "no KPI tiles"
-// for this one figure. The plain fill stands in where a browser can't mix the gradient's far stop.
-export const BalanceCard = styled(Group)(({ theme }) => ({
-  padding: tokens.space.cardPadding,
-  borderRadius: tokens.space.radius,
-  color: theme.vars.palette.primary.contrastText,
-  backgroundColor: theme.vars.palette.primary.main,
-  backgroundImage: theme.vars.palette.balanceGradient,
-  boxShadow: theme.vars.palette.shadow.card,
-}))
-
-export const BalanceCaption = styled('p')(({ theme }) => ({ margin: 0, ...theme.typography.caption }))
-
-export const BalanceSkeleton = styled(Skeleton)(({ theme }) => ({
-  backgroundColor: `color-mix(in srgb, ${theme.vars.palette.primary.contrastText} ${String(mockupTokens.balanceCard.skeletonInk)}%, transparent)`,
-}))
-
 // "Dobít": no surface on the phone, where its dock floats on its own; a card holding the dock on the desktop.
 export const TopUpCard = styled('section')(({ theme }) => ({
   display: 'contents',
@@ -77,34 +62,48 @@ export const TopUpCard = styled('section')(({ theme }) => ({
   },
 }))
 
-// Mockup .dock.bk-dock-col, above the phone's tab bar while the entries scroll under it; on the desktop the card's last
-// row, the amount beside the button.
-export const TopUpDock = styled('div')(({ theme }) => ({
-  order: DOCK_LAST,
-  position: 'sticky',
-  bottom: `calc(var(${TOAST_FLOOR}, 0px) + ${px(booking.dockFloat)})`,
-  zIndex: booking.dockLayer,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  gridTemplateAreas: '"amount balance" "action action" "note note"',
-  alignItems: 'center',
-  gap: theme.spacing(layout.gap),
-  padding: theme.spacing(8),
-  borderRadius: tokens.space.radiusContainer,
-  backgroundColor: theme.vars.palette.background.paper,
-  boxShadow: `${booking.dockShadow}, ${theme.vars.palette.shadow.card}`,
-  ...enterAnimation(motion.surfaceRise),
-  [theme.breakpoints.up('md')]: {
-    position: 'static',
-    gridTemplateAreas: '"amount action" "balance action" "note note"',
-    gap: theme.spacing(0, layout.gap),
-    padding: 0,
-    borderRadius: 0,
-    backgroundColor: 'transparent',
-    boxShadow: 'none',
-    animation: 'none',
-  },
-}))
+// Mockup .dock.kc-dock-slim, one row above the phone's tab bar while the entries scroll under it. It keeps its place in
+// the flow when it steps away, so nothing on the page moves and the last entry always clears it. On the desktop the
+// card's last row, the amount beside the button.
+export const TopUpDock = styled('div', { shouldForwardProp: (prop) => prop !== 'away' })<{ away?: boolean }>(
+  ({ theme, away = false }) => ({
+    order: DOCK_LAST,
+    position: 'sticky',
+    bottom: `calc(max(var(${TOAST_FLOOR}, 0px), env(safe-area-inset-bottom)) + ${px(booking.dockFloat)})`,
+    zIndex: booking.dockLayer,
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    gridTemplateAreas: '"amount action" "balance action"',
+    alignItems: 'center',
+    columnGap: theme.spacing(layout.gap),
+    padding: `${px(wallet.dockRowInset)} ${px(wallet.dockRowInset)} ${px(wallet.dockRowInset)} ${theme.spacing(8)}`,
+    borderRadius: tokens.space.radiusContainer,
+    backgroundColor: theme.vars.palette.background.paper,
+    boxShadow: `${booking.dockShadow}, ${theme.vars.palette.shadow.card}`,
+    transition: `transform ${ms(wallet.dockAway)} ${motion.ease}, opacity ${ms(wallet.dockAway)} ${motion.ease}`,
+    ...(away && {
+      transform: `translateY(calc(100% + ${px(booking.dockFloat)}))`,
+      opacity: 0,
+      pointerEvents: 'none',
+      '&:focus-within': { transform: 'none', opacity: 1, pointerEvents: 'auto' },
+    }),
+    ...dockEnter,
+    [REDUCED]: { ...(dockEnter[REDUCED] as CSSObject), transition: 'none' },
+    [theme.breakpoints.up('md')]: {
+      position: 'static',
+      gridTemplateAreas: '"amount action" "balance action" "note note"',
+      gap: theme.spacing(0, layout.gap),
+      padding: 0,
+      borderRadius: 0,
+      backgroundColor: 'transparent',
+      boxShadow: 'none',
+      animation: 'none',
+      transform: 'none',
+      opacity: 1,
+      pointerEvents: 'auto',
+    },
+  }),
+)
 
 export const DockAmount = styled('p')(({ theme }) => ({
   gridArea: 'amount',
@@ -121,15 +120,30 @@ export const DockBalance = styled('p')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
 }))
 
-export const DockAction = styled('div')({ gridArea: 'action', display: 'grid' })
+// With no amount the row is this one action alone.
+export const DockAction = styled('div', { shouldForwardProp: (prop) => prop !== 'alone' })<{ alone?: boolean }>(
+  ({ alone = false }) => ({
+    gridArea: 'action',
+    display: 'grid',
+    ...(alone && { gridColumn: '1 / -1', gridRow: '1 / -1' }),
+  }),
+)
+
+// What the phone's row has no room for, on the page above it, under the amounts.
+export const PageNote = styled('p')(({ theme }) => ({
+  margin: 0,
+  ...theme.typography.caption,
+  color: theme.vars.palette.text.secondary,
+  [theme.breakpoints.up('md')]: { display: 'none' },
+}))
 
 export const DockNote = styled('p')(({ theme }) => ({
   gridArea: 'note',
   margin: 0,
   ...theme.typography.caption,
   color: theme.vars.palette.text.secondary,
-  textAlign: 'center',
-  [theme.breakpoints.up('md')]: { marginTop: theme.spacing(layout.gap), textAlign: 'left' },
+  display: 'none',
+  [theme.breakpoints.up('md')]: { display: 'block', marginTop: theme.spacing(layout.gap) },
 }))
 
 // Mockup .chip.pill.kc-chip-ro: the amounts of a centre without a gateway, to read and not to press.

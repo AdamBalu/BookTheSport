@@ -11,14 +11,14 @@ import { ConfirmationSkeleton } from 'src/components/order-confirmation/Confirma
 import { OrderConfirmation } from 'src/components/order-confirmation/OrderConfirmation'
 import { CardPaperButton } from 'src/components/PaperButton'
 
-import { PaymentDocument } from './PaymentDocument'
 import { paymentOrderId } from './paymentOrder'
 import { ReturnLayout } from './ReturnLayout'
 
 import type { MyPaymentDto } from 'src/api/model'
 
-// "Zaplaceno" (G-P2): the composition of screen-booking-confirmed plus the document where the money was for a booking
-// still to come, and the plain result where it settled something past, such as a debt (§2.12). The order is read
+// "Zaplaceno" (G-P2): the composition of screen-booking-confirmed where the money was for a booking still to come, and
+// the plain result where it settled something past, such as a debt (§2.12). The document stays in "Moje platby" and in
+// the mail. The order is read
 // afresh: the page may hold its answer from before the money, with no code yet. With Rezervace off (a payment finishing
 // after the switch) no order is asked: the plain result, with no way to a booking.
 export const PaidOutcome = ({ payment }: { payment: MyPaymentDto }) => {
@@ -38,7 +38,6 @@ export const PaidOutcome = ({ payment }: { payment: MyPaymentDto }) => {
         first={first}
         title={t('paymentReturn.paid.title')}
         paymentLabel={t('paymentReturn.online')}
-        document={<PaymentDocument payment={payment} />}
       />
     )
   return (
@@ -59,8 +58,6 @@ export const PaidOutcome = ({ payment }: { payment: MyPaymentDto }) => {
           )}
         </>
       }
-    >
-      <PaymentDocument payment={payment} />
-    </ReturnLayout>
+    />
   )
 }

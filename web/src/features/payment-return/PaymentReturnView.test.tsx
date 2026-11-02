@@ -1,7 +1,7 @@
 import { generatePath, Route, Routes } from 'react-router'
 import { http } from 'msw'
 import { vi } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PASSES_ROUTE, PAYMENT_RETURN_ROUTE, WALLET_ROUTE } from 'src/app/routes'
@@ -9,9 +9,10 @@ import { stenaCentre } from 'src/test/fixtures/centre-context'
 import { confirmedOrder, heldOrder, myOrderHandler, ORDER_ID, orderHandler } from 'src/test/mocks/checkout.mock'
 import { GATEWAY_URL, myPayment, PAYMENT_ID, receipt, refreshHandler } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
-import { fullWalletHandler, walletOf } from 'src/test/mocks/wallet.mock'
+import { entryOf, fullWalletHandler, walletEntriesHandler, walletOf } from 'src/test/mocks/wallet.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { mockViewport } from 'src/test/viewport'
 import { leavePage } from 'src/utils/leavePage'
 
 import { PaymentReturnView } from './PaymentReturnView'
@@ -21,6 +22,7 @@ import type { MyOrderDto, MyPaymentDto } from 'src/api/model'
 vi.mock('src/utils/leavePage', () => ({ leavePage: vi.fn() }))
 
 const RESUME = 'Continue the payment'
+const PAID_AT = new Date().toISOString()
 const WAITING = 'Waiting for the payment to be confirmed'
 
 const paidOrder = (): MyOrderDto => {
@@ -76,22 +78,22 @@ describe('PaymentReturnView', () => {
     expect(screen.queryByRole('button', { name: RESUME })).not.toBeInTheDocument()
   })
 
-  it('asks every 3 s, says paid when the server does, with the code and the document', async () => {
+  it('asks every 3 s, says paid when the server does, with the code and no document', async () => {
     const { calls } = renderReturn([myPayment(), paid({ documents: [receipt(true)] })])
 
     await screen.findByRole('heading', { name: 'Waiting for the payment to be confirmed' })
     expect(await screen.findByRole('heading', { name: 'Paid' }, { timeout: 5000 })).toBeInTheDocument()
     expect(calls.length).toBeGreaterThanOrEqual(2)
     expect(await screen.findByText('Show this code at the reception')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Document TEST-1a2b3c4d' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /TEST-1a2b3c4d/ })).not.toBeInTheDocument()
     expect(screen.getByText(/^Paid CZK.370$/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'My bookings' })).toBeInTheDocument()
   })
 
-  it('stops asking once it is paid: the document is there from the first answer', async () => {
+  it('stops asking once it is paid', async () => {
     const { calls } = renderReturn([paid({ documents: [receipt(true)] })])
 
-    expect(await screen.findByRole('button', { name: /TEST-1a2b3c4d/ })).toBeInTheDocument()
+    expect(await screen.findByText('Show this code at the reception')).toBeInTheDocument()
     expect(calls).toHaveLength(1)
   })
 
@@ -209,7 +211,7 @@ describe('PaymentReturnView', () => {
       expect(screen.getByText('Mix 8')).toBeInTheDocument()
       expect(screen.getByText('Online payment')).toBeInTheDocument()
       expect(screen.getByText(/^Paid CZK.1,800$/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Document TEST-1a2b3c4d' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /TEST-1a2b3c4d/ })).not.toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'My passes' })).toHaveAttribute('href', PASSES_ROUTE)
     })
 
@@ -369,10 +371,25 @@ describe('PaymentReturnView for a top-up', () => {
       ...change,
     })
 
-  const renderTopUp = (answers: (MyPaymentDto | Response)[]) => {
-    server.use(fullWalletHandler(walletOf({ balanceMinor: 199000, availableMinor: 199000 })))
+  const renderTopUp = (
+    answers: (MyPaymentDto | Response)[],
+    newest = [entryOf({ amountMinor: 75000, at: PAID_AT })],
+  ) => {
+    server.use(
+      fullWalletHandler(walletOf({ balanceMinor: 199000, availableMinor: 199000 })),
+      walletEntriesHandler(newest, 1),
+    )
     return renderReturn(answers)
   }
+
+  const done = (change: Partial<MyPaymentDto> = {}) =>
+    topUp({ status: 'paid', outcome: 'paid', paidAt: PAID_AT, documents: [receipt(true)], ...change })
+
+  const moment = () => screen.getByTestId('top-up-mark').dataset.moment
+
+  beforeEach(() => {
+    window.sessionStorage.clear()
+  })
 
   it('waits with what it was for and never says paid from the URL', async () => {
     const wallet = vi.fn()
@@ -386,13 +403,65 @@ describe('PaymentReturnView for a top-up', () => {
     expect(wallet).not.toHaveBeenCalled()
   })
 
-  it('says done with the balance from the server and the receipt once it is rendered', async () => {
-    renderTopUp([topUp({ status: 'paid', outcome: 'paid', documents: [receipt(true)] })])
+  it('says done with the balance from the server, what was added and charged, and no document', async () => {
+    renderTopUp([done()])
     expect(await screen.findByRole('heading', { name: 'Your credit is topped up' })).toBeInTheDocument()
     expect(screen.getByText('New balance')).toBeInTheDocument()
-    expect(await screen.findByText(/^CZK\s1,990$/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'TEST-1a2b3c4d' })).toBeInTheDocument()
+    expect(await screen.findByText(/^\+CZK\s750$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^CZK\s1,990$/, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText(/^Paid CZK\s750 · Google Pay$/)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/^Your credit is topped up\. New balance CZK\s1,990\.$/)
+    expect(screen.queryByRole('button', { name: /TEST-1a2b3c4d/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to credit' })).toHaveAttribute('href', WALLET_ROUTE)
+  })
+
+  it('counts up from the balance before, while the way back already works', async () => {
+    renderTopUp([done()])
+    expect(await screen.findByText(/^CZK\s1,240$/)).toBeInTheDocument()
+    expect(moment()).toBe('play')
+    expect(screen.getByRole('link', { name: 'Back to credit' })).toBeVisible()
+    expect(await screen.findByText(/^CZK\s1,990$/, {}, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  it('invents no balance before when something newer moved the account: it shows the figure', async () => {
+    renderTopUp([done()], [entryOf({ kind: 'booking', amountMinor: -30000, method: null, at: PAID_AT })])
+    expect(await screen.findByText(/^CZK\s1,990$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^CZK\s1,240$/)).not.toBeInTheDocument()
+    expect(screen.getByText(/^Paid CZK\s750 · online$/)).toBeInTheDocument()
+  })
+
+  it('plays once: back on the page it is the finished state', async () => {
+    renderTopUp([done()])
+    await screen.findByRole('heading', { name: 'Your credit is topped up' })
+    expect(moment()).toBe('play')
+    cleanup()
+    renderTopUp([done()])
+    await screen.findByRole('heading', { name: 'Your credit is topped up' })
+    expect(moment()).toBe('still')
+    expect(await screen.findByText(/^CZK\s1,990$/)).toBeInTheDocument()
+  })
+
+  it('plays nothing for an old payment opened again', async () => {
+    renderTopUp([done({ paidAt: '2026-01-01T10:00:00.000Z' })])
+    await screen.findByRole('heading', { name: 'Your credit is topped up' })
+    expect(moment()).toBe('still')
+  })
+
+  it('with reduced motion the finished state comes at once', async () => {
+    mockViewport('phone', { reducedMotion: true })
+    renderTopUp([done()])
+    await screen.findByRole('heading', { name: 'Your credit is topped up' })
+    expect(moment()).toBe('still')
+    expect(await screen.findByText(/^CZK\s1,990$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^CZK\s1,240$/)).not.toBeInTheDocument()
+  })
+
+  it('shows no celebration while it waits, and plays when the answer comes', async () => {
+    renderTopUp([topUp(), done()])
+    expect(await screen.findByRole('heading', { name: WAITING })).toBeInTheDocument()
+    expect(screen.queryByTestId('top-up-mark')).not.toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Your credit is topped up' }, { timeout: 5000 })
+    expect(moment()).toBe('play')
   })
 
   it.each([
@@ -408,7 +477,7 @@ describe('PaymentReturnView for a top-up', () => {
   })
 
   it('moves from waiting to done on the answer alone', async () => {
-    renderTopUp([topUp(), topUp({ status: 'paid', outcome: 'paid', documents: [receipt(true)] })])
+    renderTopUp([topUp(), done()])
     expect(await screen.findByRole('heading', { name: WAITING })).toBeInTheDocument()
     expect(
       await screen.findByRole('heading', { name: 'Your credit is topped up' }, { timeout: 5000 }),

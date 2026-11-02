@@ -4485,6 +4485,7 @@
       },
       "newBalance": "nový zůstatek",
       "gatewayNote": "na zabezpečené stránce platební brány",
+      "gatewayNotePage": "Zaplatíte na zabezpečené stránce platební brány.",
       "atDesk": "Dobít kredit můžete na recepci."
     },
     "caption": {
@@ -4540,6 +4541,8 @@
     "topUp": {
       "done": "Kredit je dobitý",
       "newBalance": "Nový zůstatek",
+      "charged": "Zaplaceno {{amount}} · {{method}}",
+      "doneStatus": "Kredit je dobitý. Nový zůstatek {{balance}}.",
       "item": "Dobití kreditu",
       "notPosted": "Kredit jsme nedobili. Můžete to zkusit znovu.",
       "back": "Zpět na kredit"
@@ -4559,8 +4562,7 @@
     },
     "paid": {
       "title": "Zaplaceno",
-      "debt": "Dluh {{price}} je zaplacený.",
-      "document": "Doklad {{number}}"
+      "debt": "Dluh {{price}} je zaplacený."
     },
     "cancelled": {
       "title": "Platba je zrušená",

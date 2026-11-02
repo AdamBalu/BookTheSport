@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Typography, useMediaQuery } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
@@ -11,6 +11,7 @@ import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
 import { TopUpResume } from './TopUpResume'
+import { useDockAway } from './useDockAway'
 import { useWalletTopUp } from './useWalletTopUp'
 import {
   DockAction,
@@ -18,6 +19,7 @@ import {
   DockBalance,
   DockNote,
   Group,
+  PageNote,
   ReadOnlyChip,
   ReadOnlyChips,
   TopUpCard,
@@ -56,7 +58,9 @@ const AtTheDesk = ({ presetsMinor }: { presetsMinor: number[] }) => {
 }
 
 // "Dobít" with a gateway (G-KC1): the amount, and the dock with what it makes. "Nový zůstatek" is display only: the
-// return page shows the server's figure. An amount the centre doesn't take leaves the button off.
+// return page shows the server's figure. An amount the centre doesn't take leaves the button off on the desktop; on the
+// phone, where the field may be out of sight, the row is one action that goes to it. It stays one steady row while a
+// typed 750 passes through 7 and 75, which hiding it whenever the field shows could not.
 const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -65,6 +69,9 @@ const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
   const [choice, setChoice] = useState(() => initialTopUpChoice(wallet.topUp))
   const { wallet: device, livePaymentId, clearLivePayment, starting, start } = useWalletTopUp()
   const amount = topUpAmount(choice, wallet.topUp)
+  const amounts = useRef<HTMLElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const away = useDockAway(amounts, !desktop && livePaymentId === null)
   if (livePaymentId !== null)
     return (
       <TopUpCard>
@@ -78,9 +85,14 @@ const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
     if (device) return t(`wallet.topUp.via.${device}`)
     return amount === null ? t('wallet.topUp.title') : t('wallet.topUp.action', { amount: money(amount) })
   }
+  const phoneLabel = device ? t(`wallet.method.${device}`) : t('wallet.topUp.title')
+  const toField = () => {
+    field.current?.scrollIntoView({ block: 'center' })
+    field.current?.focus({ preventScroll: true })
+  }
   return (
     <TopUpCard>
-      <Group>
+      <Group ref={amounts}>
         <Heading>{t('wallet.topUp.title')}</Heading>
         <TopUpFields
           label={t('wallet.topUp.title')}
@@ -88,26 +100,37 @@ const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
           value={choice}
           onChange={setChoice}
           onSurface={desktop}
+          inputRef={field}
         />
+        {!desktop && <PageNote>{t('wallet.topUp.gatewayNotePage')}</PageNote>}
       </Group>
-      <TopUpDock>
-        {amount !== null && <DockAmount>{money(amount)}</DockAmount>}
-        <DockBalance>
-          {t('wallet.topUp.newBalance')}{' '}
-          <NumberGlide value={wallet.balanceMinor + (amount ?? 0)} format={money} step={MINOR_PER_MAJOR} />
-        </DockBalance>
-        <DockAction>
-          <Button
-            disabled={amount === null}
-            loading={starting}
-            onClick={() => {
-              if (amount !== null) start(amount)
-            }}
-          >
-            {label()}
-          </Button>
-        </DockAction>
-        <DockNote>{t('wallet.topUp.gatewayNote')}</DockNote>
+      <TopUpDock away={away}>
+        {!desktop && amount === null ? (
+          <DockAction alone>
+            <Button onClick={toField}>{t('wallet.topUp.title')}</Button>
+          </DockAction>
+        ) : (
+          <>
+            {amount !== null && <DockAmount>{money(amount)}</DockAmount>}
+            <DockBalance>
+              {t('wallet.topUp.newBalance')}{' '}
+              <NumberGlide value={wallet.balanceMinor + (amount ?? 0)} format={money} step={MINOR_PER_MAJOR} />
+            </DockBalance>
+            <DockAction>
+              <Button
+                aria-label={label()}
+                disabled={amount === null}
+                loading={starting}
+                onClick={() => {
+                  if (amount !== null) start(amount)
+                }}
+              >
+                {desktop ? label() : phoneLabel}
+              </Button>
+            </DockAction>
+            {desktop && <DockNote>{t('wallet.topUp.gatewayNote')}</DockNote>}
+          </>
+        )}
       </TopUpDock>
     </TopUpCard>
   )
