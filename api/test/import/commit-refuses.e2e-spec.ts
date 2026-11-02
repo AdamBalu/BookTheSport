@@ -148,6 +148,76 @@ describe('Commit: what it refuses', () => {
     }, 90_000)
   })
 
+  describe("the centre's modules, stamped by the check (centre modules design §12)", () => {
+    const RUN_CHECK = "The centre's modules changed since the check. Run check again."
+    const creditOff = (centre: FreshCentre, off = true) =>
+      db.centre.update({ where: { id: centre.id }, data: { moduleCredit: !off } })
+    const batchStatus = (batchId: string, status: 'committing' | 'failed') =>
+      db.importBatch.update({ where: { id: batchId }, data: { status } })
+
+    it('switched off since the check: refused, nothing written; set back, it commits', async () => {
+      const centre = await freshCentre(db)
+      const input = await prepared(centre)
+      await creditOff(centre)
+      await expect(harness.commit(input)).rejects.toMatchObject({ code: 'MODULES_CHANGED', message: RUN_CHECK })
+      await expectNothingWritten(centre.id)
+      await creditOff(centre, false)
+      await expect(harness.commit(input)).resolves.toMatchObject({ alreadyCommitted: false })
+    }, 90_000)
+
+    it('switched on since the check: as much a change, because the report said otherwise', async () => {
+      const centre = await freshCentre(db)
+      await creditOff(centre)
+      const input = await prepared(centre)
+      await creditOff(centre, false)
+      await expect(harness.commit(input)).rejects.toMatchObject({ code: 'MODULES_CHANGED' })
+      await expectNothingWritten(centre.id)
+    }, 90_000)
+
+    it('off at the check and off now: the same set commits', async () => {
+      const centre = await freshCentre(db)
+      await creditOff(centre)
+      const input = await prepared(centre)
+      await expect(harness.commit(input)).resolves.toMatchObject({ alreadyCommitted: false })
+    }, 90_000)
+
+    it('a batch checked before the stamp existed reads as changed', async () => {
+      const centre = await freshCentre(db)
+      const input = await prepared(centre)
+      const { counts } = await db.importBatch.findUniqueOrThrow({ where: { id: input.batchId } })
+      const { check, ...rest } = counts as { check: { modulesOff?: string[] } }
+      delete check.modulesOff
+      await db.importBatch.update({ where: { id: input.batchId }, data: { counts: { ...rest, check } } })
+      await expect(harness.commit(input)).rejects.toMatchObject({ code: 'MODULES_CHANGED', message: RUN_CHECK })
+      await expectNothingWritten(centre.id)
+    }, 90_000)
+
+    it('a dead run resuming: the same comparison, and a way out, since check refuses a committing batch', async () => {
+      const centre = await freshCentre(db)
+      const input = await prepared(centre)
+      await batchStatus(input.batchId, 'committing')
+      await creditOff(centre)
+      await expect(harness.commit(input)).rejects.toMatchObject({
+        code: 'MODULES_CHANGED',
+        message: "The centre's modules changed since the check. Set them back and run commit again, or revert.",
+      })
+      await expect(harness.check({ batchId: input.batchId, outDir: harness.outDir })).rejects.toMatchObject({
+        code: 'BATCH_NOT_CHECKABLE',
+      })
+      await expectNothingWritten(centre.id)
+      await creditOff(centre, false)
+      await expect(harness.commit(input)).resolves.toMatchObject({ alreadyCommitted: false })
+    }, 90_000)
+
+    it('a failed batch can be checked again, so it is told to', async () => {
+      const centre = await freshCentre(db)
+      const input = await prepared(centre)
+      await batchStatus(input.batchId, 'failed')
+      await creditOff(centre)
+      await expect(harness.commit(input)).rejects.toMatchObject({ code: 'MODULES_CHANGED', message: RUN_CHECK })
+    }, 90_000)
+  })
+
   it('a suspended centre is allowed', async () => {
     const centre = await freshCentre(db)
     const input = await prepared(centre)

@@ -7,6 +7,7 @@ import { readCatalog } from '../../platform/snapshots/catalog'
 import { scrubbedError } from '../../platform/snapshots/data-job.runner'
 import { SnapshotService } from '../../platform/snapshots/snapshot.service'
 import { SESSION_LOCK, SessionLock } from '../../prisma/session-lock'
+import { CentreModuleColumns, MODULE_COLUMNS_SELECT, moduleSetOf, modulesOffOf } from '../../tenancy/centre-modules'
 import { ImportAudit } from '../audit/import-audit'
 import { STAGING } from '../check/cross-row.sql'
 import { ImportDb, TenantTx } from '../db/import-db.service'
@@ -66,7 +67,7 @@ interface LoadedBatch extends CommittableBatch {
   cutoverAt: Date
   progress: CommitProgress | null
   source: { archivedAt: Date | null }
-  centre: { status: CentreStatus; currency: ImportCurrency; defaultLanguage: 'cs' | 'en' }
+  centre: { status: CentreStatus; currency: ImportCurrency; defaultLanguage: 'cs' | 'en' } & CentreModuleColumns
 }
 
 const batchNotFound = () => new ImportRefusal('BATCH_NOT_FOUND', 'No import batch has this id.')
@@ -161,7 +162,7 @@ export class CommitService {
           counts: true,
           progress: true,
           source: { select: { archivedAt: true } },
-          centre: { select: { status: true, currency: true, defaultLanguage: true } },
+          centre: { select: { status: true, currency: true, defaultLanguage: true, ...MODULE_COLUMNS_SELECT } },
         },
       }),
     )
@@ -191,6 +192,7 @@ export class CommitService {
       acceptSkips: input.acceptSkips,
       centreStatus: batch.centre.status,
       schemaFingerprint: fingerprint,
+      modulesOff: modulesOffOf(moduleSetOf(batch.centre)),
       sourceArchived: batch.source.archivedAt !== null,
       tombstonesSinceCheck,
       filesWithoutStep: Object.entries(stage.rows)

@@ -1,6 +1,7 @@
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { CheckSeverity, LocatedProblem } from '../check/codes'
 import { ReconciliationLine } from '../steps/step.types'
-import { erasedCopy, MESSAGES, ReportLanguage } from './messages'
+import { erasedCopy, MESSAGES, MODULE_NAMES, ReportLanguage } from './messages'
 
 /** One sheet of text cells: there is nothing but strings in a report, so nothing in it can be a formula. */
 export interface ReportSheet {
@@ -94,6 +95,7 @@ interface Copy {
   differs: string
   afterHeader: string[]
   after: Record<keyof AfterGoLive, string>
+  moduleOff: (module: string) => string
   batch: string
   none: string
 }
@@ -139,6 +141,7 @@ const COPY: Readonly<Record<ReportLanguage, Copy>> = {
       samePhonePairs: 'Dvojice se stejným telefonem, které uvidí recepce',
       noEmail: 'Zákazníci bez e-mailu, kteří si profil nepřevezmou sami',
     },
+    moduleOff: (module) => `Modul ${module} je vypnutý: řádků, kterých se to týká`,
     batch: 'celý import',
     none: 'Nic.',
   },
@@ -182,6 +185,7 @@ const COPY: Readonly<Record<ReportLanguage, Copy>> = {
       samePhonePairs: 'Pairs with one phone that reception will see',
       noEmail: 'Customers with no e-mail, who cannot claim automatically',
     },
+    moduleOff: (module) => `Module ${module} is off: rows it touches`,
     batch: 'the whole import',
     none: 'Nothing.',
   },
@@ -259,17 +263,29 @@ const detailOf = (problem: LocatedProblem, language: ReportLanguage): string => 
   return Object.entries(problem.args ?? {}).reduce((text, [key, value]) => text.replace(`{${key}}`, value), template)
 }
 
-/** Design §6: one heading per code with its row list beneath, so 1 200 bad phones read as one job. */
+const moduleOf = (problem: LocatedProblem): CentreModuleEnum | undefined =>
+  Object.values(CentreModuleEnum).find((module) => module === problem.args?.module)
+
+const headingOf = (problem: LocatedProblem, language: ReportLanguage): string => {
+  const module = moduleOf(problem)
+  const template = MESSAGES[problem.code][language]
+  return module ? template.replace('{module}', MODULE_NAMES[module][language]) : template
+}
+
+/** Design §6: one heading per code with its row list beneath, so 1 200 bad phones read as one job. Per module, where it names one. */
 const problemRows = (problems: readonly LocatedProblem[], language: ReportLanguage): string[][] => {
   const copy = COPY[language]
   if (problems.length === 0) return [[copy.none]]
   const byCode = new Map<string, LocatedProblem[]>()
-  for (const problem of problems) byCode.set(problem.code, [...(byCode.get(problem.code) ?? []), problem])
+  for (const problem of problems) {
+    const key = `${problem.code}:${moduleOf(problem) ?? ''}`
+    byCode.set(key, [...(byCode.get(key) ?? []), problem])
+  }
   const rows: string[][] = []
-  for (const [code, list] of byCode) {
+  for (const list of byCode.values()) {
     const first = list[0]
     if (!first) continue
-    rows.push([code, MESSAGES[first.code][language], String(list.length)])
+    rows.push([first.code, headingOf(first, language), String(list.length)])
     rows.push(copy.problemHeader)
     for (const problem of list) {
       rows.push([
@@ -296,6 +312,15 @@ const NO_CONTROL: readonly MoneyLine['kind'][] = [
   'future_settled',
   'past_payments',
 ]
+
+/** Centre modules design §12: one line per module that is off and has rows, so the centre isn't surprised. */
+const moduleLines = (problems: readonly LocatedProblem[], language: ReportLanguage): string[][] =>
+  Object.values(CentreModuleEnum).flatMap((module) => {
+    const rows = new Set(
+      problems.filter((problem) => moduleOf(problem) === module).map(({ file, row }) => `${file}:${String(row)}`),
+    )
+    return rows.size === 0 ? [] : [[COPY[language].moduleOff(MODULE_NAMES[module][language]), String(rows.size)]]
+  })
 
 /** Design §8.4: the report's last sheet. It holds figures and source ids only, as the rest of the report does. */
 export const reconciliationSheet = (lines: readonly VerifyLine[], language: ReportLanguage): ReportSheet => {
@@ -366,6 +391,7 @@ export const buildSheets = (model: ReportModel, language: ReportLanguage): Repor
           copy.after[key],
           String(model.afterGoLive[key]),
         ]),
+        ...moduleLines(model.problems, language),
       ],
     },
   ]

@@ -1,3 +1,4 @@
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { StoredImportFile } from '../files/import-file.store'
 import { Manifest } from '../format/manifest'
 import { EntityLine } from '../report/sheets'
@@ -14,6 +15,8 @@ export interface StageCounts {
 export interface CheckCounts {
   /** `commit` refuses when the schema changed since (design §8.1). */
   schemaFingerprint: string
+  /** `commit` refuses when these changed since (centre modules design §12). A check older than this has none, which is a change. */
+  modulesOff?: CentreModuleEnum[]
   entities: EntityLine[]
   blockerCount: number
   /** Rows, not problems: what `--accept-skips` must equal. */

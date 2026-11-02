@@ -2,8 +2,16 @@ import { Injectable } from '@nestjs/common'
 import { isUUID } from 'class-validator'
 
 import { ImportBatchStatus, ImportEntityType, Prisma } from '../../../generated/prisma'
+import { todayIn } from '../../catalogue/availability/local-time'
 import { AppConfigService } from '../../config/app-config.service'
 import { readCatalog } from '../../platform/snapshots/catalog'
+import {
+  CentreModuleColumns,
+  CentreModuleEnum,
+  MODULE_COLUMNS_SELECT,
+  moduleSetOf,
+  modulesOffOf,
+} from '../../tenancy/centre-modules'
 import { ImportAudit } from '../audit/import-audit'
 import { ImportDb, TenantTx } from '../db/import-db.service'
 import { FORMAT_FILES } from '../format/format'
@@ -37,6 +45,7 @@ import {
   STAGING,
   unifyRepeatedIds,
 } from './cross-row.sql'
+import { applyModuleRules } from './module-rules'
 import { planPass } from './plan-pass'
 import { findInvalidPriceLists } from './price-list-rules'
 import { checkRow, RowContext, RowResult } from './row-pass'
@@ -91,7 +100,7 @@ interface LoadedBatch {
   reportDocumentId: string | null
   counts: BatchCounts
   source: { archivedAt: Date | null }
-  centre: { timezone: string; currency: ImportCurrency; defaultLanguage: ReportLanguage }
+  centre: { timezone: string; currency: ImportCurrency; defaultLanguage: ReportLanguage } & CentreModuleColumns
 }
 
 const batchNotFound = () => new ImportRefusal('BATCH_NOT_FOUND', 'No import batch has this id.')
@@ -114,6 +123,8 @@ export class CheckService {
     const batch = await this.loadBatch(input.batchId)
     const stage = this.assertCheckable(batch)
     const { centreId } = batch
+    // Read once, here: the report says what this set means, and `commit` compares with this set (centre modules design §12).
+    const modulesOff = modulesOffOf(moduleSetOf(batch.centre))
     const grant = await this.db.step(centreId, (tx) =>
       this.grants.assertForBatch(tx, this.audit, batch, input.grantId ?? null),
     )
@@ -159,6 +170,9 @@ export class CheckService {
         cutoverAt: batch.cutoverAt,
       }),
     )
+    await this.db.step(centreId, (tx) =>
+      applyModuleRules(tx, batch.id, modulesOff, todayIn(batch.centre.timezone, batch.cutoverAt)),
+    )
     const batchProblems = [
       ...deleted,
       ...(await this.db.step(centreId, (tx) => this.batchProblems(tx, batch, stage, stagedFiles))),
@@ -177,7 +191,7 @@ export class CheckService {
         cutoverAt: batch.cutoverAt,
       }),
     )
-    return this.finish(batch, grant.grantId, model, fingerprint, input.outDir, stage)
+    return this.finish(batch, grant.grantId, model, { fingerprint, modulesOff }, input.outDir, stage)
   }
 
   private async loadBatch(batchId: string): Promise<LoadedBatch> {
@@ -196,7 +210,7 @@ export class CheckService {
           reportDocumentId: true,
           counts: true,
           source: { select: { archivedAt: true } },
-          centre: { select: { timezone: true, currency: true, defaultLanguage: true } },
+          centre: { select: { timezone: true, currency: true, defaultLanguage: true, ...MODULE_COLUMNS_SELECT } },
         },
       }),
     )
@@ -403,7 +417,7 @@ export class CheckService {
     batch: LoadedBatch,
     grantId: string,
     model: ReportModel,
-    schemaFingerprint: string,
+    stamp: { fingerprint: string; modulesOff: CentreModuleEnum[] },
     outDir: string,
     stage: StageCounts,
   ): Promise<CheckResult> {
@@ -415,7 +429,7 @@ export class CheckService {
       model,
       outDir,
     })
-    const counts = this.countsOf(model, schemaFingerprint)
+    const counts = this.countsOf(model, stamp)
     try {
       await this.db.step(centreId, async (tx) => {
         const { granteeAccountId } = await this.grants.assertLive(tx, centreId, grantId)
@@ -457,13 +471,17 @@ export class CheckService {
     }
   }
 
-  private countsOf(model: ReportModel, schemaFingerprint: string): CheckCounts {
+  private countsOf(
+    model: ReportModel,
+    { fingerprint, modulesOff }: { fingerprint: string; modulesOff: CentreModuleEnum[] },
+  ): CheckCounts {
     const of = (severity: LocatedProblem['severity']) =>
       model.problems.filter((problem) => problem.severity === severity)
     const rowsOf = (severity: LocatedProblem['severity']) =>
       new Set(of(severity).map((problem) => `${problem.file}:${String(problem.row)}`)).size
     return {
-      schemaFingerprint,
+      schemaFingerprint: fingerprint,
+      modulesOff,
       entities: model.entities,
       blockerCount: of('blocker').length,
       skipCount: rowsOf('skip'),

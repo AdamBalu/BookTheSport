@@ -658,13 +658,13 @@ module.exports = {
     {
       name: 'import-platform-surface',
       comment:
-        'data migration plan P6, P14: of the platform module the tool reaches only its client and the snapshot core, never the routes, the boot sweep or the console services.',
+        'data migration plan P6, P14: of the platform module the tool reaches only its client, the snapshot core and what is live per module (centre modules design §12), never the routes, the boot sweep or the console services.',
       severity: 'error',
       from: { path: '^src/import/' },
       to: {
         path: '^src/platform/',
         pathNot:
-          '^src/platform/(db/|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|catalog|data-job\\.runner|store/filesystem\\.driver)\\.ts$)',
+          '^src/platform/(db/|centres/module-live\\.(module|port|reader)\\.ts$|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|catalog|data-job\\.runner|store/filesystem\\.driver)\\.ts$)',
       },
     },
     {

@@ -1,3 +1,4 @@
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { CheckCode } from '../check/codes'
 
 export type ReportLanguage = 'cs' | 'en'
@@ -282,6 +283,19 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     en: 'This e-mail belonged to someone erased here, and we do not know this id. The row has a future booking or open money, so it cannot just be left out. Find out who it is. Someone else: blank the e-mail in the file. The same person: settle the money in the old system and remove their rows. Then run stage again.',
   },
 
+  MODULE_OFF_LIVE: {
+    cs: 'Modul {module} je v tomto centru vypnutý, ale tyto řádky jsou živé. Zapněte ho v konzoli, nebo je vyřešte ve starém systému.',
+    en: 'Module {module} is off at this centre, but these rows are live. Turn it on in the console, or settle them in the old system.',
+  },
+  MODULE_OFF_HISTORY: {
+    cs: 'Modul {module} je vypnutý. Řádky se přenesou, ale nebudou vidět, dokud ho nezapnete. Zákazník je najde ve své kopii dat.',
+    en: "Module {module} is off. These rows will move, but won't show until it is turned on. The customer finds them in their data copy.",
+  },
+  MODULE_OFF_CONFIG: {
+    cs: 'Modul {module} je vypnutý. Nastavení se přenese a zůstane skryté.',
+    en: 'Module {module} is off. These settings will move and stay hidden.',
+  },
+
   ACTING_STAFF_UNKNOWN: {
     cs: 'V manifestu je pracovník, který v tomto centru není. Doplňte ID správce centra, který import schválil.',
     en: 'The manifest names a staff member who is not at this centre. Give the id of the centre admin who approved the import.',
@@ -290,6 +304,18 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Tento export má soubor, který tato verze ještě neumí nahrát. Kontrola ho projde, ale spuštění odmítne, dokud v něm jsou řádky.',
     en: 'This export has a file this release cannot load yet. The check reads it, but the commit refuses while it holds rows.',
   },
+}
+
+/** Centre modules design §3. */
+export const MODULE_NAMES: Readonly<Record<CentreModuleEnum, Readonly<Record<ReportLanguage, string>>>> = {
+  [CentreModuleEnum.RESERVATIONS]: { cs: 'Rezervace', en: 'Reservations' },
+  [CentreModuleEnum.PASSES]: { cs: 'Permanentky a členství', en: 'Passes and memberships' },
+  [CentreModuleEnum.VOUCHERS]: { cs: 'Poukazy a slevové kódy', en: 'Vouchers and discount codes' },
+  [CentreModuleEnum.CREDIT]: { cs: 'Kredit', en: 'Credit' },
+  [CentreModuleEnum.ONLINE_PAYMENTS]: { cs: 'Online platby', en: 'Online payments' },
+  [CentreModuleEnum.STUDENT_STATUS]: { cs: 'Studentský status', en: 'Student status' },
+  [CentreModuleEnum.BENEFIT_CARDS]: { cs: 'Benefitní karty', en: 'Benefit cards' },
+  [CentreModuleEnum.CHECK_IN]: { cs: 'Check-in', en: 'Check-in' },
 }
 
 /** Design §6: count only, and no row of its own. */

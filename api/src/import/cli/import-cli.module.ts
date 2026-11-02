@@ -4,6 +4,7 @@ import { AuditModule } from '../../audit/audit.module'
 import { AppConfigModule } from '../../config/app-config.module'
 import { DocumentsModule } from '../../documents/documents.module'
 import { LoggingModule } from '../../logging/logging.module'
+import { ModuleLiveModule } from '../../platform/centres/module-live.module'
 import { SnapshotCoreModule } from '../../platform/snapshots/snapshot-core.module'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
@@ -38,6 +39,7 @@ import { ImportCliTask } from './import-cli.task'
     ImportDbModule,
     ImportFilesModule,
     DocumentsModule,
+    ModuleLiveModule,
   ],
   providers: [
     ImportAudit,

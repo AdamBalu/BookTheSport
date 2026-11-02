@@ -26,6 +26,10 @@ export type CheckCode =
   | 'SPORT_ALSO_LIVE'
   | 'SURFACE_MATCHED'
   | 'SURFACE_KEPT_CUSTOM'
+  // What a module that is off means for a row (centre modules design §12).
+  | 'MODULE_OFF_LIVE'
+  | 'MODULE_OFF_HISTORY'
+  | 'MODULE_OFF_CONFIG'
   // Across rows (design §5.2, §7.6, §8.1, §10.1, §10.2).
   | 'ID_REPEATED'
   | 'CUSTOMER_UNKNOWN'

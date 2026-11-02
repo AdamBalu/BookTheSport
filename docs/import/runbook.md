@@ -28,7 +28,7 @@ Where the CLI runs it needs the api's env, with `PLATFORM_DATABASE_URL`, `SNAPSH
 | `adapt --profile <json> --in <dir> --out <dir>` | Source files to canonical CSVs. No database. | A value missing from a profile's `map` |
 | `stage --centre <slug> --source <label> --grant <id> --dir <dir>` | Creates the batch, stores the files, loads staging. An active centre nobody has used becomes `prelive`. | No live grant, an archived source, an active centre with customers, bookings or orders (`CENTRE_OPEN`), a `--source` the manifest doesn't name (`SOURCE_MISMATCH`) |
 | `check --batch <id> [--out <dir>]` | Writes the report, prints its 8-character sha and the counts. Touches no live table. | An archived source, a batch being written |
-| `commit --batch <id> --report <sha8> --accept-skips <n>` | Snapshot, then writes. Run it again to resume. | Stale report, wrong skip count, active centre, a file this release can't load |
+| `commit --batch <id> --report <sha8> --accept-skips <n>` | Snapshot, then writes. Run it again to resume. | Stale report, wrong skip count, active centre, a file this release can't load, a centre's modules changed since the check (`MODULES_CHANGED`) |
 | `verify --batch <id> [--out <dir>]` | Compares live tables with the source. Exit 1 on any difference. | Not committed, purged, already live |
 | `revert --batch <id>` | Suspends, waits 65 s, restores, marks `reverted`, back to `prelive`. | See "Undo" |
 | `golive --centre <slug> [--confirm] [--drop-pending]` | Runs the gate. With `--confirm`, opens. | See "Go-live" |
@@ -50,6 +50,16 @@ A `map` is a closed list. Unmapped values stop `adapt`, by design, because it me
 **Warnings on a first load are expected to be many.** They now include `SPORT_MATCHED`, `SPORT_DOUBTFUL`, `SPORT_KEPT_CUSTOM`, `SPORT_ALSO_LIVE`, `SURFACE_MATCHED` and `SURFACE_KEPT_CUSTOM` for activities and courts the load creates. A row adopted on a later load writes nothing and carries none of these. The Fix sheet and the Will-not-be-moved sheet are what need action.
 
 The After-go-live sheet says what will happen, counted as of the cutover: reminders in the first 24 h (without bookings made inside their own lead, whose customer was told at booking), student notices of the first 14 days (statuses ending 11 to 28 days after the cutover, of a group the admin has unarchived by then), profiles the first night's job anonymises, customers refused online booking for a debt, pairs with one phone, customers with no e-mail. Tell the centre.
+
+**A module that is off.** The report says what an off module means for each row, and sheet 6 has one line per off module with rows.
+
+| Code | Means | What to do |
+|---|---|---|
+| `MODULE_OFF_LIVE`, blocker | A row is live in that module: an upcoming booking, a played one short of its amount, a debt, a pass with uses left, a membership, a voucher with value, a credit balance. Not ended means at the cutover. | Turn the module on in the console and run `check` again, or settle the row in the old system and stage again. |
+| `MODULE_OFF_HISTORY`, warning | The row moves and doesn't show until the module is on. | Tell the centre. |
+| `MODULE_OFF_CONFIG`, warning | Settings move and stay hidden. | Tell the centre. |
+
+The import meets no module guard, so nothing else stops these rows. The other way round: import with everything on and then switch off, and the console refuses, where imported rows count like any others and imported history doesn't.
 
 **More paid than a booking costs.** `PAID_ABOVE_AMOUNT` blocks a future booking and skips a played or no-show one. A cancelled one is left alone: the amount may have come down with the money not gone back yet. If a customer really overpaid a future booking, settle the difference in the old system before the export. Once a release loads credit, it can move as credit instead.
 
@@ -98,6 +108,7 @@ Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers f
 
 - **A half-written batch isn't purged.** A batch that is `committing`, `failed`, or re-checked after failing is kept past its 30 days, because every command refuses a purged batch and the gate refuses a half-written one. The daily purge logs `IMPORT_PURGE_HELD_BACK` with the batch ids until it is settled, so watch for it: this is personal data past its retention. The way out is `commit`, which resumes, or `revert`. If the snapshot has expired (`SNAPSHOT_GONE`), `check` and `commit` still finish it.
 - `COMMIT_RUNNING`: another process holds the centre's session lock. It waits 30 s, then says so.
+- `MODULES_CHANGED`: the console's module switches moved since the check, either way, so the report no longer says what this load means. Run `check` again. A batch left `committing` by a dead run can't be checked: set the switches back and run `commit`, or `revert`.
 - `bookings` applies every change of court, time and status, and every cancellation of a booking gone from a full export, in one transaction ahead of its chunks. So a new booking can take a place the load frees, and two imported bookings can swap courts. A `23P01` now means a real collision that `check` could not see, such as a staff booking made after the check: `check` again.
 - An export that dies with its process leaves an encrypted `<id>.snapshot.tmp` in the snapshot store. Nothing sweeps it: delete it by hand.
 
@@ -153,9 +164,10 @@ The gate refuses, listing all of these at once:
 | `NOT_VERIFIED`, `DIFFERENCES` | Run `verify`, and explain every difference. |
 | `BATCH_HALF_WRITTEN` | A batch is `committing`, `failed`, or re-checked after failing. Finish or revert it. |
 | `FUTURE_BOOKING_ON_ARCHIVED` | Created courts and activities land archived. The admin unarchives those with bookings. |
-| `ACTIVITY_WITHOUT_PRICES` | A live, bookable activity has no published price list valid today. One that only starts later doesn't count. Imported lists land as drafts. |
+| `ACTIVITY_WITHOUT_PRICES` | A live, bookable activity has no published price list valid today. One that only starts later doesn't count. Imported lists land as drafts. With Rezervace off nothing is bookable, so it asks for nothing. |
 | `PENDING_OUTBOX` | Staff caused messages in `prelive`, which would go out at opening if younger than 48 h. Use `--drop-pending` to end them `skipped`, `stale`. |
 | `HELD_BOOKING` | Finish or cancel it. |
+| `MODULE_OFF_LIVE` | An off module holds live items, named with counts, by the readers of the console's own refusal. A policy refunding to credit counts for Kredit. Turn it on in the console, or settle them. |
 
 Without `--confirm` it runs the gate and changes nothing. With it: `active`, `wentLiveAt` on every committed batch, an audit entry. The console's reactivate refuses a centre a batch holds (`IMPORT_IN_PROGRESS`), so nothing skips this gate.
 

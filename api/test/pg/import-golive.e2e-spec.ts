@@ -47,6 +47,19 @@ describe('Import verify, revert and golive on real logins', () => {
     return { centre, batchId }
   }
 
+  it('centre modules: a module off with something live holds the gate, read in its own tenant step beside the platform one', async () => {
+    const { centre, batchId } = await committed()
+    await reviewedByAdmin(db, centre.id)
+    await expect(harness.verify(batchId)).resolves.toMatchObject({ differences: 0 })
+    await db.centre.update({ where: { id: centre.id }, data: { moduleCredit: false } })
+    await expect(harness.golive({ centreSlug: centre.slug, confirm: true, dropPending: false })).rejects.toMatchObject({
+      code: 'GATE_REFUSED',
+      message: expect.stringContaining('MODULE_OFF_LIVE: Module credit is off, but holds refund_to_credit.'),
+    })
+    const { status } = await db.centre.findUniqueOrThrow({ where: { id: centre.id }, select: { status: true } })
+    expect(status).toBe('prelive')
+  }, 180_000)
+
   it('verify as bts_import is all zero, the gate passes, and the centre opens', async () => {
     const { centre, batchId } = await committed()
 

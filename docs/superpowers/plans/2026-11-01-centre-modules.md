@@ -620,6 +620,13 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T11: with Rezervace on and Kredit off, the Kredit tab joins after the wallet read; every other combination is final on the first render. Only that combination asks.
 - T11: the reload lives in `src/centre/reloadOnModuleOff.ts`, and the client moved to `src/app/queryClient.ts`, so a spec can drive the real caches without a provider tree.
 - T11: `renderWithProviders` takes `routes`, and the router exports `appRoutes`, so the route table's spec runs the app's real routes with only the views mocked. `stenaCentre` joins the fixtures for T12 to T15.
+- T9: the rules run after the plan pass, not in the row pass. A warning says "will move" and a blocker says "live", so each needs to know whether the row moves, and a staged group's kind is in another file, which the row pass can't read. A row that stays out (`skip`, `tombstoned`) says nothing about a module. A warning goes only on a row that writes (`create`, `update`), as the preset notes do. A blocker goes on any row that doesn't stay out, and takes the plan as every blocked row does.
+- T9: a live row's "not ended" is against the centre's local day at the cutover, as `_future` reads the cutover, not today: the load happens for that day. `valid_until` empty counts as not ended.
+- T9: a heading per code and module, with the module's name in it, so two off modules under one code read as two jobs. The names are §3's, in `MODULE_NAMES` in `report/messages.ts`, because the api has no i18n to read them from.
+- T9: `MODULES_CHANGED` compares as sets, and also refuses a module switched on since the check: the report said otherwise. The flags are read once, at the top of `check`, so a switch during a check also fails the comparison.
+- T9: sheet 6's line reads "Modul X je vypnutý: řádků, kterých se to týká" with the count in the sheet's second column. §12 asks for the line and gives no text. Distinct rows, of all three codes.
+- T9: `golive` is built, so §12's amendment is built with it: `MODULE_OFF_LIVE` in the gate, through `everyModuleLiveOf`. It runs before the platform step, since `TenantDb` refuses to nest, and reads all eight, so a module switched off between the read and the row lock is still seen. The flags are read under that lock.
+- T9: the gate's `ACTIVITY_WITHOUT_PRICES` counts nothing with Rezervace off. Beyond §12, by decision 16: nothing is bookable then, and an imported activity lands with `bookable` true, so a centre with no reservations could never open.
 
 ### Deviations
 
@@ -663,12 +670,18 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T11: beyond the plan's list: `AccountLink` (G-CM6: no figure with Kredit off, no wallet read), `kioskOutcome` (§9.1: `MODULE_OFF` is the off state; its 404 otherwise reads as an unknown code), `RequireWallet`, `queryClient`, and `entries.desk.title`, which the shell needs ahead of T14.
 - T11: "Produkty" also shows with passes and vouchers off and Kredit on, leading to `ADMIN_CREDIT_ROUTE`. §9.4 has Produkty need passes or vouchers, but credit settings have no other way in, and §9.4 keeps them on `credit`. The route table is as §9.1.
 - T11: `CheckInShell`'s title, customers link and missing kiosk switch land here (G-CM8), so T14 only swaps the view under it. Until T14, `stena`'s `/check-in` still shows `CheckInView`, whose `arrivals` and `unresolved-cards` answer `MODULE_OFF` and reload the page once.
+- T9: `row-pass.ts` is unchanged, against the plan's file list and §12's "to `FILE_RULES`". See the first T9 decision. `golive.service.ts`, `import-cli.module.ts`, `.dependency-cruiser.cjs` (`import-platform-surface`), `test/import/golive.e2e-spec.ts` and `test/pg/import-golive.e2e-spec.ts` join the list, as `golive` is built.
+- T9: a batch left `committing` by a dead run is told "Set them back and run commit again, or revert.", not §12's "Run check again.": `check` refuses that status (`BATCH_NOT_CHECKABLE`), so §12's sentence would be no way out. Same code.
+- T9: `MODULES_CHANGED` is English only, as every `ImportRefusal` is: the console has no language. §12's Czech sentence isn't in the code.
 
 ### Tradeoffs
 
 - Design: the switch's read and write are two steps, and other replicas follow within 60 s, so a booking can land just after Rezervace goes off. Rather than a lock across a request, the console shows live items on an off module.
 - Design: `core` is declared on about half of all routes, which is noise. It's what makes a forgotten tag fail, so it stays.
 - T5: a row settled `stale` stays settled when the module comes back on, and its dedupe key keeps the sweep from writing it again. A reminder due in that gap is lost; re-queueing would mail people about a switch they never saw.
+- T9: a document group is found in this export's `customer_groups` only. A `group_memberships` row whose group came with an earlier load gets no `MODULE_OFF_HISTORY`. It is a warning and nothing is lost; reading the live group through a ref for it wasn't worth another path.
+- T9: `ImportCliModule` now boots the domain modules `ModuleLiveModule` reaches through `SettlementModule` (booking, products, customer data, Keycloak admin and others), every command, `golive` or not. It adds no boot hook: `OnApplicationBootstrap` is on the snapshot sweep only, whose module isn't in the graph, and no schedule module is loaded.
+- T9: the gate's read and its row lock are two transactions, as §5's switch is. A staff write landing between them is what §5's 60 s window already accepts, and an off module refuses it anyway.
 
 ### Open questions
 

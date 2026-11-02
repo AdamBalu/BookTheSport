@@ -14,6 +14,7 @@ import { CustomLogger } from '../../src/logging/logger.service'
 import { PAYMENT_GATEWAY_PATH } from '../../src/payments/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
+import { CentreModuleColumns } from '../../src/tenancy/centre-modules'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestApp } from '../create-app'
 import { anonymiseTaskOf } from '../customer-data/retention-fixtures'
@@ -24,8 +25,11 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { changeManifest } from '../utils/import.utils'
 import {
+  bookingsCsv,
   changeRows,
   commitHarness,
+  csv,
+  customersCsv,
   FreshCentre,
   freshCentre,
   loadableFixture,
@@ -145,6 +149,82 @@ describe('Import: golive', () => {
       })
       await refusedFor(centre, 'ACTIVITY_WITHOUT_PRICES')
     }, 120_000)
+
+    describe('a live item in an off module (centre modules design §12, amending §8.6)', () => {
+      const setFlags = (centre: FreshCentre, data: Partial<CentreModuleColumns>) =>
+        db.centre.update({ where: { id: centre.id }, data })
+      const CUSTOMERS = customersCsv({ id: 'K', last_name: 'Modelová' })
+      const ACTIVITIES = csv('id,name,sport,racket', 'A,Fun,custom,')
+      const loaded = async (
+        files: Readonly<Record<string, string>>,
+        afterLoad?: (centre: FreshCentre) => Promise<unknown>,
+      ) => {
+        const centre = await freshCentre(db)
+        const dir = harness.folder(files)
+        changeManifest(dir, { controlTotals: {} })
+        const { batchId } = await harness.commitFolder(centre, dir)
+        await afterLoad?.(centre)
+        const { differences } = await harness.verify(batchId)
+        expect(differences).toBe(0)
+        return centre
+      }
+
+      it('names the module and its figures; settled, the gate passes with the module still off', async () => {
+        const { centre } = await ready()
+        await setFlags(centre, { moduleCredit: false })
+        await refusedFor(centre, 'MODULE_OFF_LIVE')
+        await expect(open(centre)).rejects.toMatchObject({
+          message: expect.stringContaining('MODULE_OFF_LIVE: Module credit is off, but holds refund_to_credit.'),
+        })
+        await onCentre(centre, (tx) =>
+          tx.cancellationPolicy.updateMany({
+            where: { centreId: centre.id },
+            data: { refundTarget: 'original_method' },
+          }),
+        )
+        await open(centre)
+        expect(await statusOf(centre)).toBe('active')
+      }, 120_000)
+
+      it('an imported future booking counts, with Rezervace off and its price not asked for', async () => {
+        const centre = await loaded(
+          {
+            customers: CUSTOMERS,
+            activities: ACTIVITIES,
+            resources: csv('id,name,activity_id,surface,surface_name', 'R,Kurt,A,clay,'),
+            bookings: bookingsCsv({
+              id: 'B',
+              customer_id: 'K',
+              resource_id: 'R',
+              activity_id: 'A',
+              starts_at: '2030-04-01T10:00',
+              ends_at: '2030-04-01T11:00',
+              status: 'upcoming',
+              amount: '100.00',
+              paid_amount: '100.00',
+            }),
+          },
+          (fresh) => reviewedByAdmin(db, fresh.id),
+        )
+        await setFlags(centre, { moduleReservations: false, moduleBenefitCards: false })
+        await refusedFor(centre, 'MODULE_OFF_LIVE')
+        await expect(open(centre)).rejects.toMatchObject({
+          message: expect.stringContaining('Module reservations is off, but holds upcoming_bookings 1.'),
+        })
+      }, 120_000)
+
+      it('Rezervace off: an activity with no list holds nothing, as nothing is bookable; on, it does', async () => {
+        const centre = await loaded({ customers: CUSTOMERS, activities: ACTIVITIES }, (fresh) =>
+          onCentre(fresh, (tx) =>
+            tx.activity.updateMany({ where: { centreId: fresh.id }, data: { archivedAt: null } }),
+          ),
+        )
+        await refusedFor(centre, 'ACTIVITY_WITHOUT_PRICES')
+        await setFlags(centre, { moduleReservations: false, moduleBenefitCards: false })
+        await open(centre)
+        expect(await statusOf(centre)).toBe('active')
+      }, 120_000)
+    })
 
     it('a pending outbox row; --drop-pending marks it skipped, stale', async () => {
       const { centre } = await ready()

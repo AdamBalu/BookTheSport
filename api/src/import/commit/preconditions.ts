@@ -1,4 +1,5 @@
 import { CentreStatus, ImportBatchStatus } from '../../../generated/prisma'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ImportRefusal } from '../refusal'
 import { CheckCounts, StageCounts } from '../stage/batch-counts'
 
@@ -33,6 +34,8 @@ export interface CommitPreconditions {
   acceptSkips: number
   centreStatus: CentreStatus
   schemaFingerprint: string
+  /** What is off at the centre now, against what the check stamped (centre modules design §12). */
+  modulesOff: readonly CentreModuleEnum[]
   /** Archiving deleted the tombstones (design §10.3), so a load could bring someone back. */
   sourceArchived: boolean
   /** People erased here since the check: the plans may still write them (design §10.3). */
@@ -45,6 +48,9 @@ export interface CommitPreconditions {
 const refuse = (code: string, message: string): never => {
   throw new ImportRefusal(code, message)
 }
+
+const sameSet = (a: readonly string[] | undefined, b: readonly string[]): boolean =>
+  a?.length === b.length && a.every((item) => b.includes(item))
 
 /** Design §8.1's first step, and plan P16: a batch being written resumes on the same report. */
 export function assertReportCurrent(batch: CommittableBatch, reportSha8: string, acceptSkips: number): CheckCounts {
@@ -83,6 +89,14 @@ export function assertCommittable(input: CommitPreconditions): void {
   }
   if (check.schemaFingerprint !== schemaFingerprint) {
     refuse('SCHEMA_CHANGED', 'The database schema changed since the check. Run check again.')
+  }
+  if (!sameSet(check.modulesOff, input.modulesOff)) {
+    // Check refuses a batch that is committing, so "run check" would be no way out of a dead run.
+    const way =
+      batch.status === ImportBatchStatus.committing
+        ? 'Set them back and run commit again, or revert.'
+        : 'Run check again.'
+    refuse('MODULES_CHANGED', `The centre's modules changed since the check. ${way}`)
   }
   // A dead run resumes on its own plans: check refuses a batch that is committing, so this would hold it for ever.
   if (input.tombstonesSinceCheck > 0 && batch.status !== ImportBatchStatus.committing) {

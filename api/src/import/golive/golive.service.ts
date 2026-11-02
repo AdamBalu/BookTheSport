@@ -10,7 +10,10 @@ import {
 } from '../../../generated/prisma'
 import { todayIn } from '../../catalogue/availability/local-time'
 import { AppException } from '../../common/exceptions/app.exception'
+import { ModuleLiveItem } from '../../platform/centres/module-live.port'
+import { ModuleLiveReader } from '../../platform/centres/module-live.reader'
 import { assertErasuresReapplied, assertNoRunningRestore } from '../../platform/snapshots/data-job.runner'
+import { CentreModuleEnum, MODULE_COLUMNS_SELECT, moduleSetOf, modulesOffOf } from '../../tenancy/centre-modules'
 import { ImportAudit } from '../audit/import-audit'
 import { ImportDb, TenantTx } from '../db/import-db.service'
 import { ImportRefusal } from '../refusal'
@@ -47,6 +50,7 @@ export class GoliveService {
   constructor(
     private readonly db: ImportDb,
     private readonly audit: ImportAudit,
+    private readonly moduleLive: ModuleLiveReader,
   ) {}
 
   async run(input: GoliveInput): Promise<GoliveResult> {
@@ -54,6 +58,8 @@ export class GoliveService {
       tx.centre.findUnique({ where: { slug: input.centreSlug }, select: { id: true, timezone: true } }),
     )
     if (!centre) throw new ImportRefusal('CENTRE_NOT_FOUND', 'No centre has this slug.')
+    // Its own tenant step, which can't sit inside the platform step below. All eight, so a switch in between is still seen.
+    const live = await this.moduleLive.everyModuleLiveOf(centre.id)
     try {
       return await this.db.platform(async (tx) => {
         const from = await this.lockedStatus(tx, centre.id)
@@ -61,7 +67,7 @@ export class GoliveService {
         // As the console's reactivate: never under a running job, never with erasures not applied again.
         await assertNoRunningRestore(tx, centre.id)
         await assertErasuresReapplied(tx, centre.id)
-        const { problems, lastBatchId } = await this.gate(tx, centre, input.dropPending)
+        const { problems, lastBatchId } = await this.gate(tx, centre, input.dropPending, live)
         if (problems.length > 0 || !lastBatchId) {
           const lines = problems.map(({ code, message }) => `${code}: ${message}`)
           throw new ImportRefusal('GATE_REFUSED', `This centre cannot open yet.\n${lines.join('\n')}`)
@@ -91,6 +97,7 @@ export class GoliveService {
     tx: TenantTx,
     centre: { id: string; timezone: string },
     dropPending: boolean,
+    live: ReadonlyMap<CentreModuleEnum, readonly ModuleLiveItem[]>,
   ): Promise<{ problems: GateProblem[]; lastBatchId: string | null }> {
     const centreId = centre.id
     const problems: GateProblem[] = []
@@ -135,21 +142,39 @@ export class GoliveService {
     if (onArchived > 0) {
       add('FUTURE_BOOKING_ON_ARCHIVED', count(onArchived, 'future bookings are on an archived court or activity.'))
     }
+    const modules = moduleSetOf(
+      await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: MODULE_COLUMNS_SELECT }),
+    )
+    // Centre modules design §12, amending §8.6: the same readers as the console's refusal, figures only.
+    for (const module of modulesOffOf(modules)) {
+      const items = (live.get(module) ?? []).map(({ kind, count }) =>
+        count === null ? kind : `${kind} ${String(count)}`,
+      )
+      if (items.length > 0) {
+        add(
+          'MODULE_OFF_LIVE',
+          `Module ${module} is off, but holds ${items.join(', ')}. Turn it on in the console, or settle them.`,
+        )
+      }
+    }
     const today = new Date(`${todayIn(centre.timezone, now)}T00:00:00.000Z`)
-    const withoutPrices = await tx.activity.count({
-      where: {
-        centreId,
-        archivedAt: null,
-        bookable: true,
-        priceLists: {
-          none: {
-            status: PriceListStatus.published,
-            validFrom: { lte: today },
-            OR: [{ validTo: null }, { validTo: { gte: today } }],
+    // Decision 16: with Rezervace off nothing is bookable, whatever the stored flag says, so nothing needs a price.
+    const withoutPrices = modules[CentreModuleEnum.RESERVATIONS]
+      ? await tx.activity.count({
+          where: {
+            centreId,
+            archivedAt: null,
+            bookable: true,
+            priceLists: {
+              none: {
+                status: PriceListStatus.published,
+                validFrom: { lte: today },
+                OR: [{ validTo: null }, { validTo: { gte: today } }],
+              },
+            },
           },
-        },
-      },
-    })
+        })
+      : 0
     if (withoutPrices > 0)
       add('ACTIVITY_WITHOUT_PRICES', count(withoutPrices, 'live activities have no published price list.'))
     const pending = await tx.notificationOutbox.count({ where: { centreId, status: OutboxStatus.pending } })
