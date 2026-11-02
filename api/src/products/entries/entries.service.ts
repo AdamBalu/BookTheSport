@@ -60,6 +60,12 @@ const notUndoable = (reason: EntryUndoRefusalEnum) =>
     [reason],
   )
 
+/** Decision 14: a second entry today is asked for, never slipped in by two desks that each saw none. */
+const alreadyToday = (lastEntryAt: Date) =>
+  new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, 'This customer already has an entry today.', [
+    lastEntryAt.toISOString(),
+  ])
+
 /**
  * Entry with no booking at the desk (centre modules design §6; CHK-5, XC-25): a scan that has one thing to take takes it,
  * anything else writes nothing and asks. Every writer holds `entry:<profile>` for its transaction, so two desks can't both
@@ -119,6 +125,10 @@ export class EntriesService {
     const subject = await this.begin(tx, await this.survivorOf(tx, { id: body.customerProfileId }))
     await this.dataAccess.recordView(tx, subject.profileId, DataAccessKind.entry_view)
     const now = new Date()
+    if (body.allowSecond !== true) {
+      const last = await this.lastEntryToday(tx, subject, this.today(now))
+      if (last !== null) throw alreadyToday(last)
+    }
     const request = { via: body.via, clientRequestId: body.clientRequestId, now }
     const entryId =
       body.membershipId !== undefined

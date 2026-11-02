@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsEnum, IsString, IsUUID, Matches, ValidateBy, ValidateIf } from 'class-validator'
+import { IsBoolean, IsEnum, IsString, IsUUID, Matches, ValidateBy, ValidateIf } from 'class-validator'
 
+import { NotRequired } from '../../common/validation/not-required.decorator'
 import { EntryNoteKindEnum, EntryOptionKindEnum, EntryOutcomeEnum, EntryViaEnum } from './entries.enum'
 
 /** The entry code's shape: 32 random bytes, base64url, as the booking's code. */
@@ -64,6 +65,12 @@ export class EntryTakeDto {
   @ApiProperty({ enum: EntryViaEnum, enumName: 'EntryVia' })
   @IsEnum(EntryViaEnum)
   via: EntryViaEnum
+
+  /** The desk knows of today's entry and takes another. Without it, an entry today is 409 `CONFLICT` [lastEntryAt]. */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  allowSecond?: boolean
 
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

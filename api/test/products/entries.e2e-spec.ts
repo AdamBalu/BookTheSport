@@ -423,10 +423,79 @@ describe('EntriesController', () => {
         }),
       )
       expect(await attendanceOf(who.id)).toHaveLength(1)
-      const taken = await take({ customerProfileId: who.id, ...pick(pass) }).expect(200)
+      const taken = await take({ customerProfileId: who.id, ...pick(pass), allowSecond: true }).expect(200)
       expect(taken.body.outcome).toBe('entered')
       expect(taken.body.entry.remaining).toBe(8)
       expect(await attendanceOf(who.id)).toHaveLength(2)
+    })
+
+    it('asks a desk that did not know of today\u2019s entry, and writes nothing (decision 14)', async () => {
+      const who = await customer()
+      const pass = await passOf(who.id)
+      await arrive({ qr: who.code }).expect(200)
+      const [first] = await attendanceOf(who.id)
+
+      const refused = await take({ customerProfileId: who.id, ...pick(pass) }).expect(409)
+
+      expect(refused.body).toEqual({
+        statusCode: 409,
+        code: 'CONFLICT',
+        message: 'This customer already has an entry today.',
+        details: [first?.checkedInAt.toISOString()],
+      })
+      expect(await attendanceOf(who.id)).toHaveLength(1)
+      expect(await usesOf(pass.allowanceId)).toHaveLength(1)
+      expect(await settlementsOf(pass.passId)).toEqual([10_000])
+      // What the desk reads next: the panel it already shows for a second entry.
+      const asked = await arrive({ customerProfileId: who.id }).expect(200)
+      expect(asked.body.outcome).toBe('already_today')
+      expect(asked.body.lastEntryAt).toBe(first?.checkedInAt.toISOString())
+    })
+
+    it('two desks with one panel open write one entry; the other is asked', async () => {
+      const who = await customer()
+      const pass = await passOf(who.id)
+      const both = { customerProfileId: who.id, ...pick(pass) }
+      const answers = await Promise.all([take(both), take(both)])
+      expect(answers.map((res) => res.status).sort()).toEqual([200, 409])
+      expect(await attendanceOf(who.id)).toHaveLength(1)
+      expect(await usesOf(pass.allowanceId)).toHaveLength(1)
+      expect(await settlementsOf(pass.passId)).toEqual([10_000])
+    })
+
+    it('a replay still answers the entry it wrote, whatever else happened today', async () => {
+      const who = await customer()
+      const pass = await passOf(who.id)
+      const body = { customerProfileId: who.id, ...pick(pass), clientRequestId: randomUUID() }
+      const taken = await take(body).expect(200)
+      expect((await take(body).expect(200)).body).toEqual(taken.body)
+      expect(await attendanceOf(who.id)).toHaveLength(1)
+    })
+
+    it('an entry undone is no entry today: the next take needs no asking', async () => {
+      const who = await customer()
+      const pass = await passOf(who.id)
+      const taken = await take({ customerProfileId: who.id, ...pick(pass) }).expect(200)
+      await undo(taken.body.entry.id).expect(200)
+      const again = await take({ customerProfileId: who.id, ...pick(pass) }).expect(200)
+      expect(again.body.outcome).toBe('entered')
+    })
+
+    it('asks over a membership as over a pass', async () => {
+      const who = await customer()
+      const { membershipId } = await membershipOf(who.id)
+      await take({ customerProfileId: who.id, membershipId }).expect(200)
+      await take({ customerProfileId: who.id, membershipId }).expect(409)
+      expect(await attendanceOf(who.id)).toHaveLength(1)
+      await take({ customerProfileId: who.id, membershipId, allowSecond: true }).expect(200)
+      expect(await attendanceOf(who.id)).toHaveLength(2)
+    })
+
+    it('refuses anything but a boolean as allowSecond', async () => {
+      const who = await customer()
+      const pass = await passOf(who.id)
+      const res = await take({ customerProfileId: who.id, ...pick(pass), allowSecond: 'yes' }).expect(400)
+      expect(res.body.code).toBe('VALIDATION_FAILED')
     })
 
     it('answers a replay with the same entry and writes one', async () => {
@@ -440,7 +509,7 @@ describe('EntriesController', () => {
       expect(await usesOf(pass.allowanceId)).toHaveLength(1)
 
       const takeId = randomUUID()
-      const body = { customerProfileId: who.id, ...pick(pass), clientRequestId: takeId }
+      const body = { customerProfileId: who.id, ...pick(pass), clientRequestId: takeId, allowSecond: true }
       const taken = await take(body).expect(200)
       expect((await take(body).expect(200)).body).toEqual(taken.body)
       expect(await usesOf(pass.allowanceId)).toHaveLength(2)
@@ -511,6 +580,7 @@ describe('EntriesController', () => {
         customerProfileId: who.id,
         passId: free.id,
         allowanceId: free.allowances[0]?.id,
+        allowSecond: true,
       }).expect(409)
       expect(refused.body.code).toBe('PASS_NOT_APPLICABLE')
     })
@@ -748,8 +818,8 @@ describe('EntriesController', () => {
       const who = await customer()
       const pass = await passOf(who.id, { uses: 3, priceMinor: 100_000 })
       const { body: first } = await arrive({ qr: who.code }).expect(200)
-      await take({ customerProfileId: who.id, ...pick(pass) }).expect(200)
-      await take({ customerProfileId: who.id, ...pick(pass) }).expect(200)
+      await take({ customerProfileId: who.id, ...pick(pass), allowSecond: true }).expect(200)
+      await take({ customerProfileId: who.id, ...pick(pass), allowSecond: true }).expect(200)
       expect(await f.balanceOf({ passId: pass.passId })).toBe(0)
       await undo(first.entry.id).expect(200)
       expect(await f.balanceOf({ passId: pass.passId })).toBe(-33_333)

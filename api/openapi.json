@@ -27496,6 +27496,9 @@
               }
             ]
           },
+          "allowSecond": {
+            "type": "boolean"
+          },
           "clientRequestId": {
             "type": "string",
             "format": "uuid"
