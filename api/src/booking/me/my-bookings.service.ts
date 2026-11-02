@@ -14,9 +14,17 @@ import { isEnded } from '../bookings/booking-status'
 import { CANCELLATION_SELECT, CancellationService } from '../cancellation/cancellation.service'
 import { BookingCaller, BookingCallerService } from './booking-caller.service'
 import { bookingsIcs, ICS_SEQUENCE_SELECT, icsSequenceOf } from './ics'
-import { CancelBookingDto, MyBookingDto, MyBookingsQuery, MyBookingSummaryDto } from './my-bookings.dto'
+import {
+  CancelBookingDto,
+  MyBookingDto,
+  MyBookingsQuery,
+  MyBookingSummaryDto,
+  MyOrderSummaryDto,
+} from './my-bookings.dto'
 import { MyBookingsScopeEnum } from './my-bookings.enum'
 import { MY_BOOKING_SELECT, MY_BOOKING_SUMMARY_SELECT, MyBookingsMapper } from './my-bookings.mapper'
+
+type SummaryRow = Prisma.BookingGetPayload<{ select: typeof MY_BOOKING_SUMMARY_SELECT }>
 
 /** The statuses of a booking that still takes place (design §2.1 "upcoming", with `endsAt > now`). */
 const TAKING_PLACE: readonly BookingStatus[] = [
@@ -92,6 +100,56 @@ export class MyBookingsService {
       skip: query.pageNumber * query.pageSize,
     })
     const total = await tx.booking.count({ where })
+    return { data: await this.summariesOf(rows, now), total }
+  }
+
+  /**
+   * `GET /me/orders`, a page of orders rather than of bookings, so no order splits across pages. An order is upcoming
+   * while any of the caller's courts in it is, sorted by the next of those; past otherwise, latest start first. Only the
+   * caller's own courts are read, in every state the lists show, so a cancelled or played court stays beside the others.
+   */
+  @Transactional()
+  async getAllOrders(query: MyBookingsQuery): Promise<{ data: MyOrderSummaryDto[]; total: number }> {
+    const tx = this.txHost.tx
+    const now = new Date()
+    const caller = await this.callers.require()
+    const own = { bookerProfileId: caller.profileId, deletedAt: null }
+    const upcoming = await tx.booking.groupBy({
+      by: ['orderId'],
+      where: { ...own, ...upcomingWhere(now) },
+      _min: { startsAt: true },
+      orderBy: [{ _min: { startsAt: 'asc' } }, { orderId: 'asc' }],
+    })
+    const orders =
+      query.scope === MyBookingsScopeEnum.UPCOMING
+        ? upcoming
+        : await tx.booking.groupBy({
+            by: ['orderId'],
+            where: { ...own, ...pastWhere(now), orderId: { notIn: upcoming.map((order) => order.orderId) } },
+            _max: { startsAt: true },
+            orderBy: [{ _max: { startsAt: 'desc' } }, { orderId: 'asc' }],
+          })
+    const start = query.pageNumber * query.pageSize
+    const orderIds = orders.slice(start, start + query.pageSize).map((order) => order.orderId)
+    const rows = await tx.booking.findMany({
+      where: { ...own, orderId: { in: orderIds }, OR: [upcomingWhere(now), pastWhere(now)] },
+      select: MY_BOOKING_SUMMARY_SELECT,
+      orderBy: [{ startsAt: 'asc' }, { resource: { sortOrder: 'asc' } }, { resourceId: 'asc' }, { id: 'asc' }],
+    })
+    const summaries = await this.summariesOf(rows, now)
+    return {
+      data: orderIds.map((orderId) =>
+        this.mapper.mapMyOrderSummaryToDto(
+          orderId,
+          summaries.filter((booking) => booking.orderId === orderId),
+        ),
+      ),
+      total: orders.length,
+    }
+  }
+
+  private async summariesOf(rows: SummaryRow[], now: Date): Promise<MyBookingSummaryDto[]> {
+    const tx = this.txHost.tx
     const ids = rows.map((row) => row.id)
     const settledByBooking = await this.settlement.settledByBooking(tx, ids)
     const endedOutstanding = await this.settlement.outstandingByBooking(
@@ -99,19 +157,15 @@ export class MyBookingsService {
       rows.filter((row) => isEnded(row, now)).map((row) => row.id),
     )
     const uses = await this.benefitCards.usesOf(tx, ids)
-    const timezone = this.callers.centre().timezone
-    return {
-      data: this.mapper.mapArrayMyBookingSummaryToDto(rows, {
-        timezone,
-        settledByBooking,
-        endedOutstanding,
-        uses,
-        passUses: await this.products.passUsesOf(tx, ids),
-        payableByOrder: await this.settlement.payableByOrder(tx, [...new Set(rows.map((row) => row.orderId))]),
-        now,
-      }),
-      total,
-    }
+    return this.mapper.mapArrayMyBookingSummaryToDto(rows, {
+      timezone: this.callers.centre().timezone,
+      settledByBooking,
+      endedOutstanding,
+      uses,
+      passUses: await this.products.passUsesOf(tx, ids),
+      payableByOrder: await this.settlement.payableByOrder(tx, [...new Set(rows.map((row) => row.orderId))]),
+      now,
+    })
   }
 
   /** `GET /me/bookings/:bookingId`: the detail with its effective status and cancellation preview. */

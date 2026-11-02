@@ -253,6 +253,28 @@ export class MyBookingSummaryDto extends BookingWhenDto {
   orderPayableMinor: number
 }
 
+/** A page item of `GET /me/orders`: what the customer ordered, as one (owner, 2026-11-02). */
+export class MyOrderSummaryDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId: string
+
+  /** The caller's own courts of the order by start, then court display order, in whatever state each now is. */
+  @ApiProperty({ type: [MyBookingSummaryDto] })
+  bookings: MyBookingSummaryDto[]
+
+  /** Σ the price of the courts that still take place or took place. */
+  @ApiProperty({ type: 'integer' })
+  totalMinor: number
+
+  /** What is settled and still due of those courts; their fees stay on each booking's `fee`. */
+  @ApiProperty({ type: BookingPaymentDto })
+  payment: BookingPaymentDto
+
+  /** The cards over those courts; `remainderMinor` = `totalMinor` − covered. null without a use. */
+  @ApiProperty({ type: BookingBenefitDto, nullable: true })
+  benefit: BookingBenefitDto | null
+}
+
 export class MyBookingsQuery extends PaginatedQuery {
   @ApiProperty({ enum: MyBookingsScopeEnum, enumName: 'MyBookingsScope' })
   @IsEnum(MyBookingsScopeEnum)

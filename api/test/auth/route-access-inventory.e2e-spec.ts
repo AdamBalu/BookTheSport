@@ -313,6 +313,7 @@ const PINNED_BY_MODULE: Record<string, string[]> = {
     'GET /me/bookings',
     'GET /me/bookings/:bookingId',
     'GET /me/bookings/:bookingId/calendar.ics',
+    'GET /me/orders',
     'GET /me/orders/:orderId/calendar.ics',
     'GET /pricing/price-lists',
     'GET /pricing/price-lists/:priceListId',

@@ -25,6 +25,7 @@ import {
   MyBookingDto,
   MyBookingSummaryDto,
   MyOrderDto,
+  MyOrderSummaryDto,
 } from './my-bookings.dto'
 
 /** §18.5: the order's courts, for `siblings` (the other active ones, in court display order). */
@@ -290,22 +291,43 @@ export class MyBookingsMapper {
    * place or took place; a cancelled or expired court owes nothing of the order's price (§18.5).
    */
   mapMyOrderToDto(orderId: string, bookings: MyBookingDto[], extra: { emailQueued: boolean }): MyOrderDto {
+    return { orderId, bookings, ...this.orderMoneyOf(bookings), emailQueued: extra.emailQueued }
+  }
+
+  /** A page item of the order list. */
+  mapMyOrderSummaryToDto(orderId: string, bookings: MyBookingSummaryDto[]): MyOrderSummaryDto {
+    return { orderId, bookings, ...this.orderMoneyOf(bookings) }
+  }
+
+  /**
+   * The order's money over the courts that count. Each court's own `payment` already answers for a no-show from the
+   * ledger and for imported history with nothing owed, so the order's state follows what is due, not its total.
+   */
+  private orderMoneyOf(
+    bookings: readonly Pick<MyBookingSummaryDto, 'status' | 'totalMinor' | 'payment' | 'benefit'>[],
+  ): Pick<MyOrderDto, 'totalMinor' | 'payment' | 'benefit'> {
     const counted = bookings.filter((booking) => !ENDED_STATUSES.includes(booking.status))
-    const totalMinor = counted.reduce((total, booking) => total + booking.totalMinor, 0)
-    const settled = counted.reduce((total, booking) => total + booking.payment.settledMinor, 0)
-    const payLater = bookings.every((booking) => booking.payment.payLater)
+    const totalMinor = sum(counted.map((booking) => ({ amountMinor: booking.totalMinor })))
+    const settledMinor = sum(counted.map((booking) => ({ amountMinor: booking.payment.settledMinor })))
+    const outstandingMinor = sum(counted.map((booking) => ({ amountMinor: booking.payment.outstandingMinor })))
+    const unpaid = settledMinor > 0 ? PaymentStateEnum.PARTLY_PAID : PaymentStateEnum.UNPAID
     return {
-      orderId,
-      bookings,
       totalMinor,
-      payment: paymentOf(totalMinor, settled, payLater),
+      payment: {
+        state: outstandingMinor === 0 ? PaymentStateEnum.PAID : unpaid,
+        payLater: bookings.every((booking) => booking.payment.payLater),
+        settledMinor,
+        outstandingMinor,
+      },
       benefit: this.orderBenefitOf(counted, totalMinor),
-      emailQueued: extra.emailQueued,
     }
   }
 
   /** A court without a use still owes its price, so the remainder is the order's total less what the cards cover. */
-  private orderBenefitOf(counted: readonly MyBookingDto[], totalMinor: number): BookingBenefitDto | null {
+  private orderBenefitOf(
+    counted: readonly Pick<MyBookingDto, 'benefit'>[],
+    totalMinor: number,
+  ): BookingBenefitDto | null {
     const uses = counted.flatMap((booking) => (booking.benefit === null ? [] : [booking.benefit]))
     const [first] = uses
     if (!first) return null

@@ -5,7 +5,7 @@ import { BookingStatus } from '../../generated/prisma'
 import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
-import { MY_BOOKINGS_PATH } from '../../src/booking/config'
+import { MY_BOOKINGS_PATH, MY_ORDERS_PATH } from '../../src/booking/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -29,6 +29,7 @@ import {
 import { expectSignedIn } from '../utils/security.utils'
 
 const LIST = `/${MY_BOOKINGS_PATH}`
+const ORDERS = `/${MY_ORDERS_PATH}`
 const detailOf = (id: string) => `${LIST}/${id}`
 /** Tuesday 10 November 2026, 10:00 at jih (CET). */
 const NOW = '2026-11-10T09:00:00.000Z'
@@ -419,5 +420,113 @@ describe('MyBookingsController — lists and detail', () => {
     } finally {
       await onJih((tx) => tx.booking.update({ where: { id: played }, data: { deletedAt: null } }))
     }
+  })
+
+  describe('GET /me/orders', () => {
+    interface OrderItem {
+      orderId: string
+      totalMinor: number
+      payment: { state: string; outstandingMinor: number }
+      bookings: { id: string; status: string; resource: { name: string } }[]
+    }
+    const orders = async (scope: string, identity: TestUsername = 'test-customer') => {
+      const res = await get(identity, `${ORDERS}?scope=${scope}&pageSize=100`).expect(200)
+      return res.body as { data: OrderItem[]; total: number; pageCount: number }
+    }
+    const write = (date: string, courts: number[]) =>
+      onJih((tx) =>
+        ownerOrder(tx, {
+          profileId: PEOPLE_IDS.jihCustomer,
+          courts,
+          startsAt: jihAt(date, '18:00'),
+          endsAt: jihAt(date, '19:00'),
+          lineMinor: 40000,
+        }),
+      )
+    const setStatus = (id: string, data: { status: BookingStatus; startsAt?: Date; endsAt?: Date }) =>
+      onJih((tx) => tx.booking.update({ where: { id }, data }))
+
+    it('pages by order, so the courts of one order stay together on one page', async () => {
+      const { orderId, bookingIds } = await write('2026-11-20', [6, 5])
+      const all = await orders('upcoming')
+      const index = all.data.findIndex((item) => item.orderId === orderId)
+      const res = await get('test-customer', `${ORDERS}?scope=upcoming&pageSize=1&pageNumber=${String(index)}`)
+      const page = res.body as { data: OrderItem[]; total: number; pageCount: number }
+      expect(page.total).toBe(all.total)
+      expect(page.pageCount).toBe(all.total)
+      const order = page.data[0]
+      expect(page.data).toHaveLength(1)
+      expect(order?.orderId).toBe(orderId)
+      expect(order?.bookings.map(({ id }) => id)).toEqual([bookingIds[1], bookingIds[0]])
+      expect(order?.totalMinor).toBe(80_000)
+      expect(order?.payment).toMatchObject({ state: 'unpaid', outstandingMinor: 80_000 })
+    })
+
+    it('keeps a cancelled court on its order under upcoming, out of the total and of what is due', async () => {
+      const { orderId, bookingIds } = await write('2026-11-21', [6, 5])
+      const [kurt6, kurt5] = bookingIds as [string, string]
+      await setStatus(kurt6, { status: 'cancelled' })
+      const order = (await orders('upcoming')).data.find((item) => item.orderId === orderId)
+      expect(order?.bookings.map(({ id, status }) => [id, status])).toEqual([
+        [kurt5, 'confirmed_unpaid'],
+        [kurt6, 'cancelled'],
+      ])
+      expect(order?.totalMinor).toBe(40_000)
+      expect(order?.payment.outstandingMinor).toBe(40_000)
+      expect((await orders('past')).data.map((item) => item.orderId)).not.toContain(orderId)
+    })
+
+    it('keeps a played court on its order until the last one has ended, then moves the order to past', async () => {
+      const { orderId, bookingIds } = await write('2026-11-22', [6, 5])
+      const [played, later] = bookingIds as [string, string]
+      await setStatus(played, {
+        status: 'completed',
+        startsAt: jihAt('2026-11-09', '18:00'),
+        endsAt: jihAt('2026-11-09', '19:00'),
+      })
+      const upcoming = (await orders('upcoming')).data.find((item) => item.orderId === orderId)
+      expect(upcoming?.bookings.map(({ id, status }) => [id, status])).toEqual([
+        [played, 'completed'],
+        [later, 'confirmed_unpaid'],
+      ])
+      expect((await orders('past')).data.map((item) => item.orderId)).not.toContain(orderId)
+
+      await setStatus(later, {
+        status: 'completed',
+        startsAt: jihAt('2026-11-09', '20:00'),
+        endsAt: jihAt('2026-11-09', '21:00'),
+      })
+      expect((await orders('upcoming')).data.map((item) => item.orderId)).not.toContain(orderId)
+      const past = await orders('past')
+      expect(past.data.find((item) => item.orderId === orderId)?.bookings).toHaveLength(2)
+    })
+
+    it("shows only the caller's own courts of an order, and nothing of an order that isn't theirs", async () => {
+      const { orderId, bookingIds } = await write('2026-11-23', [6, 5])
+      const [own, foreign] = bookingIds as [string, string]
+      await onJih((tx) =>
+        tx.booking.update({ where: { id: foreign }, data: { bookerProfileId: PEOPLE_IDS.jihTrusted } }),
+      )
+      const order = (await orders('upcoming')).data.find((item) => item.orderId === orderId)
+      expect(order?.bookings.map(({ id }) => id)).toEqual([own])
+      expect(order?.totalMinor).toBe(40_000)
+
+      const { orderId: others } = await onJih((tx) =>
+        ownerOrder(tx, {
+          profileId: PEOPLE_IDS.jihTrusted,
+          courts: [4],
+          startsAt: jihAt('2026-11-24', '18:00'),
+          endsAt: jihAt('2026-11-24', '19:00'),
+          lineMinor: 40000,
+        }),
+      )
+      expect((await orders('upcoming')).data.map((item) => item.orderId)).not.toContain(others)
+    })
+
+    it('validates the scope and the page (400)', async () => {
+      expect((await get('test-customer', `${ORDERS}?scope=later`).expect(400)).body).toEqual(
+        invalid(['scope must be one of the following values: upcoming, past']),
+      )
+    })
   })
 })

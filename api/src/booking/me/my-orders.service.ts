@@ -36,7 +36,7 @@ export class MyOrdersService {
   async toDto(orderId: string, profileId: string, now: Date): Promise<MyOrderDto> {
     const tx = this.txHost.tx
     const rows = await tx.booking.findMany({
-      where: { orderId, bookerProfileId: profileId },
+      where: { orderId, bookerProfileId: profileId, deletedAt: null },
       select: { id: true },
       orderBy: BY_COURT_DISPLAY_ORDER,
     })
