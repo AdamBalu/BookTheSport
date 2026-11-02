@@ -435,6 +435,7 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T8: the shared select list stops at 236 px, which would hide four of Povrch's nine rows, `Jiný` among them, with nothing showing the list goes on. G-SP5 draws all nine, so `AppSelect` and `FormSelectField` gain `uncapped`, used only by Povrch. On a short window MUI's popover paper still bounds it and shifts it up; the desktop dialog at 620 px keeps every row reachable.
 - T8: beyond §10's copy, `catalogue.resource.surfaceNameMarkup` ("Název povrchu nesmí obsahovat znaky < a >.") under the field. T3's api refuses `<` and `>` with `VALIDATION_FAILED`, which would otherwise be only a generic toast with nothing pointing at the field.
 - T9: real-runtime check ran on stack 108, not the task's 107, and at `guided` against G-SP8, as dispatched. `squash` in `receptionCalendar.mock.ts` is exported and `centreContext.test.ts` and a new `ActivitySelect.test.tsx` change, beyond the plan's file list; `{booking,checkInCards,checkoutCards,platform}.mock.ts` and the fixture needed no change, as T4 and T6 carried them.
+- After close: the calendar's court attributes now show when any court has a named surface or courts differ by displayed label (`showsCourtSurfaces`), since `activity.surfaces` holds `other` once however many names it covers. `ActivitySelect` and `SportSelect` use `uncapped` up to `SEARCH_THRESHOLD` (10), the point where search begins, so a list never scrolls at its cap without the search field; MUI's popover paper bounds it on a short window.
 
 ### Tradeoffs
 

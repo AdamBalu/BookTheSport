@@ -643,6 +643,53 @@ describe('BookingView calendar layouts (55af0ab)', () => {
     )
   })
 
+  describe('a court surface beside its name', () => {
+    const named = (surface: 'clay' | 'hard' | 'other', surfaceName: string | null = null) => ({ surface, surfaceName })
+    const courts = (...surfaces: ReturnType<typeof named>[]) => {
+      server.use(
+        ...bookingHandlers({
+          day: (date) => {
+            const day = dayOf(date)
+            return {
+              ...day,
+              resources: day.resources.map((court, index) => ({
+                ...court,
+                ...surfaces[index % surfaces.length],
+              })),
+            }
+          },
+        }),
+      )
+    }
+
+    it('shows a name all the courts share', async () => {
+      courts(named('other', 'Syntetická dráha'))
+      renderPicker()
+      expect(await screen.findAllByRole('img', { name: 'Syntetická dráha' })).toHaveLength(6)
+    })
+
+    it('shows two names, though one enum value holds them both', async () => {
+      courts(named('other', 'Tartan'), named('other', 'Linoleum'))
+      renderPicker()
+      expect(await screen.findAllByRole('img', { name: 'Tartan' })).toHaveLength(3)
+      expect(screen.getAllByRole('img', { name: 'Linoleum' })).toHaveLength(3)
+    })
+
+    it('tells courts of different surfaces apart', async () => {
+      courts(named('clay'), named('hard'))
+      renderPicker()
+      expect(await screen.findAllByRole('img', { name: 'Clay' })).toHaveLength(3)
+      expect(screen.getAllByRole('img', { name: 'Hard court' })).toHaveLength(3)
+    })
+
+    it('does not repeat the surface of an ordinary all-clay sport', async () => {
+      courts(named('clay'))
+      renderPicker()
+      await screen.findByRole('button', { name: FREE_1830 })
+      expect(screen.queryByRole('img', { name: 'Clay' })).not.toBeInTheDocument()
+    })
+  })
+
   it('runs time down with courts as columns on phones and tablets', async () => {
     renderPicker()
     const grid = await screen.findByRole('group', { name: 'Free court times' })

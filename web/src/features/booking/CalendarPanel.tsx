@@ -10,6 +10,7 @@ import {
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { formatLongDay, formatWindow } from 'src/utils/bookingFormat'
 import { addDays, formatMinute } from 'src/utils/localTime'
+import { showsCourtSurfaces } from 'src/utils/surfaceLabel'
 
 import { useHolding } from './booking.queries'
 import { TimelineSkeleton } from './BookingSkeletons'
@@ -152,7 +153,7 @@ export const CalendarPanel = ({ activity, date, today, title, chips, toggle, par
           day={{ ...data, span }}
           from={from}
           blocks={blocks}
-          attributes={activity.surfaces.length > 1}
+          attributes={showsCourtSurfaces(data.resources, t, i18n.language)}
           vertical={vertical}
           wide={wide}
           onTap={tap}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { activityOption } from 'src/components/icons/activityOption'
 import { SportIcon } from 'src/components/icons/SportIcon'
 import { AppSelect } from 'src/components/select/AppSelect'
+import { SEARCH_THRESHOLD } from 'src/components/select/selectOption'
 
 import type { ActivityDto } from 'src/api/model'
 
@@ -18,6 +19,7 @@ export const SportSelect = ({ activities, value, onChange }: SportSelectProps) =
       icon={<SportIcon preset={activities.find(({ id }) => id === value)?.sportPreset ?? null} />}
       value={value}
       options={activities.map(activityOption)}
+      uncapped={activities.length <= SEARCH_THRESHOLD}
       onChange={onChange}
     />
   )
