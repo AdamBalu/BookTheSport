@@ -23,11 +23,14 @@ import {
 import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module'
 import { BillingDocumentsRenderStep } from '../../src/payments/documents/billing-documents-render.step'
 import { PaymentMailSource } from '../../src/payments/mail/payment-mail.source'
+import { ModuleLiveKindEnum } from '../../src/platform/centres/module-live.port'
+import { ModuleLiveReader } from '../../src/platform/centres/module-live.reader'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { HOLDINGS_PATH } from '../../src/products/config'
 import { creditBalance } from '../../src/sales/ledger/balances'
 import { postLedger } from '../../src/sales/ledger/posting'
 import { deskDrawEntries } from '../../src/sales/ledger/product-postings'
+import { CentreModuleEnum } from '../../src/tenancy/centre-modules'
 import { createTestApp } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
@@ -806,6 +809,16 @@ describe('Credit buying a product', () => {
         fulfilled: true,
       })
       expect(await creditPaymentsOf(payment.parts[0]?.orderId ?? '')).toHaveLength(1)
+    })
+
+    it('holds Permanentky on while a sale is on the gateway page (centre modules design §5)', async () => {
+      const unfinished = async () =>
+        (await app.get(ModuleLiveReader).moduleLiveOf(JIH, CentreModuleEnum.PASSES)).find(
+          ({ kind }) => kind === ModuleLiveKindEnum.LIVE_PAYMENTS,
+        )?.count ?? 0
+      const before = await unfinished()
+      await buyAs(await f.mix8(), null, randomUUID()).expect(201)
+      expect(await unfinished()).toBe(before + 1)
     })
 
     it('the gateway alone: the same payment and page, not PAYMENT_IN_PROGRESS', async () => {

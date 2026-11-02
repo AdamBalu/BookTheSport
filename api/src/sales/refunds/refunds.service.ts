@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 
 import {
   ActorKind,
+  BookingOrigin,
   BookingStatus,
   DuePartPurpose,
   LedgerAccountKind,
@@ -245,6 +246,17 @@ export class RefundsService {
         clientRequestId === undefined ? null : sliceRequestId(clientRequestId, index),
       )
     return 'done'
+  }
+
+  /** What these bookings could still send back, as `split` reads it, imported money included (centre modules design §5). */
+  async remainingOnBookings(
+    tx: TenantTx,
+    bookings: readonly { id: string; origin: BookingOrigin }[],
+  ): Promise<RemainingPart[]> {
+    const parts = await this.remainingOf(tx, { bookingId: { in: bookings.map(({ id }) => id) } })
+    for (const { id, origin } of bookings)
+      if (origin !== BookingOrigin.native) parts.push(...(await this.importedOf(tx, id)))
+    return parts
   }
 
   /** What an order's money with no booking still has: a holding's (passes design §8.4). */

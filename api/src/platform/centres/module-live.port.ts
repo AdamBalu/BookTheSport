@@ -1,6 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
+import { BookingOrigin, BookingStatus, Prisma } from '../../../generated/prisma'
 import { LocalDate } from '../../catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreModuleEnum } from '../../tenancy/centre-modules'
@@ -40,6 +41,21 @@ export interface ModuleLiveSource {
   /** In §5's order, with nothing for what isn't live. `today` is the centre's local date at `now`. */
   live(tx: TenantTx, now: Date, today: LocalDate): Promise<ModuleLiveItem[]>
 }
+
+/**
+ * A booking that can still be cancelled, and so can still send money or a use back: confirmed and not started, as a
+ * customer's and a staff cancellation both ask, or a hold about to be. §5's credit, voucher and pass readers share it.
+ */
+export const stillCancellableWhere = (now: Date) =>
+  ({
+    origin: { not: BookingOrigin.imported_history },
+    deletedAt: null,
+    startsAt: { gt: now },
+    OR: [
+      { status: { in: [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid] } },
+      { status: BookingStatus.held, holdExpiresAt: { gt: now } },
+    ],
+  }) satisfies Prisma.BookingWhereInput
 
 /** A counted kind, or nothing when there are none. */
 export const countedItem = (kind: ModuleLiveKindEnum, count: number): ModuleLiveItem[] =>

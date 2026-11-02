@@ -266,6 +266,7 @@ describe('Centre modules in the platform console', () => {
         },
       })
     }
+    return { passId: created.id, allowanceId: allowance.id }
   }
 
   const membership = async (centre: Scratch, tx: OwnerTx, endsOn: Date, voidedAt?: Date) => {
@@ -314,6 +315,7 @@ describe('Centre modules in the platform console', () => {
         ],
       })
     }
+    return voucherId
   }
 
   /** A customer credit account holding `topUp - spent`. Entries on it are negative while it holds money. */
@@ -339,6 +341,170 @@ describe('Centre modules in the platform console', () => {
         ],
       })
     }
+  }
+
+  /** A booking that has started and not ended: too late to cancel, not yet history. */
+  const running = (centre: Scratch, tx: OwnerTx) =>
+    ownerBooking(tx, {
+      centreId: centre.id,
+      profileId: centre.profileId,
+      activityId: centre.activityId,
+      resourceId: centre.resourceId,
+      startsAt: new Date(Date.now() - 10 * 60_000),
+      endsAt: new Date(Date.now() + 50 * 60_000),
+      status: 'confirmed_paid',
+    })
+
+  /** A new policy version refunding the way the money came; a booking already made keeps the one it was made under. */
+  const supersedePolicy = (centre: Scratch) =>
+    on(centre, async (tx) => {
+      const current = await tx.cancellationPolicy.findFirstOrThrow({ where: { centreId: centre.id, archivedAt: null } })
+      await tx.cancellationPolicy.update({ where: { id: current.id }, data: { archivedAt: new Date() } })
+      await tx.cancellationPolicy.create({
+        data: { centreId: centre.id, supersedesId: current.id, refundTarget: 'original_method' },
+      })
+    })
+
+  interface Held {
+    bookingId: string
+    orderId: string
+  }
+
+  /** Money settled on a booking by this tender, with its due part; `refunded` of it has gone back. */
+  const moneyOn = async (
+    centre: Scratch,
+    tx: OwnerTx,
+    { bookingId, orderId }: Held,
+    tender: 'credit' | 'voucher' | 'cash',
+    input: { voucherId?: string; refunded?: number } = {},
+  ) => {
+    const amountMinor = 1000
+    const part = await tx.orderDuePart.create({
+      data: { centreId: centre.id, orderId, seq: 1, purpose: 'charge', amountMinor, dueAt: new Date() },
+    })
+    const payment = await tx.payment.create({
+      data: {
+        centreId: centre.id,
+        customerProfileId: centre.profileId,
+        tender,
+        status: 'paid',
+        amountMinor,
+        currency: 'CZK',
+        paidAt: new Date(),
+        ...(input.voucherId ? { giftVoucherId: input.voucherId } : {}),
+      },
+    })
+    await tx.paymentPart.create({
+      data: { centreId: centre.id, paymentId: payment.id, orderId, orderDuePartId: part.id, bookingId, amountMinor },
+    })
+    if (!input.refunded) return
+    const posted = await postLedger(tx, {
+      kind: 'refund',
+      actor: SYSTEM,
+      occurredAt: new Date(),
+      entries: [
+        { account: { kind: 'order', orderId }, amountMinor: input.refunded, orderDuePartId: part.id, bookingId },
+        { account: { kind: 'system', system: 'cash' }, amountMinor: -input.refunded },
+      ],
+    })
+    await tx.refund.create({
+      data: {
+        centreId: centre.id,
+        orderId,
+        bookingId,
+        paymentId: payment.id,
+        ledgerTransactionId: posted?.transactionId ?? '',
+        actorKind: 'system',
+        target: 'credit',
+        status: 'accepted',
+        reason: 'other',
+        amountMinor: input.refunded,
+      },
+    })
+  }
+
+  /** Money the old system took for a booking: no `Payment` backs it (data-migration design §7.4). */
+  const importedMoneyOn = async (centre: Scratch, tx: OwnerTx, { bookingId, orderId }: Held) => {
+    const part = await tx.orderDuePart.create({
+      data: { centreId: centre.id, orderId, seq: 1, purpose: 'charge', amountMinor: 1000, dueAt: new Date() },
+    })
+    await postLedger(tx, {
+      kind: 'imported_settlement',
+      actor: { kind: 'import', staffId: null },
+      occurredAt: new Date(),
+      entries: [
+        { account: { kind: 'order', orderId }, amountMinor: -1000, orderDuePartId: part.id, bookingId },
+        { account: { kind: 'system', system: 'migration_equity' }, amountMinor: 1000 },
+      ],
+    })
+  }
+
+  /** A use of a pass drawn for a booking, as a checkout writes it. */
+  const useOn = (centre: Scratch, tx: OwnerTx, allowanceId: string, bookingId: string) =>
+    tx.passUse.create({
+      data: { centreId: centre.id, allowanceId, bookingId, actorKind: 'system', kind: 'booking', delta: -1 },
+    })
+
+  /** A gateway payment on an order selling this: what `POST /me/product-orders` or a top-up has written. */
+  const unfinished = async (
+    centre: Scratch,
+    tx: OwnerTx,
+    sells: 'pass' | 'membership' | 'gift_voucher' | 'credit_top_up',
+    input: { status?: 'pending' | 'paid' } = {},
+  ) => {
+    const account = await tx.paymentGatewayAccount.create({
+      data: {
+        centreId: centre.id,
+        provider: 'comgate',
+        merchantId: `merchant-${randomUUID()}`,
+        secretCiphertext: Buffer.from('not-a-secret'),
+        keyRef: 'centre-modules-key',
+        archivedAt: new Date(),
+      },
+    })
+    const order = await tx.order.create({
+      data: { centreId: centre.id, customerProfileId: centre.profileId, currency: 'CZK' },
+    })
+    const part = await tx.orderDuePart.create({
+      data: { centreId: centre.id, orderId: order.id, seq: 1, purpose: 'charge', amountMinor: 100, dueAt: new Date() },
+    })
+    const line =
+      sells === 'credit_top_up'
+        ? { kind: 'credit_top_up' as const }
+        : { kind: 'product' as const, productId: (await product(centre, tx, sells)).id }
+    await tx.orderLine.create({
+      data: {
+        ...line,
+        centreId: centre.id,
+        orderId: order.id,
+        quantity: 1,
+        unitPriceMinor: 100,
+        amountMinor: 100,
+        vatRateBp: 0,
+      },
+    })
+    const payment = await tx.payment.create({
+      data: {
+        centreId: centre.id,
+        customerProfileId: centre.profileId,
+        gatewayAccountId: account.id,
+        provider: 'comgate',
+        tender: 'gateway',
+        status: input.status ?? 'pending',
+        amountMinor: 100,
+        currency: 'CZK',
+        ...(input.status === 'paid' ? { paidAt: new Date() } : {}),
+      },
+    })
+    await tx.paymentPart.create({
+      data: {
+        centreId: centre.id,
+        paymentId: payment.id,
+        orderId: order.id,
+        orderDuePartId: part.id,
+        amountMinor: 100,
+      },
+    })
   }
 
   const gatewayPayment = async (
@@ -598,6 +764,245 @@ describe('Centre modules in the platform console', () => {
       it('refuses over a policy refunding to credit, with no count', async () => {
         const centre = await scratch()
         await expectRefused(centre, 'credit', ['refund_to_credit'])
+      })
+    })
+
+    describe('what can still come back into a module', () => {
+      describe('credit', () => {
+        it('holds over a booking still on a version refunding to credit, though the policy has moved on', async () => {
+          const centre = await scratch()
+          await on(centre, (tx) => booking(centre, tx, 'confirmed_paid', 24))
+          await supersedePolicy(centre)
+          await expectRefused(centre, 'credit', ['refund_to_credit'])
+        })
+
+        it('holds over credit money on a booking still to come, the balance being 0', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) => {
+            await credit(centre, tx, 1000, 1000)
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24), 'credit')
+          })
+          await expectRefused(centre, 'credit', ['refund_to_credit'])
+        })
+
+        it('holds over imported money on a booking still to come', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) =>
+            importedMoneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24, { origin: 'imported' })),
+          )
+          await expectRefused(centre, 'credit', ['refund_to_credit'])
+        })
+
+        it('holds over money of a voucher that can no longer spend it', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) => {
+            const voucherId = await voucher(centre, tx, { issued: 1000, spent: 1000, voidedAt: new Date() })
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24), 'voucher', { voucherId })
+          })
+          await expectRefused(centre, 'credit', ['refund_to_credit'])
+        })
+
+        it('holds over money of a voucher that ends before its booking starts', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) => {
+            const voucherId = await voucher(centre, tx, { issued: 1000, spent: 1000, validUntil: dateOf('2099-01-01') })
+            const held = await ownerBooking(tx, {
+              centreId: centre.id,
+              profileId: centre.profileId,
+              activityId: centre.activityId,
+              resourceId: centre.resourceId,
+              startsAt: new Date('2099-01-03T10:00:00Z'),
+              endsAt: new Date('2099-01-03T11:00:00Z'),
+              status: 'confirmed_paid',
+            })
+            await moneyOn(centre, tx, held, 'voucher', { voucherId })
+          })
+          await expectRefused(centre, 'credit', ['refund_to_credit'])
+        })
+
+        it('holds while a hold can still confirm, not once it has lapsed', async () => {
+          const centre = await scratch()
+          await on(centre, (tx) => booking(centre, tx, 'held', 24, { holdExpiresAt: new Date(Date.now() + 600_000) }))
+          await supersedePolicy(centre)
+          await expectRefused(centre, 'credit', ['refund_to_credit'])
+
+          const other = await scratch()
+          await on(other, (tx) => booking(other, tx, 'held', 24, { holdExpiresAt: new Date(Date.now() - 600_000) }))
+          await supersedePolicy(other)
+          await expectSwitchedOff(other, 'credit')
+        })
+
+        it('goes off with nothing held: cash on a booking to come, under a policy refunding the way it came', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) => moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24), 'cash'))
+          await expectSwitchedOff(centre, 'credit')
+        })
+
+        it('goes off over a voucher still good for the money: that goes back on the voucher', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) => {
+            const voucherId = await voucher(centre, tx, { issued: 1000, spent: 1000 })
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24), 'voucher', { voucherId })
+          })
+          await expectSwitchedOff(centre, 'credit')
+        })
+
+        it('a past booking does not hold it, on the old version and with credit money', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => {
+            await moneyOn(centre, tx, await booking(centre, tx, 'completed', -48), 'credit')
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', -48), 'credit')
+          })
+          await supersedePolicy(centre)
+          await expectSwitchedOff(centre, 'credit')
+        })
+
+        it('a booking too late to cancel does not hold it', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => moneyOn(centre, tx, await running(centre, tx), 'credit'))
+          await supersedePolicy(centre)
+          await expectSwitchedOff(centre, 'credit')
+        })
+
+        it('neither does one ended, nor credit money that has gone back', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) => {
+            await moneyOn(centre, tx, await booking(centre, tx, 'cancelled', 24), 'credit')
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_unpaid', 26), 'credit', { refunded: 1000 })
+          })
+          await expectSwitchedOff(centre, 'credit')
+        })
+      })
+
+      describe('vouchers', () => {
+        it('holds a voucher spent whole on a booking still to come, each voucher counted once', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => {
+            const spent = await voucher(centre, tx, { issued: 1000, spent: 1000 })
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24), 'voucher', { voucherId: spent })
+            const both = await voucher(centre, tx, { issued: 1000, spent: 400 })
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 26), 'voucher', { voucherId: both })
+          })
+          await expectRefused(centre, 'vouchers', ['live_vouchers:2'])
+        })
+
+        it('a past booking, one too late to cancel and money gone back do not hold it', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => {
+            const first = await voucher(centre, tx, { issued: 1000, spent: 1000 })
+            await moneyOn(centre, tx, await booking(centre, tx, 'completed', -48), 'voucher', { voucherId: first })
+            const second = await voucher(centre, tx, { issued: 1000, spent: 1000 })
+            await moneyOn(centre, tx, await running(centre, tx), 'voucher', { voucherId: second })
+            const third = await voucher(centre, tx, { issued: 1000, spent: 1000 })
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24), 'voucher', {
+              voucherId: third,
+              refunded: 1000,
+            })
+          })
+          await expectSwitchedOff(centre, 'vouchers')
+        })
+
+        it('a voided voucher does not hold it: its money goes to credit, never back on it', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => {
+            const voucherId = await voucher(centre, tx, { issued: 1000, spent: 1000, voidedAt: new Date() })
+            await moneyOn(centre, tx, await booking(centre, tx, 'confirmed_paid', 24), 'voucher', { voucherId })
+          })
+          await expectSwitchedOff(centre, 'vouchers')
+        })
+      })
+
+      describe('passes', () => {
+        it('holds a pass whose last use is on a booking still to come, each pass counted once', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => {
+            const last = await pass(centre, tx, { granted: 1 })
+            await useOn(centre, tx, last.allowanceId, (await booking(centre, tx, 'confirmed_paid', 24)).bookingId)
+            const both = await pass(centre, tx, { granted: 3 })
+            await useOn(centre, tx, both.allowanceId, (await booking(centre, tx, 'confirmed_paid', 28)).bookingId)
+          })
+          await expectRefused(centre, 'passes', ['live_passes:2'])
+        })
+
+        it('a past booking, one too late to cancel and one ended do not hold it', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => {
+            const played = await pass(centre, tx, { granted: 1 })
+            await useOn(centre, tx, played.allowanceId, (await booking(centre, tx, 'completed', -48)).bookingId)
+            const started = await pass(centre, tx, { granted: 1 })
+            await useOn(centre, tx, started.allowanceId, (await running(centre, tx)).bookingId)
+            const kept = await pass(centre, tx, { granted: 1 })
+            await useOn(centre, tx, kept.allowanceId, (await booking(centre, tx, 'cancelled', 24)).bookingId)
+          })
+          await expectSwitchedOff(centre, 'passes')
+        })
+
+        it('a pass nothing can come back onto does not hold it: voided, or past its last day', async () => {
+          const centre = await scratch()
+          await on(centre, async (tx) => {
+            const voided = await pass(centre, tx, { granted: 1, voidedAt: new Date() })
+            await useOn(centre, tx, voided.allowanceId, (await booking(centre, tx, 'confirmed_paid', 24)).bookingId)
+            const ended = await pass(centre, tx, {
+              granted: 1,
+              validFrom: new Date('2019-01-01'),
+              validUntil: new Date('2020-01-01'),
+            })
+            await useOn(centre, tx, ended.allowanceId, (await booking(centre, tx, 'confirmed_paid', 26)).bookingId)
+          })
+          await expectSwitchedOff(centre, 'passes')
+        })
+      })
+
+      describe('a payment not finished', () => {
+        it.each([
+          ['passes', 'pass'],
+          ['passes', 'membership'],
+          ['vouchers', 'gift_voucher'],
+          ['credit', 'credit_top_up'],
+        ] as const)('holds %s over a gateway page selling a %s', async (module, sells) => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, (tx) => unfinished(centre, tx, sells))
+          await expectRefused(centre, module, ['live_payments:1'])
+        })
+
+        it('a finished one holds nothing', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, async (tx) => {
+            await unfinished(centre, tx, 'pass', { status: 'paid' })
+            await unfinished(centre, tx, 'gift_voucher', { status: 'paid' })
+            await unfinished(centre, tx, 'credit_top_up', { status: 'paid' })
+          })
+          await expectSwitchedOff(centre, 'passes')
+          await expectSwitchedOff(centre, 'vouchers')
+          await expectSwitchedOff(centre, 'credit')
+        })
+
+        it('one selling something else holds only its own module', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, (tx) => unfinished(centre, tx, 'gift_voucher'))
+          await expectSwitchedOff(centre, 'passes')
+          await expectSwitchedOff(centre, 'credit')
+          await expectRefused(centre, 'vouchers', ['live_payments:1'])
+        })
+
+        it('one for a booking holds none of the three', async () => {
+          const centre = await scratch()
+          await policyToOriginal(centre)
+          await on(centre, (tx) => gatewayPayment(centre, tx))
+          await expectSwitchedOff(centre, 'passes')
+          await expectSwitchedOff(centre, 'vouchers')
+          await expectSwitchedOff(centre, 'credit')
+        })
       })
     })
 

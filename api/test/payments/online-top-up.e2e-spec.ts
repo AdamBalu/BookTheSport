@@ -24,10 +24,13 @@ import {
 import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module'
 import { PaymentConfirmer } from '../../src/payments/payment-confirmer'
 import { RefundSender } from '../../src/payments/refunds/refund-sender'
+import { ModuleLiveKindEnum } from '../../src/platform/centres/module-live.port'
+import { ModuleLiveReader } from '../../src/platform/centres/module-live.reader'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { creditAvailable, creditBalance } from '../../src/sales/ledger/balances'
 import { creditMoveEntries, postLedger } from '../../src/sales/ledger/posting'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
+import { CentreModuleEnum } from '../../src/tenancy/centre-modules'
 import { createTestApp } from '../create-app'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
 import { FAKE_COMGATE_ACCOUNTS } from '../mocks/fake-comgate/state'
@@ -239,6 +242,16 @@ describe('Topping up credit online', () => {
   })
 
   describe('[POST] /me/wallet/top-ups', () => {
+    it('holds Kredit on while it is on the gateway page (centre modules design §5)', async () => {
+      const unfinished = async () =>
+        (await app.get(ModuleLiveReader).moduleLiveOf(JIH, CentreModuleEnum.CREDIT)).find(
+          ({ kind }) => kind === ModuleLiveKindEnum.LIVE_PAYMENTS,
+        )?.count ?? 0
+      const before = await unfinished()
+      await started()
+      expect(await unfinished()).toBe(before + 1)
+    })
+
     it('answers the gateway page and posts nothing before the money is here', async () => {
       const before = await creditOf(JANA)
       const { paymentId, redirectUrl, holdExpiresAt, payment, orderId, transId } = await started(75000)
