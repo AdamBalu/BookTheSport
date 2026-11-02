@@ -114,6 +114,10 @@ async function clearHoldings(tx: Tx, centreId: string): Promise<void> {
     where: { transactionId: { in: await transactionsOnAccounts() }, account: { kind: LedgerAccountKind.order } },
     select: { account: { select: { orderId: true } } },
   })
+  // An entry with no booking holds on to its use and its membership, and a re-seed takes those back.
+  await tx.attendance.deleteMany({
+    where: { centreId, OR: [{ passUseId: { not: null } }, { membershipId: { not: null } }] },
+  })
   const drawn = await tx.passUse.findMany({
     where: { centreId, bookingId: { not: null } },
     select: { booking: { select: { orderId: true } } },

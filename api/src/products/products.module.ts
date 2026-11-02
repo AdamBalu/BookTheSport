@@ -21,6 +21,9 @@ import { CodesService } from './codes/codes.service'
 import { DiscountCodesController } from './discounts/discount-codes.controller'
 import { DiscountCodesMapper } from './discounts/discount-codes.mapper'
 import { DiscountCodesService } from './discounts/discount-codes.service'
+import { EntriesController } from './entries/entries.controller'
+import { EntriesMapper } from './entries/entries.mapper'
+import { EntriesService } from './entries/entries.service'
 import { HoldingVoids } from './holdings/holding-voids.service'
 import { HoldingsMapper } from './holdings/holdings.mapper'
 import { HoldingsService } from './holdings/holdings.service'
@@ -58,6 +61,7 @@ import { VoucherSpendService } from './vouchers/voucher-spend'
     MyHoldingsController,
     ReceptionHoldingsController,
     ReceptionPassesController,
+    EntriesController,
     CodesController,
   ],
   providers: [
@@ -76,6 +80,8 @@ import { VoucherSpendService } from './vouchers/voucher-spend'
     VoucherFilesService,
     VoucherIssuer,
     PassDeskService,
+    EntriesService,
+    EntriesMapper,
     PassUsesService,
     ProductsTenders,
     VoucherSpendService,

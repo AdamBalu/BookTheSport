@@ -260,6 +260,8 @@ export enum ErrorCodeEnum {
   MODULE_NEEDS = 'MODULE_NEEDS',
   // centre modules design §3, rule 1.
   MODULE_CORE_REQUIRED = 'MODULE_CORE_REQUIRED',
+  // centre modules design §6.3: details = `day_over` or `undone`.
+  ENTRY_NOT_UNDOABLE = 'ENTRY_NOT_UNDOABLE',
 }
 
 export class ErrorDto {

@@ -101,6 +101,10 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'POST /reception/bookings/:bookingId/pass': 'audit',
   'DELETE /reception/bookings/:bookingId/pass': 'audit',
   'POST /reception/passes/:passId/draw': 'audit',
+  // A pass entry audits on `Pass`; a membership entry moves nothing, and its attendance row names the staff member.
+  'POST /reception/entries/arrive': 'audit',
+  'POST /reception/entries': 'audit',
+  'POST /reception/entries/:entryId/undo': 'audit',
   'POST /reception/passes/:passId/adjust': 'audit',
   'POST /reception/passes/:passId/void': 'audit',
   'POST /reception/vouchers/:voucherId/void': 'audit',

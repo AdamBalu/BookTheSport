@@ -65,7 +65,7 @@ export class PassDeskService {
 
   /**
    * One draw on a pass the caller holds locked (`PassUsesService.lock`): a desk visit, and an entry with no booking (centre
-   * modules design §6.2). Whether the service may be drawn at the desk at all is the caller's to say.
+   * modules design §6.2). Whether the service may be drawn at the desk at all is the caller's to say. Answers the use's uid.
    */
   async drawCore(
     tx: TenantTx,
@@ -74,18 +74,45 @@ export class PassDeskService {
     uses: number,
     clientRequestId: string,
     now: Date,
-  ): Promise<void> {
+  ): Promise<string> {
     if (!validOn(pass, todayIn(this.centre().timezone, now))) throw passNotApplicable('This pass is not valid today.')
     const available = (await this.uses.available(tx, pass, now)).get(allowance.id) ?? 0
     if (uses > available) throw passNotApplicable('This pass has too few uses left.')
     const valueMinor = await this.uses.valueOfDraw(tx, pass, allowance, uses)
-    await this.move(tx, pass, allowance, {
+    return this.move(tx, pass, allowance, {
       kind: PassUseKind.desk_visit,
       delta: 0 - uses,
       valueMinor,
       reason: null,
       clientRequestId,
       action: 'drawn',
+      now,
+    })
+  }
+
+  /**
+   * One draw made at `drawnAt` taken back as a recording error, on a pass the caller holds locked (centre modules design
+   * §6.3): the use, and what that draw took, even the last use's remainder, so the account stands as it did before it. A draw
+   * an admin has already corrected gives back no value a second time (`adjustmentLedger`).
+   */
+  async undoDrawCore(
+    tx: TenantTx,
+    pass: LockedPass,
+    allowance: LockedAllowance,
+    drawnAt: Date,
+    clientRequestId: string,
+    now: Date,
+  ): Promise<void> {
+    if (remainingOf(allowance) + 1 > allowance.usesGranted)
+      throw passNotApplicable('This is more uses than the pass was granted.')
+    const { undoable } = adjustmentLedger(await this.historyOf(tx, allowance))
+    await this.move(tx, pass, allowance, {
+      kind: PassUseKind.adjustment,
+      delta: 1,
+      valueMinor: undoable > 0 ? 0 - (await this.ledger.passDrawnAt(tx, pass.id, drawnAt)) : 0,
+      reason: PassAdjustReason.recording_error,
+      clientRequestId,
+      action: 'adjusted',
       now,
     })
   }
@@ -125,14 +152,17 @@ export class PassDeskService {
     allowance: LockedAllowance,
     { delta, reason }: AdjustPassReqDto,
   ): Promise<number> {
-    const history = await tx.passUse.findMany({
+    const { unbacked, undoable } = adjustmentLedger(await this.historyOf(tx, allowance))
+    if (delta < 0) return this.uses.valueOfDraw(tx, pass, allowance, 0 - delta, Math.max(0, 0 - delta - unbacked))
+    return reason === PassAdjustReason.recording_error ? 0 - Math.min(delta, undoable) * allowance.valuePerUseMinor : 0
+  }
+
+  private historyOf(tx: TenantTx, allowance: LockedAllowance) {
+    return tx.passUse.findMany({
       where: { allowanceId: allowance.id },
       orderBy: { id: 'asc' },
       select: { kind: true, delta: true, reason: true },
     })
-    const { unbacked, undoable } = adjustmentLedger(history)
-    if (delta < 0) return this.uses.valueOfDraw(tx, pass, allowance, 0 - delta, Math.max(0, 0 - delta - unbacked))
-    return reason === PassAdjustReason.recording_error ? 0 - Math.min(delta, undoable) * allowance.valuePerUseMinor : 0
   }
 
   /** The request's id is locked first, because a first draw leaves a double tap nothing else to wait on. */
@@ -176,7 +206,7 @@ export class PassDeskService {
       action: 'drawn' | 'adjusted'
       now: Date
     },
-  ): Promise<void> {
+  ): Promise<string> {
     const staff = this.staff()
     const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
     const { delta, valueMinor, reason, clientRequestId, kind, action, now } = change
@@ -186,7 +216,7 @@ export class PassDeskService {
       occurredAt: now,
       entries: deskDrawEntries(pass.id, valueMinor),
     })
-    await this.uses.write(
+    const passUseId = await this.uses.write(
       tx,
       allowance,
       { kind, delta, bookingId: null, reason, clientRequestId },
@@ -201,6 +231,7 @@ export class PassDeskService {
       newValues: { remaining: remaining + delta, action, allowanceId: allowance.id, uses: delta, reason },
       anchors: { customerProfileId: pass.holder.mergedIntoId ?? pass.holderProfileId },
     })
+    return passUseId
   }
 
   private staff(): StaffAccess {

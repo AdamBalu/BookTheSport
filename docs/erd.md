@@ -168,6 +168,7 @@ erDiagram
     bool reminderEmails "default true"
     bool trustedPayLater
     timestamptz bookingLimitLiftedAt
+    string entryToken UK "nullable, per centre; never in the copy"
     uuid blockedByStaffId FK "nullable"
     timestamptz blockedAt "manual block, nullable"
     string blockReason "staff-internal"
@@ -510,6 +511,10 @@ erDiagram
     date day "UK with person and booking among live rows"
     CheckInMethod method
     timestamptz checkedInAt
+    uuid activityId FK "nullable, entry only; Activity, diagram 2"
+    uuid passUseId FK "nullable, entry only; PassUse.uid, diagram 5 (Choice 130)"
+    uuid membershipId FK "nullable, entry only; Membership, diagram 5"
+    string clientRequestId UK "nullable, per centre"
   }
   CheckInKiosk {
     uuid id PK
@@ -836,6 +841,7 @@ erDiagram
   }
   PassUse {
     bigint id PK
+    uuid uid UK "per centre; what Attendance references (Choice 130)"
     uuid centreId FK
     uuid allowanceId FK
     uuid bookingId FK "nullable"
@@ -1023,7 +1029,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | BookingParticipant | `booking_participant` | Join table of who attends: a booking × a person. Version 1 has one row (the booker's self person). | XC-25 |
 | BookingEvent | `booking_event` | Append-only history of status changes, released holds, moves, fee waivers and lifted limits, with who and when; `limitStrike` marks late cancellations and no-shows counted by BKG-7. | BKG-10, BKG-7, BKG-8, BKG-9 |
 | BookingWatch | `booking_watch` | A signed-in customer's watch on a sold-out day or part of it (afternoon, evening); one live watch per profile, activity and day; dead once the day passes. | BKG-16 |
-| Attendance | `checkin_attendance` | Who came: one row per participant per booking and centre-local day, written by check-in (desk scan, desk without a code, or self check-in at a paired tablet). Soft-deleted when reception undoes a check-in the same day. `bookingId` is nullable, ready for camp sessions. | CHK-0–3, XC-25 |
+| Attendance | `checkin_attendance` | Who came: one row per participant per booking and centre-local day, written by check-in (desk scan, desk without a code, or self check-in at a paired tablet). Soft-deleted when reception undoes a check-in the same day. `bookingId` is nullable, ready for camp sessions, or an entry with no booking, taken from a pass or a membership. | CHK-0–3, CHK-5, XC-25 |
 | CheckInKiosk | `checkin_kiosk` | An entrance tablet paired by staff for self check-in. Holds only the sha256 of its token; revoked by the centre admin, never deleted. | CHK-0 |
 | BenefitProvider | `benefit_provider` | A benefit-card scheme a centre accepts (MultiSport, student confirmations), with its calendar mark. Turned off, never deleted. | BEN-1 |
 | BenefitCoverage | `benefit_coverage` | Minutes of play one card covers, per provider × activity. No row: not covered. Applies to new bookings; a use keeps its own snapshot. | BEN-1, XC-26 |
@@ -1070,7 +1076,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `StaffRole`: `reception`, `centre_admin`
 - `PersonRelation`: `self`, `child`, `partner`, `other`
 - `ActorKind`: `customer`, `staff`, `platform_admin`, `system`, `import`
-- `DataAccessKind`: `card_view`, `hover_view`, `export`, `document_download`, `support_view`, `booking_view`
+- `DataAccessKind`: `card_view`, `hover_view`, `export`, `document_download`, `support_view`, `booking_view`, `entry_view`
 - `NotificationKind`: `booking_confirmed`, `booking_reminder`, `booking_cancelled`, `booking_moved`, `booking_expired`, `resource_closure`, `watch_slot_free`, `payment_receipt`, `refund_issued`, `credit_expiry_warning`, `student_status_expiry`, `membership_expiry`
 - `OutboxStatus`: `pending`, `sending`, `sent`, `skipped`, `failed`
 - `NotificationOutcome`: `no_address`, `stale`, `too_late`, `rejected`, `retries_exhausted`, `no_source`
@@ -1254,6 +1260,9 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 125. **Old names matched once, by exact normalised alias; `name` untouched; doubtful stays custom.** Alternative: fuzzy matching in the migration. Why: a wrong guess is worse than a generic icon.
 126. **`ExternalRef` is found by `entityId`, not by type and id.** Alternative: the index with `entityType` the design names. Why: a tenant's policy runs first, and `enum_eq` isn't leakproof, so under RLS the type can't be an index condition and that key read every ref of the centre (67 ms at 500 000 refs, against 0.14 ms), on the card and on every erasure.
 127. **Module flags are columns on `Centre`.** Alternative: a 1:1 table or a row per module. Why: the resolver reads this row first anyway, and defaults make existing centres all-on with no backfill.
+128. **An entry with no booking is an `Attendance`.** Alternative: a new table. Why: XC-25 kept `bookingId` nullable for it, and the copy and erasure already cover the table.
+129. **The entry token is per customer, not per pass.** Alternative: one per pass. Why: reception picks what to take, and a membership has nothing to draw.
+130. **An entry references `PassUse.uid`, not `PassUse.id`.** Alternative: a foreign key on the bigint `id`, as the centre modules design first drew it. Why: a restore re-keys sequence keys, so nothing may reference one (snapshot invariant 2, as `OrderLine.uid`).
 
 ## Notes for implementation
 

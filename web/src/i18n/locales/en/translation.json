@@ -392,6 +392,7 @@
     "CENTRE_DOMAIN_NOT_ALLOWED": "This domain cannot be used. Enter the centre's own domain, outside the BookTheSport addresses.",
     "CENTRE_SUSPENDED": "The centre is suspended.",
     "MODULE_OFF": "This isn't available at this centre.",
+    "ENTRY_NOT_UNDOABLE": "An entry from another day can be corrected by an admin.",
     "CENTRE_HAS_ADMIN": "The centre already has an active administrator.",
     "IMPORT_IN_PROGRESS": "A data import is in progress. The centre opens through the import tool.",
     "CENTRE_NOT_SUSPENDED": "Suspend the centre first.",
@@ -3280,6 +3281,7 @@
         "card_view": "Customer card view",
         "hover_view": "Customer card preview",
         "booking_view": "Booking view",
+        "entry_view": "Entry view",
         "support_view": "Customer card view",
         "export": "Customer export",
         "document_download": "Document download"

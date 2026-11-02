@@ -266,6 +266,12 @@ const PINNED_BY_MODULE: Record<string, string[]> = {
     'POST /reception/customers/:customerId/credit/payouts',
     'POST /reception/customers/:customerId/credit/top-ups',
   ],
+  'all:checkIn+passes': [
+    'GET /reception/entries',
+    'POST /reception/entries',
+    'POST /reception/entries/:entryId/undo',
+    'POST /reception/entries/arrive',
+  ],
   'all:credit+onlinePayments': ['POST /me/wallet/top-ups'],
   'all:onlinePayments': [
     'DELETE /payment-gateway',

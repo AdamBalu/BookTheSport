@@ -16,8 +16,8 @@ export const CARD_VIEW_COALESCE_MS = 5 * 60 * 1000
 /** A list export logs one row per profile, in the export's transaction (customer-data-gdpr design §2.5). */
 const EXPORT_ROWS_PER_INSERT = 5_000
 
-/** The reception calendar's logged views (reception-calendar design §2.8), coalesced like card opens. */
-type CalendarViewKind = Extract<DataAccessKind, 'hover_view' | 'booking_view'>
+/** The desk's logged views (reception-calendar design §2.8, centre modules design §6.2), coalesced like card opens. */
+type DeskViewKind = Extract<DataAccessKind, 'hover_view' | 'booking_view' | 'entry_view'>
 
 /**
  * XC-16, CUS-5, XC-20 (ADR draft C): the append-only log of who viewed whose personal data, written in the request's
@@ -44,14 +44,14 @@ export class PersonalDataAccessService {
   }
 
   /**
-   * The reception calendar's hover card (`hover_view`) or booking panel (`booking_view`) showed this profile
-   * (reception-calendar design §2.8): at most one row per actor, profile and kind per 5 minutes, as card opens are.
-   * Staff only: no support route reaches the calendar.
+   * The reception calendar's hover card (`hover_view`), its booking panel (`booking_view`, reception-calendar design §2.8)
+   * or the entry desk (`entry_view`) showed this profile: at most one row per actor, profile and kind per 5 minutes, as
+   * card opens are. Staff only: no support route reaches them.
    */
-  async recordView(tx: TenantTx, profileId: string, kind: CalendarViewKind): Promise<void> {
+  async recordView(tx: TenantTx, profileId: string, kind: DeskViewKind): Promise<void> {
     const { staff } = this.actors.get()
-    // Fail closed: the calendar is a staff screen of the resolved centre.
-    if (!staff) throw new Error('A calendar view needs a staff actor.')
+    // Fail closed: these are staff screens of the resolved centre.
+    if (!staff) throw new Error('A desk view needs a staff actor.')
     await this.writeCoalesced(tx, staff.userAccountId, profileId, kind)
   }
 

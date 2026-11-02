@@ -359,7 +359,9 @@ async function ownerRows(
       updatedBy: accountId,
     }
     await tx.attendance.create({ data: { ...attendance, bookingId: benefitBookingId } })
-    await tx.attendance.create({ data: { ...attendance, bookingId: null, deletedAt: new Date(BOOKING_NOW) } })
+    await tx.attendance.create({
+      data: { ...attendance, method: 'imported', kioskId: null, bookingId: null, deletedAt: new Date(BOOKING_NOW) },
+    })
     await tx.benefitCardUse.updateMany({ where: { providerId }, data: { updatedBy: accountId } })
     await tx.customerGroupMembership.updateMany({
       where: { customerProfileId: SURVIVOR },

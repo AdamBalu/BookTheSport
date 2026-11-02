@@ -600,6 +600,13 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T10: the all-on dialog (G-CM2) draws Rezervace and Check-in disabled with "Nejdřív vypněte Benefitní karty.", because that is what `moduleBlock` answers with Benefit cards on. So G-CM3's refusal under Rezervace is drawn with Benefit cards already off.
 - T10: a waiting button in G-CM5 to G-CM14 shows the neutral dots, not the rally: Rezervace off makes `racketSport` false (T1).
 - T10: the entry code is dark on white in both themes (G-CM7), through `data-theme="light"` on the code only. The desk reads it from a phone, and `qr-scanner` reads dark-on-light unless `setInversionMode` says otherwise, which the web never calls. T13 needs a light frame for `QrCode` here. The booking QR on Winter night has the same question, outside this card.
+- T6: `undoDrawCore` returns what the draw took, read back from its posting by `Attendance.checkedInAt` (the posting's `occurredAt`), not `adjustmentValue`'s use value. A price that doesn't divide leaves the last use a haléř heavier, and "the ledger sums to the same as before the draw" holds only this way. `adjustmentLedger` still decides whether any value comes back, so a draw an admin already corrected gives none twice. `adjust` is unchanged.
+- T6: undo refuses a voided pass (`HOLDING_VOID`) and one an admin already corrected back to its grant (`PASS_NOT_APPLICABLE`): the void has paid out unplayed uses, and the use is already back.
+- T6: `already_today` is checked before `nothing`: a person who used the last entry and scans again reads "already today" with an empty dropdown, not "no valid pass". T14 hides the take button with no options.
+- T6: a read that wrote nothing leaves its `clientRequestId` free, so the same id can write later. Replay answers `undone` for an entry undone since.
+- T6: a pass a membership issued (its free hours) is no option and can't be named at `POST /reception/entries`, beyond §6.1's list. The stack's real `Členství roční` showed why: without this, every member with free hours lands on `choose`, and decision 13's "a membership counts as an entry" never takes on a scan. Those uses are court time with no value behind them.
+- T6: `entry_view` is logged on `arrive` and on `take` (coalesced), not on undo or a replay: those show what the desk already opened.
+- T6: `arrive` carries `@NoBodyLog()`, as `LOG_BODY_ENABLED` would otherwise write the code to the log; the booking lookup's body has no such guard (not touched here).
 
 ### Deviations
 
@@ -627,6 +634,13 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T10: copy §11 lacks, drawn and to be added by the task named: `entries.panel.idle` "Naskenujte kód nebo vyberte zákazníka" (T14; `checkIn.panel.idle` says rezervaci); `entries.panel.unknown` "Kód nepatří k zákazníkovi tohoto centra" (T14; `checkIn.unknown.title` says rezervaci, its body stays); `entries.panel.loading` "Načítám…" (T14; `checkIn.panel.loading` says rezervaci); `entries.code.enlarge` "Zvětšit vstupní kód" (T13, the aria-label); `platform.centres.modules.loading` "Načítám…" (T12). The dropdown's option text, `{{name}} · {{activity}}` over `zbývá {{n}} z {{granted}} · do {{date}}`, also comes from T14.
 - T10: the console row and its menu have desktop frames only, as the console has no phone frames above; the dialog also has its phone sheet. The sports list drops "Bez rezervací" on each row, where every row would say it (G-CM14). The customer card keeps "Přijmout platbu", which §9.5 doesn't hide.
 - T10: this notes section joins the commit beside `mockups.html`, which holds additions only.
+- T6: `Attendance.passUseId` is a uuid referencing a new `PassUse.uid`, not the design §4.2 bigint on `PassUse.id`. A restore re-keys sequence keys, so a foreign key on `id` breaks snapshot invariant 2 and `tenancy-invariants`' spec. It follows `OrderLine.uid`. ERD Choice 130. The column name and the CHECK are as designed.
+- T6: indexes on `[centreId, passUseId]` and `[centreId, membershipId]` beyond §4.2: the snapshot spec requires one on a foreign key from a parent that grows with customers.
+- T6: two fixtures with a no-booking attendance no longer fit `checkin_attendance_entry`, so they use `method: 'imported'`: `test/customer-data/inactivity.e2e-spec.ts`, `erasure-fixtures.ts`.
+- T6: `prisma/seed/products.seed.ts` `clearHoldings` deletes entries first, or a re-seed of a stack where someone scanned fails on the new foreign keys. T8's `stena` relies on it.
+- T6: `booking-public-surface` no longer covers `src/products/entries/`, which `entries-through-check-in-pure` holds to the stricter `reason-rules` only. `products-not-to-domain` gains that one file.
+- T6: `ErrorCodeEnum.ENTRY_NOT_UNDOABLE`'s `errors.*` copy and the audit log's `View.entry_view` label and icon are in the web now, as the audit action's type and `errors` map move with the spec. Not in the plan's file list. `docs/spec.md` CHK-5, PAS-2 had landed in T1.
+- T6: `test/products/entries` joins `jest-e2e-pg.json`'s list, or the plan's `test:e2e:pg` run finds nothing.
 
 ### Tradeoffs
 

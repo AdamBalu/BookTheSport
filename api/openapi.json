@@ -8251,6 +8251,217 @@
         ]
       }
     },
+    "/reception/entries/arrive": {
+      "post": {
+        "operationId": "Entries_arrive",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryArriveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "entries"
+        ]
+      }
+    },
+    "/reception/entries": {
+      "post": {
+        "operationId": "Entries_take",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryTakeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "entries"
+        ]
+      },
+      "get": {
+        "operationId": "Entries_getToday",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayEntriesDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "entries"
+        ]
+      }
+    },
+    "/reception/entries/{entryId}/undo": {
+      "post": {
+        "operationId": "Entries_undo",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "entries"
+        ]
+      }
+    },
     "/codes/check": {
       "post": {
         "operationId": "Codes_check",
@@ -15331,6 +15542,7 @@
           "View.card_view",
           "View.hover_view",
           "View.booking_view",
+          "View.entry_view",
           "View.support_view",
           "View.export",
           "View.document_download"
@@ -15741,7 +15953,8 @@
           "MODULE_OFF",
           "MODULE_LIVE",
           "MODULE_NEEDS",
-          "MODULE_CORE_REQUIRED"
+          "MODULE_CORE_REQUIRED",
+          "ENTRY_NOT_UNDOABLE"
         ]
       },
       "ErrorDto": {
@@ -26725,6 +26938,341 @@
           "delta",
           "reason",
           "clientRequestId"
+        ]
+      },
+      "EntryArriveDto": {
+        "type": "object",
+        "properties": {
+          "qr": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "clientRequestId"
+        ]
+      },
+      "EntryOutcome": {
+        "type": "string",
+        "enum": [
+          "entered",
+          "choose",
+          "already_today",
+          "nothing",
+          "undone"
+        ]
+      },
+      "EntryOptionKind": {
+        "type": "string",
+        "enum": [
+          "pass",
+          "membership"
+        ]
+      },
+      "EntryOptionDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryOptionKind"
+              }
+            ]
+          },
+          "passId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "allowanceId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "integer",
+            "nullable": true
+          },
+          "granted": {
+            "type": "integer",
+            "nullable": true
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "passId",
+          "allowanceId",
+          "membershipId",
+          "name",
+          "activityName",
+          "available",
+          "granted",
+          "validUntil"
+        ]
+      },
+      "EntryVia": {
+        "type": "string",
+        "enum": [
+          "scan",
+          "manual"
+        ]
+      },
+      "EntryRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "passName": {
+            "type": "string",
+            "nullable": true
+          },
+          "activityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "membershipName": {
+            "type": "string",
+            "nullable": true
+          },
+          "remaining": {
+            "type": "integer",
+            "nullable": true
+          },
+          "granted": {
+            "type": "integer",
+            "nullable": true
+          },
+          "via": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryVia"
+              }
+            ]
+          },
+          "undoable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "customerProfileId",
+          "firstName",
+          "lastName",
+          "passName",
+          "activityName",
+          "membershipName",
+          "remaining",
+          "granted",
+          "via",
+          "undoable"
+        ]
+      },
+      "EntryNoteKind": {
+        "type": "string",
+        "enum": [
+          "document_valid",
+          "document_expired",
+          "document_unverified"
+        ]
+      },
+      "EntryNoteDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryNoteKind"
+              }
+            ]
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "groupName",
+          "date"
+        ]
+      },
+      "EntryViewDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryOutcome"
+              }
+            ]
+          },
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryOptionDto"
+            }
+          },
+          "entry": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryRowDto"
+              }
+            ]
+          },
+          "lastEntryAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endedPassName": {
+            "type": "string",
+            "nullable": true
+          },
+          "endedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryNoteDto"
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "customerProfileId",
+          "firstName",
+          "lastName",
+          "blocked",
+          "options",
+          "entry",
+          "lastEntryAt",
+          "endedPassName",
+          "endedOn",
+          "notes"
+        ]
+      },
+      "EntryTakeDto": {
+        "type": "object",
+        "properties": {
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "passId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "allowanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "via": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryVia"
+              }
+            ]
+          },
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "customerProfileId",
+          "via",
+          "clientRequestId"
+        ]
+      },
+      "TodayEntriesDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntryRowDto"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "entries",
+          "total"
         ]
       },
       "CodeCheckReqDto": {

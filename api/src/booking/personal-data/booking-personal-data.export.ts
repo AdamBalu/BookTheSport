@@ -69,7 +69,17 @@ export async function exportBookingData(tx: TenantTx, input: PersonalDataInput):
   })
   const attendance = await tx.attendance.findMany({
     where: { personId: { in: personIds }, deletedAt: Prisma.skip },
-    select: { personId: true, bookingId: true, day: true, method: true, checkedInAt: true, deletedAt: true },
+    select: {
+      personId: true,
+      bookingId: true,
+      day: true,
+      method: true,
+      checkedInAt: true,
+      deletedAt: true,
+      activity: { select: { name: true } },
+      passUse: { select: { allowance: { select: { pass: { select: { product: { select: { name: true } } } } } } } },
+      membership: { select: { product: { select: { name: true } } } },
+    },
     orderBy: [{ checkedInAt: 'asc' }, { id: 'asc' }],
   })
   const benefitCards = await tx.benefitCardUse.findMany({
@@ -114,7 +124,13 @@ export async function exportBookingData(tx: TenantTx, input: PersonalDataInput):
       lines: lines.filter((line) => line.bookingId === booking.id),
     })),
     orders,
-    attendance: attendance.map(({ day, ...row }) => ({ ...row, day: toLocalDate(day) })),
+    attendance: attendance.map(({ day, activity, passUse, membership, ...row }) => ({
+      ...row,
+      day: toLocalDate(day),
+      activityName: activity?.name ?? null,
+      passName: passUse?.allowance.pass.product.name ?? null,
+      membershipName: membership?.product.name ?? null,
+    })),
     benefitCards: benefitCards.map(({ provider, ...use }) => ({ ...use, providerName: provider.name })),
     watches: watches.map(({ activity, date, ...watch }) => ({
       ...watch,

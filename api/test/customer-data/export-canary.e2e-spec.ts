@@ -63,6 +63,8 @@ const STAFF_NAMES = ['StaffCanaryFirst', 'StaffCanaryLast']
 const VOUCHER_HASH = 'canary-voucher-hash'
 const VOUCHER_LAST4 = 'W8RD'
 const ATTEMPT_IP_HASH = 'canary-attempt-ip-hash'
+/** A real code's shape: a credential at the desk, so never in the copy (centre modules design §4.2). */
+const ENTRY_TOKEN = 'CanaryEntryToken-CanaryEntryToken-CanaryEnt'
 
 type Row = Record<string, unknown>
 type CopyFile = Record<string, unknown> & { account: Row | null } & Record<
@@ -177,6 +179,7 @@ describe('Personal data export', () => {
           phoneE164: PRESENT.phone,
           phoneRaw: PRESENT.phoneRaw,
           customerNumber: PRESENT.customerNumber,
+          entryToken: ENTRY_TOKEN,
           blockedAt: AT,
           blockReason: PRESENT.blockReason,
           blockedByStaffId: reception,
@@ -619,6 +622,7 @@ describe('Personal data export', () => {
         qrToken,
         VOUCHER_HASH,
         ATTEMPT_IP_HASH,
+        ENTRY_TOKEN,
       ])
         expect({ absent, present: text.includes(absent) }).toEqual({ absent, present: false })
     })

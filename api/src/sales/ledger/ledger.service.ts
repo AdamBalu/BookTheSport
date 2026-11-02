@@ -11,6 +11,7 @@ import {
   OwedRow,
   owedRows,
   passBalances,
+  passDrawnAt,
   payableRows,
   reservedUsesOf,
   TenderEntries,
@@ -79,6 +80,11 @@ export class LedgerService {
   /** What each pass account still holds, positive; 0 for a pass with no entries. */
   passBalances(tx: TenantTx, passIds: readonly string[]): Promise<Map<string, number>> {
     return passBalances(tx, passIds)
+  }
+
+  /** What the desk draw made at that instant took off the pass. */
+  passDrawnAt(tx: TenantTx, passId: string, occurredAt: Date): Promise<number> {
+    return passDrawnAt(tx, passId, occurredAt)
   }
 
   /** What each voucher still holds, positive, before any live reservation. */

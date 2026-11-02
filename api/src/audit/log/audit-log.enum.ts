@@ -182,6 +182,7 @@ export enum AuditActionEnum {
   VIEW_CARD_VIEW = 'View.card_view',
   VIEW_HOVER_VIEW = 'View.hover_view',
   VIEW_BOOKING_VIEW = 'View.booking_view',
+  VIEW_ENTRY_VIEW = 'View.entry_view',
   VIEW_SUPPORT_VIEW = 'View.support_view',
   VIEW_EXPORT = 'View.export',
   VIEW_DOCUMENT_DOWNLOAD = 'View.document_download',

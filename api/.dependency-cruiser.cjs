@@ -360,10 +360,18 @@ module.exports = {
       comment:
         'customer-booking design §8: outside src/booking/ only the module, the deposit a repeat late canceller holds (credit design §2.5), the closure-impact binding, the cron module and task, the default booking rules (for PlatformCentresService.create and the seed) and the calendar touch rule (reception-calendar design §9: check-in, payments and benefit-cards call it), the check-in reasons port and module and the completion service and task (check-in design §8: benefit-cards adds a reason source, payments calls completeIfDone), the booking mail source and the reminders task (notifications design §8), the personal-data step (customer-data-gdpr design §8; only from its binding, booking-personal-data-step-binding) and the pure settings rules (data migration plan M18, P14) are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3); the customer desk has the same surface plus two files (booking-public-surface-desk).',
       severity: 'error',
-      from: { path: '^src/(?!booking/|customer-desk/)' },
+      from: { path: '^src/(?!booking/|customer-desk/|products/entries/)' },
       to: {
         path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|bookings/booking-payment\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/(default-booking-rules|booking-rules\\.validate)|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data|modules/booking-module-live)\\.ts$)',
       },
+    },
+    {
+      name: 'entries-through-check-in-pure',
+      comment:
+        'centre modules design §15: an entry with no booking reuses the pure document rule of check-in and reaches nothing else of booking; booking-public-surface leaves this importer to this stricter rule.',
+      severity: 'error',
+      from: { path: '^src/products/entries/' },
+      to: { path: '^src/booking/(?!check-in/reason-rules\\.ts$)' },
     },
     {
       name: 'booking-public-surface-desk',
@@ -546,7 +554,8 @@ module.exports = {
       from: { path: '^src/products/' },
       to: {
         path: '^src/(booking|payments|benefit-cards|customer-desk|customer-data)/',
-        pathNot: '^src/(customer-desk/merge/profile-merge\\.port|customer-data/personal-data\\.port)\\.ts$',
+        pathNot:
+          '^src/(customer-desk/merge/profile-merge\\.port|customer-data/personal-data\\.port|booking/check-in/reason-rules)\\.ts$',
       },
     },
     {

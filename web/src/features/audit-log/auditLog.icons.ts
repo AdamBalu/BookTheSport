@@ -61,6 +61,7 @@ const ACTION_ICONS: Partial<Record<AuditAction, Icon>> = {
   'View.card_view': UserIcon,
   'View.hover_view': UserIcon,
   'View.booking_view': CalendarIcon,
+  'View.entry_view': ScanIcon,
   'View.support_view': ShieldIcon,
   'View.export': DownloadIcon,
   'View.document_download': DownloadIcon,

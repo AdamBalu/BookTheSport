@@ -45,6 +45,7 @@ export class CustomerPersonalData implements PersonalDataStep {
           preferredPickMode: null,
           bookingLimitLiftedAt: null,
           lastActivityAt: null,
+          entryToken: null,
           blockedAt: null,
           blockReason: null,
           blockedByStaffId: null,

@@ -17,6 +17,7 @@ const LOCKED_PASS = {
   validFrom: true,
   validUntil: true,
   voidedAt: true,
+  membershipId: true,
   holder: { select: { mergedIntoId: true } },
   allowances: {
     select: {
@@ -129,14 +130,14 @@ export class PassUsesService {
     use: PassUseWrite,
     actor: LedgerActor,
     centreId: string,
-  ): Promise<void> {
+  ): Promise<string> {
     const { count } = await tx.passAllowance.updateMany({
       where: { id: allowance.id, version: allowance.version },
       data: { version: { increment: 1 } },
     })
     if (count === 0)
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, 'This pass has just changed; try again.')
-    await tx.passUse.create({
+    const { uid } = await tx.passUse.create({
       data: {
         centreId,
         allowanceId: allowance.id,
@@ -148,7 +149,8 @@ export class PassUsesService {
         reason: use.reason,
         clientRequestId: use.clientRequestId,
       },
-      select: { id: true },
+      select: { uid: true },
     })
+    return uid
   }
 }

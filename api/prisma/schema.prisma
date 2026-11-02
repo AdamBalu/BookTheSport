@@ -522,6 +522,8 @@ model CustomerProfile {
   blockedByStaffId        String?                      @map("blocked_by_staff_id") @db.Uuid
   /// GDPR-2 (customer-data-gdpr design §2.6): the last sign-in here, or the source's last visit; bookings are not mirrored.
   lastActivityAt          DateTime?                    @map("last_activity_at") @db.Timestamptz(3)
+  /// Centre modules design §6: the code a customer shows at the desk. Created on first open; null after erasure.
+  entryToken              String?                      @map("entry_token")
   /// GDPR-1: set with deletedAt, contacts and links null. Hand-SQL CHECK customer_profile_anonymised.
   anonymisedAt            DateTime?                    @map("anonymised_at") @db.Timestamptz(3)
   centre                  Centre                       @relation(fields: [centreId], references: [id], onDelete: Restrict)
@@ -558,6 +560,7 @@ model CustomerProfile {
 
   @@unique([centreId, userAccountId])
   @@unique([centreId, customerNumber])
+  @@unique([centreId, entryToken])
   @@unique([centreId, id])
   @@index([centreId, phoneE164])
   @@index([centreId, mergedIntoId])
@@ -623,6 +626,7 @@ enum DataAccessKind {
   document_download
   support_view
   booking_view
+  entry_view
 
   @@map("data_access_kind")
 }
@@ -856,6 +860,7 @@ model Activity {
   benefitCoverages     BenefitCoverage[]
   productPassItems     ProductPassItem[]
   passAllowances       PassAllowance[]
+  attendances          Attendance[]
   freeTimeProducts     Product[]
   discountRules        DiscountRule[]
 
@@ -1793,20 +1798,30 @@ model BookingWatch {
 /// row per participant per booking and centre-local day (CHK-0–3, XC-25). bookingId is nullable, ready for camp sessions.
 /// Hand-SQL partial unique checkin_attendance_one_live; CHECK checkin_attendance_actor.
 model Attendance {
-  id          String        @id @default(uuid(7)) @db.Uuid
-  centreId    String        @map("centre_id") @db.Uuid
-  personId    String        @map("person_id") @db.Uuid
-  bookingId   String?       @map("booking_id") @db.Uuid
-  staffId     String?       @map("staff_id") @db.Uuid
-  kioskId     String?       @map("kiosk_id") @db.Uuid
-  day         DateTime      @db.Date
-  method      CheckInMethod
-  checkedInAt DateTime      @map("checked_in_at") @db.Timestamptz(3)
-  centre      Centre        @relation(fields: [centreId], references: [id], onDelete: Restrict)
-  person      Person        @relation(fields: [centreId, personId], references: [centreId, id], onDelete: Restrict)
-  booking     Booking?      @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
-  staff       StaffMember?  @relation(fields: [centreId, staffId], references: [centreId, id], onDelete: Restrict)
-  kiosk       CheckInKiosk? @relation(fields: [centreId, kioskId], references: [centreId, id], onDelete: Restrict)
+  id              String        @id @default(uuid(7)) @db.Uuid
+  centreId        String        @map("centre_id") @db.Uuid
+  personId        String        @map("person_id") @db.Uuid
+  bookingId       String?       @map("booking_id") @db.Uuid
+  staffId         String?       @map("staff_id") @db.Uuid
+  kioskId         String?       @map("kiosk_id") @db.Uuid
+  day             DateTime      @db.Date
+  method          CheckInMethod
+  checkedInAt     DateTime      @map("checked_in_at") @db.Timestamptz(3)
+  /// Set only with bookingId null: what this entry was taken from (centre modules design §6).
+  activityId      String?       @map("activity_id") @db.Uuid
+  /// PassUse.uid, because a restore re-keys PassUse.id (snapshot invariant 2).
+  passUseId       String?       @map("pass_use_id") @db.Uuid
+  membershipId    String?       @map("membership_id") @db.Uuid
+  /// Replay key of a desk entry: a double tap writes one.
+  clientRequestId String?       @map("client_request_id")
+  centre          Centre        @relation(fields: [centreId], references: [id], onDelete: Restrict)
+  person          Person        @relation(fields: [centreId, personId], references: [centreId, id], onDelete: Restrict)
+  booking         Booking?      @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
+  staff           StaffMember?  @relation(fields: [centreId, staffId], references: [centreId, id], onDelete: Restrict)
+  kiosk           CheckInKiosk? @relation(fields: [centreId, kioskId], references: [centreId, id], onDelete: Restrict)
+  activity        Activity?     @relation(fields: [centreId, activityId], references: [centreId, id], onDelete: Restrict)
+  passUse         PassUse?      @relation(fields: [centreId, passUseId], references: [centreId, uid], onDelete: Restrict)
+  membership      Membership?   @relation(fields: [centreId, membershipId], references: [centreId, id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model; updatedBy is the actor's UserAccount id, not an e-mail (NFR-11)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1815,8 +1830,12 @@ model Attendance {
   updatedBy String?   @map("updated_by")
 
   @@unique([centreId, id])
+  @@unique([centreId, clientRequestId])
   @@index([centreId, bookingId])
   @@index([centreId, personId, day])
+  @@index([centreId, day])
+  @@index([centreId, passUseId])
+  @@index([centreId, membershipId])
   @@map("checkin_attendance")
 }
 
@@ -2669,6 +2688,8 @@ model PassAllowance {
 /// Append-only for bts_app. actorStaffId, never a customer's account: no erasure step on an append-only table.
 model PassUse {
   id              BigInt            @id @default(autoincrement())
+  /// What an attendance's passUseId references: a restore re-keys `id`, so no foreign key may point at it (snapshot invariant 2).
+  uid             String            @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   centreId        String            @map("centre_id") @db.Uuid
   allowanceId     String            @map("allowance_id") @db.Uuid
   bookingId       String?           @map("booking_id") @db.Uuid
@@ -2684,6 +2705,7 @@ model PassUse {
   allowance       PassAllowance     @relation(fields: [centreId, allowanceId], references: [centreId, id], onDelete: Restrict)
   booking         Booking?          @relation(fields: [centreId, bookingId], references: [centreId, id], onDelete: Restrict)
   actorStaff      StaffMember?      @relation(fields: [centreId, actorStaffId], references: [centreId, id], onDelete: Restrict)
+  attendances     Attendance[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
@@ -2691,6 +2713,7 @@ model PassUse {
   deletedAt DateTime? @map("deleted_at")
 
   @@unique([centreId, id])
+  @@unique([centreId, uid])
   @@unique([centreId, clientRequestId])
   @@index([centreId, allowanceId])
   @@index([centreId, bookingId])
@@ -2717,6 +2740,7 @@ model Membership {
   orderLine            OrderLine?                @relation(fields: [centreId, orderLineId], references: [centreId, uid], onDelete: Restrict)
   freeHourPasses       Pass[]
   groupMemberships     CustomerGroupMembership[]
+  attendances          Attendance[]
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")

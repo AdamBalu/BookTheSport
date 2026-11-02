@@ -98,7 +98,7 @@ describe('Inactivity and CustomerAnonymiseTask', () => {
     onJih(async (tx) => {
       const person = await tx.person.findFirstOrThrow({ where: { customerProfileId: profileId, relation: 'self' } })
       await tx.attendance.create({
-        data: { centreId: JIH, personId: person.id, day: checkedInAt, checkedInAt, method: 'desk_manual' },
+        data: { centreId: JIH, personId: person.id, day: checkedInAt, checkedInAt, method: 'imported' },
       })
     })
   /** A desk duplicate merged into `survivorId` as a merge leaves it: its own self person stays with it. */

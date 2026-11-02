@@ -1,4 +1,4 @@
-import { Prisma } from '../../../generated/prisma'
+import { LedgerTransactionKind, Prisma } from '../../../generated/prisma'
 import type { OutstandingRow, PaidBy, TenantTx } from '../settlement/settlement.port'
 import { AccountColumns, accountRefOf, EntryDraft, keyOf } from './posting'
 
@@ -309,6 +309,23 @@ async function holdingBalances(tx: TenantTx, column: Prisma.Sql, ids: readonly s
 /** What each pass account still holds, per pass (passes design §3): positive, a free-time pass reads 0. */
 export function passBalances(tx: TenantTx, passIds: readonly string[]): Promise<Map<string, number>> {
   return holdingBalances(tx, Prisma.sql`a.pass_id`, passIds)
+}
+
+/**
+ * What a desk draw took off a pass, read back from its posting by the instant it was made: not always a use's value, as the
+ * last use takes what is left on the account (E18). 0 when it posted nothing, as a use with no value behind it does.
+ */
+export async function passDrawnAt(tx: TenantTx, passId: string, occurredAt: Date): Promise<number> {
+  const entry = await tx.ledgerEntry.findFirst({
+    where: {
+      account: { passId },
+      amountMinor: { gt: 0 },
+      transaction: { kind: LedgerTransactionKind.pass_settlement, occurredAt },
+    },
+    orderBy: { id: 'desc' },
+    select: { amountMinor: true },
+  })
+  return Number(entry?.amountMinor ?? 0)
 }
 
 /** What each voucher still holds, per voucher (passes design §3), before any live reservation. */

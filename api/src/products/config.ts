@@ -28,3 +28,10 @@ export const RECEPTION_PASSES_PATH = 'reception/passes'
 export const PASS_PARAM = 'passId'
 export const DRAW_PATH = 'draw'
 export const ADJUST_PATH = 'adjust'
+
+// Entry with no booking at the desk (centre modules design §10).
+export const ENTRIES_TAG = 'entries'
+export const RECEPTION_ENTRIES_PATH = 'reception/entries'
+export const ARRIVE_PATH = 'arrive'
+export const ENTRY_PARAM = 'entryId'
+export const UNDO_ENTRY_PATH = 'undo'
