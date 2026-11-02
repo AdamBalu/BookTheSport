@@ -263,9 +263,13 @@ const afterGoLive = async (tx: TenantTx, input: SummaryInput): Promise<AfterGoLi
           AND NOT EXISTS (SELECT 1 FROM ${STAGING} k WHERE k.batch_id = $1::uuid AND k.file = 'credit_balances'
                           AND k.normalized->>'customer_id' = c.external_id AND (k.normalized->>'balance')::bigint > 0)
        ) AS "anonymisedFirstNight",
+       -- A booking the final load found played and unpaid is a debt, as for a native one (design §5.3).
        (SELECT count(DISTINCT r.normalized->>'customer_id')::int FROM ${STAGING} r
-        WHERE r.batch_id = $1::uuid AND r.file = 'debts' AND ${LOADS}
-          AND (r.normalized->>'due_at')::timestamptz <= $2::timestamptz) AS "refusedForDebt",
+        WHERE r.batch_id = $1::uuid AND ${LOADS}
+          AND ((r.file = 'debts' AND (r.normalized->>'due_at')::timestamptz <= $2::timestamptz)
+               OR (r.file = 'bookings' AND r.plan = 'update' AND r.normalized->>'status' = 'played'
+                   AND (r.normalized->>'amount')::int > coalesce((r.normalized->>'paid_amount')::int, 0)))
+       ) AS "refusedForDebt",
        (SELECT coalesce(sum(people * (people - 1) / 2), 0)::int FROM phones WHERE people > 1) AS "samePhonePairs",
        (SELECT count(*)::int FROM customer c
         WHERE c.normalized->>'email' IS NULL AND c.normalized->>'anonymised_at' IS NULL

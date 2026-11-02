@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, DataAccessKind, RefundTarget } from '../../../generated/prisma'
+import { ActorKind, BookingOrigin, DataAccessKind, RefundTarget } from '../../../generated/prisma'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
@@ -100,6 +100,7 @@ export class ReceptionBookingsService {
     const extra: ReceptionBookingExtra = {
       timezone: centre.timezone,
       settledMinor,
+      paidInSourceMinor: await this.paidInSourceOf(tx, row),
       endedOutstandingMinor: isEnded(row, now)
         ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
         : null,
@@ -122,6 +123,19 @@ export class ReceptionBookingsService {
       now,
     }
     return this.mapper.mapReceptionBookingToDto(row, extra)
+  }
+
+  /** Data-migration design §7.5: a native order has no such record, so it costs no read. By Prisma: plan P17. */
+  private async paidInSourceOf(
+    tx: TenantTx,
+    row: Pick<ReceptionBookingRow, 'origin' | 'orderId'>,
+  ): Promise<number | null> {
+    if (row.origin === BookingOrigin.native) return null
+    const { _sum } = await tx.importedPayment.aggregate({
+      where: { orderId: row.orderId },
+      _sum: { amountMinor: true },
+    })
+    return _sum.amountMinor
   }
 
   /**

@@ -289,11 +289,13 @@ export class CommitService {
   ): Promise<StepCounts> {
     if (progress.done.includes(step.file)) return NOTHING
     const { batchId, centreId } = ctx
+    let written = NOTHING
     if (step.prepare) {
-      await this.db.step(centreId, async (tx) => {
+      written = await this.db.step(centreId, async (tx) => {
         await this.assertOwnRun(tx, batchId, progress.runId)
-        await step.prepare?.(tx, ctx)
+        return (await step.prepare?.(tx, ctx)) ?? NOTHING
       })
+      progress.counts = { ...progress.counts, [step.file]: addCounts(progress.counts[step.file] ?? NOTHING, written) }
     }
     const bounds = await this.db.step(centreId, async (tx) => {
       const [row] = await tx.$queryRawUnsafe<{ first: number | null; last: number | null }[]>(
@@ -303,7 +305,6 @@ export class CommitService {
       )
       return row
     })
-    let written = NOTHING
     const first = bounds?.first ?? 1
     const last = bounds?.last ?? 0
     const start = progress.file === step.file ? progress.afterSeq + 1 : first

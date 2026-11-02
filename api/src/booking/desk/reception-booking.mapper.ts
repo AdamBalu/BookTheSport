@@ -163,6 +163,8 @@ export interface ReceptionBookingExtra {
   timezone: string
   /** `SETTLEMENT.settledByBooking` of the booking. */
   settledMinor: number
+  /** Σ `ImportedPayment` of its order; null with none. */
+  paidInSourceMinor: number | null
   /** `SETTLEMENT.outstandingByBooking` of an ended booking; null while it is active (payments design §7.3). */
   endedOutstandingMinor: number | null
   /** The booking's benefit card use, if any. */
@@ -324,6 +326,7 @@ export class ReceptionBookingMapper {
       lines: this.myBookings.mapLines(row),
       totalMinor,
       payment: { state, settledMinor, outstandingMinor },
+      paidInSourceMinor: extra.paidInSourceMinor,
       payments: paymentsOf(row),
       // The settlement holds a confirmed use's own amount too: only the rest is the others' (benefit-cards design §5.2).
       benefit:

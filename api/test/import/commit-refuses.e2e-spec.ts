@@ -15,8 +15,6 @@ import { commitHarness, csv, customersCsv, FreshCentre, freshCentre } from '../u
 import { createSupportGrant, SupportGrantShape } from '../utils/support.utils'
 
 const ONE = customersCsv({ id: 'K', last_name: 'Modelová' })
-/** Ready files whose step belongs to I11: until it lands, `commit` refuses them by the rule the pending files follow. */
-const STEPS_OF_I11 = ['bookings', 'visits', 'past_payments']
 
 /** Data migration design §8.1, §7.7, plan P16: every precondition refuses before anything is written. */
 describe('Commit: what it refuses', () => {
@@ -50,9 +48,9 @@ describe('Commit: what it refuses', () => {
     await context.close()
   })
 
-  it('IMPORT_STEPS is FORMAT_FILES where ready, in its order, the steps of I11 apart', () => {
+  it('IMPORT_STEPS is FORMAT_FILES where ready, in its order', () => {
     const ready = FORMAT_FILES.filter(({ status }) => status === 'ready').map(({ file }) => file)
-    expect(IMPORT_STEPS.map(({ file }) => file)).toEqual(ready.filter((file) => !STEPS_OF_I11.includes(file)))
+    expect(IMPORT_STEPS.map(({ file }) => file)).toEqual(ready)
     for (const step of IMPORT_STEPS) {
       expect(step.entityType).toBe(FORMAT_FILES.find(({ file }) => file === step.file)?.entityType)
     }
@@ -68,16 +66,6 @@ describe('Commit: what it refuses', () => {
       code: 'FILE_NOT_LOADABLE_YET',
       message: 'This export has credit, and this release cannot load it yet.',
     })
-    await expectNothingWritten(centre.id)
-  }, 60_000)
-
-  it('a ready file whose step has not landed yet, rather than dropping it silently', async () => {
-    const centre = await freshCentre(db)
-    const input = await prepared(centre, {
-      customers: ONE,
-      past_payments: csv('id,customer_id,booking_id,paid_at,amount', 'P,K,R,2029-01-01T10:00,100.00'),
-    })
-    await expect(harness.commit(input)).rejects.toMatchObject({ code: 'FILE_NOT_LOADABLE_YET' })
     await expectNothingWritten(centre.id)
   }, 60_000)
 

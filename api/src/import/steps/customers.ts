@@ -165,7 +165,10 @@ const fillPersonGaps = (tx: TenantTx, ctx: StepContext, from: number, to: number
 export const customersStep: ImportStep = {
   entityType: ENTITY,
   file: FILE,
-  prepare: (tx, ctx) => advanceCustomerNumbers(tx, ctx.batchId),
+  prepare: async (tx, ctx) => {
+    await advanceCustomerNumbers(tx, ctx.batchId)
+    return addCounts()
+  },
   commit: async (tx, ctx, from, to) => {
     const profiles = await insertProfiles(tx, ctx, from, to)
     const persons = await insertSelfPersons(tx, ctx, from, to)

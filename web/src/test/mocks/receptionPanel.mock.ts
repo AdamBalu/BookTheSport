@@ -43,6 +43,7 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
   origin: 'native',
   customer: { id: CUSTOMER_ID, name: 'Tomáš Dvořák', phoneE164: '+420721640115', hasAccount: false, creditMinor: 0 },
   createdByName: 'Petra K.',
+  paidInSourceMinor: null,
   payLater: false,
   lines: [
     {

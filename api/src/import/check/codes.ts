@@ -28,6 +28,7 @@ export type CheckCode =
   | 'CUSTOMER_NUMBER_REPEATED'
   | 'MEMBERSHIP_OVERLAP'
   | 'BOOKING_OVERLAP'
+  | 'ORDER_OF_TWO_CUSTOMERS'
   // Against what is live (plan M8, design §5.3, §5.4, §8.1).
   | 'CUSTOMER_NUMBER_TAKEN'
   | 'BOOKING_OVERLAP_LIVE'

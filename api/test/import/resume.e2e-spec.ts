@@ -69,6 +69,43 @@ describe('Commit: failure and resume', () => {
           (await tx.numberSeries.findMany({ where })).map((row) => [row.kind, row.pattern, row.nextNumber]),
         ),
         settings: (await tx.centreSettings.findUniqueOrThrow({ where })).holdMinutes,
+        bookings: sorted(
+          (await tx.booking.findMany({ where, include: { participants: true, events: true, orderLines: true } })).map(
+            (row) => [
+              refOf.get(row.id),
+              row.status,
+              row.origin,
+              row.source,
+              row.payLater,
+              row.startsAt,
+              row.endsAt,
+              row.participants.length,
+              row.events.map((event) => [event.kind, event.toStatus, event.actorKind, event.limitStrike]),
+              row.orderLines.map((line) => [line.kind, line.amountMinor, line.vatRateBp, line.label]),
+            ],
+          ),
+        ),
+        orders: await tx.order.count({ where }),
+        orderStatuses: sorted((await tx.order.findMany({ where })).map((row) => row.status)),
+        dueParts: sorted(
+          (await tx.orderDuePart.findMany({ where })).map((row) => [row.purpose, row.amountMinor, row.dueAt]),
+        ),
+        ledger: sorted(
+          (await tx.ledgerEntry.findMany({ where, include: { transaction: true } })).map((entry) => [
+            refOf.get(entry.bookingId ?? ''),
+            entry.transaction.kind,
+            String(entry.amountMinor),
+          ]),
+        ),
+        visits: sorted((await tx.attendance.findMany({ where })).map((row) => [row.method, row.day, row.checkedInAt])),
+        pastPayments: sorted(
+          (await tx.importedPayment.findMany({ where })).map((row) => [
+            row.amountMinor,
+            row.paidAt,
+            row.methodLabel,
+            row.reference,
+          ]),
+        ),
       }
     })
 

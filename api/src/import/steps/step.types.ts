@@ -40,8 +40,8 @@ export interface ImportStep {
    * be what a chunk commits. These are configuration files of a few hundred rows.
    */
   wholeFile?: boolean
-  /** Once per run, in a transaction of its own, before the step's first chunk (plan P8). */
-  prepare?(tx: TenantTx, ctx: StepContext): Promise<void>
+  /** Once per run, in a transaction of its own, before the step's first chunk (plan P8). What it wrote counts as the step's. */
+  prepare?(tx: TenantTx, ctx: StepContext): Promise<StepCounts>
   commit(tx: TenantTx, ctx: StepContext, fromSeq: number, toSeq: number): Promise<StepCounts>
   verify(tx: TenantTx, ctx: StepContext): Promise<ReconciliationLine[]>
 }

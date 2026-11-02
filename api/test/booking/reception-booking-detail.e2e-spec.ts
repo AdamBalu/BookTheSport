@@ -143,6 +143,7 @@ describe('ReceptionBookingsController', () => {
         origin: 'native',
         customer: { id: EVA, name: 'Eva Svobodová', phoneE164: '+420605987654', hasAccount: false, creditMinor: 0 },
         createdByName: null,
+        paidInSourceMinor: null,
         payLater: false,
         lines: [
           {

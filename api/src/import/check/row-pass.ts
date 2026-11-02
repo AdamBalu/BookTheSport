@@ -15,6 +15,8 @@ import { readPhone } from './phones'
 /** A key only `check` writes: not of the source, so not in the checksum. */
 const INTERNAL_PREFIX = '_'
 const SECRET_STAND_IN = '*'
+/** `sales_order_line_amounts`. */
+const LINE_AMOUNT_MAX = 100_000_000
 /** What an anonymised row of the source may not bring along (design §10.3). */
 const PERSONAL_COLUMNS = ['first_name', 'last_name', 'email', 'phone', 'date_of_birth', 'blocked_at', 'block_reason']
 
@@ -104,6 +106,14 @@ const bookingRules = (file: FormatFile, row: RowResult, status: string | undefin
     // A paid future booking is never dropped (design §6): money already taken can't wait in a list of skips.
     const paid = typeof normalized.paid_amount === 'number' && normalized.paid_amount > 0
     problems.push({ code: 'HOLD_NOT_MOVED', column: 'status', severity: paid ? 'blocker' : 'skip' })
+  }
+  // `sales_order_line_amounts`: a row that only failed at commit would stop a chunk at midnight.
+  if (typeof normalized.amount === 'number' && normalized.amount > LINE_AMOUNT_MAX) {
+    problems.push({
+      code: 'VALUE_NOT_ALLOWED',
+      column: 'amount',
+      severity: severityOf(file, 'VALUE_NOT_ALLOWED', status),
+    })
   }
   const { starts_at: startsAt, ends_at: endsAt } = normalized
   if (typeof endsAt !== 'string') return

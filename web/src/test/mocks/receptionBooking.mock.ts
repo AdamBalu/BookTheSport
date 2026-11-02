@@ -191,6 +191,7 @@ const created = (body: CreateDeskBookingDto, name: string): ReceptionBookingDto 
       creditMinor: 0,
     },
     createdByName: 'Test R.',
+    paidInSourceMinor: null,
     payLater: body.payment === 'pay_later',
     lines: [],
     totalMinor: 37000,

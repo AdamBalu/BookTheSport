@@ -71,7 +71,7 @@ const writeRows = (path: string, rows: readonly string[][]): void => {
 
 const readRows = (path: string): string[][] => parse(readFileSync(path), { bom: true, relaxColumnCount: false })
 
-/** Files `commit` loads no step for today. The bookings, visits and past payments steps are I11's. */
+/** Files `commit` loads no step for today. */
 const WITHOUT_A_STEP = FORMAT_FILES.filter(({ file }) => !IMPORT_STEPS.some((step) => step.file === file)).map(
   ({ file }) => file,
 )
@@ -114,7 +114,7 @@ export function miniFixture(customers: number): string {
   const kept = rows.slice(0, customers)
   writeRows(join(dir, 'customers.csv'), [header, ...kept])
   const ids = new Set(kept.map((row) => row[0]))
-  for (const file of ['consents', 'customer_notes', 'group_memberships']) {
+  for (const file of ['consents', 'customer_notes', 'group_memberships', 'bookings', 'visits', 'past_payments']) {
     const [head = [], ...lines] = readRows(join(dir, `${file}.csv`))
     const column = head.indexOf('customer_id')
     writeRows(join(dir, `${file}.csv`), [head, ...lines.filter((line) => ids.has(line[column]))])
@@ -190,6 +190,39 @@ const customerRow = (cells: Readonly<Record<string, string>>): string =>
 
 export const customersCsv = (...rows: readonly Readonly<Record<string, string>>[]): string =>
   csv(CUSTOMER_HEADER, ...rows.map(customerRow))
+
+const BOOKING_HEADER =
+  'id,order_id,customer_id,resource_id,activity_id,starts_at,ends_at,status,channel,amount,paid_amount,currency,vat_bp,label,created_at,benefit_provider_id,benefit_cards,benefit_cards_used'
+
+/** One bookings.csv row from what a test cares about. */
+export const bookingsCsv = (...rows: readonly Readonly<Record<string, string>>[]): string =>
+  csv(
+    BOOKING_HEADER,
+    ...rows.map((cells) =>
+      BOOKING_HEADER.split(',')
+        .map((column) => quoted(cells[column] ?? ''))
+        .join(','),
+    ),
+  )
+
+/** The booking a source id became, with everything written with it, through the ref. */
+export const bookingOf = async (db: ExtendedPrismaClient, centreId: string, externalId: string, sourceLabel = 'fake') =>
+  inCentre(db, centreId, async (tx) => {
+    const source = await tx.importSource.findFirstOrThrow({ where: { centreId, label: sourceLabel } })
+    const ref = await tx.externalRef.findFirstOrThrow({
+      where: { centreId, sourceId: source.id, entityType: 'booking', externalId },
+    })
+    return tx.booking.findUniqueOrThrow({
+      where: { id: ref.entityId },
+      include: {
+        orderLines: { orderBy: { id: 'asc' } },
+        participants: true,
+        events: { orderBy: { id: 'asc' } },
+        benefitCardUse: true,
+        order: { include: { dueParts: { orderBy: { seq: 'asc' } } } },
+      },
+    })
+  })
 
 /** The profile a source id became, with its self person, through the ref (never by name). */
 export const profileOf = async (db: ExtendedPrismaClient, centreId: string, externalId: string, sourceLabel = 'fake') =>

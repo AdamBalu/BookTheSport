@@ -19836,6 +19836,10 @@
           "payment": {
             "$ref": "#/components/schemas/ReceptionPaymentDto"
           },
+          "paidInSourceMinor": {
+            "type": "integer",
+            "nullable": true
+          },
           "payments": {
             "type": "array",
             "items": {
@@ -19892,6 +19896,7 @@
           "lines",
           "totalMinor",
           "payment",
+          "paidInSourceMinor",
           "payments",
           "benefit",
           "customerDebtMinor",

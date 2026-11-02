@@ -183,9 +183,13 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Kurt je v tu dobu už tady rezervovaný. Jedna z rezervací musí pryč.',
     en: 'The court is already booked here at that time. One of the bookings must go.',
   },
+  ORDER_OF_TWO_CUSTOMERS: {
+    cs: 'Budoucí rezervace je v objednávce s jiným zákazníkem. Objednávka patří jednomu člověku: rozdělte ji, nebo opravte zákazníka.',
+    en: 'A future booking shares an order with another customer. An order belongs to one person: split it or correct the customer.',
+  },
   HISTORY_CHANGED_KEPT: {
-    cs: 'Ve starém systému se tato minulá rezervace změnila. Zůstane tak, jak se přenesla.',
-    en: 'This past booking changed in the old system. It stays as it was moved.',
+    cs: 'Ve starém systému se tento minulý záznam změnil. Zůstane tak, jak se přenesl.',
+    en: 'This past record changed in the old system. It stays as it was moved.',
   },
   BOOKING_CHANGED_KEPT: {
     cs: 'Tato rezervace se změnila ve starém systému i tady. Zůstane naše verze.',

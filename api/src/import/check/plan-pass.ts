@@ -97,6 +97,16 @@ const settleOwners = async (tx: TenantTx, batchId: string): Promise<void> => {
     severity: 'warning',
     plan: 'unchanged',
   })
+  // `bts_import` may only insert a past payment, and a visit is what happened: neither follows the source (design §5.3, §7.5).
+  for (const entityType of ['past_payment', 'visit']) {
+    await settleChanged(tx, batchId, {
+      entityType,
+      where: 'true',
+      code: 'HISTORY_CHANGED_KEPT',
+      severity: 'warning',
+      plan: 'unchanged',
+    })
+  }
   await settleChanged(tx, batchId, {
     entityType: 'customer_profile',
     where: `EXISTS (SELECT 1 FROM customer_profile p WHERE p.id = r.target_id
@@ -460,6 +470,35 @@ const findLiveOverlaps = async (tx: TenantTx, { batchId, centreId }: BatchScope)
   )
 }
 
+/**
+ * An order owes as its one customer (`Order.customerProfileId`), so a future booking in another customer's order would owe, and
+ * be claimed, under the wrong person. Compared after duplicates share a target. A past-only order owes nothing, so the first
+ * customer may keep it.
+ */
+const findOrdersOfTwoCustomers = async (tx: TenantTx, { batchId }: BatchScope): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
+    `WITH rows AS (
+       SELECT r.seq, r.normalized->>'order_id' AS source_order, r.normalized->>'status' AS status, c.target_id AS profile
+       FROM ${STAGING} r
+       JOIN ${STAGING} c ON c.batch_id = r.batch_id AND c.entity_type = 'customer_profile'
+         AND c.external_id = r.normalized->>'customer_id'
+       WHERE r.batch_id = $1::uuid AND r.file = 'bookings' AND r.normalized->>'order_id' IS NOT NULL
+         AND r.plan IN ('create', 'update', 'unchanged'))
+     SELECT seq FROM rows WHERE status = 'upcoming' AND source_order IN (
+       SELECT source_order FROM rows GROUP BY source_order HAVING count(DISTINCT profile) > 1)`,
+    batchId,
+  )
+  await addProblems(
+    tx,
+    batchId,
+    'booking',
+    rows.map(({ seq }) => ({
+      seq,
+      problem: { code: 'ORDER_OF_TWO_CUSTOMERS', column: 'order_id', severity: 'blocker' },
+    })),
+  )
+}
+
 const DELETIONS: readonly (Pick<BatchProblem, 'code' | 'severity'> & { entityType: string; file: string })[] = [
   { entityType: 'booking', file: 'bookings', code: 'DELETED_BOOKING_CANCELLED', severity: 'warning' },
   { entityType: 'customer_profile', file: 'customers', code: 'DELETED_CUSTOMER_KEPT', severity: 'warning' },
@@ -482,7 +521,7 @@ const findDeletions = async (
     if (!stagedFiles.includes(file)) continue
     const live =
       entityType === 'booking'
-        ? `AND EXISTS (SELECT 1 FROM booking b WHERE b.id::text = x.entity_id AND b.origin = 'imported'
+        ? `AND EXISTS (SELECT 1 FROM booking b WHERE b.id::text = x.entity_id AND b.origin = 'imported' AND b.version = 0
                      AND b.status NOT IN ('cancelled', 'expired', 'completed', 'no_show'))`
         : ''
     const rows = await tx.$queryRawUnsafe<{ external_id: string }[]>(
@@ -522,6 +561,7 @@ export const planPass = async (
   await settleMemberships(tx, scope)
   await findTakenNumbers(tx, scope)
   await findLiveOverlaps(tx, scope)
+  await findOrdersOfTwoCustomers(tx, scope)
   await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET plan = NULL WHERE r.batch_id = $1::uuid AND ${HAS_BLOCKER}`,
     batchId,

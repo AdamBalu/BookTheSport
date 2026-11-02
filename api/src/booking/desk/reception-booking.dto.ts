@@ -433,6 +433,10 @@ export class ReceptionBookingDto extends BookingWhenDto {
   @ApiProperty({ type: ReceptionPaymentDto })
   payment: ReceptionPaymentDto
 
+  /** What the order's records of the old system add up to (data-migration design §7.5); null with none. Never money here. */
+  @ApiProperty({ type: 'integer', nullable: true })
+  paidInSourceMinor: number | null
+
   @ApiProperty({ type: [ReceptionBookingPaymentDto] })
   payments: ReceptionBookingPaymentDto[]
 

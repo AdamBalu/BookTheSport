@@ -397,7 +397,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings|opening-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
       },
     },
     {
@@ -422,7 +422,15 @@ module.exports = {
         'payments design §8, plan P6: outside src/sales/ the ledger is its service, the pure cash rounding and the pure product postings (passes design §11); balances and the posting stay inside.',
       severity: 'error',
       from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
-      to: { path: '^src/sales/ledger/(?!(ledger\\.service|cash-rounding|product-postings)\\.ts$)' },
+      to: { path: '^src/sales/ledger/(?!(ledger\\.service|cash-rounding|product-postings|opening-postings)\\.ts$)' },
+    },
+    {
+      name: 'opening-postings-from-import',
+      comment:
+        'data migration design §7.2, plan P7, P14: the opening postings write as the import actor, so only the tool reaches them.',
+      severity: 'error',
+      from: { path: '^src/(?!sales/|import/)' },
+      to: { path: '^src/sales/ledger/opening-postings\\.ts$' },
     },
     {
       name: 'sales-not-to-booking',
