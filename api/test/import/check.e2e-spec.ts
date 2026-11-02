@@ -135,6 +135,7 @@ describe('The import check', () => {
     harness = importHarness(context)
     await seedCentres(db)
     await seedIdentities(db)
+    await db.centre.update({ where: { id: JIH }, data: { status: 'prelive' } })
     await seedCatalogue(db)
     await seedDefaultBookingRules(db)
     const staff = await inCentre(db, JIH, (tx) =>
@@ -162,7 +163,7 @@ describe('The import check', () => {
       })
     })
     await deleteSupportGrants(db)
-    await db.centre.update({ where: { id: JIH }, data: { status: 'active' } })
+    await db.centre.update({ where: { id: JIH }, data: { status: 'prelive' } })
     folders.splice(0).forEach(removeFolder)
   })
 

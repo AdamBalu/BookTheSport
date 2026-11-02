@@ -1,6 +1,6 @@
 import { INestApplicationContext } from '@nestjs/common'
 import { ClsService } from 'nestjs-cls'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -26,6 +26,8 @@ import { createSupportGrant, deleteSupportGrants, SupportGrantShape } from '../u
 
 const JIH = CENTRE_IDS.jih
 const SEVER = CENTRE_IDS.sever
+/** Nothing seeded here: no customer, no booking. */
+const NEVER_OPENED = CENTRE_IDS.vychod
 const SOURCE = 'fake'
 /** From the fixture: a name, an e-mail and a phone that must not leave the database or the encrypted file. */
 const CANARIES = ['Božena', 'bozena.modelova.1@example.com', '700 000 001']
@@ -109,11 +111,13 @@ describe('The import stage', () => {
     await seedCatalogue(db)
     await seedDefaultBookingRules(db)
     grantee = await accountIdOf(db, 'test-platform-admin')
+    await setStatus(SEVER, 'prelive')
+    await setStatus(JIH, 'prelive')
   }, 120_000)
 
   afterEach(async () => {
     jest.restoreAllMocks()
-    for (const centreId of [JIH, SEVER])
+    for (const centreId of [JIH, SEVER, NEVER_OPENED])
       await inCentre(db, centreId, async (tx) => {
         await tx.$executeRaw`DELETE FROM import_staging."row"`
         await tx.importBatch.deleteMany({ where: { centreId } })
@@ -121,8 +125,9 @@ describe('The import stage', () => {
         await tx.$executeRaw`DELETE FROM audit_log_entry WHERE entity_type IN ('ImportBatch', 'Centre')`
       })
     await deleteSupportGrants(db)
-    await setStatus(SEVER, 'active')
-    await setStatus(JIH, 'active')
+    await setStatus(SEVER, 'prelive')
+    await setStatus(JIH, 'prelive')
+    await setStatus(NEVER_OPENED, 'active')
     folders.splice(0).forEach(removeFolder)
   })
 
@@ -223,14 +228,16 @@ describe('The import stage', () => {
   })
 
   describe('the centre', () => {
-    it('active with no bookings becomes prelive, with an audit entry', async () => {
-      const result = await stage(await liveGrant())
+    const stageNew = async () => stage(await liveGrant('active', NEVER_OPENED), CANONICAL_DIR, 'vychod')
+
+    it('active and never opened becomes prelive, with an audit entry', async () => {
+      const result = await stageNew()
 
       expect(result).toMatchObject({ movedToPrelive: true, centreStatus: 'prelive' })
-      expect(await statusOf(SEVER)).toBe('prelive')
-      const entries = await inCentre(db, SEVER, (tx) =>
+      expect(await statusOf(NEVER_OPENED)).toBe('prelive')
+      const entries = await inCentre(db, NEVER_OPENED, (tx) =>
         tx.auditLogEntry.findMany({
-          where: { entityType: 'Centre', entityId: SEVER },
+          where: { entityType: 'Centre', entityId: NEVER_OPENED },
           select: { actorKind: true, actorAccountId: true, oldValues: true, newValues: true },
         }),
       )
@@ -244,31 +251,77 @@ describe('The import stage', () => {
       ])
     })
 
-    it('a centre with bookings stays as it was', async () => {
-      const { bookingId } = await inCentre(db, SEVER, (tx) =>
-        ownerBooking(tx, {
-          centreId: SEVER,
-          profileId: PEOPLE_IDS.severCustomer,
-          activityId: CATALOGUE_IDS.activities.severTennis,
-          resourceId: CATALOGUE_IDS.resources.severCourt1,
-          startsAt: new Date(Date.now() + 24 * HOUR),
-          endsAt: new Date(Date.now() + 25 * HOUR),
-          currency: 'EUR',
-          status: 'confirmed_unpaid',
-        }),
-      )
-      try {
-        const result = await stage(await liveGrant())
-        expect(result).toMatchObject({ movedToPrelive: false, centreStatus: 'active' })
+    describe('active with traces of being open (review M4)', () => {
+      const refused = async (grantId: string) => {
+        const before = await batchCount(SEVER)
+        await expect(stage(grantId)).rejects.toMatchObject({ code: 'CENTRE_OPEN' })
         expect(await statusOf(SEVER)).toBe('active')
-      } finally {
-        await inCentre(db, SEVER, async (tx) => {
-          const { orderId } = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } })
-          await tx.bookingEvent.deleteMany({ where: { bookingId } })
-          await tx.booking.delete({ where: { id: bookingId } })
-          await tx.order.delete({ where: { id: orderId } })
-        })
+        expect(await batchCount(SEVER)).toBe(before)
+        expect(await stagedCount(SEVER)).toBe(0)
       }
+
+      it('customers and no bookings: refused, so nobody gets a 503, and nothing is written', async () => {
+        await setStatus(SEVER, 'active')
+        await refused(await liveGrant())
+      })
+
+      it('bookings: refused as well', async () => {
+        await setStatus(SEVER, 'active')
+        const { bookingId } = await inCentre(db, SEVER, (tx) =>
+          ownerBooking(tx, {
+            centreId: SEVER,
+            profileId: PEOPLE_IDS.severCustomer,
+            activityId: CATALOGUE_IDS.activities.severTennis,
+            resourceId: CATALOGUE_IDS.resources.severCourt1,
+            startsAt: new Date(Date.now() + 24 * HOUR),
+            endsAt: new Date(Date.now() + 25 * HOUR),
+            currency: 'EUR',
+            status: 'confirmed_unpaid',
+          }),
+        )
+        try {
+          await refused(await liveGrant())
+        } finally {
+          await inCentre(db, SEVER, async (tx) => {
+            const { orderId } = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } })
+            await tx.bookingEvent.deleteMany({ where: { bookingId } })
+            await tx.booking.delete({ where: { id: bookingId } })
+            await tx.order.delete({ where: { id: orderId } })
+          })
+        }
+      })
+
+      it('the forward fix the design keeps: suspended first, the same stage goes through and it stays suspended', async () => {
+        await setStatus(SEVER, 'suspended')
+        const result = await stage(await liveGrant())
+        expect(result).toMatchObject({ movedToPrelive: false, centreStatus: 'suspended' })
+      })
+
+      it('a first booking made between the refusal and the end of the stage does not move the centre', async () => {
+        const grantId = await liveGrant('active', NEVER_OPENED)
+        const store = context.get(ImportFileStore)
+        const put = store.put.bind(store)
+        let once = true
+        jest.spyOn(store, 'put').mockImplementation(async (...args) => {
+          if (once) {
+            once = false
+            await inCentre(db, NEVER_OPENED, (tx) =>
+              tx.customerProfile.create({
+                data: { id: randomUUID(), centreId: NEVER_OPENED, customerNumber: 'M4-TEST', language: 'cs' },
+              }),
+            )
+          }
+          return put(...args)
+        })
+        try {
+          const result = await stage(grantId, CANONICAL_DIR, 'vychod')
+          expect(result).toMatchObject({ movedToPrelive: false, centreStatus: 'active' })
+        } finally {
+          await inCentre(db, NEVER_OPENED, (tx) =>
+            tx.customerProfile.deleteMany({ where: { customerNumber: 'M4-TEST' } }),
+          )
+        }
+      })
     })
 
     it.each(['suspended', 'prelive'] as const)('a %s centre stays %s', async (status) => {
@@ -279,11 +332,11 @@ describe('The import stage', () => {
 
     it('says so on the console: the message of plan P12', async () => {
       const stdout = jest.spyOn(process.stdout, 'write').mockReturnValue(true)
-      const grant = await liveGrant()
+      const grant = await liveGrant('active', NEVER_OPENED)
       await inCls(() =>
         context.get(ImportCliTask).execute({
           command: 'stage',
-          flags: { centre: 'sever', source: SOURCE, grant, dir: CANONICAL_DIR },
+          flags: { centre: 'vychod', source: SOURCE, grant, dir: CANONICAL_DIR },
         }),
       )
       expect(stdout).toHaveBeenCalledWith(
@@ -305,7 +358,7 @@ describe('The import stage', () => {
     it('refused without a grant', async () => {
       await expect(stage('not-a-grant')).rejects.toMatchObject({ code: 'GRANT_NOT_LIVE' })
       expect(await batchCount(SEVER)).toBe(0)
-      expect(await statusOf(SEVER)).toBe('active')
+      expect(await statusOf(SEVER)).toBe('prelive')
     })
 
     it('refused with another centre’s grant', async () => {
@@ -329,7 +382,7 @@ describe('The import stage', () => {
       expect(await batchCount(SEVER)).toBe(0)
       expect(await stagedCount(SEVER)).toBe(0)
       expect(storeFolders()).toEqual(foldersBefore)
-      expect(await statusOf(SEVER)).toBe('active')
+      expect(await statusOf(SEVER)).toBe('prelive')
     })
 
     it('a bad file late in the folder stops the first file too', async () => {
@@ -408,12 +461,14 @@ describe('The import stage', () => {
       load.mockRejectedValueOnce(new Error('connection lost'))
       const foldersBefore = storeFolders()
 
-      await expect(stage(await liveGrant())).rejects.toThrow('connection lost')
+      await expect(stage(await liveGrant('active', NEVER_OPENED), CANONICAL_DIR, 'vychod')).rejects.toThrow(
+        'connection lost',
+      )
 
-      expect(await batchCount(SEVER)).toBe(0)
-      expect(await stagedCount(SEVER)).toBe(0)
+      expect(await batchCount(NEVER_OPENED)).toBe(0)
+      expect(await stagedCount(NEVER_OPENED)).toBe(0)
       expect(storeFolders()).toEqual(foldersBefore)
-      expect(await statusOf(SEVER)).toBe('active')
+      expect(await statusOf(NEVER_OPENED)).toBe('active')
     })
 
     it('a grant revoked during the load stops it before the batch counts as staged', async () => {

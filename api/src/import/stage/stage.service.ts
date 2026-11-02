@@ -20,6 +20,15 @@ import { readCsvRecords, StagingWriter } from './staging-writer'
 const MANIFEST_FILE = 'manifest.json'
 const PDF_FOLDER = 'billing_pdfs'
 const BOM = '\uFEFF'
+/**
+ * Design §8.5, review M4: `active` is also what a new centre is, and only a centre nobody has used may close without notice. These
+ * are the traces of use, over a centre's id, `$1`. Passes, credit and vouchers come with a customer or an order.
+ */
+const IN_USE = `(EXISTS (SELECT 1 FROM customer_profile WHERE centre_id = $1::uuid)
+  OR EXISTS (SELECT 1 FROM booking WHERE centre_id = $1::uuid)
+  OR EXISTS (SELECT 1 FROM sales_order WHERE centre_id = $1::uuid)
+  OR EXISTS (SELECT 1 FROM ledger_entry WHERE centre_id = $1::uuid)
+  OR EXISTS (SELECT 1 FROM import_batch WHERE centre_id = $1::uuid AND went_live_at IS NOT NULL))`
 
 interface StageInput {
   centreSlug: string
@@ -32,7 +41,7 @@ interface StageResult {
   batchId: string
   /** Rows per file, by the format's file name. */
   counts: Record<string, number>
-  /** An `active` centre with no bookings moved to `prelive` (design §8.5). */
+  /** An `active` centre nobody has used moved to `prelive` (design §8.5). */
   movedToPrelive: boolean
   /** The status the centre has now. */
   centreStatus: CentreStatus
@@ -80,6 +89,7 @@ export class StageService {
     )
     if (!centre) throw new ImportRefusal('CENTRE_NOT_FOUND', 'No centre has this slug.')
     const grant = await this.db.step(centre.id, (tx) => this.grants.assertLive(tx, centre.id, input.grantId))
+    await this.assertNotOpen(centre.id)
     const folder = await this.checkFolder(input.dir, centre.timezone)
     const batchId = await this.createBatch(centre.id, input.sourceLabel, grant, folder.cutoverAt)
     try {
@@ -96,6 +106,22 @@ export class StageService {
     } catch (err) {
       await this.discard(batchId)
       throw err
+    }
+  }
+
+  /** Before anything is written. A forward fix (design §8.2) suspends first, and a suspended centre comes through here. */
+  private async assertNotOpen(centreId: string): Promise<void> {
+    const [row] = await this.db.platform((tx) =>
+      tx.$queryRawUnsafe<{ open: boolean }[]>(
+        `SELECT ${IN_USE} AS open FROM centre WHERE id = $1::uuid AND status = 'active'::centre_status`,
+        centreId,
+      ),
+    )
+    if (row?.open) {
+      throw new ImportRefusal(
+        'CENTRE_OPEN',
+        'This centre is active and has customers or bookings. Stage would close it to them. For a forward fix, suspend it first, with the new grant already approved.',
+      )
     }
   }
 
@@ -219,11 +245,12 @@ export class StageService {
       })
       const actor = { centreId, batchId, actorAccountId: granteeAccountId }
       await this.audit.recordCreated(tx, actor, 'stage', stage.rows)
-      // One statement, so a first booking cannot slip between reading "no bookings" and the change.
-      const moved = await tx.$executeRaw`
-        UPDATE centre SET status = 'prelive'::centre_status, updated_at = now()
-        WHERE id = ${centreId}::uuid AND status = 'active'::centre_status
-          AND NOT EXISTS (SELECT 1 FROM booking WHERE centre_id = ${centreId}::uuid)`
+      // One statement, so a first customer cannot slip between `assertNotOpen` and the change. `commit` refuses an active centre.
+      const moved = await tx.$executeRawUnsafe(
+        `UPDATE centre SET status = 'prelive'::centre_status, updated_at = now()
+         WHERE id = $1::uuid AND status = 'active'::centre_status AND NOT ${IN_USE}`,
+        centreId,
+      )
       if (moved > 0) await this.audit.recordCentreStatus(tx, actor, CentreStatus.active, CentreStatus.prelive)
       const { status } = await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: { status: true } })
       return { batchId, counts: stage.rows, movedToPrelive: moved > 0, centreStatus: status }

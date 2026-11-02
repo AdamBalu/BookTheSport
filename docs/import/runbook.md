@@ -4,7 +4,7 @@ For the platform operator. Design: `docs/superpowers/specs/2026-10-31-data-migra
 
 ## Two doors that open one way
 
-- **The centre's `golive`.** After it, `revert` refuses for good, even if the centre is suspended again: customers may have booked and paid, and a restore would delete that. Anything wrong is fixed forward: suspend, a new batch, `commit`, `verify`, `golive`.
+- **The centre's `golive`.** After it, `revert` refuses for good, even if the centre is suspended again: customers may have booked and paid, and a restore would delete that. Anything wrong is fixed forward: a new grant, suspend, a new batch, `commit`, `verify`, `golive`. `stage` refuses an active centre that has been used (`CENTRE_OPEN`), so nobody gets a 503 by a mistyped slug, and a suspended centre can't approve a grant, so the grant comes first.
 - **The payment gateway's switch to live** (ADR-0126), which the centre's admin makes in the app. It has no way back. It takes back test gateway money with no mail, and money paid in the old system stays paid. `revert` refuses a snapshot older than that switch (`GATEWAY_WENT_LIVE`), because its undo is meant for a centre with nothing real on it. The console's restore stays open, for disaster recovery, and keeps the switch: the merchant rows stay as they are now and the snapshot's test money is taken back again (ADR-0126). Real card money since the snapshot leaves the books while it stays moved, as its dialog warns: the `pre_restore` snapshot holds those rows, and the centre's log counts them.
 
 The two are independent, in either order. Rehearse with test accounts, on a test environment. Agree with the centre that the gateway goes live only after the final load's `verify`, so `revert` stays available to the end of the cutover night.
@@ -26,7 +26,7 @@ Where the CLI runs it needs the api's env, with `PLATFORM_DATABASE_URL`, `SNAPSH
 | Command | Does | Refuses when |
 |---|---|---|
 | `adapt --profile <json> --in <dir> --out <dir>` | Source files to canonical CSVs. No database. | A value missing from a profile's `map` |
-| `stage --centre <slug> --source <label> --grant <id> --dir <dir>` | Creates the batch, stores the files, loads staging. An active centre with no bookings becomes `prelive`. | No live grant, an archived source |
+| `stage --centre <slug> --source <label> --grant <id> --dir <dir>` | Creates the batch, stores the files, loads staging. An active centre nobody has used becomes `prelive`. | No live grant, an archived source, an active centre with customers, bookings or orders (`CENTRE_OPEN`) |
 | `check --batch <id> [--out <dir>]` | Writes the report, prints its 8-character sha and the counts. Touches no live table. | An archived source, a batch being written |
 | `commit --batch <id> --report <sha8> --accept-skips <n>` | Snapshot, then writes. Run it again to resume. | Stale report, wrong skip count, active centre, a file this release can't load |
 | `verify --batch <id> [--out <dir>]` | Compares live tables with the source. Exit 1 on any difference. | Not committed, purged, already live |

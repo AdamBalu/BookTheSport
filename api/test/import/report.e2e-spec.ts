@@ -91,6 +91,7 @@ describe('The import report', () => {
     harness = importHarness(context)
     await seedCentres(db)
     await seedIdentities(db)
+    await db.centre.update({ where: { id: JIH }, data: { status: 'prelive' } })
     await seedCatalogue(db)
     await seedDefaultBookingRules(db)
     const staff = await inCentre(db, JIH, (tx) =>
@@ -108,7 +109,7 @@ describe('The import report', () => {
       await tx.document.deleteMany({ where: { centreId: JIH, kind: 'import_report' } })
     })
     await deleteSupportGrants(db)
-    await db.centre.update({ where: { id: JIH }, data: { status: 'active' } })
+    await db.centre.update({ where: { id: JIH }, data: { status: 'prelive' } })
     await setLanguage('cs')
     folders.splice(0).forEach(removeFolder)
   })
