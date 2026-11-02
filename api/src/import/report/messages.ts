@@ -118,6 +118,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Rezervace čeká na platbu. Nepřenese se: ve starém systému ji dokončete nebo zrušte.',
     en: 'The booking is waiting for payment. It does not move: finish or cancel it in the old system.',
   },
+  PAID_ABOVE_AMOUNT: {
+    cs: 'Zaplaceno je víc, než rezervace stojí. Opravte jedno z toho. Pokud zákazník opravdu přeplatil, vyřešte rozdíl ve starém systému.',
+    en: 'More was paid than the booking costs. Correct one of them. If the customer really overpaid, settle the difference in the old system.',
+  },
   CONSENT_WITHOUT_DATE: {
     cs: 'Souhlas nemá datum, proto se nepřenese. Zákazník bude veden bez marketingového souhlasu.',
     en: 'The consent has no date, so it does not move. The customer stays without marketing consent.',

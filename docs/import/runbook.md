@@ -51,6 +51,8 @@ A `map` is a closed list. Unmapped values stop `adapt`, by design, because it me
 
 The After-go-live sheet says what will happen, counted as of the cutover: reminders in the first 24 h (without bookings made inside their own lead, whose customer was told at booking), student notices of the first 14 days (statuses ending 11 to 28 days after the cutover, of a group the admin has unarchived by then), profiles the first night's job anonymises, customers refused online booking for a debt, pairs with one phone, customers with no e-mail. Tell the centre.
 
+**More paid than a booking costs.** `PAID_ABOVE_AMOUNT` blocks a future booking and skips a played or no-show one. A cancelled one is left alone: the amount may have come down with the money not gone back yet. If a customer really overpaid a future booking, settle the difference in the old system before the export. Once a release loads credit, it can move as credit instead.
+
 **A booking that changed hands.** `BOOKING_PARTY_CHANGED` blocks a booking we hold whose customer or activity changed in the source. The file can say it another way: give the original row status `cancelled` and `paid_amount` 0, and list the booking as a new row under a new id, with what was paid. `commit` then cancels one and creates the other in the same place. A booking the source cancelled doesn't block, since it owes nothing.
 
 **A booking the source brought back.** `HISTORY_BECAME_FUTURE` blocks a booking we moved as past or cancelled that the source now has as upcoming. History never changes (`booking_imported_history_guard`), so it would be lost, with what was paid. Leave the original row as it was, and list the booking as a new row under a new id.

@@ -407,6 +407,49 @@ describe('The import check', () => {
     })
   })
 
+  describe('what was paid against the amount (review M3)', () => {
+    const paying = (status: string, day: string, amount: string, paid: string) =>
+      small({
+        customers: customers({ id: 'K1', last_name: 'Tester' }),
+        activities: 'id,name\nAKT,Aktivita\n',
+        resources: 'id,name,activity_id,sort_order\nKURT,Kurt,AKT,1\n',
+        bookings: bookings(`B-1,K1,KURT,AKT,${day}T10:00,${day}T11:00,${status},${amount},${paid}`),
+      })
+
+    it('more paid than a future booking costs blocks: nothing would hold the difference', async () => {
+      const { rows } = await run(paying('upcoming', '2030-06-01', '100.00', '100.01'))
+      expect(row(rows, 'bookings', 'B-1').problems).toEqual([
+        { code: 'PAID_ABOVE_AMOUNT', column: 'paid_amount', severity: 'blocker' },
+      ])
+      expect(row(rows, 'bookings', 'B-1').plan).toBeNull()
+    })
+
+    it.each(['played', 'no_show'])(
+      'a %s booking is history: the row does not move, and it is counted',
+      async (status) => {
+        const { rows, result } = await run(paying(status, '2020-06-01', '100.00', '150.00'))
+        expect(row(rows, 'bookings', 'B-1').problems).toEqual([
+          { code: 'PAID_ABOVE_AMOUNT', column: 'paid_amount', severity: 'skip' },
+        ])
+        expect(row(rows, 'bookings', 'B-1').plan).toBe('skip')
+        expect(result.skipCount).toBe(1)
+      },
+    )
+
+    it('a cancelled booking can be true: the amount came down and the money has not gone back yet', async () => {
+      const { rows } = await run(paying('cancelled', '2020-06-01', '0.00', '150.00'))
+      expect(row(rows, 'bookings', 'B-1').problems).toBeNull()
+      expect(row(rows, 'bookings', 'B-1').plan).toBe('create')
+    })
+
+    it('paid in full, and paid in part, are nothing to say', async () => {
+      const full = await run(paying('upcoming', '2030-06-01', '100.00', '100.00'))
+      expect(row(full.rows, 'bookings', 'B-1').problems).toBeNull()
+      const part = await run(paying('upcoming', '2030-06-01', '100.00', '0.00'))
+      expect(row(part.rows, 'bookings', 'B-1').problems).toBeNull()
+    })
+  })
+
   describe('across rows', () => {
     it('a family mailbox: the latest visitor keeps the e-mail, the others load with none', async () => {
       const { rows } = await run(

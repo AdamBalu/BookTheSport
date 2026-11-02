@@ -116,6 +116,16 @@ const bookingRules = (file: FormatFile, row: RowResult, status: string | undefin
       severity: severityOf(file, 'VALUE_NOT_ALLOWED', status),
     })
   }
+  // The format has no refund or overpayment, so this can't be true, unless the old system took the amount down on a cancellation
+  // and the money stays where it is (design §5.4).
+  const { amount, paid_amount: paid } = normalized
+  if (typeof amount === 'number' && typeof paid === 'number' && paid > amount && status !== 'cancelled') {
+    problems.push({
+      code: 'PAID_ABOVE_AMOUNT',
+      column: 'paid_amount',
+      severity: severityOf(file, 'VALUE_NOT_ALLOWED', status),
+    })
+  }
   const { starts_at: startsAt, ends_at: endsAt } = normalized
   if (typeof endsAt !== 'string') return
   if (typeof startsAt === 'string' && new Date(endsAt) <= new Date(startsAt)) {
