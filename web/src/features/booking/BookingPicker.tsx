@@ -10,6 +10,7 @@ import { GridIcon, ListIcon } from 'src/components/icons/icons'
 import { SportIcon } from 'src/components/icons/SportIcon'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
+import { SEARCH_THRESHOLD } from 'src/components/select/selectOption'
 import { pickerPath } from 'src/utils/bookingPaths'
 import { addDays, centreToday } from 'src/utils/localTime'
 
@@ -80,6 +81,7 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
           icon={<SportIcon preset={activity.sportPreset} />}
           value={activity.id}
           options={activities.map(activityOption)}
+          uncapped={activities.length <= SEARCH_THRESHOLD}
           onChange={(activityId) => {
             void navigate(pickerPath(activityId, date, mode === activity.defaultPickMode ? {} : { mode }))
           }}

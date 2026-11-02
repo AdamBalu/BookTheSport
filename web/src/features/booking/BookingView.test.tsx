@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ACTIVITY_ROUTE, BOOK_ROUTE, CHECKOUT_ROUTE, PROFILE_COMPLETE_ROUTE } from 'src/app/routes'
+import { SEARCH_THRESHOLD } from 'src/components/select/selectOption'
 import {
   BADMINTON_ID,
   BENEFIT_OFFER,
@@ -23,6 +24,7 @@ import {
 import { customerMe, meHandler, newcomerMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { declarationsFor, mockViewport } from 'src/test/viewport'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 import { pickerPath } from 'src/utils/bookingPaths'
 import { addDays, centreToday } from 'src/utils/localTime'
@@ -581,6 +583,35 @@ describe('BookingView', () => {
     await waitFor(() => {
       expect(new Set(weeks)).toEqual(new Set([addDays(today(), 7)]))
     })
+  })
+})
+
+describe('BookingView sport dropdown on desktop', () => {
+  const sports = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...squash,
+      id: index === 0 ? SQUASH_ID : `sport-${String(index)}`,
+      name: `Sport ${String(index)}`,
+    }))
+  const open = async (count: number) => {
+    mockViewport('desktop')
+    server.use(...bookingHandlers({ activities: sports(count) }))
+    renderPicker()
+    await screen.findByRole('button', { name: FREE_1830 })
+    await userEvent.setup().click(screen.getByRole('button', { name: /Sport 0/u }))
+    return screen.findByRole('listbox')
+  }
+
+  it('keeps a short list in view whole, up to where search begins', async () => {
+    const listbox = await open(SEARCH_THRESHOLD)
+    expect(declarationsFor(listbox)).toContain('max-height:none')
+    expect(screen.getAllByRole('option')).toHaveLength(SEARCH_THRESHOLD)
+  })
+
+  it('keeps the shared cap with search for a longer list', async () => {
+    const listbox = await open(SEARCH_THRESHOLD + 1)
+    expect(declarationsFor(listbox)).toContain('max-height:236px')
+    expect(screen.getByRole('combobox', { name: 'Search' })).toBeInTheDocument()
   })
 })
 
