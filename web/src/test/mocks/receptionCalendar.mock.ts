@@ -31,7 +31,7 @@ const courtDto = (n: number) => ({
   floodlights: false,
 })
 
-const squash: ReceptionActivityDto = {
+export const squash: ReceptionActivityDto = {
   id: SQUASH_ID,
   name: 'Squash',
   sportPreset: 'squash',

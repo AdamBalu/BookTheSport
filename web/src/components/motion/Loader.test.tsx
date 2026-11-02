@@ -2,12 +2,14 @@ import { render } from '@testing-library/react'
 
 import { tokens } from 'src/app/tokens'
 import { CurrentCentreContext } from 'src/centre/useCentre'
+import { server } from 'src/test/server'
 
 import { Loader } from './Loader'
 
 import type { CentreContextDto } from 'src/api/model'
 
-const centre = { id: 'centre-1' } as CentreContextDto
+const centre = { id: 'centre-1', offers: { racketSport: true } } as CentreContextDto
+const noRacket = { id: 'centre-2', offers: { racketSport: false } } as CentreContextDto
 
 const svg = (container: HTMLElement) => container.querySelector('svg')
 
@@ -19,7 +21,35 @@ describe('Loader', () => {
     expect(container.querySelectorAll('circle')).toHaveLength(3)
   })
 
-  it('rallies at a known centre, with two rackets and one ball', () => {
+  it('gets the dots at a centre with no racket sport', () => {
+    const { container } = render(
+      <CurrentCentreContext value={noRacket}>
+        <Loader />
+      </CurrentCentreContext>,
+    )
+
+    expect(svg(container)).toHaveAttribute('data-loader', 'dots')
+    expect(container.querySelectorAll('circle')).toHaveLength(3)
+  })
+
+  it('picks the loader with no request, from the boot script alone', async () => {
+    const requests: string[] = []
+    const onRequest = ({ request }: { request: Request }) => {
+      requests.push(request.url)
+    }
+    server.events.on('request:start', onRequest)
+    render(
+      <CurrentCentreContext value={centre}>
+        <Loader />
+      </CurrentCentreContext>,
+    )
+    await new Promise((settle) => setTimeout(settle))
+    server.events.removeListener('request:start', onRequest)
+
+    expect(requests).toEqual([])
+  })
+
+  it('rallies at a centre with a racket sport, with two rackets and one ball', () => {
     const { container } = render(
       <CurrentCentreContext value={centre}>
         <Loader />

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
 import { useBookingAvailabilityGetActivities } from 'src/api/endpoints/booking-availability/booking-availability'
-import { ChevronRightIcon, CourtIcon } from 'src/components/icons/icons'
+import { ChevronRightIcon } from 'src/components/icons/icons'
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { pickerPath } from 'src/utils/bookingPaths'
 
@@ -55,7 +56,7 @@ export const ActivityCards = () => {
                   aria-describedby={infoId}
                 >
                   <TileIcon muted={off} roomy={roomy}>
-                    <CourtIcon />
+                    <SportIcon preset={activity.sportPreset} />
                   </TileIcon>
                   <TileText id={infoId}>
                     <TileTop>

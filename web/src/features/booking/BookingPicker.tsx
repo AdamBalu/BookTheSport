@@ -5,7 +5,9 @@ import { useSnackbar } from 'notistack'
 import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
-import { CourtIcon, GridIcon, ListIcon } from 'src/components/icons/icons'
+import { activityOption } from 'src/components/icons/activityOption'
+import { GridIcon, ListIcon } from 'src/components/icons/icons'
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { SegmentedControl } from 'src/components/SegmentedControl'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { pickerPath } from 'src/utils/bookingPaths'
@@ -75,9 +77,9 @@ export const BookingPicker = ({ activity, activities }: BookingPickerProps) => {
           large
           label={t('booking.activity')}
           sheetTitle={t('booking.activity')}
-          icon={<CourtIcon />}
+          icon={<SportIcon preset={activity.sportPreset} />}
           value={activity.id}
-          options={activities.map(({ id, name }) => ({ value: id, label: name, icon: <CourtIcon /> }))}
+          options={activities.map(activityOption)}
           onChange={(activityId) => {
             void navigate(pickerPath(activityId, date, mode === activity.defaultPickMode ? {} : { mode }))
           }}

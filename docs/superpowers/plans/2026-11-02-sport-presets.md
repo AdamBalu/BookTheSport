@@ -413,6 +413,8 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T10: alias `kluziste` added for "Kluziště"; §7.2's `klusiste` misses the real word. `SPORT_ALIASES` only: the backfill and `sport-aliases-v1.ts` stay frozen, so an existing "Kluziště" stays custom until an admin picks. The "every frozen pair still present" check needed no change.
 - T8: moving off `Jiný` empties the form's `surfaceName` and clears its error, so a refused text in a hidden field can't block the save, and coming back to `Jiný` starts empty. `Timeline.tsx`, `DayGrid.tsx` and `ResourceSelect.tsx` needed no change: their DTOs already carry `surfaceName`, and all three read `useCourtAttributes`.
 - T8: the `.seg` Umístění buttons and the `.toggle` are 40 px and 28 px in the frames; `Segment` and `ToggleSwitch` already give 44 px targets, measured in the browser. No change to either.
+- T9: `components/icons/activityOption.tsx` maps an activity to a dropdown row, as four places (`BookingPicker`, `ActivitySelect`, `SportSelect`, `BookingRulesView`) build the same row. T7's multiselect can use it too.
+- T9: the pay-later row's title icon is the generic pennant, as it heads a list of several sports. `BookingRulesView` stops fetching courts, which only `isOutdoorActivity` read.
 
 ### Deviations
 
@@ -429,6 +431,7 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T7: `sportChoice.tsx`, not `.ts`, as `sportOptions` carries each option's icon. Stack 106 as dispatched, not the plan's 105. `ResourcesView.test.tsx`, `FormTextField`, `FormSelectField` and `AppSelect` change beyond the plan's file list, and the `admin-resources.spec.ts` create step now picks Jiný sport, more than a label.
 - T8: the shared select list stops at 236 px, which would hide four of Povrch's nine rows, `Jiný` among them, with nothing showing the list goes on. G-SP5 draws all nine, so `AppSelect` and `FormSelectField` gain `uncapped`, used only by Povrch. On a short window MUI's popover paper still bounds it and shifts it up; the desktop dialog at 620 px keeps every row reachable.
 - T8: beyond §10's copy, `catalogue.resource.surfaceNameMarkup` ("Název povrchu nesmí obsahovat znaky < a >.") under the field. T3's api refuses `<` and `>` with `VALIDATION_FAILED`, which would otherwise be only a generic toast with nothing pointing at the field.
+- T9: real-runtime check ran on stack 108, not the task's 107, and at `guided` against G-SP8, as dispatched. `squash` in `receptionCalendar.mock.ts` is exported and `centreContext.test.ts` and a new `ActivitySelect.test.tsx` change, beyond the plan's file list; `{booking,checkInCards,checkoutCards,platform}.mock.ts` and the fixture needed no change, as T4 and T6 carried them.
 
 ### Tradeoffs
 

@@ -17,6 +17,13 @@ describe('readCentreContext', () => {
     expect(readCentreContext()).toEqual({ kind: 'ok', centre: jihCentre })
   })
 
+  it('rejects a context without the racket sport offer', () => {
+    const { racketSport: _dropped, ...offers } = jihCentre.offers
+    setContext({ ...jihCentre, offers })
+
+    expect(readCentreContext()).toEqual({ kind: 'invalid' })
+  })
+
   it('reads an explicit null as "no centre at this address"', () => {
     setContext(null)
 

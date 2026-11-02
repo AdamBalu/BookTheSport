@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { CourtIcon } from 'src/components/icons/icons'
+import { activityOption } from 'src/components/icons/activityOption'
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { AppSelect } from 'src/components/select/AppSelect'
 
 import type { ActivityDto } from 'src/api/model'
@@ -14,9 +15,9 @@ export const SportSelect = ({ activities, value, onChange }: SportSelectProps) =
     <AppSelect
       label={t('priceLists.sport')}
       sheetTitle={t('priceLists.sport')}
-      icon={<CourtIcon />}
+      icon={<SportIcon preset={activities.find(({ id }) => id === value)?.sportPreset ?? null} />}
       value={value}
-      options={activities.map((activity) => ({ value: activity.id, label: activity.name }))}
+      options={activities.map(activityOption)}
       onChange={onChange}
     />
   )

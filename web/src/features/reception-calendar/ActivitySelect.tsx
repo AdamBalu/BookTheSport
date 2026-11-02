@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { CourtIcon } from 'src/components/icons/icons'
+import { activityOption } from 'src/components/icons/activityOption'
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { AppSelect } from 'src/components/select/AppSelect'
 
 import type { ReceptionActivityDto } from 'src/api/model'
@@ -18,10 +19,10 @@ export const ActivitySelect = ({ activities, value, onChange }: ActivitySelectPr
     <AppSelect
       label={t('receptionCalendar.activity')}
       sheetTitle={t('receptionCalendar.activity')}
-      icon={<CourtIcon />}
+      icon={<SportIcon preset={activities.find(({ id }) => id === value)?.sportPreset ?? null} />}
       value={value}
       onChange={onChange}
-      options={activities.map((activity) => ({ value: activity.id, label: activity.name }))}
+      options={activities.map(activityOption)}
     />
   )
 }

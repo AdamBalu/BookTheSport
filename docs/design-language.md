@@ -98,7 +98,7 @@ Used only on the court map's little courts, always beside the surface's name, so
 | `court-line-sand` (on `court-sand`) | `rgba(20,32,43,.45)` | `rgba(20,32,43,.5)` |
 | `court-face` (the court inside its run-off) | `rgba(255,255,255,.16)` | `rgba(255,255,255,.08)` |
 
-The little court is one shared drawing (owner, 2026-10-31): from above, 2:1, 1 px lines with a 2 px net and posts, service lines, on the surface's colour; simple enough to read as an icon. It is the same for every sport, as an activity states no sport. The court icon of the icon set draws the same court.
+The little court is one shared drawing (owner, 2026-10-31): from above, 2:1, 1 px lines with a 2 px net and posts, service lines, on the surface's colour; simple enough to read as an icon. It is the same for every sport: it shows the surface, and the sport's own icon names the sport. The court icon of the icon set draws the same court.
 
 ## 3. Typography
 
@@ -226,7 +226,7 @@ There are no circle spinners. What waits shows a ball rallying between two racke
 Strokes and radii are in the 120 × 60 viewBox; the owner's ratio is 52 × 26 on 56 px and 38 × 19 on 36 px, and the app's smallest button is 44 px.
 
 - **Motion.** 540 ms per crossing, the ball linear from x 31 to 89 and back, on a shallow parabola that meets each racket at the centre of its head. Within the first and last 8 % of a crossing the ball squashes, 30 % narrower and 22 % taller. Each racket pivots at the end of its handle: the receiver waits until 45 % of the crossing and tilts back 18° by 82 % (smoothstep), the hitter follows through to 18° by 10 % and is back by 40 %. Both are at 0° at contact. Transforms only, in CSS, with no render per frame.
-- **Dots.** The neutral form: three dots in a soft wave, same sizes and colour. The rally shows at a centre with at least one active racket sport; every other centre, and any moment before the centre is known, gets the dots. One hook decides (`useLoaderVariant`). Sport presets don't exist yet, so for now a known centre rallies and only the platform console has the dots.
+- **Dots.** The neutral form: three dots in a soft wave, same sizes and colour. The rally shows at a centre with at least one active racket sport: bookable, not archived, with a live court, and either a racket preset or a custom sport marked as one. Every other centre, the platform console and any moment before the centre is known get the dots. One hook decides (`useLoaderVariant`), from `offers.racketSport` in the boot script, so no request is made and nothing waits. The value is per page load.
 - **A button that waits** shows the loader in place of its label (`components/Button`, `useBusyControl`). It keeps its exact size, look and focus, and is never greyed. A second click does nothing from the first moment, `aria-busy` is on, and the label stays the accessible name. The loader appears after 150 ms and stays at least 400 ms, so a quick answer shows nothing. The label returns at once for a confirm (5.2/2). Per-field autosave keeps its own loader-to-check indicator.
 - `prefers-reduced-motion`: a still pose with the ball in mid-air, or still dots, and only the opacity breathing.
 
@@ -240,6 +240,7 @@ Strokes and radii are in the 120 × 60 viewBox; the owner's ratio is 52 × 26 on
 - **Chips** (dates, filters): `surface` at rest, filled `accent` when selected.
 - **Inputs:** `surface`, `radius`, 52 px tall, a 1.5 px `accent` ring on focus.
 - **Icons:** outline style, 1.5 px stroke, rounded joins, 20 px in text and 24 px standalone, in `text` or `text-muted`.
+- **Sport icons:** each preset has its own drawing and a custom sport the generic pennant (`SportIcon`). They name a sport wherever one is chosen or listed: home tiles, sport dropdowns, the sports list. A court keeps the court icon, as that names a court.
 - **Empty states:** one short line and one action; no illustrations required.
 
 ## 7. Machine-readable tokens

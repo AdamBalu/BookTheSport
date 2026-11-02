@@ -8,7 +8,8 @@ import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
-import { CourtIcon, UsersIcon } from 'src/components/icons/icons'
+import { UsersIcon } from 'src/components/icons/icons'
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { StatusBadge } from 'src/components/StatusBadge'
 
 import { ChosenBadges, GrowText, PayLaterRow } from './BookingRulesView.styles'
@@ -20,7 +21,7 @@ import type { AppSelectOption } from 'src/components/select/selectOption'
 type PayLaterKind = 'activities' | 'groups'
 
 const FIELD = { activities: 'activityIds', groups: 'groupIds' } as const
-const ICON = { activities: <CourtIcon />, groups: <UsersIcon /> }
+const ICON = { activities: <SportIcon preset={null} />, groups: <UsersIcon /> }
 
 type PayLaterListRowProps = { form: RulesForm; kind: PayLaterKind; options: readonly AppSelectOption[] }
 

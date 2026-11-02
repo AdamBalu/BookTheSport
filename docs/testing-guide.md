@@ -5,7 +5,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 ## 1. Before you start
 
 - **Live copy.** Open `http://jih.localhost:4173` in Chrome or Edge. This is the demo centre "Sportcentrum Jih", in Czech.
-  - Other centres: `http://sever.localhost:4173` (English, EUR) and `http://skript.localhost:4173` (a name with `<script>`, a security test).
+  - Other centres: `http://sever.localhost:4173` (English, EUR), `http://skript.localhost:4173` (a name with `<script>`, a security test) and `http://vychod.localhost:4173` ("Bowling Východ", no racket sport).
   - Platform console: `http://platform.localhost:4173`.
 - **Accounts.** Every test account's password is the same as its user name, for example `test-customer` / `test-customer`.
 - **Staff sign-in needs a code from an authenticator app.** This is a one-time setup:
@@ -51,6 +51,14 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 - [ ] Profile shows name, phone and language, and editing saves with a toast. "← Domů" returns to the home page.
 - [ ] As `test-customer`, Profile shows "Skupina Studenti do 30. 6. 2027" under the name, on the accent tint. A customer with no verified status sees no such row. Ending within 14 days turns it to the warning tint; after it ends it reads "Studenti · platnost skončila …" in muted text with "lze obnovit na recepci". The status reminder e-mail goes out 14 days before a status ends.
 - [ ] Signing out, then opening `/profile`, goes back to sign-in.
+
+### Sport icons and the loader
+
+- [ ] **Home tiles on `jih`:** each sport has its own icon in the tile: Squash, Badminton, Padel, Tenis, Beach volejbal, Nohejbal. A muted tile ("Dnes zavřeno") has its icon muted too. Nothing else in the tile moves.
+- [ ] **Home tiles on `vychod`:** Bowling has its pins, and Minigolf, a custom sport, has the generic pennant.
+- [ ] **Sport dropdowns:** the picker's sport (`/book`), the reception calendar's sport (`/calendar`) and the price lists' sport (`/admin/price-lists`) lead with the chosen sport's icon, and each option has its own.
+- [ ] **The rally on `jih`:** in Chrome's DevTools, set Network to "Slow 4G". As `test-customer`, pick a time in `/book` and press "Pokračovat". The button shows a ball between two rackets while it waits.
+- [ ] **The dots on `vychod`:** a customer with no profile there lands on "Dokončení registrace" after signing in, and `test-customer` is one until it finishes the form. With the same throttling, fill in the name, tick the terms and press "Dokončit registraci". The button shows three dots while it waits. Bowling and Minigolf have no price yet, so their picker says to book at reception and "Pokračovat" stays off.
 
 ### Your data (`jih`, Profile › "Moje data")
 

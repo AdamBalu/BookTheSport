@@ -1,13 +1,16 @@
 import { getI18n } from 'react-i18next'
 import { http } from 'msw'
-import { act, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { badminton, bookingHandlers, squash, SQUASH_ID } from 'src/test/mocks/booking.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
 import { ActivityCards } from './ActivityCards'
 import { activityTileLayout } from './activityTile.layout'
+
+import type { BookingActivityDto, SportPreset } from 'src/api/model'
 
 describe('ActivityCards', () => {
   it("links each bookable activity to its picker with its courts and today's free count (H1)", async () => {
@@ -30,6 +33,30 @@ describe('ActivityCards', () => {
     const closed = screen.getByRole('link', { name: 'Rezervovat Squash' })
     expect(closed).toHaveAccessibleDescription(/Dnes zavřeno/u)
     expect(closed).toHaveAttribute('href', `/book/${SQUASH_ID}`)
+  })
+
+  it('draws each tile with its own sport, a custom sport generically, whether off or not', async () => {
+    const custom = { ...badminton, id: 'custom-sport', name: 'Minigolf', sportPreset: null }
+    const closed = {
+      ...squash,
+      id: 'closed-squash',
+      name: 'Squash hala',
+      today: { state: 'closed', freeCount: 0 },
+    } satisfies BookingActivityDto
+    server.use(...bookingHandlers({ activities: [squash, custom, closed] }))
+    renderWithProviders(<ActivityCards />, { signedIn: false })
+
+    const drawing = (tile: HTMLElement) => tile.querySelector('svg')?.innerHTML
+    const drawn = (preset: SportPreset | null) =>
+      render(<SportIcon preset={preset} />).container.querySelector('svg')?.innerHTML
+    const squashTile = await screen.findByRole('link', { name: 'Book Squash' })
+    const customTile = screen.getByRole('link', { name: 'Book Minigolf' })
+    const closedTile = screen.getByRole('link', { name: 'Book Squash hala' })
+
+    expect(drawing(squashTile)).toBe(drawn('squash'))
+    expect(drawing(customTile)).toBe(drawn(null))
+    expect(drawing(customTile)).not.toBe(drawing(squashTile))
+    expect(drawing(closedTile)).toBe(drawing(squashTile))
   })
 
   it('breathes as tile skeletons while the sports load, then shows nothing when none can be booked online', async () => {
