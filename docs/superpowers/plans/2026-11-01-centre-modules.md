@@ -597,6 +597,9 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
   - `booking-completion.service.ts:103` selects the column and the flag, `modeOf(row)`
   - `booking-hover.mapper.ts:81,150`, `reception-booking.mapper.ts:186,299` the value handed to them above
   - `booking-rules.mapper.ts:27,159,224`, `booking-rules.service.ts:32` the stored setting
+- T10: the all-on dialog (G-CM2) draws Rezervace and Check-in disabled with "Nejdřív vypněte Benefitní karty.", because that is what `moduleBlock` answers with Benefit cards on. So G-CM3's refusal under Rezervace is drawn with Benefit cards already off.
+- T10: a waiting button in G-CM5 to G-CM14 shows the neutral dots, not the rally: Rezervace off makes `racketSport` false (T1).
+- T10: the entry code is dark on white in both themes (G-CM7), through `data-theme="light"` on the code only. The desk reads it from a phone, and `qr-scanner` reads dark-on-light unless `setInversionMode` says otherwise, which the web never calls. T13 needs a light frame for `QrCode` here. The booking QR on Winter night has the same question, outside this card.
 
 ### Deviations
 
@@ -620,6 +623,10 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T3: `GET /me/products/at-desk` answers the desk's products with Online platby off even where a gateway account stands, rather than "unchanged". Unchanged it answers `[]` at such a centre, and §7.3's "`BuyList` lists desk products with 'Koupíte na recepci'" wouldn't hold. With no account it is unchanged, and the spec pins both.
 - T3: `kiosks.service` is unchanged, though §7.3 lists it: it reads `selfCheckInEnabled`, not the mode, and its routes are `all(reservations, checkIn)`.
 - T3: `bookings.service.ts`, `refunds.dto.ts`, `credit.mapper.ts` and `customer-desk/memberships/*` are unchanged, as their gates landed a layer down (`checkout.service`, `requireRefundTarget`, `wallet.service`, `group-memberships.service`). Beyond the plan's list: `checkout-tenders.service`, `booking-deposit.service`, `benefit-card-uses.service`, `code-gate.service`, `sold-product`, `product-sales.service`, `booking-fees.service`, `booking-move.service`, `refund-choice`, `void-holding.service`, `wallet.service`, `me.service`, `group-memberships.service`, `centre-context.store`, `require-module`, and the new `check-in-mode.ts`.
+- T10: G-CM1 doesn't draw "Vypnuto: Rezervace, Kredit" from §14, a set rule 2 forbids while Benefit cards are on. It draws `stena`'s real set, "Vypnuto: Rezervace, Poukazy a slevové kódy, Kredit, Benefitní karty", and "Vypnuto: Kredit".
+- T10: copy §11 lacks, drawn and to be added by the task named: `entries.panel.idle` "Naskenujte kód nebo vyberte zákazníka" (T14; `checkIn.panel.idle` says rezervaci); `entries.panel.unknown` "Kód nepatří k zákazníkovi tohoto centra" (T14; `checkIn.unknown.title` says rezervaci, its body stays); `entries.panel.loading` "Načítám…" (T14; `checkIn.panel.loading` says rezervaci); `entries.code.enlarge` "Zvětšit vstupní kód" (T13, the aria-label); `platform.centres.modules.loading` "Načítám…" (T12). The dropdown's option text, `{{name}} · {{activity}}` over `zbývá {{n}} z {{granted}} · do {{date}}`, also comes from T14.
+- T10: the console row and its menu have desktop frames only, as the console has no phone frames above; the dialog also has its phone sheet. The sports list drops "Bez rezervací" on each row, where every row would say it (G-CM14). The customer card keeps "Přijmout platbu", which §9.5 doesn't hide.
+- T10: this notes section joins the commit beside `mockups.html`, which holds additions only.
 
 ### Tradeoffs
 
