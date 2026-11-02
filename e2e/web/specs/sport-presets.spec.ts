@@ -276,6 +276,23 @@ test.describe('A centre admin picks a sport (RES-9)', () => {
   })
 })
 
+test('at a centre in English the list reads in English, and a pick fills the name in the centre language', async ({
+  page,
+}) => {
+  await page.goto(centreUrl('sever', '/admin/resources'))
+  await signInStaff(page, SEVER_ADMIN)
+  await page.waitForURL(centreUrl('sever', '/admin/resources'))
+  await page.getByRole('button', { name: 'New sport' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New sport' })
+  await dialog.getByRole('button', { name: /^Sport/ }).click()
+  const options = page.getByRole('listbox', { name: 'Sport' }).getByRole('option')
+  await expect(options).toHaveCount(25)
+  await expect(options.last()).toHaveText('Another sport')
+  await options.filter({ hasText: 'Table tennis' }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Table tennis')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+})
+
 test.describe('A named surface (RES-10)', () => {
   test.beforeAll(async ({ request }) => {
     await sweepJih(request)
