@@ -40,6 +40,8 @@ export const BookingDetailList = ({ booking, online, together = true }: BookingD
     payment.outstandingMinor > 0 ||
     payment.settledMinor - voucherMinor - (passUse?.coveredMinor ?? 0) > 0
   const feeLabel = FEE_LABEL[booking.status]
+  // A no-show's outstanding is its fee, the row below: "Platba" is left with what was paid, if anything.
+  const onlyItsFee = booking.status === 'no_show' && payment.settledMinor === 0
   return (
     <ListSurface>
       <DetailRow>
@@ -65,7 +67,7 @@ export const BookingDetailList = ({ booking, online, together = true }: BookingD
           <Value>{money(voucherMinor)}</Value>
         </DetailRow>
       )}
-      {paysBooking && !benefit && (!tendered || otherMoney) && (
+      {paysBooking && !benefit && !onlyItsFee && (!tendered || otherMoney) && (
         <DetailRow>
           <Label>{t('myBookings.detail.payment')}</Label>
           <BookingPaymentBadges booking={booking} online={online} />

@@ -9,12 +9,13 @@ import type { MyBookingDto } from 'src/api/model'
 
 // "Platba" of a booking (G-P6): with credit in it, one line per way it was paid (G-KC3), and what is still due under them.
 // A pass's or a voucher's money has its own line above (G-V11). What a pass settled has no figure here, so with a pass
-// only the named tenders and what is due show.
+// only the named tenders and what is due show. What a no-show owes is its fee, a row of its own, so it reads as paid only.
 export const BookingPaymentBadges = ({ booking, online }: { booking: MyBookingDto; online: boolean }) => {
   const { t } = useTranslation()
   const { money } = useBookingCopy()
   const { payment, creditMinor, gatewayMinor, voucherMinor, passUse } = booking
   const tendered = passUse !== null || voucherMinor > 0
+  const noShow = booking.status === 'no_show'
   const due = (
     <StatusBadge tone="pending">
       {t(online ? 'myBookings.badge.unpaid' : 'myBookings.detail.payAtDesk', {
@@ -23,8 +24,10 @@ export const BookingPaymentBadges = ({ booking, online }: { booking: MyBookingDt
     </StatusBadge>
   )
   if (creditMinor === 0 && !tendered)
-    return payment.state === 'paid' ? (
-      <StatusBadge tone="accent">{t('myBookings.detail.paid', { price: money(booking.totalMinor) })}</StatusBadge>
+    return payment.state === 'paid' || noShow ? (
+      <StatusBadge tone="accent">
+        {t('myBookings.detail.paid', { price: money(noShow ? payment.settledMinor : booking.totalMinor) })}
+      </StatusBadge>
     ) : (
       due
     )
@@ -40,7 +43,7 @@ export const BookingPaymentBadges = ({ booking, online }: { booking: MyBookingDt
       {otherMinor > 0 && (
         <StatusBadge tone="accent">{t('myBookings.detail.paid', { price: money(otherMinor) })}</StatusBadge>
       )}
-      {payment.outstandingMinor > 0 && due}
+      {!noShow && payment.outstandingMinor > 0 && due}
     </PaymentBadges>
   )
 }

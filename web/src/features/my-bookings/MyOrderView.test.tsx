@@ -57,6 +57,47 @@ const renderOrder = (answers: MyOrderDto[]) => {
 describe('MyOrderView', () => {
   freezeDate(NOW)
 
+  describe('with a no-show court, whose ledger figure is its fee', () => {
+    const OVER = { endsAt: '2020-01-01T10:00:00.000Z', qrToken: null, cancellation: null, siblings: [] }
+    const unpaid = (outstandingMinor: number) =>
+      ({ state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor }) as const
+    const noShowK3 = k3({
+      ...OVER,
+      status: 'no_show',
+      totalMinor: 22000,
+      fee: { amountMinor: 22000, outstandingMinor: 22000 },
+      payment: unpaid(22000),
+    })
+    const orderWith = (first: MyBookingDto, payment: MyOrderDto['payment']) => ({
+      ...orderOf([first, noShowK3], 44000),
+      payment,
+    })
+
+    it('the other court played and paid: "Payment" reads no second sum, the fee is owed once', async () => {
+      const paid = { state: 'paid', payLater: true, settledMinor: 22000, outstandingMinor: 0 } as const
+      const played = k2({ ...OVER, status: 'completed', totalMinor: 22000, payment: paid })
+      renderOrder([orderWith(played, { ...paid, state: 'partly_paid', outstandingMinor: 22000 })])
+
+      const court = await screen.findByRole('region', { name: 'Kurt 3' })
+      expect(within(court).getByText(/^Owed CZK\s220$/u)).toBeInTheDocument()
+      expect(within(court).queryByText('Payment')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^At the reception/u)).not.toBeInTheDocument()
+      expect(screen.getAllByText('Payment')).toHaveLength(1)
+      expect(within(screen.getByRole('region', { name: 'Kurt 2' })).getByText('Payment')).toBeInTheDocument()
+      expect(screen.getAllByText(/^Owed/u)).toHaveLength(1)
+    })
+
+    it('the other court unpaid: "Payment" reads what that court owes, not the fee too', async () => {
+      const played = k2({ ...OVER, status: 'completed', totalMinor: 22000, payment: unpaid(22000) })
+      renderOrder([orderWith(played, unpaid(44000))])
+
+      await screen.findByRole('region', { name: 'Kurt 3' })
+      expect(screen.getByText(/^Unpaid · CZK\s220$/u)).toBeInTheDocument()
+      expect(screen.queryByText(/^Unpaid · CZK\s440$/u)).not.toBeInTheDocument()
+      expect(screen.getAllByText(/^Owed/u)).toHaveLength(1)
+    })
+  })
+
   it('shows the order once and every court with its own code and cancel', async () => {
     renderOrder([orderOf([k2(), k3()], 74000)])
 

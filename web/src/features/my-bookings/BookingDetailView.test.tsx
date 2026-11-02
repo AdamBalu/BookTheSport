@@ -25,6 +25,22 @@ import type { MyBookingDto } from 'src/api/model'
 
 const cancelled = myBooking({ status: 'cancelled', qrToken: null, cancellation: null, fee: null })
 
+// The figures of the real stack: a no-show's outstanding is its fee, read from the ledger.
+const noShow = (settledMinor: number, outstandingMinor: number, feeOutstandingMinor = outstandingMinor) =>
+  myBooking({
+    status: 'no_show',
+    qrToken: null,
+    cancellation: null,
+    totalMinor: 22000,
+    fee: { amountMinor: 22000, outstandingMinor: feeOutstandingMinor },
+    payment: {
+      state: settledMinor >= 22000 ? 'paid' : settledMinor > 0 ? 'partly_paid' : 'unpaid',
+      payLater: true,
+      settledMinor,
+      outstandingMinor,
+    },
+  })
+
 const renderDetail = (answers: (MyBookingDto | Response)[], cancelAnswer: MyBookingDto | Response = cancelled) => {
   const bodies: unknown[] = []
   server.use(myBookingHandler(answers), cancelHandler(bodies, cancelAnswer))
@@ -239,6 +255,54 @@ describe('BookingDetailView', () => {
     expect(screen.getByText('Status')).toBeInTheDocument()
     expect(screen.getByText('Checked in')).toBeInTheDocument()
     expect(screen.queryByText('To pay at the reception')).not.toBeInTheDocument()
+  })
+
+  describe('a no-show owes its fee once', () => {
+    it('unpaid: the fee as debt, and no "Payment" beside it', async () => {
+      renderDetail([noShow(0, 22000)])
+
+      expect(await screen.findByText(/^Owed CZK\s220$/u)).toBeInTheDocument()
+      expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^At the reception/u)).not.toBeInTheDocument()
+    })
+
+    it('partly settled: what was paid stays, what is due is only the debt', async () => {
+      renderDetail([noShow(10000, 12000)])
+
+      expect(await screen.findByText(/^Owed CZK\s120$/u)).toBeInTheDocument()
+      expect(screen.getByText('Payment')).toBeInTheDocument()
+      expect(screen.getByText(/^Paid · CZK\s100$/u)).toBeInTheDocument()
+      expect(screen.queryByText(/^At the reception/u)).not.toBeInTheDocument()
+    })
+
+    it('paid, also when the fee came from the payment: both rows read paid, nothing due', async () => {
+      renderDetail([noShow(22000, 0)])
+
+      expect(await screen.findByText('No-show fee')).toBeInTheDocument()
+      expect(screen.getAllByText(/^Paid · CZK\s220$/u)).toHaveLength(2)
+      expect(screen.queryByText(/^Owed/u)).not.toBeInTheDocument()
+    })
+
+    it('with nothing outstanding and nothing paid: no "At the reception · CZK 0"', async () => {
+      renderDetail([noShow(0, 0, 22000)])
+
+      expect(await screen.findByText('No-show fee')).toBeInTheDocument()
+      expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^At the reception/u)).not.toBeInTheDocument()
+    })
+
+    it('a booking that took place keeps what it owes', async () => {
+      renderDetail([
+        myBooking({
+          status: 'completed',
+          qrToken: null,
+          cancellation: null,
+          payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 22000 },
+        }),
+      ])
+
+      expect(await screen.findByText(/^At the reception · CZK\s220$/u)).toBeInTheDocument()
+    })
   })
 
   it('shows a no-show with its state and fee, without the cards (G-B8)', async () => {
