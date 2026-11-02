@@ -12,6 +12,7 @@ import { accountIdOf } from '../utils/auth.utils'
 import { inCentre } from '../utils/centre.utils'
 import { stagedRows } from '../utils/import.utils'
 import {
+  bookingsCsv,
   commitHarness,
   csv,
   customersCsv,
@@ -117,6 +118,51 @@ describe('Import: erasure', () => {
       expect(writesOf(result)).toBe(0)
       expect(await profiles(centre.id)).toBe(before)
     }, 240_000)
+
+    it('every ref of what the booking steps wrote goes, history stands, and a payment record keeps only its sum', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(
+        centre,
+        harness.folder({
+          activities: 'id,name\nAKT,Aktivita\n',
+          resources: 'id,name,activity_id,sort_order\nKURT,Kurt,AKT,1\n',
+          customers: customersCsv({ id: 'K-1', ...PERSON, email: EMAIL }),
+          bookings: bookingsCsv({
+            id: 'R-1',
+            order_id: 'O-1',
+            customer_id: 'K-1',
+            resource_id: 'KURT',
+            activity_id: 'AKT',
+            starts_at: '2030-03-10T10:00',
+            ends_at: '2030-03-10T11:00',
+            status: 'played',
+            amount: '300.00',
+          }),
+          visits: csv('id,customer_id,booking_id,day', 'V-1,K-1,R-1,2030-03-10'),
+          past_payments: csv(
+            'id,customer_id,booking_id,paid_at,amount,method_label,reference',
+            'P-1,K-1,R-1,2030-03-10T09:00,300.00,Kartou,DOK-1',
+          ),
+        }),
+      )
+      const { id: profileId } = await profileOf(db, centre.id, 'K-1')
+
+      await erase(centre.id, profileId)
+
+      await inCentre(db, centre.id, async (tx) => {
+        const where = { centreId: centre.id }
+        const left = await tx.externalRef.findMany({
+          where: { ...where, externalId: { in: ['K-1', 'R-1', 'O-1', 'V-1', 'P-1'] } },
+        })
+        expect(left).toEqual([])
+        expect(await tx.booking.findMany({ where })).toEqual([
+          expect.objectContaining({ origin: 'imported_history', status: 'completed', bookerProfileId: profileId }),
+        ])
+        expect(await tx.importedPayment.findMany({ where })).toEqual([
+          expect.objectContaining({ amountMinor: 30_000, methodLabel: null, reference: null }),
+        ])
+      })
+    }, 120_000)
 
     it('someone else whose id equals an erased person’s booking id is not hidden: only a customer’s id is hashed', async () => {
       const centre = await freshCentre(db)
