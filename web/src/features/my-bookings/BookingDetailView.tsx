@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { useSnackbar } from 'notistack'
 import { IconButton, Typography } from '@mui/material'
 
 import { type MyBookingsGetQueryResult, useMyBookingsGet } from 'src/api/endpoints/my-bookings/my-bookings'
@@ -18,8 +17,7 @@ import { PhoneAppBar } from 'src/components/PhoneAppBar'
 import { QrCode } from 'src/components/QrCode'
 import { QrCodeCard } from 'src/components/QrCodeCard'
 import { StatusBadge } from 'src/components/StatusBadge'
-import { apiErrorStatus, errorMessageKey } from 'src/utils/apiError'
-import { downloadFile } from 'src/utils/downloadFile'
+import { apiErrorStatus } from 'src/utils/apiError'
 
 import { BookingDetailList } from './BookingDetailList'
 import { BookingDetailSkeleton } from './BookingDetailSkeleton'
@@ -39,6 +37,7 @@ import { payableOnline, statusBadge } from './myBookings.badges'
 import { bookingCalendarPath } from './myBookings.queries'
 import { PayOrderButton } from './PayOrderButton'
 import { useBookingCopy } from './useBookingCopy'
+import { useCalendarDownload } from './useCalendarDownload'
 import { usePayOrderFromCredit } from './usePayOrderFromCredit'
 
 import type { UseQueryResult } from '@tanstack/react-query'
@@ -52,11 +51,10 @@ const NO_SUCH_BOOKING = [400, 404]
 // show no code and no actions (G25).
 const BookingDetailContent = ({ detail }: { detail: UseQueryResult<MyBookingsGetQueryResult, unknown> }) => {
   const { t } = useTranslation()
-  const { enqueueSnackbar } = useSnackbar()
   const copy = useBookingCopy()
   const { bookingId = '' } = useParams()
   const [sheet, setSheet] = useState({ open: false, key: 0 })
-  const [downloading, setDownloading] = useState(false)
+  const { downloading, addToCalendar } = useCalendarDownload(bookingCalendarPath(bookingId), CALENDAR_FILE)
   const title = useRef<HTMLHeadingElement>(null)
   const payable = detail.data !== undefined && payableOnline(detail.data)
   const online = useOnlinePayment(payable)
@@ -79,16 +77,6 @@ const BookingDetailContent = ({ detail }: { detail: UseQueryResult<MyBookingsGet
       <ChevronLeftIcon />
     </IconButton>
   )
-  const addToCalendar = async () => {
-    setDownloading(true)
-    try {
-      await downloadFile(bookingCalendarPath(booking.id), CALENDAR_FILE)
-    } catch (error) {
-      enqueueSnackbar(t(errorMessageKey(error, 'common.error.retryLater')), { variant: 'error' })
-    } finally {
-      setDownloading(false)
-    }
-  }
 
   return (
     <PageStack>

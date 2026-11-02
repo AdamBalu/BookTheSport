@@ -5,7 +5,7 @@ import { Typography } from '@mui/material'
 import { ChevronRightIcon } from 'src/components/icons/icons'
 
 import { BookingBadges } from './BookingBadges'
-import { benefitStage, isActive, payableOnline } from './myBookings.badges'
+import { benefitStage, payableOnline } from './myBookings.badges'
 import { myBookingPath } from './myBookings.queries'
 import { CardLink, CardText, PayCard, PayCardLink } from './MyBookingsView.styles'
 import { PayOrderButton } from './PayOrderButton'
@@ -13,12 +13,11 @@ import { useBookingCopy } from './useBookingCopy'
 
 import type { MyBookingSummaryDto } from 'src/api/model'
 
-// screen-account-bookings card: day, window, activity · court, the other courts of its order (G42), the cards used
-// once visited (G-B8), the badges.
+// screen-account-bookings card of a one-court order: day, window, activity · court, the cards used once visited (G-B8),
+// the badges. Several courts are one OrderCard (G42).
 export const BookingCard = ({ booking, online }: { booking: MyBookingSummaryDto; online: boolean }) => {
   const { t } = useTranslation()
   const copy = useBookingCopy()
-  const siblings = isActive(booking.status) ? booking.siblings.map((sibling) => sibling.resourceName) : []
   const content = (
     <>
       <CardText>
@@ -31,11 +30,6 @@ export const BookingCard = ({ booking, online }: { booking: MyBookingSummaryDto;
         <Typography variant="caption" component="p">
           {t('myBookings.booking', { activity: booking.activity.name, resource: booking.resource.name })}
         </Typography>
-        {siblings.length > 0 && (
-          <Typography variant="caption" component="p">
-            {t('myBookings.with', { courts: copy.courts(siblings) })}
-          </Typography>
-        )}
         {booking.benefit && benefitStage(booking) === 'visited' && (
           <Typography variant="caption" component="p">
             {t('myBookings.benefitUsed', {

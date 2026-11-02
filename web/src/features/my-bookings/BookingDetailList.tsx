@@ -19,10 +19,12 @@ const FEE_LABEL: Partial<Record<MyBookingDto['status'], string>> = {
 }
 
 // Mockup .list: Hráč, Doplňky and Platba of an active booking; the player, the payment and the fee of a past one
-// (G25); "Rezervováno spolu s …" per other court of the order (G43). With cards (G-B8) their rows replace "Platba",
+// (G25); "Rezervováno spolu s …" per other court of the order (G43), unless they are on the page already. With cards (G-B8) their rows replace "Platba",
 // and "Doplňky" shows only when there are any. `online`: what is due can be paid here, so it isn't "Na recepci" (G-P6).
 // A pass and a voucher are lines of their own (G-V11), and "Platba" stays only for what else was paid or is due.
-export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; online: boolean }) => {
+type BookingDetailListProps = { booking: MyBookingDto; online: boolean; together?: boolean }
+
+export const BookingDetailList = ({ booking, online, together = true }: BookingDetailListProps) => {
   const { t } = useTranslation()
   const { money } = useBookingCopy()
   const active = isActive(booking.status)
@@ -81,7 +83,7 @@ export const BookingDetailList = ({ booking, online }: { booking: MyBookingDto; 
           )}
         </DetailRow>
       )}
-      {(active ? booking.siblings : []).map((sibling) => (
+      {(active && together ? booking.siblings : []).map((sibling) => (
         <ListRowLink key={sibling.id} to={myBookingPath(sibling.id)}>
           <Together>
             <Trans

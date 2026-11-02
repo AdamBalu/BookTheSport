@@ -217,7 +217,8 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - the booking detail with its QR code;
   - cancelling shows the fee tier and the fee;
   - a paid booking says it can only be cancelled at reception.
-  - On a two-court order, cancelling one court keeps the other.
+  - A two-court order is one card with both courts, its total and one payment state; with different times each court is a row.
+  - Open it: every court has its own code and "Zrušit rezervaci". Cancelling one court keeps the other, the card reads "Zrušeno 1 ze 2" beside its payment state and stays under "Nadcházející", and that court's row reads "Zrušeno". Cancel the other too and the card reads plainly "Zrušeno" under "Proběhlé".
 
 ### Check-in (`http://jih.localhost:4173/check-in`, as `test-reception` with the app code)
 
@@ -545,7 +546,7 @@ As `test-customer`, Squash on any day a week or more ahead, up to the booking wi
 
 ### Paying a booking of several courts online
 
-- [ ] **The whole order:** book two courts and pay at the desk. On either court's detail "Zaplatit online" states the sum of both, with "Zaplatíte celou objednávku, tedy i Kurt 2." under it, and the gateway takes that sum. On a single court there is no such line.
+- [ ] **The whole order:** book two courts and pay at the desk. The order's card has one "Zaplatit online", and the opened order states the sum of both on it; the gateway takes that sum. A court's own address (`/bookings/<id>`) still says "Zaplatíte celou objednávku, tedy i Kurt 2." under the button; on a single court there is no such line.
 
 - [ ] **Voiding:** needs `test-reception-refund` or a centre admin. A reseed puts every pass and voucher back, and takes away anything bought or drawn since.
 - [ ] **A late cancellation:** `test-customer` has 1 strike, and 2 block online booking, so one late cancellation of a pass or voucher booking pauses online booking until the next reseed.

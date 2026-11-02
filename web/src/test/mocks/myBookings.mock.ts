@@ -2,10 +2,11 @@ import { http, HttpResponse } from 'msw'
 
 import { isAuthorized, unauthorized } from './respond'
 
-import type { MyBookingDto, MyBookingsScope, MyBookingSummaryDto } from 'src/api/model'
+import type { MyBookingDto, MyBookingsScope, MyBookingSummaryDto, MyOrderDto, MyOrderSummaryDto } from 'src/api/model'
 
 const LIST_URL = 'http://localhost/api/me/bookings'
 const DETAIL_URL = `${LIST_URL}/:bookingId`
+const ORDERS_URL = 'http://localhost/api/me/orders'
 
 // Mirrors the api seed at jih (design §10): test-customer's bookings around Thursday 30 Oct 2026, 9:41 in Prague.
 export const NOW = '2026-10-30T08:41:00.000Z'
@@ -173,16 +174,36 @@ export const pastBookings: MyBookingSummaryDto[] = [
   past(5, { date: '2026-10-24', status: 'expired' }),
 ]
 
-/** GET /me/bookings pages `bookings[scope]` the way the api does (pageNumber from 0) and records each query. */
-export const myBookingsHandler = (
-  bookings: Partial<Record<MyBookingsScope, MyBookingSummaryDto[]>>,
+const COUNTS_IN_ORDER: readonly MyBookingDto['status'][] = ['cancelled', 'expired']
+
+// The api's order over its courts: what still counts, what is due of it (`MyBookingsMapper.orderMoneyOf`).
+export const orderOf = (...courts: MyBookingSummaryDto[]): MyOrderSummaryDto => {
+  const counted = courts.filter(({ status }) => !COUNTS_IN_ORDER.includes(status))
+  const settledMinor = counted.reduce((total, court) => total + court.payment.settledMinor, 0)
+  const outstandingMinor = counted.reduce((total, court) => total + court.payment.outstandingMinor, 0)
+  const unpaid = settledMinor > 0 ? 'partly_paid' : 'unpaid'
+  return {
+    orderId: courts[0]?.orderId ?? ORDER_ID,
+    bookings: courts,
+    totalMinor: counted.reduce((total, court) => total + court.totalMinor, 0),
+    payment: { state: outstandingMinor === 0 ? 'paid' : unpaid, payLater: true, settledMinor, outstandingMinor },
+    benefit: null,
+  }
+}
+
+// A booking as a one-court order of its own: the fixtures share one order id, and these are separate orders.
+export const soloOrder = (booking: MyBookingSummaryDto) => orderOf({ ...booking, orderId: booking.id })
+
+/** GET /me/orders pages `orders[scope]` the way the api does (pageNumber from 0) and records each query. */
+export const myOrdersHandler = (
+  orders: Partial<Record<MyBookingsScope, MyOrderSummaryDto[]>>,
   queries: URLSearchParams[] = [],
 ) =>
-  http.get(LIST_URL, ({ request }) => {
+  http.get(ORDERS_URL, ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const query = new URL(request.url).searchParams
     queries.push(query)
-    const all = bookings[(query.get('scope') ?? 'upcoming') as MyBookingsScope] ?? []
+    const all = orders[(query.get('scope') ?? 'upcoming') as MyBookingsScope] ?? []
     const pageSize = Number(query.get('pageSize') ?? 20)
     const pageNumber = Number(query.get('pageNumber') ?? 0)
     return HttpResponse.json({
@@ -193,6 +214,16 @@ export const myBookingsHandler = (
       total: all.length,
     })
   })
+
+/** GET /me/orders/:orderId answers the next of `answers` (the last one repeats). */
+export const myOrderHandler = (answers: MyOrderDto[]) => {
+  let reads = 0
+  return http.get(`${ORDERS_URL}/:orderId`, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    reads += 1
+    return HttpResponse.json(answers[Math.min(reads, answers.length) - 1])
+  })
+}
 
 /** GET /me/bookings/:id answers the next of `answers` (the last one repeats). */
 export const myBookingHandler = (answers: (MyBookingDto | Response)[]) => {

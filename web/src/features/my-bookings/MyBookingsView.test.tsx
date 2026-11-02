@@ -6,9 +6,11 @@ import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
 import { freezeDate } from 'src/test/clock'
 import {
   myBooking,
-  myBookingsHandler,
+  myOrdersHandler,
   NOW,
+  orderOf,
   pastBookings,
+  soloOrder,
   SQUASH_K2_ID,
   SQUASH_K3_ID,
   summaryOf,
@@ -19,11 +21,18 @@ import { server } from 'src/test/server'
 
 import { MyBookingsView } from './MyBookingsView'
 
-import type { MyBookingSummaryDto } from 'src/api/model'
+import type { MyBookingDto, MyBookingSummaryDto, MyOrderSummaryDto } from 'src/api/model'
 
-const renderList = (bookings: { upcoming?: MyBookingSummaryDto[]; past?: MyBookingSummaryDto[] }) => {
+type Lists = {
+  upcoming?: (MyBookingSummaryDto | MyOrderSummaryDto)[]
+  past?: (MyBookingSummaryDto | MyOrderSummaryDto)[]
+}
+
+const asOrders = (items: Lists['upcoming'] = []) => items.map((item) => ('bookings' in item ? item : soloOrder(item)))
+
+const renderList = (lists: Lists) => {
   const queries: URLSearchParams[] = []
-  server.use(myBookingsHandler(bookings, queries))
+  server.use(myOrdersHandler({ upcoming: asOrders(lists.upcoming), past: asOrders(lists.past) }, queries))
   renderWithProviders(
     <Routes>
       <Route path={MY_BOOKINGS_ROUTE} element={<MyBookingsView />} />
@@ -38,14 +47,13 @@ const card = (name: RegExp) => screen.getByRole('link', { name })
 describe('MyBookingsView', () => {
   freezeDate(NOW)
 
-  it('lists the upcoming bookings with today, the window, the court, its order’s other court and the payment', async () => {
+  it('lists the upcoming bookings with today, the window, the court and the payment', async () => {
     const { queries } = renderList({ upcoming })
 
-    const first = await screen.findByRole('link', { name: /Today · Fri 30\/10.*Squash · Kurt 2.*with Kurt 3/ })
+    const first = await screen.findByRole('link', { name: /Today · Fri 30\/10.*Squash · Kurt 2/ })
     expect(first).toHaveAttribute('href', `${MY_BOOKINGS_ROUTE}/${SQUASH_K2_ID}`)
     expect(within(first).getByText('18:00–19:00')).toBeInTheDocument()
     expect(within(first).getByText(/^Unpaid · CZK\s370$/)).toBeInTheDocument()
-    expect(card(/Squash · Kurt 3.*with Kurt 2/)).toBeInTheDocument()
     expect(within(card(/Badminton · Kurt 1/)).getByText(/^Unpaid · CZK\s320$/)).toBeInTheDocument()
     expect(within(card(/Tue 03\/11/)).getByText('Paid')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Upcoming' })).toHaveAttribute('aria-checked', 'true')
@@ -64,7 +72,6 @@ describe('MyBookingsView', () => {
     expect(within(cancelled).getByText(/^Owed CZK\s150$/)).toBeInTheDocument()
     expect(within(card(/Mon 26\/10/)).getByText('No-show')).toBeInTheDocument()
     expect(within(card(/Sun 25\/10/)).getByText('Cancelled')).toBeInTheDocument()
-    expect(within(card(/Sun 25\/10/)).queryByText(/^with/)).not.toBeInTheDocument()
     expect(within(card(/Sat 24\/10/)).getByText('Expired')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
   })
@@ -141,5 +148,66 @@ describe('MyBookingsView', () => {
     expect(await screen.findByText('Used 1 of 2 MultiSport cards')).toBeInTheDocument()
     expect(screen.getByText('Checked in')).toBeInTheDocument()
     expect(screen.getByText(/^Unpaid · CZK\s185$/)).toBeInTheDocument()
+  })
+
+  describe('an order of two courts', () => {
+    const kurt = (id: string, name: string, change: Partial<MyBookingDto> = {}) =>
+      summaryOf(
+        myBooking({
+          id,
+          resource: { ...myBooking().resource, name },
+          status: 'confirmed_paid',
+          payment: { state: 'paid', payLater: false, settledMinor: 37000, outstandingMinor: 0 },
+          ...change,
+        }),
+      )
+    const k2 = (change?: Partial<MyBookingDto>) => kurt(SQUASH_K2_ID, 'Kurt 2', change)
+    const k3 = (change?: Partial<MyBookingDto>) => kurt(SQUASH_K3_ID, 'Kurt 3', change)
+    const cancelled = { status: 'cancelled', payment: { ...myBooking().payment, outstandingMinor: 0 } } as const
+
+    it('is one card with its courts, its total and one payment state, and opens the order', async () => {
+      renderList({ upcoming: [orderOf(k2(), k3())] })
+
+      const order = await screen.findByRole('link', { name: /Squash · Kurt 2 and Kurt 3/ })
+      expect(screen.getAllByRole('link')).toHaveLength(1)
+      expect(order).toHaveAttribute('href', `${MY_BOOKINGS_ROUTE}/order/${orderOf(k2()).orderId}`)
+      expect(within(order).getByText('18:00–19:00')).toBeInTheDocument()
+      expect(within(order).getByText(/^Total CZK\s740$/)).toBeInTheDocument()
+      expect(within(order).getAllByText('Paid')).toHaveLength(1)
+    })
+
+    it('makes each court a row when their times differ', async () => {
+      renderList({ upcoming: [orderOf(k2(), k3({ startMinute: 1140, endMinute: 1200 }))] })
+
+      expect(await screen.findByText('18:00–19:00 · Kurt 2')).toBeInTheDocument()
+      expect(screen.getByText('19:00–20:00 · Kurt 3')).toBeInTheDocument()
+    })
+
+    it('counts a cancelled court, keeps the other state, and marks that court on its own row', async () => {
+      renderList({ upcoming: [orderOf(k2(cancelled), k3())] })
+
+      expect(await screen.findByText('1 of 2 cancelled')).toBeInTheDocument()
+      expect(screen.getByText('Paid')).toBeInTheDocument()
+      expect(screen.getByText('18:00–19:00 · Kurt 2')).toBeInTheDocument()
+      expect(screen.getByText('Cancelled')).toBeInTheDocument()
+      expect(screen.getByText(/^Total CZK\s370$/)).toBeInTheDocument()
+    })
+
+    it('reads plainly once every court is cancelled, with no total and no payment state', async () => {
+      renderList({ past: [orderOf(k2(cancelled), k3(cancelled))] })
+      await userEvent.setup().click(await screen.findByRole('radio', { name: 'Past' }))
+
+      expect(await screen.findByText('Cancelled')).toBeInTheDocument()
+      expect(screen.queryByText(/of 2 cancelled/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Total/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Paid')).not.toBeInTheDocument()
+    })
+
+    it('counts a played court in an order still under upcoming', async () => {
+      renderList({ upcoming: [orderOf(k2({ status: 'completed', endsAt: '2026-10-30T08:00:00.000Z' }), k3())] })
+
+      expect(await screen.findByText('1 of 2 played')).toBeInTheDocument()
+      expect(screen.getByText('Played')).toBeInTheDocument()
+    })
   })
 })

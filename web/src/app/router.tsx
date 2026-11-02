@@ -28,6 +28,7 @@ import { CustomersListView } from 'src/features/customers/list/CustomersListView
 import { DailyPaymentsView } from 'src/features/daily-payments/DailyPaymentsView'
 import { BookingDetailView } from 'src/features/my-bookings/BookingDetailView'
 import { MyBookingsView } from 'src/features/my-bookings/MyBookingsView'
+import { MyOrderView } from 'src/features/my-bookings/MyOrderView'
 import { OpeningHoursView } from 'src/features/opening-hours/OpeningHoursView'
 import { PassesView } from 'src/features/passes/PassesView'
 import { ProductCheckoutView } from 'src/features/passes/ProductCheckoutView'
@@ -76,6 +77,7 @@ import {
   DEV_COMPONENTS_ROUTE,
   MY_BOOKING_ROUTE,
   MY_BOOKINGS_ROUTE,
+  MY_ORDER_ROUTE,
   MY_PAYMENTS_ROUTE,
   PASSES_ROUTE,
   PAYMENT_RETURN_ROUTE,
@@ -212,6 +214,14 @@ export const router = createBrowserRouter([
             element: (
               <RequireProfile>
                 <BookingDetailView />
+              </RequireProfile>
+            ),
+          },
+          {
+            path: MY_ORDER_ROUTE,
+            element: (
+              <RequireProfile>
+                <MyOrderView />
               </RequireProfile>
             ),
           },

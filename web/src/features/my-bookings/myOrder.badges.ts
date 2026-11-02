@@ -1,0 +1,89 @@
+import { type Badge, benefitStage, paymentBadge } from './myBookings.badges'
+
+import type { BookingStatus, MyBookingSummaryDto, MyOrderSummaryDto } from 'src/api/model'
+
+type CourtState = 'checked_in' | 'completed' | 'no_show' | 'cancelled' | 'expired'
+type Court = Pick<MyBookingSummaryDto, 'status' | 'endsAt'>
+
+const OVER: readonly BookingStatus[] = ['completed', 'no_show', 'cancelled', 'expired']
+
+// In the order the badges read: what happens now, what happened, then what no longer takes place.
+const STATES: readonly { state: CourtState; tone: Badge['tone']; key: string; someKey: string }[] = [
+  { state: 'checked_in', tone: 'done', key: 'myBookings.badge.checkedIn', someKey: 'myBookings.badge.someCheckedIn' },
+  { state: 'completed', tone: 'neutral', key: 'myBookings.badge.completed', someKey: 'myBookings.badge.someCompleted' },
+  { state: 'no_show', tone: 'danger', key: 'myBookings.badge.noShow', someKey: 'myBookings.badge.someNoShow' },
+  { state: 'cancelled', tone: 'neutral', key: 'myBookings.badge.cancelled', someKey: 'myBookings.badge.someCancelled' },
+  { state: 'expired', tone: 'neutral', key: 'myBookings.badge.expired', someKey: 'myBookings.badge.someExpired' },
+]
+
+// A court whose time is over reads as played even before the completion job has written it, as a mixed order can show
+// it under upcoming; null is a court still ahead, which needs no badge of its own.
+export const courtState = ({ status, endsAt }: Court, now = Date.now()): CourtState | null => {
+  if (OVER.includes(status)) return status as CourtState
+  if (Date.parse(endsAt) <= now) return 'completed'
+  return status === 'checked_in' ? 'checked_in' : null
+}
+
+// Whether an order's courts share a day and a whole window: the heading can then carry them.
+export const sharedWhen = (courts: readonly Pick<MyBookingSummaryDto, 'date' | 'startMinute' | 'endMinute'>[]) => {
+  const [first] = courts
+  const sameDay = courts.every(({ date }) => date === first?.date)
+  const sameTime =
+    sameDay &&
+    courts.every(({ startMinute, endMinute }) => startMinute === first?.startMinute && endMinute === first.endMinute)
+  return { sameDay, sameTime }
+}
+
+export const courtBadge = (court: Court, now = Date.now()): Badge | null => {
+  const state = courtState(court, now)
+  const found = STATES.find((candidate) => candidate.state === state)
+  return found ? { tone: found.tone, key: found.key } : null
+}
+
+// A state every court shares reads plainly; a state only some share shows how many (owner, 2026-11-02), so a partly
+// cancelled order never reads as cancelled.
+export const orderStateBadges = (courts: readonly Court[], now = Date.now()): Badge[] =>
+  STATES.flatMap(({ state, tone, key, someKey }): Badge[] => {
+    const count = courts.filter((court) => courtState(court, now) === state).length
+    if (count === 0) return []
+    return count === courts.length ? [{ tone, key }] : [{ tone, key: someKey, values: { count, total: courts.length } }]
+  })
+
+const sumFees = (courts: readonly Pick<MyBookingSummaryDto, 'fee'>[], part: 'amountMinor' | 'outstandingMinor') =>
+  courts.reduce((total, { fee }) => total + (fee?.[part] ?? 0), 0)
+
+// The cards to bring while any court still waits for the desk (G-B8); otherwise what is paid or due. An order that is
+// over with nothing ever paid (imported history, a free court) claims no payment.
+const moneyBadges = ({ bookings, benefit, payment, totalMinor }: MyOrderSummaryDto, now: number): Badge[] => {
+  if (bookings.every(({ status }) => status === 'cancelled' || status === 'expired')) return []
+  if (benefit && bookings.some((booking) => benefitStage(booking) === 'pending')) {
+    const cards: Badge = {
+      tone: 'benefit',
+      key: 'myBookings.badge.benefit',
+      values: { name: benefit.providerName, count: benefit.cardsDeclared },
+    }
+    return benefit.remainderMinor > 0
+      ? [cards, { tone: 'pending', key: 'myBookings.badge.remainder', minor: benefit.remainderMinor }]
+      : [cards]
+  }
+  const ahead = bookings.some((booking) => courtState(booking, now) === null)
+  if (payment.state === 'paid' && !ahead && (totalMinor === 0 || payment.settledMinor === 0)) return []
+  return [paymentBadge({ payment })]
+}
+
+// The card of a multi-court order: the counted states, the order's one payment state, then what the fees left due.
+export const orderBadges = (order: MyOrderSummaryDto, now = Date.now()): Badge[] => {
+  const courts = order.bookings
+  const charged = sumFees(courts, 'amountMinor')
+  const debt = sumFees(courts, 'outstandingMinor')
+  const allCancelled = courts.every(({ status }) => status === 'cancelled')
+  const states: Badge[] =
+    allCancelled && charged > 0
+      ? [{ tone: 'neutral', key: 'myBookings.badge.cancelledFee', minor: charged }]
+      : orderStateBadges(courts, now)
+  return [
+    ...states,
+    ...moneyBadges(order, now),
+    ...(debt > 0 ? [{ tone: 'pending' as const, key: 'myBookings.badge.debt', minor: debt }] : []),
+  ]
+}

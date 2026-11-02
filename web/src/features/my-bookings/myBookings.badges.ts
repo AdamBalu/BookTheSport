@@ -1,10 +1,10 @@
 import type { BookingStatus, MyBookingSummaryDto } from 'src/api/model'
 
-type Badge = {
+export type Badge = {
   tone: 'accent' | 'pending' | 'neutral' | 'danger' | 'done' | 'benefit'
   key: string
   minor?: number
-  values?: { name: string; count: number }
+  values?: { count: number; name?: string; total?: number }
 }
 
 const ACTIVE: readonly BookingStatus[] = ['held', 'confirmed_unpaid', 'confirmed_paid', 'checked_in']
@@ -46,7 +46,7 @@ export const statusBadge = (status: BookingStatus): Badge | null => {
 }
 
 // Partly paid: the rest is due at the desk ("Na recepci · …"), not unpaid as a whole.
-const paymentBadge = ({ payment }: Pick<MyBookingSummaryDto, 'payment'>): Badge => {
+export const paymentBadge = ({ payment }: Pick<MyBookingSummaryDto, 'payment'>): Badge => {
   if (payment.state === 'paid') return { tone: 'accent', key: 'myBookings.badge.paid' }
   const key = payment.state === 'partly_paid' ? 'myBookings.detail.payAtDesk' : 'myBookings.badge.unpaid'
   return { tone: 'pending', key, minor: payment.outstandingMinor }

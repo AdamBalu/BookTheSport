@@ -12,31 +12,32 @@ import { SegmentedControl } from 'src/components/SegmentedControl'
 
 import { BookingCard } from './BookingCard'
 import { payableOnline } from './myBookings.badges'
-import { useMyBookingPages } from './myBookings.queries'
+import { useMyOrderPages } from './myBookings.queries'
 import { MyBookingsSkeleton } from './MyBookingsSkeleton'
 import { Cards, Header, MoreRow } from './MyBookingsView.styles'
+import { OrderCard } from './OrderCard'
 
 import type { MyBookingsScope } from 'src/api/model'
 
 const SCOPE_PARAM = 'scope'
 
 // screen-account-bookings: Nadcházející / Proběhlé (kept in the URL, so Zpět from a booking returns to the same
-// list), a card per booking, "Načíst další" (G20), the empty lists (G19) and the loading cards.
+// list), a card per order, "Načíst další" (G20), the empty lists (G19) and the loading cards.
 export const MyBookingsView = () => {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const scope: MyBookingsScope = params.get(SCOPE_PARAM) === 'past' ? 'past' : 'upcoming'
-  const pages = useMyBookingPages(scope)
-  // A booking that moved between two page reads (a new one before it) comes back on the next page too.
-  const bookings = [
-    ...new Map((pages.data?.pages.flatMap((page) => page.data) ?? []).map((booking) => [booking.id, booking])).values(),
+  const pages = useMyOrderPages(scope)
+  // An order that moved between two page reads (a new one before it) comes back on the next page too.
+  const orders = [
+    ...new Map((pages.data?.pages.flatMap((page) => page.data) ?? []).map((order) => [order.orderId, order])).values(),
   ]
-  const online = useOnlinePayment(bookings.some((booking) => payableOnline(booking)))
+  const online = useOnlinePayment(orders.some((order) => order.bookings.some((booking) => payableOnline(booking))))
 
   const list = () => {
     if (pages.isError) return <ErrorView inline title={t('myBookings.loadError')} />
     if (!pages.data) return null
-    if (bookings.length === 0)
+    if (orders.length === 0)
       return (
         <Card>
           <EmptyBlock>
@@ -54,9 +55,14 @@ export const MyBookingsView = () => {
     return (
       <>
         <Cards key={scope}>
-          {bookings.map((booking) => (
-            <BookingCard key={booking.id} booking={booking} online={online} />
-          ))}
+          {orders.map((order) => {
+            const [only, ...others] = order.bookings
+            return only && others.length === 0 ? (
+              <BookingCard key={order.orderId} booking={only} online={online} />
+            ) : (
+              <OrderCard key={order.orderId} order={order} online={online} />
+            )
+          })}
         </Cards>
         {pages.hasNextPage && (
           <MoreRow>

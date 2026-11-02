@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   getMyBookingsGetAllQueryKey,
   getMyBookingsGetQueryKey,
+  getMyOrdersGetAllQueryKey,
   getMyOrdersGetQueryKey,
   useMyBookingsCancel,
 } from 'src/api/endpoints/my-bookings/my-bookings'
@@ -29,12 +30,14 @@ export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => 
   const [feeChanged, setFeeChanged] = useState(false)
   const [done, setDone] = useState(false)
   const detailKey = getMyBookingsGetQueryKey(booking.id)
+  const orderKey = getMyOrdersGetQueryKey(booking.orderId)
 
   const settle = (cancelled: MyBookingDto) => {
     onClose()
     queryClient.setQueryData(detailKey, cancelled)
     void queryClient.invalidateQueries({ queryKey: getMyBookingsGetAllQueryKey() })
-    void queryClient.invalidateQueries({ queryKey: getMyOrdersGetQueryKey(booking.orderId) })
+    void queryClient.invalidateQueries({ queryKey: getMyOrdersGetAllQueryKey() })
+    void queryClient.invalidateQueries({ queryKey: orderKey })
     for (const sibling of booking.siblings)
       void queryClient.invalidateQueries({ queryKey: getMyBookingsGetQueryKey(sibling.id) })
     invalidateAvailability(queryClient)
@@ -55,10 +58,12 @@ export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => 
           if (apiErrorCode(error) === 'FEE_CHANGED') {
             setFeeChanged(true)
             void queryClient.invalidateQueries({ queryKey: detailKey })
+            void queryClient.invalidateQueries({ queryKey: orderKey })
             return
           }
           onClose()
           void queryClient.invalidateQueries({ queryKey: detailKey })
+          void queryClient.invalidateQueries({ queryKey: orderKey })
           enqueueSnackbar(t(errorMessageKey(error, 'common.error.retryLater')), { variant: 'error' })
         },
       },

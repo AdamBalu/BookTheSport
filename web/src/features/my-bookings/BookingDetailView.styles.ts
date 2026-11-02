@@ -56,6 +56,23 @@ export const DetailsColumn = styled('div')(({ theme }) => ({
   [theme.breakpoints.up('md')]: { display: 'flex', flexDirection: 'column', gap: theme.spacing(layout.section) },
 }))
 
+// One court of an opened order (G44): after the order's own blocks, its parts in the same order as a booking's detail.
+export const CourtBlock = styled('section')(({ theme }) => ({
+  order: 4,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(layout.section),
+}))
+
+export const CourtHeading = styled('header')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.spacing(2, layout.gap),
+  '& .tnum': { fontVariantNumeric: 'tabular-nums' },
+}))
+
 // Mockup .card.stack-s on the desktop; on the phone its parts join the page.
 export const SideCard = styled('div')(({ theme }) => ({
   display: 'contents',

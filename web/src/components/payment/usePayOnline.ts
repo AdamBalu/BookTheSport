@@ -3,7 +3,7 @@ import { generatePath, useNavigate } from 'react-router'
 import { useSnackbar } from 'notistack'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { getMyBookingsGetAllQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
+import { getMyBookingsGetAllQueryKey, getMyOrdersGetAllQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
 import { usePayLaterPayDebts, usePayLaterPayOrder } from 'src/api/endpoints/payments/payments'
 import { PAYMENT_RETURN_ROUTE } from 'src/app/routes'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
@@ -43,6 +43,7 @@ export const usePayOnline = () => {
       }
       if (code === 'NOTHING_DUE') {
         void queryClient.invalidateQueries({ queryKey: getMyBookingsGetAllQueryKey() })
+        void queryClient.invalidateQueries({ queryKey: getMyOrdersGetAllQueryKey() })
         invalidateAvailability(queryClient)
       }
       const copy = code === null ? undefined : REFUSAL_COPY[code]

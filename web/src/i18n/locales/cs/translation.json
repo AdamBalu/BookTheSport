@@ -2374,7 +2374,13 @@
     "loadMore": "Načíst další",
     "today": "Dnes · {{day}}",
     "booking": "{{activity}} · {{resource}}",
-    "with": "spolu s {{courts}}",
+    "ofTotal_few": "ze {{count}}",
+    "ofTotal_other": "z {{count}}",
+    "order": {
+      "total": "Celkem {{price}}",
+      "totalLabel": "Celkem",
+      "court": "{{when}} · {{resource}}"
+    },
     "benefitUsed_one": "Použito {{used}} z {{count}} karty {{name}}",
     "benefitUsed_few": "Použito {{used}} z {{count}} karet {{name}}",
     "benefitUsed_other": "Použito {{used}} z {{count}} karet {{name}}",
@@ -2391,7 +2397,20 @@
       "benefit_few": "{{name}} · {{count}} karty",
       "benefit_other": "{{name}} · {{count}} karet",
       "remainder": "Doplatit {{price}}",
-      "debt": "Dluh {{price}}"
+      "debt": "Dluh {{price}}",
+      "someCancelled_one": "Zrušeno {{count}} {{of}}",
+      "someCancelled_few": "Zrušeny {{count}} {{of}}",
+      "someCancelled_other": "Zrušeno {{count}} {{of}}",
+      "someCompleted_one": "Proběhlo {{count}} {{of}}",
+      "someCompleted_few": "Proběhly {{count}} {{of}}",
+      "someCompleted_other": "Proběhlo {{count}} {{of}}",
+      "someCheckedIn_one": "Odbaveno {{count}} {{of}}",
+      "someCheckedIn_few": "Odbaveny {{count}} {{of}}",
+      "someCheckedIn_other": "Odbaveno {{count}} {{of}}",
+      "someNoShow": "Nedostavení {{count}} {{of}}",
+      "someExpired_one": "Vypršela {{count}} {{of}}",
+      "someExpired_few": "Vypršely {{count}} {{of}}",
+      "someExpired_other": "Vypršelo {{count}} {{of}}"
     },
     "detail": {
       "title": "Rezervace",

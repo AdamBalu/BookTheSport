@@ -2320,7 +2320,12 @@
     "loadMore": "Load more",
     "today": "Today · {{day}}",
     "booking": "{{activity}} · {{resource}}",
-    "with": "with {{courts}}",
+    "ofTotal": "of {{count}}",
+    "order": {
+      "total": "Total {{price}}",
+      "totalLabel": "Total",
+      "court": "{{when}} · {{resource}}"
+    },
     "benefitUsed_one": "Used {{used}} of {{count}} {{name}} card",
     "benefitUsed_other": "Used {{used}} of {{count}} {{name}} cards",
     "badge": {
@@ -2335,7 +2340,12 @@
       "benefit_one": "{{name}} · {{count}} card",
       "benefit_other": "{{name}} · {{count}} cards",
       "remainder": "To pay {{price}}",
-      "debt": "Owed {{price}}"
+      "debt": "Owed {{price}}",
+      "someCancelled": "{{count}} of {{total}} cancelled",
+      "someCompleted": "{{count}} of {{total}} played",
+      "someCheckedIn": "{{count}} of {{total}} checked in",
+      "someNoShow": "{{count}} of {{total}} no-show",
+      "someExpired": "{{count}} of {{total}} expired"
     },
     "detail": {
       "title": "Booking",

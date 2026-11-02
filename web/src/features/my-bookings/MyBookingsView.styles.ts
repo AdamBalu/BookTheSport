@@ -98,6 +98,20 @@ export const CardText = styled('div')(({ theme }) => ({
   '& .tnum': { fontVariantNumeric: 'tabular-nums' },
 }))
 
+// A court of an order whose courts differ: its time and name, its own state at the end.
+export const CourtRows = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(2),
+}))
+
+export const CourtRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.spacing(2, 3),
+}))
+
 export const Badges = styled('span')(({ theme }) => ({ display: 'flex', flexWrap: 'wrap', gap: theme.spacing(3) }))
 
 // Mockup .btn.text.block on the phone, centred on the desktop.

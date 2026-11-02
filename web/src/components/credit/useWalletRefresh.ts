@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 
 import { getWalletGetEntriesQueryKey, getWalletGetWalletQueryKey } from 'src/api/endpoints/credit/credit'
-import { getMyBookingsGetAllQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
+import { getMyBookingsGetAllQueryKey, getMyOrdersGetAllQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
 import { getMyPaymentsGetAllQueryKey } from 'src/api/endpoints/payments/payments'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 
@@ -18,6 +18,7 @@ export const useWalletRefresh = () => {
         getWalletGetWalletQueryKey(),
         getWalletGetEntriesQueryKey(),
         getMyBookingsGetAllQueryKey(),
+        getMyOrdersGetAllQueryKey(),
         getMyPaymentsGetAllQueryKey(),
       ])
         void queryClient.invalidateQueries({ queryKey })
