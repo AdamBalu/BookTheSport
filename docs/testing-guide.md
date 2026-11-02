@@ -543,6 +543,13 @@ As `test-customer`, Squash on any day a week or more ahead, up to the booking wi
 - [ ] **A late cancellation:** `test-customer` has 1 strike, and 2 block online booking, so one late cancellation of a pass or voucher booking pauses online booking until the next reseed.
 - [ ] **Membership at `test-customer`:** they are a permanent member of Členové by hand, so buying a membership answers that the group is already held. Use `test-customer-trusted`, once their 400 Kč is paid.
 
+### Importing sports and courts (from the command line, on a test copy, never on the live one)
+
+- [ ] **The report:** an `activities.csv` with Skvoš, Volejbal juniorky and Minigolf, and a `resources.csv` with antuka and Tartan: after `check`, the sheet "Upozornění" has one heading per case with its count, "Možná volleyball" beside the doubtful row, and neither the old names nor "Tartan" anywhere.
+- [ ] **After `commit`:** in "Sporty a kurty" the sports are archived, with their names exactly as in the file. Restored, Skvoš has the squash icon and Minigolf the generic one; the court from Tartan reads "Tartan".
+- [ ] **A sport or court you set up yourself:** with the same name in the file it keeps your sport and surface, whatever the file says, and the report says nothing about it.
+- [ ] **A second run** of the same files reads "Written in this run: 0".
+
 ## 3. Coming next (not testable yet)
 
 - **The pass, membership and voucher screens:** the same; the figures above are what they will show.

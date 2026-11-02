@@ -11,6 +11,7 @@ import { CheckCode, CheckProblem } from './codes'
 import { CONFIG_RULES } from './config-rules'
 import { readInstant } from './instants'
 import { readPhone } from './phones'
+import { activityPresetRules, resourcePresetRules } from './preset-rules'
 
 /** A key only `check` writes: not of the source, so not in the checksum. */
 const INTERNAL_PREFIX = '_'
@@ -151,6 +152,12 @@ const voucherRules = (row: RowResult, raw: Readonly<Record<string, string>>): vo
 const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx: RowContext) => void>> = {
   customers: (_file, row, ctx) => {
     customerRules(row, ctx)
+  },
+  activities: (_file, row) => {
+    activityPresetRules(row)
+  },
+  resources: (_file, row) => {
+    resourcePresetRules(row)
   },
   consents: (_file, row) => {
     if (row.normalized.given_at === undefined) {

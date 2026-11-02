@@ -18,6 +18,13 @@ export type CheckCode =
   // What a CHECK or the admin's own rule refuses (plan M18, design §3.4).
   | 'CONFIG_INVALID'
   | 'PRICE_LIST_INVALID'
+  // What a free-text sport or surface was read as (sport presets design §11.2).
+  | 'SPORT_MATCHED'
+  | 'SPORT_DOUBTFUL'
+  | 'SPORT_KEPT_CUSTOM'
+  | 'SPORT_ALSO_LIVE'
+  | 'SURFACE_MATCHED'
+  | 'SURFACE_KEPT_CUSTOM'
   // Across rows (design §5.2, §7.6, §8.1, §10.1, §10.2).
   | 'ID_REPEATED'
   | 'CUSTOMER_UNKNOWN'

@@ -80,6 +80,8 @@ Column | Type | Required | Description
 `offered_minutes` | whole numbers 1 to 1440 separated by semicolons | no | Offered lengths separated by semicolons, such as 60;90.
 `horizon_days` | whole number 1 to 2147483647 | no | Days ahead a booking can be made.
 `pay_later_allowed` | `true` or `false` | no | Paying later is allowed.
+`sport` | one of `squash`, `badminton`, `tennis`, `padel`, `table_tennis`, `pickleball`, `volleyball`, `beach_volleyball`, `nohejbal`, `basketball`, `football`, `floorball`, `handball`, `bowling`, `billiards`, `climbing`, `fitness`, `group_class`, `swimming`, `ice_skating`, `sauna`, `wellness`, `massage`, `kids_club`, `custom` | no | The sport preset, such as squash. Empty means a guess from the name, custom means a sport of your own.
+`racket` | `true` or `false` | no | A racket sport, for a custom sport only.
 
 ## resources.csv
 
@@ -91,7 +93,8 @@ Column | Type | Required | Description
 `name` | text up to 100 characters | yes | Name.
 `activity_id` | id from `activities` | yes | Activity id from activities.
 `sort_order` | whole number 0 to 2147483647 | no | Position in lists.
-`surface` | one of `clay`, `carpet`, `concrete`, `hard`, `artificial_grass`, `wood`, `sand`, `other` | no | Surface.
+`surface` | text up to 40 characters | no | The surface: a key such as clay, a Czech name such as antuka, or text of your own.
+`surface_name` | text up to 40 characters | no | The surface's name, for surface other only.
 `indoor` | `true` or `false` | no | Indoor.
 `floodlights` | `true` or `false` | no | Has floodlights.
 `season_start` | whole number 101 to 1231 | no | Start of the season as a number, 1 March is 301.

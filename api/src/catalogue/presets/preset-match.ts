@@ -59,7 +59,7 @@ export const SPORT_ALIASES: Readonly<Record<SportPreset, readonly string[]>> = {
     'group classes',
   ],
   [SportPreset.swimming]: ['plavani', 'bazen', 'swimming', 'pool'],
-  [SportPreset.ice_skating]: ['brusleni', 'ice skating', 'klusiste'],
+  [SportPreset.ice_skating]: ['brusleni', 'ice skating', 'klusiste', 'kluziste'],
   [SportPreset.sauna]: ['sauna', 'sauny', 'saunovani'],
   [SportPreset.wellness]: ['wellness', 'welness', 'virivka', 'whirlpool'],
   [SportPreset.massage]: ['masaz', 'masaze', 'massage'],

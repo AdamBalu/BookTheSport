@@ -154,7 +154,7 @@ describe('import format', () => {
     })
 
     it('value lists equal the schema enums they load into', () => {
-      expect(enumValues('resources', 'surface')).toEqual(Object.values($Enums.CourtSurface))
+      expect(enumValues('activities', 'sport')).toEqual([...Object.values($Enums.SportPreset), 'custom'])
       expect(enumValues('add_ons', 'unit')).toEqual(Object.values($Enums.ChargeUnit))
       expect(enumValues('opening_exceptions', 'kind')).toEqual(Object.values($Enums.OpeningExceptionKind))
       expect(enumValues('closures', 'reason_kind')).toEqual(Object.values($Enums.ClosureReasonKind))

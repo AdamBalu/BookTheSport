@@ -80,6 +80,8 @@ Sloupec | Typ | Povinný | Popis
 `offered_minutes` | celá čísla 1 až 1440 oddělená středníkem | ne | Nabízené délky oddělené středníkem, například 60;90.
 `horizon_days` | celé číslo 1 až 2147483647 | ne | Kolik dní dopředu lze rezervovat.
 `pay_later_allowed` | `true` nebo `false` | ne | Lze zaplatit později.
+`sport` | jedna z hodnot `squash`, `badminton`, `tennis`, `padel`, `table_tennis`, `pickleball`, `volleyball`, `beach_volleyball`, `nohejbal`, `basketball`, `football`, `floorball`, `handball`, `bowling`, `billiards`, `climbing`, `fitness`, `group_class`, `swimming`, `ice_skating`, `sauna`, `wellness`, `massage`, `kids_club`, `custom` | ne | Předvolba sportu, například squash. Prázdné znamená odhad podle názvu, custom znamená vlastní sport.
+`racket` | `true` nebo `false` | ne | Raketový sport, jen u vlastního sportu.
 
 ## resources.csv
 
@@ -91,7 +93,8 @@ Sloupec | Typ | Povinný | Popis
 `name` | text do 100 znaků | ano | Název.
 `activity_id` | ID ze souboru `activities` | ano | ID aktivity ze souboru activities.
 `sort_order` | celé číslo 0 až 2147483647 | ne | Pořadí v seznamech.
-`surface` | jedna z hodnot `clay`, `carpet`, `concrete`, `hard`, `artificial_grass`, `wood`, `sand`, `other` | ne | Povrch.
+`surface` | text do 40 znaků | ne | Povrch: klíč jako clay, český název jako antuka, nebo vlastní text.
+`surface_name` | text do 40 znaků | ne | Název povrchu, jen u povrchu other.
 `indoor` | `true` nebo `false` | ne | Krytý.
 `floodlights` | `true` nebo `false` | ne | Má osvětlení.
 `season_start` | celé číslo 101 až 1231 | ne | Začátek sezóny jako číslo, 1. března je 301.

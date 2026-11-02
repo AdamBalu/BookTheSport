@@ -17,6 +17,7 @@ const MARK_MAX = 3
 const CARD_MINUTES_MAX = 480
 const LEAP_YEAR_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 const DAY_PART = 100
+const SURFACE_NAME_REFUSED = /[<>\p{Cc}]/u
 
 const isInt = (value: NormalizedValue | undefined): value is number => typeof value === 'number'
 
@@ -39,6 +40,8 @@ const fillActivity = (row: Row): void => {
 
 const activityColumn = (row: Row): string | null => {
   fillActivity(row)
+  // `catalogue_activity_racket_custom`: a preset says for itself whether it is a racket sport.
+  if (row.racket === true && row._sport_preset !== undefined) return 'racket'
   const slot = row.slot_minutes as number
   const min = row.min_minutes as number
   const max = row.max_minutes as number
@@ -52,7 +55,21 @@ const activityColumn = (row: Row): string | null => {
   return (row.horizon_days as number) > HORIZON_MAX ? 'horizon_days' : null
 }
 
+/**
+ * `catalogue_resource_surface_name`, and what the court's DTO refuses that a commit would not (`NO_MARKUP`, control
+ * characters): the import bypasses the DTO. Its length is the format's `text(40)`, in `char_length`'s characters.
+ */
+const surfaceColumn = (row: Row): string | null => {
+  const given = row.surface_name !== undefined
+  if (given && row._surface !== 'other') return 'surface_name'
+  const name = row._surface_name
+  if (typeof name !== 'string' || !SURFACE_NAME_REFUSED.test(name)) return null
+  return given ? 'surface_name' : 'surface'
+}
+
 const resourceColumn = (row: Row): string | null => {
+  const surface = surfaceColumn(row)
+  if (surface) return surface
   const { season_start: start, season_end: end } = row
   if (start === undefined && end === undefined) return null
   if (!validMonthDay(start)) return 'season_start'

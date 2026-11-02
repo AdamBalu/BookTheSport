@@ -325,7 +325,7 @@ Each key is already normalised and free of qualifier words; a spec pins `sportNa
 | `fitness` | fitness, fitko, posilovna, gym, fitcentrum |
 | `group_class` | skupinove lekce, lekce, aerobik, aerobic, spinning, joga, yoga, pilates, zumba, group classes |
 | `swimming` | plavani, bazen, swimming, pool |
-| `ice_skating` | brusleni, ice skating, klusiste |
+| `ice_skating` | brusleni, ice skating, klusiste, kluziste (added by T10 for imports; the frozen backfill never had it) |
 | `sauna` | sauna, sauny, saunovani |
 | `wellness` | wellness, welness, virivka, whirlpool |
 | `massage` | masaz, masaze, massage |

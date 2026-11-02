@@ -1,1 +1,1 @@
-id,name,activity_id,sort_order,surface,indoor,floodlights,season_start,season_end
+id,name,activity_id,sort_order,surface,surface_name,indoor,floodlights,season_start,season_end

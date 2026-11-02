@@ -43,6 +43,7 @@ describe('Sport presets and matching (sport-presets)', () => {
       ['Stolní tenis', { kind: 'preset', preset: SportPreset.table_tennis }],
       ['stolní  Tenis', { kind: 'preset', preset: SportPreset.table_tennis }],
       ['Sauna', { kind: 'preset', preset: SportPreset.sauna }],
+      ['Kluziště', { kind: 'preset', preset: SportPreset.ice_skating }],
       ['Dětský koutek', { kind: 'preset', preset: SportPreset.kids_club }],
       ['Volejbal juniorky', { kind: 'doubtful', suggestion: SportPreset.volleyball }],
       ['Stolní tenis turnaj', { kind: 'doubtful', suggestion: SportPreset.table_tennis }],

@@ -131,6 +131,35 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     en: 'The payment points at no order and no booking, so it does not move. Fill in one of them.',
   },
 
+  SPORT_MATCHED: {
+    cs: 'Podle názvu patří k předvolbě sportu. Název zůstane, jak je. Nesedí to? Vyplňte sloupec sport.',
+    en: 'The name fits a sport preset. The name stays as it is. Not right? Fill in the sport column.',
+    detail: { cs: '{preset}', en: '{preset}' },
+  },
+  SPORT_DOUBTFUL: {
+    cs: 'Název se předvolbě jen podobá, sport se přenese jako vlastní. Sedí to? Vyplňte sloupec sport.',
+    en: 'The name only resembles a preset, so the sport moves as a custom one. If it is right, fill in the sport column.',
+    detail: { cs: 'Možná {suggestion}', en: 'Perhaps {suggestion}' },
+  },
+  SPORT_KEPT_CUSTOM: {
+    cs: 'Název neodpovídá žádné předvolbě, sport se přenese jako vlastní. Předvolbu lze doplnit do sloupce sport nebo vybrat po importu.',
+    en: 'The name fits no preset, so the sport moves as a custom one. Add a preset in the sport column or choose one after the import.',
+  },
+  SPORT_ALSO_LIVE: {
+    cs: 'Tento sport už v centru je pod jiným názvem. Vznikne další. Je to tentýž? Použijte v souboru jeho název.',
+    en: 'This sport is already in the centre under another name. Another one will be created. If it is the same, use its name in the file.',
+    detail: { cs: '{preset}', en: '{preset}' },
+  },
+  SURFACE_MATCHED: {
+    cs: 'Povrch jsme přiřadili podle názvu.',
+    en: 'The surface was matched by its name.',
+    detail: { cs: '{surface}', en: '{surface}' },
+  },
+  SURFACE_KEPT_CUSTOM: {
+    cs: 'Tento povrch formát nezná. Kurt dostane povrch Jiný s tímto názvem.',
+    en: 'The format does not know this surface. The court gets the surface Other with this name.',
+  },
+
   ID_REPEATED: {
     cs: 'Stejné ID je v souboru víckrát. Každý řádek musí mít své. Opravte to.',
     en: 'The same id appears more than once in the file. Every row needs its own. Correct it.',

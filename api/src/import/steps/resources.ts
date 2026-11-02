@@ -25,10 +25,11 @@ export const resourcesStep: ImportStep = {
   wholeFile: true,
   commit: async (tx, ctx, from, to) => {
     const inserted = await tx.$executeRawUnsafe(
-      `INSERT INTO catalogue_resource (id, centre_id, name, sort_order, surface, indoor, floodlights, season_start_mmdd,
-                                       season_end_mmdd, archived_at, updated_at)
+      `INSERT INTO catalogue_resource (id, centre_id, name, sort_order, surface, surface_name, indoor, floodlights,
+                                       season_start_mmdd, season_end_mmdd, archived_at, updated_at)
        SELECT DISTINCT ON (r.target_id) r.target_id, r.centre_id, ${cell('name')}, coalesce(${intCell('sort_order')}, r.seq),
-              (${cell('surface')})::court_surface, coalesce(${boolCell('indoor')}, false), coalesce(${boolCell('floodlights')}, false),
+              (${cell('_surface')})::court_surface, ${cell('_surface_name')}, coalesce(${boolCell('indoor')}, false),
+              coalesce(${boolCell('floodlights')}, false),
               ${intCell('season_start')}, ${intCell('season_end')}, now(), now()
        FROM ${STAGING} r
        WHERE ${inChunk(FILE, ['create'])}

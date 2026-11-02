@@ -128,6 +128,7 @@ Only `customers.csv` is required. A centre that has no credit sends no file.
 
 **The main columns** (the field guide has every one):
 
+- `activities.csv`: also `sport`, `racket`; `resources.csv`: `surface` as free text, `surface_name` (sport presets design §11).
 - `customers.csv`: `id`, `first_name`, `last_name`, `email`, `phone`, `language`, `customer_number`, `date_of_birth`, `created_at`, `last_visit_at`, `blocked_at`, `block_reason`, `anonymised_at`. Names are plain text, 1–100 characters. A one-word source name goes in `last_name` with an empty `first_name`. A row with no name at all is blocker `NAME_MISSING`, unless `anonymised_at` is set.
 - `bookings.csv`: `id`, `order_id`, `customer_id`, `resource_id`, `activity_id`, `starts_at`, `ends_at`, `status` (`played`, `upcoming`, `cancelled`, `no_show`), `channel` (`online`, `desk`), `amount`, `paid_amount`, `vat_bp`, `label`, `created_at`, `benefit_provider_id`, `benefit_cards`, `benefit_cards_used`. **`paid_amount` is required on future bookings.**
 - `credit_balances.csv`: `customer_id`, `balance`, `as_of`. `debts.csv`: `id`, `customer_id`, `booking_id`, `amount`, `due_at`, `kind` (`charge`, `fee`), `label`. `past_payments.csv`: `id`, `customer_id`, `order_id` or `booking_id`, `paid_at`, `amount`, `method_label`, `reference`.

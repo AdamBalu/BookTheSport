@@ -22,7 +22,37 @@ import {
 
 const NAME_MAX = 100
 const LONG_TEXT_MAX = 500
-const SURFACES = ['clay', 'carpet', 'concrete', 'hard', 'artificial_grass', 'wood', 'sand', 'other']
+/** `catalogue_resource_surface_name`, in `char_length`'s characters, as `text` counts them. */
+const SURFACE_MAX = 40
+/** Sport presets design §11.1: a copy, as `import-format-pure` forbids the matcher's module. A spec pins it to the enum. */
+const CUSTOM_SPORT = 'custom'
+const SPORTS = [
+  'squash',
+  'badminton',
+  'tennis',
+  'padel',
+  'table_tennis',
+  'pickleball',
+  'volleyball',
+  'beach_volleyball',
+  'nohejbal',
+  'basketball',
+  'football',
+  'floorball',
+  'handball',
+  'bowling',
+  'billiards',
+  'climbing',
+  'fitness',
+  'group_class',
+  'swimming',
+  'ice_skating',
+  'sauna',
+  'wellness',
+  'massage',
+  'kids_club',
+  CUSTOM_SPORT,
+]
 const CHARGE_UNITS = ['per_booking', 'per_hour']
 const WEEKDAY = { kind: 'int', min: 1, max: 7 } as const
 const WEEKDAYS = { kind: 'int_list', min: 1, max: 7 } as const
@@ -160,6 +190,13 @@ export const CONFIG_FILES: readonly FormatFile[] = [
       ),
       optional('horizon_days', POSITIVE, 'Kolik dní dopředu lze rezervovat.', 'Days ahead a booking can be made.'),
       payLaterColumn(),
+      optional(
+        'sport',
+        oneOf(...SPORTS),
+        'Předvolba sportu, například squash. Prázdné znamená odhad podle názvu, custom znamená vlastní sport.',
+        'The sport preset, such as squash. Empty means a guess from the name, custom means a sport of your own.',
+      ),
+      optional('racket', BOOL, 'Raketový sport, jen u vlastního sportu.', 'A racket sport, for a custom sport only.'),
     ],
   ),
   configFile(
@@ -177,7 +214,18 @@ export const CONFIG_FILES: readonly FormatFile[] = [
       nameColumn(),
       activityColumn(),
       sortOrderColumn(),
-      optional('surface', oneOf(...SURFACES), 'Povrch.', 'Surface.'),
+      optional(
+        'surface',
+        text(SURFACE_MAX),
+        'Povrch: klíč jako clay, český název jako antuka, nebo vlastní text.',
+        'The surface: a key such as clay, a Czech name such as antuka, or text of your own.',
+      ),
+      optional(
+        'surface_name',
+        text(SURFACE_MAX),
+        'Název povrchu, jen u povrchu other.',
+        "The surface's name, for surface other only.",
+      ),
       optional('indoor', BOOL, 'Krytý.', 'Indoor.'),
       optional('floodlights', BOOL, 'Má osvětlení.', 'Has floodlights.'),
       optional(

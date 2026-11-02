@@ -211,6 +211,45 @@ const adoptConfig = async (tx: TenantTx, { batchId, centreId, sourceId }: BatchS
 }
 
 /**
+ * Sport presets design §11.2: an adopted or unchanged row writes nothing, so "the court gets the surface Other" and "fill in
+ * the sport column" would promise what no run does. Only a row that is created is told how it was read.
+ */
+const PRESET_NOTES = ['SPORT_MATCHED', 'SPORT_DOUBTFUL', 'SPORT_KEPT_CUSTOM', 'SURFACE_MATCHED', 'SURFACE_KEPT_CUSTOM']
+
+const dropPresetNotes = (tx: TenantTx, batchId: string): Promise<number> =>
+  tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r
+     SET problems = (SELECT nullif(coalesce(jsonb_agg(p), '[]'::jsonb), '[]'::jsonb)
+                     FROM jsonb_array_elements(r.problems) p WHERE NOT p->>'code' = ANY($2::text[]))
+     WHERE r.batch_id = $1::uuid AND r.file IN ('activities', 'resources') AND r.plan IN ('adopt', 'unchanged')
+       AND r.problems IS NOT NULL`,
+    batchId,
+    PRESET_NOTES,
+  )
+
+/** Sport presets design §11.2: adoption is by exact name, so "Skvoš" beside a live "Squash" is another sport until a person says not. */
+const findSportsAlsoLive = async (tx: TenantTx, { batchId, centreId }: BatchScope): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number; preset: string }[]>(
+    `SELECT r.seq, r.normalized->>'_sport_preset' AS preset FROM ${STAGING} r
+     WHERE r.batch_id = $1::uuid AND r.file = 'activities' AND r.plan = 'create' AND EXISTS (
+       SELECT 1 FROM catalogue_activity l
+       WHERE l.centre_id = $2::uuid AND l.archived_at IS NULL AND l.deleted_at IS NULL
+         AND l.sport_preset::text = r.normalized->>'_sport_preset')`,
+    batchId,
+    centreId,
+  )
+  await addProblems(
+    tx,
+    batchId,
+    'activity',
+    rows.map(({ seq, preset }) => ({
+      seq,
+      problem: { code: 'SPORT_ALSO_LIVE', column: 'sport', severity: 'warning', args: { preset } },
+    })),
+  )
+}
+
+/**
  * Design §3.4: the settings row always exists. Once an admin has saved the rules, ours win and the row is reported (§5.3);
  * until then the file's values apply, and the step writes only a real difference.
  */
@@ -555,6 +594,8 @@ export const planPass = async (
   await settleSettings(tx, batchId)
   await adoptProfiles(tx, scope)
   await tx.$executeRawUnsafe(`UPDATE ${STAGING} r SET plan = 'create' WHERE r.batch_id = $1::uuid AND ${OPEN}`, batchId)
+  await dropPresetNotes(tx, batchId)
+  await findSportsAlsoLive(tx, scope)
   await pointDuplicates(tx, scope)
   await findTakenPlaces(tx, scope)
   await settleAppendOnly(tx, scope, options.cutoverAt)

@@ -319,6 +319,7 @@ describe('Commit: configuration', () => {
         }),
       )
       expect(await problemsAt(centre.id, batchId, 'activities')).toEqual([
+        { code: 'SPORT_KEPT_CUSTOM', column: 'name', severity: 'warning' },
         { code: 'CONFIG_INVALID', column: 'slot_minutes', severity: 'blocker' },
       ])
     }, 60_000)
