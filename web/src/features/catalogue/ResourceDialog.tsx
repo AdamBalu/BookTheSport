@@ -21,6 +21,7 @@ import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
 import { IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { SportIcon } from 'src/components/icons/SportIcon'
+import { SURFACE_ICON } from 'src/components/icons/surfaceIcon'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 import { capitalize } from 'src/utils/capitalize'
@@ -58,11 +59,12 @@ export const ResourceDialog = ({ open, resource, activity, activities, onClose }
   const update = useResourcesUpdate()
   const archive = useResourcesArchive()
   const restore = useResourcesRestore()
-  const { control, handleSubmit, reset, setError } = useForm<ResourceValues>({
+  const { control, handleSubmit, reset, setError, setValue, clearErrors } = useForm<ResourceValues>({
     resolver: zodResolver(resourceSchema),
     values: toResourceValues(resource, activity.id),
   })
   const seasonal = useWatch({ control, name: 'seasonal' })
+  const surface = useWatch({ control, name: 'surface' })
   const archived = resource !== null && resource.archivedAt !== null
   const served = activities.filter(
     (candidate) =>
@@ -86,6 +88,7 @@ export const ResourceDialog = ({ open, resource, activity, activities, onClose }
       const code = apiErrorCode(error)
       if (code === 'RESOURCE_NAME_TAKEN') setError('name', { message: 'errors.RESOURCE_NAME_TAKEN' })
       if (code === 'INVALID_SEASON') setError('seasonStart', { message: 'errors.INVALID_SEASON' })
+      if (code === 'SURFACE_NAME_NOT_OTHER') setError('surfaceName', { message: 'errors.SURFACE_NAME_NOT_OTHER' })
       enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
     },
     onSettled: (saved: ResourceDto | undefined) => {
@@ -139,16 +142,35 @@ export const ResourceDialog = ({ open, resource, activity, activities, onClose }
           control={control}
           name="surface"
           label={t('catalogue.resource.surface')}
-          options={SURFACE_CHOICES.map((surface) => ({
-            value: surface,
-            label:
-              surface === NO_SURFACE
-                ? t('catalogue.resource.surfaceNone')
-                : capitalize(t(`catalogue.surface.${surface}`), i18n.language),
-          }))}
+          options={SURFACE_CHOICES.map((choice) =>
+            choice === NO_SURFACE
+              ? { value: choice, label: t('catalogue.resource.surfaceNone') }
+              : {
+                  value: choice,
+                  label: capitalize(t(`catalogue.surface.${choice}`), i18n.language),
+                  icon: SURFACE_ICON[choice],
+                },
+          )}
+          icon={surface === NO_SURFACE ? undefined : SURFACE_ICON[surface]}
+          uncapped
+          onChange={(choice) => {
+            if (choice === 'other') return
+            setValue('surfaceName', '')
+            clearErrors('surfaceName')
+          }}
           onSurface
         />
       </Grid2>
+      {surface === 'other' && (
+        <FormTextField
+          control={control}
+          name="surfaceName"
+          label={t('catalogue.resource.surfaceName')}
+          hint={t('catalogue.resource.surfaceNameHint')}
+          autoComplete="off"
+          onSurface
+        />
+      )}
       <FormSegmentField
         control={control}
         name="placement"

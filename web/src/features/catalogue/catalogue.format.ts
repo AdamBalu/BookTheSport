@@ -39,7 +39,7 @@ export const resourceCaption = (resource: ResourceDto, t: TFunction) =>
     isMultiPurpose(resource)
       ? t('catalogue.courts.multiPurpose')
       : t(resource.indoor ? 'catalogue.courts.indoor' : 'catalogue.courts.outdoor'),
-    resource.surface && t(`catalogue.surface.${resource.surface}`),
+    resource.surface && (resource.surfaceName ?? t(`catalogue.surface.${resource.surface}`)),
     resource.floodlights && t('catalogue.courts.floodlights'),
     resource.season ? seasonText(resource.season, t) : t('catalogue.courts.allYear'),
   ]

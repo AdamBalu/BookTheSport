@@ -30,6 +30,7 @@ type SelectListboxProps<V extends string> = {
   activeIndex: number
   sheet: boolean
   focusable: boolean
+  uncapped?: boolean
   onPick: (option: AppSelectOption<V>) => void
   onHover: (index: number) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
@@ -56,6 +57,7 @@ export const SelectListbox = <V extends string>({
   activeIndex,
   sheet,
   focusable,
+  uncapped = false,
   onPick,
   onHover,
   onKeyDown,
@@ -142,7 +144,9 @@ export const SelectListbox = <V extends string>({
       {items}
     </SheetList>
   ) : (
-    <PopoverList {...listProps}>{items}</PopoverList>
+    <PopoverList uncapped={uncapped} {...listProps}>
+      {items}
+    </PopoverList>
   )
   return (
     <>

@@ -14,20 +14,23 @@ export const PopoverBody = styled('div')(({ theme }) => ({
   minWidth: space.popoverMinWidth,
 }))
 
-// Mockup .pop[role=listbox] max-height: a long list scrolls inside, under the search that stays above it.
-export const PopoverList = styled('ul')(({ theme }) => ({
-  position: 'relative',
-  listStyle: 'none',
-  margin: 0,
-  padding: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(1),
-  maxHeight: space.listboxMaxHeight,
-  overflowY: 'auto',
-  outline: 'none',
-  '& > li': { flexShrink: 0 },
-}))
+// Mockup .pop[role=listbox] max-height: a long list scrolls inside, under the search that stays above it. `uncapped`
+// is for a short list that is read whole (G-SP5).
+export const PopoverList = styled('ul', { shouldForwardProp: (prop) => prop !== 'uncapped' })<{ uncapped: boolean }>(
+  ({ theme, uncapped }) => ({
+    position: 'relative',
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(1),
+    maxHeight: uncapped ? 'none' : space.listboxMaxHeight,
+    overflowY: 'auto',
+    outline: 'none',
+    '& > li': { flexShrink: 0 },
+  }),
+)
 
 export const SheetList = styled('ul', { shouldForwardProp: (prop) => prop !== 'settled' })<{ settled: boolean }>(
   ({ theme, settled }) => ({

@@ -278,6 +278,26 @@ describe('The court map in time slots (screen-booking-timeslots T21-T25)', () =>
     expect(screen.getByRole('button', { name: /^Kurt 3.*Not stated/ })).toBeInTheDocument()
   })
 
+  it('reads a named surface on its tile, and the group label in the filter, whatever the courts are called', async () => {
+    server.use(
+      ...bookingHandlers({
+        activities: [{ ...squash, surfaces: ['clay', 'other'] }, badminton],
+        slots: (date, minutes) => ({
+          ...slotsOf(date, minutes, [{ resourceIds: [KURT(1), KURT(2), KURT(3)] }]),
+          resources: [court(1, { surface: 'other', surfaceName: 'Tartan' }), court(2, { surface: 'other' }), court(3)],
+        }),
+      }),
+    )
+    renderPicker()
+
+    expect(await screen.findByRole('button', { name: /^Kurt 1Tartan/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Kurt 2Other/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Surface: All surfaces' }))
+    const filter = within(screen.getByRole('listbox', { name: 'Surface' }))
+    expect(filter.getByRole('option', { name: 'Other' })).toBeInTheDocument()
+    expect(filter.queryByRole('option', { name: 'Tartan' })).not.toBeInTheDocument()
+  })
+
   it('shows no map for one court', async () => {
     server.use(...bookingHandlers({ activities: [{ ...badminton, resourceCount: 1, surfaces: ['wood'] }] }))
     renderPicker({ activityId: BADMINTON_ID })

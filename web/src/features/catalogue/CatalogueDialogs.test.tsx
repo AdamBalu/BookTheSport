@@ -72,11 +72,135 @@ describe('the court dialog', () => {
         name: 'Kurt 6',
         activityIds: [TENIS, NOHEJBAL],
         surface: 'sand',
+        surfaceName: null,
         indoor: false,
         floodlights: false,
         season: null,
       },
     ])
+  })
+
+  describe('the surface', () => {
+    const KURT_5 = 'Edit court · Kurt 5'
+    const storeWithKurt5 = (fields: { surface: 'other'; surfaceName: string | null }) => {
+      const store = catalogueStore()
+      const kurt5 = store.db.resources.find((resource) => resource.id === HRISTE)
+      if (kurt5) Object.assign(kurt5, fields)
+      return store
+    }
+    const openKurt5 = async (store = catalogueStore()) => {
+      const { user } = await renderResources(store)
+      await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
+      await user.click(card('Courts for tenis').getByRole('button', { name: /^Kurt 5/ }))
+      return { user, store, dialog: within(screen.getByRole('dialog', { name: KURT_5 })) }
+    }
+    const pickSurface = async (user: ReturnType<typeof userEvent.setup>, from: string, to: string) => {
+      await user.click(screen.getByRole('button', { name: `Surface: ${from}` }))
+      await user.click(screen.getByRole('option', { name: to }))
+    }
+    const KURT_5_WRITES = `/api/catalogue/resources/${HRISTE}`
+
+    it('offers nine surfaces with no search, each with its icon but Not stated', async () => {
+      const { user } = await openKurt5()
+      await user.click(screen.getByRole('button', { name: 'Surface: Concrete' }))
+
+      const options = within(screen.getByRole('listbox', { name: 'Surface' })).getAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual([
+        'Not stated',
+        'Clay',
+        'Carpet',
+        'Concrete',
+        'Hard court',
+        'Artificial grass',
+        'Wood',
+        'Sand',
+        'Other',
+      ])
+      expect(options.map((option) => option.querySelector('.lead svg') !== null)).toEqual([
+        false,
+        ...Array.from({ length: 8 }, () => true),
+      ])
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+      expect(screen.getByRole('listbox', { name: 'Surface' })).toHaveStyle({ maxHeight: 'none' })
+    })
+
+    it('names an other surface, and sends null when the name is left empty', async () => {
+      const { user, store, dialog } = await openKurt5()
+      expect(dialog.queryByLabelText('Surface name')).not.toBeInTheDocument()
+
+      await pickSurface(user, 'Concrete', 'Other')
+      expect(dialog.getByText('Optional. Customers see it beside the court.')).toBeInTheDocument()
+      fireEvent.change(dialog.getByLabelText('Surface name'), { target: { value: '  Tartan ' } })
+      await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+      await dialogClosed()
+      expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([
+        expect.objectContaining({ surface: 'other', surfaceName: 'Tartan' }),
+      ])
+      expect(card('Courts for tenis').getByRole('button', { name: /^Kurt 5.*Tartan/ })).toBeInTheDocument()
+    })
+
+    it('sends null for a blank name', async () => {
+      const { user, store, dialog } = await openKurt5()
+      await pickSurface(user, 'Concrete', 'Other')
+      fireEvent.change(dialog.getByLabelText('Surface name'), { target: { value: '   ' } })
+      await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+      await dialogClosed()
+      expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([
+        expect.objectContaining({ surface: 'other', surfaceName: null }),
+      ])
+    })
+
+    it('drops the field and the name on a move off other, even a name it would refuse', async () => {
+      const { user, store, dialog } = await openKurt5(storeWithKurt5({ surface: 'other', surfaceName: 'Tartan' }))
+      expect(dialog.getByLabelText('Surface name')).toHaveValue('Tartan')
+
+      fireEvent.change(dialog.getByLabelText('Surface name'), { target: { value: '<b>' } })
+      await user.click(dialog.getByRole('button', { name: 'Save' }))
+      expect(await dialog.findByText('A surface name cannot contain < or >.')).toBeInTheDocument()
+      expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([])
+
+      await pickSurface(user, 'Other', 'Clay')
+      expect(dialog.queryByLabelText('Surface name')).not.toBeInTheDocument()
+      await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+      await dialogClosed()
+      expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([
+        expect.objectContaining({ surface: 'clay', surfaceName: null }),
+      ])
+    })
+
+    it('refuses a name over the limit', async () => {
+      const { user, store, dialog } = await openKurt5()
+      await pickSurface(user, 'Concrete', 'Other')
+      fireEvent.change(dialog.getByLabelText('Surface name'), { target: { value: 'x'.repeat(41) } })
+      await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+      expect(await dialog.findByText('The text is too long.')).toBeInTheDocument()
+      expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([])
+    })
+
+    it('opens an unnamed other court with an empty field and saves it unchanged', async () => {
+      const { user, store, dialog } = await openKurt5(storeWithKurt5({ surface: 'other', surfaceName: null }))
+      expect(dialog.getByLabelText('Surface name')).toHaveValue('')
+
+      await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+      await dialogClosed()
+      expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([
+        expect.objectContaining({ surface: 'other', surfaceName: null }),
+      ])
+      expect(card('Courts for tenis').getByRole('button', { name: /^Kurt 5.*· other ·/ })).toBeInTheDocument()
+    })
+
+    it('puts the api refusing the name on the field', async () => {
+      const { user, store, dialog } = await openKurt5(storeWithKurt5({ surface: 'other', surfaceName: 'Tartan' }))
+      store.fail.next = { status: 400, code: 'SURFACE_NAME_NOT_OTHER' }
+      await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+      expect(await dialog.findByText('A surface name goes with the surface Other only.')).toBeInTheDocument()
+    })
   })
 
   it('adds a court open only in its season', async () => {

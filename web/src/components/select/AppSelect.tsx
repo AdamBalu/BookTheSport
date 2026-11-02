@@ -28,6 +28,8 @@ type AppSelectProps<V extends string> = {
   large?: boolean
   // The search field on top however short the list is (a list of people grows: mockup screen-component-dropdown).
   alwaysSearch?: boolean
+  // Every option in view on open, with no scrolling inside the popover.
+  uncapped?: boolean
   disabled?: boolean
   invalid?: boolean
 }
@@ -58,6 +60,7 @@ export const AppSelect = <V extends string>({
   onSurface = false,
   large = false,
   alwaysSearch = false,
+  uncapped = false,
   disabled = false,
   invalid = false,
 }: AppSelectProps<V>) => {
@@ -139,6 +142,7 @@ export const AppSelect = <V extends string>({
         activeIndex={activeIndex}
         sheet={sheet}
         focusable={!searchable}
+        uncapped={uncapped}
         onPick={pick}
         onHover={setActiveIndex}
         onKeyDown={onKeyDown}

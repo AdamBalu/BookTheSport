@@ -411,6 +411,8 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T10: `surfaceColumn` in `config-rules.ts` refuses at check everything that could reach `catalogue_resource_surface_name` or the DTO's rules: `surface_name` beside a known surface or **an empty `surface`** (null surface, which §11.2's table doesn't name), `<`, `>` and control characters. The column is `surface_name`, or `surface` when the free text came from there. A tab or line break is refused rather than folded as `PlainName` folds it: the format lets them through for notes, and a blocker names the row.
 - T10: `racket=true` with a doubtful name is a custom racket sport, as §11.2's "no preset" reads.
 - T10: alias `kluziste` added for "Kluziště"; §7.2's `klusiste` misses the real word. `SPORT_ALIASES` only: the backfill and `sport-aliases-v1.ts` stay frozen, so an existing "Kluziště" stays custom until an admin picks. The "every frozen pair still present" check needed no change.
+- T8: moving off `Jiný` empties the form's `surfaceName` and clears its error, so a refused text in a hidden field can't block the save, and coming back to `Jiný` starts empty. `Timeline.tsx`, `DayGrid.tsx` and `ResourceSelect.tsx` needed no change: their DTOs already carry `surfaceName`, and all three read `useCourtAttributes`.
+- T8: the `.seg` Umístění buttons and the `.toggle` are 40 px and 28 px in the frames; `Segment` and `ToggleSwitch` already give 44 px targets, measured in the browser. No change to either.
 
 ### Deviations
 
@@ -425,6 +427,8 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T3: `test-customer` gets the repo's 404 on the staff routes, not §15's 403: `expectStaffProtected` pins the unknown-route answer for anyone without a membership (XC-3). Reception gets the 403.
 - T3: the quote case is its own spec, `api/test/pricing/named-surface.e2e-spec.ts`, not a case in `quotes.e2e-spec.ts`: it moves courts and publishes lists, which that suite's shared seed can't take. `surfacesOf` is a web function, so T3 pins the api's side, `ActivityDto.surfaces`.
 - T7: `sportChoice.tsx`, not `.ts`, as `sportOptions` carries each option's icon. Stack 106 as dispatched, not the plan's 105. `ResourcesView.test.tsx`, `FormTextField`, `FormSelectField` and `AppSelect` change beyond the plan's file list, and the `admin-resources.spec.ts` create step now picks Jiný sport, more than a label.
+- T8: the shared select list stops at 236 px, which would hide four of Povrch's nine rows, `Jiný` among them, with nothing showing the list goes on. G-SP5 draws all nine, so `AppSelect` and `FormSelectField` gain `uncapped`, used only by Povrch. On a short window MUI's popover paper still bounds it and shifts it up; the desktop dialog at 620 px keeps every row reachable.
+- T8: beyond §10's copy, `catalogue.resource.surfaceNameMarkup` ("Název povrchu nesmí obsahovat znaky < a >.") under the field. T3's api refuses `<` and `>` with `VALIDATION_FAILED`, which would otherwise be only a generic toast with nothing pointing at the field.
 
 ### Tradeoffs
 

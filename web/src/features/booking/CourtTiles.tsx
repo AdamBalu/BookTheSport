@@ -5,7 +5,7 @@ import { Button } from 'src/components/Button'
 import { CheckIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
-import { capitalize } from 'src/utils/capitalize'
+import { courtSurfaceLabel } from 'src/utils/surfaceLabel'
 
 import { CourtDrawing } from './CourtDrawing'
 import { COURT_TILE_ATTRIBUTE, courtGroups } from './courtHighlight'
@@ -61,7 +61,7 @@ export const CourtTiles = ({ courts, count, failed, retrying, onRetry, picked, o
         </GroupHead>
       )}
       <Tiles>
-        {inGroup.map(({ id, name, surface }) => {
+        {inGroup.map(({ id, name, surface, surfaceName }) => {
           const on = picked.includes(id)
           return (
             <Tile
@@ -85,7 +85,7 @@ export const CourtTiles = ({ courts, count, failed, retrying, onRetry, picked, o
               {anySurface && (
                 <TileSurface>
                   {surface
-                    ? capitalize(t(`catalogue.surface.${surface}`), i18n.language)
+                    ? courtSurfaceLabel({ surface, surfaceName }, t, i18n.language)
                     : t('catalogue.resource.surfaceNone')}
                 </TileSurface>
               )}

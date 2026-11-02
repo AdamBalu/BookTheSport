@@ -17,6 +17,7 @@ type FormSelectFieldProps<T extends FieldValues, V extends string> = {
   hint?: string
   placeholder?: string
   icon?: ReactNode
+  uncapped?: boolean
   disabled?: boolean
 }
 
@@ -33,6 +34,7 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
   hint,
   placeholder,
   icon,
+  uncapped,
   disabled,
 }: FormSelectFieldProps<T, V>) => (
   <Controller
@@ -53,6 +55,7 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
           options={options}
           placeholder={placeholder}
           icon={icon}
+          uncapped={uncapped}
           disabled={disabled}
           invalid={fieldState.error !== undefined}
         />

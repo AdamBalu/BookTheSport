@@ -5,8 +5,9 @@ import {
   ResourcesCreateBody,
   resourcesCreateBodyActivityIdsMax,
   resourcesCreateBodyNameMax,
+  resourcesCreateBodySurfaceNameMax,
 } from 'src/api/zod/catalogue/catalogue.zod'
-import { plainName } from 'src/utils/plainText'
+import { plainName, plainText } from 'src/utils/plainText'
 
 import type { CreateResourceDto, ResourceDto } from 'src/api/model'
 
@@ -15,6 +16,17 @@ export const NO_SURFACE = 'none'
 export const SURFACE_CHOICES = [NO_SURFACE, ...Object.values(CourtSurface)] as const
 
 const PLACEMENTS = ['outdoor', 'indoor'] as const
+
+// Blank is no name. Customers read it beside a court, so the api refuses markup in it.
+const surfaceName = z
+  .string()
+  .transform((name) => name.normalize('NFC').trim())
+  .pipe(
+    plainText(resourcesCreateBodySurfaceNameMax).refine(
+      (name) => !/[<>]/.test(name),
+      'catalogue.resource.surfaceNameMarkup',
+    ),
+  )
 
 // The court dialog (G3); the season is two days of the year (MMDD) while "Jen v sezóně" is on.
 export const resourceSchema = ResourcesCreateBody.pick({ floodlights: true })
@@ -25,6 +37,7 @@ export const resourceSchema = ResourcesCreateBody.pick({ floodlights: true })
       .min(1, 'catalogue.resource.activitiesRequired')
       .max(resourcesCreateBodyActivityIdsMax, 'catalogue.resource.activitiesTooMany'),
     surface: z.enum(SURFACE_CHOICES),
+    surfaceName,
     placement: z.enum(PLACEMENTS),
     seasonal: z.boolean(),
     seasonStart: z.number().nullable(),
@@ -49,6 +62,7 @@ export const toResourceValues = (resource: ResourceDto | null, activityId: strin
   name: resource?.name ?? '',
   activityIds: resource?.activityIds ?? [activityId],
   surface: resource?.surface ?? NO_SURFACE,
+  surfaceName: resource?.surfaceName ?? '',
   placement: resource?.indoor ? 'indoor' : 'outdoor',
   floodlights: resource?.floodlights ?? false,
   seasonal: (resource?.season ?? null) !== null,
@@ -62,6 +76,7 @@ export const resourceBody = (values: ResourceValues): CreateResourceDto => {
     name: values.name.trim(),
     activityIds: values.activityIds,
     surface: values.surface === NO_SURFACE ? null : values.surface,
+    surfaceName: values.surface === 'other' && values.surfaceName !== '' ? values.surfaceName : null,
     indoor: values.placement === 'indoor',
     floodlights: values.floodlights,
     season: values.seasonal && start !== null && end !== null ? { startMmdd: start, endMmdd: end } : null,
