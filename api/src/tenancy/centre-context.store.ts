@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { ClsService, ClsStore } from 'nestjs-cls'
 
 import { CentreStatus, Currency } from '../../generated/prisma'
+import { CentreModuleSet } from './centre-modules'
 
 /** The centre a request was resolved to (XC-4). Platform data only: no personal data, safe to log. */
 export interface ResolvedCentre {
@@ -20,6 +21,8 @@ export interface ResolvedCentre {
    * prefix mode it is `<slug>.<first CENTRE_BASE_DOMAINS entry>`.
    */
   webHost: string
+  /** What this centre has (centre modules design §3), cached with the centre: other replicas follow within 60 s. */
+  modules: CentreModuleSet
 }
 
 interface TenancyClsStore extends ClsStore {

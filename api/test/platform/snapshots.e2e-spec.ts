@@ -26,10 +26,11 @@ import { SnapshotManifest } from '../../src/platform/snapshots/snapshot-manifest
 import { SnapshotsModule } from '../../src/platform/snapshots/snapshots.module'
 import { SnapshotStore } from '../../src/platform/snapshots/store/snapshot-store'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { moduleSetOf } from '../../src/tenancy/centre-modules'
 import { createTestApp } from '../create-app'
 import { ownerDb } from '../test-db'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
-import { inCentre, seedTestCentres } from '../utils/centre.utils'
+import { ALL_MODULES_ON, inCentre, seedTestCentres } from '../utils/centre.utils'
 
 const { jih, sever } = CENTRE_IDS
 const snapshotsUrl = (centreId: string) => `/${PLATFORM_TAG}/centres/${centreId}/snapshots`
@@ -523,6 +524,20 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
           newValues: { centreId: jih, snapshotId, status: 'running' },
         }),
       ])
+      await reactivate(db, jih)
+    })
+
+    it('brings the module set back with its data (centre modules design §4.1)', async () => {
+      await db.centre.update({ where: { id: jih }, data: { moduleCredit: false } })
+      const { id: snapshotId } = await exportCentre(jih)
+      await db.centre.update({ where: { id: jih }, data: { moduleCredit: true } })
+      await suspend(db, jih)
+
+      expect((await restore(snapshotId)).status).toBe('completed')
+      const centre = await db.centre.findUniqueOrThrow({ where: { id: jih } })
+      expect(moduleSetOf(centre)).toEqual({ ...ALL_MODULES_ON, credit: false })
+
+      await db.centre.update({ where: { id: jih }, data: { moduleCredit: true } })
       await reactivate(db, jih)
     })
 

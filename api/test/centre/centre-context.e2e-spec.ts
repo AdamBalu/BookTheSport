@@ -6,7 +6,7 @@ import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from '../../src/centre
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
 import { createTestApp } from '../create-app'
-import { centreUrl, inCentre, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
+import { ALL_MODULES_ON, centreUrl, inCentre, seedTestCentres, TEST_BASE_DOMAIN } from '../utils/centre.utils'
 import { BASE_ACCENT_PALETTE } from '../utils/look.fixtures'
 
 const CONTEXT_PATH = `/${CENTRE_CONTEXT_TAG}`
@@ -80,6 +80,7 @@ const NO_OFFERS = {
   voucherCodes: false,
   discountCodes: false,
   racketSport: false,
+  documentGroup: false,
 }
 
 const JIH = {
@@ -94,6 +95,7 @@ const JIH = {
   timezone: 'Europe/Prague',
   look: JIH_LOOK,
   offers: NO_OFFERS,
+  modules: ALL_MODULES_ON,
 }
 
 const SEVER = {
@@ -108,6 +110,7 @@ const SEVER = {
   timezone: 'Europe/Bratislava',
   look: SEVER_LOOK,
   offers: NO_OFFERS,
+  modules: ALL_MODULES_ON,
 }
 
 const SKRIPT = {
@@ -122,6 +125,7 @@ const SKRIPT = {
   timezone: 'Europe/Prague',
   look: SKRIPT_LOOK,
   offers: NO_OFFERS,
+  modules: ALL_MODULES_ON,
 }
 
 const CENTRE_NOT_FOUND = { statusCode: 404, code: 'CENTRE_NOT_FOUND', message: 'No centre is served at this address.' }
@@ -279,6 +283,7 @@ describe('CentreContextController', () => {
         timezone: 'Europe/Prague',
         look: null,
         offers: NO_OFFERS,
+        modules: ALL_MODULES_ON,
       })
     })
   })
@@ -297,7 +302,7 @@ describe('CentreContextController', () => {
         `${SCRIPT_PREFIX}{"id":"${CENTRE_IDS.skript}","slug":"skript",` +
           '"name":"Sportcentrum \\u003cscript\\u003ealert(1)\\u003c/script\\u003e","status":"active",' +
           '"suspended":false,"prelive":false,"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
-          `"look":${JSON.stringify(SKRIPT_LOOK)},"offers":${JSON.stringify(NO_OFFERS)}};`,
+          `"look":${JSON.stringify(SKRIPT_LOOK)},"offers":${JSON.stringify(NO_OFFERS)},"modules":${JSON.stringify(ALL_MODULES_ON)}};`,
       )
       expect(res.text).not.toContain('</script')
       expect(JSON.parse(res.text.slice(SCRIPT_PREFIX.length, -1))).toEqual(SKRIPT)

@@ -3,6 +3,8 @@ import { INestApplication } from '@nestjs/common'
 import { seedDefaultBookingRules } from '../../prisma/seed/booking.seed'
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { CentreModuleColumns, CentreModuleSet } from '../../src/tenancy/centre-modules'
+import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
 import { ownerDb } from '../test-db'
 
 /** CENTRE_BASE_DOMAINS in test/config/.env.test. */
@@ -20,6 +22,29 @@ export async function seedTestCentres(app: INestApplication): Promise<ExtendedPr
   await seedCentres(db)
   await seedDefaultBookingRules(db)
   return db
+}
+
+/** What every seeded centre and every new one has (centre modules design §2, 1). */
+export const ALL_MODULES_ON: CentreModuleSet = {
+  reservations: true,
+  passes: true,
+  vouchers: true,
+  credit: true,
+  onlinePayments: true,
+  studentStatus: true,
+  benefitCards: true,
+  checkIn: true,
+}
+
+/** A raw flag write, as only a test and the platform route make, seen by the next request. */
+export async function setCentreModules(
+  app: INestApplication,
+  db: ExtendedPrismaClient,
+  centreId: string,
+  flags: Partial<CentreModuleColumns>,
+): Promise<void> {
+  const centre = await db.centre.update({ where: { id: centreId }, data: flags })
+  app.get(CentreResolver).invalidateCentre(centre)
 }
 
 /** A transaction of the owner client, as `$transaction` hands it to its callback. */

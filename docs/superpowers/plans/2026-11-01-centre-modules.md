@@ -562,8 +562,18 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 
 - Design: `stena` has Online platby on, beyond the card's list, as "a customer can buy a 10× pass" needs a way to pay online. Kredit, Poukazy and Benefit cards are off, proving each hides.
 - Design: the entry routes stay open at an all-on centre, used by no screen, because restricting them to Rezervace off adds a condition with nothing to protect. Eligibility already excludes bookable allowances there.
+- T1: `getResolved` hands the boot data the resolved set, not the row it just read. The screens and `CentreModuleGuard` then answer from one cached value, so a tab can't show a section whose routes the guard still answers, or the reverse, for those 60 s.
+- T1: `effectiveCheckInMode` is typed on the generated `CheckInMode`, as `CheckInModeValue` lives in `booking/`, which the pure file can't import. Both are the same three values.
+- T1: `MODULE_COLUMNS_SELECT` joins `centre-modules.ts`: the resolver's `select` beside the row type it fills, and the place T4 reads the same columns from.
+- T1: test helpers `ALL_MODULES_ON` and `setCentreModules` in `test/utils/centre.utils.ts`. A flag written outside them needs its own `invalidateCentre`, as the resolver caches for 60 s. T2's sweep can use them.
 
 ### Deviations
+
+- T1: `requireModule` is in `src/tenancy/require-module.ts`, not `centre-modules.ts`. It throws `AppException`, and `centre-modules-pure` (§15) forbids that import.
+- T1: `ErrorCodeEnum.MODULE_OFF` landed here rather than in T2, because `requireModule` throws it. T2 keeps the guard and the web's `errors.MODULE_OFF`. Nothing answers it until T2, so the missing copy shows nowhere.
+- T1: ERD `Design choices` gains only "Module flags are columns" (Choice 127). The other two lines of §4.3 describe the entry columns and land with their schema change in T6.
+- T1: `web/src/test/fixtures/centre-context.ts` gains `modules` and `documentGroup`, ahead of T11. The regenerated type requires both, so without them the web's `ts:check` is red from this commit until Batch D.
+- T1: the spec's other pinned boot-data readers also gained the new fields: `test/tenancy/suspended-centre.e2e-spec.ts`, and `modules` on the hand-built `ResolvedCentre` of `customer-bookings-reader`, `personal-data-access` and `files`. Not in the plan's file list.
 
 ### Tradeoffs
 

@@ -67,6 +67,14 @@ module.exports = {
       },
     },
     {
+      name: 'centre-modules-pure',
+      comment:
+        'centre modules design §15: the module set and its rules are pure, read by the guard, the jobs and the import alike. What throws sits beside it in require-module.ts.',
+      severity: 'error',
+      from: { path: '^src/tenancy/centre-modules\\.ts$' },
+      to: { path: '^(src/(?!tenancy/centre-modules)|node_modules/@nestjs)' },
+    },
+    {
       name: 'keycloak-admin-only-from-staff',
       comment:
         'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3). The identity mirror and customer data have their own, narrower rules below.',

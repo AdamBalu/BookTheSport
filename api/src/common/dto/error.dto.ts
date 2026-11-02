@@ -252,6 +252,8 @@ export enum ErrorCodeEnum {
   // sport presets design §5: a preset carries its own racket mark, and a surface name goes with `other` only.
   ACTIVITY_RACKET_NOT_CUSTOM = 'ACTIVITY_RACKET_NOT_CUSTOM',
   SURFACE_NAME_NOT_OTHER = 'SURFACE_NAME_NOT_OTHER',
+  // centre modules design §7: a route that isn't there for this centre.
+  MODULE_OFF = 'MODULE_OFF',
 }
 
 export class ErrorDto {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 
 import { Centre, CentreStatus, Currency, Language } from '../../generated/prisma'
 import { SiteLook, SiteLookMapper } from '../site/look/site-look.mapper'
+import { CentreModuleSet } from '../tenancy/centre-modules'
 import { CentreContextDto, CentreOffersDto } from './centre-context.dto'
 import { CentreStatusEnum, CurrencyEnum, LanguageEnum } from './centre-context.enum'
 
@@ -27,7 +28,11 @@ const SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g
 export class CentreContextMapper {
   constructor(private readonly looks: SiteLookMapper) {}
 
-  mapCentreContextToDto(centre: Centre & { site: SiteLook | null }, offers: CentreOffersDto): CentreContextDto {
+  mapCentreContextToDto(
+    centre: Centre & { site: SiteLook | null },
+    offers: CentreOffersDto,
+    modules: CentreModuleSet,
+  ): CentreContextDto {
     return {
       id: centre.id,
       slug: centre.slug,
@@ -40,6 +45,7 @@ export class CentreContextMapper {
       timezone: centre.timezone,
       look: centre.site ? this.looks.mapCentreLookToDto(centre.site) : null,
       offers,
+      modules: { ...modules },
     }
   }
 

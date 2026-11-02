@@ -19,6 +19,17 @@ export const jihCentre: CentreContextDto = {
     voucherCodes: true,
     discountCodes: true,
     racketSport: true,
+    documentGroup: true,
+  },
+  modules: {
+    reservations: true,
+    passes: true,
+    vouchers: true,
+    credit: true,
+    onlinePayments: true,
+    studentStatus: true,
+    benefitCards: true,
+    checkIn: true,
   },
   look: {
     fontPair: 'manrope',
@@ -56,6 +67,7 @@ export const vouchersOnlyCentre: CentreContextDto = {
     voucherCodes: false,
     discountCodes: false,
     racketSport: true,
+    documentGroup: false,
   },
 }
 
@@ -68,6 +80,7 @@ export const noOffersCentre: CentreContextDto = {
     voucherCodes: false,
     discountCodes: false,
     racketSport: true,
+    documentGroup: false,
   },
 }
 

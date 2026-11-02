@@ -395,6 +395,31 @@ describe('Tenancy invariants', () => {
     expect(privileges).toEqual({ sel: true, ins: false, upd: false, del: false })
   })
 
+  it('bts_app cannot write the module flags, column by column (centre modules design §16)', async () => {
+    const rows = await db.$queryRaw<{ column_name: string; upd: boolean; ins: boolean }[]>`
+      SELECT column_name,
+             has_column_privilege('bts_app', 'centre', column_name, 'UPDATE') AS upd,
+             has_column_privilege('bts_app', 'centre', column_name, 'INSERT') AS ins
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'centre' AND column_name LIKE 'module\\_%'
+      ORDER BY column_name`
+    expect(rows).toEqual(
+      [
+        'module_benefit_cards',
+        'module_check_in',
+        'module_credit',
+        'module_online_payments',
+        'module_passes',
+        'module_reservations',
+        'module_student_status',
+        'module_vouchers',
+      ].map((column_name) => ({ column_name, upd: false, ins: false })),
+    )
+    await expect(
+      asAppIn(db, null, (tx) => tx.$executeRaw`UPDATE centre SET module_credit = false WHERE slug = 'jih'`),
+    ).rejects.toThrow(/permission denied/)
+  })
+
   describe('identity and customer tables', () => {
     const SUBJECT = 'invariants-subject-1'
 

@@ -17,7 +17,14 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../../src/tenancy/centre-context.store'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
-import { asApp as asAppIn, centreUrl, inCentre as inCentreAs, OwnerTx, seedTestCentres } from '../utils/centre.utils'
+import {
+  ALL_MODULES_ON,
+  asApp as asAppIn,
+  centreUrl,
+  inCentre as inCentreAs,
+  OwnerTx,
+  seedTestCentres,
+} from '../utils/centre.utils'
 
 const FILES = `/${FILES_TAG}`
 const LOGO_ID = SITE_DOCUMENT_IDS.jihLogo
@@ -558,6 +565,7 @@ describe('FilesController', () => {
         currency: 'CZK',
         status: 'active',
         webHost: 'jih.bookthesport.test',
+        modules: ALL_MODULES_ON,
       }
       const asJihRequest = <T>(fn: () => Promise<T>) =>
         cls.run(() => {

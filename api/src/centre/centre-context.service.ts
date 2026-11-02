@@ -7,6 +7,7 @@ import { RACKET_PRESETS } from '../catalogue/presets/sport-presets'
 import { IMAGE_DOCUMENT_SELECT } from '../documents/image.mapper'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
+import { CentreModuleSet } from '../tenancy/centre-modules'
 import { CentreContextDto, CentreOffersDto } from './centre-context.dto'
 import { CentreContextMapper } from './centre-context.mapper'
 
@@ -30,16 +31,20 @@ export class CentreContextService {
     return this.mapper.mapCentreContextToScript(centre ? await this.getResolved(centre) : null)
   }
 
-  private async getResolved({ id }: ResolvedCentre): Promise<CentreContextDto> {
+  /** `modules` is the resolved set, not this row's: the screens and the guard answer from the same cached value. */
+  private async getResolved({ id, modules }: ResolvedCentre): Promise<CentreContextDto> {
     const centre = await this.txHost.tx.centre.findUniqueOrThrow({
       where: { id },
       include: { site: { include: { logoDocument: { select: IMAGE_DOCUMENT_SELECT } } } },
     })
-    return this.mapper.mapCentreContextToDto(centre, await this.offersOf(centre.timezone))
+    return this.mapper.mapCentreContextToDto(centre, await this.offersOf(centre.timezone, modules), modules)
   }
 
-  /** One statement on every page load. A voucher's balance is what its account's entries owe it, so a negative sum. */
-  private async offersOf(timezone: string): Promise<CentreOffersDto> {
+  /**
+   * One statement on every page load. A voucher's balance is what its account's entries owe it, so a negative sum.
+   * Each flag ANDs its module after the statement, so every reader of `offers` follows (centre modules design §2, 25).
+   */
+  private async offersOf(timezone: string, modules: CentreModuleSet): Promise<CentreOffersDto> {
     const today = todayIn(timezone)
     const [row] = await this.txHost.tx.$queryRaw<(Omit<CentreOffersDto, 'voucherCodes'> & { held: boolean })[]>`
       WITH live AS (
@@ -79,9 +84,21 @@ export class CentreContextService {
                 JOIN catalogue_resource r ON r.centre_id = l.centre_id AND r.id = l.resource_id
               WHERE l.centre_id = a.centre_id AND l.activity_id = a.id AND r.deleted_at IS NULL AND r.archived_at IS NULL
             )
-        ) AS "racketSport"`
+        ) AS "racketSport",
+        EXISTS (
+          SELECT 1 FROM pricing_customer_group g
+          WHERE g.centre_id = app_current_centre_id() AND g.deleted_at IS NULL AND g.archived_at IS NULL
+            AND g.join_rule = 'desk_verified' AND g.validity_kind = 'document'
+        ) AS "documentGroup"`
     if (!row) throw new Error('A row of EXISTS always answers.')
-    const { passes, memberships, vouchers, held, discountCodes, racketSport } = row
-    return { passes, memberships, vouchers, voucherCodes: vouchers || held, discountCodes, racketSport }
+    return {
+      passes: modules.passes && row.passes,
+      memberships: modules.passes && row.memberships,
+      vouchers: modules.vouchers && row.vouchers,
+      voucherCodes: modules.vouchers && (row.vouchers || row.held),
+      discountCodes: modules.vouchers && row.discountCodes,
+      racketSport: modules.reservations && row.racketSport,
+      documentGroup: modules.studentStatus && row.documentGroup,
+    }
   }
 }

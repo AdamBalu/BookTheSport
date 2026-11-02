@@ -269,6 +269,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 - **CHK-2 (P1)** Reception scans the code with the tablet's or phone's camera in the browser. One action checks the customer in and shows whether anything is unpaid or needs verifying, such as a student card or a benefit card.
 - **CHK-3 (P1)** Check-in also works from the customer card or the calendar without a code.
 - **CHK-4 (P6)** Turnstiles and doors that open on the same code, through the local box.
+- **CHK-5 (after P3)** With Rezervace off, a customer shows an entry code; reception's scan takes one entry off a pass, or records a valid membership. Several options: reception picks from a dropdown. A second entry the same day asks first. Reception can undo it the same day. Not available at a self check-in tablet.
 
 ### 4.9 Payments (PAY)
 
@@ -291,7 +292,7 @@ The model generalises the price lists of real centres. At Centrum Viktoria, pric
 ### 4.11 Passes, memberships and vouchers (PAS, MEM, VOU)
 
 - **PAS-1 (P3)** A **pass** is a product a centre defines: one or more services with a number of uses each (such as 5× squash plus 1× sauna plus 2× tennis), optional time-limited validity, and a price.
-- **PAS-2 (P3)** Passes are sold online and at the desk, and are used as a payment method when booking. A pass covers whole uses of the matching service; a longer booking draws more uses **(call)**.
+- **PAS-2 (P3)** Passes are sold online and at the desk, and are used as a payment method when booking. A pass covers whole uses of the matching service; a longer booking draws more uses **(call)**. With Rezervace off, every service of a pass is drawn at the desk.
 - **PAS-3 (P3)** The holder can use a pass; family members can use it once they exist (P4) **(call)**. Remaining uses and validity show on the customer card and in the account.
 - **MEM-1 (P3)** A **membership** is a period product (monthly or yearly) that grants a customer group, and with it member prices. It can also grant booking further ahead, or a number of free hours per period.
 - **MEM-2 (P3)** Membership renewal in version 1 is manual, with an e-mail reminder before expiry. Automatic renewal with a stored card follows later **(call)**.
@@ -344,6 +345,14 @@ A benefit card provider pays the centre per visit. The partner contract is betwe
 - **PLT-2 (P1)** Suspend and reactivate a centre.
 - **PLT-3 (P1)** Export and restore a single centre's data (XC-6).
 - **PLT-4 (P9)** An onboarding wizard for centres and billing for the service itself. Imports from old systems are no longer here: they are needed before the first centre goes live (XC-27).
+
+### 4.18 Centre modules (MOD)
+
+- **MOD-1 (after P3)** The platform operator sets which modules a centre has: Rezervace, Permanentky a členství, Poukazy a slevové kódy, Kredit, Online platby, Studentský status, Benefitní karty, Check-in. All on by default. Centre admins have no switches and don't see what is off.
+- **MOD-2 (after P3)** Rezervace or Permanentky stays on; Benefitní karty need Rezervace and Check-in. Everything else stands alone.
+- **MOD-3 (after P3)** A switched-off module disappears from every screen and the api refuses its routes, including public ones.
+- **MOD-4 (after P3)** Switching off refuses while something is live, and says what: upcoming and unclosed bookings, unpaid items, unspent passes, valid memberships, voucher and credit balances, payments and refunds in progress, unconfirmed benefit cards. Switching on restores everything.
+- **MOD-5 (after P3)** Money, retention and erasure run whatever is off; a customer's data copy keeps old data.
 
 ## 5. Non-functional requirements
 

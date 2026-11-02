@@ -6,6 +6,7 @@ import { Request } from 'express'
 import { AppConfigService } from '../config/app-config.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { ResolvedCentre } from './centre-context.store'
+import { MODULE_COLUMNS_SELECT, moduleSetOf } from './centre-modules'
 import { getPathPrefixSlug } from './centre-path-prefix.middleware'
 
 /** Same format as the `centre_slug_format` CHECK: a slug that fails it never reaches the database. */
@@ -79,10 +80,18 @@ export class CentreResolver {
 
     beforeLookup?.()
     const generation = this.generations.get(key) ?? 0
-    const centre = await this.txHost.tx.centre.findFirst({
+    const row = await this.txHost.tx.centre.findFirst({
       where: { ...lookup, deletedAt: null },
-      select: { id: true, slug: true, timezone: true, currency: true, status: true },
+      select: { id: true, slug: true, timezone: true, currency: true, status: true, ...MODULE_COLUMNS_SELECT },
     })
+    const centre: CentreRow | null = row && {
+      id: row.id,
+      slug: row.slug,
+      timezone: row.timezone,
+      currency: row.currency,
+      status: row.status,
+      modules: moduleSetOf(row),
+    }
     if ((this.generations.get(key) ?? 0) !== generation) return centre
     const expiresAt = now + CACHE_TTL_MS
     this.hits.delete(key)

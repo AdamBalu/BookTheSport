@@ -4,11 +4,13 @@ import request from 'supertest'
 import { Product } from '../../generated/prisma'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
+import { PRICING_IDS } from '../../prisma/seed/pricing.seed'
 import { CentreOffersDto } from '../../src/centre/centre-context.dto'
 import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from '../../src/centre/config'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createCode } from '../products/code-fixtures'
 import { saleFixtures } from '../products/sale-fixtures'
-import { centreUrl } from '../utils/centre.utils'
+import { centreUrl, setCentreModules } from '../utils/centre.utils'
 import { bookingSpecApp } from '../utils/my-bookings.utils'
 
 const NOTHING = {
@@ -19,6 +21,7 @@ const NOTHING = {
   discountCodes: false,
   // Not a product: the seeded racket sports stay whatever each case does to what is on sale.
   racketSport: true,
+  documentGroup: false,
 }
 const JANA = PEOPLE_IDS.jihCustomer
 const PAST = new Date('2020-01-01')
@@ -26,10 +29,12 @@ const PAST = new Date('2020-01-01')
 describe('the offers on the centre context', () => {
   let app: INestApplication
   let fixtures: ReturnType<typeof saleFixtures>
+  let db: ExtendedPrismaClient
 
   beforeAll(async () => {
     const spec = await bookingSpecApp()
     app = spec.app
+    db = spec.db
     fixtures = saleFixtures(app, spec.db)
   })
 
@@ -50,6 +55,7 @@ describe('the offers on the centre context', () => {
       await tx.product.updateMany({ data: { status: 'archived' } })
       await tx.giftVoucher.updateMany({ where: { voidedAt: null }, data: { voidedAt: new Date() } })
       await tx.discountCode.updateMany({ where: { archivedAt: null }, data: { archivedAt: new Date() } })
+      await tx.customerGroup.updateMany({ where: { validityKind: 'document' }, data: { archivedAt: new Date() } })
     }),
   )
 
@@ -145,6 +151,85 @@ describe('the offers on the centre context', () => {
 
     await set({ maxUses: null, archivedAt: new Date() })
     await expect(offersOf()).resolves.toEqual(NOTHING)
+  })
+
+  describe('with a module off (centre modules design §2, 25)', () => {
+    const everythingOnSale = async () => {
+      await fixtures.mix8()
+      await fixtures.membership()
+      await fixtures.voucher()
+      await createCode(app, { kind: 'percent', value: 2000 })
+      await fixtures.onJih((tx) =>
+        tx.customerGroup.update({ where: { id: PRICING_IDS.groups.studenti }, data: { archivedAt: null } }),
+      )
+    }
+    const EVERYTHING = {
+      passes: true,
+      memberships: true,
+      vouchers: true,
+      voucherCodes: true,
+      discountCodes: true,
+      racketSport: true,
+      documentGroup: true,
+    }
+
+    afterEach(() =>
+      setCentreModules(app, db, CENTRE_IDS.jih, {
+        modulePasses: true,
+        moduleVouchers: true,
+        moduleStudentStatus: true,
+      }),
+    )
+
+    it('takes passes and memberships off with Permanentky', async () => {
+      await everythingOnSale()
+      await expect(offersOf()).resolves.toEqual(EVERYTHING)
+      await setCentreModules(app, db, CENTRE_IDS.jih, { modulePasses: false })
+      await expect(offersOf()).resolves.toEqual({ ...EVERYTHING, passes: false, memberships: false })
+    })
+
+    it('takes vouchers, voucher codes and discount codes off with Poukazy', async () => {
+      await everythingOnSale()
+      await setCentreModules(app, db, CENTRE_IDS.jih, { moduleVouchers: false })
+      await expect(offersOf()).resolves.toEqual({
+        ...EVERYTHING,
+        vouchers: false,
+        voucherCodes: false,
+        discountCodes: false,
+      })
+    })
+
+    it('takes a voucher that still holds money off as a code with Poukazy, and brings it back', async () => {
+      await voucherSoldThenArchived()
+      await setCentreModules(app, db, CENTRE_IDS.jih, { moduleVouchers: false })
+      await expect(offersOf()).resolves.toEqual(NOTHING)
+      await setCentreModules(app, db, CENTRE_IDS.jih, { moduleVouchers: true })
+      await expect(offersOf()).resolves.toEqual({ ...NOTHING, voucherCodes: true })
+    })
+
+    // Senioři 65+ is seeded desk verified but permanent, and stays live throughout: only a document counts.
+    it('names a live document group, and not with Studentský status off or once it is archived', async () => {
+      const setArchived = (archivedAt: Date | null) =>
+        fixtures.onJih((tx) =>
+          tx.customerGroup.update({ where: { id: PRICING_IDS.groups.studenti }, data: { archivedAt } }),
+        )
+
+      await expect(offersOf()).resolves.toEqual(NOTHING)
+      await setArchived(null)
+      await expect(offersOf()).resolves.toEqual({ ...NOTHING, documentGroup: true })
+      await setCentreModules(app, db, CENTRE_IDS.jih, { moduleStudentStatus: false })
+      await expect(offersOf()).resolves.toEqual(NOTHING)
+      await setCentreModules(app, db, CENTRE_IDS.jih, { moduleStudentStatus: true })
+      await expect(offersOf()).resolves.toEqual({ ...NOTHING, documentGroup: true })
+      await setArchived(PAST)
+      await expect(offersOf()).resolves.toEqual(NOTHING)
+    })
+
+    it('touches no other centre', async () => {
+      await everythingOnSale()
+      await setCentreModules(app, db, CENTRE_IDS.jih, { modulePasses: false, moduleVouchers: false })
+      await expect(offersOf('sever')).resolves.toEqual(NOTHING)
+    })
   })
 
   it('carries the same in the boot script', async () => {

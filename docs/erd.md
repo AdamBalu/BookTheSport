@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-02 — data-migration
+Last updated: 2026-11-02 — centre-modules
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -46,6 +46,14 @@ erDiagram
     Language defaultLanguage
     string timezone "IANA, default Europe/Prague"
     timestamptz suspendedAt "nullable; set iff status = suspended (CHECK)"
+    bool moduleReservations "module flags default true (Choice 127)"
+    bool modulePasses
+    bool moduleVouchers
+    bool moduleCredit
+    bool moduleOnlinePayments
+    bool moduleStudentStatus
+    bool moduleBenefitCards
+    bool moduleCheckIn
   }
   CentreSnapshot {
     uuid id PK
@@ -977,7 +985,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 
 | Entity | Table | Purpose | Spec refs |
 |---|---|---|---|
-| Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status and suspension date, currency, language, timezone. It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8 |
+| Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status and suspension date, the eight module flags, currency, language, timezone. It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8, MOD-1 |
 | CentreSnapshot | `platform_centre_snapshot` | **Platform-level.** One export of a single centre: kind, status, schema fingerprint, size, sha256, per-table counts, expiry. The encrypted archive lives in the snapshot store, never in the document store; bts_app has no access. | XC-6, PLT-3, XC-27 |
 | CentreRestore | `platform_centre_restore` | **Platform-level.** One restore of a snapshot into a suspended or absent centre, with its automatic pre-restore snapshot. | XC-6, PLT-3, NFR-10 |
 | CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
@@ -1245,6 +1253,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 124. **A surface name sits beside `other`.** Alternative: per-centre surface rows. Why: pricing, filters and fingerprints read the enum and need not change.
 125. **Old names matched once, by exact normalised alias; `name` untouched; doubtful stays custom.** Alternative: fuzzy matching in the migration. Why: a wrong guess is worse than a generic icon.
 126. **`ExternalRef` is found by `entityId`, not by type and id.** Alternative: the index with `entityType` the design names. Why: a tenant's policy runs first, and `enum_eq` isn't leakproof, so under RLS the type can't be an index condition and that key read every ref of the centre (67 ms at 500 000 refs, against 0.14 ms), on the card and on every erasure.
+127. **Module flags are columns on `Centre`.** Alternative: a 1:1 table or a row per module. Why: the resolver reads this row first anyway, and defaults make existing centres all-on with no backfill.
 
 ## Notes for implementation
 

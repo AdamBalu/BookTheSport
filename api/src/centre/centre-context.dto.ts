@@ -28,6 +28,37 @@ export class CentreOffersDto {
   /** A bookable, live racket sport with a live court: the loader's rally needs one. */
   @ApiProperty()
   racketSport: boolean
+
+  /** A live group a customer joins by showing a document at the desk: the home page's student status line. */
+  @ApiProperty()
+  documentGroup: boolean
+}
+
+/** What this centre has (centre modules design §3). Public, as `offers` is: a flag holds nothing of value. */
+export class CentreModulesDto {
+  @ApiProperty()
+  reservations: boolean
+
+  @ApiProperty()
+  passes: boolean
+
+  @ApiProperty()
+  vouchers: boolean
+
+  @ApiProperty()
+  credit: boolean
+
+  @ApiProperty()
+  onlinePayments: boolean
+
+  @ApiProperty()
+  studentStatus: boolean
+
+  @ApiProperty()
+  benefitCards: boolean
+
+  @ApiProperty()
+  checkIn: boolean
 }
 
 export class CentreContextDto {
@@ -69,4 +100,7 @@ export class CentreContextDto {
   /** What customers are shown at all; a customer's own holdings are shown whatever this says. */
   @ApiProperty({ type: CentreOffersDto })
   offers: CentreOffersDto
+
+  @ApiProperty({ type: CentreModulesDto })
+  modules: CentreModulesDto
 }

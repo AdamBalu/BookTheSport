@@ -65,6 +65,15 @@ model Centre {
   defaultLanguage         Language                     @map("default_language")
   timezone                String                       @default("Europe/Prague")
   suspendedAt             DateTime?                    @map("suspended_at") @db.Timestamptz(3)
+  /// Centre modules design §3: what this centre has. Platform console only; a tier may drive it later.
+  moduleReservations      Boolean                      @default(true) @map("module_reservations")
+  modulePasses            Boolean                      @default(true) @map("module_passes")
+  moduleVouchers          Boolean                      @default(true) @map("module_vouchers")
+  moduleCredit            Boolean                      @default(true) @map("module_credit")
+  moduleOnlinePayments    Boolean                      @default(true) @map("module_online_payments")
+  moduleStudentStatus     Boolean                      @default(true) @map("module_student_status")
+  moduleBenefitCards      Boolean                      @default(true) @map("module_benefit_cards")
+  moduleCheckIn           Boolean                      @default(true) @map("module_check_in")
   site                    CentreSite?
   staffMembers            StaffMember[]
   customerProfiles        CustomerProfile[]

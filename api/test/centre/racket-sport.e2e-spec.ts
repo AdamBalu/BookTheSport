@@ -10,7 +10,7 @@ import { SPORT_PRESETS } from '../../src/catalogue/presets/sport-presets'
 import { CENTRE_CONTEXT_SCRIPT_PATH, CENTRE_CONTEXT_TAG } from '../../src/centre/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { seedAll } from '../payments/seed-all'
-import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
+import { centreUrl, inCentre, OwnerTx, setCentreModules } from '../utils/centre.utils'
 import { bookingSpecApp } from '../utils/my-bookings.utils'
 
 const ACT = CATALOGUE_IDS.activities
@@ -173,6 +173,18 @@ describe('the racket sport on the centre context', () => {
       await tx.$executeRaw`UPDATE catalogue_activity SET deleted_at = NULL WHERE centre_id = ${SEVER}::uuid`
     })
     await expect(racketSportOf('sever')).resolves.toBe(true)
+  })
+
+  it('turns false with Rezervace off and back when it is on again, on both boot answers', async () => {
+    // Benefit cards need Rezervace (rule 2), so they go first.
+    const setReservations = (on: boolean) =>
+      setCentreModules(app, db, JIH, { moduleReservations: on, moduleBenefitCards: on })
+    await setReservations(false)
+    await expect(racketSportOf('jih')).resolves.toBe(false)
+    await expect(inScriptOf('jih')).resolves.toBe('"racketSport":false')
+    await setReservations(true)
+    await expect(racketSportOf('jih')).resolves.toBe(true)
+    await expect(inScriptOf('jih')).resolves.toBe('"racketSport":true')
   })
 
   it('stays one statement on every page load', () => {

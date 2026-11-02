@@ -11,7 +11,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CentreContextStore } from '../../src/tenancy/centre-context.store'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createCustomerTestApp } from '../customer/customer-app'
-import { asApp } from '../utils/centre.utils'
+import { ALL_MODULES_ON, asApp } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 
 const JIH = CENTRE_IDS.jih
@@ -69,6 +69,7 @@ describe('PersonalDataAccessService', () => {
         currency: 'CZK',
         status: 'active',
         webHost: 'jih.bookthesport.test',
+        modules: ALL_MODULES_ON,
       })
       app.get(ActorContextStore).set({
         subject: TEST_IDENTITIES[username].subject,

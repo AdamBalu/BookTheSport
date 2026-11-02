@@ -15359,7 +15359,8 @@
           "CREDIT_TEST_MONEY",
           "CREDIT_CHANGED",
           "ACTIVITY_RACKET_NOT_CUSTOM",
-          "SURFACE_NAME_NOT_OTHER"
+          "SURFACE_NAME_NOT_OTHER",
+          "MODULE_OFF"
         ]
       },
       "ErrorDto": {
@@ -26574,6 +26575,9 @@
           },
           "racketSport": {
             "type": "boolean"
+          },
+          "documentGroup": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -26582,7 +26586,47 @@
           "vouchers",
           "voucherCodes",
           "discountCodes",
-          "racketSport"
+          "racketSport",
+          "documentGroup"
+        ]
+      },
+      "CentreModulesDto": {
+        "type": "object",
+        "properties": {
+          "reservations": {
+            "type": "boolean"
+          },
+          "passes": {
+            "type": "boolean"
+          },
+          "vouchers": {
+            "type": "boolean"
+          },
+          "credit": {
+            "type": "boolean"
+          },
+          "onlinePayments": {
+            "type": "boolean"
+          },
+          "studentStatus": {
+            "type": "boolean"
+          },
+          "benefitCards": {
+            "type": "boolean"
+          },
+          "checkIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reservations",
+          "passes",
+          "vouchers",
+          "credit",
+          "onlinePayments",
+          "studentStatus",
+          "benefitCards",
+          "checkIn"
         ]
       },
       "CentreContextDto": {
@@ -26638,6 +26682,9 @@
           },
           "offers": {
             "$ref": "#/components/schemas/CentreOffersDto"
+          },
+          "modules": {
+            "$ref": "#/components/schemas/CentreModulesDto"
           }
         },
         "required": [
@@ -26651,7 +26698,8 @@
           "defaultLanguage",
           "timezone",
           "look",
-          "offers"
+          "offers",
+          "modules"
         ]
       },
       "CreditSettingsDto": {

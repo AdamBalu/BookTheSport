@@ -12,7 +12,7 @@ import { PUBLIC_PATH, SITE_TAG } from '../../src/site/config'
 import { CentreResolver } from '../../src/tenancy/centre-resolver.service'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
-import { centreUrl, seedTestCentres } from '../utils/centre.utils'
+import { ALL_MODULES_ON, centreUrl, seedTestCentres } from '../utils/centre.utils'
 
 const SITE_PUBLIC = `/${SITE_TAG}/${PUBLIC_PATH}`
 const ME_PATH = `/${ME_TAG}`
@@ -104,7 +104,9 @@ describe('Suspended centre (PLT-2, design §5)', () => {
           voucherCodes: false,
           discountCodes: false,
           racketSport: false,
+          documentGroup: false,
         },
+        modules: ALL_MODULES_ON,
       })
     })
 

@@ -11,7 +11,7 @@ import { CentreContextStore } from '../../src/tenancy/centre-context.store'
 import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { cardBooking, createCardTestApp, JIH, LIMIT_RULE, plusHours } from '../customer-desk/card-fixtures'
 import { jihAt } from '../utils/booking.utils'
-import { inCentre } from '../utils/centre.utils'
+import { ALL_MODULES_ON, inCentre } from '../utils/centre.utils'
 
 const NOW = new Date('2026-11-04T09:00:00.000Z')
 const TODAY = '2026-11-04'
@@ -156,6 +156,7 @@ describe('CustomerBookingsReader', () => {
         currency: 'CZK',
         status: 'active',
         webHost: 'jih.bookthesport.test',
+        modules: ALL_MODULES_ON,
       })
       return app.get(TenantDb).run(JIH, (tx) => fn(app.get(CustomerBookingsReader), tx))
     })
