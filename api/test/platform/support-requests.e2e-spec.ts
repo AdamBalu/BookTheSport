@@ -173,7 +173,17 @@ describe('SupportRequestsController', () => {
     })
 
     it('takes a 10–300 character plain reason and nothing else', async () => {
-      for (const reason of ['Krátký', ' '.repeat(12), 'x'.repeat(301), 'Chyba\u0000 v kartě zákaznice', 42, null]) {
+      // ❤️ is two code points: as the reason's CHECK counts them, never a raw 23514.
+      const hearts = '❤️'.repeat(300)
+      for (const reason of [
+        'Krátký',
+        ' '.repeat(12),
+        'x'.repeat(301),
+        hearts,
+        'Chyba\u0000 v kartě zákaznice',
+        42,
+        null,
+      ]) {
         const res = await ask(CENTRE_IDS.jih, { reason })
         expect({ reason, status: res.status, code: res.body.code }).toEqual({
           reason,

@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { IsString, Length } from 'class-validator'
+import { IsString } from 'class-validator'
 
+import { CharLength } from '../../common/validation/char-length.decorator'
 import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 
 const NOTE_TEXT_MIN = 1
@@ -14,7 +15,7 @@ export class CreateCustomerNoteDto {
     typeof value === 'string' ? value.normalize('NFC').replace(/\r\n?/g, '\n').trim() : value,
   )
   @IsString()
-  @Length(NOTE_TEXT_MIN, NOTE_TEXT_MAX)
+  @CharLength(NOTE_TEXT_MIN, NOTE_TEXT_MAX)
   @NoControlCharacters()
   text: string
 }

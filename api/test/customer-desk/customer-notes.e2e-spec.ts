@@ -157,6 +157,9 @@ describe('CustomerNotesController', () => {
       expect(blank.body).toEqual(invalid(['text must be longer than or equal to 1 characters']))
       const long = await add(EVA, { text: 'x'.repeat(501) })
       expect(long.body).toEqual(invalid(['text must be shorter than or equal to 500 characters']))
+      // ❤️ is two code points: as the text's CHECK counts them, never a raw 23514.
+      const hearts = await add(EVA, { text: '❤️'.repeat(500) })
+      expect(hearts.body).toEqual(invalid(['text must be shorter than or equal to 500 characters']))
       const control = await add(EVA, { text: 'a\u0000b' })
       expect(control.body).toEqual(invalid(['text must not contain control characters.']))
       const extra = await add(EVA, { text: 'Poznámka', authorStaffId: staff.admin, createdAt: AT })

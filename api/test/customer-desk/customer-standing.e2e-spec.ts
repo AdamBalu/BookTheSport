@@ -195,6 +195,9 @@ describe('CustomerStandingController', () => {
       )
       const long = await block(jana, { reason: 'x'.repeat(201) })
       expect(long.body).toEqual(invalid(['reason must be shorter than or equal to 200 characters']))
+      // ❤️ is two code points: as the reason's CHECK counts them, never a raw 23514.
+      const hearts = await block(jana, { reason: '❤️'.repeat(200) })
+      expect(hearts.body).toEqual(invalid(['reason must be shorter than or equal to 200 characters']))
       const extra = await block(jana, { reason: REASON, blockedAt: AT, blockedByStaffId: UNKNOWN })
       expect(extra.body).toEqual(
         invalid(['property blockedAt should not exist', 'property blockedByStaffId should not exist']),

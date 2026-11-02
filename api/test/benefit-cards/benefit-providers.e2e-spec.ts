@@ -260,6 +260,9 @@ describe('BenefitProvidersController', () => {
           'mark must be shorter than or equal to 3 characters',
         ]),
       )
+      // ❤️ is two code points: as the mark's CHECK counts them, never a raw 23514.
+      const hearts = await call('post', PROVIDERS, { body: { name: 'Srdce', mark: '❤️❤️❤️' } }).expect(400)
+      expect(hearts.body).toEqual(invalid(['mark must be shorter than or equal to 3 characters']))
       const blank = await call('post', PROVIDERS, { body: { name: '   ', mark: '  ' } }).expect(400)
       expect(blank.body).toEqual(
         invalid([

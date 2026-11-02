@@ -1,8 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { IsString, Length } from 'class-validator'
+import { IsString } from 'class-validator'
 
 import { SupportGrantStateEnum } from '../../auth/authorization/support-grant-state'
+import { CharLength } from '../../common/validation/char-length.decorator'
 import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 
 /** `centre_support_grant_shape`: the reason is 10–300 characters. */
@@ -20,7 +21,7 @@ export class CreateSupportRequestReqDto {
   @ApiProperty({ minLength: SUPPORT_REASON_MIN, maxLength: SUPPORT_REASON_MAX })
   @Transform(singleLine)
   @IsString()
-  @Length(SUPPORT_REASON_MIN, SUPPORT_REASON_MAX)
+  @CharLength(SUPPORT_REASON_MIN, SUPPORT_REASON_MAX)
   @NoControlCharacters()
   reason: string
 }

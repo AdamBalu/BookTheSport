@@ -46,6 +46,8 @@ const SPORT_PRESET_INVALID =
   'sportPreset must be one of the following values: squash, badminton, tennis, padel, table_tennis, pickleball, ' +
   'volleyball, beach_volleyball, nohejbal, basketball, football, floorball, handball, bowling, billiards, climbing, ' +
   'fitness, group_class, swimming, ice_skating, sauna, wellness, massage, kids_club'
+const HEARTS_40 = '❤️'.repeat(40)
+const SURFACE_NAME_TOO_LONG = 'surfaceName must be shorter than or equal to 40 characters'
 const NEW_COURT = { activityIds: [ACT.squash], indoor: true, floodlights: false, season: null }
 
 describe('Sport presets and surface names (RES-9, RES-10)', () => {
@@ -224,6 +226,17 @@ describe('Sport presets and surface names (RES-9, RES-10)', () => {
       expect(res.body).toEqual(invalid([message]))
     })
 
+    // ❤️ is two code points. class-validator's `Length` counts one, the column's CHECK two (review MEDIUM).
+    it('400, never a raw 23514, for a name of 40 emoji with a variation selector', async () => {
+      const res = await createResource({ name: 'Kurt 7', surface: 'other', surfaceName: HEARTS_40 }).expect(400)
+      expect(res.body).toEqual(invalid([SURFACE_NAME_TOO_LONG]))
+    })
+
+    it('takes 40 code points of emoji, as the CHECK counts them', async () => {
+      const res = await createResource({ name: 'Kurt 7', surface: 'other', surfaceName: '❤️'.repeat(20) }).expect(201)
+      expect(res.body.surfaceName).toBe('❤️'.repeat(20))
+    })
+
     it('takes exactly 40 characters', async () => {
       const res = await createResource({ name: 'Kurt 7', surface: 'other', surfaceName: 'x'.repeat(40) }).expect(201)
       expect(res.body.surfaceName).toBe('x'.repeat(40))
@@ -231,6 +244,13 @@ describe('Sport presets and surface names (RES-9, RES-10)', () => {
   })
 
   describe('[PATCH] /catalogue/resources/:id', () => {
+    it('400, never a raw 23514, for a name of 40 emoji with a variation selector, and the row stays', async () => {
+      const id = await newCourt({ surfaceName: 'Tartan' })
+      const res = await patchResource(id, { surfaceName: HEARTS_40 }).expect(400)
+      expect(res.body).toEqual(invalid([SURFACE_NAME_TOO_LONG]))
+      expect((await resourceRow(id)).surfaceName).toBe('Tartan')
+    })
+
     it('a move off `other` with no name key clears the stored name, as the CHECK needs (design §5)', async () => {
       const id = await newCourt({ surfaceName: 'Tartan' })
       const clay = await patchResource(id, { surface: 'clay' }).expect(200)

@@ -415,6 +415,7 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T8: the `.seg` Umístění buttons and the `.toggle` are 40 px and 28 px in the frames; `Segment` and `ToggleSwitch` already give 44 px targets, measured in the browser. No change to either.
 - T9: `components/icons/activityOption.tsx` maps an activity to a dropdown row, as four places (`BookingPicker`, `ActivitySelect`, `SportSelect`, `BookingRulesView`) build the same row. T7's multiselect can use it too.
 - T9: the pay-later row's title icon is the generic pennant, as it heads a list of several sports. `BookingRulesView` stops fetching courts, which only `isOutdoorActivity` read.
+- Review MEDIUM, raw 23514 on a surface name: `CharLength` counts code points, as `char_length` does, because `Length` skips U+FE0E and U+FE0F. `PlainName` uses it, which also closes the same 500 on a provider's `mark` and a `block_reason`. A customer note and a support reason have the same CHECK on their own `Length`, so they take it too. Columns with no CHECK now count the same way, so a 60-character activity or court name holds 60 code points, no more emoji than that.
 
 ### Deviations
 
