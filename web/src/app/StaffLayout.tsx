@@ -3,6 +3,7 @@ import { useMatch, useNavigate } from 'react-router'
 
 import { useMe } from 'src/auth/useMe'
 import { focusCustomerSearch } from 'src/components/customer-search/customerSearchShortcut'
+import { RailGrow } from 'src/components/rail/RailGrow'
 import { ShellOutlet } from 'src/components/ShellOutlet'
 import { Main, Sidebar } from 'src/components/SidebarShell.styles'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
@@ -44,12 +45,14 @@ export const StaffLayout = () => {
         <StaffPhoneBar />
       ) : (
         <Sidebar>
-          <SidebarLogo rail={rail} />
-          <StaffSideLinks ref={sideLinks.ref} data-rail-scroll rail={rail} {...sideLinks.edges}>
-            <StaffNav rail={rail} />
-          </StaffSideLinks>
-          <StaffWho compact={rail} />
-          {desktop && <StaffNavToggle rail={rail} onToggle={toggle} />}
+          <RailGrow enabled={rail}>
+            <SidebarLogo rail={rail} />
+            <StaffSideLinks ref={sideLinks.ref} data-rail-scroll rail={rail} {...sideLinks.edges}>
+              <StaffNav rail={rail} />
+            </StaffSideLinks>
+            <StaffWho compact={rail} />
+            {desktop && <StaffNavToggle rail={rail} onToggle={toggle} />}
+          </RailGrow>
         </Sidebar>
       )}
       <Main uncapped={calendar}>

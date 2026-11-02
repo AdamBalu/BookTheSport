@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Tooltip } from '@mui/material'
 
 import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
 import { hasStaffRole } from 'src/auth/staffRole'
@@ -23,6 +22,7 @@ import {
   UsersIcon,
 } from 'src/components/icons/icons'
 import { mayRefund } from 'src/components/payment/mayRefund'
+import { useRailGrowTarget } from 'src/components/rail/useRailGrowTarget'
 import { SideNav, SideNavLink } from 'src/components/SidebarShell.styles'
 
 import {
@@ -65,15 +65,16 @@ const ADMIN_LINKS = [
 
 type StaffNavLinkProps = { to: string; Icon: ComponentType; label: string; rail: boolean; onNavigate?: () => void }
 
-// On the rail only the icon shows: its name is in the tooltip, on hover and on keyboard focus, and in the link's name.
-const StaffNavLink = ({ to, Icon, label, rail, onNavigate }: StaffNavLinkProps) => (
-  <Tooltip title={rail ? label : ''} placement="right">
-    <SideNavLink to={to} onClick={onNavigate}>
+// On the rail only the icon shows: the link grows to show its name, on hover and on keyboard focus, and keeps the name.
+const StaffNavLink = ({ to, Icon, label, rail, onNavigate }: StaffNavLinkProps) => {
+  const grow = useRailGrowTarget({ label, icon: <Icon />, to })
+  return (
+    <SideNavLink to={to} onClick={onNavigate} {...grow}>
       <Icon />
       <NavLabel rail={rail}>{label}</NavLabel>
     </SideNavLink>
-  </Tooltip>
-)
+  )
+}
 
 // The sections the role may open, in the sidebar and in the phone menu.
 export const StaffNav = ({ onNavigate, rail = false }: { onNavigate?: () => void; rail?: boolean }) => {

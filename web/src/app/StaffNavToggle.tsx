@@ -1,19 +1,18 @@
 import { useTranslation } from 'react-i18next'
-import { Tooltip } from '@mui/material'
 
-import { ChevronLeftIcon } from 'src/components/icons/icons'
+import { ChevronLeftIcon, ChevronRightIcon } from 'src/components/icons/icons'
+import { useRailGrowTarget } from 'src/components/rail/useRailGrowTarget'
 
 import { NavLabel, NavToggle } from './StaffLayout.styles'
 
 export const StaffNavToggle = ({ rail, onToggle }: { rail: boolean; onToggle: () => void }) => {
   const { t } = useTranslation()
   const label = t(rail ? 'nav.expand' : 'nav.collapse')
+  const grow = useRailGrowTarget({ label, icon: <ChevronRightIcon />, onClick: onToggle, muted: true })
   return (
-    <Tooltip title={rail ? label : ''} placement="right">
-      <NavToggle rail={rail} aria-label={label} onClick={onToggle}>
-        <ChevronLeftIcon />
-        <NavLabel rail={rail}>{label}</NavLabel>
-      </NavToggle>
-    </Tooltip>
+    <NavToggle rail={rail} aria-label={label} onClick={onToggle} {...grow}>
+      <ChevronLeftIcon />
+      <NavLabel rail={rail}>{label}</NavLabel>
+    </NavToggle>
   )
 }

@@ -19,6 +19,7 @@ import {
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_COMPANY_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
+  ADMIN_STAFF_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
   CHECK_IN_ROUTE,
   CUSTOMERS_ROUTE,
@@ -30,6 +31,14 @@ import {
 import { StaffLayout } from './StaffLayout'
 import { mockupTokens } from './tokens'
 import { STAFF_RAIL_KEY } from './useStaffRail'
+
+const grown = () => document.querySelector<HTMLElement>('body > [aria-hidden="true"][data-focus]')
+
+const grownLink = () => {
+  const link = grown()?.querySelector('a')
+  if (!link) throw new Error('Nothing has grown')
+  return link
+}
 
 describe('StaffLayout', () => {
   beforeEach(() => {
@@ -75,7 +84,7 @@ describe('StaffLayout', () => {
       expect(screen.queryByRole('button', { name: 'Collapse menu' })).not.toBeInTheDocument()
     })
 
-    it('keeps every name for assistive technology and shows it in a tooltip on focus', async () => {
+    it('keeps every name for assistive technology and grows the focused link to show it', async () => {
       window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
       server.use(meHandler(() => staffMe('centre_admin')))
       const user = userEvent.setup()
@@ -85,9 +94,42 @@ describe('StaffLayout', () => {
       expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
       expect(screen.getByText('Martin S.')).toBeInTheDocument()
 
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
       await user.tab()
       await user.tab()
-      expect(await screen.findByRole('tooltip', { name: 'Calendar' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Calendar' })).toHaveFocus()
+      expect(grown()).toHaveTextContent('Calendar')
+      await user.keyboard('{Escape}')
+      expect(grown()).not.toBeInTheDocument()
+    })
+
+    it('grows the hovered link, swaps to the next at once and stays open on the label', async () => {
+      window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
+      server.use(meHandler(() => staffMe('centre_admin')))
+      const user = userEvent.setup()
+      renderWithProviders(<StaffLayout />)
+
+      await user.hover(await screen.findByRole('link', { name: 'Audit log' }))
+      expect(grown()).toHaveTextContent('Audit log')
+      await user.hover(screen.getByRole('link', { name: 'Staff' }))
+      expect(grown()).toHaveTextContent('Staff')
+      const label = grownLink()
+      expect(label).toHaveAttribute('href', ADMIN_STAFF_ROUTE)
+      await user.hover(label)
+      expect(grown()).toHaveTextContent('Staff')
+    })
+
+    it('shows the toggle on the rail and no grown item once expanded', async () => {
+      window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
+      server.use(meHandler(() => staffMe('centre_admin')))
+      const user = userEvent.setup()
+      renderWithProviders(<StaffLayout />)
+
+      const toggle = await screen.findByRole('button', { name: 'Expand menu' })
+      await user.hover(toggle)
+      expect(grown()).toHaveTextContent('Expand menu')
+      await user.click(toggle)
+      expect(grown()).not.toBeInTheDocument()
     })
 
     it('scrolls the active link clear of the edge once the links have loaded', async () => {
