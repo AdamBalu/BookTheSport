@@ -180,6 +180,37 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
     expect(await screen.findByText(`${plain(20000)} to your credit`)).toBeInTheDocument()
   })
 
+  it('money paid in the old system: one line says why it goes to credit (G-M6)', async () => {
+    await openSheet(
+      myBooking({
+        status: 'confirmed_paid',
+        payment: paid,
+        cancellation: preview({
+          refundMinor: 148000,
+          refundTarget: 'original_method',
+          refundSplit: { ...noSplit, creditMinor: 148000, importedMinor: 148000 },
+        }),
+      }),
+    )
+
+    expect(
+      await screen.findByText(`${plain(148000)} was paid in the old system, so it goes back to credit.`),
+    ).toBeInTheDocument()
+  })
+
+  it('credit that did not come from the old system has no such line', async () => {
+    await openSheet(
+      myBooking({
+        status: 'confirmed_paid',
+        payment: paid,
+        cancellation: preview({ refundMinor: 20000, refundSplit: { ...noSplit, creditMinor: 20000 } }),
+      }),
+    )
+
+    await screen.findByRole('button', { name: 'Keep the booking' })
+    expect(screen.queryByText(/old system/)).not.toBeInTheDocument()
+  })
+
   it('a booking with neither reads as before', async () => {
     await openSheet(
       myBooking({ status: 'confirmed_paid', payment: paid, cancellation: preview({ refundMinor: 37000 }) }),

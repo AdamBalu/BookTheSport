@@ -19,12 +19,21 @@ type RefundFieldsProps = {
   choice: RefundChoice
   // A void's sentence already says the sum (G-V9): the card has no second figure.
   noTotal?: boolean
+  // G-M6: one more line under the split, saying why part of it goes to credit.
+  note?: string
 }
 
 // G-P3, G-V11: what goes back and where, in the cancel, no-show and move dialogs; every figure is the preview's. Credit
 // money goes back to credit whatever the target (credit design §2.7), and voucher money to its voucher, so with nothing
 // else in the split there is nothing to choose: "Kam vrátit" goes, and the route still takes the policy's target.
-export const RefundFields = ({ amountMinor, split, creditAllowed, choice, noTotal = false }: RefundFieldsProps) => {
+export const RefundFields = ({
+  amountMinor,
+  split,
+  creditAllowed,
+  choice,
+  noTotal = false,
+  note,
+}: RefundFieldsProps) => {
   const { t } = useTranslation()
   const money = useMoney()
   const { control } = choice
@@ -46,6 +55,7 @@ export const RefundFields = ({ amountMinor, split, creditAllowed, choice, noTota
         ]
           .filter(({ minor }) => minor > 0)
           .map(({ minor, key }) => t(key, { amount: money(minor) }))
+          .concat(note ?? [])
   return (
     <RefundCard>
       {!noTotal && (

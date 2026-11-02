@@ -4450,7 +4450,8 @@
     "reasonRequired": "Vyberte důvod vrácení.",
     "noteRequired": "Napište poznámku.",
     "noteTooLong": "Poznámka je moc dlouhá.",
-    "toVoucher": "{{amount}} se vrátí na poukaz."
+    "toVoucher": "{{amount}} se vrátí na poukaz.",
+    "fromOldSystem": "{{amount}} bylo zaplaceno ve starém systému, proto se vrací na kredit."
   },
   "payOnline": {
     "action": "Zaplatit online",

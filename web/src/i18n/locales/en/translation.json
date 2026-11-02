@@ -4293,7 +4293,8 @@
     "reasonRequired": "Choose a reason for the refund.",
     "noteRequired": "Write a note.",
     "noteTooLong": "The note is too long.",
-    "toVoucher": "{{amount}} goes back on the voucher."
+    "toVoucher": "{{amount}} goes back on the voucher.",
+    "fromOldSystem": "{{amount}} was paid in the old system, so it goes back to credit."
   },
   "payOnline": {
     "action": "Pay online",

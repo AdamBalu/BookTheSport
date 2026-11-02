@@ -7,12 +7,12 @@ import type { CancellationPreviewDto, MyBookingDto } from 'src/api/model'
 
 // G-V11, the customer's cancel: what happens to the uses, said before confirming, and where the money goes when a voucher
 // paid part of it. The figures are the preview's; everything but voucher money goes to credit where the centre refunds to
-// credit (passes design §5).
+// credit (passes design §5). Money paid in the old system says why it goes to credit (G-M6).
 export const CancelTenderLines = ({ booking, preview }: { booking: MyBookingDto; preview: CancellationPreviewDto }) => {
   const { t } = useTranslation()
   const { money } = useBookingCopy()
   const { refundMinor, refundSplit, refundTarget, passUsesReturned, passUsesKept } = preview
-  const { gatewayMinor, cashMinor, terminalMinor, voucherMinor, creditMinor } = refundSplit
+  const { gatewayMinor, cashMinor, terminalMinor, voucherMinor, creditMinor, importedMinor } = refundSplit
   const toOriginal = refundTarget === 'original_method'
   const lines =
     booking.voucherMinor > 0 && refundMinor > 0
@@ -33,7 +33,8 @@ export const CancelTenderLines = ({ booking, preview }: { booking: MyBookingDto;
     ...(passUsesReturned > 0 ? [t('myBookings.cancel.usesBack', { count: passUsesReturned })] : []),
     ...(passUsesKept > 0 ? [t('myBookings.cancel.usesKept', { count: passUsesKept })] : []),
   ]
-  const all = [...lines, ...uses]
+  const imported = importedMinor > 0 ? [t('refundFields.fromOldSystem', { amount: money(importedMinor) })] : []
+  const all = [...lines, ...imported, ...uses]
   if (all.length === 0) return null
   return (
     <TenderLines>

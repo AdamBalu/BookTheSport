@@ -235,6 +235,63 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
   })
 })
 
+describe('money paid in the old system (G-M6)', () => {
+  const imported = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0 }
+
+  it('says why it goes to credit, with nothing to choose', () => {
+    const { inside } = openCancel(
+      withCancel({
+        refundMinor: 148000,
+        refundSplit: { ...imported, creditMinor: 148000, importedMinor: 148000 },
+      }),
+    )
+
+    expect(inside.getByText(/CZK\s1,480 to the customer’s credit/u)).toBeInTheDocument()
+    expect(inside.getByText(/CZK\s1,480 was paid in the old system, so it goes back to credit\./u)).toBeInTheDocument()
+    expect(inside.queryByRole('radio', { name: 'To credit' })).not.toBeInTheDocument()
+  })
+
+  it('names only its own part, and the rest keeps the choice', () => {
+    const { inside } = openCancel(
+      withCancel({
+        refundMinor: 168000,
+        refundSplit: { ...imported, gatewayMinor: 20000, creditMinor: 148000, importedMinor: 148000 },
+      }),
+    )
+
+    expect(inside.getByText(/CZK\s1,480 was paid in the old system/u)).toBeInTheDocument()
+    expect(inside.getByRole('radio', { name: 'To credit' })).toBeInTheDocument()
+  })
+
+  it('has no line when none of it came from the old system, credit or not', () => {
+    const { inside } = openCancel(
+      withCancel({ refundMinor: 20000, refundSplit: { ...imported, creditMinor: 20000, importedMinor: 0 } }),
+    )
+
+    expect(inside.getByText(/CZK\s200 to the customer’s credit/u)).toBeInTheDocument()
+    expect(inside.queryByText(/old system/)).not.toBeInTheDocument()
+  })
+
+  it('follows the waived figure', async () => {
+    const { inside, user } = openCancel(
+      withCancel({
+        feeMinor: 18500,
+        waivable: true,
+        refundMinor: 129500,
+        refundSplit: { ...imported, creditMinor: 129500, importedMinor: 129500 },
+        refundIfWaivedMinor: 148000,
+        refundSplitIfWaived: { ...imported, creditMinor: 148000, importedMinor: 148000 },
+      }),
+    )
+    expect(inside.getByText(/CZK\s1,295 was paid in the old system/u)).toBeInTheDocument()
+
+    await user.click(inside.getByRole('switch', { name: 'Waive the fee' }))
+
+    expect(inside.getByText(/CZK\s1,480 was paid in the old system/u)).toBeInTheDocument()
+    expect(inside.queryByText(/CZK\s1,295 was paid/u)).not.toBeInTheDocument()
+  })
+})
+
 describe('the refund section (G-P3)', () => {
   beforeEach(() => {
     mockViewport('desktop')

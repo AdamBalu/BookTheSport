@@ -26,8 +26,9 @@ type CancelDialogProps = {
   onClose: () => void
 }
 
-// G-R22, G-P3: the fee before acting and what becomes of it; free under a closure or outside the hours; a centre admin
-// can waive the fee, which drops the strike too; money going back asks where and why, or is refused without permission.
+// G-R22, G-P3, G-M6: the fee before acting and what becomes of it; free under a closure or outside the hours; a centre
+// admin can waive the fee, which drops the strike too; money going back asks where and why, or is refused without
+// permission.
 export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: CancelDialogProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -52,6 +53,7 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
   const settled = booking.payment.settledMinor - (booking.passUse?.coveredMinor ?? 0)
   const waived = waive && cancel.waivable
   const refund = waived ? cancel.refundIfWaivedMinor : cancel.refundMinor
+  const split = waived ? cancel.refundSplitIfWaived : cancel.refundSplit
   const locked = write.refused !== null || (refund > 0 && !cancel.refundAllowed)
   const send = (refundChoice?: RefundChoiceDto) => {
     mutation.mutate(
@@ -160,9 +162,12 @@ export const CancelDialog = ({ open, booking, reading, onChanged, onClose }: Can
         refund > 0 && (
           <RefundFields
             amountMinor={refund}
-            split={waived ? cancel.refundSplitIfWaived : cancel.refundSplit}
+            split={split}
             creditAllowed={cancel.refundCreditAllowed}
             choice={choice}
+            {...(split.importedMinor > 0 && {
+              note: t('refundFields.fromOldSystem', { amount: money(split.importedMinor) }),
+            })}
           />
         )
       )}
