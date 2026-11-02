@@ -96,5 +96,5 @@ export const gatedPriceHandler = (
     if (!isAuthorized(request)) return unauthorized()
     const body = (await request.json()) as BookingPriceRequestDto
     await gate(body)
-    return HttpResponse.json(answer(body))
+    return HttpResponse.json({ priced: true, ...answer(body) })
   })
