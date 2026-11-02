@@ -11,6 +11,7 @@ const EXPANDED_SIDEBAR = 232
 const RAIL = 72
 const LOGO_MARK = 32
 const RECEPTION = 'test-reception'
+const PROFILE = '[aria-haspopup="menu"]:has(> span)'
 const ADMIN = 'test-centre-admin'
 const DESK_LINKS = ['Kalendář', 'Zákazníci', 'Check-in', 'Platby dne']
 const ADMIN_LINKS = [
@@ -66,7 +67,8 @@ for (const scheme of ['light', 'dark'] as const) {
       for (const name of [...DESK_LINKS, ...ADMIN_LINKS]) {
         await expectMinTarget(menu.getByRole('link', { name, exact: true }))
       }
-      await expectMinTarget(menu.getByRole('button', { name: 'Odhlásit se' }))
+      await expectMinTarget(menu.locator(PROFILE))
+      await expect(menu.getByRole('button', { name: 'Odhlásit se' })).toHaveCount(0)
       await expectMinTarget(menu.getByRole('button', { name: 'Zavřít' }))
       const active = menu.getByRole('link', { name: 'Audit log' })
       await expect(active).toHaveAttribute('aria-current', 'page')
@@ -110,7 +112,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(nav.getByRole('link', { name: 'Audit log' })).toHaveAttribute('aria-current', 'page')
     const box = await nav.boundingBox()
     expect(box?.x ?? 0).toBeLessThan(40)
-    await expect(page.getByRole('button', { name: 'Odhlásit se' })).toBeVisible()
+    await expect(page.locator(PROFILE)).toBeVisible()
   })
 }
 
@@ -137,7 +139,7 @@ test('1280 px: the sidebar collapses to a rail, the page takes the room, and the
   await expectMinTarget(audit)
   await audit.hover()
   await expect(page.locator('body > [data-focus]')).toContainText('Audit log')
-  await expectMinTarget(page.getByRole('button', { name: 'Odhlásit se' }))
+  await expectMinTarget(page.locator(PROFILE))
   await expectMinTarget(page.getByRole('button', { name: 'Rozbalit menu' }))
   const home = page.getByRole('link', { name: /úvodní stránka/ })
   await expectMinTarget(home)
@@ -235,10 +237,43 @@ test('the rail: an item grows out of it, over the page, on hover and on keyboard
   await expect(grown).toHaveCount(0)
 })
 
+for (const rail of [false, true])
+  test(`signing out takes the profile menu, ${rail ? 'on the rail' : 'in the expanded sidebar'}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    if (rail)
+      await page.addInitScript(() => {
+        localStorage.setItem('bts-staff-rail', 'collapsed')
+      })
+    await openAs(page, ADMIN, '/customers')
+    const profile = page.locator(PROFILE)
+    await expect(profile).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Odhlásit se' })).toHaveCount(0)
+    await expect(profile).toHaveAttribute('aria-expanded', 'false')
+    await expectMinTarget(profile)
+
+    await profile.click()
+    const signOut = page.getByRole('menuitem', { name: 'Odhlásit se' })
+    await expect(signOut).toBeInViewport({ ratio: 1 })
+    await expectMinTarget(signOut)
+    await page.keyboard.press('Escape')
+    await expect(signOut).toHaveCount(0)
+    await expect(profile).toBeFocused()
+
+    await page.keyboard.press('Enter')
+    await expect(signOut).toBeFocused()
+    await page.mouse.click(800, 300)
+    await expect(signOut).toHaveCount(0)
+
+    await profile.click()
+    await signOut.click()
+    await page.waitForURL(/\/$/)
+    await expect(page.getByRole('button', { name: 'Přihlásit se' })).toBeVisible()
+  })
+
 test('768 px: the wrapping bar stays, no menu button', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
   await openAs(page, RECEPTION, '/customers')
   await expect(menuButton(page)).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Recepce' }).getByRole('link')).toHaveCount(DESK_LINKS.length)
-  await expect(page.getByRole('button', { name: 'Odhlásit se' })).toBeVisible()
+  await expect(page.locator(PROFILE)).toBeVisible()
 })

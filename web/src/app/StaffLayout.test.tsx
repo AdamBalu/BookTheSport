@@ -10,7 +10,7 @@ import { jihRules } from 'src/test/mocks/bookingRules.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
-import { signOutAndExpectCleared } from 'src/test/signOut'
+import { signOutFromSidebar } from 'src/test/signOut'
 import { mockViewport } from 'src/test/viewport'
 
 import {
@@ -61,7 +61,7 @@ describe('StaffLayout', () => {
     expect(screen.getByRole('link', { name: 'Booking rules' })).toHaveAttribute('href', ADMIN_BOOKING_RULES_ROUTE)
     expect(screen.getByRole('link', { name: 'Benefit cards' })).toHaveAttribute('href', ADMIN_BENEFIT_CARDS_ROUTE)
     expect(screen.getByRole('link', { name: 'Company and payments' })).toHaveAttribute('href', ADMIN_COMPANY_ROUTE)
-    await signOutAndExpectCleared(user, auth, queryClient)
+    await signOutFromSidebar(user, auth, queryClient)
   })
 
   describe('the collapsed sidebar', () => {
@@ -91,7 +91,7 @@ describe('StaffLayout', () => {
       renderWithProviders(<StaffLayout />)
 
       expect(await screen.findByRole('link', { name: 'Audit log' })).toHaveAttribute('href', ADMIN_AUDIT_LOG_ROUTE)
-      expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
       expect(screen.getByText('Martin S.')).toBeInTheDocument()
 
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
@@ -150,6 +150,21 @@ describe('StaffLayout', () => {
       expect(active).toHaveAttribute('aria-current', 'page')
       expect(links?.scrollTop).toBe(offset + 44 - box.bottom + mockupTokens.space.sidebarRailFade)
       rect.mockRestore()
+    })
+
+    it('grows the profile button too, and its menu opens from the grown part', async () => {
+      window.localStorage.setItem(STAFF_RAIL_KEY, 'collapsed')
+      server.use(meHandler(() => staffMe('centre_admin')))
+      const user = userEvent.setup()
+      renderWithProviders(<StaffLayout />)
+
+      await user.hover(await screen.findByRole('button', { name: /Martin S\./ }))
+      expect(grown()).toHaveTextContent('Martin S.')
+      expect(grown()).toHaveTextContent('Centre admin')
+      await user.click(screen.getByRole('button', { name: /Martin S\./ }))
+      expect(screen.getByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument()
     })
 
     it('expands again and remembers that too', async () => {
@@ -340,6 +355,6 @@ describe('StaffLayout on a phone', () => {
     expect(await menu.findByText(/^Reception/u)).toBeInTheDocument()
     expect(menu.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(menu.queryByRole('link', { name: 'Staff' })).not.toBeInTheDocument()
-    await signOutAndExpectCleared(user, auth, queryClient)
+    await signOutFromSidebar(user, auth, queryClient)
   })
 })

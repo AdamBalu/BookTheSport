@@ -1,12 +1,14 @@
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { IconButton, Typography } from '@mui/material'
+import { MenuItem, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
 
 import { Avatar } from './Avatar'
 import { LogoutIcon } from './icons/icons'
+import { ListMenu } from './ListMenu.styles'
 import { useRailGrowTarget } from './rail/useRailGrowTarget'
-import { Who, WhoText } from './SidebarShell.styles'
+import { Who, WhoButton, WhoText } from './SidebarShell.styles'
 
 type SidebarWhoProps = {
   initials: string
@@ -17,42 +19,65 @@ type SidebarWhoProps = {
   compact?: boolean
 }
 
-// Mockup .sidebar .who: who is signed in and in which role, then sign-out; in the collapsed staff sidebar, the two
-// targets one above the other, their words growing out of them.
+// Mockup .sidebar .who: who is signed in and in which role. One button, so that sign-out takes a deliberate second
+// click in its menu (owner, 2026-11-02); on the collapsed staff sidebar it grows like the links around it.
 export const SidebarWho = ({ initials, name, role, onSignOut, className, compact = false }: SidebarWhoProps) => {
   const { t } = useTranslation()
+  const button = useRef<HTMLButtonElement>(null)
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const open = () => {
+    setAnchor(button.current)
+  }
+  const close = () => {
+    setAnchor(null)
+  }
   const words = (
     <>
-      <Typography variant="subtitle1" component="span">
+      <Typography variant="subtitle1" component="span" noWrap>
         {name}
       </Typography>
-      <Typography variant="caption" component="span">
+      <Typography variant="caption" component="span" noWrap>
         {role}
       </Typography>
     </>
   )
-  const growWho = useRailGrowTarget({
+  const grow = useRailGrowTarget({
     label: words,
     icon: <Avatar>{initials}</Avatar>,
     iconWidth: mockupTokens.space.avatar,
+    onClick: open,
   })
-  const growSignOut = useRailGrowTarget({ label: t('nav.signOut'), icon: <LogoutIcon />, onClick: onSignOut })
   return (
-    <Who className={className} compact={compact}>
-      <Avatar aria-hidden {...growWho}>
-        {initials}
-      </Avatar>
-      <WhoText compact={compact}>
-        <Typography variant="subtitle1" noWrap>
-          {name}
-        </Typography>
-        <Typography variant="caption" component="p" noWrap>
-          {role}
-        </Typography>
-      </WhoText>
-      <IconButton aria-label={t('nav.signOut')} onClick={onSignOut} {...growSignOut}>
-        <LogoutIcon />
-      </IconButton>
+    <Who className={className}>
+      <WhoButton
+        ref={button}
+        compact={compact}
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        onClick={open}
+        {...grow}
+      >
+        <Avatar aria-hidden>{initials}</Avatar>
+        <WhoText compact={compact}>{words}</WhoText>
+      </WhoButton>
+      <ListMenu
+        menuWidth={mockupTokens.space.popoverMinWidth}
+        anchorEl={anchor}
+        open={anchor !== null}
+        onClose={close}
+        anchorOrigin={{ vertical: 'top', horizontal: compact ? 'right' : 'left' }}
+        transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      >
+        <MenuItem
+          onClick={() => {
+            close()
+            onSignOut()
+          }}
+        >
+          <LogoutIcon />
+          {t('nav.signOut')}
+        </MenuItem>
+      </ListMenu>
     </Who>
   )
 }

@@ -85,7 +85,14 @@ export const signInThroughKeycloak = async (
 // centre-look), from where `protectedUrl` must ask for the password again.
 export const signOutAndExpectPassword = async (page: Page, protectedUrl: string) => {
   const home = new URL(page.url())
-  await page.getByRole('button', { name: 'Odhlásit se' }).click()
+  // The staff sidebar has it in the profile menu, the customer's profile as a plain button.
+  const plain = page.getByRole('button', { name: 'Odhlásit se' })
+  const profile = page.locator('aside [aria-haspopup="menu"]')
+  await plain.or(profile).first().waitFor()
+  if (await profile.isVisible()) {
+    await profile.click()
+    await page.getByRole('menuitem', { name: 'Odhlásit se' }).click()
+  } else await plain.click()
   await page.waitForURL(`${home.origin}/`)
   await expect(page.getByRole('button', { name: 'Přihlásit se' })).toBeVisible()
   await page.goto(protectedUrl)
