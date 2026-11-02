@@ -90,6 +90,33 @@ describe('PaymentReturnView', () => {
     expect(screen.getByRole('link', { name: 'My bookings' })).toBeInTheDocument()
   })
 
+  describe('the moment of a paid booking', () => {
+    const fresh = () => paid({ paidAt: new Date().toISOString() })
+    const orderMark = () => screen.getByTestId('order-mark').dataset.moment
+
+    beforeEach(() => {
+      window.sessionStorage.clear()
+    })
+
+    it('shows none while it waits, plays when the answer comes, and never again', async () => {
+      renderReturn([myPayment(), fresh()])
+      await screen.findByRole('heading', { name: WAITING })
+      expect(screen.queryByTestId('order-mark')).not.toBeInTheDocument()
+      await screen.findByText('Show this code at the reception', {}, { timeout: 5000 })
+      expect(orderMark()).toBe('play')
+      cleanup()
+      renderReturn([fresh()])
+      await screen.findByText('Show this code at the reception')
+      expect(orderMark()).toBe('still')
+    })
+
+    it('stays still for a payment long past', async () => {
+      renderReturn([paid()])
+      await screen.findByText('Show this code at the reception')
+      expect(orderMark()).toBe('still')
+    })
+  })
+
   it('stops asking once it is paid', async () => {
     const { calls } = renderReturn([paid({ documents: [receipt(true)] })])
 

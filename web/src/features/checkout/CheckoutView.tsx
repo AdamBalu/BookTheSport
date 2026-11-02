@@ -59,8 +59,8 @@ export const CheckoutView = () => {
         </Page>
       )
     }
-    const { order, deadline, confirmed, paying } = checkout.data
-    if (confirmed) return <Navigate to={confirmedPath(order.orderId)} replace />
+    const { order, deadline, confirmedAt, paying } = checkout.data
+    if (confirmedAt !== null) return <Navigate to={confirmedPath(order.orderId)} state={{ confirmedAt }} replace />
 
     const pickerTo = pickerPath(order.activity.id, order.date)
     // A live payment keeps its courts: leaving the page leaves it running, and the way back resumes it (G-P1).

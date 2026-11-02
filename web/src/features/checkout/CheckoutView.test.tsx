@@ -159,6 +159,7 @@ describe('CheckoutView', () => {
     await user.click(await confirmButton())
 
     expect(await screen.findByRole('heading', { name: 'Booked' })).toBeInTheDocument()
+    expect(screen.getByTestId('order-mark')).toHaveAttribute('data-moment', 'play')
     expect(screen.getByRole('img', { name: 'Code for the reception' })).toBeInTheDocument()
     expect(screen.getByText(exactly(`At the reception · ${czk(46000)}`))).toBeInTheDocument()
     expect(screen.queryByText(/We sent/)).not.toBeInTheDocument()

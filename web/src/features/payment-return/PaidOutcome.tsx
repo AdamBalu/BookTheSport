@@ -38,6 +38,7 @@ export const PaidOutcome = ({ payment }: { payment: MyPaymentDto }) => {
         first={first}
         title={t('paymentReturn.paid.title')}
         paymentLabel={t('paymentReturn.online')}
+        confirmedAt={payment.paidAt}
       />
     )
   return (

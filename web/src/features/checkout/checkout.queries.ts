@@ -31,9 +31,9 @@ const PENDING_URL_POLL_MS = 2000
 // The chosen add-ons of each booking of the order (bookingId → its add-ons, in one order).
 export type OrderAddOns = Record<string, BookingAddOnReqDto[]>
 
-// `deadline` 0: released or ran out; `confirmed`: the order was confirmed from this page; `paying`: the page is on its
-// way to the gateway, which is not leaving the checkout (payments design §10).
-export type Checkout = { order: HeldOrderDto; deadline: number; confirmed: boolean; paying: boolean }
+// `deadline` 0: released or ran out; `confirmedAt`: when this page got the order's confirmation; `paying`: the page is on
+// its way to the gateway, which is not leaving the checkout (payments design §10).
+export type Checkout = { order: HeldOrderDto; deadline: number; confirmedAt: string | null; paying: boolean }
 
 // What credit draws of this quote with the tile as it stands: the server's figure, never a `min` of ours (credit §4).
 export const creditDrawOf = (checkout: BookingCheckoutDto | null | undefined, creditOn: boolean) =>
@@ -93,7 +93,7 @@ const orderPriceRequest = (
 const checkoutOf = (order: HeldOrderDto): Checkout => ({
   order,
   deadline: Date.now() + Date.parse(order.holdExpiresAt) - Date.parse(order.serverNow),
-  confirmed: false,
+  confirmedAt: null,
   paying: false,
 })
 

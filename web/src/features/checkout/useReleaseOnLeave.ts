@@ -25,7 +25,7 @@ export const useReleaseOnLeave = (orderId: string) => {
     releases.delete(orderId)
     const open = () => {
       const checkout = queryClient.getQueryData<Checkout>(queryKey)
-      return checkout !== undefined && !checkout.confirmed && checkout.deadline > Date.now() ? checkout : null
+      return checkout?.confirmedAt === null && checkout.deadline > Date.now() ? checkout : null
     }
     const live = () => {
       const checkout = open()

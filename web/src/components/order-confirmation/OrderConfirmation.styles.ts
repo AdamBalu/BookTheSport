@@ -1,12 +1,14 @@
 import { styled } from '@mui/material/styles'
 
-import { enterAnimation, motion } from 'src/app/motion'
+import { enterAnimation, fadeEnter, motion } from 'src/app/motion'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { ListSurface } from 'src/components/ListSurface.styles'
+import { PageStack } from 'src/components/PageStack'
 import { QrCodeCard } from 'src/components/QrCodeCard'
+import { noForward } from 'src/utils/noForward'
 
-const { checkout, space } = mockupTokens
+const { checkout, successMoment } = mockupTokens
 
 // Mockup .cols' column: dissolves into the page on the phone.
 export const ConfirmationColumn = styled('div')(({ theme }) => ({
@@ -14,29 +16,42 @@ export const ConfirmationColumn = styled('div')(({ theme }) => ({
   [theme.breakpoints.up('md')]: { display: 'flex', flexDirection: 'column', gap: theme.spacing(layout.section) },
 }))
 
-// The calm success header (mockup .stack centred, data-enter): the check badge and "Rezervováno".
-export const Hero = styled('div')(({ theme }) => ({
+// The success header (mockup .stack centred, data-enter): the mark and "Rezervováno". `still`: no entrance of its own.
+export const Hero = styled(
+  'div',
+  noForward('still'),
+)<{ still?: boolean }>(({ theme, still = false }) => ({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   paddingTop: theme.spacing(12),
   textAlign: 'center',
-  ...enterAnimation(motion.surfaceRise),
+  ...(!still && enterAnimation(motion.surfaceRise)),
   [theme.breakpoints.up('md')]: { paddingTop: theme.spacing(8) },
 }))
 
-// Mockup .cu-ok.
-export const OkBadge = styled('span')(({ theme }) => ({
-  width: space.stateBadge,
-  height: space.stateBadge,
-  borderRadius: '50%',
-  display: 'grid',
-  placeItems: 'center',
-  backgroundColor: theme.vars.palette.successTint,
-  color: theme.vars.palette.accentStrong,
-  '& > svg': { fontSize: checkout.okIcon },
-}))
+const ARRIVAL = ['title', 'code', 'details', 'actions'] as const
+
+// Under the playing mark the page follows, each part marked `data-arrive` a step after the one before. Opacity and a
+// small rise ask nothing of a tap, and the code is readable within a third of a second. The desktop's one card
+// (`surface`) only fades, so that what is in it does not rise twice.
+export const ConfirmationPage = styled(
+  PageStack,
+  noForward('play'),
+)<{ play: boolean }>(({ play }) =>
+  play
+    ? {
+        '& [data-arrive="surface"]': fadeEnter(),
+        ...Object.fromEntries(
+          ARRIVAL.map((part, step) => [
+            `& [data-arrive="${part}"]`,
+            enterAnimation(motion.surfaceRise, successMoment.arrive + step * motion.stagger),
+          ]),
+        ),
+      }
+    : {},
+)
 
 // Phone: the code card, the details and the actions under each other. Desktop (mockup .card.cd-narrow.cd-split):
 // one card, the code on the left, details and actions on the right.

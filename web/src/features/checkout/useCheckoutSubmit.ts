@@ -186,7 +186,7 @@ export const useCheckoutSubmit = ({
       queryClient.setQueryData(getMyOrdersGetQueryKey(order.orderId), confirmed)
       refreshMoney()
       void queryClient.invalidateQueries({ queryKey: getMyHoldingsGetMineQueryKey() })
-      onSettle({ confirmed: true })
+      onSettle({ confirmedAt: new Date().toISOString() })
     } catch (error) {
       await fail(error)
     } finally {

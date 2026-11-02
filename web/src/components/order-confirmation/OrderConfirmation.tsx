@@ -2,21 +2,23 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useSnackbar } from 'notistack'
-import { Typography } from '@mui/material'
+import { Typography, useMediaQuery } from '@mui/material'
 
+import { reducedMotionQuery } from 'src/app/motion'
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
 import { useMe } from 'src/auth/useMe'
 import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { Grid2 } from 'src/components/Grid2'
-import { CalendarIcon, CashIcon, CheckIcon, CourtIcon, DownloadIcon, TagIcon } from 'src/components/icons/icons'
+import { CalendarIcon, CashIcon, CourtIcon, DownloadIcon, TagIcon } from 'src/components/icons/icons'
 import { ListRow } from 'src/components/ListSurface.styles'
-import { PageStack } from 'src/components/PageStack'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { QrCode } from 'src/components/QrCode'
 import { QrCodeCard } from 'src/components/QrCodeCard'
 import { StatusBadge } from 'src/components/StatusBadge'
+import { SuccessMark } from 'src/components/success-moment/SuccessMark'
+import { useSuccessMoment } from 'src/components/success-moment/useSuccessMoment'
 import { errorMessageKey } from 'src/utils/apiError'
 import { formatBookingDay, formatBookingWhen } from 'src/utils/bookingFormat'
 import { downloadFile } from 'src/utils/downloadFile'
@@ -26,12 +28,12 @@ import {
   ActionStack,
   Body,
   ConfirmationColumn,
+  ConfirmationPage,
   CourtCodeCard,
   DetailList,
   DetailText,
   Hero,
   Narrow,
-  OkBadge,
 } from './OrderConfirmation.styles'
 
 import type { MyBookingDto, MyOrderDto } from 'src/api/model'
@@ -46,13 +48,16 @@ type OrderConfirmationProps = {
   first: MyBookingDto
   title: string
   paymentLabel: string
+  // When this order became confirmed, as far as the page knows; null plays no moment.
+  confirmedAt: string | null
 }
 
 // screen-booking-confirmed (G18; several courts G41): one check-in code per court, what and when, the payment, "Přidat
 // do kalendáře" (one .ics for the order) and "Moje rezervace". "Potvrzení posíláme na …", not "poslali": the worker
 // sends within a minute (D3). G-B8: with cards, the use and what is left replace the payment row, summed over the
-// order. The return page (G-P2) shows the same composition with its own title.
-export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderConfirmationProps) => {
+// order. The return page (G-P2) shows the same composition with its own title. The mark and the page's arrival celebrate
+// only an order that really stands, once (design language 5.2.1).
+export const OrderConfirmation = ({ order, first, title, paymentLabel, confirmedAt }: OrderConfirmationProps) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
   const { enqueueSnackbar } = useSnackbar()
@@ -61,6 +66,9 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderCo
   const [downloading, setDownloading] = useState(false)
   const { bookings, payment, benefit } = order
   const several = bookings.length > 1
+  const standing = bookings.every(({ status }) => status === 'confirmed_paid' || status === 'confirmed_unpaid')
+  const play = useSuccessMoment(order.orderId, standing ? confirmedAt : null)
+  const reduced = useMediaQuery(reducedMotionQuery, { noSsr: true })
   const addToCalendar = async () => {
     setDownloading(true)
     try {
@@ -114,7 +122,7 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderCo
   )
   const actions = (
     <>
-      <ActionStack>
+      <ActionStack data-arrive="actions">
         <CardPaperButton startIcon={<DownloadIcon />} loading={downloading} onClick={() => void addToCalendar()}>
           {t('checkout.confirmed.calendar')}
         </CardPaperButton>
@@ -128,26 +136,26 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderCo
   )
 
   return (
-    <PageStack>
-      <Hero>
-        <OkBadge aria-hidden>
-          <CheckIcon />
-        </OkBadge>
-        <Typography variant="h1">{title}</Typography>
+    <ConfirmationPage play={play}>
+      <Hero still={play || reduced}>
+        <SuccessMark play={play} compact testId="order-mark" />
+        <Typography variant="h1" data-arrive="title">
+          {title}
+        </Typography>
         {order.emailQueued && email && (
-          <Typography variant="caption" component="p">
+          <Typography variant="caption" component="p" data-arrive="title">
             {t('checkout.confirmed.emailQueued', { email })}
           </Typography>
         )}
         {several && (
           <>
-            <Typography variant="h2" component="p">
+            <Typography variant="h2" component="p" data-arrive="title">
               {t('checkout.booking', {
                 activity: first.activity.name,
                 resource: t('checkout.courtCount', { count: bookings.length }),
               })}
             </Typography>
-            <Typography variant="caption" component="p">
+            <Typography variant="caption" component="p" data-arrive="title">
               {when}
             </Typography>
           </>
@@ -159,7 +167,7 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderCo
             {bookings.map(
               (booking) =>
                 booking.qrToken && (
-                  <CourtCodeCard key={booking.id}>
+                  <CourtCodeCard key={booking.id} data-arrive="code">
                     <Typography variant="h2" component="h2">
                       {shared
                         ? booking.resource.name
@@ -174,20 +182,20 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderCo
                 ),
             )}
           </Grid2>
-          <Typography variant="caption" component="p" align="center">
+          <Typography variant="caption" component="p" align="center" data-arrive="code">
             {t('checkout.confirmed.eachCode')}
           </Typography>
-          <Body several>
+          <Body several data-arrive="surface">
             <ConfirmationColumn>
-              <DetailList>{paymentRow}</DetailList>
+              <DetailList data-arrive="details">{paymentRow}</DetailList>
               {actions}
             </ConfirmationColumn>
           </Body>
         </Narrow>
       ) : (
-        <Body several={false}>
+        <Body several={false} data-arrive="surface">
           {first.qrToken && (
-            <QrCodeCard>
+            <QrCodeCard data-arrive="code">
               <QrCode value={first.qrToken} />
               <Typography variant="caption" component="p">
                 {t('checkout.confirmed.showCode')}
@@ -195,7 +203,7 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderCo
             </QrCodeCard>
           )}
           <ConfirmationColumn>
-            <DetailList>
+            <DetailList data-arrive="details">
               <ListRow>
                 <CourtIcon />
                 <DetailText>
@@ -212,6 +220,6 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel }: OrderCo
           </ConfirmationColumn>
         </Body>
       )}
-    </PageStack>
+    </ConfirmationPage>
   )
 }

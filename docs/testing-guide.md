@@ -203,7 +203,7 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - a countdown for how long the courts are held; reloading the page keeps the courts and the countdown; the back button in the app gives the courts back at once, closing the tab or going to another site within half a minute;
   - extras per court (try "Zapůjčení rakety");
   - only "Na recepci" as payment;
-  - "Potvrdit rezervaci" gives one QR code per court and a calendar file.
+  - "Potvrdit rezervaci" gives one QR code per court and a calendar file. "Rezervováno" arrives once as the top-up does: the circle fills, the check draws, one ring leaves, and the page follows under it, with the code readable and the buttons working at once. Reload or come back: the finished mark, no second play. The same on "Zaplaceno" after paying a booking online. With reduced motion on: the finished mark at once.
 - [ ] **Benefit cards at checkout** (first, as `test-centre-admin` with the app code, turn MultiSport on in "Benefitní karty" and set Squash to 30 min):
   - as `test-customer`, Squash 60 min shows MultiSport beside "Na recepci"; picking it starts at 1 card with half the price to pay, and − is disabled;
   - + to 2 cards shows "Doplatit 0 Kč", and + is disabled;

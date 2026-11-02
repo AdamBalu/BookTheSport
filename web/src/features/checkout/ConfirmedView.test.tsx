@@ -1,5 +1,5 @@
 import { Route, Routes } from 'react-router'
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { BOOKING_CONFIRMED_ROUTE } from 'src/app/routes'
@@ -15,6 +15,7 @@ import { customerMe, customerProfile, meHandler } from 'src/test/mocks/me.mock'
 import { failure } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
+import { mockViewport } from 'src/test/viewport'
 
 import { confirmedPath } from './checkout.selection'
 import { ConfirmedView } from './ConfirmedView'
@@ -74,6 +75,71 @@ describe('ConfirmedView', () => {
 
       await screen.findByRole('heading', { name: 'Booked' })
       expect(screen.queryByText(/sending the confirmation/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('the moment', () => {
+    const NOW = () => new Date().toISOString()
+    const renderArrival = (confirmedAt?: string, order: MyOrderDto = confirmedOrder(37000)) => {
+      server.use(myOrderHandler(order))
+      return renderWithProviders(
+        <Routes>
+          <Route path={BOOKING_CONFIRMED_ROUTE} element={<ConfirmedView />} />
+        </Routes>,
+        { route: { pathname: confirmedPath(ORDER_ID), state: confirmedAt ? { confirmedAt } : null } },
+      )
+    }
+    const moment = async () => {
+      await screen.findByRole('heading', { name: 'Booked' })
+      return screen.getByTestId('order-mark').dataset.moment
+    }
+
+    beforeEach(() => {
+      window.sessionStorage.clear()
+    })
+
+    it('plays for an order just confirmed, with the code and the way on there at once', async () => {
+      renderArrival(NOW())
+
+      expect(await moment()).toBe('play')
+      expect(screen.getByRole('img', { name: 'Code for the reception' })).toBeVisible()
+      expect(screen.getByRole('link', { name: 'My bookings' })).toBeVisible()
+    })
+
+    it('does not replay: back on the page it is the finished mark', async () => {
+      const confirmedAt = NOW()
+      renderArrival(confirmedAt)
+      expect(await moment()).toBe('play')
+      cleanup()
+      renderArrival(confirmedAt)
+
+      expect(await moment()).toBe('still')
+    })
+
+    it('stays still when the confirmation is old', async () => {
+      renderArrival('2026-01-01T10:00:00.000Z')
+
+      expect(await moment()).toBe('still')
+    })
+
+    it('stays still on an address opened with no confirmation behind it', async () => {
+      renderArrival()
+
+      expect(await moment()).toBe('still')
+    })
+
+    it('stays still under reduced motion', async () => {
+      mockViewport('phone', { reducedMotion: true })
+      renderArrival(NOW())
+
+      expect(await moment()).toBe('still')
+    })
+
+    it.each(['held', 'cancelled', 'expired'] as const)('celebrates no %s order', async (status) => {
+      const order = confirmedOrder(37000)
+      renderArrival(NOW(), { ...order, bookings: order.bookings.map((booking) => ({ ...booking, status })) })
+
+      expect(await moment()).toBe('still')
     })
   })
 

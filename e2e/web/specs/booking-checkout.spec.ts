@@ -72,6 +72,7 @@ test('two courts at their own times, an add-on on one, one QR per court (§18.5,
     await page.getByRole('button', { name: 'Potvrdit rezervaci' }).click()
     await page.waitForURL(new RegExp(`/book/confirmed/${orderId}$`))
     await expect(page.getByRole('heading', { name: 'Rezervováno' })).toBeVisible()
+    await expect(page.getByTestId('order-mark')).toHaveAttribute('data-moment', 'play')
     await expect(page.getByRole('img', { name: 'Kód pro recepci' })).toHaveCount(2)
     await expect(page.getByRole('heading', { name: 'Kurt 1 · 18:00–19:00' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Kurt 3 · 19:00–20:30' })).toBeVisible()

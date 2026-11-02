@@ -5,14 +5,14 @@ import { mockupTokens, tokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { BalanceCaption, BalanceSkeleton } from 'src/components/credit/BalanceCard.styles'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
+import { SuccessMark } from 'src/components/success-moment/SuccessMark'
+import { useSuccessMoment } from 'src/components/success-moment/useSuccessMoment'
 import { HiddenText } from 'src/components/visuallyHidden'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
 import { BackToWallet } from './BackToWallet'
 import { ReturnLayout } from './ReturnLayout'
 import { ActionEnter, ChargedLine, HeroCard, HeroFigure, HeroPlus } from './TopUpDone.styles'
-import { TopUpMark } from './TopUpMark'
-import { useTopUpMoment } from './useTopUpMoment'
 
 import type { CreditEntryDto, MyPaymentDto } from 'src/api/model'
 
@@ -32,7 +32,7 @@ const isOwnEntry = (entry: CreditEntryDto | undefined, { amountMinor, paidAt }: 
 export const TopUpDone = ({ payment }: { payment: MyPaymentDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
-  const play = useTopUpMoment(payment)
+  const play = useSuccessMoment(payment.id, payment.paidAt)
   const wallet = useWalletGetWallet({ query: { refetchOnMount: 'always' } })
   const entries = useWalletGetEntries(NEWEST_ONLY, { query: { refetchOnMount: 'always' } })
   const settled = wallet.isFetchedAfterMount && entries.isFetchedAfterMount
@@ -63,7 +63,7 @@ export const TopUpDone = ({ payment }: { payment: MyPaymentDto }) => {
   return (
     <ReturnLayout
       tone="accent"
-      mark={<TopUpMark play={play} />}
+      mark={<SuccessMark play={play} testId="top-up-mark" />}
       title={t('paymentReturn.topUp.done')}
       actions={
         <ActionEnter play={play}>
