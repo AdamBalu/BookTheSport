@@ -152,17 +152,26 @@ export const importInProgress = () =>
 
 /**
  * Data migration plan P11: a batch holds its centre once it has written anything and until `golive`, whatever its
- * verification, so the console never lets a centre skip the gate. A batch never written holds nothing.
+ * verification, so the console never lets a centre skip the gate. A batch never written holds nothing. A failed batch that
+ * was checked again reads `dry_run_reported` with a half-written centre behind it, and its snapshot id says so: only a
+ * revert clears that (plan P16).
  */
-export async function assertNoImportHolds(tx: PlatformTx, centreId: string): Promise<void> {
+export async function importHolds(tx: PlatformTx, centreId: string): Promise<boolean> {
   const holding = await tx.importBatch.count({
     where: {
       centreId,
-      status: { in: [ImportBatchStatus.committing, ImportBatchStatus.committed, ImportBatchStatus.failed] },
       wentLiveAt: null,
+      OR: [
+        { status: { in: [ImportBatchStatus.committing, ImportBatchStatus.committed, ImportBatchStatus.failed] } },
+        { preImportSnapshotId: { not: null }, status: { not: ImportBatchStatus.reverted } },
+      ],
     },
   })
-  if (holding > 0) throw importInProgress()
+  return holding > 0
+}
+
+export async function assertNoImportHolds(tx: PlatformTx, centreId: string): Promise<void> {
+  if (await importHolds(tx, centreId)) throw importInProgress()
 }
 
 /** `pg_advisory_xact_lock` on `centre-data:<id>`: held until the step's transaction ends. */

@@ -79,12 +79,6 @@ describe('The import CLI', () => {
       expect(run.stderr).toContain('Unknown flag for adapt.')
       expect(run.stderr).not.toContain('jana@example.com')
     }, 120_000)
-
-    it('a command not yet built says so and exits non-zero, with no env and no database', () => {
-      const run = cli('verify', '--batch', BATCH)
-      expect(run.status).toBe(1)
-      expect(run.stderr).toContain('verify is not built yet.')
-    }, 120_000)
   })
 
   describe('parseArgs', () => {

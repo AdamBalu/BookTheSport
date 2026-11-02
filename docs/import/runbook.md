@@ -1,0 +1,144 @@
+# Data migration runbook
+
+For the platform operator. Design: `docs/superpowers/specs/2026-10-31-data-migration-design.md`, cited as §N. The field guide and templates for the centre are in this folder.
+
+## Two doors that open one way
+
+- **The centre's `golive`.** After it, `revert` refuses for good, even if the centre is suspended again: customers may have booked and paid, and a restore would delete that. Anything wrong is fixed forward: suspend, a new batch, `commit`, `verify`, `golive`.
+- **The payment gateway's switch to live** (ADR-0126), which the centre's admin makes in the app. It has no way back. It takes back test gateway money with no mail, and money paid in the old system stays paid. `revert` refuses a snapshot older than that switch (`GATEWAY_WENT_LIVE`), because a restore would put the merchant back in test.
+
+The two are independent, in either order. Rehearse with test accounts, on a test environment. Agree with the centre that the gateway goes live only after the final load's `verify`, so `revert` stays available to the end of the cutover night.
+
+## Before anything
+
+Where the CLI runs it needs the api's env, with `PLATFORM_DATABASE_URL`, `SNAPSHOT_ENCRYPTION_KEY`, `IMPORT_STORE_DIR` and `IMPORT_TOMBSTONE_KEY`, and the `bts_import` role must exist on the cluster (`docker/postgres/init/01-roles.sql`).
+
+- **In the image:** `node dist/import/cli/import.js <command>`. `npm run import --` needs `ts-node`, which the image doesn't have.
+- **Limits for a final load:** raise `DATA_JOB_STEP_TIMEOUT_MS` and `DATA_JOB_STATEMENT_TIMEOUT`. At 3 million rows an export took 61 s and a restore 13 min 26 s, and the defaults (15 and 10 min) leave little margin. A restore that times out rolls back whole.
+- **Freeze deploys during a commit and a revert.** A new api boot marks a running job `INTERRUPTED`, and a changed schema stops a restore.
+- **The daily purge** is `node dist/cron/import-purge.js`. It has to be scheduled by hosting.
+- **The processing contract** covering migration is signed (spec §11 item 10). Tombstones and dated consents have been past the lawyer (§16).
+- **Never put a source file under `api/`.** While `adapt` reads a workbook, `exceljs` keeps plaintext sheets in the OS temp folder, and a killed process can leave one. Run it on the machine that already holds the export, and clear the temp folder if it died.
+- The centre admin approves a **support grant** in the app, at most 72 h. `check`, `commit`, `verify` and `revert` take `--grant <id>` to continue a batch on a new one.
+
+## The commands
+
+| Command | Does | Refuses when |
+|---|---|---|
+| `adapt --profile <json> --in <dir> --out <dir>` | Source files to canonical CSVs. No database. | A value missing from a profile's `map` |
+| `stage --centre <slug> --source <label> --grant <id> --dir <dir>` | Creates the batch, stores the files, loads staging. An active centre with no bookings becomes `prelive`. | No live grant, an archived source |
+| `check --batch <id> [--out <dir>]` | Writes the report, prints its 8-character sha and the counts. Touches no live table. | An archived source, a batch being written |
+| `commit --batch <id> --report <sha8> --accept-skips <n>` | Snapshot, then writes. Run it again to resume. | Stale report, wrong skip count, active centre, a file this release can't load |
+| `verify --batch <id> [--out <dir>]` | Compares live tables with the source. Exit 1 on any difference. | Not committed, purged, already live |
+| `revert --batch <id>` | Suspends, waits 65 s, restores, marks `reverted`, back to `prelive`. | See "Undo" |
+| `golive --centre <slug> [--confirm] [--drop-pending]` | Runs the gate. With `--confirm`, opens. | See "Go-live" |
+| `prelive --centre <slug>` | Suspended back to `prelive`, while a batch holds the centre. | Nothing holds it: reactivate in the console |
+| `archive-source --centre <slug> --source <label>` | The old system is off: tombstones go, and the source takes no more. | A batch of it half written |
+| `grant-check --batch <id>` | Tests a grant and the role, changes no data. | |
+| `templates [--out <dir>]` | Writes the field guide and the templates. | |
+
+Every refusal prints a code and what to do, and exits 1. Console output and the report hold no person's value. Check the first real profile: a source using an e-mail or a birth number as its id would put a personal value in the report.
+
+## Mapping profiles
+
+A `map` is a closed list. Unmapped values stop `adapt`, by design, because it means someone hasn't looked at them. That holds for `surface` too: **a profile with a `map` on `surface` refuses an unmapped value at `adapt`.** A profile that wants free text through drops the map, and then `check` matches it to a preset and keeps anything else as a named `other`, with `SURFACE_KEPT_CUSTOM` in the report.
+
+## Reading the report
+
+`check` writes `import-report-<batch>.xlsx` to `--out` or the working directory. It may go to the centre by ordinary mail (§6).
+
+**Warnings on a first load are expected to be many.** They now include `SPORT_MATCHED`, `SPORT_DOUBTFUL`, `SPORT_KEPT_CUSTOM`, `SPORT_ALSO_LIVE`, `SURFACE_MATCHED` and `SURFACE_KEPT_CUSTOM` for activities and courts the load creates. A row adopted on a later load writes nothing and carries none of these. The Fix sheet and the Will-not-be-moved sheet are what need action.
+
+The After-go-live sheet says what will happen, counted as of the cutover: reminders in the first 24 h (without bookings made inside their own lead, whose customer was told at booking), student notices of the first 14 days (statuses ending 11 to 28 days after the cutover, of a group the admin has unarchived by then), profiles the first night's job anonymises, customers refused online booking for a debt, pairs with one phone, customers with no e-mail. Tell the centre.
+
+## Cutover day (§8.7)
+
+Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers from the performance gate (G1) replace them.
+
+| When | Who | Step |
+|---|---|---|
+| T−21 d | Centre, operator | Contract signed. Encrypted first export. Mapping profile written. |
+| T−20 d | Operator | `adapt`, `stage`, `check`. Report to the centre, with how many old customers the first night's job will anonymise. |
+| T−20…−8 d | Centre | Fixes data, repeat until the report is clean. Admin sets up courts, hours, prices, staff (invited fresh). |
+| T−7 d | Operator | **First load:** `commit`, `verify`. The centre is `prelive`. |
+| T−7…−1 d | Centre | Reviews archived and draft items, trains reception on real data, spot check. A staff test booking is cancelled again before go-live. |
+| T−1 d | Centre | Tells customers the date and how to sign up with the same e-mail. **The centre's own message: we send nothing.** Old online booking closes. |
+| T 22:00 | Centre | Last desk booking. **Old system frozen.** Control totals read off its screens into the manifest. |
+| T 22:15 | Operator | Fresh full export, `adapt`, `stage`, `check`. |
+| T 22:45 | Centre, operator | Report read together. A blocker is fixed or the cutover is called off, which is cheap. **Last point of no cost.** |
+| T 23:00 | Operator | **Final load:** `commit` (snapshot first), `verify`. The database owner runs `ANALYZE` on the changed tables. |
+| T 23:45 | Centre | Spot check of the 20 ids `verify` printed, each opened beside the old system. Note it in the support case. |
+| T 06:30 | Operator, centre | `golive`, read what it says, then `golive --confirm`. It reaches the public site within a minute. |
+| T+0 07:00 | Reception | Open. |
+| T+1 d | Operator | Watches bounces on reminders, the first anonymisation run, the duplicate list. |
+| T+30 d | System | Source files and staging purged, 30 days after `committedAt`. The report goes at 120 days. |
+| Old system off | Operator | `archive-source`. No further re-import from it. |
+
+**If it fails at 02:00:** `revert`, and the centre stays on the old system on Sunday. It was only frozen, never changed, so going back costs a day.
+
+## When a commit stops
+
+`failureCode` reads `CHUNK_FAILED:<file>:<from>-<to>:<sqlstate>`. It names a chunk, not a row, because Postgres's own message quotes values. Earlier chunks stay, and the centre stays closed. Fix the cause and run `commit` again: it resumes on the same snapshot. Or `revert`.
+
+- `COMMIT_RUNNING`: another process holds the centre's session lock. It waits 30 s, then says so.
+- Two imported bookings that swapped courts between loads fail with `23P01`. Re-stage with one of them cancelled, or revert.
+- An export that dies with its process leaves an encrypted `<id>.snapshot.tmp` in the snapshot store. Nothing sweeps it: delete it by hand.
+
+## `verify`
+
+Every line reads source, not moved, expected, found, difference. **Every difference must be 0,** or `golive` refuses. The last sheet of the report has them all; the console collapses a court and a day that agree.
+
+- A booking staff moved or cancelled since the load counts under "not moved": what is live is what they did.
+- A person erased since the load has left staging, so it isn't a difference.
+- Money lines of `credit_balances`, `debts`, `gift_vouchers`, `passes` read "not loaded in this release". `commit` refuses an export holding them, so nothing is dropped silently.
+- `verify` after go-live refuses. It would compare with what customers have done since.
+
+## Undo: `revert`
+
+It restores the batch's `pre_import` snapshot: **everything at the centre goes back to that moment, including what staff did in `prelive` since,** apart from what must survive (below). It asks everything first, and a refusal leaves the centre as it was:
+
+| Code | Means |
+|---|---|
+| `UNDO_WINDOW_CLOSED` | The centre has been active since the snapshot. Reactivating in the console counts as well as `golive`, and suspending again doesn't reopen it. |
+| `GATEWAY_WENT_LIVE` | The gateway switched to live after the snapshot. |
+| `LATER_BATCH_WRITTEN` | Revert the later batch first. Then this one can go too. |
+| `SNAPSHOT_GONE` | Expired (`SNAPSHOT_RETENTION_DAYS`) or missing. Fix forward. A first load's snapshot must outlive the seven days to cutover. |
+| `SCHEMA_CHANGED` | A deploy changed the schema since. Fix forward. |
+| `DATA_JOB_RUNNING` | A commit or another job holds the centre. |
+| `NOTHING_TO_REVERT` | The batch wrote nothing, or was reverted already. |
+
+Then it suspends and waits 65 s, because the api caches a centre's status for 60 s and a staff write from that cache must not land during the restore. Plan for the wait plus the restore's own time.
+
+**What survives a restore:**
+- **Tombstones** of people erased since, because a re-import must not bring them back. Their erasure re-applies too.
+- **Consents people gave** since. Those the import wrote go with it.
+- **Audit entries**, because the log is append-only.
+- **Staging,** so a corrected re-commit needs no new `stage`. It always needs a new `check`.
+- **Number series** stay at the higher number, because a printed number is never issued twice.
+
+**What comes back as it was, so do it again:**
+- **A source archived after the snapshot is unarchived.** `revert` says so with a count: **run `archive-source` again.**
+- **A support grant approved after the snapshot is gone,** and one revoked after it reads as not revoked. The batch holds the grant it held then. Ask the admin for a new grant, and revoke the old one if it was meant to be gone.
+- **Staff invited after the snapshot, and a batch staged after it, are gone.** The purge removes that batch's staging rows and files at once.
+
+**After a revert:** the batch is `reverted`, the centre `prelive`. Run `check`, then `commit`, which takes a new snapshot. A batch that was the only one holds nothing any more, so the centre can leave `prelive` through the console's suspend and reactivate, if it should open with no import at all. After reverting a forward fix on a centre that had been live, the same two console steps put it back in service.
+
+**If the restore stops,** with `RESTORE_FAILED: <code>`, the centre stays suspended and the batch is what the restore left. Fix the cause and run `revert` again: it finds the snapshot from its own audit entry, even if the batch has lost it. To let staff back in meanwhile, `prelive`, if a batch still holds the centre. A centre can't open or return to `prelive` while erasures haven't been applied again (`ERASURE_REAPPLY_FAILED`). A restore row left `running` by a killed process clears at the api's next boot.
+
+## Go-live: `golive`
+
+The gate refuses, listing all of these at once:
+
+| Code | Means |
+|---|---|
+| `LAST_BATCH_NOT_COMMITTED` | The newest batch of the centre, even if merely staged or reverted, isn't committed. Going live on an older load is not something to do by accident: run the newest through, or stage a new one. |
+| `NOT_VERIFIED`, `DIFFERENCES` | Run `verify`, and explain every difference. |
+| `BATCH_HALF_WRITTEN` | A batch is `committing`, `failed`, or re-checked after failing. Finish or revert it. |
+| `FUTURE_BOOKING_ON_ARCHIVED` | Created courts and activities land archived. The admin unarchives those with bookings. |
+| `ACTIVITY_WITHOUT_PRICES` | A live, bookable activity has no published price list that is still valid. Imported lists land as drafts. |
+| `PENDING_OUTBOX` | Staff caused messages in `prelive`, which would go out at opening if younger than 48 h. Use `--drop-pending` to end them `skipped`, `stale`. |
+| `HELD_BOOKING` | Finish or cancel it. |
+
+Without `--confirm` it runs the gate and changes nothing. With it: `active`, `wentLiveAt` on every committed batch, an audit entry. The console's reactivate refuses a centre a batch holds (`IMPORT_IN_PROGRESS`), so nothing skips this gate.
+
+**After go-live, nobody hears about the move from us.** The outbox holds no row until the first job. Imported future bookings then get the reminder and can be cancelled, moved and checked in like any others, on purpose (§9). History gets nothing. Imported e-mails are unverified, so some reminders bounce, which is the T+1 d watch.

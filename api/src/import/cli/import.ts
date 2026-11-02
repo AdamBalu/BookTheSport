@@ -5,7 +5,7 @@ import { adapt } from '../adapt/adapt'
 import { AdaptError } from '../adapt/profile'
 import { renderTemplates } from '../format/render-templates'
 import { parseArgs, ParsedCommand, requiredFlag, UsageError } from './args'
-import { COMMANDS, usage } from './commands'
+import { usage } from './commands'
 
 /** `npm run` starts in `api/`, so the published guide is one level up. */
 const DEFAULT_TEMPLATES_DIR = '../docs/import'
@@ -59,7 +59,7 @@ const runAdapt = async (profile: string, input: string, out: string): Promise<vo
 
 /**
  * The import tool's entry (data-migration design §2.1). `templates` and `adapt` dispatch before any Nest bootstrap, so
- * they need no env file and no database.
+ * they need no env file and no database (plan P10).
  */
 const main = async (): Promise<void> => {
   const parsed = parsedCommandLine()
@@ -70,11 +70,6 @@ const main = async (): Promise<void> => {
   }
   if (parsed.command === 'adapt') {
     await runAdapt(requiredFlag(parsed, 'profile'), requiredFlag(parsed, 'in'), requiredFlag(parsed, 'out'))
-    return
-  }
-  if (COMMANDS[parsed.command].runs === 'not_built') {
-    process.stderr.write(`${parsed.command} is not built yet.\n`)
-    process.exitCode = 1
     return
   }
   await runOnDatabase()

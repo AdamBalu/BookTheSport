@@ -40,9 +40,15 @@ export const customerNotesStep: ImportStep = {
     )
     return addCounts({ inserted })
   },
+  // A note has no ref: its first part, by profile, time and text, is what says it is here. No text leaves this statement.
   verify: verifyByCount(
     FILE,
     `SELECT count(*)::int AS found FROM ${STAGING} r
-     WHERE r.batch_id = $1::uuid AND r.file = '${FILE}' AND r.plan IN ('create', 'unchanged')`,
+     WHERE r.batch_id = $1::uuid AND r.file = '${FILE}' AND r.plan IN ('create', 'unchanged') AND EXISTS (
+       SELECT 1 FROM customer_note o
+       WHERE o.customer_profile_id = ${resolvedTarget('customer_profile', 'customer_id', '$2')}
+         AND o.created_at = coalesce(${instantCell('created_at')}, $3::timestamptz)
+         AND o.text = '${NOTE_PREFIX}' || substr(${cell('text')}, 1, ${String(NOTE_PART_MAX)}))`,
+    (ctx) => [ctx.sourceId, ctx.cutoverAt],
   ),
 }

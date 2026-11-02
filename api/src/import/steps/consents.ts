@@ -31,9 +31,14 @@ export const consentsStep: ImportStep = {
     )
     return addCounts({ inserted })
   },
+  // A row that should be here against a consent that is: the file has no id, so its key is what a row is found by.
   verify: verifyByCount(
     FILE,
     `SELECT count(*)::int AS found FROM ${STAGING} r
-     WHERE r.batch_id = $1::uuid AND r.file = '${FILE}' AND r.plan IN ('create', 'unchanged')`,
+     WHERE r.batch_id = $1::uuid AND r.file = '${FILE}' AND r.plan IN ('create', 'unchanged') AND EXISTS (
+       SELECT 1 FROM customer_consent o
+       WHERE o.customer_profile_id = ${resolvedTarget('customer_profile', 'customer_id', '$2')}
+         AND o.kind::text = ${cell('kind')} AND o.given_at = ${instantCell('given_at')} AND o.source = 'imported')`,
+    (ctx) => [ctx.sourceId],
   ),
 }

@@ -5,13 +5,20 @@ import { AuditService } from '../../audit/audit.service'
 import { TenantTx } from '../db/import-db.service'
 
 /** What a command did. Later commands add theirs. */
-export type ImportAuditAction = 'grant_check' | 'stage' | 'check' | 'commit' | `commit:${string}`
+export type ImportAuditAction =
+  'grant_check' | 'stage' | 'check' | 'commit' | `commit:${string}` | 'verify' | 'revert' | 'golive'
+
+/** The entry `revert` writes before its restore. */
+export const REVERT_STARTED = 'revert_started'
 
 export interface ImportAuditScope {
   centreId: string
   batchId: string
-  /** The grantee (`LiveImportGrant`): the centre's own log shows which person from support did this. */
-  actorAccountId: string
+  /**
+   * The grantee (`LiveImportGrant`): the centre's own log shows which person from support did this. Null for `golive` and
+   * `prelive`, which ask for no grant (design §2.1): naming the batch's grantee would say who acted without knowing it.
+   */
+  actorAccountId: string | null
 }
 
 /**
@@ -71,6 +78,25 @@ export class ImportAudit {
   }
 
   /**
+   * Written before the restore, and it survives it, because the log is append-only and the restored batch no longer knows its
+   * snapshot: a revert that stopped half way finds here what to restore again. An id, no person's value.
+   */
+  recordRevertStarted(tx: TenantTx, scope: ImportAuditScope, snapshotId: string): Promise<void> {
+    return this.audit.recordAs(
+      tx,
+      scope.centreId,
+      {
+        entityType: 'ImportBatch',
+        entityId: scope.batchId,
+        oldValues: {},
+        newValues: { action: REVERT_STARTED, snapshotId },
+      },
+      ActorKind.import,
+      scope.actorAccountId,
+    )
+  }
+
+  /**
    * Plan P10: the source's own entry, under the only import entity the audit log knows. No account: no grant is asked for,
    * because this reads nothing about a person.
    */
@@ -89,7 +115,12 @@ export class ImportAudit {
   }
 
   /** Design §8.5: the centre's own status changed because of a batch, with the shape of the console's own entry. */
-  recordCentreStatus(tx: TenantTx, scope: ImportAuditScope, from: CentreStatus, to: CentreStatus): Promise<void> {
+  recordCentreStatus(
+    tx: TenantTx,
+    scope: Omit<ImportAuditScope, 'batchId'>,
+    from: CentreStatus,
+    to: CentreStatus,
+  ): Promise<void> {
     return this.audit.recordAs(
       tx,
       scope.centreId,

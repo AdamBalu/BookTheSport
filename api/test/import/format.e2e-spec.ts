@@ -566,10 +566,13 @@ describe('import format', () => {
     it('docs/import equals renderTemplates()', () => {
       // Git may check text out with CRLF on Windows; the declaration renders LF.
       const onDisk = new Map(
-        walk(DOCS_DIR).map((path) => [
-          relative(DOCS_DIR, path).replaceAll('\\', '/'),
-          readFileSync(path, 'utf8').replaceAll('\r\n', '\n'),
-        ]),
+        // The runbook is the operator's, written by hand beside what the format renders.
+        walk(DOCS_DIR)
+          .filter((path) => !path.endsWith('runbook.md'))
+          .map((path) => [
+            relative(DOCS_DIR, path).replaceAll('\\', '/'),
+            readFileSync(path, 'utf8').replaceAll('\r\n', '\n'),
+          ]),
       )
       const all = renderTemplates()
       expect([...onDisk.keys()].sort()).toEqual([...all.keys()].sort())

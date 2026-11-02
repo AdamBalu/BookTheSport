@@ -123,8 +123,8 @@ export const verifyByRefs =
 
 /** A file with no ref of its own: the count of a query against what the plan says. */
 export const verifyByCount =
-  (file: string, foundSql: string): ImportStep['verify'] =>
+  (file: string, foundSql: string, params: (ctx: StepContext) => readonly unknown[] = () => []): ImportStep['verify'] =>
   async (tx, ctx) => {
-    const [row] = await tx.$queryRawUnsafe<{ found: number }[]>(foundSql, ctx.batchId)
+    const [row] = await tx.$queryRawUnsafe<{ found: number }[]>(foundSql, ctx.batchId, ...params(ctx))
     return [line(file, await planTotals(tx, ctx, file), row?.found ?? 0)]
   }

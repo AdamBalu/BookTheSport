@@ -368,7 +368,7 @@ export class CheckService {
       await this.reports.discardBytes(written.storageKey)
       throw err
     }
-    await this.removeReplacedReport(centreId, batch.reportDocumentId)
+    await this.reports.removeReplaced(centreId, batch.reportDocumentId)
     return this.resultOf(written, counts)
   }
 
@@ -395,19 +395,5 @@ export class CheckService {
       warningCount: of('warning').length,
       erasedCount: model.erasedCount,
     }
-  }
-
-  /** One report per batch: an `internal` document is in no sweep (plan M19), and the purge knows only the latest. */
-  private async removeReplacedReport(centreId: string, documentId: string | null): Promise<void> {
-    if (!documentId) return
-    const storageKey = await this.db.platform(async (tx) => {
-      const old = await tx.document.findFirst({
-        where: { id: documentId, centreId },
-        select: { storageKey: true },
-      })
-      if (old) await tx.document.delete({ where: { id: documentId } })
-      return old?.storageKey ?? null
-    })
-    if (storageKey) await this.reports.discardBytes(storageKey)
   }
 }

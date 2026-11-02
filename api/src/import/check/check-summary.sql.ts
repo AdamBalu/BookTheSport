@@ -1,4 +1,4 @@
-import { instantAt, subtractMonths, todayIn } from '../../catalogue/availability/local-time'
+import { addDays, instantAt, subtractMonths, todayIn } from '../../catalogue/availability/local-time'
 import { TenantTx } from '../db/import-db.service'
 import { CURRENCY_DECIMALS, FORMAT_FILES } from '../format/format'
 import { FormatFile, ImportCurrency } from '../format/format.types'
@@ -11,8 +11,9 @@ import { STAGING } from './cross-row.sql'
 const LOADS = `r.plan IN ('create', 'adopt', 'update', 'unchanged')`
 const BLOCKED = `coalesce(r.problems @> '[{"severity":"blocker"}]', false)`
 const FIRST_DAY_HOURS = 24
+/** `StudentStatusExpiryTask`: a notice goes out 14 days before the end, and a missed run is made up for over 3 days. */
 const STUDENT_NOTICE_DAYS = 14
-const DAY_MS = 86_400_000
+const STUDENT_CATCH_UP_DAYS = 3
 const HOUR_MS = 3_600_000
 const DEFAULT_LEAD_HOURS = 24
 const DEFAULT_ANONYMISE_MONTHS = 36
@@ -205,7 +206,8 @@ const settingOf = async (
 /**
  * Design §6, §9: what the move will cause, from what will load, by the rule of each job: `BookingReminders.writeDue`,
  * `StudentStatusExpiryTask`, `inactiveProfilesWhere`, `owedPastDueOf` and the CUS-4 suggestion. Each counts as of the cutover,
- * which the runbook keeps within a night of the go-live.
+ * which the runbook keeps within a night of the go-live. Student notices: the daily task of the first 14 days reaches a status
+ * ending from 11 days after the cutover to 28 days after it. One ending sooner gets no notice, as for any missed run.
  */
 const afterGoLive = async (tx: TenantTx, input: SummaryInput): Promise<AfterGoLive> => {
   const { batchId, cutoverAt, timezone } = input
@@ -218,7 +220,9 @@ const afterGoLive = async (tx: TenantTx, input: SummaryInput): Promise<AfterGoLi
     DEFAULT_ANONYMISE_MONTHS,
   )
   const reminderEnd = new Date(cutoverAt.getTime() + (FIRST_DAY_HOURS + lead) * HOUR_MS)
-  const noticeEnd = new Date(cutoverAt.getTime() + STUDENT_NOTICE_DAYS * DAY_MS).toISOString().slice(0, 10)
+  const firstDay = todayIn(timezone, cutoverAt)
+  const noticeFrom = addDays(firstDay, STUDENT_NOTICE_DAYS - STUDENT_CATCH_UP_DAYS)
+  const noticeEnd = addDays(firstDay, STUDENT_NOTICE_DAYS * 2)
   // As `inactivityCutoff`, which `customer-data-public-surface` keeps out of reach: the local day N months back.
   const cutoff = instantAt(subtractMonths(todayIn(timezone, cutoverAt), months), 0, timezone)
   const [row] = await tx.$queryRawUnsafe<AfterGoLive[]>(
@@ -235,13 +239,16 @@ const afterGoLive = async (tx: TenantTx, input: SummaryInput): Promise<AfterGoLi
         WHERE r.batch_id = $1::uuid AND r.file = 'bookings' AND ${LOADS} AND $4::int > 0
           AND r.normalized->>'status' = 'upcoming' AND c.normalized->>'email' IS NOT NULL
           AND (r.normalized->>'starts_at')::timestamptz > $2::timestamptz
-          AND (r.normalized->>'starts_at')::timestamptz <= $3::timestamptz) AS "remindersFirstDay",
+          AND (r.normalized->>'starts_at')::timestamptz <= $3::timestamptz
+          -- alreadyTold: one booked inside its lead was told when it was booked, and gets no reminder.
+          AND coalesce((r.normalized->>'created_at')::timestamptz, $2::timestamptz)
+              <= (r.normalized->>'starts_at')::timestamptz - make_interval(hours => $4::int)) AS "remindersFirstDay",
        (SELECT count(*)::int FROM ${STAGING} r
         JOIN ${STAGING} g ON g.batch_id = r.batch_id AND g.file = 'customer_groups'
           AND g.external_id = r.normalized->>'group_id' AND g.normalized->>'validity_kind' = 'document'
           AND g.normalized->>'join_rule' = 'desk_verified'
         WHERE r.batch_id = $1::uuid AND r.file = 'group_memberships' AND ${LOADS}
-          AND (r.normalized->>'valid_until')::date >= ($2::timestamptz)::date
+          AND (r.normalized->>'valid_until')::date >= $7::date
           AND (r.normalized->>'valid_until')::date <= $5::date
           -- Only a status's latest end is its end: an earlier row was renewed by a later or an open one.
           AND NOT EXISTS (SELECT 1 FROM ${STAGING} o WHERE o.batch_id = r.batch_id AND o.file = r.file
@@ -280,6 +287,7 @@ const afterGoLive = async (tx: TenantTx, input: SummaryInput): Promise<AfterGoLi
     lead,
     noticeEnd,
     cutoff.toISOString(),
+    noticeFrom,
   )
   if (!row) throw new Error('The after go-live counts answered no row.')
   return row

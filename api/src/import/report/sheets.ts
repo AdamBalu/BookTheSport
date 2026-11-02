@@ -1,4 +1,5 @@
 import { CheckSeverity, LocatedProblem } from '../check/codes'
+import { ReconciliationLine } from '../steps/step.types'
 import { erasedCopy, MESSAGES, ReportLanguage } from './messages'
 
 /** One sheet of text cells: there is nothing but strings in a report, so nothing in it can be a formula. */
@@ -45,6 +46,29 @@ export interface AfterGoLive {
   refusedForDebt: number
   samePhonePairs: number
   noEmail: number
+}
+
+/** What `verify` compares (design §8.4). `not_loaded` is a money file this release can't load: `commit` refused any rows of it. */
+export type ReconciliationCheck =
+  | 'counts'
+  | 'customers_control'
+  | 'future_bookings'
+  | 'future_bookings_amount'
+  | 'future_not_in_file'
+  | 'past_bookings'
+  | 'past_payments'
+  | 'past_payments_amount'
+  | 'ledger_unbalanced'
+  | 'equity_identity'
+  | 'no_participant'
+  | 'no_self_person'
+  | 'outbox_created'
+  | 'accounts_created'
+  | 'not_loaded'
+
+/** One line of `ImportBatch.reconciliation`: `file` says what it is about, a file, or a court and a day. */
+export interface VerifyLine extends ReconciliationLine {
+  check: ReconciliationCheck
 }
 
 export interface ReportModel {
@@ -163,6 +187,66 @@ const COPY: Readonly<Record<ReportLanguage, Copy>> = {
   },
 }
 
+interface ReconciliationCopy {
+  sheetName: string
+  agrees: string
+  differs: (differences: number) => string
+  header: string[]
+  notLoaded: string
+  checks: Record<ReconciliationCheck, string>
+}
+
+const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> = {
+  cs: {
+    sheetName: 'Kontrola po importu',
+    agrees: 'Všechno sedí.',
+    differs: (differences) => `Nesedí: ${String(differences)}. Centrum teď nejde spustit.`,
+    header: ['Kontrola', 'Čeho se týká', 'Ve zdrojových datech', 'Nepřeneseno', 'Očekáváno', 'Nalezeno', 'Rozdíl'],
+    notLoaded: 'tato verze zatím nenahraje',
+    checks: {
+      counts: 'Počet řádků',
+      customers_control: 'Zákazníci podle starého systému',
+      future_bookings: 'Budoucí rezervace, počet',
+      future_bookings_amount: 'Budoucí rezervace, cena',
+      future_not_in_file: 'Budoucí rezervace, které v souboru nejsou',
+      past_bookings: 'Minulé rezervace, počet',
+      past_payments: 'Minulé platby, počet',
+      past_payments_amount: 'Minulé platby, částka',
+      ledger_unbalanced: 'Účetní transakce, které nedávají nulu',
+      equity_identity: 'Zaplaceno ve starém systému, účet migrace',
+      no_participant: 'Rezervace bez účastníka',
+      no_self_person: 'Profily bez vlastní osoby',
+      outbox_created: 'Zprávy vzniklé importem',
+      accounts_created: 'Účty vzniklé importem',
+      not_loaded: 'Peníze a vstupy',
+    },
+  },
+  en: {
+    sheetName: 'Reconciliation',
+    agrees: 'Everything agrees.',
+    differs: (differences) => `Differences: ${String(differences)}. The centre cannot open yet.`,
+    header: ['Check', 'About', 'In the source data', 'Not moved', 'Expected', 'Found', 'Difference'],
+    notLoaded: 'not loaded in this release',
+    checks: {
+      counts: 'Rows',
+      customers_control: 'Customers by the old system',
+      future_bookings: 'Future bookings, count',
+      future_bookings_amount: 'Future bookings, price',
+      future_not_in_file: 'Future bookings not in the file',
+      past_bookings: 'Past bookings, count',
+      past_payments: 'Past payments, count',
+      past_payments_amount: 'Past payments, sum',
+      ledger_unbalanced: 'Ledger transactions not summing to zero',
+      equity_identity: 'Paid in the old system, migration account',
+      no_participant: 'Bookings with no participant',
+      no_self_person: 'Profiles with no person of their own',
+      outbox_created: 'Messages the import created',
+      accounts_created: 'Accounts the import created',
+      not_loaded: 'Money and entries',
+    },
+  },
+}
+
 const CONTROL_CHARACTERS = /\p{Cc}/gu
 const ID_MAX = 200
 
@@ -212,6 +296,29 @@ const NO_CONTROL: readonly MoneyLine['kind'][] = [
   'future_settled',
   'past_payments',
 ]
+
+/** Design §8.4: the report's last sheet. It holds figures and source ids only, as the rest of the report does. */
+export const reconciliationSheet = (lines: readonly VerifyLine[], language: ReportLanguage): ReportSheet => {
+  const copy = RECONCILIATION_COPY[language]
+  const differences = lines.filter((line) => line.difference !== 0).length
+  return {
+    name: copy.sheetName,
+    rows: [
+      [differences === 0 ? copy.agrees : copy.differs(differences)],
+      [],
+      copy.header,
+      ...lines.map((line) =>
+        line.check === 'not_loaded'
+          ? [copy.checks.not_loaded, line.file, String(line.source), '', copy.notLoaded, '', '']
+          : [
+              copy.checks[line.check],
+              safeCell(line.file),
+              ...[line.source, line.skipped, line.expected, line.found, line.difference].map(String),
+            ],
+      ),
+    ],
+  }
+}
 
 /**
  * Data migration design §6: the six sheets, in one language. Pure, and the same model always gives the same cells, which is

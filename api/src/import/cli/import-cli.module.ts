@@ -12,11 +12,15 @@ import { CheckService } from '../check/check.service'
 import { CommitService } from '../commit/commit.service'
 import { ImportDbModule } from '../db/import-db.module'
 import { ImportFilesModule } from '../files/import-files.module'
+import { GoliveService } from '../golive/golive.service'
+import { PreliveService } from '../golive/prelive.service'
 import { ImportGrantService } from '../grant/import-grant.service'
 import { ReportService } from '../report/report.service'
+import { IMPORT_STATUS_SETTLE_MS, RevertService, STATUS_SETTLE_MS } from '../revert/revert.service'
 import { ArchiveSourceService } from '../source/archive-source'
 import { StageService } from '../stage/stage.service'
 import { StagingWriter } from '../stage/staging-writer'
+import { VerifyService } from '../verify/verify.service'
 import { ImportCliTask } from './import-cli.task'
 
 /**
@@ -44,6 +48,11 @@ import { ImportCliTask } from './import-cli.task'
     CheckService,
     CommitService,
     ArchiveSourceService,
+    VerifyService,
+    { provide: IMPORT_STATUS_SETTLE_MS, useValue: STATUS_SETTLE_MS },
+    RevertService,
+    GoliveService,
+    PreliveService,
     ImportCliTask,
   ],
 })

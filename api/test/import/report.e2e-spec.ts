@@ -240,8 +240,9 @@ describe('The import report', () => {
               'id,name,sort_order,join_rule,validity_kind\nG1,Studenti,1,desk_verified,document\nG2,Klub,2,manual,permanent\n',
             group_memberships: [
               'customer_id,group_id,valid_from,valid_until',
-              'K1,G1,2029-09-01,2030-04-01',
+              'K1,G1,2029-09-01,2030-04-07',
               'K2,G1,2029-09-01,2030-08-01',
+              'K3,G1,2029-09-01,2030-03-28',
               'K1,G2,2029-09-01,2030-04-01',
               '',
             ].join('\n'),
@@ -252,6 +253,7 @@ describe('The import report', () => {
               'B1,K1,KURT,AKT,2030-03-24T10:00,2030-03-24T11:00,upcoming,100.00,0.00',
               'B2,K2,KURT,AKT,2030-03-24T12:00,2030-03-24T13:00,upcoming,100.00,0.00',
               'B3,K1,KURT,AKT,2030-03-25T15:00,2030-03-25T16:00,upcoming,100.00,0.00',
+              'B5,K1,KURT,AKT,2030-03-25T18:00,2030-03-25T19:00,upcoming,100.00,0.00',
               'B4,K1,KURT,AKT,2030-04-20T15:00,2030-04-20T16:00,upcoming,100.00,0.00',
               'R1,K4,KURT,AKT,2030-03-01T15:00,2030-03-01T16:00,played,100.00,',
               '',
@@ -263,9 +265,10 @@ describe('The import report', () => {
         ),
       )
       const after = sheet(sheets, 'Po spuštění')
-      // B1 and B3 fall within 24 h + the 24 h lead; B2's customer has no e-mail; B4 is weeks away.
+      // B3 and B5 fall within 24 h + the 24 h lead. B1 starts inside its lead of the cutover, its date of booking when the file
+      // has none, so its customer was told then; B2's customer has no e-mail; B4 is weeks away.
       expect(afterRow(after, 'Připomínky')).toBe('2')
-      // The document group only, ending within 14 days of the cutover.
+      // The document group only: K1's ends in the 11 to 28 days the job's first 14 days reach. K3's is too soon for any notice.
       expect(afterRow(after, 'Upozornění na konec')).toBe('1')
       // K3 only: K4 has a booking inside the period, K1 and K2 a recent visit.
       expect(afterRow(after, 'Profily')).toBe('1')

@@ -10,7 +10,11 @@ import { TestUsername } from '../../prisma/seed/identities.seed'
 import { defaultBookingRows } from '../../src/booking/rules/default-booking-rules'
 import { CommitInput, CommitResult, CommitService } from '../../src/import/commit/commit.service'
 import { FORMAT_FILES } from '../../src/import/format/format'
+import { GoliveInput, GoliveService } from '../../src/import/golive/golive.service'
+import { PreliveService } from '../../src/import/golive/prelive.service'
+import { RevertInput, RevertService } from '../../src/import/revert/revert.service'
 import { IMPORT_STEPS } from '../../src/import/steps/import-steps'
+import { VerifyService } from '../../src/import/verify/verify.service'
 import { defaultGroupRow } from '../../src/pricing/customer-groups/default-group'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { defaultNumberSeriesRows } from '../../src/sales/billing/default-number-series'
@@ -107,6 +111,20 @@ export function loadableFixture(): string {
   return dir
 }
 
+/** One canonical file's rows, changed: a test's own case on top of the fixture. Named by column, as a person reads the file. */
+export function changeRows(
+  dir: string,
+  file: string,
+  change: (row: Record<string, string>, index: number) => Record<string, string>,
+): void {
+  const path = join(dir, `${file}.csv`)
+  const [header = [], ...rows] = readRows(path)
+  const named = rows.map((cells, index) =>
+    change(Object.fromEntries(header.map((column, at) => [column, cells[at] ?? ''])), index),
+  )
+  writeRows(path, [header, ...named.map((row) => header.map((column) => row[column] ?? ''))])
+}
+
 /** A few customers and everything that names them, with all the configuration: the whole path, quickly. */
 export function miniFixture(customers: number): string {
   const dir = loadableFixture()
@@ -159,6 +177,13 @@ export const commitHarness = (context: INestApplicationContext, db: ExtendedPris
   return {
     ...base,
     commit,
+    verify: (batchId: string, grantId?: string) =>
+      base.inCls(() =>
+        context.get(VerifyService).run({ batchId, ...(grantId === undefined ? {} : { grantId }), outDir }),
+      ),
+    revert: (input: RevertInput) => base.inCls(() => context.get(RevertService).run(input)),
+    golive: (input: GoliveInput) => base.inCls(() => context.get(GoliveService).run(input)),
+    prelive: (centreSlug: string) => base.inCls(() => context.get(PreliveService).run({ centreSlug })),
     prepare,
     commitFolder,
     folder,
@@ -172,6 +197,37 @@ export const commitHarness = (context: INestApplicationContext, db: ExtendedPris
     },
   }
 }
+
+/**
+ * What a centre admin does in `prelive` (design §8.7): created items land archived and price lists draft, so a centre can't open
+ * until someone has looked at them. A test that isn't about the gate's own items passes through it with this.
+ */
+export const reviewedByAdmin = (db: ExtendedPrismaClient, centreId: string) =>
+  inCentre(db, centreId, async (tx) => {
+    await tx.activity.updateMany({ where: { centreId }, data: { archivedAt: null } })
+    await tx.resource.updateMany({ where: { centreId }, data: { archivedAt: null } })
+    await tx.customerGroup.updateMany({ where: { centreId }, data: { archivedAt: null } })
+    const activities = await tx.activity.findMany({ where: { centreId }, select: { id: true } })
+    for (const { id: activityId } of activities) {
+      const lists = await tx.priceList.findMany({ where: { centreId, activityId }, orderBy: { id: 'asc' }, take: 1 })
+      const [first] = lists
+      if (first) {
+        await tx.priceList.update({ where: { id: first.id }, data: { status: 'published' } })
+      } else {
+        await tx.priceList.create({
+          data: {
+            centreId,
+            activityId,
+            name: 'Ceník',
+            status: 'published',
+            validFrom: new Date('2020-01-01T00:00:00.000Z'),
+            unit: 'per_hour',
+            vatRateBp: 2100,
+          },
+        })
+      }
+    }
+  })
 
 /** Total writes of a run: what "all zero" means. */
 export const writesOf = (result: CommitResult): number =>
