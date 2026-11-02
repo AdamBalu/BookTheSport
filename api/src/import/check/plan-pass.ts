@@ -187,12 +187,13 @@ const ADOPTIONS: readonly AdoptionRule[] = [
   {
     file: 'opening_exceptions',
     table: 'catalogue_opening_exception',
-    on: `l.date_from = (r.normalized->>'date_from')::date AND l.resource_id IS NOT DISTINCT FROM ${RESOURCE}`,
+    on: `l.deleted_at IS NULL AND l.date_from = (r.normalized->>'date_from')::date
+         AND l.resource_id IS NOT DISTINCT FROM ${RESOURCE}`,
   },
   {
     file: 'closures',
     table: 'catalogue_resource_closure',
-    on: `l.starts_at = (r.normalized->>'starts_at')::timestamptz AND l.resource_id = ${RESOURCE}`,
+    on: `l.deleted_at IS NULL AND l.starts_at = (r.normalized->>'starts_at')::timestamptz AND l.resource_id = ${RESOURCE}`,
   },
   { file: 'customer_groups', table: 'pricing_customer_group', on: liveByName('pricing_customer_group') },
   { file: 'price_lists', table: 'pricing_price_list', on: `l.name = r.normalized->>'name'` },

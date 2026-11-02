@@ -266,6 +266,64 @@ describe('Commit: configuration', () => {
     }, 120_000)
   })
 
+  describe('what a person deleted here (review L3)', () => {
+    it('an exception or a closure soft-deleted on the same key is not adopted: a new one is written', async () => {
+      const centre = await freshCentre(db)
+      const config = {
+        customers: ONE_CUSTOMER,
+        activities: csv(ACTIVITIES, 'T,Tenis,60,60,120,60,14'),
+        resources: csv('id,name,activity_id', 'K,Kurt 1,T'),
+      }
+      await harness.commitFolder(centre, harness.folder(config))
+      await inCentre(db, centre.id, async (tx) => {
+        const court = await tx.resource.findFirstOrThrow({ where: { centreId: centre.id } })
+        await tx.openingException.create({
+          data: {
+            centreId: centre.id,
+            kind: 'closed_day',
+            dateFrom: new Date('2030-04-22'),
+            dateTo: new Date('2030-04-22'),
+            reason: 'Smazaná',
+            deletedAt: new Date(),
+          },
+        })
+        await tx.resourceClosure.create({
+          data: {
+            centreId: centre.id,
+            resourceId: court.id,
+            startsAt: new Date('2030-05-10T05:00:00.000Z'),
+            endsAt: new Date('2030-05-10T06:00:00.000Z'),
+            reasonKind: 'other',
+            reason: 'Smazaná',
+            deletedAt: new Date(),
+          },
+        })
+      })
+
+      await harness.commitFolder(
+        centre,
+        harness.folder({
+          ...config,
+          opening_exceptions: csv('id,kind,date_from,date_to,reason', 'OE,public_holiday,2030-04-22,2030-04-22,Svátek'),
+          closures: csv(
+            'id,resource_id,starts_at,ends_at,reason_kind,reason',
+            'CL,K,2030-05-10T07:00,2030-05-10T08:00,other,Turnaj',
+          ),
+        }),
+      )
+
+      await inCentre(db, centre.id, async (tx) => {
+        const live = { centreId: centre.id, deletedAt: null }
+        expect(await tx.openingException.findMany({ where: live })).toEqual([
+          expect.objectContaining({ reason: 'Svátek' }),
+        ])
+        expect(await tx.resourceClosure.findMany({ where: live })).toEqual([
+          expect.objectContaining({ reason: 'Turnaj' }),
+        ])
+      })
+    }, 120_000)
+  })
+
   describe('validators at check (plan M18)', () => {
     const problemsAt = async (centreId: string, batchId: string, file: string) =>
       (await stagedRows(db, centreId, batchId)).filter((row) => row.file === file).flatMap((row) => row.problems ?? [])
