@@ -315,6 +315,78 @@ describe('the entry desk', () => {
     expect(seen.arrives.at(-1)?.qr).toBeUndefined()
   })
 
+  describe('a second entry today', () => {
+    const LAST_ENTRY = '2026-11-02T13:30:00.000Z'
+    const already = () => entryView({ outcome: 'already_today', lastEntryAt: LAST_ENTRY })
+    const THE_TOAST = /Someone else changed this/u
+
+    it('a take from "choose" does not say it knows of one', async () => {
+      const { seen, user } = open({ arrive: () => entryView(), take: () => enteredView() })
+      await scan()
+
+      await user.click(await screen.findByRole('button', { name: 'Take entry' }))
+
+      await screen.findByText('1 entry taken: 10 entries · Bouldering')
+      expect(seen.takes).toHaveLength(1)
+      expect(seen.takes[0]).not.toHaveProperty('allowSecond')
+    })
+
+    it('the press on "already today" says it does', async () => {
+      const { seen, user } = open({ arrive: () => already(), take: () => enteredView() })
+      await scan()
+
+      await user.click(await screen.findByRole('button', { name: 'Take another entry' }))
+
+      await screen.findByText('1 entry taken: 10 entries · Bouldering')
+      expect(seen.takes).toHaveLength(1)
+      expect(seen.takes[0]?.allowSecond).toBe(true)
+    })
+
+    it('a second desk with "choose" still open is asked instead: the panel answers, no toast, nothing drawn', async () => {
+      const { seen, user } = open({
+        arrive: () => (seen.arrives.length === 1 ? entryView() : already()),
+        take: (body) =>
+          body.allowSecond === true ? enteredView() : { status: 409, code: 'CONFLICT', details: [LAST_ENTRY] },
+      })
+      await scan()
+      const taking = await screen.findByRole('button', { name: 'Take entry' })
+      const todaysBefore = seen.todays
+
+      await user.click(taking)
+
+      const another = await screen.findByRole('button', { name: 'Take another entry' })
+      expect(screen.getByText(/^Already has an entry today/u)).toBeInTheDocument()
+      expect(screen.queryByText(THE_TOAST)).not.toBeInTheDocument()
+      expect(seen.takes).toHaveLength(1)
+      expect(seen.arrives.at(-1)?.qr).toBeUndefined()
+      await waitFor(() => {
+        expect(seen.todays).toBeGreaterThan(todaysBefore)
+      })
+
+      await user.click(another)
+
+      await screen.findByText('1 entry taken: 10 entries · Bouldering')
+      expect(seen.takes).toHaveLength(2)
+      expect(seen.takes[1]?.allowSecond).toBe(true)
+      expect(seen.takes[1]?.clientRequestId).not.toBe(seen.takes[0]?.clientRequestId)
+    })
+
+    it('a conflict that is not about today keeps its toast', async () => {
+      const { seen, user } = open({
+        arrive: () => entryView(),
+        take: () => ({ status: 409, code: 'CONFLICT' }),
+      })
+      await scan()
+
+      await user.click(await screen.findByRole('button', { name: 'Take entry' }))
+
+      expect(await screen.findByText(THE_TOAST)).toBeInTheDocument()
+      await waitFor(() => {
+        expect(seen.arrives).toHaveLength(2)
+      })
+    })
+  })
+
   it('an undo from a row not on the panel says so with a toast, and leaves the panel alone', async () => {
     const { seen, user } = open({
       undo: () => undoneView(),

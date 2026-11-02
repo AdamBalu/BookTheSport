@@ -134,16 +134,20 @@ export const useEntryDesk = () => {
     const mine = next()
     const { customerProfileId } = view
     const clientRequestId = takes.of(`${customerProfileId}|${optionKey(option)}`)
+    const second = view.outcome === 'already_today' ? { allowSecond: true } : {}
     try {
       const fresh = await takeCall.mutateAsync({
-        data: { customerProfileId, ...optionIds(option), via, clientRequestId },
+        data: { customerProfileId, ...optionIds(option), ...second, via, clientRequestId },
       })
       takes.settle()
       refresh(customerProfileId)
       if (mine === ticket.current) show(fresh, via)
     } catch (error) {
       takes.failed(error)
-      toast(error)
+      // Another desk took today's entry first (details: when): the panel read again says so, and a toast would only blur it.
+      const enteredMeanwhile = apiErrorCode(error) === 'CONFLICT' && apiErrorDetails(error).length > 0
+      if (!enteredMeanwhile || mine !== ticket.current) toast(error)
+      if (enteredMeanwhile) refresh(customerProfileId)
       if (mine === ticket.current && ASK_AGAIN.has(apiErrorCode(error) ?? '')) {
         await askAgain(customerProfileId, via, mine)
       }
