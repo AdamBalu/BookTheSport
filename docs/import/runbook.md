@@ -87,7 +87,7 @@ Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers f
 | T 06:30 | Operator, centre | `golive`, read what it says, then `golive --confirm`. It reaches the public site within a minute. |
 | T+0 07:00 | Reception | Open. |
 | T+1 d | Operator | Watches bounces on reminders, the first anonymisation run, the duplicate list. |
-| T+30 d | System | Source files and staging purged, 30 days after `committedAt`. The report goes at 120 days. |
+| T+30 d | System | Source files and staging purged, 30 days after `committedAt`. A half-written batch stays and is logged. The report goes at 120 days. |
 | Old system off | Operator | `archive-source`. No further re-import from it. |
 
 **If it fails at 02:00:** `revert`, and the centre stays on the old system on Sunday. It was only frozen, never changed, so going back costs a day.
@@ -96,6 +96,7 @@ Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers f
 
 `failureCode` reads `CHUNK_FAILED:<file>:<from>-<to>:<sqlstate>`. It names a chunk, not a row, because Postgres's own message quotes values. Earlier chunks stay, and the centre stays closed. Fix the cause and run `commit` again: it resumes on the same snapshot. Or `revert`.
 
+- **A half-written batch isn't purged.** A batch that is `committing`, `failed`, or re-checked after failing is kept past its 30 days, because every command refuses a purged batch and the gate refuses a half-written one. The daily purge logs `IMPORT_PURGE_HELD_BACK` with the batch ids until it is settled, so watch for it: this is personal data past its retention. The way out is `commit`, which resumes, or `revert`. If the snapshot has expired (`SNAPSHOT_GONE`), `check` and `commit` still finish it.
 - `COMMIT_RUNNING`: another process holds the centre's session lock. It waits 30 s, then says so.
 - `bookings` applies every change of court, time and status, and every cancellation of a booking gone from a full export, in one transaction ahead of its chunks. So a new booking can take a place the load frees, and two imported bookings can swap courts. A `23P01` now means a real collision that `check` could not see, such as a staff booking made after the check: `check` again.
 - An export that dies with its process leaves an encrypted `<id>.snapshot.tmp` in the snapshot store. Nothing sweeps it: delete it by hand.

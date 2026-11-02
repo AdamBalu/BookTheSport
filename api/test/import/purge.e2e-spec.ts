@@ -1,5 +1,6 @@
 import { INestApplicationContext } from '@nestjs/common'
 import { ClsService } from 'nestjs-cls'
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -278,5 +279,59 @@ describe('Import: purge', () => {
       const text = JSON.stringify(logged.mock.calls)
       for (const value of ['Jana', 'Nováková', 'jana.purge@example.com', 'K-1']) expect(text).not.toContain(value)
     }, 90_000)
+  })
+
+  describe('a half-written batch (review M6)', () => {
+    const halfWritten = async (data: { status: 'failed' | 'committing' | 'dry_run_reported'; snapshot: boolean }) => {
+      const centre = await freshCentre(db)
+      const { batchId } = await harness.prepare(centre, harness.folder(ONE_CUSTOMER))
+      await inCentre(db, centre.id, (tx) =>
+        tx.importBatch.update({
+          where: { id: batchId },
+          data: { status: data.status, preImportSnapshotId: data.snapshot ? randomUUID() : null },
+        }),
+      )
+      await lastUsedDaysAgo(centre, batchId, 40)
+      return { centre, batchId }
+    }
+
+    it.each([
+      ['failed', { status: 'failed', snapshot: true }],
+      ['committing', { status: 'committing', snapshot: true }],
+      ['re-checked after failing', { status: 'dry_run_reported', snapshot: true }],
+    ] as const)(
+      '%s, idle 40 days: kept, because every command refuses a purged batch',
+      async (_, shape) => {
+        const warn = jest.spyOn(logger, 'warn')
+        const { centre, batchId } = await halfWritten(shape)
+
+        await task.run()
+
+        expect((await batchOf(centre, batchId)).purgedAt).toBeNull()
+        expect((await stagedRows(db, centre.id, batchId)).length).toBeGreaterThan(0)
+        expect(existsSync(storeDirOf(batchId))).toBe(true)
+        expect(warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'IMPORT_PURGE_HELD_BACK' }))
+        warn.mockRestore()
+      },
+      120_000,
+    )
+
+    it('a failed batch that wrote nothing is kept too, and the way out still works: check, then commit', async () => {
+      const { centre, batchId } = await halfWritten({ status: 'failed', snapshot: false })
+
+      await task.run()
+
+      const report = await harness.check({ batchId, outDir: harness.outDir })
+      await harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount })
+      expect((await batchOf(centre, batchId)).status).toBe('committed')
+    }, 120_000)
+
+    it('a batch checked and never written still goes after 30 days', async () => {
+      const { centre, batchId } = await halfWritten({ status: 'dry_run_reported', snapshot: false })
+
+      await task.run()
+
+      expect((await batchOf(centre, batchId)).purgedAt).not.toBeNull()
+    }, 120_000)
   })
 })

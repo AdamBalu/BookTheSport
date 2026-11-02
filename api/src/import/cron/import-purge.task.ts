@@ -14,6 +14,9 @@ const DAY_MS = 86_400_000
 const RETENTION_DAYS = 30
 /** Rows per transaction: a batch of 600 000 rows never holds one open for long. */
 const DELETE_CHUNK = 10_000
+/** A batch `commit` may have written to, as the go-live gate reads it (`BATCH_HALF_WRITTEN`). */
+const HALF_WRITTEN = [ImportBatchStatus.committing, ImportBatchStatus.failed]
+const UNWRITTEN = { OR: [{ preImportSnapshotId: null }, { status: ImportBatchStatus.reverted }] }
 
 interface PurgeCounts {
   batches: number
@@ -25,7 +28,7 @@ interface PurgeCounts {
 
 /**
  * Data migration design §12, plan M19: what a centre handed over goes 30 days after the batch's last commit, or after its last
- * use when never committed: its staging rows and encrypted files. The report (`internal`, so in no sweep) goes when its own
+ * use when never written: its staging rows and encrypted files. A half-written batch stays until it is finished or reverted. The report (`internal`, so in no sweep) goes when its own
  * `retainUntil` passes. `ImportBatch` stays, as the record of why opening balances are what they are.
  *
  * Idempotent. Every centre, whatever its status: retention doesn't wait for an opening. A batch that fails is logged and
@@ -50,6 +53,7 @@ export class ImportPurgeTask implements Task {
 
   private async purge(now: Date): Promise<void> {
     const counts: PurgeCounts = { batches: 0, stagingRows: 0, reports: 0, orphans: 0, failed: 0 }
+    await this.warnOfHalfWritten(now)
     await this.eachBatch(await this.dueBatches(now), counts, async (id) => {
       counts.stagingRows += await this.deleteStaging(id)
       await this.files.deleteBatch(id)
@@ -90,14 +94,17 @@ export class ImportPurgeTask implements Task {
   }
 
   private async dueBatches(now: Date): Promise<string[]> {
-    const cutoff = new Date(now.getTime() - RETENTION_DAYS * DAY_MS)
     const rows = await this.db.platform((tx) =>
       tx.importBatch.findMany({
         where: {
           purgedAt: null,
           OR: [
-            { status: ImportBatchStatus.committed, committedAt: { lte: cutoff } },
-            { status: { not: ImportBatchStatus.committed }, updatedAt: { lte: cutoff } },
+            { status: ImportBatchStatus.committed, committedAt: { lte: this.cutoff(now) } },
+            {
+              status: { notIn: [ImportBatchStatus.committed, ...HALF_WRITTEN] },
+              updatedAt: { lte: this.cutoff(now) },
+              ...UNWRITTEN,
+            },
           ],
         },
         select: { id: true },
@@ -105,6 +112,36 @@ export class ImportPurgeTask implements Task {
       }),
     )
     return rows.map((row) => row.id)
+  }
+
+  private cutoff(now: Date): Date {
+    return new Date(now.getTime() - RETENTION_DAYS * DAY_MS)
+  }
+
+  /**
+   * Review M6: every command refuses a purged batch, and the go-live gate refuses a half-written one, so purging it would strand the
+   * centre for good. It stays past its 30 days, and this line says so every day until someone runs `commit` or `revert`.
+   */
+  private async warnOfHalfWritten(now: Date): Promise<void> {
+    const rows = await this.db.platform((tx) =>
+      tx.importBatch.findMany({
+        where: {
+          purgedAt: null,
+          updatedAt: { lte: this.cutoff(now) },
+          NOT: { status: { in: [ImportBatchStatus.committed, ImportBatchStatus.reverted] } },
+          OR: [{ status: { in: [...HALF_WRITTEN] } }, { preImportSnapshotId: { not: null } }],
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      }),
+    )
+    if (rows.length > 0) {
+      this.logger.warn({
+        message: 'Half-written import batches are past their retention: run commit or revert',
+        code: 'IMPORT_PURGE_HELD_BACK',
+        batchIds: rows.map((row) => row.id),
+      })
+    }
   }
 
   private async dueReports(now: Date): Promise<string[]> {

@@ -33,6 +33,7 @@ describe('Import stage and check on real logins', () => {
   beforeAll(async () => {
     ;({ context, db } = await createTestTaskContext(ImportCliModule, seedCentres))
     await seedIdentities(db)
+    await db.centre.update({ where: { id: jih }, data: { status: 'prelive' } })
     harness = importHarness(context)
   }, 120_000)
 
