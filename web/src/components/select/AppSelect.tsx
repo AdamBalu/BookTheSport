@@ -29,6 +29,7 @@ type AppSelectProps<V extends string> = {
   // The search field on top however short the list is (a list of people grows: mockup screen-component-dropdown).
   alwaysSearch?: boolean
   disabled?: boolean
+  invalid?: boolean
 }
 
 const chosenValues = <V extends string>(value: V | null) => (value === null ? [] : [value])
@@ -58,6 +59,7 @@ export const AppSelect = <V extends string>({
   large = false,
   alwaysSearch = false,
   disabled = false,
+  invalid = false,
 }: AppSelectProps<V>) => {
   const { t } = useTranslation()
   const listboxId = useId()
@@ -152,6 +154,7 @@ export const AppSelect = <V extends string>({
           label,
           value: current?.fieldLabel ?? current?.label ?? placeholder ?? '',
         })}
+        aria-invalid={invalid || undefined}
         expanded={anchorEl !== null}
         disabled={disabled}
         field={field}

@@ -54,6 +54,7 @@ export const FormSelectField = <T extends FieldValues, V extends string>({
           placeholder={placeholder}
           icon={icon}
           disabled={disabled}
+          invalid={fieldState.error !== undefined}
         />
       </FieldFrame>
     )}

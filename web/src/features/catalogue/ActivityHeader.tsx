@@ -10,10 +10,10 @@ import { RowMenuButton } from 'src/components/RowMenuButton'
 
 import type { ActivityDto } from 'src/api/model'
 
-type ActivityHeaderProps = { activity: ActivityDto; onRename: () => void; onArchiveToggle: () => void }
+type ActivityHeaderProps = { activity: ActivityDto; onEdit: () => void; onArchiveToggle: () => void }
 
-// G2: the selected sport's name with its ⋯ menu (Přejmenovat, Archivovat; Obnovit on an archived sport).
-export const ActivityHeader = ({ activity, onRename, onArchiveToggle }: ActivityHeaderProps) => {
+// G2: the selected sport's name with its ⋯ menu (Upravit, Archivovat; Obnovit on an archived sport).
+export const ActivityHeader = ({ activity, onEdit, onArchiveToggle }: ActivityHeaderProps) => {
   const { t } = useTranslation()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const menuId = useId()
@@ -44,11 +44,11 @@ export const ActivityHeader = ({ activity, onRename, onArchiveToggle }: Activity
         <MenuItem
           onClick={() => {
             close()
-            onRename()
+            onEdit()
           }}
         >
           <EditIcon />
-          {t('catalogue.activity.rename')}
+          {t('catalogue.activity.edit')}
         </MenuItem>
         <MenuItem
           onClick={() => {

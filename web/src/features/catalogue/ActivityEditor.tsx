@@ -141,17 +141,11 @@ export const ActivityEditor = ({
         }
       />
       <Split>
-        <ActivityList
-          activities={activities}
-          archived={archived}
-          resources={resources}
-          selectedId={selected.id}
-          onSelect={select}
-        />
+        <ActivityList activities={activities} archived={archived} selectedId={selected.id} onSelect={select} />
         <SectionColumn>
           <ActivityHeader
             activity={selected}
-            onRename={() => {
+            onEdit={() => {
               nameDialog.show(selected)
             }}
             onArchiveToggle={toggleArchive}
@@ -175,7 +169,7 @@ export const ActivityEditor = ({
       </Split>
       <NewActivityDialog
         open={nameDialog.open}
-        renaming={nameDialog.item ?? undefined}
+        editing={nameDialog.item ?? undefined}
         onClose={nameDialog.close}
         onCreated={(created) => {
           select(created.id)
@@ -186,7 +180,6 @@ export const ActivityEditor = ({
         resource={resourceDialog.item}
         activity={selected}
         activities={everyActivity}
-        resources={resources}
         onClose={resourceDialog.close}
       />
       <AddOnDialog open={addOnDialog.open} addOn={addOnDialog.item} activity={selected} onClose={addOnDialog.close} />

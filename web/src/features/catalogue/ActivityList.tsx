@@ -3,27 +3,26 @@ import { Typography } from '@mui/material'
 
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { Check, HiddenInput } from 'src/components/form/SelectableCard.styles'
-import { CheckIcon, CourtIcon, SunIcon } from 'src/components/icons/icons'
+import { CheckIcon } from 'src/components/icons/icons'
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { ListColumn, RowText, SelectRow } from 'src/components/SplitList.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
-import { isOutdoorActivity } from 'src/utils/resourceLabel'
 
 import { activityCaption } from './catalogue.format'
 
-import type { ActivityDto, ResourceDto } from 'src/api/model'
+import type { ActivityDto } from 'src/api/model'
 
 type ActivityListProps = {
   activities: readonly ActivityDto[]
   archived: readonly ActivityDto[]
-  resources: readonly ResourceDto[]
   selectedId: string
   onSelect: (activityId: string) => void
 }
 
-// Mockup .list[data-select-group="single"]: one sport chosen at a time, the sun for an all-outdoor sport; the
-// archived sports below, behind "Archivované (N)" (G5).
-export const ActivityList = ({ activities, archived, resources, selectedId, onSelect }: ActivityListProps) => {
+// Mockup .list[data-select-group="single"]: one sport chosen at a time, each with its own icon; the archived
+// sports below, behind "Archivované (N)" (G5).
+export const ActivityList = ({ activities, archived, selectedId, onSelect }: ActivityListProps) => {
   const { t } = useTranslation()
   const row = (activity: ActivityDto) => {
     const isArchived = activity.archivedAt !== null
@@ -38,7 +37,7 @@ export const ActivityList = ({ activities, archived, resources, selectedId, onSe
             onSelect(activity.id)
           }}
         />
-        {isOutdoorActivity(activity.id, resources) ? <SunIcon /> : <CourtIcon />}
+        <SportIcon preset={activity.sportPreset} />
         <RowText>
           <Typography variant="subtitle1" component="span" noWrap>
             {activity.name}

@@ -7,7 +7,7 @@ import { barNonNumberInput, editedNumber, type NumberKind, pasteNumber } from 's
 
 import { Count, ErrorText, Field, Footer, Input, Label, Unit } from './FormTextField.styles'
 
-import type { HTMLInputTypeAttribute, ReactNode } from 'react'
+import type { HTMLInputTypeAttribute, ReactNode, Ref } from 'react'
 
 // A long text grows with its content up to this many rows, then scrolls inside the field.
 const TALL_MAX_ROWS = 16
@@ -30,6 +30,7 @@ type FormTextFieldProps<T extends FieldValues> = {
   onChange?: (value: string) => void
   // The field shows the error state for a problem a neighbour names (a band overlapping on its "Od" as on its "Do").
   invalid?: boolean
+  inputRef?: Ref<HTMLInputElement>
 }
 
 // The one react-hook-form binding for text inputs: label above, error (an i18n key) or hint below, an optional
@@ -51,6 +52,7 @@ export const FormTextField = <T extends FieldValues>({
   unit,
   placeholder,
   invalid = false,
+  inputRef,
   onChange,
 }: FormTextFieldProps<T>) => {
   const { t, i18n } = useTranslation()
@@ -90,6 +92,7 @@ export const FormTextField = <T extends FieldValues>({
               }}
               value={value}
               id={id}
+              inputRef={inputRef}
               type={type}
               autoComplete={autoComplete}
               onSurface={onSurface}

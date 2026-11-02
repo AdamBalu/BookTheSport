@@ -8,18 +8,53 @@ import {
 import { plainName } from 'src/utils/plainText'
 
 import { SLOT_MINUTES, type SlotMinutes } from './catalogue.format'
+import { CUSTOM_SPORT, presetOf, SPORT_CHOICES } from './sportChoice'
 
-import type { ActivityDto, UpdateActivityDto, UpdateActivityDtoSlotMinutes } from 'src/api/model'
+import type { ActivityDto, CreateActivityDto, UpdateActivityDto, UpdateActivityDtoSlotMinutes } from 'src/api/model'
 
 const SLOT_VALUE = { '15': 15, '30': 30, '60': 60 } as const satisfies Record<SlotMinutes, UpdateActivityDtoSlotMinutes>
 
 export const newActivitySchema = z.object({
+  sport: z
+    .enum(SPORT_CHOICES)
+    .nullable()
+    .refine((sport): boolean => sport !== null, 'catalogue.activity.sportRequired'),
   name: plainName(activitiesCreateBodyNameMax),
+  racket: z.boolean(),
   slotMinutes: z.enum(SLOT_MINUTES),
 })
 export type NewActivityValues = z.infer<typeof newActivitySchema>
 
-export const slotValue = (slot: SlotMinutes) => SLOT_VALUE[slot]
+export const NEW_ACTIVITY_DEFAULTS: NewActivityValues = { sport: null, name: '', racket: false, slotMinutes: '30' }
+
+export const toEditValues = (activity: ActivityDto): NewActivityValues => ({
+  ...NEW_ACTIVITY_DEFAULTS,
+  sport: activity.sportPreset ?? CUSTOM_SPORT,
+  name: activity.name,
+  racket: activity.sportPreset === null && activity.racket,
+})
+
+const slotValue = (slot: SlotMinutes) => SLOT_VALUE[slot]
+
+export const newActivityBody = (values: NewActivityValues): CreateActivityDto => {
+  const sportPreset = presetOf(values.sport)
+  return {
+    name: values.name,
+    slotMinutes: slotValue(values.slotMinutes),
+    sportPreset,
+    ...(sportPreset === null && { racket: values.racket }),
+  }
+}
+
+export const activityChanges = (activity: ActivityDto, values: NewActivityValues): UpdateActivityDto => {
+  const sportPreset = presetOf(values.sport)
+  return {
+    ...(values.name !== activity.name && { name: values.name }),
+    ...(sportPreset !== activity.sportPreset && { sportPreset }),
+    ...(sportPreset === null && values.racket !== toEditValues(activity).racket && { racket: values.racket }),
+  }
+}
+
 const slotKey = (minutes: number) => SLOT_MINUTES.find((slot) => SLOT_VALUE[slot] === minutes) ?? SLOT_MINUTES[0]
 
 // The selected sport's settings (granularity and pick modes, §2.1); the selects hold their numbers as text. Only the

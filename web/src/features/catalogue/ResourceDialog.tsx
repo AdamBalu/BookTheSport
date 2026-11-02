@@ -19,11 +19,12 @@ import { FormSelectField } from 'src/components/form/FormSelectField'
 import { FormSwitchRow } from 'src/components/form/FormSwitchRow'
 import { FormTextField } from 'src/components/form/FormTextField'
 import { Grid2 } from 'src/components/Grid2'
-import { CourtIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
+import { IndoorIcon, SunIcon } from 'src/components/icons/icons'
+import { SportIcon } from 'src/components/icons/SportIcon'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 import { capitalize } from 'src/utils/capitalize'
-import { isOutdoorActivity, resourceLabel } from 'src/utils/resourceLabel'
+import { resourceLabel } from 'src/utils/resourceLabel'
 
 import { ArchiveButton } from './ArchiveButton'
 import {
@@ -44,13 +45,12 @@ type ResourceDialogProps = {
   resource: ResourceDto | null
   activity: ActivityDto
   activities: readonly ActivityDto[]
-  resources: readonly ResourceDto[]
   onClose: () => void
 }
 
 // G3 "Přidat / Upravit kurt": name, the sports it serves (a court may serve several, RES-1), surface, outdoor or
 // indoor and floodlights (RES-8), the season as d. m. (RES-3); Archivovat or Obnovit on an existing court.
-export const ResourceDialog = ({ open, resource, activity, activities, resources, onClose }: ResourceDialogProps) => {
+export const ResourceDialog = ({ open, resource, activity, activities, onClose }: ResourceDialogProps) => {
   const { t, i18n } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const refresh = useCatalogueRefresh()
@@ -131,7 +131,7 @@ export const ResourceDialog = ({ open, resource, activity, activities, resources
           options={served.map((candidate) => ({
             value: candidate.id,
             label: candidate.name,
-            icon: isOutdoorActivity(candidate.id, resources) ? <SunIcon /> : <CourtIcon />,
+            icon: <SportIcon preset={candidate.sportPreset} />,
           }))}
           onSurface
         />

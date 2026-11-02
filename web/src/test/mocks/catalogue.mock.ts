@@ -8,6 +8,7 @@ import type {
   AddOnDto,
   AddOnPage,
   CourtSurface,
+  CreateActivityDto,
   CreateResourceDto,
   ErrorCode,
   ResourceDto,
@@ -64,12 +65,31 @@ const BADMINTON = uuid(1, 2)
 export const TENIS = uuid(1, 4)
 export const NOHEJBAL = uuid(1, 6)
 const jihActivities = [
-  activity(1, 'Squash', { slotMinutes: 30, minMinutes: 30, offeredMinutes: [30, 60, 90, 120] }),
-  activity(2, 'Badminton', { slotMinutes: 30, offeredMinutes: [60, 90, 120], defaultPickMode: 'time_slots' }),
-  activity(3, 'Padel', { slotMinutes: 30, maxMinutes: 90, offeredMinutes: [60, 90], defaultPickMode: 'time_slots' }),
-  activity(4, 'Tenis'),
-  activity(5, 'Beach volejbal'),
-  activity(6, 'Nohejbal'),
+  activity(1, 'Squash', {
+    sportPreset: 'squash',
+    racket: true,
+    slotMinutes: 30,
+    minMinutes: 30,
+    offeredMinutes: [30, 60, 90, 120],
+  }),
+  activity(2, 'Badminton', {
+    sportPreset: 'badminton',
+    racket: true,
+    slotMinutes: 30,
+    offeredMinutes: [60, 90, 120],
+    defaultPickMode: 'time_slots',
+  }),
+  activity(3, 'Padel', {
+    sportPreset: 'padel',
+    racket: true,
+    slotMinutes: 30,
+    maxMinutes: 90,
+    offeredMinutes: [60, 90],
+    defaultPickMode: 'time_slots',
+  }),
+  activity(4, 'Tenis', { sportPreset: 'tennis', racket: true }),
+  activity(5, 'Beach volejbal', { sportPreset: 'beach_volleyball' }),
+  activity(6, 'Nohejbal', { sportPreset: 'nohejbal' }),
 ]
 
 const court = (n: number, name: string, activityIds: string[], fields: Partial<ResourceDto> = {}): ResourceDto => ({
@@ -187,8 +207,15 @@ export const catalogueStore = ({
       write(
         request,
         (body) => {
-          const { name, slotMinutes } = body as { name: string; slotMinutes: 15 | 30 | 60 }
+          const {
+            name,
+            slotMinutes,
+            sportPreset = null,
+            racket = false,
+          } = body as CreateActivityDto & { slotMinutes: 15 | 30 | 60 }
           const row = activity(db.activities.length + 50, name, {
+            sportPreset,
+            racket,
             slotMinutes,
             minMinutes: slotMinutes,
             maxMinutes: Math.max(slotMinutes, 120),
@@ -311,6 +338,6 @@ export const catalogueStore = ({
   return { db, handlers, requests, writes, fail }
 }
 
-export const archivedFlorbal = activity(7, 'Florbal', { archivedAt: NOW })
-export const sauna = activity(8, 'Sauna', { bookable: false })
+export const archivedFlorbal = activity(7, 'Florbal', { sportPreset: 'floorball', archivedAt: NOW })
+export const sauna = activity(8, 'Sauna', { sportPreset: 'sauna', bookable: false })
 export const uuidOf = uuid

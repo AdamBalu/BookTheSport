@@ -1,7 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { getI18n } from 'react-i18next'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { pickDayMonth } from 'src/test/dayMonth'
+import { severCentre } from 'src/test/fixtures/centre-context'
 import { catalogueStore, HRISTE, NOHEJBAL, SQUASH, TENIS, uuidOf } from 'src/test/mocks/catalogue.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -9,6 +11,9 @@ import { server } from 'src/test/server'
 import { mockViewport } from 'src/test/viewport'
 
 import { ResourcesView } from './ResourcesView'
+
+import type { UserEvent } from '@testing-library/user-event'
+import type { CentreContextDto } from 'src/api/model'
 
 const RACKET = uuidOf(3, 1)
 const BALLS = uuidOf(3, 2)
@@ -292,5 +297,216 @@ describe('the add-ons', () => {
       backgroundColor: 'var(--mui-palette-background-default)',
       color: 'var(--mui-palette-text-secondary)',
     })
+  })
+})
+
+describe('the sport dialog', () => {
+  const ACTIVITIES = '/api/catalogue/activities'
+
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+  beforeEach(() => {
+    mockViewport('desktop')
+  })
+  afterEach(async () => {
+    await act(() => getI18n().changeLanguage('en'))
+  })
+
+  const pick = async (user: UserEvent, option: string) => {
+    await user.click(screen.getByRole('button', { name: /^Sport: / }))
+    await user.click(screen.getByRole('option', { name: option }))
+  }
+  const openNew = async () => {
+    const { user, store } = await renderResources()
+    await user.click(screen.getByRole('button', { name: 'New sport' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'New sport' }))
+    return { user, store, dialog, name: dialog.getByLabelText<HTMLInputElement>('Name') }
+  }
+  const openNewInCzech = async (centre?: CentreContextDto) => {
+    await act(() => getI18n().changeLanguage('cs'))
+    server.use(
+      meHandler(() => staffMe('centre_admin')),
+      ...catalogueStore().handlers,
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<ResourcesView />, { centre })
+    await screen.findByRole('heading', { name: 'Sporty a kurty', level: 1 })
+    await user.click(screen.getByRole('button', { name: 'Nový sport' }))
+    return user
+  }
+  const openEdit = async (sport: string, setUp?: (store: ReturnType<typeof catalogueStore>) => void) => {
+    const store = catalogueStore()
+    setUp?.(store)
+    const { user } = await renderResources(store)
+    await user.click(screen.getByRole('radio', { name: new RegExp(`^${sport}`) }))
+    await user.click(screen.getByRole('button', { name: `More actions: ${sport}` }))
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit sport' }))
+    return { user, store, dialog, name: dialog.getByLabelText<HTMLInputElement>('Name') }
+  }
+
+  it('lists the presets in the order of the language read, each with an icon, the custom sport last', async () => {
+    const user = await openNewInCzech()
+    await user.click(screen.getByRole('button', { name: 'Sport: Vyberte sport' }))
+
+    const options = within(screen.getByRole('listbox', { name: 'Sport' })).getAllByRole('option')
+    const labels = options.map((option) => option.textContent)
+    expect(labels).toHaveLength(25)
+    expect(labels.slice(0, 5)).toEqual(['Badminton', 'Basketbal', 'Beach volejbal', 'Bowling', 'Bruslení'])
+    expect(labels.indexOf('Dětský koutek')).toBeLessThan(labels.indexOf('Fitness'))
+    expect(labels.at(-1)).toBe('Jiný sport')
+    for (const option of options) expect(option.querySelector('svg')).not.toBeNull()
+  })
+
+  it('asks for the sport before it sends anything', async () => {
+    const { user, store, dialog, name } = await openNew()
+    fireEvent.change(name, { target: { value: 'Kurt 1' } })
+    await user.click(dialog.getByRole('button', { name: 'Create sport' }))
+
+    expect(await dialog.findByText('Choose a sport.')).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Sport: Choose a sport' })).toHaveAttribute('aria-invalid', 'true')
+    expect(store.writes('POST', ACTIVITIES)).toEqual([])
+
+    await pick(user, 'Table tennis')
+    expect(dialog.queryByText('Choose a sport.')).not.toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Sport: Table tennis' })).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('creates a preset sport, the name filled in the language of the centre and no racket sent', async () => {
+    const { user, store, dialog, name } = await openNew()
+    await pick(user, 'Table tennis')
+    expect(name.value).toBe('Stolní tenis')
+    expect(dialog.queryByRole('switch')).not.toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Create sport' }))
+
+    expect(await screen.findByText('Stolní tenis is created.')).toBeInTheDocument()
+    expect(store.writes('POST', ACTIVITIES)).toEqual([
+      { name: 'Stolní tenis', slotMinutes: 30, sportPreset: 'table_tennis' },
+    ])
+  })
+
+  it('reads the list in the language of the admin and fills the name in the language of the centre', async () => {
+    const user = await openNewInCzech(severCentre)
+    const dialog = within(screen.getByRole('dialog', { name: 'Nový sport' }))
+    await pick(user, 'Stolní tenis')
+
+    expect(dialog.getByRole('button', { name: 'Sport: Stolní tenis' })).toBeInTheDocument()
+    expect(dialog.getByLabelText<HTMLInputElement>('Název').value).toBe('Table tennis')
+  })
+
+  it('replaces an untouched name on a later pick and keeps a typed one', async () => {
+    const { user, name } = await openNew()
+    await pick(user, 'Squash')
+    expect(name.value).toBe('Squash')
+    await pick(user, 'Padel')
+    expect(name.value).toBe('Padel')
+
+    await user.clear(name)
+    await user.type(name, 'Kurt na squash')
+    await pick(user, 'Squash')
+    expect(name.value).toBe('Kurt na squash')
+  })
+
+  it('clears an untouched name for the custom sport and puts the caret there, and keeps a typed one', async () => {
+    const { user, name } = await openNew()
+    await pick(user, 'Squash')
+    await pick(user, 'Another sport')
+    expect(name.value).toBe('')
+    await waitFor(() => {
+      expect(name).toHaveFocus()
+    })
+
+    await user.type(name, 'Minigolf')
+    await pick(user, 'Squash')
+    await pick(user, 'Another sport')
+    expect(name.value).toBe('Minigolf')
+  })
+
+  it('shows the racket switch only for the custom sport and sends it', async () => {
+    const { user, store, dialog, name } = await openNew()
+    await pick(user, 'Padel')
+    expect(dialog.queryByRole('switch')).not.toBeInTheDocument()
+    await pick(user, 'Another sport')
+    const racket = dialog.getByRole('switch', { name: /Racket sport/ })
+    expect(racket).not.toBeChecked()
+    await user.click(racket)
+    fireEvent.change(name, { target: { value: 'Speedminton' } })
+    await user.click(dialog.getByRole('button', { name: 'Create sport' }))
+
+    expect(await screen.findByText('Speedminton is created.')).toBeInTheDocument()
+    expect(store.writes('POST', ACTIVITIES)).toEqual([
+      { name: 'Speedminton', slotMinutes: 30, sportPreset: null, racket: true },
+    ])
+  })
+
+  it('opens an edit on the sport of the row and sends only a new name', async () => {
+    const { user, store, dialog, name } = await openEdit('Tenis')
+    expect(dialog.getByRole('button', { name: 'Sport: Tennis' })).toBeInTheDocument()
+    expect(dialog.queryByRole('switch')).not.toBeInTheDocument()
+    expect(dialog.queryByText('Slot length')).not.toBeInTheDocument()
+    await user.clear(name)
+    await user.type(name, 'Tenis hala')
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('The settings of Tenis hala are saved.')).toBeInTheDocument()
+    expect(store.writes('PATCH', `${ACTIVITIES}/${TENIS}`)).toEqual([{ name: 'Tenis hala' }])
+  })
+
+  it('sends nothing when an edit changed nothing', async () => {
+    const { user, store, dialog } = await openEdit('Tenis')
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await dialogClosed()
+    expect(store.writes('PATCH', `${ACTIVITIES}/${TENIS}`)).toEqual([])
+  })
+
+  it('applies the untouched name rule against the current preset in an edit', async () => {
+    const { user, store, dialog, name } = await openEdit('Squash')
+    await pick(user, 'Padel')
+    expect(name.value).toBe('Padel')
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await dialogClosed()
+    expect(store.writes('PATCH', `${ACTIVITIES}/${SQUASH}`)).toEqual([{ name: 'Padel', sportPreset: 'padel' }])
+  })
+
+  it('opens a custom sport on the custom choice with its racket value, and a preset clears it', async () => {
+    const { user, store, dialog, name } = await openEdit('Minigolf', (seeded) => {
+      const row = seeded.db.activities.find((activity) => activity.id === NOHEJBAL)
+      Object.assign(row ?? {}, { sportPreset: null, racket: true, name: 'Minigolf' })
+    })
+    expect(dialog.getByRole('button', { name: 'Sport: Another sport' })).toBeInTheDocument()
+    expect(dialog.getByRole('switch', { name: /Racket sport/ })).toBeChecked()
+    expect(name.value).toBe('Minigolf')
+
+    await pick(user, 'Tennis')
+    expect(name.value).toBe('Minigolf')
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await dialogClosed()
+    expect(store.writes('PATCH', `${ACTIVITIES}/${NOHEJBAL}`)).toEqual([{ sportPreset: 'tennis' }])
+  })
+
+  it('names the taken name on the field', async () => {
+    const { user, store, dialog, name } = await openEdit('Tenis')
+    await user.clear(name)
+    await user.type(name, 'Squash')
+    store.fail.next = { status: 409, code: 'ACTIVITY_NAME_TAKEN' }
+    await user.click(dialog.getByRole('button', { name: 'Save' }))
+
+    expect(await dialog.findByText('The centre already has a sport with this name.')).toBeInTheDocument()
+  })
+
+  it('offers the sports of a court with their own icons in the court dialog', async () => {
+    const { user } = await renderResources()
+    await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
+    await user.click(card('Courts for tenis').getByRole('button', { name: 'Add court' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Add court' }))
+    await user.click(dialog.getByRole('button', { name: 'Sports: Tenis' }))
+
+    for (const option of within(screen.getByRole('listbox', { name: 'Sports' })).getAllByRole('option')) {
+      expect(option.querySelector('svg')).not.toBeNull()
+    }
   })
 })

@@ -337,6 +337,8 @@ test.describe('Sporty a kurty as the centre admin', () => {
     await openResources(page)
     await page.getByRole('button', { name: 'Nový sport' }).click()
     const dialog = page.getByRole('dialog', { name: 'Nový sport' })
+    await dialog.getByRole('button', { name: 'Sport: Vyberte sport' }).click()
+    await page.getByRole('option', { name: 'Jiný sport' }).click()
     await dialog.getByRole('textbox', { name: 'Název' }).fill(name)
     await expect(dialog.getByRole('button', { name: 'Délka slotu: 30 min' })).toBeVisible()
     await dialog.getByRole('button', { name: 'Vytvořit sport' }).click()

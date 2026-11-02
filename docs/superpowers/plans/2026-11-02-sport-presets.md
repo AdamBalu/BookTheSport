@@ -403,6 +403,10 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T3: the wire and stored presets convert through `sportPresetToDto` and `sportPresetFromDto` in `presets/sport-presets.ts`, one exhaustive table for the activities, booking and calendar mappers, as the Prisma type and the wire enum don't assign to each other.
 - T6: `sportIcons.tsx` holds only the 25 drawings and `icons.tsx` gains the 5 surfaces beside clay, carpet and hard, each generated from the sprite and compared with it symbol by symbol. `SportIcon` takes `SvgIconProps`, so T7–T9 can pass `color` or `fontSize` as with any other icon. `SURFACE_ICON` moves out of `useCourtAttributes`, so courts on concrete, wood, grass, sand and other change drawing already, on the booking timeline, reception's day grid and week select.
 - T6: the showcase's sheet labels sports by enum key, as the cs and en sport names are T7's keys; the surfaces use `catalogue.surface.*`.
+- T7: picking Jiný sport moves the caret to Název only when the name ends up empty; a kept typed name needs no typing. The focus waits a tick, because the closing dropdown hands it back to its trigger first.
+- T7: an edit that changed nothing closes with no request and no toast, as §9.2 sends only what changed. Moving a custom racket row to a preset sends `{ sportPreset }` alone and the api clears the flag; a racket switch flipped and then left behind a preset pick is not sent.
+- T7: `FormSelectField` marks its trigger `aria-invalid` on a field error, through a new `invalid` on `AppSelect`, so the existing `SurfaceTrigger` ring draws G-SP1's error. This reaches every `FormSelectField` that can show an error. `FormTextField` gains `inputRef`, as its `field.ref` lands on MUI's root and can't take focus.
+- T7: the dialog's prop is `editing` and the header's `onEdit`, as they no longer only rename; `ActivityList` and `ResourceDialog` lose their `resources` prop, whose only reader was `isOutdoorActivity`.
 
 ### Deviations
 
@@ -414,6 +418,7 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T4: `keycloak/realm-export.json` gains the `vychod` hosts beside `sever` and `skript`, for a fresh import. The running Keycloak does not re-import: `web-hosts-ensure` adds them (see the wiki point).
 - T3: `test-customer` gets the repo's 404 on the staff routes, not §15's 403: `expectStaffProtected` pins the unknown-route answer for anyone without a membership (XC-3). Reception gets the 403.
 - T3: the quote case is its own spec, `api/test/pricing/named-surface.e2e-spec.ts`, not a case in `quotes.e2e-spec.ts`: it moves courts and publishes lists, which that suite's shared seed can't take. `surfacesOf` is a web function, so T3 pins the api's side, `ActivityDto.surfaces`.
+- T7: `sportChoice.tsx`, not `.ts`, as `sportOptions` carries each option's icon. Stack 106 as dispatched, not the plan's 105. `ResourcesView.test.tsx`, `FormTextField`, `FormSelectField` and `AppSelect` change beyond the plan's file list, and the `admin-resources.spec.ts` create step now picks Jiný sport, more than a label.
 
 ### Tradeoffs
 

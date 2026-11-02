@@ -303,11 +303,15 @@ describe('ResourcesView', () => {
     const dialog = screen.getByRole('dialog', { name: 'New sport' })
     await user.click(within(dialog).getByRole('button', { name: 'Create sport' }))
     expect(await within(dialog).findByText('This field is required.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Sport: Choose a sport' }))
+    await user.click(screen.getByRole('option', { name: 'Another sport' }))
     await user.type(within(dialog).getByLabelText('Name'), 'Pickleball')
     await user.click(within(dialog).getByRole('button', { name: 'Create sport' }))
 
     expect(await screen.findByText('Pickleball is created.')).toBeInTheDocument()
-    expect(store.writes('POST', '/api/catalogue/activities')).toEqual([{ name: 'Pickleball', slotMinutes: 30 }])
+    expect(store.writes('POST', '/api/catalogue/activities')).toEqual([
+      { name: 'Pickleball', slotMinutes: 30, sportPreset: null, racket: false },
+    ])
     expect(await screen.findByRole('heading', { name: 'Pickleball', level: 2 })).toBeInTheDocument()
     expect(screen.getByText('This sport has no court yet.')).toBeInTheDocument()
     expect(await screen.findByText('No add-ons yet.')).toBeInTheDocument()
@@ -315,14 +319,14 @@ describe('ResourcesView', () => {
     expect(screen.getByRole('button', { name: '30 min' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('maps a taken name to the name field when renaming', async () => {
+  it('maps a taken name to the name field when editing', async () => {
     const store = catalogueStore()
     const { user } = renderResources({ store })
     await page()
 
     await user.click(screen.getByRole('button', { name: 'More actions: Squash' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Rename' }))
-    const dialog = screen.getByRole('dialog', { name: 'Rename sport' })
+    await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit sport' })
     await user.clear(within(dialog).getByLabelText('Name'))
     await user.type(within(dialog).getByLabelText('Name'), 'Tenis')
     store.fail.next = { status: 409, code: 'ACTIVITY_NAME_TAKEN' }
