@@ -31,6 +31,7 @@ const NOTHING_PREPARED: PreparedVouchers = { prepared: 0, failed: 0 }
 /**
  * Passes design §8.5 (ADR-0057): the products worker, every 5 minutes, per centre, with each step in its own
  * `TenantDb.run` and rendering outside any. A suspended centre prepares nothing and is told nothing, but is still pruned.
+ * With Permanentky off only the membership reminders stop: a voucher sold before is someone's money (centre modules §8).
  * A centre that fails is logged by id and skipped, and the run then exits non-zero. Run by `src/cron/products-work.ts`.
  */
 @Injectable()
@@ -45,19 +46,19 @@ export class ProductsWorkTask {
   async run(now: Date = new Date()): Promise<void> {
     const centres = await this.txHost.tx.centre.findMany({
       where: { deletedAt: null },
-      select: { id: true, status: true, timezone: true },
+      select: { id: true, status: true, timezone: true, modulePasses: true },
       orderBy: { slug: 'asc' },
     })
     let prepared = 0
     let reminders = 0
     let pruned = 0
     let failed = 0
-    for (const { id: centreId, status, timezone } of centres) {
+    for (const { id: centreId, status, timezone, modulePasses } of centres) {
       try {
         const active = status === CentreStatus.active
         const vouchers = active ? await this.prepareVouchers(centreId, now) : NOTHING_PREPARED
         prepared += vouchers.prepared
-        if (active) reminders += await this.queueMembershipReminders(centreId, timezone, now)
+        if (active && modulePasses) reminders += await this.queueMembershipReminders(centreId, timezone, now)
         pruned += await this.pruneAttempts(centreId, now)
         if (vouchers.failed > 0) failed += 1
       } catch (err: unknown) {

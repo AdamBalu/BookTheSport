@@ -7,12 +7,14 @@ import { AppConfigService } from '../../config/app-config.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreModuleSet, MODULE_COLUMNS_SELECT, moduleSetOf } from '../../tenancy/centre-modules'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { composeMail } from '../mail/compose-mail'
 import { MAIL_SENDER, MailMessage, MailSender } from '../mail/mail-sender.port'
 import { mailPaletteOf, renderMail } from '../mail/render-mail'
 import { classifySmtpError, smtpResponseCode } from '../mail/smtp-error'
 import { MailCentreReader } from '../mail-centre.reader'
+import { mailStopped } from '../mail-stops'
 import { MailCentre, MailContent, NOTIFICATION_SOURCES, NotificationSource } from '../notification-source.port'
 import {
   afterTemporaryFailure,
@@ -89,21 +91,22 @@ export class NotificationsSendTask {
     const withinBudget = () => Date.now() - startedAt < RUN_BUDGET_MS
     const centres = await this.txHost.tx.centre.findMany({
       where: { deletedAt: null, status: CentreStatus.active },
-      select: { id: true },
+      select: { id: true, ...MODULE_COLUMNS_SELECT },
       orderBy: { slug: 'asc' },
     })
     const tally: Tally = { sent: 0, skipped: 0, retried: 0, deferred: 0, failed: 0 }
     let failedCentres = 0
     let unavailable = false
-    let queue = centres.map(({ id }) => id)
+    let queue: readonly (typeof centres)[number][] = centres
     while (queue.length > 0 && !unavailable && withinBudget()) {
-      const stillBusy: string[] = []
-      for (const centreId of queue) {
+      const stillBusy: (typeof centres)[number][] = []
+      for (const queued of queue) {
         if (unavailable || !withinBudget()) break
+        const centreId = queued.id
         try {
-          const turn = await this.turn(centreId, now, tally)
+          const turn = await this.turn(centreId, moduleSetOf(queued), now, tally)
           unavailable = turn === 'unavailable'
-          if (turn === 'more') stillBusy.push(centreId)
+          if (turn === 'more') stillBusy.push(queued)
         } catch (err: unknown) {
           // One centre's failure never stops the others. Its claimed rows come back by lease.
           failedCentres += 1
@@ -129,7 +132,12 @@ export class NotificationsSendTask {
   }
 
   /** One batch of one centre. `more` when the batch was full: the centre gets another turn. */
-  private async turn(centreId: string, now: Date, tally: Tally): Promise<'done' | 'more' | 'unavailable'> {
+  private async turn(
+    centreId: string,
+    modules: CentreModuleSet,
+    now: Date,
+    tally: Tally,
+  ): Promise<'done' | 'more' | 'unavailable'> {
     const exhausted = await this.tenantDb.run(centreId, (tx) => leaseLapsed(tx, now))
     for (const row of exhausted)
       this.record(centreId, row, { status: OutboxStatus.failed, outcome: NotificationOutcome.retries_exhausted }, tally)
@@ -138,6 +146,11 @@ export class NotificationsSendTask {
       centre: await this.centres.read(tx, centreId),
     }))
     for (const [index, row] of rows.entries()) {
+      if (mailStopped(row.kind, modules)) {
+        const stale = { status: OutboxStatus.skipped, outcome: NotificationOutcome.stale } as const
+        await this.settleAndRecord(centreId, row, stale, now, tally)
+        continue
+      }
       if (await this.sendRow(centre, row, now, tally)) {
         const rest = rows.slice(index).map(({ id }) => id)
         await this.tenantDb.run(centreId, (tx) => releaseClaimed(tx, rest, now))

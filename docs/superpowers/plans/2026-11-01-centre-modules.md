@@ -570,6 +570,9 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T2: three controllers §7.2 doesn't name took `core`, the family of their neighbours: `DuePartsController` (a write-off, beside `DeskPayments`), `CustomerPaymentsController` (a person's payments on the card, as `/me/payments`) and `RefundsQueueController` (§7.2's "every refund route").
 - T2: `requireModule` and the guard share one `moduleOff()`, so a service gate and a tag can't drift apart in their message.
 - T2: the inventory pins every non-core route by tag, and the must-stay-core names, not the 118 core routes. A new core route shows only in its own diff; T6 and T7 add to the pinned lists.
+- T5: the worker reads the flags once per run from `centre`, in the select that lists the centres, not through the resolver's 60 s cache. A switch is seen by the next run, within a minute.
+- T5: a stopped mail settles in the worker's turn, before `prepare`: no address read, no source loaded. So `stale` wins over `too_late` and `no_address` for those four kinds; all three are `skipped`.
+- T5: membership reminders skip without stamping `reminderSentAt`, so a membership still inside the catch-up window gets its reminder when Permanentky comes back on.
 
 ### Deviations
 
@@ -581,10 +584,14 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T2: the sweep is one `it` per case walking the inventory and reporting every wrong answer at once, not `describe.each`: Jest declares tests before an app can boot, and the inventory needs a booted app. It stays built from the inventory, so a new route needs no change there.
 - T2: `prelive` guest on a public tagged route uses `GET /booking/activities` (optional sign-in), as no `@Public()` route carries a tag until T7's `GET /site/public/products`. `CentreGuard` answers both kinds the same way for a guest.
 - T2: the probe controllers of 16 other specs gained `@Needs.core()`, as the guard refuses a route with no tag. Not in the plan's file list.
+- T5: `booking-personal-data.export.ts` is unchanged. `activityName`, `passName` and `membershipName` read the attendance columns T6 adds, and `entryToken` doesn't exist yet; T6 already has the file and the assertions in its list. T5's spec pins only that the key is absent.
+- T5: `workerHarness` takes the kinds its stub source answers (default as before), so one spec can queue every kind.
+- T5: beyond the plan's list, the spec proves a pass bought online delivered by the Comgate push with Permanentky and Online platby off, and a real receipt and refund mail through the real sources with only Permanentky on.
 
 ### Tradeoffs
 
 - Design: the switch's read and write are two steps, and other replicas follow within 60 s, so a booking can land just after Rezervace goes off. Rather than a lock across a request, the console shows live items on an off module.
 - Design: `core` is declared on about half of all routes, which is noise. It's what makes a forgotten tag fail, so it stays.
+- T5: a row settled `stale` stays settled when the module comes back on, and its dedupe key keeps the sweep from writing it again. A reminder due in that gap is lost; re-queueing would mail people about a switch they never saw.
 
 ### Open questions

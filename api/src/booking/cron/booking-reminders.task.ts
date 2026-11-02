@@ -10,8 +10,8 @@ import { BookingReminders } from '../notifications/booking-reminders'
 
 /**
  * Notifications design §2.6: the reminder sweep, every 5 minutes. Lists the centres (`centre` is readable by `bts_app`,
- * ADR-0010), skips suspended ones, and writes each centre's due reminders in its own `TenantDb.run` at its current
- * lead. Idempotent through the outbox's dedupe key. A centre that fails is logged and skipped; the run then fails at the
+ * ADR-0010), skips suspended ones and those with Rezervace off (centre modules design §8), and writes each centre's due
+ * reminders in its own `TenantDb.run` at its current lead. Idempotent through the outbox's dedupe key. A centre that fails is logged and skipped; the run then fails at the
  * end (non-zero exit). Run by `src/cron/booking-reminders.ts`.
  */
 @Injectable()
@@ -25,7 +25,7 @@ export class BookingRemindersTask {
 
   async run(now: Date = new Date()): Promise<void> {
     const centres = await this.txHost.tx.centre.findMany({
-      where: { deletedAt: null, status: CentreStatus.active },
+      where: { deletedAt: null, status: CentreStatus.active, moduleReservations: true },
       select: { id: true },
       orderBy: { slug: 'asc' },
     })

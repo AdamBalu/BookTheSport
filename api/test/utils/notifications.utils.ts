@@ -26,10 +26,10 @@ export const STUB_CONTENT: MailContent = {
   caption: null,
 }
 
-/** The worker's one source in these specs: answers one kind, and `load` is what the test makes it. */
-const stubSource = () => {
+/** The worker's one source in these specs: answers the kinds given, and `load` is what the test makes it. */
+const stubSource = (kinds: readonly NotificationKind[]) => {
   const load = jest.fn<ReturnType<NotificationSource['load']>, Parameters<NotificationSource['load']>>()
-  const source: NotificationSource = { kinds: ['booking_confirmed'], load }
+  const source: NotificationSource = { kinds, load }
   return { source, load }
 }
 
@@ -42,9 +42,12 @@ export interface WorkerHarness {
 }
 
 /** The worker on its own root module on a fresh database, with the fake sender and the stub source (design §7.2). */
-export async function workerHarness(rootModule: Type = NotificationsCronModule): Promise<WorkerHarness> {
+export async function workerHarness(
+  rootModule: Type = NotificationsCronModule,
+  kinds: readonly NotificationKind[] = ['booking_confirmed'],
+): Promise<WorkerHarness> {
   const sender = new FakeMailSender()
-  const { source, load } = stubSource()
+  const { source, load } = stubSource(kinds)
   const { context, db } = await createTestTaskContext(rootModule, undefined, [
     { provide: MAIL_SENDER, useValue: sender },
     { provide: NOTIFICATION_SOURCES, useValue: [source] },

@@ -24,7 +24,8 @@ const KIND = NotificationKind.student_status_expiry
  * so a renewal in place earns a reminder of its own), 14 days before a verified document status ends. Only the end of a
  * customer's latest status counts, so a renewed status gets no reminder for its old date. Sending is the notifications
  * worker's, whose source re-checks at send that the membership is live and its date unchanged (notifications plan P1);
- * a reminder queued before a later renewal stops there. Each centre is its own `TenantDb.run`; a centre that fails is
+ * a reminder queued before a later renewal stops there. A centre with Studentský status off is skipped (centre modules
+ * design §8). Each centre is its own `TenantDb.run`; a centre that fails is
  * logged and skipped, and the run then fails at the end. Run daily by `src/cron/student-status-expiry.ts`.
  */
 @Injectable()
@@ -37,7 +38,7 @@ export class StudentStatusExpiryTask {
 
   async run(now: Date = new Date()): Promise<void> {
     const centres = await this.txHost.tx.centre.findMany({
-      where: { deletedAt: null, status: CentreStatus.active },
+      where: { deletedAt: null, status: CentreStatus.active, moduleStudentStatus: true },
       select: { id: true, timezone: true },
       orderBy: { slug: 'asc' },
     })
