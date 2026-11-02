@@ -17,6 +17,7 @@ import {
   defaultGroupId,
   deskQuote,
   expectQuote,
+  expectUnpriced,
   H,
   holidayFrom,
   LISTS_PATH,
@@ -381,6 +382,7 @@ test.describe('Ceníky as the centre admin', () => {
     await expect(options).toHaveText([
       /^Kurt 5 tenis\s*1\. 9\. 2026 – bez konce\s*Zveřejněno$/,
       /^Zima kryté 2026\/27\s*1\. 10\. 2026 – 30\. 4\. 2027\s*Zveřejněno$/,
+      /^Zima antuka 2026\/27\s*1\. 10\. 2026 – 30\. 4\. 2027\s*Zveřejněno$/,
       /^Léto antuka 2027\s*1\. 5\. 2027 – 30\. 9\. 2027\s*Zveřejněno$/,
     ])
     await options.filter({ hasText: 'Léto antuka 2027' }).click()
@@ -661,13 +663,12 @@ test.describe('Ceníky as the centre admin', () => {
     await expect(
       main.getByText('Archivovaný ceník už neplatí a nejde upravit. Můžete z něj vyjít v novém ceníku.'),
     ).toBeVisible()
-    await expectApiError(
+    await expectUnpriced(
       await desk.send('POST', '/pricing/desk-quotes', {
         ...quoteRequest(beach(weekday, H(9))),
         customerProfileId: null,
       }),
-      409,
-      'PRICE_UNAVAILABLE',
+      'no_price_list',
     )
     await listSelect(page).click()
     await openTail(page)

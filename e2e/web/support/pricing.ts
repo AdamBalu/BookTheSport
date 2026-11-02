@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect } from '@playwright/test'
+import { type APIRequestContext, type APIResponse, expect } from '@playwright/test'
 
 import { addDays, type CentreClient, centreClient, centreInstant, QE_PREFIX, SEED } from './catalogue.ts'
 
@@ -93,6 +93,13 @@ export const defaultGroupId = async (request: APIRequestContext) => {
 }
 
 export const LISTS_PATH = '/pricing/price-lists'
+
+// A price read's answer for a time without a price: a 200 with its reason, never an error.
+export const expectUnpriced = async (response: APIResponse, reason: string) => {
+  const text = await response.text()
+  expect(response.status(), text).toBe(200)
+  expect(JSON.parse(text)).toMatchObject({ priced: false, reason })
+}
 
 export type PriceList = {
   id: string

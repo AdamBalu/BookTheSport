@@ -6,6 +6,7 @@ import {
   defaultGroupId,
   deskQuote,
   expectQuote,
+  expectUnpriced,
   GROUPS_PATH,
   H,
   holidayFrom,
@@ -178,12 +179,20 @@ test.describe('Quotes over the seeded price lists', () => {
       ['Všichni'],
       [36000],
     )
-    // No list covers an outdoor clay court in November: unpriced, never a made-up price.
-    const unpriced = await desk.send('POST', '/pricing/desk-quotes', {
-      ...quoteRequest(court(SEED.tenis, SEED.tenisKurt1, '2026-11-03', H(10))),
-      customerProfileId: null,
-    })
-    await expectApiError(unpriced, 409, 'PRICE_UNAVAILABLE')
+    // Outdoor clay in winter, 400 Kč an hour until 21:00. The last hour has no row: unpriced, never a made-up price.
+    expectQuote(
+      await deskQuote(desk, court(SEED.tenis, SEED.tenisKurt1, '2026-11-03', H(10))),
+      40000,
+      ['Všichni'],
+      [40000],
+    )
+    await expectUnpriced(
+      await desk.send('POST', '/pricing/desk-quotes', {
+        ...quoteRequest(court(SEED.tenis, SEED.tenisKurt1, '2026-11-03', H(21))),
+        customerProfileId: null,
+      }),
+      'no_price_row',
+    )
     // Add-ons are lines of their own (Zapůjčení rakety 50 × 2).
     const withRacket = await desk.json<Quote>('POST', '/pricing/desk-quotes', 200, {
       ...quoteRequest({ activityId: SEED.squash, resourceId: SEED.squashKurt1, date: '2026-11-02', minute: H(9) }),
@@ -398,13 +407,12 @@ test.describe('Price lists on Beach volejbal as the centre admin', () => {
     const noDefault = withoutDefaultCell(list)
     expect(await preview(ordinary, H(9), defaultGroup, noDefault)).toMatchObject({ priced: false, reason: 'no_price' })
     // A preview writes nothing: Beach volejbal still has no price.
-    await expectApiError(
+    await expectUnpriced(
       await admin.send('POST', '/pricing/desk-quotes', {
         ...quoteRequest(beach(ordinary)),
         customerProfileId: null,
       }),
-      409,
-      'PRICE_UNAVAILABLE',
+      'no_price_list',
     )
   })
 
@@ -515,10 +523,9 @@ test.describe('Price lists on Beach volejbal as the centre admin', () => {
 
     // Archived lists price nothing.
     for (const id of [b.id, a.id]) await admin.json('POST', `${LISTS_PATH}/${id}/archive`, 200)
-    await expectApiError(
+    await expectUnpriced(
       await desk.send('POST', '/pricing/desk-quotes', { ...quoteRequest(beach(later)), customerProfileId: null }),
-      409,
-      'PRICE_UNAVAILABLE',
+      'no_price_list',
     )
   })
 })

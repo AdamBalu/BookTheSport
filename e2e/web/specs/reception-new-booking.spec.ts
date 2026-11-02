@@ -1,6 +1,13 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { type CentreClient, centreClient, centreToday, expectThemeColour, SEED } from '../support/catalogue.ts'
+import {
+  type CentreClient,
+  centreClient,
+  centreToday,
+  expectApiError,
+  expectThemeColour,
+  SEED,
+} from '../support/catalogue.ts'
 import {
   evaCourtStillAhead,
   PEOPLE,
@@ -174,6 +181,44 @@ test.describe('walk-in (CAL-3, AUTH-5, G-R14)', () => {
     await expect(dialog.getByLabel('Telefon')).toHaveAttribute('aria-invalid', 'true')
     expect((await search(client, lastName)).total).toBe(0)
   })
+})
+
+test('a time without a price: the quote answers 200, "Bez ceny" with the reason and no create; the create still refuses (G-R16)', async ({
+  page,
+  request,
+}) => {
+  const client = await centreClient(request, RECEPTION)
+  const quiet = await quietWeekday(client, 21)
+  await openCalendar(page, RECEPTION, { activity: SEED.tenis, date: quiet.date })
+  const answer = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/api/pricing/desk-quotes'),
+  )
+  // The seed's one on purpose: the winter clay list ends at 21:00 (until 30 April 2027).
+  await freeSlot(dayGrid(page, 'Tenis'), '21:00', 'Kurt 1').click()
+  const dialog = newBookingDialog(page)
+  await fillWalkIn(dialog, qeLastName('Bezcenový'), qePhone())
+  const response = await answer
+  expect(response.status()).toBe(200)
+  expect(await response.json()).toMatchObject({ priced: false, reason: 'no_price_row' })
+
+  await expect(dialog.getByText('Bez ceny')).toBeVisible()
+  await expect(dialog.getByText('Ceník pro tento čas nemá cenu. Doplní ji správce centra.')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /^Vytvořit/ })).toBeDisabled()
+
+  await expectApiError(
+    await client.send('POST', '/reception/bookings', {
+      activityId: SEED.tenis,
+      resourceId: SEED.tenisKurt1,
+      startsAt: slotAt(quiet, H(21)),
+      minutes: 60,
+      addOns: [],
+      customerProfileId: PEOPLE.eva,
+      payment: 'at_desk',
+      expectedFingerprint: 'a'.repeat(64),
+    }),
+    409,
+    'PRICE_UNAVAILABLE',
+  )
 })
 
 test.describe('an existing customer (BKG-5, CUS-7, G-R15, G-R17)', () => {

@@ -27,6 +27,43 @@ const NO_GROUP = 'test-customer-watch' // no group: list price, no pay later on 
 
 const options = { staff: false }
 
+test.describe('A time without a price', () => {
+  // The seed's one on purpose: the winter clay list ends at 21:00 (until 30 April 2027, when the summer list takes over).
+  test('the preview answers 200, the dock says "Bez ceny" and goes no further; the hold still refuses (BKG-5)', async ({
+    page,
+    request,
+  }) => {
+    const date = day(8)
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SEED.tenis, date, 'calendar'))
+    const answer = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().endsWith('/api/booking/price'),
+    )
+    await freeCell(page, '21:00', 'Kurt 1').click()
+    // A screen under 820 px folds the summary after a tap; open, it asks the price.
+    await page.getByRole('button', { name: /1 kurt · zobrazit/ }).click()
+    const response = await answer
+    expect(response.status()).toBe(200)
+    expect(await response.json()).toEqual({ priced: false, reason: 'no_price_row', date, minute: H(21) })
+
+    const dock = page.getByRole('region', { name: 'Vaše rezervace' })
+    await expect(dock.getByText('Bez ceny')).toBeVisible()
+    await expect(dock.getByText('Tento termín zatím nemá cenu. Rezervujte ho na recepci.')).toBeVisible()
+    await expect(dock.getByRole('button', { name: 'Pokračovat' })).toBeDisabled()
+
+    const customer = await centreClient(request, CUSTOMER, 'jih', options)
+    await expectApiError(
+      await customer.send('POST', '/bookings', {
+        activityId: SEED.tenis,
+        startsAt: centreInstant(date, H(21)),
+        minutes: 60,
+        resourceIds: [SEED.tenisKurt1],
+      }),
+      409,
+      'PRICE_UNAVAILABLE',
+    )
+  })
+})
+
 test.describe('Prices per caller', () => {
   test('a guest sees the list price and a member the group price for the same chip (BKG-1, PRC-4)', async ({
     page,
