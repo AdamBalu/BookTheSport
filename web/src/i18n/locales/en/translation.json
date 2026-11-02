@@ -2170,6 +2170,8 @@
     "addOnsGone_one": "{{names}} is no longer offered. We removed it; check the price and confirm the booking again.",
     "addOnsGone_other": "{{names}} are no longer offered. We removed them; check the price and confirm the booking again.",
     "expiredTitle": "Your time to finish ran out",
+    "unpricedTitle": "This time no longer has a price",
+    "retry": "Try again",
     "refusedTitle": "We could not hold this time",
     "chooseAgain": "Choose again",
     "termsChanged": "The terms and conditions have changed since you last agreed to them.",

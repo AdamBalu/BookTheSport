@@ -389,6 +389,24 @@ describe('BookingView', () => {
     expect(await screen.findByText('The price list has no price for this slot.')).toBeInTheDocument()
   })
 
+  it('moves the dock to the unpriced state when the hold finds the price gone, with no way on and no old total', async () => {
+    const holds: unknown[] = []
+    server.use(holdHandler(holds, ['PRICE_UNAVAILABLE', ['no_price_list', '2026-11-02', '1110']]))
+    renderPicker()
+    const dock = await pickKurt6()
+    await within(dock).findByText(space('CZK 200'))
+    server.use(
+      priceHandler([], { unpriced: { priced: false, reason: 'no_price_list', date: '2026-11-02', minute: 1110 } }),
+    )
+
+    await userEvent.click(within(dock).getByRole('button', { name: 'Continue' }))
+
+    expect(await within(dock).findByText('This time has no price yet. Book it at the front desk.')).toBeInTheDocument()
+    expect(within(dock).getByRole('button', { name: 'Continue' })).toBeDisabled()
+    expect(within(dock).queryByText(space('CZK 200'))).not.toBeInTheDocument()
+    expect(holds).toHaveLength(1)
+  })
+
   it('lets a customer who must prepay go on when a card can finish the booking', async () => {
     server.use(priceHandler([], { prepay: true, offers: [BENEFIT_OFFER] }))
     renderPicker()

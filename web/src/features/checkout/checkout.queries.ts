@@ -154,7 +154,7 @@ export const useCheckout = (orderId: string) => {
 
 // The quote for the chosen add-ons, cards, pass and codes, asked 200 ms after the last change; meanwhile the last answer
 // stays (the total glides from it). `request` is the current choice, the one a confirmation must price; `current` says
-// the query is on that choice and `answered` that its answer is in, not an older one kept on screen.
+// the query is on that choice and `answered` that its answer is in, not an older one kept on screen or a refusal.
 export const useCheckoutPrice = (
   order: HeldOrderDto,
   addOns: OrderAddOns,
@@ -170,10 +170,21 @@ export const useCheckoutPrice = (
     placeholderData: keepPreviousData,
   })
   const current = choice === settled
-  return { query, request, current, answered: current && !query.isFetching && !query.isPlaceholderData }
+  return {
+    query,
+    request,
+    current,
+    answered: current && !query.isFetching && !query.isPlaceholderData && !query.isError,
+  }
 }
 
 const GONE: ReadonlySet<ErrorCode> = new Set(['ADD_ON_NOT_OFFERED', 'CATALOGUE_ITEM_ARCHIVED', 'NOT_FOUND'])
+
+// A quote refused over a chosen add-on: the press is what finds which one and takes it off (G17).
+export const addOnRefused = (error: unknown) => {
+  const code = apiErrorCode(error)
+  return code !== null && GONE.has(code)
+}
 
 // G17: which chosen add-ons stopped being offered since the hold. The api names none of them, so each is priced on
 // its own (on its court); one the api refuses as not offered, archived or unknown is gone.
@@ -192,13 +203,7 @@ export const goneAddOns = async (queryClient: QueryClient, order: HeldOrderDto, 
             courts: [{ resourceId, startsAt, minutes, addOns: [addOn] }],
           }),
         )
-        .then(
-          () => false,
-          (error: unknown) => {
-            const code = apiErrorCode(error)
-            return code !== null && GONE.has(code)
-          },
-        ),
+        .then(() => false, addOnRefused),
     ),
   )
   return chosen.filter((_, index) => refused[index]).map(({ bookingId, addOn }) => ({ bookingId, ...addOn }))

@@ -2215,6 +2215,8 @@
     "addOnsGone_few": "{{names}} se mezitím přestaly nabízet. Odebrali jsme je, zkontrolujte cenu a potvrďte rezervaci znovu.",
     "addOnsGone_other": "{{names}} se mezitím přestaly nabízet. Odebrali jsme je, zkontrolujte cenu a potvrďte rezervaci znovu.",
     "expiredTitle": "Čas na dokončení vypršel",
+    "unpricedTitle": "Tento termín už nemá cenu",
+    "retry": "Zkusit znovu",
     "refusedTitle": "Termín se nepodařilo podržet",
     "chooseAgain": "Vybrat znovu",
     "termsChanged": "Obchodní podmínky se od vašeho posledního souhlasu změnily.",

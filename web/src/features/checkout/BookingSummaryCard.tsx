@@ -21,18 +21,20 @@ import { courtSummary } from './checkout.format'
 
 import type { BookingLineDto, HeldOrderDto } from 'src/api/model'
 
-type BookingSummaryCardProps = { order: HeldOrderDto; lines: BookingLineDto[]; off?: boolean }
+type BookingSummaryCardProps = { order: HeldOrderDto; lines: BookingLineDto[] | null; off?: boolean }
 
 // The held order with each court's own price (court time and surcharges). One court as drawn: "Squash · Kurt 2",
-// "Čt 30. 10. · 18:00–19:00 · 60 min" and its price; more courts (G38): "Squash · 2 kurty" and a row per court.
+// "Čt 30. 10. · 18:00–19:00 · 60 min" and its price; more courts (G38): "Squash · 2 kurty" and a row per court. No lines:
+// no figures.
 export const BookingSummaryCard = ({ order, lines, off = false }: BookingSummaryCardProps) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const price = (resourceId: string) => (
-    <Figure>
-      <NumberGlide value={courtSummary(lines, resourceId).bookingMinor} format={money} step={MINOR_PER_MAJOR} />
-    </Figure>
-  )
+  const price = (resourceId: string) =>
+    lines && (
+      <Figure>
+        <NumberGlide value={courtSummary(lines, resourceId).bookingMinor} format={money} step={MINOR_PER_MAJOR} />
+      </Figure>
+    )
   const single = order.bookings.length === 1 ? order.bookings[0] : undefined
   // Each court may have its own time (one block per court): the heading names the shared window, else the day.
   const [first] = order.bookings

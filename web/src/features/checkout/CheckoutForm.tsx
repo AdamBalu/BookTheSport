@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { useCentre } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
+import { Button } from 'src/components/Button'
 import { HoldCountdown } from 'src/components/hold/HoldCountdown'
 import { useHoldClock } from 'src/components/hold/useHoldClock'
 import { InfoIcon } from 'src/components/icons/icons'
@@ -13,6 +14,7 @@ import { FormPage, MainColumn, SideCard } from 'src/components/payment/Checkout.
 import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 import { TermsConsent } from 'src/components/payment/TermsConsent'
 import { useCheckoutMethod } from 'src/components/payment/useCheckoutMethod'
+import { errorMessageKey } from 'src/utils/apiError'
 
 import { BenefitCardsField } from './BenefitCardsField'
 import { BookingSummaryCard } from './BookingSummaryCard'
@@ -91,6 +93,19 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
         left={0}
         title={t('checkout.expiredTitle')}
         message={t('checkout.expiredBody', { count: courts })}
+        to={pickerTo}
+        onLeave={onLeave}
+      />
+    )
+
+  if (cards.unpriced)
+    return (
+      <CheckoutOffPage
+        order={order}
+        lines={null}
+        left={left}
+        title={t('checkout.unpricedTitle')}
+        message={t('errors.PRICE_UNAVAILABLE')}
         to={pickerTo}
         onLeave={onLeave}
       />
@@ -261,6 +276,17 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             <span>{t('checkout.credit.restRefused', { price: money(restMinor) })}</span>
           </Notice>
         )}
+        {cards.quoteFailed && (
+          <>
+            <Notice tone="caution" role="status">
+              <InfoIcon />
+              <span>{t(errorMessageKey(cards.quoteError, 'common.error.retryLater'))}</span>
+            </Notice>
+            <Button variant="outlined" fullWidth onClick={cards.retryQuote}>
+              {t('checkout.retry')}
+            </Button>
+          </>
+        )}
         <CheckoutActions
           benefit={benefit}
           payMinor={method.channel ? restMinor : null}
@@ -271,7 +297,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
             method.attemptsUsed && method.chosen === null && !creditWhole ? { to: pickerTo, onLeave } : null
           }
           loading={submit.checking}
-          disabled={!cards.answered || asleep || (termsVersion !== null && !accepted)}
+          disabled={!(cards.answered || cards.addOnRefused) || asleep || (termsVersion !== null && !accepted)}
         />
       </SideCard>
     </FormPage>

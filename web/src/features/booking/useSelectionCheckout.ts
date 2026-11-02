@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { useSnackbar } from 'notistack'
 import { useQueryClient } from '@tanstack/react-query'
 
+import { getBookingAvailabilityGetPriceMutationKey } from 'src/api/endpoints/booking-availability/booking-availability'
 import { PROFILE_COMPLETE_ROUTE } from 'src/app/routes'
 import { returnPath } from 'src/auth/returnTo'
 import { useAuthActions } from 'src/auth/useAuthActions'
@@ -30,7 +31,8 @@ type SummaryState = 'guest' | 'onboarding' | 'unpriced' | 'prepay' | 'ready'
 
 // The dock's price and what "Pokračovat" can do for this caller: sign in (G1), complete the profile (G12), nothing
 // online (unpriced G3, prepayment G12), or hold the selection and open its checkout. Hold refusals: a taken time is a
-// toast and a refreshed day (G12, G37), the court limit a line in the dock (G35), a block refreshes the day's card.
+// toast and a refreshed day (G12, G37), the court limit a line in the dock (G35), a block refreshes the day's card, and
+// a price gone since the preview asks the price again, which moves the dock to unpriced (G3).
 export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: () => void) => {
   const { voucherCodes } = useCentre().offers
   const { t } = useTranslation()
@@ -75,6 +77,8 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
       return
     }
     invalidateAvailability(queryClient)
+    if (code === 'PRICE_UNAVAILABLE')
+      void queryClient.invalidateQueries({ queryKey: getBookingAvailabilityGetPriceMutationKey() })
     if (code === 'SLOT_TAKEN' && picked) {
       const names = picked.blocks.filter(({ id }) => details.includes(id)).map(({ name }) => name)
       enqueueSnackbar(

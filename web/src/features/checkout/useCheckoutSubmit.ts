@@ -120,7 +120,7 @@ export const useCheckoutSubmit = ({
       await invalidatePrices(queryClient)
     } else if (code === 'PAYMENT_IN_PROGRESS') {
       await queryClient.invalidateQueries({ queryKey: checkoutQuery(order.orderId).queryKey })
-    } else if (code === 'PAYMENT_METHOD_UNAVAILABLE') {
+    } else if (code === 'PAYMENT_METHOD_UNAVAILABLE' || code === 'PRICE_UNAVAILABLE') {
       await invalidatePrices(queryClient)
       enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
     } else if (!(await dropGone())) {

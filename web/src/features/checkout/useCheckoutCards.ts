@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCentre } from 'src/centre/useCentre'
 import { apiErrorCode, apiErrorDetails } from 'src/utils/apiError'
 
-import { invalidatePrices, type OrderAddOns, payableMethods, useCheckoutPrice } from './checkout.queries'
+import { addOnRefused, invalidatePrices, type OrderAddOns, payableMethods, useCheckoutPrice } from './checkout.queries'
 
 import type { TenderChoice } from './useCheckoutTenders'
 import type { BenefitCardsReqDto, BookingBenefitOfferDto, HeldOrderDto } from 'src/api/model'
@@ -59,6 +59,8 @@ export const useCheckoutCards = (
 
   // A count or a provider the coverage no longer allows comes back on the quote too; the answer moves the choice on.
   const refusal = current && chosen ? apiErrorCode(query.error) : null
+  const settledError = current && !query.isFetching ? query.error : null
+  const unpriced = current && apiErrorCode(query.error) === 'PRICE_UNAVAILABLE'
   if (chosen && refusal === 'BENEFIT_NOT_COVERED') leaveProvider(chosen.providerId)
   if (chosen && refusal === 'BENEFIT_CARDS_TOO_MANY')
     setChosen({ ...chosen, cards: Number(apiErrorDetails(query.error)[0]) })
@@ -101,6 +103,13 @@ export const useCheckoutCards = (
     change: answered ? change : null,
     answered,
     quoteError: current ? query.error : null,
+    // The time lost its price since the hold: a refetch that fails keeps its last answer, so this is the one way to tell.
+    unpriced,
+    // The button still works: pressing it finds the add-on and takes it off (G17).
+    addOnRefused: settledError !== null && addOnRefused(settledError),
+    // Nothing moves the choice on from this quote's refusal, so the page says why and offers it again.
+    quoteFailed: settledError !== null && !unpriced && !addOnRefused(settledError),
+    retryQuote: () => void query.refetch(),
     prepayRefused:
       chosen !== null && answered && query.isSuccess && payableMethods(price.checkout, creditOn).length === 0,
     noMethod: cardsFirst && !(voucherCodes && (held?.voucherAccepted ?? false)) && !chosen && offers.length === 0,

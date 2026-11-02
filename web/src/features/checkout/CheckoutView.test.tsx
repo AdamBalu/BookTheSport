@@ -41,6 +41,7 @@ import type {
   ErrorCode,
   HeldOrderDto,
   MyOrderDto,
+  UnpricedQuoteDto,
 } from 'src/api/model'
 
 const czk = (minor: number) => formatMoney(minor, 'CZK', 'en')
@@ -85,6 +86,8 @@ const renderCheckout = ({
   return { user, holds, prices, confirms, released, unmount: view.unmount }
 }
 
+const unpricedAnswer = () =>
+  HttpResponse.json<UnpricedQuoteDto>({ priced: false, reason: 'no_price_list', date: '2026-11-02', minute: 1080 })
 const confirmButton = () => screen.findByRole('button', { name: 'Confirm booking' })
 
 // A re-price waits out the 200 ms debounce, the request and the total's glide.
@@ -241,12 +244,95 @@ describe('CheckoutView', () => {
 
   it('refuses a time that has no price before any hold, as the hold itself would', async () => {
     const { holds } = renderCheckout({
-      price: () => HttpResponse.json({ priced: false, reason: 'no_price_list', date: '2026-11-02', minute: 1080 }),
+      price: unpricedAnswer,
     })
 
     expect(await screen.findByText('The price list has no price for this slot.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Choose again' })).toBeInTheDocument()
     expect(holds).toEqual([])
+  })
+
+  it('moves to the unpriced state when the confirmation finds the price gone, with no old total and no way to confirm', async () => {
+    let priced = true
+    const { user, confirms } = renderCheckout({
+      price: (body) => (priced ? quoteOf(body, { courtMinor: 37000 }) : unpricedAnswer()),
+      confirmAnswers: [failure(409, 'PRICE_UNAVAILABLE', ['no_price_list', '2026-11-02', '1080'])],
+    })
+    expect(await screen.findAllByText(exactly(czk(37000)))).not.toHaveLength(0)
+    priced = false
+
+    await user.click(await confirmButton())
+
+    expect(await screen.findByRole('heading', { name: 'This time no longer has a price' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Choose again' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm booking' })).not.toBeInTheDocument()
+    expect(screen.queryByText(exactly(czk(37000)))).not.toBeInTheDocument()
+    expect(confirms).toHaveLength(1)
+  })
+
+  it('moves to the unpriced state when a new choice finds the price gone, with no write', async () => {
+    let priced = true
+    const { user, confirms } = renderCheckout({
+      price: (body) => (priced ? quoteOf(body) : unpricedAnswer()),
+    })
+    await confirmButton()
+    priced = false
+
+    await user.click(await screen.findByRole('checkbox', { name: /Balls/ }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'This time no longer has a price' }, { timeout: GLIDE_WAIT_MS }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('The price list has no price for this slot.')).toBeInTheDocument()
+    expect(confirms).toEqual([])
+  })
+
+  it('says why when the quote of the current choice fails, holds the button and asks again on request', async () => {
+    let failing = false
+    const { user, confirms } = renderCheckout({
+      price: (body) => (failing ? failure(500, 'INTERNAL') : quoteOf(body)),
+    })
+    await confirmButton()
+    failing = true
+
+    await user.click(await screen.findByRole('checkbox', { name: /Balls/ }))
+
+    const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: GLIDE_WAIT_MS })
+    expect(screen.getByRole('status')).toHaveTextContent(/\S/)
+    expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeDisabled()
+    failing = false
+    await user.click(retry)
+
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeEnabled()
+      },
+      { timeout: GLIDE_WAIT_MS },
+    )
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    expect(confirms).toEqual([])
+  })
+
+  it('takes off an add-on the quote itself refuses, on the press (G17)', async () => {
+    const { user, confirms } = renderCheckout({
+      price: (body) =>
+        (body.courts ?? []).some(({ addOns }) => addOns.some(({ addOnId }) => addOnId === RACKET_ID))
+          ? failure(400, 'ADD_ON_NOT_OFFERED')
+          : quoteOf(body),
+    })
+    await user.click(await screen.findByRole('checkbox', { name: /Racket hire/ }))
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: 'Confirm booking' })).toBeEnabled()
+      },
+      { timeout: GLIDE_WAIT_MS },
+    )
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+
+    await user.click(await confirmButton())
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Racket hire is no longer offered.')
+    expect(confirms).toEqual([])
   })
 
   it('drops an add-on that stopped being offered and says so', async () => {
