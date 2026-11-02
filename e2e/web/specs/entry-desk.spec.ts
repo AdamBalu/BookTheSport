@@ -22,6 +22,7 @@ const CODE = {
 // The repeat guard's 3 s, and a little.
 const REPEAT_MS = 3100
 const TOUCH_TARGET = 44
+const BESIDE_THE_SHEET = 20
 const PHONE = { width: 390, height: 844 }
 const DESKTOP = { width: 1320, height: 900 }
 
@@ -58,8 +59,11 @@ const walk = async (page: Page, phone: boolean) => {
   const panel = phone ? page.getByRole('dialog', { name: 'Vstupy' }) : page.locator('main')
   const dismiss = async () => {
     if (!phone) return
-    await page.keyboard.press('Escape')
-    await expect(panel).toBeHidden()
+    // A tap beside the sheet, as a phone closes it; a dropdown's sheet still leaving takes the first one.
+    await expect(async () => {
+      await page.mouse.click(PHONE.width / 2, BESIDE_THE_SHEET)
+      await expect(panel).toBeHidden({ timeout: 1000 })
+    }).toPass()
   }
   const scan = (code: string) => wedge(page, code)
   // The sheet hides what lies under it from the accessibility tree; the count still has to move.
@@ -198,10 +202,6 @@ const walk = async (page: Page, phone: boolean) => {
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(() => {
-  reseedCheckIn()
-})
-
-test.afterAll(() => {
   reseedCheckIn()
 })
 

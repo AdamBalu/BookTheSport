@@ -647,6 +647,7 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T14: a membership's end date in "… platí do" comes from the answer's `options`, as `EntryRowDto` has none. Absent, the caption is the name alone.
 - T14: the credit read for the sale's tile is off with Kredit off, as `GET /customers/:id/credit` would answer `MODULE_OFF` and reload the page. `CardSale` still reads it unconditionally: T15's to look at.
 - T14: `e2e/web/specs/entry-desk.spec.ts` sells to a new customer created from the search on each walk, so the four walks (two widths, two themes) read one seed, and `Filip` stays a read-only `nothing` with an ended pass. It also fails on any `MODULE_OFF` answer during the walk, which is Review Focus 7 for this screen.
+- T14: the panel takes the focus when its state changes and the focus has fallen to the page: the button just pressed goes with its state ("Vrátit vstup"), and on a phone width a sheet with no focus inside doesn't close on Esc.
 
 ### Deviations
 
@@ -718,3 +719,5 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 
 - T4: a new centre's policy refunds to credit (`defaultBookingRows`), so `refund_to_credit` refuses Kredit off until someone changes it, and `PUT /booking/rules` is `all(reservations)`. A centre with Rezervace already off can't change it without Rezervace coming back on. Built as §5 reads, as the order Kredit first, then Rezervace, works. T8 must seed `stena`'s policy as `original_method`, or the console shows "Vypnuto, ale" on its Kredit.
 - T7: `onlinePurchase` is §10's `soldOnline && onlinePayments`, built as written. It doesn't ask for a gateway account or a complete company, both of which `GET /me/products` does, as a guest's answer can't know what credit would pay and products can't read the gateway's rule. So a centre with Online platby on and neither gets a tile linking to a checkout that doesn't list the product. T13 must answer that case at `PRODUCT_CHECKOUT_ROUTE`, not leave a dead end.
+- T14: `npm run seed` fails with "No regular Monday after …" once `stena`'s schedule row is the first one read: `reception.seed.ts`'s `moveMonday` and two other reads call `openRange(tx, date)` with no centre, all four centres' schedules tie on `valid_from` 2026-01-01, and `stena` opens at 8, not 7. Physical row order decides, and a failed seed leaves the stack that way. T8's addition; an api fix (pass the centre), not done here as T14 is web only. It hit 8 specs of T14's affected run.
+- T14: after the sale dialog closes on a phone-width sheet, Esc doesn't close the sheet, as the dialog hands the focus back to a "Prodat vstup" that has gone. A tap beside it and the drag work. Only a keyboard at that width meets it.

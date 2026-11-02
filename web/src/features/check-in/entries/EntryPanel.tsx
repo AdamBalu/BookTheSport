@@ -41,6 +41,14 @@ const EnteredIcon = styled(StateIcon)(({ theme }) => ({
   color: theme.vars.palette.success.main,
 }))
 
+const PanelFocus = styled('div')({ outline: 'none' })
+
+// The button just pressed goes with its state. Focus left on the page would leave Esc and the next Tab with nowhere to
+// go, and a sheet that doesn't close on Esc.
+const holdFocus = (node: HTMLDivElement | null) => {
+  if (node && document.activeElement === document.body) node.focus({ preventScroll: true })
+}
+
 type StateProps = { shown: ShownEntry; desk: EntryDesk }
 
 const fullName = ({ firstName, lastName }: EntryViewDto) => `${firstName} ${lastName}`
@@ -261,9 +269,11 @@ export const EntryPanel = ({ desk }: { desk: EntryDesk }) => {
   if (result.kind === 'loading') return <PanelBody aria-busy="true" />
   if (result.kind === 'view')
     return (
-      <Enter key={`${result.view.customerProfileId}|${result.view.outcome}`}>
-        <Shown shown={result} desk={desk} />
-      </Enter>
+      <PanelFocus key={`${result.view.customerProfileId}|${result.view.outcome}`} ref={holdFocus} tabIndex={-1}>
+        <Enter>
+          <Shown shown={result} desk={desk} />
+        </Enter>
+      </PanelFocus>
     )
   if (result.kind === 'unknown')
     return (

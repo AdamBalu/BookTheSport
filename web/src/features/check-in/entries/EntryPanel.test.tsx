@@ -100,6 +100,7 @@ describe('the entry panel (G-CM9 to G-CM12)', () => {
     expect(screen.getByText('7 of 10 left')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Return entry' })).not.toBeInTheDocument()
     expect(seen.undos).toEqual([ENTRY_ID])
+    expect(document.activeElement).not.toBe(document.body)
     await waitFor(() => {
       expect(seen.todays).toBeGreaterThan(todays)
     })
