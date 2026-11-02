@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, Outlet } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router'
 
 import { setSignInNavigator } from 'src/auth/oidc'
 import { RequireProfile } from 'src/auth/RequireProfile'
@@ -49,6 +49,8 @@ import { CustomerLayout } from './CustomerLayout'
 import { DeskShell } from './DeskShell'
 import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
+import { RequireModule } from './RequireModule'
+import { RequireWallet } from './RequireWallet'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
 import {
   ADMIN_AUDIT_LOG_ROUTE,
@@ -95,8 +97,9 @@ import {
   TERMS_ROUTE,
   WALLET_ROUTE,
 } from './routes'
+import { StaffHomeRedirect } from './StaffHomeRedirect'
 
-export const router = createBrowserRouter([
+export const appRoutes: RouteObject[] = [
   {
     path: '/',
     element: <Outlet />,
@@ -114,8 +117,22 @@ export const router = createBrowserRouter([
         element: <CustomerLayout />,
         children: [
           { index: true, element: <HomeRoute /> },
-          { path: BOOK_ROUTE, element: <BookingView /> },
-          { path: BOOK_ACTIVITY_ROUTE, element: <BookingView /> },
+          {
+            path: BOOK_ROUTE,
+            element: (
+              <RequireModule needs="reservations">
+                <BookingView />
+              </RequireModule>
+            ),
+          },
+          {
+            path: BOOK_ACTIVITY_ROUTE,
+            element: (
+              <RequireModule needs="reservations">
+                <BookingView />
+              </RequireModule>
+            ),
+          },
           { path: TERMS_ROUTE, element: <CentreTextView text="terms" /> },
           { path: RULES_ROUTE, element: <CentreTextView text="rules" /> },
           { path: PRIVACY_ROUTE, element: <CentreTextView text="privacy" /> },
@@ -140,24 +157,30 @@ export const router = createBrowserRouter([
             path: WALLET_ROUTE,
             element: (
               <RequireProfile>
-                <WalletView />
+                <RequireWallet>
+                  <WalletView />
+                </RequireWallet>
               </RequireProfile>
             ),
           },
           {
             path: PASSES_ROUTE,
             element: (
-              <RequireProfile>
-                <PassesView />
-              </RequireProfile>
+              <RequireModule anyOf={['passes', 'vouchers']}>
+                <RequireProfile>
+                  <PassesView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
           {
             path: PRODUCT_CHECKOUT_ROUTE,
             element: (
-              <RequireProfile>
-                <ProductCheckoutView />
-              </RequireProfile>
+              <RequireModule anyOf={['passes', 'vouchers']}>
+                <RequireProfile>
+                  <ProductCheckoutView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
           {
@@ -172,25 +195,31 @@ export const router = createBrowserRouter([
           {
             path: CHECKOUT_START_ROUTE,
             element: (
-              <RequireProfile>
-                <CheckoutStartView />
-              </RequireProfile>
+              <RequireModule needs="reservations">
+                <RequireProfile>
+                  <CheckoutStartView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
           {
             path: CHECKOUT_ROUTE,
             element: (
-              <RequireProfile>
-                <CheckoutView />
-              </RequireProfile>
+              <RequireModule needs="reservations">
+                <RequireProfile>
+                  <CheckoutView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
           {
             path: BOOKING_CONFIRMED_ROUTE,
             element: (
-              <RequireProfile>
-                <ConfirmedView />
-              </RequireProfile>
+              <RequireModule needs="reservations">
+                <RequireProfile>
+                  <ConfirmedView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
           {
@@ -204,17 +233,21 @@ export const router = createBrowserRouter([
           {
             path: MY_BOOKINGS_ROUTE,
             element: (
-              <RequireProfile>
-                <MyBookingsView />
-              </RequireProfile>
+              <RequireModule needs="reservations">
+                <RequireProfile>
+                  <MyBookingsView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
           {
             path: MY_BOOKING_ROUTE,
             element: (
-              <RequireProfile>
-                <BookingDetailView />
-              </RequireProfile>
+              <RequireModule needs="reservations">
+                <RequireProfile>
+                  <BookingDetailView />
+                </RequireProfile>
+              </RequireModule>
             ),
           },
           {
@@ -232,9 +265,11 @@ export const router = createBrowserRouter([
         element: (
           <RequireSignIn>
             <RequireStaff minRole="reception">
-              <CheckInShell>
-                <CheckInView />
-              </CheckInShell>
+              <RequireModule needs="checkIn">
+                <CheckInShell>
+                  <CheckInView />
+                </CheckInShell>
+              </RequireModule>
             </RequireStaff>
           </RequireSignIn>
         ),
@@ -250,7 +285,7 @@ export const router = createBrowserRouter([
             path: STAFF_HOME_ROUTE,
             element: (
               <RequireStaff minRole="reception">
-                <Navigate to={RECEPTION_CALENDAR_ROUTE} replace />
+                <StaffHomeRedirect />
               </RequireStaff>
             ),
           },
@@ -274,7 +309,9 @@ export const router = createBrowserRouter([
             path: RECEPTION_CALENDAR_ROUTE,
             element: (
               <RequireStaff minRole="reception">
-                <ReceptionCalendarView />
+                <RequireModule needs="reservations">
+                  <ReceptionCalendarView />
+                </RequireModule>
               </RequireStaff>
             ),
           },
@@ -300,7 +337,9 @@ export const router = createBrowserRouter([
             path: ADMIN_PRICE_LISTS_ROUTE,
             element: (
               <RequireStaff minRole="centre_admin">
-                <PriceListsView />
+                <RequireModule needs="reservations">
+                  <PriceListsView />
+                </RequireModule>
               </RequireStaff>
             ),
           },
@@ -316,7 +355,9 @@ export const router = createBrowserRouter([
             path: ADMIN_CREDIT_ROUTE,
             element: (
               <RequireStaff minRole="centre_admin">
-                <CreditSettingsView />
+                <RequireModule needs="credit">
+                  <CreditSettingsView />
+                </RequireModule>
               </RequireStaff>
             ),
           },
@@ -324,16 +365,27 @@ export const router = createBrowserRouter([
             path: ADMIN_BOOKING_RULES_ROUTE,
             element: (
               <RequireStaff minRole="centre_admin">
-                <BookingRulesView />
+                <RequireModule needs="reservations">
+                  <BookingRulesView />
+                </RequireModule>
               </RequireStaff>
             ),
           },
-          { path: ADMIN_PRODUCTS_HOME_ROUTE, element: <Navigate to={productTabPath('passes')} replace /> },
+          {
+            path: ADMIN_PRODUCTS_HOME_ROUTE,
+            element: (
+              <RequireModule anyOf={['passes', 'vouchers']}>
+                <Navigate to={productTabPath('passes')} replace />
+              </RequireModule>
+            ),
+          },
           {
             path: ADMIN_PRODUCTS_ROUTE,
             element: (
               <RequireStaff minRole="centre_admin">
-                <ProductsView />
+                <RequireModule anyOf={['passes', 'vouchers']}>
+                  <ProductsView />
+                </RequireModule>
               </RequireStaff>
             ),
           },
@@ -341,7 +393,9 @@ export const router = createBrowserRouter([
             path: ADMIN_BENEFIT_CARDS_ROUTE,
             element: (
               <RequireStaff minRole="centre_admin">
-                <BenefitCardsView />
+                <RequireModule needs="benefitCards">
+                  <BenefitCardsView />
+                </RequireModule>
               </RequireStaff>
             ),
           },
@@ -412,7 +466,9 @@ export const router = createBrowserRouter([
         },
       ]
     : []),
-])
+]
+
+export const router = createBrowserRouter(appRoutes)
 
 setSignInNavigator((to) => {
   void router.navigate(to, { replace: true })

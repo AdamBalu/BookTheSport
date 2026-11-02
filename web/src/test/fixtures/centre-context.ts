@@ -84,6 +84,24 @@ export const noOffersCentre: CentreContextDto = {
   },
 }
 
+// Mirrors the seed's stena (api/prisma/seed/stena.seed.ts): no reservations, no credit, no vouchers, no benefit cards.
+export const stenaCentre: CentreContextDto = {
+  ...jihCentre,
+  id: 'a1b2c3d4-0000-4000-8000-000000000006',
+  slug: 'stena',
+  name: 'Boulder Stěna',
+  offers: {
+    passes: true,
+    memberships: true,
+    vouchers: false,
+    voucherCodes: false,
+    discountCodes: false,
+    racketSport: false,
+    documentGroup: true,
+  },
+  modules: { ...jihCentre.modules, reservations: false, vouchers: false, credit: false, benefitCards: false },
+}
+
 export const severLook: CentreLookDto = {
   fontPair: 'outfit_inter',
   logo: null,

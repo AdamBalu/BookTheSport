@@ -615,6 +615,11 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T8: `stena` is on the simulator's second merchant, as two centres on one merchant isn't a state the product has. Company and series `STE-…`, `SFA…`, `SOD…`. Beyond §13: a tagline, an address, a phone and 8–22 hours every day, since §9.2's home keeps the info card.
 - T8: `seedCentres` writes all eight flags on every run, so a switch a tester flipped goes back as any seeded row does.
 - T8: `SEED_COUNTERS` (`prisma/seed/seed-counts.ts`) is what `npm run seed` prints, one counter per table, so the spec pins the same counters per centre. The table was taken from main's code at a frozen 2026-11-02T10:00Z: jih's counts follow the clock (attendance and events by the hour), so the spec freezes that instant.
+- T11: `RequireModule` sits inside `RequireStaff`, as the api answers access before `MODULE_OFF`: a role too low reads "no access", not "not found". It sits outside `RequireProfile`, so a route that isn't there doesn't first ask for onboarding.
+- T11: `WALLET_ROUTE`'s "credit, or a debt" is its own `RequireWallet`, inside `RequireProfile` as the wallet read needs a profile. A failed read goes on to `WalletView`, whose error says more than "not found". `GET /me/wallet` is core, so that read is never refused.
+- T11: with Rezervace on and Kredit off, the Kredit tab joins after the wallet read; every other combination is final on the first render. Only that combination asks.
+- T11: the reload lives in `src/centre/reloadOnModuleOff.ts`, and the client moved to `src/app/queryClient.ts`, so a spec can drive the real caches without a provider tree.
+- T11: `renderWithProviders` takes `routes`, and the router exports `appRoutes`, so the route table's spec runs the app's real routes with only the views mocked. `stenaCentre` joins the fixtures for T12 to T15.
 
 ### Deviations
 
@@ -655,6 +660,9 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T8: `STENA_IDS` has no `passes`: a pass comes out of a real sale, with a generated id. Read it by holder and product. It adds `groups`, `gatewayAccount`, `schedule` and `entryRequests`.
 - T8: beyond the plan's list: `seed-counts.ts`, `site.seed.ts`, `catalogue.seed.ts` (exports, an optional `bookable`), `payments.seed.ts` (`seedTestGateway`, exports), `student-status.seed.ts`, `customers.seed.ts`, `test/payments/seed-all.ts`, and a comment in `e2e/web/specs/platform-centres.spec.ts`. `suspended-centre`, `centre-context`, `centre-offers` pin no list of centres and needed no change. `centre-modules`' `SEEDED_SLUGS` stays the five with everything on; `stena-seed` pins the sixth.
 - T8: the testing guide's "Centrum bez rezervací" says the screens land with the web tasks. T15 or T16 removes that sentence.
+- T11: beyond the plan's list: `AccountLink` (G-CM6: no figure with Kredit off, no wallet read), `kioskOutcome` (§9.1: `MODULE_OFF` is the off state; its 404 otherwise reads as an unknown code), `RequireWallet`, `queryClient`, and `entries.desk.title`, which the shell needs ahead of T14.
+- T11: "Produkty" also shows with passes and vouchers off and Kredit on, leading to `ADMIN_CREDIT_ROUTE`. §9.4 has Produkty need passes or vouchers, but credit settings have no other way in, and §9.4 keeps them on `credit`. The route table is as §9.1.
+- T11: `CheckInShell`'s title, customers link and missing kiosk switch land here (G-CM8), so T14 only swaps the view under it. Until T14, `stena`'s `/check-in` still shows `CheckInView`, whose `arrivals` and `unresolved-cards` answer `MODULE_OFF` and reload the page once.
 
 ### Tradeoffs
 

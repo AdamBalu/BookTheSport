@@ -21,10 +21,12 @@ const refusalOf = (error: unknown): KioskResultOutcome => {
 }
 
 // Only a 401 unpairs the tablet; a lost network or a server failure leaves the token alone. A scanned code that is not
-// one of ours answers 400 (its shape) or 404, and the customer sees one message for both.
+// one of ours answers 400 (its shape) or 404, and the customer sees one message for both. A module switched off also
+// answers 404, and that is "off", not a wrong code.
 export const kioskOutcomeOf = (error: unknown): KioskResultOutcome | { kind: 'unpaired' } => {
   const status = apiErrorStatus(error)
   if (status === UNAUTHORIZED) return { kind: 'unpaired' }
+  if (apiErrorCode(error) === 'MODULE_OFF') return { kind: 'off' }
   if (status === BAD_REQUEST || status === NOT_FOUND) return { kind: 'unknown' }
   switch (apiErrorCode(error)) {
     case 'SELF_CHECK_IN_OFF':

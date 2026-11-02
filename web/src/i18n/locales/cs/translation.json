@@ -24,6 +24,9 @@
     "myBookings": "Moje rezervace",
     "myBookingsTab": "Moje",
     "wallet": "Kredit",
+    "passes": "Permanentky",
+    "entries": "Vstupy",
+    "activities": "Sporty",
     "book": "Rezervace",
     "desk": "Recepce",
     "customers": "Zákazníci",
@@ -3958,6 +3961,11 @@
     "noActivity": "Centrum zatím nemá žádný sport.",
     "settings": "Nastavit sporty a kurty",
     "weekDay": "{{weekday}} {{day}}."
+  },
+  "entries": {
+    "desk": {
+      "title": "Vstupy"
+    }
   },
   "checkIn": {
     "unresolved": {

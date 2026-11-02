@@ -13,4 +13,7 @@ export const useCentre = (): CentreContextDto => {
   return centre
 }
 
+// What the platform switched on here: from the boot script, so nothing flashes and nothing has to be asked.
+export const useCentreModules = () => useCentre().modules
+
 export const useApplyCentreLook = () => use(ApplyCentreLookContext)

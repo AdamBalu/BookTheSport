@@ -6,7 +6,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
-import { jihCentre, preliveCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, preliveCentre, stenaCentre } from 'src/test/fixtures/centre-context'
 import { jihRules } from 'src/test/mocks/bookingRules.mock'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -19,7 +19,13 @@ import {
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_COMPANY_ROUTE,
+  ADMIN_CREDIT_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
+  ADMIN_LOOK_ROUTE,
+  ADMIN_OPENING_HOURS_ROUTE,
+  ADMIN_PRICE_LISTS_ROUTE,
+  ADMIN_PRODUCTS_HOME_ROUTE,
+  ADMIN_RESOURCES_ROUTE,
   ADMIN_STAFF_ROUTE,
   ADMIN_SUPPORT_ACCESS_ROUTE,
   CHECK_IN_ROUTE,
@@ -27,6 +33,7 @@ import {
   HOME_ROUTE,
   RECEPTION_CALENDAR_ROUTE,
   RECEPTION_PAYMENTS_ROUTE,
+  REFUNDS_ROUTE,
   STAFF_HOME_ROUTE,
 } from './routes'
 import { StaffLayout } from './StaffLayout'
@@ -293,6 +300,116 @@ describe('StaffLayout', () => {
 
     await user.click(screen.getByRole('link', { name: `${jihCentre.name} – home page` }))
     expect(await screen.findByText('Centre home')).toBeInTheDocument()
+  })
+
+  describe("the links follow the centre's modules (design §9.4)", () => {
+    const RULES_URL = 'http://localhost/api/booking/rules'
+    const deskLinks = () =>
+      within(screen.getByRole('navigation', { name: 'Front desk' }))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+    const adminLinks = () =>
+      within(screen.getByRole('navigation', { name: 'Main navigation' }))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+    const off = (...names: ('reservations' | 'passes' | 'vouchers' | 'credit' | 'benefitCards' | 'checkIn')[]) => ({
+      ...jihCentre,
+      modules: { ...jihCentre.modules, ...Object.fromEntries(names.map((name) => [name, false])) },
+    })
+
+    beforeEach(() => {
+      server.use(meHandler(() => staffMe('centre_admin')))
+    })
+
+    it("has exactly today's links with every module on", async () => {
+      renderWithProviders(<StaffLayout />)
+
+      await screen.findByRole('navigation', { name: 'Main navigation' })
+      expect(deskLinks()).toEqual([
+        RECEPTION_CALENDAR_ROUTE,
+        CUSTOMERS_ROUTE,
+        CHECK_IN_ROUTE,
+        RECEPTION_PAYMENTS_ROUTE,
+        REFUNDS_ROUTE,
+      ])
+      expect(adminLinks()).toEqual([
+        ADMIN_RESOURCES_ROUTE,
+        ADMIN_OPENING_HOURS_ROUTE,
+        ADMIN_PRICE_LISTS_ROUTE,
+        ADMIN_CUSTOMER_GROUPS_ROUTE,
+        ADMIN_BOOKING_RULES_ROUTE,
+        ADMIN_PRODUCTS_HOME_ROUTE,
+        ADMIN_BENEFIT_CARDS_ROUTE,
+        ADMIN_LOOK_ROUTE,
+        ADMIN_COMPANY_ROUTE,
+        ADMIN_STAFF_ROUTE,
+        ADMIN_SUPPORT_ACCESS_ROUTE,
+        ADMIN_AUDIT_LOG_ROUTE,
+      ])
+      expect(screen.getByRole('link', { name: 'Sports and courts' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Check-in' })).toBeInTheDocument()
+    })
+
+    it('draws G-CM8 with Rezervace off, and never asks for the booking rules', async () => {
+      const asked = vi.fn()
+      server.use(
+        http.get(RULES_URL, () => {
+          asked()
+          return HttpResponse.json(jihRules([], []))
+        }),
+      )
+      renderWithProviders(<StaffLayout />, { centre: stenaCentre })
+
+      await screen.findByRole('navigation', { name: 'Main navigation' })
+      expect(screen.queryByRole('link', { name: 'Calendar' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Price lists' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Booking rules' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Benefit cards' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Check-in' })).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Entries' })).toHaveAttribute('href', CHECK_IN_ROUTE)
+      expect(screen.getByRole('link', { name: 'Sports' })).toHaveAttribute('href', ADMIN_RESOURCES_ROUTE)
+      expect(deskLinks()).toEqual([CUSTOMERS_ROUTE, CHECK_IN_ROUTE, RECEPTION_PAYMENTS_ROUTE, REFUNDS_ROUTE])
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(asked).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['benefitCards', ADMIN_BENEFIT_CARDS_ROUTE],
+      ['reservations', ADMIN_PRICE_LISTS_ROUTE],
+      ['reservations', ADMIN_BOOKING_RULES_ROUTE],
+    ] as const)('drops the link with %s off: %s', async (name, route) => {
+      renderWithProviders(<StaffLayout />, { centre: off(name) })
+
+      await screen.findByRole('navigation', { name: 'Main navigation' })
+      expect(adminLinks()).not.toContain(route)
+    })
+
+    it('has no Check-in with the module off, and asks for no rules', async () => {
+      const asked = vi.fn()
+      server.use(
+        http.get(RULES_URL, () => {
+          asked()
+          return HttpResponse.json(jihRules([], []))
+        }),
+      )
+      renderWithProviders(<StaffLayout />, { centre: off('checkIn') })
+
+      await screen.findByRole('navigation', { name: 'Main navigation' })
+      expect(deskLinks()).not.toContain(CHECK_IN_ROUTE)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(asked).not.toHaveBeenCalled()
+    })
+
+    it('leads "Products" to credit settings with passes and vouchers off, and drops it with credit off too', async () => {
+      const { unmount } = renderWithProviders(<StaffLayout />, { centre: off('passes', 'vouchers') })
+
+      expect(await screen.findByRole('link', { name: 'Products' })).toHaveAttribute('href', ADMIN_CREDIT_ROUTE)
+      unmount()
+
+      renderWithProviders(<StaffLayout />, { centre: off('passes', 'vouchers', 'credit') })
+      await screen.findByRole('navigation', { name: 'Main navigation' })
+      expect(screen.queryByRole('link', { name: 'Products' })).not.toBeInTheDocument()
+    })
   })
 })
 

@@ -24,6 +24,9 @@
     "myBookings": "My bookings",
     "myBookingsTab": "Bookings",
     "wallet": "Credit",
+    "passes": "Passes",
+    "entries": "Entries",
+    "activities": "Sports",
     "book": "Book",
     "desk": "Front desk",
     "customers": "Customers",
@@ -3835,6 +3838,11 @@
     "noActivity": "The centre has no sport yet.",
     "settings": "Set up sports and courts",
     "weekDay": "{{weekday}} {{day}}"
+  },
+  "entries": {
+    "desk": {
+      "title": "Entries"
+    }
   },
   "checkIn": {
     "unresolved": {

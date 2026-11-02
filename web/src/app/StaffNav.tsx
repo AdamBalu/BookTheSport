@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
+import { useCentreModules } from 'src/centre/useCentre'
 import {
   BenefitCardIcon,
   BuildingIcon,
@@ -30,6 +31,7 @@ import {
   ADMIN_BENEFIT_CARDS_ROUTE,
   ADMIN_BOOKING_RULES_ROUTE,
   ADMIN_COMPANY_ROUTE,
+  ADMIN_CREDIT_ROUTE,
   ADMIN_CUSTOMER_GROUPS_ROUTE,
   ADMIN_LOOK_ROUTE,
   ADMIN_OPENING_HOURS_ROUTE,
@@ -47,21 +49,31 @@ import {
 import { NavCaption, NavLabel } from './StaffLayout.styles'
 
 import type { ComponentType } from 'react'
+import type { CentreModulesDto } from 'src/api/model'
 
-const ADMIN_LINKS = [
-  { to: ADMIN_RESOURCES_ROUTE, Icon: CourtIcon, label: 'nav.resources' },
+// With passes and vouchers off, credit settings are all that is left under "Produkty", so the link goes straight there.
+const adminLinks = ({ reservations, passes, vouchers, credit, benefitCards }: CentreModulesDto) => [
+  { to: ADMIN_RESOURCES_ROUTE, Icon: CourtIcon, label: reservations ? 'nav.resources' : 'nav.activities' },
   { to: ADMIN_OPENING_HOURS_ROUTE, Icon: ClockIcon, label: 'nav.openingHours' },
-  { to: ADMIN_PRICE_LISTS_ROUTE, Icon: TagIcon, label: 'nav.priceLists' },
+  ...(reservations ? [{ to: ADMIN_PRICE_LISTS_ROUTE, Icon: TagIcon, label: 'nav.priceLists' }] : []),
   { to: ADMIN_CUSTOMER_GROUPS_ROUTE, Icon: StudentIcon, label: 'nav.customerGroups' },
-  { to: ADMIN_BOOKING_RULES_ROUTE, Icon: ListIcon, label: 'nav.bookingRules' },
-  { to: ADMIN_PRODUCTS_HOME_ROUTE, Icon: TicketIcon, label: 'nav.products' },
-  { to: ADMIN_BENEFIT_CARDS_ROUTE, Icon: BenefitCardIcon, label: 'nav.benefitCards' },
+  ...(reservations ? [{ to: ADMIN_BOOKING_RULES_ROUTE, Icon: ListIcon, label: 'nav.bookingRules' }] : []),
+  ...(passes || vouchers || credit
+    ? [
+        {
+          to: passes || vouchers ? ADMIN_PRODUCTS_HOME_ROUTE : ADMIN_CREDIT_ROUTE,
+          Icon: TicketIcon,
+          label: 'nav.products',
+        },
+      ]
+    : []),
+  ...(benefitCards ? [{ to: ADMIN_BENEFIT_CARDS_ROUTE, Icon: BenefitCardIcon, label: 'nav.benefitCards' }] : []),
   { to: ADMIN_LOOK_ROUTE, Icon: PaletteIcon, label: 'nav.look' },
   { to: ADMIN_COMPANY_ROUTE, Icon: BuildingIcon, label: 'nav.company' },
   { to: ADMIN_STAFF_ROUTE, Icon: UserIcon, label: 'nav.staff' },
   { to: ADMIN_SUPPORT_ACCESS_ROUTE, Icon: ShieldIcon, label: 'nav.supportAccess' },
   { to: ADMIN_AUDIT_LOG_ROUTE, Icon: HistoryIcon, label: 'nav.auditLog' },
-] as const
+]
 
 type StaffNavLinkProps = { to: string; Icon: ComponentType; label: string; rail: boolean; onNavigate?: () => void }
 
@@ -80,15 +92,27 @@ const StaffNavLink = ({ to, Icon, label, rail, onNavigate }: StaffNavLinkProps) 
 export const StaffNav = ({ onNavigate, rail = false }: { onNavigate?: () => void; rail?: boolean }) => {
   const { t } = useTranslation()
   const staff = useMe().data?.staff ?? null
+  const modules = useCentreModules()
+  const { reservations, checkIn } = modules
   // Gone under "Vypnuto" (G-K11); while the rules load it stays, as most centres have check-in on.
-  const checkInOff = useBookingRulesGet({ query: { retry: false } }).data?.checkIn.mode === 'off'
+  const checkInOff =
+    useBookingRulesGet({ query: { enabled: reservations && checkIn, retry: false } }).data?.checkIn.mode === 'off'
   const shared = { rail, onNavigate }
   return (
     <>
       <SideNav aria-label={t('nav.desk')}>
-        <StaffNavLink to={RECEPTION_CALENDAR_ROUTE} Icon={CalendarIcon} label={t('nav.calendar')} {...shared} />
+        {reservations && (
+          <StaffNavLink to={RECEPTION_CALENDAR_ROUTE} Icon={CalendarIcon} label={t('nav.calendar')} {...shared} />
+        )}
         <StaffNavLink to={CUSTOMERS_ROUTE} Icon={UsersIcon} label={t('nav.customers')} {...shared} />
-        {!checkInOff && <StaffNavLink to={CHECK_IN_ROUTE} Icon={ScanIcon} label={t('nav.checkIn')} {...shared} />}
+        {checkIn && !checkInOff && (
+          <StaffNavLink
+            to={CHECK_IN_ROUTE}
+            Icon={ScanIcon}
+            label={t(reservations ? 'nav.checkIn' : 'nav.entries')}
+            {...shared}
+          />
+        )}
         <StaffNavLink to={RECEPTION_PAYMENTS_ROUTE} Icon={CashIcon} label={t('nav.dailyPayments')} {...shared} />
         {mayRefund(staff) && (
           <StaffNavLink to={REFUNDS_ROUTE} Icon={HistoryIcon} label={t('nav.refunds')} {...shared} />
@@ -99,7 +123,7 @@ export const StaffNav = ({ onNavigate, rail = false }: { onNavigate?: () => void
           <NavCaption rail={rail}>
             <NavLabel rail={rail}>{t('nav.settings')}</NavLabel>
           </NavCaption>
-          {ADMIN_LINKS.map(({ to, Icon, label }) => (
+          {adminLinks(modules).map(({ to, Icon, label }) => (
             <StaffNavLink key={to} to={to} Icon={Icon} label={t(label)} {...shared} />
           ))}
         </SideNav>

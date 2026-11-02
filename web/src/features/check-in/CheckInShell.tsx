@@ -4,13 +4,14 @@ import { Link } from 'react-router'
 import { Divider, IconButton, MenuItem, Typography } from '@mui/material'
 
 import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
-import { RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
+import { CUSTOMERS_ROUTE, RECEPTION_CALENDAR_ROUTE } from 'src/app/routes'
 import { mockupTokens } from 'src/app/tokens'
 import { useAuthActions } from 'src/auth/useAuthActions'
 import { useMe } from 'src/auth/useMe'
+import { useCentreModules } from 'src/centre/useCentre'
 import { Avatar } from 'src/components/Avatar'
 import { CentreLogo } from 'src/components/CentreLogo'
-import { CalendarIcon, LogoutIcon, ScanIcon } from 'src/components/icons/icons'
+import { CalendarIcon, LogoutIcon, ScanIcon, UsersIcon } from 'src/components/icons/icons'
 import { ListMenu, ListMenuHead } from 'src/components/ListMenu.styles'
 import { useApplyProfileLanguage } from 'src/i18n/useApplyProfileLanguage'
 import { initials } from 'src/utils/initials'
@@ -22,7 +23,8 @@ import { StartKioskDialog } from './kiosk/StartKioskDialog'
 import type { ReactNode } from 'react'
 
 // G-K12: the drawn appbar at every width (architect's call 8): the logo with the screen's name, the calendar, the avatar
-// with who is signed in, the switch to self check-in while the centre has it on, and sign-out.
+// with who is signed in, the switch to self check-in while the centre has it on, and sign-out. With Rezervace off (G-CM8)
+// the screen is "Vstupy", the calendar's place is the customers, and there is no self check-in.
 export const CheckInShell = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation()
   const { signOut } = useAuthActions()
@@ -31,7 +33,9 @@ export const CheckInShell = ({ children }: { children: ReactNode }) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [kioskOpen, setKioskOpen] = useState(false)
   const [kioskOpenings, setKioskOpenings] = useState(0)
-  const selfCheckIn = useBookingRulesGet({ query: { retry: false } }).data?.checkIn.selfCheckIn === true
+  const { reservations } = useCentreModules()
+  const selfCheckIn =
+    useBookingRulesGet({ query: { enabled: reservations, retry: false } }).data?.checkIn.selfCheckIn === true
   const account = me?.account
   const name = account ? shortName(account.firstName, account.lastName, account.email) : ''
   const close = () => {
@@ -42,12 +46,18 @@ export const CheckInShell = ({ children }: { children: ReactNode }) => {
       <AppBar>
         <Title>
           <CentreLogo withName={false} />
-          <ScreenName>{t('checkIn.title')}</ScreenName>
+          <ScreenName>{t(reservations ? 'checkIn.title' : 'entries.desk.title')}</ScreenName>
         </Title>
         <Grow />
-        <IconButton component={Link} to={RECEPTION_CALENDAR_ROUTE} aria-label={t('nav.calendar')}>
-          <CalendarIcon />
-        </IconButton>
+        {reservations ? (
+          <IconButton component={Link} to={RECEPTION_CALENDAR_ROUTE} aria-label={t('nav.calendar')}>
+            <CalendarIcon />
+          </IconButton>
+        ) : (
+          <IconButton component={Link} to={CUSTOMERS_ROUTE} aria-label={t('nav.customers')}>
+            <UsersIcon />
+          </IconButton>
+        )}
         <IconButton
           aria-label={t('checkIn.shell.account', { name })}
           aria-haspopup="menu"

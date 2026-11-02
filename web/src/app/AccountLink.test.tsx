@@ -4,6 +4,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { getWalletGetWalletQueryKey } from 'src/api/endpoints/credit/credit'
+import { stenaCentre } from 'src/test/fixtures/centre-context'
 import { customerMe, customerProfile, meHandler, staffMe } from 'src/test/mocks/me.mock'
 import { walletOf } from 'src/test/mocks/wallet.mock'
 import { renderWithProviders } from 'src/test/render'
@@ -200,5 +201,20 @@ describe('AccountLink', () => {
     expect(await screen.findByText('Profile page')).toBeInTheDocument()
     expect(await link()).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('has no figure and asks for no wallet with Kredit off (G-CM6)', async () => {
+    const asked = vi.fn()
+    server.use(
+      http.get(WALLET_URL, () => {
+        asked()
+        return HttpResponse.json(walletOf())
+      }),
+    )
+    renderWithProviders(<AccountLink />, { centre: stenaCentre })
+
+    expect(await link()).toHaveTextContent(NAME)
+    expect(await link()).not.toHaveTextContent(CZK)
+    expect(asked).not.toHaveBeenCalled()
   })
 })

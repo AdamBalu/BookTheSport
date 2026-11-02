@@ -2,27 +2,20 @@ import { I18nextProvider } from 'react-i18next'
 import { AuthProvider } from 'react-oidc-context'
 import { CssBaseline, ThemeProvider } from '@mui/material'
 import * as Sentry from '@sentry/react'
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 
 import { AxiosAuthBinder } from 'src/auth/AxiosAuthBinder'
 import { oidcConfig } from 'src/auth/oidc'
-import { flagTwoFactorRequired } from 'src/auth/twoFactor'
 import { ApplyCentreLookContext, CurrentCentreContext } from 'src/centre/useCentre'
 import { ErrorView } from 'src/components/ErrorView'
 
+import { queryClient } from './queryClient'
 import { ToastProvider } from './ToastProvider'
 
 import type { Theme } from '@mui/material/styles'
 import type { i18n as I18n } from 'i18next'
 import type { ReactNode } from 'react'
 import type { CentreContextDto, CentreLookDto } from 'src/api/model'
-
-const queryClient = new QueryClient({
-  // A 403 TWO_FACTOR_REQUIRED anywhere switches the staff screens to the re-sign-in view (design §8).
-  queryCache: new QueryCache({ onError: flagTwoFactorRequired }),
-  mutationCache: new MutationCache({ onError: flagTwoFactorRequired }),
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
-})
 
 type BootInstances = { theme: Theme; i18n: I18n; children: ReactNode }
 
