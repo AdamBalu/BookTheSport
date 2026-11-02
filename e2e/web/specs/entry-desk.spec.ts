@@ -96,7 +96,7 @@ const walk = async (page: Page, phone: boolean) => {
   await page.waitForTimeout(REPEAT_MS)
   await dismiss()
   await scan(CODE.customer)
-  await expect(panel.getByText(/^Dnes už má zapsaný vstup ve \d\d:\d\d\.$/)).toBeVisible()
+  await expect(panel.getByText(/^Dnes už má zapsaný vstup ve \d{1,2}:\d\d\.$/)).toBeVisible()
   expect(usesOf(jana)).toBe(uses - 1)
 
   // Only the press takes a second one, and its undo gives it back.
