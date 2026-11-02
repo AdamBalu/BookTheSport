@@ -42,6 +42,7 @@ const centre = (id: string, fields: Partial<PlatformCentreDto>): PlatformCentreD
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
   adminStatus: 'active',
+  modulesOff: [],
   createdAt: '2026-09-01T08:00:00.000Z',
   ...fields,
 })

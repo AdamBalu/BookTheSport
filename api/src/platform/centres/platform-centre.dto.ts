@@ -8,6 +8,7 @@ import { IsPlainEmail } from '../../common/validation/is-plain-email.decorator'
 import { NoControlCharacters } from '../../common/validation/no-control-characters.decorator'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { CITY_MAX, POSTAL_CODE_MAX, STREET_MAX } from '../../site/details/site-details.dto'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { CentreAdminStatusEnum } from './platform-centre.enum'
 
 const NAME_MAX = 120
@@ -91,6 +92,10 @@ export class PlatformCentreDto {
 
   @ApiProperty({ enum: CentreAdminStatusEnum, enumName: 'CentreAdminStatus' })
   adminStatus: CentreAdminStatusEnum
+
+  /** What is switched off here, in the console's order (centre modules design §3). */
+  @ApiProperty({ enum: CentreModuleEnum, enumName: 'CentreModule', isArray: true })
+  modulesOff: CentreModuleEnum[]
 
   @ApiProperty()
   createdAt: Date

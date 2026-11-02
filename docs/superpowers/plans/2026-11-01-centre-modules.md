@@ -573,6 +573,11 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T5: the worker reads the flags once per run from `centre`, in the select that lists the centres, not through the resolver's 60 s cache. A switch is seen by the next run, within a minute.
 - T5: a stopped mail settles in the worker's turn, before `prepare`: no address read, no source loaded. So `stale` wins over `too_late` and `no_address` for those four kinds; all three are `skipped`.
 - T5: membership reminders skip without stamping `reminderSentAt`, so a membership still inside the catch-up window gets its reminder when Permanentky comes back on.
+- T4: `openItems`' signature stays; the reader calls it with `{ take: 1, skip: 0 }`, as the page's `total` counts them all.
+- T4: `ModuleLiveReader` has `moduleLiveOf(centreId, module)` and `everyModuleLiveOf(centreId)`, the latter one snapshot of all eight. It sits in `ModuleLiveModule` apart from the console's service, so `golive` needs that module alone.
+- T4: the write step takes the centre row `FOR UPDATE` and runs the rules again, so two switches at one centre answer 409 with a code, never the CHECK's 500, and the audit's old set is the one this call changed.
+- T4: the audit stores one key, `modulesOff`, before and after, because `AuditService` keeps only the keys that changed. Eight boolean keys would have left only the moved one, and §5 asks for both sets.
+- T4: `live` is answered on every row, on or off. §9.8 shows it on an off row only, and T12 filters. `moduleBlock` joins the pure file; on a row where both apply, `core` outranks `needed_by`, as `PUT` refuses in that order.
 
 ### Deviations
 
@@ -587,6 +592,10 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T5: `booking-personal-data.export.ts` is unchanged. `activityName`, `passName` and `membershipName` read the attendance columns T6 adds, and `entryToken` doesn't exist yet; T6 already has the file and the assertions in its list. T5's spec pins only that the key is absent.
 - T5: `workerHarness` takes the kinds its stub source answers (default as before), so one spec can queue every kind.
 - T5: beyond the plan's list, the spec proves a pass bought online delivered by the Comgate push with Permanentky and Online platby off, and a real receipt and refund mail through the real sources with only Permanentky on.
+- T4: `module-live.reader.ts` and `centre-modules.mapper.ts` join the plan's files, the mapper by the house rule. `platform-centre.enum.ts` is unchanged: `ModuleLiveKindEnum` is in the port, the only platform file a domain may import, and `ModuleBlockReasonEnum` is in `centre-modules.ts`.
+- T4: §15's `module-live-sources-only` also exempts `platform-centres.service.ts`, which already imports the defaults a new centre is born with. `platform-module-leaf` exempts the port, and a new `module-live-source-binding` keeps each domain's reader to the one array.
+- T4: `unconfirmed_cards` repeats `OPEN_WHERE`'s values rather than importing it: `benefit-cards-not-to-domain` lets that module read booking tables through Prisma only.
+- T4: `test/platform/centres.e2e-spec.ts` and `web/src/test/mocks/platform.mock.ts` gain `modulesOff`, as T1 did for `modules`. Not in the plan's file list.
 
 ### Tradeoffs
 
@@ -595,3 +604,5 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T5: a row settled `stale` stays settled when the module comes back on, and its dedupe key keeps the sweep from writing it again. A reminder due in that gap is lost; re-queueing would mail people about a switch they never saw.
 
 ### Open questions
+
+- T4: a new centre's policy refunds to credit (`defaultBookingRows`), so `refund_to_credit` refuses Kredit off until someone changes it, and `PUT /booking/rules` is `all(reservations)`. A centre with Rezervace already off can't change it without Rezervace coming back on. Built as §5 reads, as the order Kredit first, then Rezervace, works. T8 must seed `stena`'s policy as `original_method`, or the console shows "Vypnuto, ale" on its Kredit.

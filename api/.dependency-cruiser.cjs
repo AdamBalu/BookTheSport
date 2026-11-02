@@ -175,7 +175,28 @@ module.exports = {
         'platform-administration design §3: the platform module is a leaf; outside src/platform/ only AppModule, cron jobs and the import tool (data migration plan P14, through import-platform-surface) import it.',
       severity: 'error',
       from: { path: '^src/(?!platform/|app\\.module\\.ts$|cron/|import/)' },
-      to: { path: '^src/platform/' },
+      to: { path: '^src/platform/', pathNot: '^src/platform/centres/module-live\\.port\\.ts$' },
+    },
+    {
+      name: 'module-live-sources-only',
+      comment:
+        'centre modules design §15: the platform console reaches the domains for what is live only through the one binding, module-live.module.ts. platform-centres.service.ts keeps the defaults a new centre is born with.',
+      severity: 'error',
+      from: {
+        path: '^src/platform/centres/',
+        pathNot: '^src/platform/centres/(module-live\\.module|platform-centres\\.service)\\.ts$',
+      },
+      to: { path: '^src/(booking|products|payments|sales|benefit-cards)/' },
+    },
+    {
+      name: 'module-live-source-binding',
+      comment:
+        'centre modules design §15: a domain reader of what is live is listed in the one array of module-live.module.ts, which imports its class file; nothing else reaches it.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/platform/centres/module-live\\.module\\.ts$' },
+      to: {
+        path: '^src/((booking|products|payments|benefit-cards)/modules/[a-z-]+-module-live|sales/credit/credit-module-live)\\.ts$',
+      },
     },
     {
       name: 'snapshot-store-private',
@@ -341,7 +362,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!booking/|customer-desk/)' },
       to: {
-        path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|bookings/booking-payment\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/(default-booking-rules|booking-rules\\.validate)|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data)\\.ts$)',
+        path: '^src/booking/(?!(booking\\.module|bookings/booking-deposit\\.service|bookings/booking-payment\\.service|closure-impact/booking-closure-impact|cron/(booking-cron\\.module|booking-holds-expire\\.task|booking-complete\\.task|booking-reminders\\.task)|rules/(default-booking-rules|booking-rules\\.validate)|calendar/booking-touch|check-in/check-in-reasons\\.(port|module)|completion/booking-completion\\.service|settlement/booking-settlement\\.service|notifications/booking-mail\\.source|personal-data/booking-personal-data|modules/booking-module-live)\\.ts$)',
       },
     },
     {
@@ -405,7 +426,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings|opening-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings|opening-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|credit-module-live|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
       },
     },
     {
@@ -463,7 +484,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!benefit-cards/)' },
       to: {
-        path: '^src/benefit-cards/(?!(benefit-cards\\.module|uses/benefit-card-uses\\.service|coverage/card-coverage|desk/benefit-reason\\.source)\\.ts$)',
+        path: '^src/benefit-cards/(?!(benefit-cards\\.module|uses/benefit-card-uses\\.service|coverage/card-coverage|desk/benefit-reason\\.source|modules/benefit-module-live)\\.ts$)',
       },
     },
     {
@@ -504,7 +525,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!products/)' },
       to: {
-        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.(service|dto|enum)|holdings/holding-voids\\.service|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|vouchers/voucher-spend|cron/products-cron\\.module|cron/products-work\\.task|merge/products-profile-merge|data/products-personal-data|mail/membership-mail\\.source)\\.ts$)',
+        path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.(service|dto|enum)|holdings/holding-voids\\.service|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|vouchers/voucher-spend|cron/products-cron\\.module|cron/products-work\\.task|merge/products-profile-merge|data/products-personal-data|mail/membership-mail\\.source|modules/products-module-live)\\.ts$)',
       },
     },
     {

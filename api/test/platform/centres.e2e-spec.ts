@@ -64,6 +64,7 @@ const seeded = (overrides: Record<string, unknown>) => ({
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
   adminStatus: 'none',
+  modulesOff: [],
   createdAt: expect.any(String),
   ...overrides,
 })
@@ -229,6 +230,7 @@ describe('PlatformCentresController', () => {
         defaultLanguage: 'cs',
         timezone: 'Europe/Prague',
         adminStatus: 'invited',
+        modulesOff: [],
         createdAt: expect.any(String),
       })
       const centreId = res.body.id as string

@@ -14119,6 +14119,144 @@
         ]
       }
     },
+    "/platform/centres/{centreId}/modules": {
+      "get": {
+        "operationId": "PlatformCentres_getModules",
+        "parameters": [
+          {
+            "name": "centreId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformCentreModulesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/platform/centres/{centreId}/modules/{module}": {
+      "put": {
+        "operationId": "PlatformCentres_putModule",
+        "parameters": [
+          {
+            "name": "centreId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "module",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/CentreModule"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutCentreModuleReqDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformCentreModulesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/staff": {
       "get": {
         "operationId": "Staff_getAll",
@@ -15600,7 +15738,10 @@
           "CREDIT_CHANGED",
           "ACTIVITY_RACKET_NOT_CUSTOM",
           "SURFACE_NAME_NOT_OTHER",
-          "MODULE_OFF"
+          "MODULE_OFF",
+          "MODULE_LIVE",
+          "MODULE_NEEDS",
+          "MODULE_CORE_REQUIRED"
         ]
       },
       "ErrorDto": {
@@ -31515,6 +31656,19 @@
           "active"
         ]
       },
+      "CentreModule": {
+        "type": "string",
+        "enum": [
+          "reservations",
+          "passes",
+          "vouchers",
+          "credit",
+          "onlinePayments",
+          "studentStatus",
+          "benefitCards",
+          "checkIn"
+        ]
+      },
       "PlatformCentreDto": {
         "type": "object",
         "properties": {
@@ -31570,6 +31724,12 @@
               }
             ]
           },
+          "modulesOff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CentreModule"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -31587,6 +31747,7 @@
           "defaultLanguage",
           "timezone",
           "adminStatus",
+          "modulesOff",
           "createdAt"
         ]
       },
@@ -31718,6 +31879,117 @@
         },
         "required": [
           "email"
+        ]
+      },
+      "ModuleBlockReason": {
+        "type": "string",
+        "enum": [
+          "needs",
+          "needed_by",
+          "core"
+        ]
+      },
+      "ModuleLiveKind": {
+        "type": "string",
+        "enum": [
+          "upcoming_bookings",
+          "open_bookings",
+          "unpaid_items",
+          "live_passes",
+          "live_memberships",
+          "live_vouchers",
+          "credit_balances",
+          "refund_to_credit",
+          "live_payments",
+          "live_refunds",
+          "unconfirmed_cards"
+        ]
+      },
+      "ModuleLiveItemDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModuleLiveKind"
+              }
+            ]
+          },
+          "count": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ]
+      },
+      "PlatformCentreModuleDto": {
+        "type": "object",
+        "properties": {
+          "module": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreModule"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "blockedBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CentreModule"
+            }
+          },
+          "blockReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModuleBlockReason"
+              }
+            ]
+          },
+          "live": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleLiveItemDto"
+            }
+          }
+        },
+        "required": [
+          "module",
+          "enabled",
+          "blockedBy",
+          "blockReason",
+          "live"
+        ]
+      },
+      "PlatformCentreModulesDto": {
+        "type": "object",
+        "properties": {
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlatformCentreModuleDto"
+            }
+          }
+        },
+        "required": [
+          "modules"
+        ]
+      },
+      "PutCentreModuleReqDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "StaffMemberDto": {

@@ -254,6 +254,12 @@ export enum ErrorCodeEnum {
   SURFACE_NAME_NOT_OTHER = 'SURFACE_NAME_NOT_OTHER',
   // centre modules design §7: a route that isn't there for this centre.
   MODULE_OFF = 'MODULE_OFF',
+  // centre modules design §5: details = `kind:count`, or `kind` where no count applies.
+  MODULE_LIVE = 'MODULE_LIVE',
+  // centre modules design §3, rule 2: details = the missing parents, or the dependants still on.
+  MODULE_NEEDS = 'MODULE_NEEDS',
+  // centre modules design §3, rule 1.
+  MODULE_CORE_REQUIRED = 'MODULE_CORE_REQUIRED',
 }
 
 export class ErrorDto {

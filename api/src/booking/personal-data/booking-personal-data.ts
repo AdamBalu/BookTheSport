@@ -3,7 +3,7 @@ import { PersonalDataInput, PersonalDataStep, StepBlocker, TenantTx } from '../.
 import { exportBookingData } from './booking-personal-data.export'
 
 /** A booking still to come holds an erasure back: the customer cancels it under the centre's rules (design §2.3.1). */
-const UPCOMING_STATUSES: BookingStatus[] = [
+export const UPCOMING_STATUSES: BookingStatus[] = [
   BookingStatus.held,
   BookingStatus.confirmed_unpaid,
   BookingStatus.confirmed_paid,

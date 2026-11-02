@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { Centre, CentreStatus, Currency, Language, Prisma } from '../../../generated/prisma'
 import { CentreStatusEnum, CurrencyEnum, LanguageEnum } from '../../centre/centre-context.enum'
 import { BASE_DESIGN } from '../../site/look/base-design'
+import { CentreModuleColumns, moduleSetOf, modulesOffOf } from '../../tenancy/centre-modules'
 import { CreateCentreDto, PlatformCentreDto } from './platform-centre.dto'
 import { CentreAdminStatusEnum } from './platform-centre.enum'
 
@@ -19,7 +20,8 @@ export type PlatformCentre = Pick<
   | 'defaultLanguage'
   | 'timezone'
   | 'createdAt'
->
+> &
+  CentreModuleColumns
 
 export interface PlatformCentreExtra {
   /** `CentreAdminStatusEnum` by centre id; a centre missing from the map has no admin. */
@@ -75,6 +77,7 @@ export class PlatformCentreMapper {
       defaultLanguage: LANGUAGE_DTOS[centre.defaultLanguage],
       timezone: centre.timezone,
       adminStatus: extra.adminStatuses.get(centre.id) ?? CentreAdminStatusEnum.NONE,
+      modulesOff: modulesOffOf(moduleSetOf(centre)),
       createdAt: centre.createdAt,
     }
   }

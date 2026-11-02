@@ -14,6 +14,7 @@ import { CustomLogger } from '../../logging/logger.service'
 import { defaultGroupRow } from '../../pricing/customer-groups/default-group'
 import { defaultNumberSeriesRows, localYearOf } from '../../sales/billing/default-number-series'
 import { InvitationSender, StaffInvitation, StaffService } from '../../staff/staff.service'
+import { MODULE_COLUMNS_SELECT } from '../../tenancy/centre-modules'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { centreWebHosts, webOriginOf } from '../../utils/web-origin.utils'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
@@ -46,6 +47,7 @@ const CENTRE_SELECT = {
   defaultLanguage: true,
   timezone: true,
   createdAt: true,
+  ...MODULE_COLUMNS_SELECT,
 } as const satisfies Prisma.CentreSelect
 
 const ORDER_BY: Prisma.CentreOrderByWithRelationInput[] = [{ name: 'asc' }, { id: 'asc' }]
