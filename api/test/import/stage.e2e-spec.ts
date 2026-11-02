@@ -28,7 +28,8 @@ const JIH = CENTRE_IDS.jih
 const SEVER = CENTRE_IDS.sever
 /** Nothing seeded here: no customer, no booking. */
 const NEVER_OPENED = CENTRE_IDS.vychod
-const SOURCE = 'fake'
+/** The fixture's own `manifest.sourceLabel`. */
+const SOURCE = 'stara-evidence-testov'
 /** From the fixture: a name, an e-mail and a phone that must not leave the database or the encrypted file. */
 const CANARIES = ['Božena', 'bozena.modelova.1@example.com', '700 000 001']
 const CUSTOMERS_HEADER = 'id,last_name'
@@ -400,6 +401,18 @@ describe('The import stage', () => {
         code: 'FILE_SET_REFUSED',
         message: 'FILE_UNKNOWN: hesla.csv.',
       })
+    })
+
+    it('review L1: a --source the manifest does not name is refused before anything is written', async () => {
+      const before = await batchCount(SEVER)
+      await expect(stage(await liveGrant(), CANONICAL_DIR, 'sever', 'stara-evidence-testv')).rejects.toMatchObject({
+        code: 'SOURCE_MISMATCH',
+      })
+      expect(await batchCount(SEVER)).toBe(before)
+      const sources = await inCentre(db, SEVER, (tx) =>
+        tx.importSource.count({ where: { centreId: SEVER, label: 'stara-evidence-testv' } }),
+      )
+      expect(sources).toBe(0)
     })
 
     it('a folder without customers is refused', async () => {

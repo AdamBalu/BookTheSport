@@ -98,8 +98,19 @@ export const importHarness = (context: INestApplicationContext) => {
   const inCls = <T>(fn: () => Promise<T>): Promise<T> => context.get(ClsService).run(fn)
   return {
     inCls,
-    stage: (input: { centreSlug: string; grantId: string; dir: string; sourceLabel?: string }) =>
-      inCls(() => context.get(StageService).run({ sourceLabel: 'fake', ...input })),
+    /** A test's folder is its own copy, so its manifest says the label the test stages it under. */
+    stage: ({
+      sourceLabel = 'fake',
+      ...input
+    }: {
+      centreSlug: string
+      grantId: string
+      dir: string
+      sourceLabel?: string
+    }) => {
+      changeManifest(input.dir, { sourceLabel })
+      return inCls(() => context.get(StageService).run({ sourceLabel, ...input }))
+    },
     check: (input: { batchId: string; grantId?: string; outDir: string }) =>
       inCls(() => context.get(CheckService).run(input)),
     tombstone: (centreId: string, sourceId: string, value: string) =>

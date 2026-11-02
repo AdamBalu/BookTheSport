@@ -91,6 +91,13 @@ export class StageService {
     const grant = await this.db.step(centre.id, (tx) => this.grants.assertLive(tx, centre.id, input.grantId))
     await this.assertNotOpen(centre.id)
     const folder = await this.checkFolder(input.dir, centre.timezone)
+    // Review L1: a mistyped label would make a new source, and someone erased with no e-mail would come back under it.
+    if (folder.manifest.sourceLabel !== input.sourceLabel) {
+      throw new ImportRefusal(
+        'SOURCE_MISMATCH',
+        'The manifest names another source than --source. Use the same label, the one this old system has always had here.',
+      )
+    }
     const batchId = await this.createBatch(centre.id, input.sourceLabel, grant, folder.cutoverAt)
     try {
       const scope = { centreId: centre.id, slug: centre.slug, batchId }

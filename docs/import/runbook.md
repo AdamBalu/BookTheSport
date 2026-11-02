@@ -26,7 +26,7 @@ Where the CLI runs it needs the api's env, with `PLATFORM_DATABASE_URL`, `SNAPSH
 | Command | Does | Refuses when |
 |---|---|---|
 | `adapt --profile <json> --in <dir> --out <dir>` | Source files to canonical CSVs. No database. | A value missing from a profile's `map` |
-| `stage --centre <slug> --source <label> --grant <id> --dir <dir>` | Creates the batch, stores the files, loads staging. An active centre nobody has used becomes `prelive`. | No live grant, an archived source, an active centre with customers, bookings or orders (`CENTRE_OPEN`) |
+| `stage --centre <slug> --source <label> --grant <id> --dir <dir>` | Creates the batch, stores the files, loads staging. An active centre nobody has used becomes `prelive`. | No live grant, an archived source, an active centre with customers, bookings or orders (`CENTRE_OPEN`), a `--source` the manifest doesn't name (`SOURCE_MISMATCH`) |
 | `check --batch <id> [--out <dir>]` | Writes the report, prints its 8-character sha and the counts. Touches no live table. | An archived source, a batch being written |
 | `commit --batch <id> --report <sha8> --accept-skips <n>` | Snapshot, then writes. Run it again to resume. | Stale report, wrong skip count, active centre, a file this release can't load |
 | `verify --batch <id> [--out <dir>]` | Compares live tables with the source. Exit 1 on any difference. | Not committed, purged, already live |
