@@ -13,6 +13,14 @@ export const OWNER_CLIENT = Symbol('OWNER_CLIENT')
  */
 export const ownerDb = (app: INestApplicationContext): ExtendedPrismaClient => app.get(OWNER_CLIENT)
 
+/** Runs a script of several statements, as a migration runs: Prisma's raw calls prepare one statement only. */
+export type OwnerScript = (sql: string) => Promise<void>
+
+export const OWNER_SCRIPT = Symbol('OWNER_SCRIPT')
+
+/** The script runner of a test app's database. Its session is a superuser, on PGlite and on the dev PostgreSQL alike. */
+export const ownerScript = (app: INestApplicationContext): OwnerScript => app.get(OWNER_SCRIPT)
+
 /**
  * One test app's database: PGlite in memory (`npm run test:e2e`) or a throwaway database on a real PostgreSQL
  * (`npm run test:e2e:pg`). `client` and `platformClient` replace the app's `PRISMA_CLIENT` and `PLATFORM_PRISMA_CLIENT`;
@@ -22,6 +30,7 @@ export interface TestDb {
   client: ExtendedPrismaClient
   platformClient: ExtendedPrismaClient
   owner: ExtendedPrismaClient
+  ownerScript: OwnerScript
   sessionLock: SessionLock
   /** Releases what the app's own shutdown does not (the app disconnects `client` and `platformClient` itself). */
   close: () => Promise<void>

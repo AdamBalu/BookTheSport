@@ -73,6 +73,15 @@ export async function createPgTestDb(run: PgSmokeRun): Promise<TestDb> {
     client: createPrismaClient({ url: appUrl }),
     platformClient: createPrismaClient({ url: withDatabase(run.platformUrl, database) }),
     owner,
+    ownerScript: async (sql) => {
+      const script = new Client({ connectionString: withDatabase(run.ownerUrl, database) })
+      await script.connect()
+      try {
+        await script.query(sql)
+      } finally {
+        await script.end()
+      }
+    },
     // The production lock (PrismaModule's factory reads DATABASE_URL, which .env.test points nowhere).
     sessionLock: new PgSessionLock({
       connectionString: appUrl,

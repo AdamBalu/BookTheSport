@@ -19,7 +19,7 @@ import { SESSION_LOCK } from '../src/prisma/session-lock'
 import { RATE_LIMIT_OPTIONS } from '../src/throttling/rate-limit.options'
 import { createPgTestDb, readPgSmokeRun } from './pg-db'
 import { createPgliteTestDb } from './pglite-db'
-import { OWNER_CLIENT, TestDb } from './test-db'
+import { OWNER_CLIENT, OWNER_SCRIPT, TestDb } from './test-db'
 
 const TEST_DB = Symbol('TEST_DB')
 
@@ -40,6 +40,7 @@ function createTestDbModule(db: TestDb) {
     providers: [
       { provide: TEST_DB, useValue: db },
       { provide: OWNER_CLIENT, useValue: db.owner },
+      { provide: OWNER_SCRIPT, useValue: db.ownerScript },
     ],
   })
   class TestDbModule implements OnApplicationShutdown {

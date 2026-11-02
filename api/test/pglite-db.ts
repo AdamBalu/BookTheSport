@@ -65,6 +65,9 @@ export async function createPgliteTestDb(): Promise<TestDb> {
     client,
     platformClient: createPrismaClient({ adapter }),
     owner: client,
+    ownerScript: async (sql) => {
+      await pglite.exec(sql)
+    },
     sessionLock: pgliteSessionLock(client),
     close: () => pglite.close(),
   }
