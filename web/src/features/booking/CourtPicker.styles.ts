@@ -30,8 +30,9 @@ export const MapSurface = styled('section')(({ theme }) => ({
   boxShadow: theme.vars.palette.shadow.card,
 }))
 
-// A long list of courts scrolls here and never pushes the panel off screen; room for a tile's focus ring, which a scroll
-// edge would cut, taken back by the margin.
+// In the floating window a long list of courts scrolls here and never pushes the panel off screen, and the page behind
+// stays put; room for a tile's focus ring, which a scroll edge would cut, taken back by the margin. In the page the map is
+// as tall as it needs: there a scroll container with `contain` would keep a finger from the page, even with nothing to scroll.
 export const MapScroll = styled('div')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
@@ -39,8 +40,7 @@ export const MapScroll = styled('div')(({ theme }) => ({
   minHeight: 0,
   margin: -focusRingReach,
   padding: focusRingReach,
-  overflowY: 'auto',
-  overscrollBehavior: 'contain',
+  [theme.breakpoints.up(courtMap.windowFrom)]: { overflowY: 'auto', overscrollBehavior: 'contain' },
 }))
 
 // The anchor is kept by hand on every browser (useRowAnchor); the sticky day names need `--day-head-top` under the strip.

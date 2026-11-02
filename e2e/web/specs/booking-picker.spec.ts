@@ -27,6 +27,11 @@ const NO_GROUP = 'test-customer-watch' // no group: list price, no pay later on 
 
 const options = { staff: false }
 
+const SWIPE_STEPS = 12
+const SWIPE_DISTANCE = 250
+const SWIPE_SETTLE = 400
+const SWIPE_EDGE = 24
+
 test.describe('A time without a price', () => {
   // The seed's one on purpose: the winter clay list ends at 21:00 (until 30 April 2027, when the summer list takes over).
   test('the preview answers 200, the dock says "Bez ceny" and goes no further; the hold still refuses (BKG-5)', async ({
@@ -464,6 +469,93 @@ test.describe('Day columns in the time slots', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     await expect(page).toHaveURL(new RegExp(`pick=${squashKurt(2)}`))
     await expectNoHorizontalScroll(page)
+    await context.close()
+  })
+
+  // A real finger: CDP touch events go through the browser's own gesture recognition, as on a phone. Playwright's tap has no
+  // swipe, and a synthesized scroll gesture moved nothing here, on or off the map.
+  const swipeUp = async (page: Page, from: { x: number; y: number }) => {
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: from.x, y }] })
+    await touch('touchStart', from.y)
+    for (let step = 1; step <= SWIPE_STEPS; step += 1) {
+      await touch('touchMove', from.y - (SWIPE_DISTANCE * step) / SWIPE_STEPS)
+      await page.waitForTimeout(16)
+    }
+    await touch('touchEnd')
+    await cdp.detach()
+    // The fling after a finger lets go would undo a scroll made during it.
+    await page.waitForTimeout(SWIPE_SETTLE)
+  }
+  const centreOf = async (locator: Locator) => {
+    const { x, y, width, height } = await boxOf(locator)
+    return { x: x + width / 2, y: y + height / 2 }
+  }
+  const pageScroll = (page: Page) => page.evaluate(() => window.scrollY)
+  const backToTop = async (page: Page) => {
+    await page.evaluate(() => {
+      window.scrollTo(0, 0)
+    })
+    await expect.poll(() => pageScroll(page)).toBe(0)
+  }
+
+  test('on a phone a swipe from the map scrolls the page and picks nothing; a tap still picks (owner 2026-11-02)', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } })
+    const page = await context.newPage()
+    await page.goto(bookUrl(SQUASH, day(10), 'time_slots', '&minutes=60'))
+    await expect(tile(page, 1)).toBeVisible()
+
+    const starts = [tile(page, 1), tile(page, 2), mapOf(page).getByText('Mapa kurtů'), mapOf(page).locator('p').last()]
+    for (const start of starts) {
+      await backToTop(page)
+      await swipeUp(page, await centreOf(start))
+      await expect.poll(() => pageScroll(page)).toBeGreaterThan(100)
+    }
+    await expect(mapOf(page).locator('[aria-pressed="true"]')).toHaveCount(0)
+    await expect(page).not.toHaveURL(/pick=/)
+
+    await backToTop(page)
+    const { x, y } = await centreOf(tile(page, 1))
+    await page.touchscreen.tap(x, y)
+    await expect(tile(page, 1)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page).toHaveURL(new RegExp(`pick=${squashKurt(1)}`))
+    await context.close()
+  })
+
+  test('on a touch screen the floating window scrolls itself and the page behind it stays put', async ({ browser }) => {
+    const date = day(10)
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 1100, height: 800 } })
+    const page = await context.newPage()
+    await page.goto(bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
+    await expect(tile(page, 1)).toBeVisible()
+    const row = column(page, date).getByRole('button').first()
+    await expect(row).toBeVisible()
+
+    await swipeUp(page, await centreOf(row))
+    await expect.poll(() => pageScroll(page)).toBeGreaterThan(100)
+
+    // With the whole list in view, and then on a screen too low for it: the list moves to its end, the page never.
+    await backToTop(page)
+    await swipeUp(page, await centreOf(tile(page, 1)))
+    expect(await pageScroll(page)).toBe(0)
+
+    await page.setViewportSize({ width: 1100, height: 420 })
+    await expect(tile(page, 1)).toBeInViewport()
+    const listScroll = () =>
+      tile(page, 1).evaluate((element) => {
+        let scroller: Element | null = element
+        while (scroller && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement
+        return scroller?.scrollTop ?? -1
+      })
+    const { x, y, width, height } = await boxOf(mapOf(page))
+    const inList = { x: x + width / 2, y: y + height - SWIPE_EDGE }
+    await swipeUp(page, inList)
+    await expect.poll(listScroll).toBeGreaterThan(0)
+    await swipeUp(page, inList)
+    expect(await pageScroll(page)).toBe(0)
     await context.close()
   })
 
