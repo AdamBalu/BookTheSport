@@ -26,7 +26,7 @@
 
 ## ADRs
 
-- ADR-0030 platform console and access · ADR-0031 platform database client and steps · ADR-0032 Keycloak writes for centre hosts · ADR-0033 suspended centre · ADR-0034 single-centre snapshots · ADR-0035 the `staff` realm role is reconciled
+- ADR-0030 platform console and access · ADR-0031 platform database client and steps · ADR-0032 Keycloak writes for centre hosts · ADR-0033 suspended centre · ADR-0034 single-centre snapshots · ADR-0035 the `staff` realm role is reconciled, ADR-0142, ADR-0143.
 
 ## Binding invariants
 
@@ -39,6 +39,7 @@
 
 ## Notes
 
+- A platform admin with no staff role and no grant at a centre sees one thin line on its customer pages, linking to the console (owner, guided). `/me`'s `platformAdmin` decides; access is unchanged.
 - Seed: `zapad` "Sportcentrum Západ" is suspended since 2026-10-01; jih's custom domain covers the custom-domain case.
 - Known gap before going live with custom domains: no ownership check (see open questions, Platform administration).
 

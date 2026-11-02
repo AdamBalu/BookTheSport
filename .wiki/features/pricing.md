@@ -46,6 +46,7 @@
 
 ## Notes
 
+- ADR-0137: a read asking for a price answers 200 with `priced: false`, and `PricingQuoteService.orUnpriced` is the only bridge. Pricing design §4, §5 are stale on this.
 - Strict deviations, recorded in the plan notes: D1–D8 as designed; the surcharge caption reads "Po–Ne 19:00–22:00", not the drawn "Po–Ne od 19:00", because "od" would imply "until close" (accepted); the surcharge dialog's holiday caption (not drawn); dialog footers follow the shared `AppDialog` because the mockup's footers are inconsistent (open question for design); the nav icon is the drawn `#i-student`.
 - Orchestrator decisions (T7): an archived, ended or superseded published list is read-only, with a note and a link to its successor or draft; "Vycházet z" across price units copies amounts unchanged and warns.
 - The default group is created with every centre and re-created by the list route's safety net; the seed and tests find it by `joinRule = automatic`, never by id.

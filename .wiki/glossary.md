@@ -29,3 +29,6 @@ Domain terms of BookTheSport as the spec, the code and the UI use them. Landed o
 - **The fake** — the local simulator of Comgate's documented API, `npm run fake:comgate`; `COMGATE_API_URL` is the only difference from the real gateway (ADR-0092, ADR-0098).
 - **Prelive** — a centre status for a migrated centre: its staff can sign in and check, customers cannot, and every job skips it (ADR-0116).
 - **Tombstone** — keyed hashes of an erased person's source id and e-mail, so a re-import does not bring them back (ADR-0118).
+- **Sport preset** — one of 24 sports the system knows, with its icon and racket mark; it names what an activity is and never renames it (ADR-0132).
+- **Custom sport** — an activity on no preset: a generic icon, and a racket switch for an admin, default off (ADR-0132).
+- **Not saved by staff** — in an import, a number series or setting still on its untouched default, so the file may write it until staff save it.

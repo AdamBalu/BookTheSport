@@ -113,3 +113,35 @@ Orders first, then credit, then the pass, then the voucher (`test/pg/product-loc
 ## A lost write race answers 409
 
 `isWriteConflict` (`common/exceptions/write-conflict.ts`) sits beside `exclusionViolation`: a deadlock or serialization failure at a booking write is 409 `SLOT_TAKEN`, the same lost race as 23P01, and on any other route 409 `CONFLICT` from `AllExceptionsFilter`, with a `WRITE_CONFLICT` warn so a lock order worth fixing still shows. No retry.
+
+## Buttons and waiting
+
+Import `src/components/Button`, never MUI's. A control that isn't a Button uses `useBusyControl` with `BusyLoader`. `useLoaderVariant` is the one place that picks rally or dots (ADR-0135).
+
+## Links to a centre
+
+`centreLinkHost` is the single rule for a link to a centre, in mail and in support's `centreUrl`: the custom domain in stage and production, `slug.base` elsewhere.
+
+## RLS loops in a test
+
+The harness session is a superuser on PGlite and the dev PostgreSQL, so FORCE RLS binds nothing. A migration's RLS loop is tested through a bound role with `ownerScript` in `api/test/create-app.ts`, with a control run that fails if the loop goes.
+
+## Length of a checked text column
+
+A text column with a `char_length` CHECK validates with `CharLength`, not `Length`, which skips U+FE0E and U+FE0F and lets a raw 23514 through.
+
+## Indexes under RLS
+
+An enum comparison is never an index condition under RLS, so a tenant table's index key leaves out enum columns a query filters by (ADR-0141). PGlite's superuser can't show this: measure on PostgreSQL as `bts_app`.
+
+## Reading `/me` from a child
+
+A child of a component that branches on `me.isError` must not call `useMe` again: its refetch on mount puts the parent back on its loader, and the two loop. Pass the answer down.
+
+## Shared layout pieces
+
+`AdminNoteLine` is the one-line note above a page. `CustomerLayout` is only the prelive gate; additions go in `CustomerShell`. `activityOption` is the shared row of a sport dropdown. `AppSelect`'s `uncapped` is for a short list read whole.
+
+## A restore's later steps
+
+A restore's post-commit steps share one gate: a failed step fails the job and keeps the centre suspended (ADR-0142).

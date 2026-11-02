@@ -9,7 +9,7 @@ docker compose up -d                    # repo root: PostgreSQL + Keycloak (real
 docker compose ps                       # wait for both "healthy"
 cd api && cp .example.env .env          # once; placeholders only
 npm install && npm run migrations:run   # runs as the owner via MIGRATION_DATABASE_URL
-npm run seed                            # idempotent demo centres jih, sever, skript (dev/test/local only)
+npm run seed                            # idempotent demo centres jih, sever, skript, vychod (dev/test/local only)
 npm run start:dev                       # bind address is HOST in .env (ADR-0013)
 cd web && npm run dev                   # Vite on :5173; open http://jih.localhost:5173 (sever, skript too)
 cd mobile && npm run web                # RN Web on :8081
@@ -67,17 +67,19 @@ Mail from Keycloak lands in Mailpit (http://127.0.0.1:8025). The api's admin cli
 
 ## Centres in dev
 
-Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` (EUR, en), `skript` (name contains `<script>`, for XC-19). Web: `http://<slug>.localhost:5173`; bare `localhost` shows "Centre not found". api directly: `curl localhost:8080/c/jih/centre-context` (path prefix, dev only) or `-H 'Host: jih.localhost'`. api env keys: `HOST`, `CENTRE_BASE_DOMAINS`, `CENTRE_PATH_PREFIX_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_*` (see `api/.example.env`).
+Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` (EUR, en), `skript` (name contains `<script>`, for XC-19), `vychod` ("Bowling Východ", CZK, cs, no racket sport, no price list: it proves the dots, the generic icon and a named surface). Web: `http://<slug>.localhost:5173`; bare `localhost` shows "Centre not found". api directly: `curl localhost:8080/c/jih/centre-context` (path prefix, dev only) or `-H 'Host: jih.localhost'`. api env keys: `HOST`, `CENTRE_BASE_DOMAINS`, `CENTRE_PATH_PREFIX_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_*` (see `api/.example.env`).
 
 ## Caveats
 
+- Seeding doesn't register a centre's hosts with Keycloak. After adding one on a running Keycloak, the live copy included: `cd api && node -r dotenv/config dist/cron/web-hosts-ensure.js`. `keycloak/realm-export.json` holds them for a fresh import.
 - Agents cannot stop processes (the permission classifier blocks it): start dev servers bounded, e.g. `timeout 900 node dist/main` or `timeout 900 npx vite`.
 - agent-browser has hung after the Keycloak redirect; Playwright with `E2E_BROWSER_CHANNEL=chrome` or the built-in browser pane are the ways to do real-login checks, and every plan since notifications uses Playwright.
 - A process killed from outside reports exit 127 here, so 127 is not a failure of its own. A stack's process logs `[test-stack] … exits with code` when it ends by itself (`scripts/stack-exit-log.mjs`); a log with no such line means something outside stopped it.
 - Agents with a harness worktree can't use scratchpad worktrees; use the harness one. Leftovers under `.claude/worktrees` and `bookthesport_smoke_*` databases can be cleaned when idle.
 - Playwright's bundled Chromium is not installed: run `npm run test:web` with `E2E_BROWSER_CHANNEL=chrome`.
-- Docker Desktop after an unclean restart: stale AF_UNIX sockets ("The file cannot be accessed by the system") in `%LOCALAPPDATA%\Docker\run` and `%LOCALAPPDATA%\docker-secrets-engine` crash the backend. `del` fails; move the folder aside and recreate it. `.old-*` folders there can go.
+- Docker Desktop after an unclean restart: stale AF_UNIX sockets ("The file cannot be accessed by the system") in `%LOCALAPPDATA%\Docker\run` and `%LOCALAPPDATA%\docker-secrets-engine` crash the backend. `del` fails; move the folder aside and recreate it. `.old-*` folders there can go. It recurs: Docker went down again on 2026-11-02 under overlapping runs, with the same fix.
 - Live copy: `live/web/.env.local` holds `API_PROXY_TARGET`. TaskStop leaves node children, so check ports and loops after it.
+- A phone on the LAN reached a dev stack only through a proxy kept in one session's scratchpad; nothing in the repo provides that route.
 - If an old Vite holds `[::1]:5173`, bind a new one to `127.0.0.1` and use `E2E_HOST_RESOLVER_RULES='MAP *localhost 127.0.0.1'`.
 
 ## Centre look in dev
@@ -100,6 +102,7 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - Keycloak's web redirect URIs allow only port 5173 (and 4173). Several agents each bind Vite to their own loopback address (`npx vite --host 127.0.0.<n> --port 5173`) and run Chrome / Playwright with `--host-resolver-rules="MAP *localhost 127.0.0.<n>"` (`E2E_HOST_RESOLVER_RULES`, plus `E2E_WEB_ADDRESS=127.0.0.<n>`), so every agent keeps the allowed port.
 - Ports 4173 and 8113–8115 run the owner's live copy: never bind them and never stop those processes. Refresh its api and web together, with `COMGATE_*` set (web from main needs the matching api), and add any new cluster role first.
 - In a shared file, stage HEAD's version plus your own hunk (built as a blob), never the working copy: a whole-file stage once swept another agent's uncommitted hunk into a commit.
+- A land command chains commit, rebase, gate, push and `update-ref` with `&&` and checks the rebase status: a land hid a rebase conflict twice.
 - Commits made from worktrees and moved onto `main` with `git update-ref` leave the main checkout's files stale; the permission classifier blocks an agent's `git checkout HEAD -- <path>` there, so ask the owner before restoring it.
 - The main checkout's `api/.env` may lack newer keys (e.g. `SNAPSHOT_*`); in a worktree, copy the `.example.env` values into its own `.env`.
 
@@ -142,6 +145,7 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 - The seed (`api/prisma/seed/pricing.seed.ts`, design §8) publishes jih's Squash, Tenis (winter indoor, summer antuka with the Osvětlení surcharge, Kurt 5) and Nohejbal lists and sever's Tennis in EUR; `npm run seed` alone adds Padel and Badminton through `seedCoveredSportsPricing`; each centre's default group is found by `joinRule = automatic`, never by id.
 - Rows a QE spec creates carry the "QE " prefix (`QE_PREFIX`); price-list specs write only on Beach volejbal, which has no seeded list, so a lifecycle spec collides with any non-QE Beach volejbal list covering today. Bookings open 14 days ahead.
+- Winter: "Zima antuka 2026/27" (400 Kč, 7:00–21:00) prices Tenis Kurt 1 and 2 only through `seedCoveredSportsPricing`, so api specs see none, and 21:00–22:00 stays the one reachable "Bez ceny". Beach is unpriced May to September, indoor Kurt 3 and 4 from May to September 2027.
 - A list someone published over a seeded Squash, Tenis or Nohejbal list is archived by the next re-seed (`archiveOverlapping`), so the re-seed no longer fails with 23P01.
 
 ## Customers and reception in dev
@@ -169,7 +173,10 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - `E2E_API_ENV_FILE` and `DOTENV_CONFIG_PATH` send a spec's seed and cron runs to the stack, so sourcing `env.sh` also points `npm run seed` in that shell at it.
 - Run `test-stack.mjs unlink` before `git worktree remove`.
 - A selection is a task's check; the full run is per batch (ADR-0121). `--preview` is faster but not equal to dev: `customer-search.spec.ts:71` fails there.
-- When numbers 41–44 are taken, `e2e-parallel.mjs` takes `--first-n`.
+- When numbers 41–44 are taken, `e2e-parallel.mjs` takes `--first-n <n>`.
+- `e2e-parallel.mjs` loses a shard if its stack fails to start: the summary says `did not run`, and those specs have no result. Read the summary before counting a run as whole.
+- Overlapping full runs have failed with ENOBUFS; run one at a time.
+- `test-stack.mjs` links `node_modules` for `api`, `web` and `e2e`, not `mobile`, so `node scripts/verify.mjs` fails on mobile in any worktree. That's an environment failure, not a finding; see open-questions.md.
 
 ## Payments in dev
 
@@ -183,4 +190,4 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 ## Long data jobs and the import
 
-- `DATA_JOB_STEP_TIMEOUT_MS` and `DATA_JOB_STATEMENT_TIMEOUT` bound each step of a data job (`api/src/platform/snapshots/data-job.runner.ts`, values in `api/.example.env`). The import's role and env are under "Customers and reception in dev".
+- `DATA_JOB_STEP_TIMEOUT_MS` and `DATA_JOB_STATEMENT_TIMEOUT` bound each step of a data job (`api/src/platform/snapshots/data-job.runner.ts`, values in `api/.example.env`). The import's role and env are under "Customers and reception in dev"; the operator's steps are in `docs/import/runbook.md`.

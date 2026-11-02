@@ -1,6 +1,6 @@
 # Open questions archive
 
-The oldest sections of [open-questions.md](open-questions.md), moved verbatim on 2026-10-31 to keep it under 300 lines; only `- Resolved …` sub-bullets are added. A top-level bullet without one is **still open**. Landed only via `/wiki-sync`.
+The oldest sections of [open-questions.md](open-questions.md), moved verbatim on 2026-10-31 to keep it under 300 lines; only `- Resolved …` sub-bullets are added. A top-level bullet without one is **still open**. The last section holds questions closed later, moved by section on 2026-11-02. Landed only via `/wiki-sync`.
 
 ## Setup (2026-10-29)
 
@@ -84,3 +84,88 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Concurrent `GET /me` after a sign-up** can answer one 500 (`PrismaClientValidationError`). Owner: accounts-sign-in.
   - Resolved 2026-10-30: `app_sync_user_account` retries once on its own e-mail-index conflict (ADR-0049).
 - **Platform admins and the api's Keycloak client.** The deny on platform admins lists users one by one; each new platform admin must be added to it (a group-based deny is the alternative). Owner: platform-administration.
+
+## Closed, moved 2026-11-02
+
+### Platform administration (2026-10-30)
+
+- **A Keycloak user deleted while its mirror keeps the e-mail** makes `/me` answer 409 for a new account with that e-mail. Owner: accounts-sign-in.
+  - Resolved 2026-10-30: the holder is tombstoned on Keycloak's own user-not-found answer (ADR-0049).
+- **Restore and GDPR.** Erasures made after a snapshot are not re-applied on restore; consent records are re-keyed and later ones carried over by timestamp. Owner: customer-data-gdpr.
+  - Resolved 2026-10-31: erasures are re-applied after pass 2 (ADR-0089); a restore into an absent centre remains the stated limit.
+- **Platform routes have no throttle** (scope none). Owner: architect.
+  - Resolved 2026-10-30: a third limiter `platform` (ADR-0050).
+- **The api e2e suite runs on PGlite only.** The pg driver adapter reported unique violations differently and slipped through; a small real-PostgreSQL smoke run would catch the next one. Owner: architect.
+  - Resolved 2026-10-30: `npm run test:e2e:pg` runs curated suites on the dev PostgreSQL (dev-environment.md, "Real-PostgreSQL smoke run"); not part of `verify`.
+- **Lost authenticator reset** moves to centre-administration.
+  - Resolved 2026-10-31: ADR-0080.
+- Resolved: **centre name length** is 1–120 on create (PLT-1).
+
+### Resources and opening hours (2026-10-30)
+
+- Resolved: **a season whose start equals its end** (e.g. 0501–0501) is ambiguous, so the api refuses it with 400 `INVALID_SEASON`; the CHECK still allows it (ADR-0037).
+- Resolved: **ERD Choice 7** names `ResourceClosure` (Choice 31) among the soft-deleted models (ADR-0041).
+- Resolved: **existing bookings inside a new closure** (the mockup's own note) are never cancelled; impact goes through `CLOSURE_IMPACT` (ADR-0038).
+- Resolved: **the per-record foreign-centre 404 helper** handed over by platform-foundation is `expectForeignCentre404` (`api/test/utils`), used by the catalogue and staff specs.
+
+### Pricing (2026-10-30)
+
+- Resolved: **the G5 "Svátky" surcharge chip** gets `Surcharge.publicHoliday` with additive semantics (ADR-0048).
+- Resolved: **editing a published list that has a successor or an open draft** — the screen shows it read-only with a link (ADR-0044).
+- Resolved: **copying a list across price units** keeps the amounts and warns.
+
+### Customer booking follow-ups (2026-10-30)
+
+- **Notifications must ship before the first live centre:** confirmation, expiry, watch and closure outbox rows are written but not sent. Owner: notifications.
+  - Resolved 2026-10-31: shipped (ADR-0075); only the deployment entries remain, in the first-live list.
+- **Holds while a gateway payment is pending:** extend `holdExpiresAt`? Owner: payments.
+  - Decided 2026-10-31: ADR-0094.
+- **VAT on a cancellation fee line** copies the booking's first price line's rate; whether that is right is undecided. Owner: owner / accountant.
+  - Moved 2026-10-31: payments design §17 item 7.
+- **QE hygiene:** `accounts-sign-in.spec.ts` leaves "Petra Telefonní" account profiles (17 on the dev DB) sharing phones; the spec must clean up or use QE-prefixed data. Owner: QE (accounts-sign-in).
+  - Resolved in practice 2026-10-31: leftover dev and test data may be deleted without asking; `test-*` users and the seed stay.
+- Resolved: **design-language drift** — `docs/design-language.md` §6 now records the light-mode container ring, per-field autosave and the no-explainer/KPI-card rule.
+- Resolved: **re-consent after a terms bump** is asked at checkout; **court popover width** uses the shared dropdown; **resolver load** bounded to sold-out days (design §16).
+- Resolved: **the full seed failing on an overlapping Studenti membership** — fixed in `api/prisma/seed/pricing.seed.ts` (revokes the overlapping live row first).
+
+### Customers web follow-ups (2026-10-30)
+
+- **`CustomerCardDto` has no profile origin**, so "Importovaný profil · od <date>" isn't shown; add `origin`/`importedAt` with the XC-27 importer. Owner: data migration.
+  - Resolved 2026-11-02: `importedAt` on `CustomerCardDto`, and the card reads it.
+
+### Customers follow-ups (2026-10-31)
+
+- Resolved: **`PaginatedQuery` accepts `pageSize` 0 and 1.5** (`@IsInt()` and `@Min(1)` on the base class; the override below remains).
+- Resolved: the accounts-sign-in note on `emailNormalized` (unique among unmerged profiles; GDPR adds its own condition) and platform-administration's XC-20 note (ADR-0062).
+- **GDPR over merges:** export and anonymisation over merged profiles; `anonymisedAt` in the live predicate, the search function and the e-mail unique. Owner: customer-data-gdpr.
+  - Resolved 2026-10-31: ADR-0084.
+- **The personal-data log has no reader yet.** Owner: centre-administration.
+  - Resolved 2026-10-31: ADR-0079.
+- **Benefit card numbers as a search identifier,** if centres want it. Owner: benefit-cards.
+  - Resolved 2026-10-31: not stored (XC-14).
+
+### Reception calendar follow-ups (2026-10-31)
+
+- Resolved: **the panel's sibling courts**: shown as "Spolu s …" with links, not drawn, recorded as a deviation. **Multi-court desk bookings** and **moving a court whose sibling ended** landed (ADR-0066, ADR-0068).
+- Resolved: **student card type, number and expiry e-mail** (customers follow-ups): the type and number are dropped (ERD Choice 70); the reminder is queued, and sent by notifications.
+- **First-paint budget test** ("the staff home is the calendar…") is red on the dev server at about 1200 ms against 1000 ms, with or without the fixes. Owner: QE.
+  - Resolved 2026-10-31: the test skips on a dev server, by the owner's decision; a dev run adds a production-build stack for it (`e2e/README.md`).
+- **Dev DB leftovers wait on the owner:** 18 QE no-show rows on jih Squash weekdays 1–24 December 2026, and the "Petra Telefonní" profiles behind about 259 duplicates. A bulk cleanup was refused by the permission check and not retried. Owner: owner.
+  - Resolved 2026-10-31: the owner allows deleting leftover dev and test data without asking; 18 test centres went.
+
+### Check-in, notifications and benefit card notes (2026-10-31)
+
+- **Deployment entries** for `booking-complete` (every 5 minutes), `booking-reminders` (every 5 minutes), `notifications-send` (every minute) and `student-status-expiry` (daily), with the other cron jobs. Owner: hosting.
+  - Moved 2026-10-31: the first-live list.
+- **Sender domain, DNS records and production SMTP;** asynchronous bounces stay invisible until a provider exists. Owner: hosting.
+  - Moved 2026-10-31: the first-live list.
+- **The importer must write `BookingParticipant`:** a booking without one checks in with no attendance row. Owner: data migration (XC-27).
+  - Resolved 2026-11-02: the import's booking step writes them (data-migration design §8.1).
+  - Answered 2026-10-31: data-migration design §8.1, closed when its task lands.
+- **Watch e-mail limit:** at most one e-mail per 15 minutes per watch departs from BKG-16's one per freed booking; removing it is one condition. Owner: owner.
+  - Resolved 2026-10-31: kept, and an e-mail inside the limit is deferred, not dropped (ADR-0075).
+
+### Money cards in progress (2026-10-31)
+
+- **Passes:** G-V14's "Prodloužit ho můžete v účtu nebo na recepci" is untrue for a product off sale (proposed: leave the sentence out, or name only the place it is sold in). G-V12: no error is named for turning "Rezervuje se" off on an activity with courts (proposed: 409 with the field's X, "Nejdřív odeberte kurty."). `TOTAL_LINE_KINDS` lacks `discount` (V3 fixes it). Owner: V2, V11, W1.
+  - Resolved 2026-11-01: G-V14's sentence now names only where the product is sold (`membership-mail.source.ts`); G-V12 answers `ACTIVITY_HAS_RESOURCES`, "Nejdřív odeberte kurty."; `TOTAL_LINE_KINDS` holds `discount`.

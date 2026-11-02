@@ -1,6 +1,6 @@
 # Decisions archive 3
 
-ADR-0072–ADR-0090, the five cards closed on 2026-10-31 (check-in, notifications, centre administration, benefit cards, customer data). They landed here directly, in the same sync, to keep [decisions.md](decisions.md) under 300 lines. They are **in force** unless a later ADR supersedes them by id. Append-only like `decisions.md`; entries land only via `/wiki-sync`.
+ADR-0072–ADR-0090, the five cards closed on 2026-10-31 (check-in, notifications, centre administration, benefit cards, customer data). They landed here directly, in the same sync, to keep [decisions.md](decisions.md) under 300 lines. ADR-0091–ADR-0111 (ledger, gateway, credit, passes) moved here verbatim on 2026-11-02. They are **in force** unless a later ADR supersedes them by id. Append-only like `decisions.md`; entries land only via `/wiki-sync`.
 
 ## ADR-0072 — Check-in lifecycle and desk reasons
 
@@ -131,3 +131,145 @@ ADR-0072–ADR-0090, the five cards closed on 2026-10-31 (check-in, notification
 - **Status:** Accepted
 - **Decision:** Erika Mazalová, subject …109, profiles at jih and sever, password = username; `.wiki/dev-environment.md` lists it and `bts_customer_erasure`. Extends ADR-0020.
 
+## ADR-0091 — The ledger binding
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `LedgerSettlement` replaces `InterimSettlement` (ADR-0053). Order-account entries carry due part and booking, allocated once at posting. System accounts are one row per centre, unversioned; owner accounts keep ADR-0005's check. Debt = positive rows per (part, booking) past due, except an unconfirmed benefit use; `OrderDuePart.amountMinor` is the plan; `OrderStatus.settled` is unused. A cancel or no-show writes down `T − settled-after-refund`. `bts_app` append-only; restore replaces orders and ledger together. Refines ADR-0005; closes the ADR-0053 interim.
+- **Why:** payments §18.5 and every recorded contract hold under moves and sibling cancels, with no hot row.
+
+## ADR-0092 — One gateway port; Comgate first
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** PAY-1's record. `PaymentGateway` is neutral; everything Comgate-specific and everything unverified is in `src/apis/comgate/`; hosted page with `ALL` and the wallet redirect methods; no card data anywhere. A fake gateway in the test tree stands in until a merchant account exists; `COMGATE_API_URL` is fixed in production. Implements PAY-1, PAY-6, XC-13; extends ADR-0001.
+- **Why:** centres keep their contract, and nothing about Comgate leaks past one directory.
+
+## ADR-0093 — Notifications are hints
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Order: IP allow-list by env, centre from the address, merchant and secret compared in constant time, event recorded, status API, then one transaction guarded by the `Payment` status. The status response decides, including amount and test flag. A failed step answers 503; a minutely reconcile makes lost or refused pushes harmless. Implements XC-9.
+
+## ADR-0094 — Holds and money in flight
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Starting a payment extends the hold past the gateway's own expiry; a live payment freezes the draft; holds still expire by the clock; a stored `held` is honoured even when late; otherwise the money goes back whole. Extends ADR-0052.
+- **Why:** the gateway's minimum is longer than the default hold, and late money must never produce a booking nobody re-checked.
+
+## ADR-0095 — Refund lifecycle
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** One refund per payment; never sent in a business transaction; claim, then call; `accepted` means accepted; an ambiguous result is `needs_check` and never retried; failures reverse the ledger. Reason codes; a note only on the mutable row. Implements XC-11, PAY-3; clarifies ADR-0063.
+- **Why:** Comgate offers no refund idempotency or status API.
+
+## ADR-0096 — Billing documents
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Number in the cause's transaction; a snapshot in an immutable row; a stored PDF rendered once, mail after it; a receipt holds no name; an invoice keeps its buyer through anonymisation until `retainUntil` from a per-country table; test documents outside the series. Resolves GDPR §2.7 point 3; `Document` per ADR-0025.
+
+## ADR-0097 — Gateway secrets and the live gate
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** AES-256-GCM with AAD and a keyring from the secret store, one decrypting service, write-only API; `PAYMENTS_LIVE_ALLOWED` off until XC-23's review. Implements XC-18, XC-23.
+
+## ADR-0098 — Dev stack: a fake Comgate
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `npm run fake:comgate`, port 8091; `COMGATE_NOTIFY_IPS` holds loopback in dev only. Extends ADR-0020.
+
+## ADR-0099 — Credit spending is a tender
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** A credit draw is a `Payment` with `Tender.credit`, posted as `credit_spend`; the receipt, parts, replay and refund walk are the existing ones. Credit money always returns to credit. Amends the ERD's `Payment` as "one sum by one tender". Refines ADR-0005 and the payments §2.4 model.
+- **Why:** a second path for the same facts would drift.
+
+## ADR-0100 — Top-ups and payouts are orders
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** A top-up is an order with a `credit_top_up` line, charged only when the money arrives, charge before allocation. A payout is a `credit_payout` order with a `Refund`, reason `credit_payout`. Implements ERD Choice 4.
+- **Why:** documents, daily summary and audit need nothing new.
+
+## ADR-0101 — Reservation by a live payment
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `Payment.creditReservedMinor` counts against `creditAvailable` while the payment is live; nothing is posted until `PAID`; a shortfall returns the whole payment. Extends the hold rule (ADR-0094).
+- **Why:** no exit path can forget a release.
+
+## ADR-0102 — Credit expiry
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Off by default; one date per customer from a composite anchor (played or future booking, check-in, credit movement); the warning must be sent at least 30 days earlier for the current date; posted to `credit_breakage`; restorable once, whole, by a centre admin. Implements CRD-5; extends ADR-0057.
+- **Why:** the promise on the wallet is the rule, whatever the settings do.
+
+## ADR-0103 — Erasure does not move credit
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** A positive balance blocks self-service; an admin's acceptance leaves it as an anonymous figure; the nightly job skips such a profile; expiry skips an anonymised one. Refines GDPR §2.3.1, §7.1 and payments §7.4.
+- **Why:** nobody should lose money because of a data job, and money must not move silently.
+
+## ADR-0104 — Test credit ends at the live switch
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** A test-mode top-up posts real entries; going live reverses what is unspent, in the switch's transaction. Extends payments P9 and ADR-0097.
+- **Why:** a test payment must never pay for a live booking.
+
+## ADR-0105 — Products and holdings
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** One `Product` table with kinds; what a customer holds copies its terms at sale; products archive, never delete; a sale's holding is unique per order line, so fulfilment is exactly-once and never posts without its cause. Refines ERD Choices 8, 9; implements XC-26.
+- **Why:** one catalogue and one sale flow, with no way to deliver twice.
+
+## ADR-0106 — Pass and voucher value in the ledger
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Owner accounts with `version`, never past zero by the widened trigger. A pass-covered booking settles its order in full and earns the use's value; the difference goes to revenue. A voucher redeems value one to one. Reversals read the booking's entries. Extends ADR-0005, ADR-0091.
+- **Why:** XC-10, with every reader of `settled` unchanged.
+
+## ADR-0107 — Checkout tender order
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Discount, then a covering method, voucher, credit, remainder; a `none` remainder; a redemption is a `Payment`; nothing posted until the money arrives, and a live gateway payment reserves by columns that stop counting when it stops being live. Extends ADR-0094 and credit's reservation (ADR-0101).
+- **Why:** one mechanism for all tenders, and an expired hold still posts nothing.
+
+## ADR-0108 — Ending a booking paid with uses or a voucher
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** Any fee keeps uses; no fee returns them. Voucher money is in the refund walk, returning to the voucher, or to credit if expired, never as cash. `RefundsService` never sees pass money. Refines payments §2.7.
+- **Why:** whole uses, no debt for a prepaid customer, and a one-sentence rule on the preview.
+
+## ADR-0109 — Voucher codes and guessing
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** The code is born with its PDF; only a hash and last 4 persist; one gate for every route taking a code; failures commit in their own transaction; limits per profile and address. Implements VOU-3; keeps ERD Choice 12.
+- **Why:** a leaked database leaks no spendable money, and the limit survives rollbacks.
+
+## ADR-0110 — Membership grants through a group
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** `joinRule membership`; one group row per period, contiguous on early renewal; horizon is the later of the activity's and the membership's, capped by its end; free time is a value-0 pass; manual renewal with a 7-day reminder. Implements MEM-1, MEM-2; refines Choices 9, 37.
+- **Why:** prices, pay-later and limits already read memberships.
+
+## ADR-0111 — Discount rules are a price, not a tender
+
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Decision:** A `discount` line in the engine's reserved stage, in the fingerprint and the total; one code per order; a move keeps the rule whatever its validity now. Implements VOU-2, pricing §6.5.
+- **Why:** PRC-7 and fees need no special case.

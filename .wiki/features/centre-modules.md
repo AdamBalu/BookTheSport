@@ -1,19 +1,20 @@
 # Centre modules
 
 **Slug:** `centre-modules`
-**Release:** TBD (after P3)
-**Status:** Discovery
+**Release:** After P3
+**Status:** Implementation
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** guided
-**Change spec:** [2026-11-01-centre-modules.md](../../docs/superpowers/plans/2026-11-01-centre-modules.md)
+**LOCKED plan:** [2026-11-01-centre-modules.md](../../docs/superpowers/plans/2026-11-01-centre-modules.md)
+**Design:** [2026-11-02-centre-modules-design.md](../../docs/superpowers/specs/2026-11-02-centre-modules-design.md)
 
 ## Spec refs
 
-- [REQUESTED — not yet in spec §2] The request under Notes. Promotion to spec IDs happens at design.
+- `MOD-1`–`MOD-5`, `CHK-5`, and the `PAS-2` amendment (design §19).
 
 ## Mockup anchors
 
-Screens this changes; new frames are TBD, see the change spec.
+Screens this changes; gap frames G-CM1 on (design §14).
 
 - [`screen-platform-centres`](../../docs/html/files/mockups.html#screen-platform-centres) — where the operator sets a centre's modules
 - [`screen-public-home`](../../docs/html/files/mockups.html#screen-public-home) — leads with buying a pass when Rezervace is off
@@ -23,7 +24,7 @@ Screens this changes; new frames are TBD, see the change spec.
 
 ## API surface
 
-TBD at design. A per-centre module record, read by every centre context and written only from the platform console.
+Design §10. `GET /platform/centres/:centreId/modules` and `PUT …/:module`, platform admin only; eight flags on the centre, read by every centre context.
 
 ## Domain rules
 
@@ -41,14 +42,11 @@ TBD at design. A per-centre module record, read by every centre context and writ
 
 ## Open questions
 
-- Which modules really stand alone, and which depend on another (Online platby under Kredit top-ups, Benefit cards without Rezervace)?
-- Does entry without a booking also work at the self check-in tablet, and what does reception see for a customer with several passes?
-- Does a module's off state also stop its background jobs, mail and data copy sections?
-- Data model: a per-centre module record (informational; the ERD delta lands with implementation).
+All closed at design: what stands alone (§3, `MOD-2`); entry at the desk only, with a dropdown for several options (§6, `CHK-5`); background jobs (§8, `MOD-5`); the data model (§4). Left open while building: "Modules and entry, while building (2026-11-02)" in [open-questions.md](../open-questions.md).
 
 ## ADRs affecting this feature
 
-None yet.
+Six drafts in design §18; they land when this card closes.
 
 ## Seed data requirements
 
@@ -57,7 +55,7 @@ None yet.
 
 ## Requested UI change
 
-See the [change spec](../../docs/superpowers/plans/2026-11-01-centre-modules.md). The canonical mockups aren't changed until implementation.
+Drawn in the canonical mockups; design §14 lists the frames.
 
 ## Notes
 

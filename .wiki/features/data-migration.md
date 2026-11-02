@@ -16,7 +16,7 @@
 
 ## Mockup anchors
 
-- [`screen-centre-suspended`](../../docs/html/files/mockups.html#screen-centre-suspended), [`screen-platform-centres`](../../docs/html/files/mockups.html#screen-platform-centres), [`screen-reception-customer-card`](../../docs/html/files/mockups.html#screen-reception-customer-card); G-M1–G-M6 once drawn.
+- [`screen-centre-suspended`](../../docs/html/files/mockups.html#screen-centre-suspended), [`screen-platform-centres`](../../docs/html/files/mockups.html#screen-platform-centres), [`screen-reception-customer-card`](../../docs/html/files/mockups.html#screen-reception-customer-card); G-M1–G-M5 drawn; G-M6 waits on D2.
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
 ## Binding invariants
@@ -28,6 +28,8 @@
 - Every row of open money loads or blocks; none is skipped silently, and every tenant table is classified in `IMPORT_COVERAGE`.
 - The report and logs hold no personal values.
 - An erased person does not come back; undo ends at go-live.
+- A changed customer or activity on a booking we hold blocks (`BOOKING_PARTY_CHANGED`); the way out is the old row cancelled and a new row under a new id. A preset never merges rows (ADR-0136).
+- Two one-way doors: `golive`, and the gateway's switch, behind which `revert` refuses (ADR-0142).
 
 ## Owner decisions (delegated, 2026-10-31; design §16)
 
@@ -49,14 +51,16 @@
 
 ## Open questions
 
-- Design §22. Running items: "Money cards in progress (2026-10-31)" in [open-questions.md](../open-questions.md).
+- Design §22. Running items: "Money cards in progress (2026-10-31)" and "Import and restores (2026-11-02)" in [open-questions.md](../open-questions.md).
 
 ## ADRs affecting this feature
 
-- ADR-0112, ADR-0113, ADR-0114, ADR-0115, ADR-0116, ADR-0117, ADR-0118, ADR-0119, ADR-0120; also ADR-0005, ADR-0007, ADR-0008, ADR-0010, ADR-0033, ADR-0034, ADR-0059.
+- ADR-0112, ADR-0113, ADR-0114, ADR-0115, ADR-0116, ADR-0117, ADR-0118, ADR-0119, ADR-0120, ADR-0136, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0143; also ADR-0126, ADR-0005, ADR-0007, ADR-0008, ADR-0010, ADR-0033, ADR-0034, ADR-0059.
 
 ## Notes
 
+- Progress (the LOCKED plan is authoritative): the importer through `verify`, `revert` and `golive`, the prelive reads and the independent review's fixes have landed. Left: G1, QE1, I14, D2, I15, I16, QE2, R1. Refunds to credit live through Credit, so I14 has less to do.
+- Operator's guide: `docs/import/runbook.md`.
 - `FormatFile.file` has no extension; `IMPORT_COVERAGE` rows gain `alsoFiles` for files that only add to a table (plan notes, I2).
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

@@ -61,6 +61,8 @@
 
 ## Notes
 
+- With nothing left to pay on a booking, the panel's button names the other debt, and the dialog lists everything due to the payer, so its total can exceed that debt; one caption says what is overdue and what falls due later (owner; plan notes). An ended unpaid booking stays `confirmed_unpaid` under `when_needed`: intended (check-in design §2.4).
+
 - Seed line from resources-opening-hours: the two bookings under the seeded Squash Kurt 4 closure (next Wednesday 15:00–18:00, not today) show as blocked by a closure, derived from the closures `AvailabilityService.resolve` reports, never stored (ERD Choice 35, ADR-0038); RES-8 attribute icons in the columns read the resource attributes.
 
 - CAL-7's "accent outline" for cards to verify is now a dashed caution frame, because the accent ring means selected and a centre's accent may itself be yellow; the spec's sentence is an open question. On day and week the page passes the shells' `sidebarMainMaxWidth` to fill the window, and half-hour rows grow from 28 to at most 56 px (owner, 2026-11-01).

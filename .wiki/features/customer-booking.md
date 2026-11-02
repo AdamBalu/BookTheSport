@@ -30,7 +30,7 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 
 ## ADRs affecting this feature
 
-- ADR-0052 (constraint, hold expiry, court limit), ADR-0053 (settlement port), ADR-0054 (optional sign-in), ADR-0055 (policy versions, fixed fees), ADR-0056 (free time), ADR-0057 (tenant cron), ADR-0058 (test customers), ADR-0122 (hold grace), ADR-0094 (money in flight); ADR-0038 (closure impact binding), ADR-0039 (resolver), ADR-0042 (constraint mapping).
+- ADR-0052 (constraint, hold expiry, court limit), ADR-0053 (settlement port), ADR-0054 (optional sign-in), ADR-0055 (policy versions, fixed fees), ADR-0056 (free time), ADR-0057 (tenant cron), ADR-0058 (test customers), ADR-0122 (hold grace), ADR-0094 (money in flight); ADR-0038 (closure impact binding), ADR-0039 (resolver), ADR-0042 (constraint mapping), ADR-0135, ADR-0137.
 
 ## Binding invariants
 
@@ -72,6 +72,7 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 
 ## Notes
 
+- A price read answers "no price" and only a write refuses (ADR-0137). Every wait shows the rally or the dots, in a button too, with a second click blocked (design-language §5.5, ADR-0135).
 - The calendar is the product's most important screen (owner): vertical below 1280 px or on coarse pointers, horizontal above; drag to select, right-click to remove; the summary floats bottom-right from 1280 px and folds on short viewports.
 - Design §18.7 and G7, G32, G33, G36 are superseded by the Časy rows above; the plan's running notes record it, the design was not edited. The row height animation is a noted exception to design-language §5.
 - "Dnes" in the picker is not in the mockup: owner's request, 2026-10-31.

@@ -46,7 +46,7 @@
 
 ## ADRs affecting this feature
 
-- ADR-0078, ADR-0079, ADR-0080; also ADR-0006, ADR-0016, ADR-0017, ADR-0028, ADR-0060, ADR-0061, ADR-0062, ADR-0063.
+- ADR-0078, ADR-0079, ADR-0080; also ADR-0006, ADR-0016, ADR-0017, ADR-0028, ADR-0060, ADR-0061, ADR-0062, ADR-0063, ADR-0138.
 
 ## Regression specs
 
@@ -58,6 +58,7 @@
 
 ## Notes
 
+- From `md` up the staff sidebar collapses to a 72 px icon rail, a per-device choice; an item grows over the page (`RailGrow`) instead of a tooltip, and sign-out sits behind the profile button's menu in every sidebar shell (owner; no frame draws these; plan notes).
 - From accounts-sign-in: the binding note on staff audit entries is closed by T1 (ADR-0078).
 - The customer filter's budget is met in the query with no index: under forced RLS the planner ignores an expression index on the values, because `->>` is not leakproof. A stored generated column is the next step if real volumes slow it (plan, "QE fix notes").
 - A failure after the OTP deletion answers 503 with no audit entry and the OTP stays deleted; an immediate retry finishes the job, so the dialog says so instead of the drawn "Nic se nezměnilo".
