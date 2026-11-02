@@ -12,7 +12,14 @@ export const jihCentre: CentreContextDto = {
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
-  offers: { passes: true, memberships: true, vouchers: true, voucherCodes: true, discountCodes: true },
+  offers: {
+    passes: true,
+    memberships: true,
+    vouchers: true,
+    voucherCodes: true,
+    discountCodes: true,
+    racketSport: true,
+  },
   look: {
     fontPair: 'manrope',
     logo: { url: '/api/files/d0c00000-0000-4000-8000-000000000001', width: 1024, height: 1024 },
@@ -42,12 +49,26 @@ export const jihCentre: CentreContextDto = {
 // A centre with no products, no vouchers and no codes.
 export const vouchersOnlyCentre: CentreContextDto = {
   ...jihCentre,
-  offers: { passes: false, memberships: false, vouchers: true, voucherCodes: false, discountCodes: false },
+  offers: {
+    passes: false,
+    memberships: false,
+    vouchers: true,
+    voucherCodes: false,
+    discountCodes: false,
+    racketSport: true,
+  },
 }
 
 export const noOffersCentre: CentreContextDto = {
   ...jihCentre,
-  offers: { passes: false, memberships: false, vouchers: false, voucherCodes: false, discountCodes: false },
+  offers: {
+    passes: false,
+    memberships: false,
+    vouchers: false,
+    voucherCodes: false,
+    discountCodes: false,
+    racketSport: true,
+  },
 }
 
 export const severLook: CentreLookDto = {
