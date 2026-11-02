@@ -1,6 +1,6 @@
 import { TenantTx } from '../db/import-db.service'
 import { NOTE_PART_MAX, NOTE_PREFIX } from '../steps/customer-notes'
-import { BatchProblem } from './codes'
+import { BatchProblem, CheckProblem } from './codes'
 import { addProblems, BatchScope, notSavedByStaff, resolvedTarget, STAGING } from './cross-row.sql'
 
 const HAS_BLOCKER = `r.problems @> '[{"severity":"blocker"}]'`
@@ -482,6 +482,38 @@ const findTakenNumbers = async (tx: TenantTx, { batchId, centreId }: BatchScope)
   )
 }
 
+const BOOKER = resolvedTarget('customer_profile', 'customer_id', '$2')
+const BOOKED_ACTIVITY = resolvedTarget('activity', 'activity_id', '$2')
+
+/**
+ * Review H5: a changed row writes time, court, status and money (design §5.3), and neither booker nor activity: the order, what
+ * it owes and what was paid hang on the first, and they can't follow one row of an order. Told apart by who it resolves to, so a
+ * new source id for the same person changes nothing. A booking the source cancelled owes nothing, so it can stay where it is.
+ */
+const findPartyChanged = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number; customer: boolean; activity: boolean }[]>(
+    `SELECT r.seq, b.booker_profile_id <> ${BOOKER} AS customer, b.activity_id <> ${BOOKED_ACTIVITY} AS activity
+     FROM ${STAGING} r JOIN booking b ON b.id = r.target_id
+     WHERE r.batch_id = $1::uuid AND r.file = 'bookings' AND r.plan = 'update' AND r.normalized->>'status' <> 'cancelled'`,
+    batchId,
+    sourceId,
+  )
+  const problem = (column: string): CheckProblem => ({
+    code: 'BOOKING_PARTY_CHANGED',
+    column,
+    severity: 'blocker',
+  })
+  await addProblems(
+    tx,
+    batchId,
+    'booking',
+    rows.flatMap(({ seq, customer, activity }) => [
+      ...(customer ? [{ seq, problem: problem('customer_id') }] : []),
+      ...(activity ? [{ seq, problem: problem('activity_id') }] : []),
+    ]),
+  )
+}
+
 const COURT = resolvedTarget('resource', 'resource_id', '$3')
 
 /**
@@ -625,6 +657,7 @@ export const planPass = async (
   await settleAppendOnly(tx, scope, options.cutoverAt)
   await settleMemberships(tx, scope)
   await findTakenNumbers(tx, scope)
+  await findPartyChanged(tx, scope)
   await findLiveOverlaps(tx, scope, options.fullExport)
   await findOrdersOfTwoCustomers(tx, scope)
   await tx.$executeRawUnsafe(

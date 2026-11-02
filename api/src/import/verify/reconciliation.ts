@@ -103,11 +103,16 @@ const customersControl = async (tx: TenantTx, input: ReconciliationInput): Promi
   ]
 }
 
-/** Design §8.4: count and Σ per court and day, row by row: the same court, the same times, the source's price. */
+/** Design §8.4: count and Σ per court and day, row by row: the same court, customer and activity, the same times, the source's price. */
 const futureBookings = async (tx: TenantTx, { ctx, timezone }: ReconciliationInput): Promise<VerifyLine[]> => {
   const resource = resolvedTarget('resource', 'resource_id', '$2')
+  const activity = resolvedTarget('activity', 'activity_id', '$2')
+  // By the customer's ref, not staging: a merge since the check moved the ref and the booking, and they are still this customer.
+  const booker = `(SELECT y.entity_id::uuid FROM import_external_ref y
+    WHERE y.source_id = $2::uuid AND y.entity_type = 'customer_profile'::import_entity_type AND y.external_id = ${cell('customer_id')})`
   const here = `(${COMPARED} AND b.origin = 'imported' AND b.status IN ('confirmed_paid', 'confirmed_unpaid')
-    AND b.resource_id = ${resource} AND b.starts_at = ${STARTS_AT} AND b.ends_at = ${ENDS_AT})`
+    AND b.resource_id = ${resource} AND b.starts_at = ${STARTS_AT} AND b.ends_at = ${ENDS_AT}
+    AND b.activity_id = ${activity} AND b.booker_profile_id = ${booker})`
   const rows = await tx.$queryRawUnsafe<GroupRow[]>(
     `SELECT ${cell('resource_id')} || ' ' || (${STARTS_AT} AT TIME ZONE $3)::date::text AS scope,
             count(*)::int AS source,

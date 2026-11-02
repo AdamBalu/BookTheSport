@@ -224,6 +224,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Tato rezervace se změnila ve starém systému i tady. Zůstane naše verze.',
     en: 'This booking changed in the old system and here. Our version stays.',
   },
+  BOOKING_PARTY_CHANGED: {
+    cs: 'U rezervace, kterou už tady máme, se změnil zákazník nebo aktivita. To nejde přenést: objednávka i zaplacené peníze patří tomu původnímu. V souboru dejte původnímu řádku stav cancelled a paid_amount 0 a rezervaci uveďte jako nový řádek s novým ID.',
+    en: 'A booking we already hold has another customer or activity. That cannot be moved: the order and the money paid belong to the original. In the file, give the original row status cancelled and paid_amount 0, and list the booking as a new row with a new id.',
+  },
   PROFILE_OURS_WINS: {
     cs: 'Tento profil už někdo převzal nebo upravil. Doplní se jen chybějící údaje, nic se nepřepíše.',
     en: 'Someone has claimed or edited this profile. Only missing details are filled in, nothing is overwritten.',

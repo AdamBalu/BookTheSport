@@ -18,6 +18,7 @@ import {
   customersCsv,
   FreshCentre,
   freshCentre,
+  profileOf,
   writesOf,
 } from '../utils/import-commit.utils'
 
@@ -441,6 +442,152 @@ describe('Commit: re-runs of bookings', () => {
       expect(rows.find((row) => row.external_id === 'F')?.problems).toEqual([
         expect.objectContaining({ code: 'BOOKING_CHANGED_KEPT', severity: 'warning' }),
       ])
+    }, 120_000)
+  })
+
+  describe('another customer or activity on a booking we hold (review H5)', () => {
+    const SECOND = {
+      ...CONFIG,
+      activities: csv(
+        'id,name,sort_order,slot_minutes,min_minutes,max_minutes,offered_minutes,horizon_days,pay_later_allowed',
+        'SQ,Squash,1,30,30,120,30;60,14,false',
+        'BA,Badminton,2,30,30,120,30;60,14,false',
+      ),
+      resources: csv(
+        'id,name,activity_id,sort_order,surface,indoor,floodlights',
+        'K4,Kurt 4,SQ,1,carpet,true,false',
+        'K5,Kurt 5,SQ,2,carpet,true,false',
+        'K4,Kurt 4,BA,1,carpet,true,false',
+      ),
+      customers: customersCsv(
+        { id: 'K', first_name: 'Jana', last_name: 'Modelová' },
+        { id: 'L', first_name: 'Lea', last_name: 'Jiná' },
+      ),
+    }
+    const loadSecond = (centre: FreshCentre, rows: readonly Readonly<Record<string, string>>[]) =>
+      harness.prepare(
+        centre,
+        harness.remember(
+          folderOf({ ...SECOND, bookings: bookingsCsv(...rows) }, { cutoverAt: CUTOVER, controlTotals: {} }),
+        ),
+      )
+    const commitSecond = (centre: FreshCentre, rows: readonly Readonly<Record<string, string>>[]) =>
+      harness.commitFolder(
+        centre,
+        harness.remember(
+          folderOf({ ...SECOND, bookings: bookingsCsv(...rows) }, { cutoverAt: CUTOVER, controlTotals: {} }),
+        ),
+      )
+    const problemsOf = async (centre: FreshCentre, batchId: string, id: string) =>
+      (await stagedRows(db, centre.id, batchId)).find((row) => row.external_id === id && row.file === 'bookings')
+        ?.problems
+
+    it.each([
+      ['customer_id', { customer_id: 'L' }],
+      ['activity_id', { activity_id: 'BA' }],
+    ])(
+      'a changed %s blocks, and the column is named',
+      async (column, change) => {
+        const centre = await freshCentre(db)
+        await commitSecond(centre, [FUTURE])
+
+        const { batchId, report } = await loadSecond(centre, [{ ...FUTURE, ...change }])
+
+        expect(report.blockerCount).toBe(1)
+        expect(await problemsOf(centre, batchId, 'F')).toEqual([
+          expect.objectContaining({ code: 'BOOKING_PARTY_CHANGED', column, severity: 'blocker' }),
+        ])
+      },
+      120_000,
+    )
+
+    it('the same row changed in anything else does not', async () => {
+      const centre = await freshCentre(db)
+      await commitSecond(centre, [FUTURE])
+
+      const { report } = await loadSecond(centre, [{ ...FUTURE, amount: '400.00' }])
+
+      expect(report.blockerCount).toBe(0)
+    }, 120_000)
+
+    it('a booking the source cancelled under someone else owes nothing, so it does not block', async () => {
+      const centre = await freshCentre(db)
+      await commitSecond(centre, [FUTURE])
+
+      const { report } = await loadSecond(centre, [{ ...FUTURE, customer_id: 'L', status: 'cancelled' }])
+
+      expect(report.blockerCount).toBe(0)
+    }, 120_000)
+
+    it('the way out the message gives: the old row cancelled with nothing paid, a new row under a new id', async () => {
+      const centre = await freshCentre(db)
+      await commitSecond(centre, [{ ...FUTURE, paid_amount: '300.00' }])
+      const first = await bookingOf(db, centre.id, 'F')
+
+      const { batchId, report } = await commitSecond(centre, [
+        { ...FUTURE, id: 'F2', customer_id: 'L', paid_amount: '300.00' },
+        { ...FUTURE, status: 'cancelled', paid_amount: '0.00' },
+      ])
+
+      expect(report.blockerCount).toBe(0)
+      const moved = await bookingOf(db, centre.id, 'F2')
+      expect(moved.bookerProfileId).not.toBe(first.bookerProfileId)
+      expect(moved.status).toBe('confirmed_paid')
+      expect((await bookingOf(db, centre.id, 'F')).status).toBe('cancelled')
+      expect(await money(centre, first.id)).toEqual([
+        ['order_charge', 'import', PRICE],
+        ['imported_settlement', 'import', -PRICE],
+        ['order_adjustment', 'import', -PRICE],
+        ['imported_settlement', 'import', PRICE],
+      ])
+      expect(await equity(centre)).toEqual({ equity: PRICE, unbalanced: 0 })
+      expect((await harness.verify(batchId)).differences).toBe(0)
+    }, 120_000)
+
+    it.each([
+      ['activity', 'activityId', 'BA'],
+      ['customer', 'bookerProfileId', 'L'],
+    ])(
+      'verify sees a future booking on another %s',
+      async (_, field, other) => {
+        const centre = await freshCentre(db)
+        const { batchId } = await commitSecond(centre, [{ ...FUTURE, id: 'O', resource_id: 'K5' }, FUTURE])
+        expect((await harness.verify(batchId)).differences).toBe(0)
+        const wrong =
+          field === 'activityId'
+            ? await onCentre(centre, async (tx) => {
+                const row = await tx.activity.findFirstOrThrow({ where: { centreId: centre.id, name: 'Badminton' } })
+                return row.id
+              })
+            : (await profileOf(db, centre.id, other)).id
+        const { id } = await bookingOf(db, centre.id, 'F')
+        await onCentre(centre, (tx) => tx.booking.update({ where: { id }, data: { [field]: wrong } }))
+
+        const { lines, differences } = await harness.verify(batchId)
+
+        expect(differences).toBeGreaterThan(0)
+        expect(lines.filter((line) => line.difference !== 0).map((line) => line.check)).toContain('future_bookings')
+      },
+      120_000,
+    )
+
+    it('verify follows a merge: the survivor is the same customer', async () => {
+      const centre = await freshCentre(db)
+      const { batchId } = await commitSecond(centre, [FUTURE])
+      const duplicate = await profileOf(db, centre.id, 'K')
+      const survivor = await profileOf(db, centre.id, 'L')
+      await onCentre(centre, async (tx) => {
+        await tx.booking.updateMany({
+          where: { bookerProfileId: duplicate.id },
+          data: { bookerProfileId: survivor.id },
+        })
+        await tx.externalRef.updateMany({
+          where: { entityType: 'customer_profile', entityId: duplicate.id },
+          data: { entityId: survivor.id },
+        })
+      })
+
+      expect((await harness.verify(batchId)).differences).toBe(0)
     }, 120_000)
   })
 
