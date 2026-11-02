@@ -86,6 +86,67 @@ describe('orderBadges', () => {
     ])
   })
 
+  describe('a no-show court, whose ledger figure is its fee', () => {
+    const fee = { amountMinor: 22000, outstandingMinor: 22000 }
+    const noShow = court({
+      status: 'no_show',
+      endsAt: OVER,
+      fee,
+      payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 22000 },
+    })
+    const played = court({ status: 'completed', endsAt: OVER })
+    const unpaid = (outstandingMinor: number, settledMinor = 0) =>
+      ({ state: settledMinor > 0 ? 'partly_paid' : 'unpaid', payLater: true, settledMinor, outstandingMinor }) as const
+
+    it('owes one debt with the other court played and paid, the figures of the real stack', () => {
+      const badges = orderBadges(order([played, noShow], { payment: unpaid(22000, 22000) }), NOW)
+      expect(keys(badges)).toEqual([
+        'myBookings.badge.someCompleted',
+        'myBookings.badge.someNoShow',
+        'myBookings.badge.debt',
+      ])
+      expect(badges.at(-1)?.minor).toBe(22000)
+    })
+
+    it('owes one debt with every court a no-show', () => {
+      expect(orderBadges(order([noShow, noShow], { payment: unpaid(44000) }), NOW)).toEqual([
+        { tone: 'danger', key: 'myBookings.badge.noShow' },
+        { tone: 'pending', key: 'myBookings.badge.debt', minor: 44000 },
+      ])
+    })
+
+    it('still names what the other court owes, apart from the fee', () => {
+      const owing = court({
+        status: 'completed',
+        endsAt: OVER,
+        payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 22000 },
+      })
+      expect(orderBadges(order([owing, noShow], { payment: unpaid(44000) }), NOW).slice(-2)).toEqual([
+        { tone: 'pending', key: 'myBookings.badge.unpaid', minor: 22000 },
+        { tone: 'pending', key: 'myBookings.badge.debt', minor: 22000 },
+      ])
+    })
+
+    it('keeps the paid badge of a court still ahead', () => {
+      const badges = orderBadges(order([court(), noShow], { payment: unpaid(22000, 37000) }), NOW)
+      expect(keys(badges)).toEqual(['myBookings.badge.someNoShow', 'myBookings.badge.paid', 'myBookings.badge.debt'])
+    })
+
+    it('reads no debt once the fee came from the payment', () => {
+      const settled = court({
+        status: 'no_show',
+        endsAt: OVER,
+        fee: { amountMinor: 22000, outstandingMinor: 0 },
+        payment: { state: 'paid', payLater: false, settledMinor: 22000, outstandingMinor: 0 },
+      })
+      expect(keys(orderBadges(order([played, settled]), NOW))).toEqual([
+        'myBookings.badge.someCompleted',
+        'myBookings.badge.someNoShow',
+        'myBookings.badge.paid',
+      ])
+    })
+  })
+
   it('claims no payment for imported history, where nothing was paid or owed', () => {
     const played = court({ status: 'completed', endsAt: OVER })
     const nothing = { state: 'paid', payLater: false, settledMinor: 0, outstandingMinor: 0 } as const
