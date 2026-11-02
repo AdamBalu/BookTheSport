@@ -591,6 +591,76 @@ describe('Commit: re-runs of bookings', () => {
     }, 120_000)
   })
 
+  describe('an order we already hold (review M1)', () => {
+    const PEOPLE = customersCsv(
+      { id: 'K', first_name: 'Jana', last_name: 'Modelová' },
+      { id: 'L', first_name: 'Lea', last_name: 'Jiná' },
+    )
+    const files = (rows: readonly Readonly<Record<string, string>>[]) => ({
+      ...CONFIG,
+      customers: PEOPLE,
+      bookings: bookingsCsv(...rows),
+    })
+    const IN_ORDER = { ...FUTURE, order_id: 'O' }
+    const SECOND_IN_ORDER = { ...FUTURE, order_id: 'O', id: 'G', resource_id: 'K5' }
+
+    it('a new future booking in a live order of another customer blocks, though only the new row is in this export', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(files([IN_ORDER])))
+
+      const { batchId, report } = await harness.prepare(
+        centre,
+        harness.folder(files([{ ...SECOND_IN_ORDER, customer_id: 'L' }])),
+      )
+
+      expect(report.blockerCount).toBe(1)
+      expect((await stagedRows(db, centre.id, batchId)).find((row) => row.external_id === 'G')?.problems).toEqual([
+        expect.objectContaining({ code: 'ORDER_OF_TWO_CUSTOMERS', column: 'order_id', severity: 'blocker' }),
+      ])
+    }, 120_000)
+
+    it('the same customer in that order is fine, and it lands on it', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(files([IN_ORDER])))
+
+      await harness.commitFolder(centre, harness.folder(files([SECOND_IN_ORDER])))
+
+      expect((await bookingOf(db, centre.id, 'G')).orderId).toBe((await bookingOf(db, centre.id, 'F')).orderId)
+    }, 120_000)
+
+    it('a customer known only by a ref still counts: this export does not name the customers', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(files([])))
+
+      const { report } = await harness.prepare(
+        centre,
+        harness.folder({
+          ...CONFIG,
+          customers: customersCsv({ id: 'Z', first_name: 'Zoe', last_name: 'Třetí' }),
+          bookings: bookingsCsv(IN_ORDER, { ...SECOND_IN_ORDER, customer_id: 'L' }),
+        }),
+      )
+
+      expect(report.blockerCount).toBe(2)
+    }, 120_000)
+
+    it('a past booking may stay in another customer order: it owes nothing', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(files([IN_ORDER])))
+      const past = {
+        ...SECOND_IN_ORDER,
+        customer_id: 'L',
+        status: 'played',
+        starts_at: '2030-03-10T10:00',
+        ends_at: '2030-03-10T11:00',
+      }
+
+      const { report } = await harness.prepare(centre, harness.folder(files([past])))
+
+      expect(report.blockerCount).toBe(0)
+    }, 120_000)
+  })
+
   describe('deletion inference', () => {
     const OTHER = { ...FUTURE, id: 'G', resource_id: 'K5' }
 

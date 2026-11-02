@@ -567,21 +567,26 @@ const findLiveOverlaps = async (
 
 /**
  * An order owes as its one customer (`Order.customerProfileId`), so a future booking in another customer's order would owe, and
- * be claimed, under the wrong person. Compared after duplicates share a target. A past-only order owes nothing, so the first
- * customer may keep it.
+ * be claimed, under the wrong person. Compared after duplicates share a target, among this batch's rows and against the order the
+ * ref already holds, so a final load naming only one row of an order is read as well. A customer resolves through a ref too. A
+ * past-only order owes nothing, so the first customer may keep it.
  */
-const findOrdersOfTwoCustomers = async (tx: TenantTx, { batchId }: BatchScope): Promise<void> => {
+const findOrdersOfTwoCustomers = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
   const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
     `WITH rows AS (
-       SELECT r.seq, r.normalized->>'order_id' AS source_order, r.normalized->>'status' AS status, c.target_id AS profile
+       SELECT r.seq, r.plan, r.normalized->>'order_id' AS source_order, r.normalized->>'status' AS status, ${BOOKER} AS profile
        FROM ${STAGING} r
-       JOIN ${STAGING} c ON c.batch_id = r.batch_id AND c.entity_type = 'customer_profile'
-         AND c.external_id = r.normalized->>'customer_id'
        WHERE r.batch_id = $1::uuid AND r.file = 'bookings' AND r.normalized->>'order_id' IS NOT NULL
          AND r.plan IN ('create', 'update', 'unchanged'))
-     SELECT seq FROM rows WHERE status = 'upcoming' AND source_order IN (
-       SELECT source_order FROM rows GROUP BY source_order HAVING count(DISTINCT profile) > 1)`,
+     SELECT r.seq FROM rows r
+     LEFT JOIN import_external_ref x ON x.source_id = $2::uuid AND x.entity_type = 'order'::import_entity_type
+       AND x.external_id = r.source_order
+     LEFT JOIN sales_order o ON o.id = x.entity_id::uuid
+     WHERE r.status = 'upcoming' AND (
+       r.source_order IN (SELECT source_order FROM rows GROUP BY source_order HAVING count(DISTINCT profile) > 1)
+       OR (r.plan = 'create' AND o.customer_profile_id <> r.profile))`,
     batchId,
+    sourceId,
   )
   await addProblems(
     tx,
