@@ -34,7 +34,14 @@ import {
   TenantTable,
 } from './catalog'
 import { DataJobFailure, DataJobRunner, dataJobRunning, lockCentreData, scrubbedError } from './data-job.runner'
-import { carryGatewayAccounts, gatewayAccountsOf, LeftBehind, leftBehindSince } from './restore-carry'
+import {
+  carryGatewayAccounts,
+  carrySupportGrants,
+  gatewayAccountsOf,
+  LeftBehind,
+  leftBehindSince,
+  supportGrantsOf,
+} from './restore-carry'
 import { snapshotNotReady, SnapshotService, VerifiedArchive } from './snapshot.service'
 import { SnapshotManifest } from './snapshot-manifest'
 import { CentreRestoreDto } from './snapshots.dto'
@@ -47,6 +54,7 @@ type Row = Record<string, unknown>
 const CONSENT_TABLE = 'customer_consent'
 const TOMBSTONE_TABLE = 'import_tombstone'
 const GATEWAY_TABLE = 'payment_gateway_account'
+const SUPPORT_GRANT_TABLE = 'centre_support_grant'
 
 /** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
 const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
@@ -139,7 +147,8 @@ function orderSelfReferenced(rows: Row[], references: ForeignKey[]): Row[] {
  * subject, sequence-backed keys re-keyed, append-only tables never deleted. Erasures made since the snapshot are applied
  * again before the job reports `completed` (customer-data-gdpr design §2.8); a centre restored from nothing has no later
  * log, so into an absent centre the archive's state stands. Going live stays one-way (ADR-0126): a centre that has gone
- * live keeps its merchant rows as they are now, and test money the restore brought back is taken back again.
+ * live keeps its merchant rows as they are now, and test money the restore brought back is taken back again. Support grants
+ * stay as they are now (XC-20).
  */
 @Injectable()
 export class RestoreService {
@@ -454,6 +463,7 @@ export class RestoreService {
     const laterTombstones = existed ? await this.tombstonesAfter(tx, centreId, takenAt) : []
     const currentSeries = existed ? await this.seriesOf(tx, centreId) : []
     const currentAccounts = existed ? await gatewayAccountsOf(tx, centreId) : []
+    const currentGrants = existed ? await supportGrantsOf(tx, centreId) : []
     const leftBehind = existed ? await leftBehindSince(tx, centreId, takenAt) : null
 
     if (existed) {
@@ -477,13 +487,14 @@ export class RestoreService {
 
     await this.insertArchivedRows(tx, manifest, catalog, accountMap, existed)
     const gateway = await carryGatewayAccounts(tx, centreId, currentAccounts, new Date())
+    const grants = await carrySupportGrants(tx, centreId, currentGrants, new Date())
     const carried: Record<string, number> = {
       [CONSENT_TABLE]: await this.carryConsents(tx, centreId, laterConsents),
       [TOMBSTONE_TABLE]: await this.carryTombstones(tx, centreId, laterTombstones),
       [GATEWAY_TABLE]: gateway.created,
+      [SUPPORT_GRANT_TABLE]: grants.created,
     }
     await this.keepSeriesHigh(tx, centreId, currentSeries)
-    await this.auditCarried(tx, restoreId, centreId, accountId, gateway.audit, leftBehind)
 
     const counts: Record<string, number> = { [CENTRE_TABLE]: 1, [ACCOUNT_TABLE]: verified.accounts.length }
     for (const table of catalog.tables) {
@@ -498,6 +509,8 @@ export class RestoreService {
         throw new DataJobFailure(DataJobFailureEnum.COUNTS_MISMATCH, `The restored ${table.name} rows differ in count.`)
       }
     }
+    // After the post-check: into an absent centre it counts the append-only log too.
+    await this.auditCarried(tx, restoreId, centreId, accountId, { ...gateway.audit, ...grants.audit }, leftBehind)
     // Commits with the rows: `counts` on an unfinished job is what keeps the centre from reactivation (data-job.runner).
     await tx.centreRestore.update({ where: { id: restoreId }, data: { counts } })
     const kept = new Set(await this.storageKeysOf(tx, centreId))

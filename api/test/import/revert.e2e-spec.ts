@@ -389,6 +389,28 @@ describe('Import: revert', () => {
   })
 
   describe('with a new grant', () => {
+    it('XC-20: the grant revoked before the revert stays revoked, and the one it ran on stays live', async () => {
+      const { centre, batchId } = await committed(2)
+      const { supportGrantId: revoked } = await batchOf(centre, batchId)
+      const grantId = await createSupportGrant(db, 'active', { centreId: centre.id })
+      await onCentre(centre, (tx) =>
+        tx.supportGrant.update({ where: { id: revoked }, data: { revokedAt: new Date() } }),
+      )
+
+      await harness.revert({ batchId, grantId })
+
+      const grants = await onCentre(centre, (tx) =>
+        tx.supportGrant.findMany({ where: { centreId: centre.id }, select: { id: true, revokedAt: true } }),
+      )
+      expect(grants).toEqual(
+        expect.arrayContaining([
+          { id: revoked, revokedAt: expect.any(Date) },
+          { id: grantId, revokedAt: null },
+        ]),
+      )
+      expect(await batchOf(centre, batchId)).toMatchObject({ status: 'reverted', supportGrantId: revoked })
+    }, 120_000)
+
     it('--grant replaces what the batch holds, and the actor is its grantee', async () => {
       const { centre, batchId } = await committed(2)
       const grantId = await createSupportGrant(db, 'active', { centreId: centre.id })

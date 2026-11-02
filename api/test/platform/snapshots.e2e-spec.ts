@@ -31,6 +31,7 @@ import { createTestApp } from '../create-app'
 import { ownerDb } from '../test-db'
 import { accountIdOf, getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
 import { ALL_MODULES_ON, inCentre, seedTestCentres } from '../utils/centre.utils'
+import { createSupportGrant } from '../utils/support.utils'
 
 const { jih, sever } = CENTRE_IDS
 const snapshotsUrl = (centreId: string) => `/${PLATFORM_TAG}/centres/${centreId}/snapshots`
@@ -669,6 +670,20 @@ describe('SnapshotsController / RestoresController (design §6, §10 T5)', () =>
       )
       expect(member.role).toBe('centre_admin')
       expect(sha256(await readFile(documentPath(logoKey)))).toBe(sha256(logo))
+    })
+
+    it('a live support grant in the archive comes back ended: another database has nothing to vouch for it (XC-20)', async () => {
+      const grantId = await createSupportGrant(db, 'active', { centreId: sever })
+      const { id: snapshotId } = await exportCentre(sever)
+      await inCentre(db, sever, (tx) => tx.supportGrant.delete({ where: { id: grantId } }))
+
+      const result = await restore(snapshotId, appB)
+
+      expect(result).toEqual(expect.objectContaining({ status: 'completed', failureCode: null }))
+      const grant = await inCentre(ownerDb(appB), sever, (tx) =>
+        tx.supportGrant.findUniqueOrThrow({ where: { id: grantId } }),
+      )
+      expect(grant.revokedAt).toEqual(expect.any(Date))
     })
 
     it('accounts after rows still remap', async () => {
