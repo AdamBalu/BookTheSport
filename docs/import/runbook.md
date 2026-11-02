@@ -53,6 +53,8 @@ The After-go-live sheet says what will happen, counted as of the cutover: remind
 
 **A booking that changed hands.** `BOOKING_PARTY_CHANGED` blocks a booking we hold whose customer or activity changed in the source. The file can say it another way: give the original row status `cancelled` and `paid_amount` 0, and list the booking as a new row under a new id, with what was paid. `commit` then cancels one and creates the other in the same place. A booking the source cancelled doesn't block, since it owes nothing.
 
+**A booking the source brought back.** `HISTORY_BECAME_FUTURE` blocks a booking we moved as past or cancelled that the source now has as upcoming. History never changes (`booking_imported_history_guard`), so it would be lost, with what was paid. Leave the original row as it was, and list the booking as a new row under a new id.
+
 **The e-mail of someone erased here.** A tombstone by id is that person: the row stays out, and it only counts. A hit on the e-mail alone is not proof, because two people can share a mailbox:
 
 | The row | Code | What happens |

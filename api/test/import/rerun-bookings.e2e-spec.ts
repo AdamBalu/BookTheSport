@@ -661,6 +661,62 @@ describe('Commit: re-runs of bookings', () => {
     }, 120_000)
   })
 
+  describe('a booking the source brought back (review M2)', () => {
+    const CANCELLED = { ...FUTURE, id: 'Z', status: 'cancelled', paid_amount: '300.00' }
+
+    it.each([
+      ['paid', '300.00'],
+      ['unpaid', '0.00'],
+    ])(
+      'history that is upcoming again, %s, blocks: it can never follow, and a future booking is never dropped',
+      async (_, paid) => {
+        const centre = await freshCentre(db)
+        await load(centre, [CANCELLED])
+        expect((await bookingOf(db, centre.id, 'Z')).origin).toBe('imported_history')
+
+        const { batchId, report } = await harness.prepare(
+          centre,
+          harness.remember(
+            folderOf(
+              { ...CONFIG, bookings: bookingsCsv({ ...CANCELLED, status: 'upcoming', paid_amount: paid }) },
+              { cutoverAt: CUTOVER, fullExport: false },
+            ),
+          ),
+        )
+
+        expect(report.blockerCount).toBe(1)
+        const row = (await stagedRows(db, centre.id, batchId)).find((staged) => staged.external_id === 'Z')
+        expect(row?.problems).toEqual([expect.objectContaining({ code: 'HISTORY_BECAME_FUTURE', severity: 'blocker' })])
+        expect(row?.plan).toBeNull()
+      },
+      120_000,
+    )
+
+    it('the way out the message gives: the old row stays, and the booking comes as a new row under a new id', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [CANCELLED])
+
+      const { batchId, report } = await load(centre, [CANCELLED, { ...FUTURE, id: 'Z2', paid_amount: '300.00' }])
+
+      expect(report.blockerCount).toBe(0)
+      expect((await bookingOf(db, centre.id, 'Z2')).status).toBe('confirmed_paid')
+      expect(await equity(centre)).toEqual({ equity: PRICE, unbalanced: 0 })
+      expect((await harness.verify(batchId)).differences).toBe(0)
+    }, 120_000)
+
+    it('history changed in any other way stays a warning', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [CANCELLED])
+
+      const { batchId, report } = await load(centre, [{ ...CANCELLED, amount: '999.00', paid_amount: '0.00' }])
+
+      expect(report.blockerCount).toBe(0)
+      expect((await stagedRows(db, centre.id, batchId)).find((row) => row.external_id === 'Z')?.problems).toEqual([
+        expect.objectContaining({ code: 'HISTORY_CHANGED_KEPT', severity: 'warning' }),
+      ])
+    }, 120_000)
+  })
+
   describe('deletion inference', () => {
     const OTHER = { ...FUTURE, id: 'G', resource_id: 'K5' }
 

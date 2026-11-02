@@ -83,6 +83,15 @@ const settleChanged = async (
 
 /** Design §5.3's table: who owns a row that changed in the source. What is left stays `update`. */
 const settleOwners = async (tx: TenantTx, batchId: string): Promise<void> => {
+  // Review M2: history never follows, and a future booking, paid above all, is never dropped (design §6).
+  await settleChanged(tx, batchId, {
+    entityType: 'booking',
+    where: `r.normalized->>'status' = 'upcoming'
+      AND EXISTS (SELECT 1 FROM booking b WHERE b.id = r.target_id AND b.origin = 'imported_history')`,
+    code: 'HISTORY_BECAME_FUTURE',
+    severity: 'blocker',
+    plan: null,
+  })
   await settleChanged(tx, batchId, {
     entityType: 'booking',
     where: `EXISTS (SELECT 1 FROM booking b WHERE b.id = r.target_id AND b.origin = 'imported_history')`,

@@ -220,6 +220,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Ve starém systému se tento minulý záznam změnil. Zůstane tak, jak se přenesl.',
     en: 'This past record changed in the old system. It stays as it was moved.',
   },
+  HISTORY_BECAME_FUTURE: {
+    cs: 'Tuto rezervaci jsme přenesli jako minulou nebo zrušenou a teď má být budoucí. Minulý záznam se nemění, takže by se ztratila, i s tím, co je zaplaceno. V souboru původní řádek nechte, jak byl, a rezervaci uveďte jako nový řádek s novým ID.',
+    en: 'We moved this booking as past or cancelled, and now it is upcoming. A past record never changes, so it would be lost, with whatever was paid. In the file, leave the original row as it was, and list the booking as a new row with a new id.',
+  },
   BOOKING_CHANGED_KEPT: {
     cs: 'Tato rezervace se změnila ve starém systému i tady. Zůstane naše verze.',
     en: 'This booking changed in the old system and here. Our version stays.',
