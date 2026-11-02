@@ -57,6 +57,9 @@ export const CANARY = {
   blockReason: 'Kanárka nezaplatila a křičela',
   refundNote: 'Kanárkova poznámka k vrácení',
   attemptIpHash: 'kanarkova-adresa-otisk',
+  importExternalId: 'K-KANARKA-77',
+  importMethodLabel: 'Kanárkova platba',
+  importReference: 'VS-KANARKA-77',
   duplicate: {
     firstName: 'Stehlíka',
     lastName: 'Pěnkavová',
@@ -305,7 +308,7 @@ async function importRows(tx: OwnerTx, startedByAccountId: string): Promise<void
       sourceId: source.id,
       lastBatchId: batch.id,
       entityType: 'customer_profile',
-      externalId: 'erasure-fixture-1',
+      externalId: CANARY.importExternalId,
       entityId: SURVIVOR,
       checksum: 'a'.repeat(64),
     },
@@ -318,6 +321,8 @@ async function importRows(tx: OwnerTx, startedByAccountId: string): Promise<void
       paidAt: new Date(BOOKING_NOW),
       amountMinor: 5_000,
       currency: 'CZK',
+      methodLabel: CANARY.importMethodLabel,
+      reference: CANARY.importReference,
     },
   })
 }

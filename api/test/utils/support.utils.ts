@@ -61,7 +61,7 @@ export async function createSupportGrant(
   return grant.id
 }
 
-/** Every support grant of the test run (the view log names grants without a foreign key, so its rows stay). */
+/** Every support grant of the test run a batch does not hold (the view log names grants without a foreign key, so its rows stay). */
 export async function deleteSupportGrants(db: ExtendedPrismaClient): Promise<void> {
-  await db.supportGrant.deleteMany({})
+  await db.supportGrant.deleteMany({ where: { importBatches: { none: {} } } })
 }

@@ -70,6 +70,7 @@ interface LoadedBatch {
   purgedAt: Date | null
   reportDocumentId: string | null
   counts: BatchCounts
+  source: { archivedAt: Date | null }
   centre: { timezone: string; currency: ImportCurrency; defaultLanguage: ReportLanguage }
 }
 
@@ -172,6 +173,7 @@ export class CheckService {
           purgedAt: true,
           reportDocumentId: true,
           counts: true,
+          source: { select: { archivedAt: true } },
           centre: { select: { timezone: true, currency: true, defaultLanguage: true } },
         },
       }),
@@ -182,6 +184,9 @@ export class CheckService {
 
   private assertCheckable(batch: LoadedBatch): StageCounts {
     if (batch.purgedAt) throw new ImportRefusal('BATCH_PURGED', 'This batch was purged. Run stage again.')
+    // Archiving deleted the tombstones (design §10.3): this check could no longer see who was erased.
+    if (batch.source.archivedAt)
+      throw new ImportRefusal('SOURCE_ARCHIVED', 'This source was archived. It takes no more.')
     if (!CHECKABLE.includes(batch.status)) {
       throw new ImportRefusal('BATCH_NOT_CHECKABLE', `A batch that is ${batch.status} cannot be checked.`)
     }

@@ -215,6 +215,54 @@ describe('MergeController', () => {
       )
     })
 
+    it("moves the import's refs and past payments, and the preview says so (data migration design §10.4)", async () => {
+      const { survivor, duplicate } = await deskPair()
+      await onJih(async (tx) => {
+        const source = await tx.importSource.create({
+          data: { centreId: JIH, system: 'csv', label: `merge ${duplicate}` },
+        })
+        const grant = await tx.supportGrant.create({ data: { centreId: JIH, reason: 'merge fixture' } })
+        const batch = await tx.importBatch.create({
+          data: { centreId: JIH, sourceId: source.id, supportGrantId: grant.id, cutoverAt: new Date(AT) },
+        })
+        await tx.externalRef.create({
+          data: {
+            centreId: JIH,
+            sourceId: source.id,
+            lastBatchId: batch.id,
+            entityType: 'customer_profile',
+            externalId: 'K-77',
+            entityId: duplicate,
+            checksum: 'a'.repeat(64),
+          },
+        })
+        await tx.importedPayment.create({
+          data: {
+            centreId: JIH,
+            customerProfileId: duplicate,
+            importBatchId: batch.id,
+            paidAt: new Date(AT),
+            amountMinor: 5_000,
+            currency: 'CZK',
+          },
+        })
+      })
+
+      const shown = await preview(survivor, duplicate).expect(200)
+      expect(shown.body.moves).toMatchObject({ importRefs: 1, importedPayments: 1 })
+      const res = await merge(survivor, duplicate).expect(200)
+      expect(res.body.moved).toEqual(shown.body.moves)
+
+      const after = await onJih(async (tx) => ({
+        refs: await tx.externalRef.findMany({ where: { externalId: 'K-77' }, select: { entityId: true } }),
+        payments: await tx.importedPayment.findMany({
+          where: { amountMinor: 5_000, customerProfileId: { in: [survivor, duplicate] } },
+          select: { customerProfileId: true },
+        }),
+      }))
+      expect(after).toEqual({ refs: [{ entityId: survivor }], payments: [{ customerProfileId: survivor }] })
+    })
+
     it('400 MERGE_SAME_PROFILE, and 409 for an account merged away or two accounts, changing nothing', async () => {
       const { phoneE164, survivor: desk } = await deskPair()
       const { account, other } = await onJih(async (tx) => ({
@@ -379,6 +427,8 @@ describe('MergeController', () => {
         productMemberships: 0,
         vouchers: 0,
         codeRedemptions: 0,
+        importRefs: 0,
+        importedPayments: 0,
       }
       expect(shown.body).toEqual({
         survivor: {

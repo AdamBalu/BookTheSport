@@ -14,7 +14,15 @@ const CUSTOMER = PEOPLE_IDS.jihCustomer
 const STAGING = 'import_staging.row'
 const IMPORT_TABLES = ['import_source', 'import_batch', 'import_external_ref', 'imported_payment', 'import_tombstone']
 const WRITES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE']
-const STAGING_READABLE_BY_APP = ['batch_id', 'centre_id', 'entity_type', 'seq', 'external_id', 'target_id']
+const STAGING_READABLE_BY_APP = [
+  'batch_id',
+  'centre_id',
+  'entity_type',
+  'seq',
+  'external_id',
+  'target_id',
+  'subject_id',
+]
 const RLS_VIOLATION = /row-level security policy/
 const DENIED = /permission denied/
 
@@ -171,6 +179,11 @@ describe('The bts_import role', () => {
   })
 
   describe('in a transaction', () => {
+    it('bts_app reads of a batch only which source it belongs to', async () => {
+      await expect(asApp(db, jih, (tx) => tx.$queryRaw`SELECT counts FROM import_batch`)).rejects.toThrow(DENIED)
+      await expect(asApp(db, jih, (tx) => tx.$queryRaw`SELECT id, source_id FROM import_batch`)).resolves.toBeDefined()
+    })
+
     it('bts_app cannot insert import_external_ref', async () => {
       await expect(asApp(db, jih, (tx) => refInsert(tx, jih, 'app-1'))).rejects.toThrow(DENIED)
     })

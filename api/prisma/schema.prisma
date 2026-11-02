@@ -3011,7 +3011,8 @@ model ExternalRef {
 
   @@unique([centreId, id])
   @@unique([sourceId, entityType, externalId])
-  @@index([centreId, entityType, entityId])
+  /// By id alone: under RLS an enum comparison can't reach an index (`enum_eq` isn't leakproof), so a type in this key is dead.
+  @@index([centreId, entityId])
   @@index([centreId, lastBatchId])
   @@index([centreId, sourceId])
   @@map("import_external_ref")

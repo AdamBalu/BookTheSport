@@ -1,0 +1,457 @@
+import { INestApplicationContext } from '@nestjs/common'
+
+import { seedCentres } from '../../prisma/seed/centres.seed'
+import { seedIdentities } from '../../prisma/seed/identities.seed'
+import { AppConfigService } from '../../src/config/app-config.service'
+import { ImportCliModule } from '../../src/import/cli/import-cli.module'
+import { ArchiveSourceService } from '../../src/import/source/archive-source'
+import { RestoreService } from '../../src/platform/snapshots/restore.service'
+import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { createTestTaskContext } from '../create-app'
+import { accountIdOf } from '../utils/auth.utils'
+import { inCentre } from '../utils/centre.utils'
+import { stagedRows } from '../utils/import.utils'
+import {
+  commitHarness,
+  csv,
+  customersCsv,
+  FreshCentre,
+  freshCentre,
+  loadableFixture,
+  profileOf,
+  writesOf,
+} from '../utils/import-commit.utils'
+import { BYSTANDER, eraseProfile, mergeProfiles, personWithRows } from '../utils/import-erasure.utils'
+
+const EMAIL = 'jana.smazana@example.com'
+const PERSON = { first_name: 'Jana', last_name: 'Smazaná' }
+
+/** Data migration design §10.3, §17.2, plan P13, M21, M22: the erased stay erased through every way back. */
+describe('Import: erasure', () => {
+  let context: INestApplicationContext
+  let db: ExtendedPrismaClient
+  let harness: ReturnType<typeof commitHarness>
+
+  const erase = (centreId: string, profileId: string) => eraseProfile(context, harness, centreId, profileId)
+  const profiles = (centreId: string) =>
+    inCentre(db, centreId, (tx) => tx.customerProfile.count({ where: { centreId } }))
+  const tombstones = (centreId: string) =>
+    inCentre(db, centreId, (tx) => tx.importTombstone.findMany({ where: { centreId }, orderBy: { id: 'asc' } }))
+  const planOf = async (centreId: string, batchId: string, externalId: string) =>
+    (await stagedRows(db, centreId, batchId)).find((row) => row.file === 'customers' && row.external_id === externalId)
+      ?.plan
+
+  /** Commits one person and someone else, and erases the person. */
+  const committedAndErased = async (id = 'K-1', email = EMAIL) => {
+    const centre = await freshCentre(db)
+    const first = await harness.commitFolder(centre, harness.folder(personWithRows(id, email)))
+    const { id: profileId } = await profileOf(db, centre.id, id)
+    await erase(centre.id, profileId)
+    return { centre, profileId, firstBatch: first.batchId }
+  }
+
+  /** Stages and checks a later export; a commit of it must write this person nothing. */
+  const reimport = async (centre: FreshCentre, rows: Readonly<Record<string, string>>, sourceLabel = 'fake') => {
+    const before = await profiles(centre.id)
+    const { batchId, report } = await harness.prepare(
+      centre,
+      harness.folder({ customers: customersCsv(rows, BYSTANDER) }),
+      sourceLabel,
+    )
+    expect(report.blockerCount).toBe(0)
+    await harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount })
+    expect(await profiles(centre.id)).toBe(before)
+    return { batchId, report }
+  }
+
+  beforeAll(async () => {
+    ;({ context, db } = await createTestTaskContext(ImportCliModule))
+    await seedCentres(db)
+    await seedIdentities(db)
+    harness = commitHarness(context, db)
+  }, 120_000)
+
+  afterAll(async () => {
+    harness.cleanup()
+    await context.close()
+  })
+
+  describe('a re-import', () => {
+    it('not back by id: the same id with another e-mail', async () => {
+      const { centre } = await committedAndErased()
+      const { batchId } = await reimport(centre, { id: 'K-1', ...PERSON, email: 'jina@example.com' })
+      expect(await planOf(centre.id, batchId, 'K-1')).toBe('tombstoned')
+    }, 90_000)
+
+    it('not back by e-mail with a new id', async () => {
+      const { centre } = await committedAndErased()
+      const { batchId } = await reimport(centre, { id: 'K-NOVE', ...PERSON, email: EMAIL })
+      expect(await planOf(centre.id, batchId, 'K-NOVE')).toBe('tombstoned')
+    }, 90_000)
+
+    it('not back under a new source label (M22): the e-mail is read against every unarchived source', async () => {
+      const { centre } = await committedAndErased()
+      const { batchId } = await reimport(centre, { id: 'K-1', ...PERSON, email: EMAIL }, 'jiny-export')
+      expect(await planOf(centre.id, batchId, 'K-1')).toBe('tombstoned')
+    }, 90_000)
+
+    it('an e-mail in another case still matches, because both sides are normalised', async () => {
+      const { centre } = await committedAndErased()
+      const { batchId } = await reimport(centre, { id: 'K-NOVE', ...PERSON, email: ' JANA.Smazana@Example.COM ' })
+      expect(await planOf(centre.id, batchId, 'K-NOVE')).toBe('tombstoned')
+    }, 90_000)
+
+    it('K-SMAZANA and what names her: nothing written', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.remember(loadableFixture()))
+      await erase(centre.id, (await profileOf(db, centre.id, 'K-SMAZANA')).id)
+
+      const before = await profiles(centre.id)
+      const { batchId, report } = await harness.prepare(centre, harness.remember(loadableFixture()))
+      const named = (await stagedRows(db, centre.id, batchId)).filter(
+        (row) => row.external_id === 'K-SMAZANA' || row.raw.customer_id === 'K-SMAZANA',
+      )
+      expect(named.length).toBeGreaterThan(0)
+      expect(named.filter((row) => row.plan !== 'tombstoned')).toEqual([])
+      const result = await harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount })
+      expect(writesOf(result)).toBe(0)
+      expect(await profiles(centre.id)).toBe(before)
+    }, 240_000)
+
+    it('someone else whose id equals an erased person’s booking id is not hidden: only a customer’s id is hashed', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(personWithRows('K-1', EMAIL)))
+      const { id: profileId } = await profileOf(db, centre.id, 'K-1')
+      await inCentre(db, centre.id, async (tx) => {
+        const source = await tx.importSource.findFirstOrThrow({ where: { centreId: centre.id } })
+        const batch = await tx.importBatch.findFirstOrThrow({ where: { centreId: centre.id } })
+        const person = await tx.person.findFirstOrThrow({ where: { customerProfileId: profileId } })
+        // A row of hers under a source id another customer holds as their own.
+        await tx.externalRef.create({
+          data: {
+            centreId: centre.id,
+            sourceId: source.id,
+            lastBatchId: batch.id,
+            entityType: 'person',
+            externalId: 'K-JINY',
+            entityId: person.id,
+            checksum: 'a'.repeat(64),
+          },
+        })
+      })
+      await erase(centre.id, profileId)
+      expect(await inCentre(db, centre.id, (tx) => tx.externalRef.count({ where: { externalId: 'K-JINY' } }))).toBe(0)
+
+      const { batchId } = await harness.prepare(
+        centre,
+        harness.folder({ customers: customersCsv({ id: 'K-JINY', first_name: 'Karel', last_name: 'Jiný' }) }),
+      )
+      expect(await planOf(centre.id, batchId, 'K-JINY')).toBe('create')
+    }, 90_000)
+
+    it('someone erased after the check: commit asks for a new check, and then writes nobody back', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(personWithRows('K-1', EMAIL)))
+      const { batchId, report } = await harness.prepare(
+        centre,
+        harness.folder({ customers: customersCsv({ id: 'K-NOVE', ...PERSON, email: EMAIL }) }),
+      )
+      await erase(centre.id, (await profileOf(db, centre.id, 'K-1')).id)
+
+      await expect(
+        harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount }),
+      ).rejects.toMatchObject({ code: 'REPORT_STALE' })
+
+      const before = await profiles(centre.id)
+      const again = await harness.check({ batchId, outDir: harness.outDir })
+      const result = await harness.commit({ batchId, reportSha8: again.reportSha8, acceptSkips: again.skipCount })
+      expect(writesOf(result)).toBe(0)
+      expect(await profiles(centre.id)).toBe(before)
+    }, 90_000)
+  })
+
+  describe('what the erasure leaves', () => {
+    it('refs gone, also of what she owned, and the card has nothing to read', async () => {
+      const { centre, profileId } = await committedAndErased()
+      await inCentre(db, centre.id, async (tx) => {
+        expect(await tx.externalRef.count({ where: { entityId: profileId } })).toBe(0)
+        const others = await tx.externalRef.findMany({
+          where: { centreId: centre.id, entityType: 'customer_profile' },
+          select: { externalId: true },
+        })
+        expect(others).toEqual([{ externalId: BYSTANDER.id }])
+      })
+    }, 90_000)
+
+    it("staging rows gone: hers and whatever names her, in every batch of the source, and nobody else's", async () => {
+      const { centre, firstBatch } = await committedAndErased()
+      const rows = await stagedRows(db, centre.id, firstBatch)
+      expect(rows.map((row) => [row.file, row.external_id ?? row.raw.customer_id]).sort()).toEqual([
+        ['consents', BYSTANDER.id],
+        ['customer_notes', 'N-ZUSTAVA'],
+        ['customers', BYSTANDER.id],
+      ])
+    }, 90_000)
+
+    it('staged and checked but not yet committed: the rows of an adopted person go by the target', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(personWithRows('K-1', EMAIL)))
+      const { batchId } = await harness.prepare(centre, harness.folder(personWithRows('K-NOVE', EMAIL)), 'jiny-export')
+      await erase(centre.id, (await profileOf(db, centre.id, 'K-1')).id)
+      const rows = await stagedRows(db, centre.id, batchId)
+      expect(rows.filter((row) => JSON.stringify(row.raw).includes('K-NOVE'))).toEqual([])
+      expect(rows.filter((row) => JSON.stringify(row.raw).includes(BYSTANDER.id)).length).toBeGreaterThan(0)
+    }, 90_000)
+
+    it("the same id under another source is someone else: that source's staged rows stay", async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(personWithRows('K-1', EMAIL)))
+      const { batchId } = await harness.prepare(
+        centre,
+        harness.folder({
+          customers: customersCsv({ id: 'K-1', first_name: 'Karel', last_name: 'Jiný', email: 'karel@example.com' }),
+          consents: csv('customer_id,kind,granted,given_at', 'K-1,marketing,true,2028-03-04T10:00'),
+        }),
+        'jiny-export',
+      )
+      await erase(centre.id, (await profileOf(db, centre.id, 'K-1')).id)
+      expect(await stagedRows(db, centre.id, batchId)).toHaveLength(2)
+    }, 90_000)
+
+    it('tombstones hold no plain value, and are exactly the hashes check reads', async () => {
+      const { centre } = await committedAndErased()
+      const rows = await tombstones(centre.id)
+      const [source] = await inCentre(db, centre.id, (tx) =>
+        tx.importSource.findMany({ where: { centreId: centre.id } }),
+      )
+      if (!source) throw new Error('The commit made a source.')
+      expect(rows.map(({ kind, hash, sourceId }) => ({ kind, hash, sourceId }))).toEqual([
+        { kind: 'external_id', hash: harness.tombstone(centre.id, source.id, 'K-1'), sourceId: source.id },
+        { kind: 'email', hash: harness.tombstone(centre.id, source.id, EMAIL), sourceId: source.id },
+      ])
+      const stored = JSON.stringify(rows.map(({ hash }) => hash))
+      const key = context.get(AppConfigService, { strict: false }).importTombstoneKey.toString('hex')
+      for (const value of ['K-1', EMAIL, 'jana', 'Smazan', key]) expect(stored).not.toContain(value)
+    }, 90_000)
+
+    it('a past payment stays, with its amount and no method or reference', async () => {
+      const { centre, profileId } = await committedAndErased()
+      const batch = await inCentre(db, centre.id, (tx) =>
+        tx.importBatch.findFirstOrThrow({ where: { centreId: centre.id } }),
+      )
+      const other = await profileOf(db, centre.id, BYSTANDER.id)
+      await inCentre(db, centre.id, (tx) =>
+        tx.importedPayment.createMany({
+          data: [profileId, other.id].map((customerProfileId) => ({
+            centreId: centre.id,
+            customerProfileId,
+            importBatchId: batch.id,
+            paidAt: new Date(),
+            amountMinor: 5_000,
+            currency: 'CZK' as const,
+            methodLabel: 'Hotově',
+            reference: 'VS-1',
+          })),
+        }),
+      )
+      await erase(centre.id, other.id)
+      const rows = await inCentre(db, centre.id, (tx) =>
+        tx.importedPayment.findMany({ where: { customerProfileId: other.id } }),
+      )
+      expect(rows).toEqual([expect.objectContaining({ amountMinor: 5_000, methodLabel: null, reference: null })])
+    }, 90_000)
+
+    it('merged duplicates: both ids and both e-mails, and the refs of both go', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(
+        centre,
+        harness.folder({
+          customers: customersCsv(
+            { id: 'K-A', ...PERSON, email: 'a@example.com' },
+            { id: 'K-B', first_name: 'Jana', last_name: 'Jinak', email: 'b@example.com' },
+          ),
+        }),
+      )
+      const survivor = await profileOf(db, centre.id, 'K-A')
+      const duplicate = await profileOf(db, centre.id, 'K-B')
+      await mergeProfiles(db, centre.id, survivor.id, duplicate.id)
+
+      await erase(centre.id, survivor.id)
+
+      const rows = await tombstones(centre.id)
+      expect(rows.map(({ kind }) => kind).sort()).toEqual(['email', 'email', 'external_id', 'external_id'])
+      expect(await inCentre(db, centre.id, (tx) => tx.externalRef.count({ where: { centreId: centre.id } }))).toBe(0)
+      const { batchId } = await harness.prepare(
+        centre,
+        harness.folder({ customers: customersCsv({ id: 'K-B', first_name: 'Jana', last_name: 'Jinak' }) }),
+      )
+      expect(await planOf(centre.id, batchId, 'K-B')).toBe('tombstoned')
+    }, 90_000)
+
+    it('one person twice in the source: both ids', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(
+        centre,
+        harness.folder({
+          customers: customersCsv({ id: 'K-A', ...PERSON, email: EMAIL }, { id: 'K-B', ...PERSON, email: EMAIL }),
+        }),
+      )
+      await erase(centre.id, (await profileOf(db, centre.id, 'K-A')).id)
+      const rows = await tombstones(centre.id)
+      expect(rows.map(({ kind }) => kind).sort()).toEqual(['email', 'external_id', 'external_id'])
+    }, 90_000)
+
+    it('a person who was never imported: the e-mail is remembered while a source is unarchived', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder({ customers: customersCsv(BYSTANDER) }))
+      const native = await inCentre(db, centre.id, async (tx) => {
+        const created = await tx.customerProfile.create({
+          data: { centreId: centre.id, language: 'cs', emailNormalized: EMAIL },
+        })
+        await tx.person.create({
+          data: { centreId: centre.id, customerProfileId: created.id, firstName: 'Jana', lastName: 'Živá' },
+        })
+        return created
+      })
+      await erase(centre.id, native.id)
+      expect((await tombstones(centre.id)).map(({ kind }) => kind)).toEqual(['email'])
+    }, 90_000)
+  })
+
+  describe('with no source to protect against', () => {
+    it('no ImportSource, no tombstone', async () => {
+      const centre = await freshCentre(db)
+      const native = await inCentre(db, centre.id, async (tx) => {
+        const created = await tx.customerProfile.create({
+          data: { centreId: centre.id, language: 'cs', emailNormalized: EMAIL },
+        })
+        await tx.person.create({
+          data: { centreId: centre.id, customerProfileId: created.id, firstName: 'Jana', lastName: 'Živá' },
+        })
+        return created
+      })
+      const erased = await erase(centre.id, native.id)
+      expect(erased?.profileIds).toEqual([native.id])
+      expect(await tombstones(centre.id)).toEqual([])
+    }, 90_000)
+  })
+
+  describe('a restore', () => {
+    const suspend = (centreId: string) =>
+      db.centre.update({ where: { id: centreId }, data: { status: 'suspended', suspendedAt: new Date() } })
+    const prelive = (centreId: string) =>
+      db.centre.update({ where: { id: centreId }, data: { status: 'prelive', suspendedAt: null } })
+    const restore = async (centreId: string, batchId: string) => {
+      const batch = await inCentre(db, centreId, (tx) => tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }))
+      await suspend(centreId)
+      const accountId = await accountIdOf(db, 'test-centre-admin')
+      await harness.inCls(() =>
+        context.get(RestoreService, { strict: false }).restoreForImport(String(batch.preImportSnapshotId), accountId),
+      )
+      await prelive(centreId)
+    }
+
+    it('to before the import that created her: the tombstones are carried, because no profile is left to hash', async () => {
+      const { centre, firstBatch } = await committedAndErased()
+      await restore(centre.id, firstBatch)
+
+      expect(await profiles(centre.id)).toBe(0)
+      expect(await tombstones(centre.id)).toHaveLength(2)
+      const { batchId } = await harness.prepare(centre, harness.folder(personWithRows('K-1', EMAIL)))
+      expect(await planOf(centre.id, batchId, 'K-1')).toBe('tombstoned')
+      expect(await planOf(centre.id, batchId, BYSTANDER.id)).toBe('create')
+    }, 120_000)
+
+    it('to a state she is still in: the re-apply erases her again, and writes her tombstones and removes her refs', async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(personWithRows('K-1', EMAIL)))
+      const second = await harness.commitFolder(centre, harness.folder({ customers: customersCsv(BYSTANDER) }))
+      const { id: profileId } = await profileOf(db, centre.id, 'K-1')
+      await erase(centre.id, profileId)
+      await inCentre(db, centre.id, (tx) => tx.importTombstone.deleteMany({ where: { centreId: centre.id } }))
+
+      await restore(centre.id, second.batchId)
+
+      await inCentre(db, centre.id, async (tx) => {
+        const restored = await tx.$queryRaw<{ anonymised_at: Date | null }[]>`
+          SELECT anonymised_at FROM customer_profile WHERE id = ${profileId}::uuid`
+        expect(restored[0]?.anonymised_at).not.toBeNull()
+        expect(await tx.externalRef.count({ where: { entityId: profileId } })).toBe(0)
+      })
+      expect((await tombstones(centre.id)).map(({ kind }) => kind).sort()).toEqual(['email', 'external_id'])
+    }, 120_000)
+  })
+
+  describe('archive-source', () => {
+    const archive = (centre: FreshCentre, sourceLabel = 'fake') =>
+      harness.inCls(() =>
+        context.get(ArchiveSourceService, { strict: false }).run({ centreSlug: centre.slug, sourceLabel }),
+      )
+
+    it('removes the tombstones of that source, and audits a count', async () => {
+      const { centre } = await committedAndErased()
+      expect(await archive(centre)).toBe(2)
+      expect(await tombstones(centre.id)).toEqual([])
+      const source = await inCentre(db, centre.id, (tx) =>
+        tx.importSource.findFirstOrThrow({ where: { centreId: centre.id, label: 'fake' } }),
+      )
+      expect(source.archivedAt).not.toBeNull()
+      const entries = await inCentre(db, centre.id, (tx) =>
+        tx.auditLogEntry.findMany({ where: { centreId: centre.id, entityId: source.id } }),
+      )
+      expect(entries).toEqual([
+        expect.objectContaining({
+          actorKind: 'import',
+          actorAccountId: null,
+          entityType: 'ImportBatch',
+          newValues: { action: 'archive_source', tombstones: 2 },
+        }),
+      ])
+    }, 90_000)
+
+    it("keeps another source's tombstones, which still protect against that source", async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder(personWithRows('K-1', EMAIL)))
+      await harness.commitFolder(centre, harness.folder({ customers: customersCsv(BYSTANDER) }), 'druhy')
+      await erase(centre.id, (await profileOf(db, centre.id, 'K-1')).id)
+      // One id and one e-mail under `fake`, and the e-mail under `druhy`.
+      expect(await tombstones(centre.id)).toHaveLength(3)
+      expect(await archive(centre)).toBe(2)
+      expect((await tombstones(centre.id)).map(({ kind }) => kind)).toEqual(['email'])
+    }, 90_000)
+
+    it('an erasure after it writes none, and the source takes no stage, check or commit', async () => {
+      const centre = await freshCentre(db)
+      const { batchId, report } = await harness.prepare(centre, harness.folder({ customers: customersCsv(BYSTANDER) }))
+      await archive(centre)
+
+      await expect(
+        harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount }),
+      ).rejects.toMatchObject({ code: 'SOURCE_ARCHIVED' })
+      await expect(harness.check({ batchId, outDir: harness.outDir })).rejects.toMatchObject({
+        code: 'SOURCE_ARCHIVED',
+      })
+      await expect(
+        harness.prepare(centre, harness.folder({ customers: customersCsv(BYSTANDER) })),
+      ).rejects.toMatchObject({ code: 'SOURCE_ARCHIVED' })
+    }, 90_000)
+
+    it('refuses an unknown centre, an unknown source, one already archived and one half written', async () => {
+      const { centre } = await committedAndErased()
+      await expect(archive({ ...centre, slug: 'neni' })).rejects.toMatchObject({ code: 'CENTRE_NOT_FOUND' })
+      await expect(archive(centre, 'neni')).rejects.toMatchObject({ code: 'SOURCE_NOT_FOUND' })
+
+      await inCentre(db, centre.id, (tx) =>
+        tx.importBatch.updateMany({ where: { centreId: centre.id }, data: { status: 'failed' } }),
+      )
+      await expect(archive(centre)).rejects.toMatchObject({ code: 'SOURCE_BUSY' })
+      expect(await tombstones(centre.id)).toHaveLength(2)
+
+      await inCentre(db, centre.id, (tx) =>
+        tx.importBatch.updateMany({ where: { centreId: centre.id }, data: { status: 'committed' } }),
+      )
+      await archive(centre)
+      await expect(archive(centre)).rejects.toMatchObject({ code: 'SOURCE_ARCHIVED' })
+    }, 90_000)
+  })
+})

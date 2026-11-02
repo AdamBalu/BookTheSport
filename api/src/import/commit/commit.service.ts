@@ -65,6 +65,7 @@ interface LoadedBatch extends CommittableBatch {
   supportGrantId: string
   cutoverAt: Date
   progress: CommitProgress | null
+  source: { archivedAt: Date | null }
   centre: { status: CentreStatus; currency: ImportCurrency; defaultLanguage: 'cs' | 'en' }
 }
 
@@ -154,6 +155,7 @@ export class CommitService {
           preImportSnapshotId: true,
           counts: true,
           progress: true,
+          source: { select: { archivedAt: true } },
           centre: { select: { status: true, currency: true, defaultLanguage: true } },
         },
       }),
@@ -167,13 +169,16 @@ export class CommitService {
   }
 
   private async assertPreconditions(batch: LoadedBatch, stage: StageCounts, input: CommitInput): Promise<void> {
-    const { fingerprint, otherBatches } = await this.db.platform(async (tx) => {
+    const { fingerprint, otherBatches, tombstonesSinceCheck } = await this.db.platform(async (tx) => {
       const catalog = await readCatalog(tx)
       const others = await tx.importBatch.findMany({
         where: { centreId: batch.centreId, id: { not: batch.id } },
         select: { status: true, committedAt: true },
       })
-      return { fingerprint: catalog.schemaFingerprint, otherBatches: others }
+      const tombstonesSinceCheck = batch.checkedAt
+        ? await tx.importTombstone.count({ where: { centreId: batch.centreId, createdAt: { gt: batch.checkedAt } } })
+        : 0
+      return { fingerprint: catalog.schemaFingerprint, otherBatches: others, tombstonesSinceCheck }
     }, 'long')
     assertCommittable({
       batch,
@@ -181,6 +186,8 @@ export class CommitService {
       acceptSkips: input.acceptSkips,
       centreStatus: batch.centre.status,
       schemaFingerprint: fingerprint,
+      sourceArchived: batch.source.archivedAt !== null,
+      tombstonesSinceCheck,
       filesWithoutStep: Object.entries(stage.rows)
         .filter(([file, rows]) => rows > 0 && !IMPORT_STEPS.some((step) => step.file === file))
         .map(([file]) => file),

@@ -384,7 +384,7 @@ module.exports = {
         'customers design §7.3: a merge step injects nothing (the transaction is an argument) and imports only the port, the booking status helpers and the client type, so no module cycle forms.',
       severity: 'error',
       from: {
-        path: '^src/(booking/merge/booking-profile-merge|sales/ledger/ledger-profile-merge|products/merge/products-profile-merge)\\.ts$',
+        path: '^src/(booking/merge/booking-profile-merge|sales/ledger/ledger-profile-merge|products/merge/products-profile-merge|import/merge/import-profile-merge)\\.ts$',
       },
       to: {
         path: '^(node_modules/@nestjs/|src/(?!(customer-desk/merge/profile-merge\\.port|booking/bookings/booking-status|prisma/prisma\\.client|sales/ledger/(posting|balances))\\.ts$))',

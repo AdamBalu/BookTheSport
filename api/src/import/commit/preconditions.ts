@@ -33,6 +33,10 @@ export interface CommitPreconditions {
   acceptSkips: number
   centreStatus: CentreStatus
   schemaFingerprint: string
+  /** Archiving deleted the tombstones (design §10.3), so a load could bring someone back. */
+  sourceArchived: boolean
+  /** People erased here since the check: the plans may still write them (design §10.3). */
+  tombstonesSinceCheck: number
   /** Files with rows that no step of this release loads. */
   filesWithoutStep: readonly string[]
   otherBatches: readonly { status: ImportBatchStatus; committedAt: Date | null }[]
@@ -64,6 +68,7 @@ export function assertReportCurrent(batch: CommittableBatch, reportSha8: string,
 export function assertCommittable(input: CommitPreconditions): void {
   const { batch, centreStatus, schemaFingerprint, filesWithoutStep, otherBatches } = input
   if (batch.purgedAt) refuse('BATCH_PURGED', 'This batch was purged. Run stage again.')
+  if (input.sourceArchived) refuse('SOURCE_ARCHIVED', 'This source was archived. It takes no more.')
   const fresh = batch.status === ImportBatchStatus.dry_run_reported
   const resuming = batch.status === ImportBatchStatus.committing || batch.status === ImportBatchStatus.failed
   if (!fresh && !resuming) {
@@ -78,6 +83,10 @@ export function assertCommittable(input: CommitPreconditions): void {
   }
   if (check.schemaFingerprint !== schemaFingerprint) {
     refuse('SCHEMA_CHANGED', 'The database schema changed since the check. Run check again.')
+  }
+  // A dead run resumes on its own plans: check refuses a batch that is committing, so this would hold it for ever.
+  if (input.tombstonesSinceCheck > 0 && batch.status !== ImportBatchStatus.committing) {
+    refuse('REPORT_STALE', 'Someone was erased at this centre since this check. Run check again.')
   }
   const [firstMissing] = filesWithoutStep
   if (firstMissing) {

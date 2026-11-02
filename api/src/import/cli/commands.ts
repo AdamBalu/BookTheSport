@@ -25,7 +25,7 @@ export const COMMANDS = {
   verify: { flags: { batch: 'required', grant: 'optional' }, runs: 'not_built' },
   revert: { flags: { batch: 'required', grant: 'optional' }, runs: 'not_built' },
   golive: { flags: { centre: 'required', confirm: 'switch', 'drop-pending': 'switch' }, runs: 'not_built' },
-  'archive-source': { flags: { centre: 'required', source: 'required' }, runs: 'not_built' },
+  'archive-source': { flags: { centre: 'required', source: 'required' }, runs: 'database' },
   prelive: { flags: { centre: 'required' }, runs: 'not_built' },
 } as const satisfies Record<string, CommandSpec>
 

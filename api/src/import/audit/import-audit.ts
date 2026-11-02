@@ -70,6 +70,24 @@ export class ImportAudit {
     )
   }
 
+  /**
+   * Plan P10: the source's own entry, under the only import entity the audit log knows. No account: no grant is asked for,
+   * because this reads nothing about a person.
+   */
+  recordSourceArchived(tx: TenantTx, centreId: string, sourceId: string, tombstones: number): Promise<void> {
+    return this.audit.recordAs(
+      tx,
+      centreId,
+      {
+        entityType: 'ImportBatch',
+        entityId: sourceId,
+        oldValues: { archivedAt: null },
+        newValues: { action: 'archive_source', tombstones },
+      },
+      ActorKind.import,
+    )
+  }
+
   /** Design §8.5: the centre's own status changed because of a batch, with the shape of the console's own entry. */
   recordCentreStatus(tx: TenantTx, scope: ImportAuditScope, from: CentreStatus, to: CentreStatus): Promise<void> {
     return this.audit.recordAs(

@@ -14,6 +14,7 @@ import { ImportDbModule } from '../db/import-db.module'
 import { ImportFilesModule } from '../files/import-files.module'
 import { ImportGrantService } from '../grant/import-grant.service'
 import { ReportService } from '../report/report.service'
+import { ArchiveSourceService } from '../source/archive-source'
 import { StageService } from '../stage/stage.service'
 import { StagingWriter } from '../stage/staging-writer'
 import { ImportCliTask } from './import-cli.task'
@@ -42,6 +43,7 @@ import { ImportCliTask } from './import-cli.task'
     ReportService,
     CheckService,
     CommitService,
+    ArchiveSourceService,
     ImportCliTask,
   ],
 })

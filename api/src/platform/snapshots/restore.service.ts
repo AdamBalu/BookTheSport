@@ -42,6 +42,7 @@ type Row = Record<string, unknown>
 
 /** The append-only consent log (GDPR-3): its records written after the snapshot are carried over a restore. */
 const CONSENT_TABLE = 'customer_consent'
+const TOMBSTONE_TABLE = 'import_tombstone'
 
 /** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
 const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
@@ -395,7 +396,9 @@ export class RestoreService {
     const accountMap = await this.remapAccounts(tx, verified.accounts, erasedSubjects)
     const before = await tx.centre.findUnique({ where: { id: centreId }, select: { slug: true, customDomain: true } })
     const oldStorageKeys = existed ? await this.storageKeysOf(tx, centreId) : []
-    const laterConsents = existed ? await this.consentsAfter(tx, centreId, new Date(verified.meta.createdAt)) : []
+    const takenAt = new Date(verified.meta.createdAt)
+    const laterConsents = existed ? await this.consentsAfter(tx, centreId, takenAt) : []
+    const laterTombstones = existed ? await this.tombstonesAfter(tx, centreId, takenAt) : []
     const currentSeries = existed ? await this.seriesOf(tx, centreId) : []
 
     if (existed) {
@@ -418,7 +421,10 @@ export class RestoreService {
     await this.writeCentre(tx, catalog, verified.centre, existed, accountId)
 
     await this.insertArchivedRows(tx, manifest, catalog, accountMap, existed)
-    const carried = await this.carryConsents(tx, centreId, laterConsents)
+    const carried: Record<string, number> = {
+      [CONSENT_TABLE]: await this.carryConsents(tx, centreId, laterConsents),
+      [TOMBSTONE_TABLE]: await this.carryTombstones(tx, centreId, laterTombstones),
+    }
     await this.keepSeriesHigh(tx, centreId, currentSeries)
 
     const counts: Record<string, number> = { [CENTRE_TABLE]: 1, [ACCOUNT_TABLE]: verified.accounts.length }
@@ -429,7 +435,7 @@ export class RestoreService {
       )
       const n = row?.n ?? 0
       counts[table.name] = n
-      const expected = (manifest.counts[table.name] ?? 0) + (table.name === CONSENT_TABLE ? carried : 0)
+      const expected = (manifest.counts[table.name] ?? 0) + (carried[table.name] ?? 0)
       if (!(table.appendOnly && existed) && n !== expected) {
         throw new DataJobFailure(DataJobFailureEnum.COUNTS_MISMATCH, `The restored ${table.name} rows differ in count.`)
       }
@@ -469,6 +475,29 @@ export class RestoreService {
     const data = consents.filter((c) => present.has(c.customerProfileId)).map(({ id: _id, ...consent }) => consent)
     if (data.length > 0) await tx.consentRecord.createMany({ data })
     return data.length
+  }
+
+  /**
+   * The people erased after the snapshot (data migration design §10.3). The re-apply writes tombstones only for a profile the
+   * restored state still has. One the undone import created, and someone then erased, has no profile left to hash, so a
+   * re-import would bring them back. Read before the delete.
+   */
+  private tombstonesAfter(tx: PlatformTx, centreId: string, takenAt: Date) {
+    return tx.importTombstone.findMany({ where: { centreId, createdAt: { gt: takenAt } }, orderBy: { id: 'asc' } })
+  }
+
+  /** Those whose source the restored state has, unarchived: a tombstone of any other could never be read. */
+  private async carryTombstones(
+    tx: PlatformTx,
+    centreId: string,
+    tombstones: Awaited<ReturnType<RestoreService['tombstonesAfter']>>,
+  ): Promise<number> {
+    if (tombstones.length === 0) return 0
+    const sources = await tx.importSource.findMany({ where: { centreId, archivedAt: null }, select: { id: true } })
+    const present = new Set(sources.map((source) => source.id))
+    const data = tombstones.filter((row) => present.has(row.sourceId)).map(({ id: _id, ...row }) => row)
+    const { count } = await tx.importTombstone.createMany({ data, skipDuplicates: true })
+    return count
   }
 
   private seriesOf(tx: PlatformTx, centreId: string) {

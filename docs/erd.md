@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-02 — sport-presets
+Last updated: 2026-11-02 — data-migration
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -955,7 +955,7 @@ erDiagram
     uuid lastBatchId FK
     ImportEntityType entityType
     string externalId "UK with sourceId and entityType"
-    string entityId "our PK as text, indexed with entityType"
+    string entityId "our PK as text, indexed"
     string checksum "hash of source row, skips unchanged on re-run"
   }
   ConsentRecord {
@@ -1244,6 +1244,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 123. **The racket flag of a preset is in code.** Alternative: a column on every row. Why: one truth; rows carry only `customRacket`.
 124. **A surface name sits beside `other`.** Alternative: per-centre surface rows. Why: pricing, filters and fingerprints read the enum and need not change.
 125. **Old names matched once, by exact normalised alias; `name` untouched; doubtful stays custom.** Alternative: fuzzy matching in the migration. Why: a wrong guess is worse than a generic icon.
+126. **`ExternalRef` is found by `entityId`, not by type and id.** Alternative: the index with `entityType` the design names. Why: a tenant's policy runs first, and `enum_eq` isn't leakproof, so under RLS the type can't be an index condition and that key read every ref of the centre (67 ms at 500 000 refs, against 0.14 ms), on the card and on every erasure.
 
 ## Notes for implementation
 

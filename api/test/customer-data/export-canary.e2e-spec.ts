@@ -50,6 +50,10 @@ const PRESENT = {
   refundNote: 'Canary note on a refund',
   provider: 'Canary Scheme',
   fileBase64: Buffer.from(FILE_BYTES).toString('base64'),
+  importExternalId: 'K-CANARY-77',
+  importSource: 'Canary source',
+  importMethodLabel: 'Canary method',
+  importReference: 'VS-CANARY-77',
 }
 /** What must never be in the file of jih: Sever's data, staff identity, a mail's body, a bearer code. */
 const SEVER_STRINGS = ['SeverCanaryName', 'sever.canary@example.sk', 'Sever canary note', '+421905000222']
@@ -78,7 +82,9 @@ type CopyFile = Record<string, unknown> & { account: Row | null } & Record<
     | 'billingDocuments'
     | 'memberships'
     | 'vouchers'
-    | 'discountCodesUsed',
+    | 'discountCodesUsed'
+    | 'importReferences'
+    | 'importedPayments',
     Row[]
   > & {
     passes: (Row & { allowances: (Row & { uses: Row[] })[] })[]
@@ -121,6 +127,8 @@ const COPY_SECTIONS: Record<string, (file: CopyFile) => unknown[]> = {
   document: (file) => file.documents,
   audit_personal_data_access: (file) => file.accessLog,
   identity_user_account: (file) => (file.account ? [file.account] : []),
+  import_external_ref: (file) => file.importReferences,
+  imported_payment: (file) => file.importedPayments,
 }
 /** Each of these stays out for a reason (design §2.1); a change here is a decision about the copy. */
 const OUTSIDE_THE_COPY = [
@@ -132,8 +140,6 @@ const OUTSIDE_THE_COPY = [
   'audit_log_entry',
   'centre_support_grant',
   'identity_staff_member',
-  'import_external_ref',
-  'imported_payment',
   'import_batch',
 ]
 
@@ -318,6 +324,37 @@ describe('Personal data export', () => {
       const missing = randomUUID()
       await tx.document.create({ data: { ...document, id: missing, storageKey: `${JIH}/${missing}.pdf` } })
 
+      const source = await tx.importSource.create({
+        data: { centreId: JIH, system: 'csv', label: PRESENT.importSource },
+      })
+      const grant = await tx.supportGrant.create({ data: { centreId: JIH, reason: 'export fixture' } })
+      const importBatch = await tx.importBatch.create({
+        data: { centreId: JIH, sourceId: source.id, supportGrantId: grant.id, cutoverAt: new Date(AT) },
+      })
+      await tx.externalRef.create({
+        data: {
+          centreId: JIH,
+          sourceId: source.id,
+          lastBatchId: importBatch.id,
+          entityType: 'customer_profile',
+          externalId: PRESENT.importExternalId,
+          entityId: duplicate,
+          checksum: 'a'.repeat(64),
+        },
+      })
+      await tx.importedPayment.create({
+        data: {
+          centreId: JIH,
+          customerProfileId: CUSTOMER,
+          importBatchId: importBatch.id,
+          paidAt: new Date(AT),
+          amountMinor: 5_000,
+          currency: 'CZK',
+          methodLabel: PRESENT.importMethodLabel,
+          reference: PRESENT.importReference,
+        },
+      })
+
       await moneyRows(tx, {
         profileId: CUSTOMER,
         orderId: booked.orderId,
@@ -429,6 +466,8 @@ describe('Personal data export', () => {
         'memberships',
         'vouchers',
         'discountCodesUsed',
+        'importReferences',
+        'importedPayments',
       ])
       expect(file.format).toBe('bookthesport.personal-data/1')
       expect(file.centre).toEqual({ name: expect.any(String), slug: 'jih' })

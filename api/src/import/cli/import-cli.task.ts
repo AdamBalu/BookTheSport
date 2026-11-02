@@ -10,6 +10,7 @@ import { CommitService } from '../commit/commit.service'
 import { ImportDb } from '../db/import-db.service'
 import { ImportGrantService } from '../grant/import-grant.service'
 import { ImportRefusal } from '../refusal'
+import { ArchiveSourceService } from '../source/archive-source'
 import { StageService } from '../stage/stage.service'
 import { parseArgs, ParsedCommand, requiredFlag } from './args'
 
@@ -29,6 +30,7 @@ export class ImportCliTask implements Task {
     private readonly stageService: StageService,
     private readonly checkService: CheckService,
     private readonly commitService: CommitService,
+    private readonly archiveSource: ArchiveSourceService,
   ) {}
 
   async run(): Promise<void> {
@@ -47,6 +49,7 @@ export class ImportCliTask implements Task {
     if (parsed.command === 'stage') return this.stage(parsed)
     if (parsed.command === 'check') return this.check(parsed)
     if (parsed.command === 'commit') return this.commit(parsed)
+    if (parsed.command === 'archive-source') return this.archive(parsed)
     throw new Error(`${parsed.command} does not run on the database.`)
   }
 
@@ -103,6 +106,15 @@ export class ImportCliTask implements Task {
     }
     const total = result.steps.reduce((sum, step) => sum + step.inserted + step.updated + step.refs, 0)
     out(`Written in this run: ${String(total)}`)
+  }
+
+  /** Design §10.3. A count only. */
+  private async archive(parsed: ParsedCommand): Promise<void> {
+    const tombstones = await this.archiveSource.run({
+      centreSlug: requiredFlag(parsed, 'centre'),
+      sourceLabel: requiredFlag(parsed, 'source'),
+    })
+    process.stdout.write(`Source archived. Tombstones removed: ${String(tombstones)}\n`)
   }
 
   /**
