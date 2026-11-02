@@ -131,7 +131,7 @@ const WEEK: readonly [day: number, from: number][] = [
   [5, H(10)],
   [6, H(10)],
 ]
-/** Tenis Kurt 1 (outdoor clay) has no seeded list from October to April: 400 Kč an hour, as the winter list's day rate. */
+/** Tenis Kurt 1 (outdoor clay) where `seedCoveredSportsPricing` did not run: 400 Kč an hour, as its winter list's rate. */
 export const TENIS_UNLISTED_HOURLY_MINOR = 40_000
 /** The live hold is one hour; with no free Squash slot left today it is tomorrow 8:00 on Kurt 6. */
 const HOLD_MINUTES = 60

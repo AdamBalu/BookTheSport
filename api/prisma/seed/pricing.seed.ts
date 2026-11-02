@@ -36,6 +36,7 @@ export const PRICING_IDS = {
     nohejbal: id(2, 5),
     padel: id(2, 6),
     badminton: id(2, 7),
+    tenisZimaAntuka: id(2, 8),
     severTennis: id(2, 101),
   },
 } as const
@@ -308,6 +309,26 @@ const COVERED_LISTS: readonly PriceListSeed[] = [
   ),
 ]
 
+/**
+ * Tenis Kurt 1 and 2 in winter, the seed's other gap: they are open all year (`season: null`) and the reception seed books
+ * Kurt 1 every week at this 400 Kč an hour, so a winter price tells that story and a closed season would not. Summer's
+ * list starts on 1 May. 21:00–22:00 stays without a row on purpose: it is the one time a visitor can reach "Bez ceny" (the
+ * picker's and the desk's unpriced state, booking-picker and reception-new-booking specs). Not in `JIH`: the api specs read
+ * these courts as having no list.
+ */
+const WINTER_CLAY: PriceListSeed = list(
+  {
+    id: PRICING_IDS.priceLists.tenisZimaAntuka,
+    activityId: ACT.tenis,
+    name: 'Zima antuka 2026/27',
+    validFrom: '2026-10-01',
+    validTo: '2027-04-30',
+    surfaceFilter: CourtSurface.clay,
+    indoorFilter: false,
+  },
+  [[EVERY_DAY, [7, 21], 400]],
+)
+
 /** The centre's default group, created through `defaultGroupRow` when it is missing (a centre seeded after the backfill). */
 async function seedDefaultGroup(tx: Tx, centreId: string, language: Language): Promise<string> {
   const found = await tx.customerGroup.findFirst({
@@ -500,8 +521,9 @@ export async function seedPricing(client: ExtendedPrismaClient): Promise<void> {
 }
 
 /**
- * jih's Padel and Badminton lists, for `npm run seed` only, after `seedPricing`. Another published list of either sport
- * (QE's, a hand-made one) is archived first, never deleted: it would refuse the seeded list with 23P01.
+ * jih's Padel and Badminton lists and the clay courts' winter, for `npm run seed` only, after `seedPricing`. Another
+ * published list of either sport (QE's, a hand-made one) is archived first, never deleted: it would refuse the seeded list
+ * with 23P01; the winter list archives only what overlaps it (Tenis keeps its other lists).
  */
 export async function seedCoveredSportsPricing(client: ExtendedPrismaClient): Promise<void> {
   const centreId = CENTRE_IDS.jih
@@ -524,5 +546,6 @@ export async function seedCoveredSportsPricing(client: ExtendedPrismaClient): Pr
       })
       await seedPriceList(tx, centreId, defaultGroupId, priceList)
     }
+    await seedPriceList(tx, centreId, defaultGroupId, WINTER_CLAY)
   })
 }
