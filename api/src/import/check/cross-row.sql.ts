@@ -173,6 +173,20 @@ export const followTombstones = (tx: TenantTx, batchId: string): Promise<number>
     batchId,
   )
 
+/**
+ * Design §10.3: what `stage` wrote of someone erased here doesn't wait for the purge. Left of a row naming them: the link, so the
+ * next check finds it again, and a balance, the one figure the report states (`credit_of_erased`). The customer's own row is
+ * emptied in the row pass.
+ */
+export const scrubErased = (tx: TenantTx, batchId: string): Promise<number> =>
+  tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r
+     SET raw = jsonb_strip_nulls(jsonb_build_object('customer_id', r.raw->'customer_id', 'balance', r.raw->'balance')),
+         normalized = jsonb_strip_nulls(jsonb_build_object('balance', r.normalized->'balance')), checksum = NULL
+     WHERE r.batch_id = $1::uuid AND r.file <> 'customers' AND r.plan = 'tombstoned'`,
+    batchId,
+  )
+
 const unknownCode = (target: string): CheckCode => {
   if (target === 'customers') return 'CUSTOMER_UNKNOWN'
   return target === 'resources' ? 'RESOURCE_UNKNOWN' : 'REFERENCE_UNKNOWN'

@@ -27,6 +27,7 @@ import {
   groupEmails,
   markSkips,
   resolveMembershipOverlaps,
+  scrubErased,
   spreadSkips,
   STAGING,
   unifyRepeatedIds,
@@ -104,6 +105,7 @@ export class CheckService {
     const tombstoned = await this.rowPass(batch, stagedFiles)
     await this.db.step(centreId, async (tx) => {
       await followTombstones(tx, batch.id)
+      await scrubErased(tx, batch.id)
       for (const file of stagedFiles.filter((candidate) => !candidate.idRepeats)) {
         await findRepeatedIds(tx, batch.id, file)
       }
@@ -277,7 +279,7 @@ export class CheckService {
   ): Promise<number> {
     const lines = rows.map(({ seq, result }) =>
       erased.has(seq)
-        ? { seq, normalized: {}, problems: null, checksum: null, plan: 'tombstoned', raw: null }
+        ? { seq, normalized: {}, problems: null, checksum: null, plan: 'tombstoned', raw: {} }
         : {
             seq,
             normalized: result.normalized,

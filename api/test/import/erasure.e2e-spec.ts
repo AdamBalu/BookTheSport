@@ -102,6 +102,51 @@ describe('Import: erasure', () => {
       expect(await planOf(centre.id, batchId, 'K-NOVE')).toBe('tombstoned')
     }, 90_000)
 
+    it('review M5: nothing of hers stays in staging after a re-stage, also after a second check', async () => {
+      const { centre } = await committedAndErased()
+      const { batchId, report } = await harness.prepare(
+        centre,
+        harness.folder({
+          ...personWithRows('K-1', EMAIL),
+          customers: customersCsv(
+            { id: 'K-1', ...PERSON, email: EMAIL, phone: '+420601234567', date_of_birth: '1990-01-02' },
+            BYSTANDER,
+          ),
+          credit_balances: csv('customer_id,balance,as_of', 'K-1,250.00,2030-03-23'),
+        }),
+      )
+      const canary = async () => {
+        const rows = await stagedRows(db, centre.id, batchId)
+        const hers = rows.filter((row) => row.external_id === 'K-1' || row.raw.customer_id === 'K-1')
+        expect(hers.map((row) => [row.file, row.plan])).toEqual([
+          ['consents', 'tombstoned'],
+          ['credit_balances', 'tombstoned'],
+          ['customer_notes', 'tombstoned'],
+          ['customers', 'tombstoned'],
+        ])
+        for (const value of [EMAIL, PERSON.last_name, '+420601234567', '1990-01-02', 'Poznámka o ní', '2028-03-04']) {
+          expect(JSON.stringify(hers)).not.toContain(value)
+        }
+        // What is left of her: the link, and the one figure the report states (design §10.3).
+        expect(hers.find((row) => row.file === 'credit_balances')).toMatchObject({
+          raw: { customer_id: 'K-1', balance: '250.00' },
+          normalized: { balance: 25_000 },
+        })
+        // Nobody else's row loses a thing.
+        expect(JSON.stringify(rows)).toContain(BYSTANDER.last_name)
+        expect(JSON.stringify(rows)).toContain('Poznámka o někom jiném')
+      }
+      expect(report.blockerCount).toBe(0)
+      await canary()
+
+      const again = await harness.check({ batchId, outDir: harness.outDir })
+
+      await canary()
+      expect(again).toMatchObject({ blockerCount: 0, skipCount: report.skipCount, warningCount: report.warningCount })
+      const batch = await inCentre(db, centre.id, (tx) => tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }))
+      expect((batch.counts as { check: { erasedCount: number } }).check.erasedCount).toBe(1)
+    }, 120_000)
+
     it('K-SMAZANA and what names her: nothing written', async () => {
       const centre = await freshCentre(db)
       await harness.commitFolder(centre, harness.remember(loadableFixture()))
