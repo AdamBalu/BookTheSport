@@ -394,6 +394,10 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T2: `TestDb` gains `ownerScript`: Prisma's raw calls prepare one statement, so a migration file needs the driver's simple protocol, as `prisma migrate deploy` uses.
 - T4: the seed sets `customRacket: false` on every seeded sport as well as its preset, because a QE's custom racket on a seeded row would otherwise break the CHECK on a re-seed. A court's `surfaceName` is written as null when the seed names none, so a re-seed restores it.
 - T4: Východ has no price list, staff or company, as §13 asks only for the rows a new centre gets. Its sports show on the public home and in the picker with free slots; pricing them is not this card's.
+- T5: a closed Sport or Povrch field leads with the chosen option's icon (`FormSelectField`'s existing `icon`); an empty field and `Neuvedeno` have none. §9.1 and §9.3 name icons only on the options, and §9.5 already draws selects this way.
+- T5: the Sport dropdown has 25 rows, so `AppSelect`'s search (over `SEARCH_THRESHOLD`) and its 236 px scrolling list apply, and the phone sheet confirms with `Potvrdit {{label}}`, as the shared select does. Povrch has 9 rows and no search. `Neuvedeno` takes no icon slot, so its text starts further left.
+- T5: the racket icons lean by a `<g transform="rotate(-35 12 12)">`. T6 copies it with the paths.
+- T5: frames beyond §14, because the states exist: G-SP1 with the required error and with a preset picked, G-SP2 scrolled to its end so `Jiný sport` shows last, G-SP4 on a custom sport, G-SP6 with no name, and G-SP9 also shows the three existing surface icons for comparison. Every frame but G-SP9 is drawn at phone and desktop width in both themes; §14 asks fewer.
 
 ### Deviations
 
