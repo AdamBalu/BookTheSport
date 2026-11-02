@@ -65,9 +65,9 @@ export const RenewButton = styled(Button)(({ theme }) => ({
   alignSelf: 'flex-start',
   backgroundColor: theme.vars.palette.background.default,
   color: theme.vars.palette.text.primary,
-  boxShadow: 'none',
+  boxShadow: theme.vars.palette.shadow.control,
   minHeight: px(tokens.space.minTarget),
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint, boxShadow: 'none' },
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint, boxShadow: theme.vars.palette.shadow.control },
 })) as typeof Button
 
 // Mockup .item.pv-hold: a voucher's row, its document line under it.

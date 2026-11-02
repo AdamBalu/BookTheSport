@@ -163,6 +163,8 @@
   --bts-avatar: 36px;
   --bts-logo-mark: 32px;
   --bts-sidebar-width: 232px;
+  --bts-sidebar-rail-width: 72px;
+  --bts-sidebar-rail-fade: 24px;
   --bts-sidebar-main-max-width: 1640px;
   --bts-field-max-width: 560px;
   --bts-segmented-max-width: 400px;
@@ -268,6 +270,8 @@
   --bts-success: #1E8E5A;
   --bts-warning: #B7791F;
   --bts-danger: #C2413A;
+  --bts-control-edge: #7E8C99;
+  --bts-control-disabled: #EEF1F4;
   --bts-warning-tint: #FBF3E4;
   --bts-danger-tint: #FBECEA;
   --bts-success-soft: #E8F5EE;
@@ -294,6 +298,8 @@
     --bts-success: #4CC38A;
     --bts-warning: #E0A84B;
     --bts-danger: #F07167;
+    --bts-control-edge: #7C8B99;
+    --bts-control-disabled: #28323D;
     --bts-warning-tint: #33291A;
     --bts-danger-tint: #3A1F1F;
     --bts-success-soft: #14302A;
@@ -325,6 +331,8 @@
   --bts-success: #4CC38A;
   --bts-warning: #E0A84B;
   --bts-danger: #F07167;
+  --bts-control-edge: #7C8B99;
+  --bts-control-disabled: #28323D;
   --bts-warning-tint: #33291A;
   --bts-danger-tint: #3A1F1F;
   --bts-success-soft: #14302A;

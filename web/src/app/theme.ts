@@ -8,7 +8,7 @@ import { mockupTokens, tokens } from './tokens'
 import type { CentreLookDto, SchemePaletteDto } from 'src/api/model'
 
 type CourtSurfaceColors = Record<keyof (typeof mockupTokens.courtSurface)['light'], string>
-type Shadows = { card: string; container: string; popover: string; raised: string }
+type Shadows = { card: string; container: string; control: string; popover: string; raised: string }
 type TypeScale = { size: number; weight: number; lineHeight: number; letterSpacing?: string }
 
 /* eslint-disable @typescript-eslint/consistent-type-definitions -- MUI theme augmentation merges only through interfaces */
@@ -29,6 +29,7 @@ declare module '@mui/material/styles' {
     stripe: string
     courtSurface: CourtSurfaceColors
     raised: string
+    controlDisabled: string
     shadow: Shadows
   }
   interface PaletteOptions {
@@ -44,6 +45,7 @@ declare module '@mui/material/styles' {
     stripe?: string
     courtSurface?: CourtSurfaceColors
     raised?: string
+    controlDisabled?: string
     shadow?: Shadows
   }
   interface TypographyVariants {
@@ -126,6 +128,7 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
       stripe: mockupTokens.stripe[mode],
       courtSurface: mockupTokens.courtSurface[mode],
       raised: color.raised,
+      controlDisabled: mockupTokens.color[mode].controlDisabled,
       shadow: {
         card: mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark,
         // Cards, lists and tables: in light mode the card shadow alone barely parts white from the canvas (owner), so
@@ -134,6 +137,8 @@ const scheme = (mode: Scheme, accent: SchemePaletteDto) => {
           mode === 'light'
             ? `0 0 0 ${px(mockupTokens.space.hairline)} ${color.border}, ${tokens.shadow.cardLight}`
             : tokens.shadow.cardDark,
+        // A button without an accent fill: canvas and surface are too close to part it from what is behind it.
+        control: `inset 0 0 0 ${px(mockupTokens.space.hairline)} ${mockupTokens.color[mode].controlEdge}`,
         popover: `${mockupTokens.shadow.popover}, ${mode === 'light' ? tokens.shadow.cardLight : tokens.shadow.cardDark}`,
         // Every floating surface (popover, menu, picker): a drop shadow plus a hairline edge, so it lifts off a card.
         raised: `${mode === 'light' ? tokens.shadow.raisedLight : tokens.shadow.raisedDark}, inset 0 0 0 ${px(mockupTokens.space.hairline)} ${color.raisedEdge}`,
@@ -229,9 +234,18 @@ export const createAppTheme = (
             borderRadius: px(mockupTokens.space.controlRadius),
             ...scale(tokens.type.label),
           }),
+          // Disabled still reads as a button: its edge and a fill of its own, the words muted but legible.
+          contained: ({ theme }) => ({
+            '&.Mui-disabled': {
+              backgroundColor: theme.vars.palette.controlDisabled,
+              color: theme.vars.palette.text.secondary,
+              boxShadow: theme.vars.palette.shadow.control,
+            },
+          }),
           text: ({ theme }) => ({
             color: theme.vars.palette.accentInk,
             '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+            '&.Mui-disabled': { color: theme.vars.palette.text.secondary },
           }),
         },
       },

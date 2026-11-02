@@ -28,6 +28,8 @@
 | `text-muted` | `#5B6B7A` | Secondary text, captions |
 | `border` | `#E3E8ED` | Rare hairlines, such as dividers in dense tables (call) |
 | `shadow-card` | `0 1px 2px rgba(20,32,43,.06)` | Card lift: barely visible |
+| `control-edge` | `#7E8C99` | The 1 px inset edge of a button without an accent fill: at least 3:1 on every surface (owner, 2026-11-02) |
+| `control-disabled` | `#EEF1F4` | A disabled button's fill, under `text-muted` at least 4.5:1 (owner, 2026-11-02) |
 | `raised` | `#FFFFFF` | Floating surfaces: popovers, dropdowns, menus, date and time pickers (owner, 2026-10-30) |
 | `raised-edge` | `#DCE2E8` | The 1 px inset hairline around a raised surface (owner, 2026-10-30) |
 | `shadow-raised` | `0 18px 40px -18px rgba(20,32,43,.45)` | Under a raised surface, with the hairline (owner, 2026-10-30) |
@@ -42,6 +44,8 @@
 | `text-muted` | `#93A2B0` | Secondary text |
 | `border` | `rgba(255,255,255,.08)` | Rare hairlines (call) |
 | `shadow-card` | `inset 0 0 0 1px rgba(255,255,255,.05)` | Cards are edged, not shadowed |
+| `control-edge` | `#7C8B99` | The 1 px inset edge of a button without an accent fill: at least 3:1 on every surface (owner, 2026-11-02) |
+| `control-disabled` | `#28323D` | A disabled button's fill, under `text-muted` at least 4.5:1 (owner, 2026-11-02) |
 | `raised` | `#1F2A36` | Floating surfaces: one step lighter than `surface`, so a popover over a card reads as above it (owner, 2026-10-30) |
 | `raised-edge` | `rgba(255,255,255,.12)` | The 1 px inset hairline around a raised surface (owner, 2026-10-30) |
 | `shadow-raised` | `0 18px 40px -14px rgba(0,0,0,.65)` | Under a raised surface, with the hairline (owner, 2026-10-30) |
@@ -232,7 +236,7 @@ Strokes and radii are in the 120 × 60 viewBox; the owner's ratio is 52 × 26 on
 - **Every floating panel uses the elevated surface** (owner, 2026-10-31): popovers, dropdowns, menus, pickers, search results, hover cards and the floating booking summary all take `raised`, the `raised-edge` hairline and `shadow-raised`, in both themes, never `surface`.
 - **Settings forms autosave per field** (owner, 2026-10-30): a field shows a loader, then a check, or an X with the error in a tooltip; no dirty badge, no "Uložit změny" button. Dialogs keep an explicit confirm. The status takes no layout space (owner, 2026-10-31): the control ends on the row's right edge as if there were no status, and nothing moves when it fades in or out. It sits just left of the control, vertically centred; on a phone, left of a stepper, a toggle or "Upravit", in the label's line; inside a cell at its start, except the benefit-card name, whose text can fill it and which has it left of the cell; on a card title at the title row's end; after the last word of a sentence that flows on (retention). The X keeps its tooltip and 44 px target.
 - **No explainer cards and no KPI or stat tiles** (owner, 2026-10-30): a concept is at most one caption; a number is at most an inline count.
-- **Buttons:** one filled accent button per view; secondary buttons are `surface` with text in `text`; tertiary are text-only in `accent`.
+- **Buttons:** one filled accent button per view; secondary buttons are `surface` with text in `text` and the `control-edge` (owner, 2026-11-02: canvas and surface are too close for a fill alone); a disabled button keeps the edge on `control-disabled` with `text-muted` words; tertiary are text-only in `accent`.
 - **Chips** (dates, filters): `surface` at rest, filled `accent` when selected.
 - **Inputs:** `surface`, `radius`, 52 px tall, a 1.5 px `accent` ring on focus.
 - **Icons:** outline style, 1.5 px stroke, rounded joins, 20 px in text and 24 px standalone, in `text` or `text-muted`.

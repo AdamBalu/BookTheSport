@@ -108,8 +108,8 @@ export const RowActions = styled('div')(({ theme }) => ({
 export const FlatSecondaryButton = styled(Button)(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.paper,
   color: theme.vars.palette.text.primary,
-  boxShadow: theme.vars.palette.shadow.card,
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  boxShadow: theme.vars.palette.shadow.control,
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint, boxShadow: theme.vars.palette.shadow.control },
 }))
 
 // Mockup .btn.block at the drawn 64 px: the one action of the result; once done it calms into the success tint.
@@ -125,12 +125,9 @@ export const UndoButton = styled(Button)({ alignSelf: 'flex-start' })
 
 export const StepperValue = styled(Typography)({ flex: 1, textAlign: 'center' })
 
-// Mockup .card.flat .btn.secondary: on the canvas fill a stepper's buttons take the paper and the card shadow.
+// Mockup .card.flat .btn.secondary: on the canvas fill a stepper's buttons take the paper.
 export const StepperOnFlat = styled('div')(({ theme }) => ({
-  '& button, & button.Mui-disabled': {
-    backgroundColor: theme.vars.palette.background.paper,
-    boxShadow: theme.vars.palette.shadow.card,
-  },
+  '& button, & button.Mui-disabled': { backgroundColor: theme.vars.palette.background.paper },
   '& button:hover': { backgroundColor: theme.vars.palette.accentTint },
 }))
 

@@ -3,7 +3,6 @@ import { styled, type Theme } from '@mui/material/styles'
 
 import { enterAnimation, motion } from 'src/app/motion'
 import { layout } from 'src/app/theme'
-import { mockupTokens } from 'src/app/tokens'
 
 import { Button } from './Button'
 
@@ -76,20 +75,17 @@ export const ExtraAction = styled('div')({ display: 'flex', marginRight: 'auto' 
 export const SecondaryButton = styled(Button)(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
   color: theme.vars.palette.text.primary,
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
+  boxShadow: theme.vars.palette.shadow.control,
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint, boxShadow: theme.vars.palette.shadow.control },
 }))
 
 // Mockup .dialog .btn.danger: the canvas fill in the danger colour, the danger tint on hover (Odebrat, Smazat);
-// refused, it stays that button at reduced strength (.bk-off).
+// refused, it takes every disabled button's look.
 export const DangerButton = styled(Button)(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
   color: theme.vars.palette.error.main,
-  '&:hover': { backgroundColor: theme.vars.palette.dangerTint },
-  '&.Mui-disabled': {
-    backgroundColor: theme.vars.palette.background.default,
-    color: theme.vars.palette.error.main,
-    opacity: mockupTokens.space.disabledOpacity,
-  },
+  boxShadow: theme.vars.palette.shadow.control,
+  '&:hover': { backgroundColor: theme.vars.palette.dangerTint, boxShadow: theme.vars.palette.shadow.control },
 }))
 
 // A dialog whose width the mockup sets itself (.dialog style="width:…"); without one the theme's 520 px.

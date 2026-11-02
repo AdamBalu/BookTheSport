@@ -1,11 +1,9 @@
 import { styled } from '@mui/material/styles'
 
 import { px } from 'src/app/theme'
-import { mockupTokens, tokens } from 'src/app/tokens'
+import { tokens } from 'src/app/tokens'
 
 import { Button } from './Button'
-
-const { space } = mockupTokens
 
 export const Row = styled('div')(({ theme }) => ({ display: 'flex', alignItems: 'center', gap: theme.spacing(6) }))
 
@@ -16,10 +14,6 @@ export const StepButton = styled(Button)(({ theme }) => ({
   paddingInline: 0,
   backgroundColor: theme.vars.palette.background.default,
   color: theme.vars.palette.text.primary,
-  '&:hover': { backgroundColor: theme.vars.palette.accentTint },
-  '&.Mui-disabled': {
-    backgroundColor: theme.vars.palette.background.default,
-    color: theme.vars.palette.text.primary,
-    opacity: space.disabledOpacity,
-  },
+  boxShadow: theme.vars.palette.shadow.control,
+  '&:hover': { backgroundColor: theme.vars.palette.accentTint, boxShadow: theme.vars.palette.shadow.control },
 }))

@@ -66,6 +66,7 @@ export const Actions = styled('div', { shouldForwardProp: (prop) => prop !== 'sh
 export const ConfirmButton = styled(Button)(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
   color: theme.vars.palette.error.main,
-  '&:hover': { backgroundColor: theme.vars.palette.dangerTint },
+  boxShadow: theme.vars.palette.shadow.control,
+  '&:hover': { backgroundColor: theme.vars.palette.dangerTint, boxShadow: theme.vars.palette.shadow.control },
   '& .done': { display: 'inline-flex', alignItems: 'center', gap: theme.spacing(4), ...enterAnimation(motion.rise) },
 }))

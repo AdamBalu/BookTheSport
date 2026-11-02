@@ -89,6 +89,10 @@ export const mockupTokens = {
   color: {
     light: {
       accentStrong: '#0B5E54',
+      // A secondary button's 1 px edge: at least 3:1 on every surface a button sits on (design language 2.1).
+      controlEdge: '#7E8C99',
+      // A disabled button's fill: the muted text keeps at least 4.5:1 on it.
+      controlDisabled: '#EEF1F4',
       warningTint: '#FBF3E4',
       dangerTint: '#FBECEA',
       successSoft: '#E8F5EE',
@@ -96,6 +100,8 @@ export const mockupTokens = {
     },
     dark: {
       accentStrong: '#7FD6C8',
+      controlEdge: '#7C8B99',
+      controlDisabled: '#28323D',
       warningTint: '#33291A',
       dangerTint: '#3A1F1F',
       successSoft: '#14302A',

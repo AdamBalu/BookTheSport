@@ -12,14 +12,14 @@
   --ease:cubic-bezier(.22,1,.36,1);--enter:470ms;--stagger:45ms;--rise:6px;--state:300ms;--track-in:60ms;--track-out:120ms;--press:140ms;--exit:160ms;
 }
 :root,[data-theme="light"]{
-  --bg:#F7F9FB;--paper:#FFFFFF;--text:#14202B;--text-secondary:#5B6B7A;--divider:#E3E8ED;
+  --bg:#F7F9FB;--paper:#FFFFFF;--text:#14202B;--text-secondary:#5B6B7A;--divider:#E3E8ED;--control-edge:#7E8C99;--control-disabled:#EEF1F4;
   --primary:#0F7C6E;--on-primary:#FFFFFF;--primary-tint:#EEF7F5;--success-tint:#E3F4F0;--primary-strong:#0B5E54;
   --success:#1E8E5A;--warning:#B7791F;--danger:#C2413A;
   --warning-tint:#FBF3E4;--danger-tint:#FBECEA;--success-soft:#E8F5EE;
   --shadow-card:0 1px 2px rgba(20,32,43,.06);--scrim:rgba(20,32,43,.32);--stripe:rgba(20,32,43,.05);
 }
 [data-theme="dark"]{
-  --bg:#0E141A;--paper:#17202A;--text:#E8EEF3;--text-secondary:#93A2B0;--divider:rgba(255,255,255,.08);
+  --bg:#0E141A;--paper:#17202A;--text:#E8EEF3;--text-secondary:#93A2B0;--divider:rgba(255,255,255,.08);--control-edge:#7C8B99;--control-disabled:#28323D;
   --primary:#35B3A1;--on-primary:#06201C;--primary-tint:#13302D;--success-tint:#123A33;--primary-strong:#7FD6C8;
   --success:#4CC38A;--warning:#E0A84B;--danger:#F07167;
   --warning-tint:#33291A;--danger-tint:#3A1F1F;--success-soft:#14302A;
@@ -1273,6 +1273,9 @@ h1.bk-sport{display:flex;min-width:0}
 .py-rowact.py-nowrap,.py-act .py-rowact{flex-wrap:nowrap}
 .py-drawer .btn.secondary{background:var(--bg);box-shadow:none}
 .py-drawer .btn.secondary:hover{background:var(--primary-tint)}
+/* every button without an accent fill has its edge, whatever surface it sits on (owner, 2026-11-02) */
+.btn.secondary,.btn.danger,.btn[disabled]:not(.text):not(.link){box-shadow:inset 0 0 0 1px var(--control-edge)!important}
+.btn[disabled]:not(.text):not(.link){background:var(--control-disabled);color:var(--text-secondary);opacity:1}
 .py-setup{display:flex;align-items:center;gap:var(--gap);min-height:52px}
 .py-setup+.py-setup{box-shadow:0 -1px 0 var(--divider)}
 .py-rg{display:grid;grid-template-columns:minmax(0,1fr) 200px 88px;gap:var(--gap);align-items:center}
