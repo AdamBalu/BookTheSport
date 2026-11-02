@@ -38,6 +38,7 @@
   "reception-move.spec.ts": 100682,
   "reception-new-booking.spec.ts": 87232,
   "self-check-in.spec.ts": 127383,
+  "sport-presets.spec.ts": 110000,
   "staff-phone-nav.spec.ts": 30694,
   "staff.spec.ts": 77133,
   "support-access.spec.ts": 60816

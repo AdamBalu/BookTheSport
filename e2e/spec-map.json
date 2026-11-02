@@ -130,6 +130,14 @@
     "admin-opening-hours.spec.ts": ["web/src/features/opening-hours/**", "api/src/catalogue/**"],
     "admin-price-lists.spec.ts": ["web/src/features/price-lists/**", "api/src/pricing/**", "e2e/web/support/pricing.ts"],
     "admin-resources.spec.ts": ["web/src/features/catalogue/**", "api/src/catalogue/**"],
+    "sport-presets.spec.ts": [
+      "web/src/features/catalogue/**",
+      "web/src/components/icons/**",
+      "web/src/components/motion/useLoaderVariant.ts",
+      "web/src/utils/surfaceLabel.ts",
+      "api/src/catalogue/**",
+      "api/src/centre/centre-context.service.ts"
+    ],
     "benefit-cards.spec.ts": [
       "web/src/features/benefit-cards/**",
       "api/src/benefit-cards/**",
