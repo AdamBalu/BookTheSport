@@ -610,6 +610,11 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T7: a product only the web sells leaves `GET /site/public/products` with Online platby off, beyond the plan's "both false: out". The desk can't sell it, and the tile would read "Koupíte na recepci" of something nobody can buy. So `onlinePurchase: false` always means the desk sells it, and T13 can rely on that.
 - T7: the list's order is `kind` ascending, the native enum's declared order (`pass`, `membership`, `gift_voucher`), then the catalogue order. A new kind declares its place there.
 - T7: `entryCode`'s write also carries `LIVE_PROFILE`, and a null on the re-read answers `PROFILE_NOT_FOUND`: a profile merged or erased after the first read gets no code. `updatedBy` is the account id, as every write in `MeService`. No audit row: the code isn't data anyone edits, and `entry_view` already logs its use.
+- T8: today's two entries belong to two extra profiles, Ondřej Malý (from a pass) and Karolína Veselá (on a membership). §13 names three profiles, but an entry today would turn `test-customer`'s, Hana's or Filip's scan into `already_today`.
+- T8: the three seeded profiles and the two extras hold fixed entry tokens, `STENA_ENTRY_CODES`, of the shape `POST /me/entry-code` makes. A desk check needs no phone, and `/me/entry-code` answers the stored one. A re-seed writes them back.
+- T8: `stena` is on the simulator's second merchant, as two centres on one merchant isn't a state the product has. Company and series `STE-…`, `SFA…`, `SOD…`. Beyond §13: a tagline, an address, a phone and 8–22 hours every day, since §9.2's home keeps the info card.
+- T8: `seedCentres` writes all eight flags on every run, so a switch a tester flipped goes back as any seeded row does.
+- T8: `SEED_COUNTERS` (`prisma/seed/seed-counts.ts`) is what `npm run seed` prints, one counter per table, so the spec pins the same counters per centre. The table was taken from main's code at a frozen 2026-11-02T10:00Z: jih's counts follow the clock (attendance and events by the hour), so the spec freezes that instant.
 
 ### Deviations
 
@@ -645,6 +650,11 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T6: `ErrorCodeEnum.ENTRY_NOT_UNDOABLE`'s `errors.*` copy and the audit log's `View.entry_view` label and icon are in the web now, as the audit action's type and `errors` map move with the spec. Not in the plan's file list. `docs/spec.md` CHK-5, PAS-2 had landed in T1.
 - T6: `test/products/entries` joins `jest-e2e-pg.json`'s list, or the plan's `test:e2e:pg` run finds nothing.
 - T7: beyond the plan's list: `src/products/holdings/holdings.service.ts` (`getOnSaleToGuests`, as `kindsOn` and `isOnSale` are outside the products surface), `src/customer/me.service.ts`, `me.dto.ts`, `config.ts`, `src/site/config.ts`, `site.module.ts` (imports `ProductsModule`), `test/auth/route-access-inventory.e2e-spec.ts`, and T2's promised `@Public()` case in `test/centre/module-refusal.e2e-spec.ts`. `PublicSiteMapper` has its own `KINDS`, as `holdings.mapper` is outside the surface.
+- T8: `identities.seed.ts` keeps its profiles and staff; `stena`'s are written by `stena.seed.ts`, or every spec that runs `seedIdentities` would see `test-reception` at a second centre. It gains `staffMemberHere`, as `loadActors` and `customers.seed`'s `staffOf` read `test-reception` by login only, and an owner who is a superuser (PGlite) then picks up `stena`'s row and fails a re-seed on a foreign key. `student-status.seed` gains its `centreId` for the same reason.
+- T8: `booking.seed.ts` changes only for `staffMemberHere`: `stena`'s ids aren't in `CATALOGUE_IDS`, so `seedJihRules`' list doesn't see them.
+- T8: `STENA_IDS` has no `passes`: a pass comes out of a real sale, with a generated id. Read it by holder and product. It adds `groups`, `gatewayAccount`, `schedule` and `entryRequests`.
+- T8: beyond the plan's list: `seed-counts.ts`, `site.seed.ts`, `catalogue.seed.ts` (exports, an optional `bookable`), `payments.seed.ts` (`seedTestGateway`, exports), `student-status.seed.ts`, `customers.seed.ts`, `test/payments/seed-all.ts`, and a comment in `e2e/web/specs/platform-centres.spec.ts`. `suspended-centre`, `centre-context`, `centre-offers` pin no list of centres and needed no change. `centre-modules`' `SEEDED_SLUGS` stays the five with everything on; `stena-seed` pins the sixth.
+- T8: the testing guide's "Centrum bez rezervací" says the screens land with the web tasks. T15 or T16 removes that sentence.
 
 ### Tradeoffs
 

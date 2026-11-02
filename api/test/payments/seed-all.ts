@@ -14,6 +14,7 @@ import { seedCoveredSportsPricing, seedPricing } from '../../prisma/seed/pricing
 import { clearProductHoldings, seedProducts } from '../../prisma/seed/products.seed'
 import { seedReception } from '../../prisma/seed/reception.seed'
 import { seedSite } from '../../prisma/seed/site.seed'
+import { seedStena } from '../../prisma/seed/stena.seed'
 import { seedStudentStatus } from '../../prisma/seed/student-status.seed'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 
@@ -38,4 +39,5 @@ export async function seedAll(db: ExtendedPrismaClient): Promise<void> {
   await seedPayments(db)
   await seedCredit(db)
   await seedProducts(db)
+  await seedStena(db)
 }

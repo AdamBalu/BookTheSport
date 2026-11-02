@@ -45,7 +45,7 @@ import { CENTRE_IDS } from './centres.seed'
 import { desk, inCentre, seedDeskProfile, Tx } from './customers.seed'
 import { clearSeededLedger } from './ledger.seed'
 import { markOtherReminders } from './notifications.seed'
-import { closeMails, fixedPrice, issuingFor, JIH_SERIES, SilentMail } from './payments.seed'
+import { closeMails, fixedPrice, issuingFor, JIH_SERIES, SeriesPlan, SilentMail } from './payments.seed'
 import { PEOPLE_IDS, PRODUCT_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 import { resetDeskProfiles } from './reception.seed'
@@ -181,7 +181,7 @@ async function clearHoldings(tx: Tx, centreId: string): Promise<void> {
  * seed then runs as if no holding existed, so a member's price or a settled booking never leaks into what they write.
  */
 export async function clearProductHoldings(client: ExtendedPrismaClient): Promise<void> {
-  for (const centreId of [CENTRE_IDS.jih, CENTRE_IDS.sever])
+  for (const centreId of [CENTRE_IDS.jih, CENTRE_IDS.sever, CENTRE_IDS.stena])
     await inCentre(client, centreId, (tx) => clearHoldings(tx, centreId), 120_000)
 }
 
@@ -195,10 +195,10 @@ const NOT_A_MEMBERSHIP = {
   freeMinutesPerPeriod: null,
 } as const
 
-const passValues = (
+export const passValues = (
   name: string,
   priceMinor: number,
-  validityMonths: number,
+  validityMonths: number | null,
   extra: { soldOnline?: boolean; vatRateBp?: number } = {},
 ): ProductValues => ({
   kind: ProductKind.pass,
@@ -228,11 +228,12 @@ const voucherValues = (name: string, priceMinor: number): ProductValues => ({
   soldAtDesk: true,
 })
 
-const membershipValues = (
+export const membershipValues = (
   name: string,
   priceMinor: number,
   periodMonths: number,
   extra: { horizonDays: number; freeTimeActivityId: string; freeMinutesPerPeriod: number } | null,
+  grantsGroupId = PRICING_IDS.groups.clenove,
 ): ProductValues => ({
   kind: ProductKind.membership,
   status: ProductStatus.active,
@@ -242,7 +243,7 @@ const membershipValues = (
   validityMonths: null,
   validUntilDate: null,
   periodMonths,
-  grantsGroupId: PRICING_IDS.groups.clenove,
+  grantsGroupId,
   horizonDays: extra?.horizonDays ?? null,
   freeTimeActivityId: extra?.freeTimeActivityId ?? null,
   freeMinutesPerPeriod: extra?.freeMinutesPerPeriod ?? null,
@@ -257,12 +258,12 @@ interface ItemSeed {
   minutesPerUse: number
 }
 
-const hourly = (activityId: string, uses: number): ItemSeed => ({ activityId, uses, minutesPerUse: 60 })
+export const hourly = (activityId: string, uses: number): ItemSeed => ({ activityId, uses, minutesPerUse: 60 })
 
 const MIX_8_ITEMS: readonly ItemSeed[] = [hourly(ACT.squash, 5), hourly(I.sauna, 1), hourly(ACT.tenis, 2)]
 
 /** A person's change to a seeded product goes back on a reseed; the items are written again, nothing names them. */
-async function writeProduct(
+export async function writeProduct(
   tx: Tx,
   centreId: string,
   id: string,
@@ -470,7 +471,7 @@ function productBookings(today: LocalDate, court: (activityId: string, name: str
   ]
 }
 
-interface Context {
+export interface Context {
   tx: Tx
   centreId: string
   today: LocalDate
@@ -486,7 +487,7 @@ interface Context {
   mails: SilentMail[]
 }
 
-const daysAgo = (ctx: Context, days: number): Date => instantAt(addDays(ctx.today, -days), H(10), ctx.timezone)
+export const daysAgo = (ctx: Context, days: number): Date => instantAt(addDays(ctx.today, -days), H(10), ctx.timezone)
 
 async function receiptOf(ctx: Context, payment: { id: string; customerProfileId: string }): Promise<void> {
   ctx.mails.push({
@@ -497,7 +498,7 @@ async function receiptOf(ctx: Context, payment: { id: string; customerProfileId:
 }
 
 /** A desk sale in the past, as `DeskProductSalesService` writes it: the order, the holding, the money, its receipt. */
-async function sell(
+export async function sell(
   ctx: Context,
   productId: string,
   profileId: string,
@@ -533,7 +534,7 @@ async function sell(
   return sold.lineId
 }
 
-const passOfLine = async (ctx: Context, lineId: string): Promise<string> => {
+export const passOfLine = async (ctx: Context, lineId: string): Promise<string> => {
   const { id } = await ctx.tx.pass.findFirstOrThrow({ where: { orderLineId: lineId }, select: { id: true } })
   return id
 }
@@ -621,7 +622,7 @@ async function coverPlayed(
 }
 
 /** The day a period must start on to end on `lastDay`; the clamp at a month's end can move it by a day or two. */
-function saleDayEndingOn(lastDay: LocalDate, months: number): LocalDate {
+export function saleDayEndingOn(lastDay: LocalDate, months: number): LocalDate {
   const first = addDays(subtractMonths(lastDay, months), -2)
   const candidates = [0, 1, 2, 3, 4].map((n) => addDays(first, n))
   return candidates.find((day) => periodEnd(day, months) === lastDay) ?? addDays(first, 3)
@@ -702,6 +703,35 @@ async function seedEva(ctx: Context): Promise<void> {
   })
 }
 
+/** What a seeded sale goes through: the services a desk sale runs, numbering in the seed's own order. */
+export async function saleContext(
+  tx: Tx,
+  centreId: string,
+  { now, reception, series }: { now: Date; reception: Context['reception']; series: SeriesPlan },
+): Promise<Context> {
+  const { timezone } = await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: { timezone: true } })
+  const ledger = new LedgerService()
+  const posting = new PaymentPostingService(ledger)
+  // A sale's grant only takes the shared configuration lock from its scope, and a seed has no one to race.
+  const scope = { lockSharedOn: () => Promise.resolve() }
+  const groups = new GroupMembershipsService(scope as never, null as never, null as never, null as never)
+  return {
+    tx,
+    centreId,
+    today: todayIn(timezone, now),
+    timezone,
+    now,
+    reception,
+    sales: new ProductSalesService(new OrdersService(), ledger, groups),
+    posting,
+    ledger,
+    uses: new PassUsesService(ledger),
+    spends: new VoucherSpendService(ledger, posting),
+    issuing: await issuingFor(tx, centreId, series),
+    mails: [],
+  }
+}
+
 async function seedJihProducts(tx: Tx, centreId: string, now: Date): Promise<void> {
   const { timezone, currency } = await tx.centre.findUniqueOrThrow({
     where: { id: centreId },
@@ -719,26 +749,7 @@ async function seedJihProducts(tx: Tx, centreId: string, now: Date): Promise<voi
   )
   await writeBookings(tx, centreId, all, OWNED, orderIdOf, now)
 
-  const ledger = new LedgerService()
-  const posting = new PaymentPostingService(ledger)
-  // A sale's grant only takes the shared configuration lock from its scope, and a seed has no one to race.
-  const scope = { lockSharedOn: () => Promise.resolve() }
-  const groups = new GroupMembershipsService(scope as never, null as never, null as never, null as never)
-  const ctx: Context = {
-    tx,
-    centreId,
-    today,
-    timezone,
-    now,
-    reception: actors.reception,
-    sales: new ProductSalesService(new OrdersService(), ledger, groups),
-    posting,
-    ledger,
-    uses: new PassUsesService(ledger),
-    spends: new VoucherSpendService(ledger, posting),
-    issuing: await issuingFor(tx, centreId, JIH_SERIES),
-    mails: [],
-  }
+  const ctx = await saleContext(tx, centreId, { now, reception: actors.reception, series: JIH_SERIES })
   await seedTestCustomer(ctx)
   await seedTrusted(ctx)
   await seedEva(ctx)

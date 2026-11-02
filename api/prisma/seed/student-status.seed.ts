@@ -25,7 +25,7 @@ export async function seedStudentStatus(client: ExtendedPrismaClient): Promise<v
     await resetDeskProfiles(tx, [LUCIE.id])
     const { timezone } = await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: { timezone: true } })
     const { id: grantedByStaffId } = await tx.staffMember.findFirstOrThrow({
-      where: { userAccount: { keycloakSubject: TEST_IDENTITIES['test-reception'].subject } },
+      where: { centreId, userAccount: { keycloakSubject: TEST_IDENTITIES['test-reception'].subject } },
       select: { id: true },
     })
     const today = todayIn(timezone, now)

@@ -66,6 +66,8 @@ interface ActivitySeed {
   defaultPickMode: BookingPickMode
   /** Null: a custom sport. */
   sportPreset: SportPreset | null
+  /** Unset: as the schema's default, a service that takes bookings. */
+  bookable?: boolean
 }
 
 interface ResourceSeed {
@@ -95,7 +97,7 @@ interface ExceptionSeed {
   hours: { opensMinute: number; closesMinute: number } | null
 }
 
-interface CatalogueSeed {
+export interface CatalogueSeed {
   centreId: string
   activities: ActivitySeed[]
   resources: ResourceSeed[]
@@ -107,7 +109,7 @@ interface CatalogueSeed {
   closure: { id: string; resourceId: string; reason: string } | null
 }
 
-const activity = (
+export const activity = (
   activityId: string,
   name: string,
   [slotMinutes, minMinutes, maxMinutes]: [number, number, number],
@@ -286,7 +288,7 @@ function nextWednesday(timezone: string): LocalDate {
 }
 
 /** Upserts the rows by fixed id (archive and soft delete undone) and replaces each parent's children. */
-async function seedCentreCatalogue(tx: Tx, seed: CatalogueSeed, timezone: string): Promise<void> {
+export async function seedCentreCatalogue(tx: Tx, seed: CatalogueSeed, timezone: string): Promise<void> {
   const { centreId } = seed
   for (const [sortOrder, a] of seed.activities.entries()) {
     const values = {

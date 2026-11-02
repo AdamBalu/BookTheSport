@@ -115,6 +115,8 @@
         "http://skript.localhost:4173/*",
         "http://vychod.localhost:5173/*",
         "http://vychod.localhost:4173/*",
+        "http://stena.localhost:5173/*",
+        "http://stena.localhost:4173/*",
         "http://platform.localhost:5173/*",
         "http://platform.localhost:4173/*"
       ],
@@ -123,7 +125,7 @@
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*##http://jih.localhost:5173/*##http://jih.localhost:4173/*##http://sever.localhost:5173/*##http://sever.localhost:4173/*##http://skript.localhost:5173/*##http://skript.localhost:4173/*##http://vychod.localhost:5173/*##http://vychod.localhost:4173/*##http://platform.localhost:5173/*##http://platform.localhost:4173/*"
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:4173/*##http://localhost:8081/*##http://jih.localhost:5173/*##http://jih.localhost:4173/*##http://sever.localhost:5173/*##http://sever.localhost:4173/*##http://skript.localhost:5173/*##http://skript.localhost:4173/*##http://vychod.localhost:5173/*##http://vychod.localhost:4173/*##http://stena.localhost:5173/*##http://stena.localhost:4173/*##http://platform.localhost:5173/*##http://platform.localhost:4173/*"
       },
       "protocolMappers": [
         {

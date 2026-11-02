@@ -5,7 +5,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 ## 1. Before you start
 
 - **Live copy.** Open `http://jih.localhost:4173` in Chrome or Edge. This is the demo centre "Sportcentrum Jih", in Czech.
-  - Other centres: `http://sever.localhost:4173` (English, EUR), `http://skript.localhost:4173` (a name with `<script>`, a security test) and `http://vychod.localhost:4173` ("Bowling Východ", no racket sport).
+  - Other centres: `http://sever.localhost:4173` (English, EUR), `http://skript.localhost:4173` (a name with `<script>`, a security test), `http://vychod.localhost:4173` ("Bowling Východ", no racket sport) and `http://stena.localhost:4173` ("Boulder Stěna", no reservations; see "Centrum bez rezervací" below).
   - Platform console: `http://platform.localhost:4173`.
 - **Accounts.** Every test account's password is the same as its user name, for example `test-customer` / `test-customer`.
 - **Staff sign-in needs a code from an authenticator app.** This is a one-time setup:
@@ -565,6 +565,30 @@ As `test-customer`, Squash on any day a week or more ahead, up to the booking wi
 - [ ] **Platform console:** the centre reads "Před spuštěním", the filter of the same name finds it, and its only status action is "Pozastavit".
 - [ ] **Imported data at the desk:** a profile reads "Importovaný profil · od …" under its contact line. A past imported booking's panel has "Zaplaceno ve starém systému za objednávku", the whole order's sum on each of its bookings.
 - [ ] **Audit log, as `test-centre-admin`:** the import's steps read in words ("Krok: Ověření zapsaných dat"), never as a raw token.
+
+### Centrum bez rezervací ("Boulder Stěna", on `http://stena.localhost:4173`)
+
+Rezervace, Poukazy a slevové kódy, Kredit and Benefitní karty are off here; Permanentky, Online platby, Studentský status and Check-in are on. Every other centre has everything on. The screens that follow these switches land with this card's web tasks: until then this centre still shows the full menu, and only "What it holds" below is true.
+
+**What it holds:**
+
+- **Services:** Bouldering and Lezení na laně, neither bookable. No courts and no price lists.
+- **On sale:** "10 vstupů" (10× Bouldering, 1 900 Kč, 6 months, online and at reception), "1 vstup" (1× Bouldering, 220 Kč, no time limit, at reception only), "Měsíční členství" (1 490 Kč).
+- **`test-customer`:** "10 vstupů" with 7 of 10 left, and a verified student status for another 200 days.
+- **`test-reception`, `test-centre-admin`:** staff here too, with the same app codes as at Jih.
+- **At reception, with no account:** Hana Nová (a pass ending in 5 days and Měsíční členství), Filip Konečný (only a pass that ended 10 days ago), and today's two earlier entries: Ondřej Malý from "10 vstupů" and Karolína Veselá on Měsíční členství.
+
+**Where to look, once the web tasks are in:**
+
+- [ ] **Signed out:** the home page has "Koupit" instead of "Rezervovat", with the three products. "1 vstup" reads "Koupíte na recepci". Under the tiles, one line says student status is verified at reception. No link anywhere offers a booking.
+- [ ] **As `test-customer`:** no calendar and no booking item in the navigation; the entry code is on the phone. Buying "10 vstupů" online goes through the test gateway and adds a pass.
+- [ ] **As `test-reception`:** the app opens on the entry desk with today's two entries. Choosing a customer or scanning a code gives one of:
+  - `test-customer`: an entry is taken at once, and 6 of 10 are left. "Vrátit vstup" gives it back the same day.
+  - Hana Nová: asks what to take, with the membership first.
+  - Filip Konečný: nothing to take, and says which pass ended when.
+  - Ondřej Malý: says the entry was already taken today.
+- [ ] **As `test-platform-admin`:** the console lists Boulder Stěna with "Vypnuto: Rezervace, Poukazy a slevové kódy, Kredit, Benefitní karty". No off module reads "Vypnuto, ale".
+- [ ] **Fresh demo data:** `npm run seed` gives all of this back, including any entries you took today.
 
 ## 3. Coming next (not testable yet)
 

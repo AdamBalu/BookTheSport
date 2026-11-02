@@ -68,13 +68,14 @@ const OWNED: readonly string[] = [
   I.anonymisedFee,
 ]
 
-/** The simulator's first merchant (`FAKE_COMGATE_ACCOUNTS`). Nothing real has it. */
-const SEEDED_MERCHANT = { merchantId: 'fake-merchant-1', secret: 'fake-secret-1-not-real' } as const
+/** The simulator's merchants (`FAKE_COMGATE_ACCOUNTS`). Nothing real has them. */
+const JIH_MERCHANT = { merchantId: 'fake-merchant-1', secret: 'fake-secret-1-not-real' } as const
+export const STENA_MERCHANT = { merchantId: 'fake-merchant-2', secret: 'fake-secret-2-not-real' } as const
 /** `.example.env`'s keyring entry, which Joi refuses in stage and production: a seeded secret opens only with it. */
 const SEEDED_KEY_REF = 'dev-placeholder'
 const SEEDED_KEY = 'REVWLU9OTFktUEFZTUVOVC1LRVktTk9ULVNFQ1JFVCE='
 
-type SeriesPlan = Readonly<Record<BillingDocumentKind, { pattern: string; first: number }>>
+export type SeriesPlan = Readonly<Record<BillingDocumentKind, { pattern: string; first: number }>>
 
 export const JIH_SERIES: SeriesPlan = {
   [BillingDocumentKind.receipt]: { pattern: 'JIH-{YYYY}-{NNNNNN}', first: 123 },
@@ -87,7 +88,7 @@ const SEVER_SERIES: SeriesPlan = {
   [BillingDocumentKind.credit_note]: { pattern: 'SO{YYYY}-{NNNN}', first: 1 },
 }
 
-interface CompanySeed {
+export interface CompanySeed {
   legalName: string
   ico: string
   dic: string
@@ -187,7 +188,12 @@ class SeededNumbers {
 }
 
 /** The company, and the centre's own patterns over the default series. */
-async function seedCompanyAndSeries(tx: Tx, centreId: string, company: CompanySeed, plan: SeriesPlan): Promise<void> {
+export async function seedCompanyAndSeries(
+  tx: Tx,
+  centreId: string,
+  company: CompanySeed,
+  plan: SeriesPlan,
+): Promise<void> {
   await tx.centreCompany.upsert({ where: { centreId }, create: { centreId, ...company }, update: company })
   for (const kind of Object.values(BillingDocumentKind)) {
     const data = { pattern: plan[kind].pattern }
@@ -208,15 +214,18 @@ export async function issuingFor(
   return { numbers, billing: new BillingService(numbers as unknown as NumberSeriesService, null as never) }
 }
 
-/** Jih on the simulator's first merchant, in test mode. A person's connected account is archived. */
-async function seedJihGateway(tx: Tx, centreId: string, now: Date): Promise<string> {
-  const id = I.gatewayAccount
+/** A centre on a simulator's merchant, in test mode. A person's connected account is archived. */
+export async function seedTestGateway(
+  tx: Tx,
+  centreId: string,
+  { id, merchantId, secret }: { id: string; merchantId: string; secret: string },
+  now: Date,
+): Promise<string> {
   await tx.paymentGatewayAccount.updateMany({
     where: { centreId, archivedAt: null, id: { not: id } },
     data: { archivedAt: now },
   })
   const provider = PaymentProvider.comgate
-  const { merchantId, secret } = SEEDED_MERCHANT
   const config = {
     payments: {
       secretKeys: new Map([[SEEDED_KEY_REF, Buffer.from(SEEDED_KEY, 'base64')]]),
@@ -507,7 +516,7 @@ async function seedJihMoney(tx: Tx, centreId: string, now: Date): Promise<void> 
     today: todayIn(timezone, now),
     reception,
     refundStaff,
-    gatewayAccountId: await seedJihGateway(tx, centreId, now),
+    gatewayAccountId: await seedTestGateway(tx, centreId, { id: I.gatewayAccount, ...JIH_MERCHANT }, now),
   }
   const seeds = moneySeeds(ctx, await courtLookup(tx))
   const actors = await loadActors(tx, seeds)

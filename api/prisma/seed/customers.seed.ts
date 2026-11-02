@@ -17,7 +17,7 @@ import { addDays, fromLocalDate, instantAt, LocalDate, todayIn } from '../../src
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { restoreErasedProfile, TEST_IDENTITIES, TestUsername } from './identities.seed'
+import { restoreErasedProfile, staffMemberHere, TEST_IDENTITIES, TestUsername } from './identities.seed'
 import { clearSeededLedger, postSeededLedger, writeDownCancelledLeftover } from './ledger.seed'
 import { CUSTOMER_IDS, PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
@@ -290,10 +290,7 @@ async function resetStanding(tx: Tx, profileIds: readonly string[]): Promise<voi
 }
 
 async function staffOf(tx: Tx, username: TestUsername): Promise<{ staffId: string; accountId: string }> {
-  const member = await tx.staffMember.findFirstOrThrow({
-    where: { userAccount: { keycloakSubject: TEST_IDENTITIES[username].subject } },
-    select: { id: true, userAccountId: true },
-  })
+  const member = await staffMemberHere(tx, username)
   return { staffId: member.id, accountId: member.userAccountId }
 }
 

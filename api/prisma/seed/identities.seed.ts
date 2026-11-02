@@ -87,6 +87,12 @@ const HOUR_MS = 3_600_000
  */
 export const PENDING_INVITED_AT = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS - HOUR_MS)
 const CONSENTED_AT = new Date('2026-10-01T09:05:00.000Z')
+/** A staff member who accepted the invitation and has signed in. */
+export const ACTIVE_STAFF_DATES = {
+  invitationSentAt: INVITED_AT,
+  activatedAt: ACTIVATED_AT,
+  lastSignInAt: SIGNED_IN_AT,
+} as const
 
 interface StaffSeed {
   username: TestUsername
@@ -162,7 +168,7 @@ const SEVER_STAFF: readonly StaffSeed[] = [
   },
 ]
 
-interface ProfileSeed {
+export interface ProfileSeed {
   /** Fixed id: the upsert key, and stable for tests and fixtures. */
   id: string
   centreId: string
@@ -307,10 +313,14 @@ export async function restoreErasedProfile(tx: Tx, profileId: string): Promise<v
     WHERE id = ${profileId}::uuid AND anonymised_at IS NOT NULL`
 }
 
-async function seedProfile(tx: Tx, profile: ProfileSeed, accountIds: Record<TestUsername, string>): Promise<void> {
+export async function seedProfile(
+  tx: Tx,
+  profile: ProfileSeed,
+  accountIds: Partial<Record<TestUsername, string>>,
+): Promise<void> {
   const { id, centreId, username, person, signUpConsents, ...contact } = profile
   await restoreErasedProfile(tx, id)
-  const data = { ...contact, userAccountId: username ? accountIds[username] : null }
+  const data = { ...contact, userAccountId: username ? (accountIds[username] ?? null) : null }
   await tx.customerProfile.upsert({
     where: { centreId_id: { centreId, id } },
     create: { id, centreId, ...data },
@@ -336,6 +346,18 @@ async function seedProfile(tx: Tx, profile: ProfileSeed, accountIds: Record<Test
       })),
     })
   }
+}
+
+/**
+ * A login's staff row at the transaction's centre. test-reception is staff at two centres, and an owner who is a superuser
+ * bypasses row level security, so `app.centre_id` alone doesn't pick the row.
+ */
+export async function staffMemberHere(tx: Tx, username: TestUsername): Promise<{ id: string; userAccountId: string }> {
+  const [here] = await tx.$queryRaw<{ centreId: string }[]>`SELECT current_setting('app.centre_id') AS "centreId"`
+  return tx.staffMember.findFirstOrThrow({
+    where: { centreId: here?.centreId ?? '', userAccount: { keycloakSubject: TEST_IDENTITIES[username].subject } },
+    select: { id: true, userAccountId: true },
+  })
 }
 
 /**

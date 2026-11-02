@@ -39,7 +39,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { linesFromQuote, OrderLineDraft } from '../../src/sales/orders/order-lines'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { TEST_IDENTITIES, TestUsername } from './identities.seed'
+import { staffMemberHere, TestUsername } from './identities.seed'
 import { clearSeededLedger, postSeededLedger, SeededPaymentFacts, writeDownCancelledLeftover } from './ledger.seed'
 import { PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
@@ -1058,10 +1058,7 @@ export async function loadActors(
     where: { id: { in: [...new Set(seeds.map((s) => s.profileId))] } },
     select: { id: true, userAccountId: true, people: { where: { relation: 'self' }, select: { id: true } } },
   })
-  const reception = await tx.staffMember.findFirstOrThrow({
-    where: { userAccount: { keycloakSubject: TEST_IDENTITIES[receptionist].subject } },
-    select: { id: true, userAccountId: true },
-  })
+  const reception = await staffMemberHere(tx, receptionist)
   return {
     reception: { staffId: reception.id, accountId: reception.userAccountId },
     profiles: new Map(

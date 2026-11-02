@@ -16,7 +16,7 @@ import { accessToken, centreUrl, hostApi, signInStaff, signInThroughKeycloak, un
 // Platform console, centres (PLT-1 create, PLT-2 suspend/reactivate, XC-20 default half) on the real stack
 // (docs/superpowers/specs/2026-10-30-platform-administration-design.md §7, §9, §12; screen-platform-centres).
 // test-platform-admin signs in on http://platform.localhost:<port> with password + OTP. Seed: api `npm run seed`
-// (jih, sever, skript, vychod active; zapad suspended since 1. 10. 2026). Every centre a run creates (`qe-…`) is left
+// (jih, sever, skript, vychod, stena active; zapad suspended since 1. 10. 2026). Every centre a run creates (`qe-…`) is left
 // suspended in the dev database, the convention of the earlier `testovaci` and `ostrov`.
 
 const SEEDED = ['Sportcentrum Jih', 'Sportcentrum Sever', 'Sportcentrum Západ']

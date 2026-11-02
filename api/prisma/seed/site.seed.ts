@@ -91,7 +91,8 @@ const JIH_PRIVACY = [
 
 /**
  * Design §8 Seed: jih full, sever sparse (empty states), skript with a hostile tagline (XC-19), zapad sparse and
- * suspended (platform-administration design §8), vychod sparse (sport presets design §13).
+ * suspended (platform-administration design §8), vychod sparse (sport presets design §13), stena with what a public home
+ * with no reservations shows (centre modules design §9.2).
  */
 const SITES: readonly SiteSeed[] = [
   {
@@ -160,6 +161,20 @@ const SITES: readonly SiteSeed[] = [
       addressPostalCode: '628 00',
       addressCity: 'Brno',
       contactPhoneE164: '+420500400500',
+    },
+  },
+  {
+    centreId: CENTRE_IDS.stena,
+    fontPairKey: 'manrope',
+    logo: null,
+    photos: [],
+    details: {
+      ...NO_DETAILS,
+      tagline: 'Bouldering a lezení na laně v Brně',
+      addressStreet: 'Skalní 3',
+      addressPostalCode: '612 00',
+      addressCity: 'Brno',
+      contactPhoneE164: '+420500500600',
     },
   },
 ]
