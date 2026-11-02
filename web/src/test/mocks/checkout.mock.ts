@@ -108,6 +108,7 @@ const resource = (resourceId: string) => ({
   id: resourceId,
   name: COURT_NAMES[resourceId] ?? '',
   surface: 'wood' as const,
+  surfaceName: null,
   indoor: true,
 })
 

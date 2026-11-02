@@ -32,7 +32,7 @@ export const panelBooking = (id: string, extra: Partial<ReceptionBookingDto> = {
   attention: 'unpaid',
   flags: { closure: null, outsideHours: false },
   activity: { id: SQUASH_ID, name: 'Squash' },
-  resource: { id: court(1), name: 'Kurt 1', surface: null, indoor: true },
+  resource: { id: court(1), name: 'Kurt 1', surface: null, surfaceName: null, indoor: true },
   date: TODAY,
   startMinute: 960,
   endMinute: 1020,

@@ -23,6 +23,7 @@ const court = (n: number, overrides: Partial<BookingResourceRefDto> = {}): Booki
   id: KURT(n),
   name: `Kurt ${String(n)}`,
   surface: 'clay',
+  surfaceName: null,
   indoor: true,
   ...overrides,
 })

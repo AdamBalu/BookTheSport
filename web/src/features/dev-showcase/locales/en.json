@@ -47,6 +47,10 @@
       "hard": "Hard court",
       "clay": "Clay",
       "outdoor": "Outdoor court"
+    },
+    "icons": {
+      "title": "Sport and surface icons",
+      "generic": "Custom sport"
     }
   }
 }

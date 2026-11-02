@@ -47,6 +47,10 @@
       "hard": "Beton",
       "clay": "Antuka",
       "outdoor": "Venkovní kurt"
+    },
+    "icons": {
+      "title": "Ikony sportů a povrchů",
+      "generic": "Vlastní sport"
     }
   }
 }

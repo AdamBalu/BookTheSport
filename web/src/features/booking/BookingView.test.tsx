@@ -76,7 +76,10 @@ const slotsHandlers = (courtLimit = 4) =>
       )
       return {
         ...slots,
-        resources: [...slots.resources, { id: KURT(4), name: 'Kurt 4', surface: 'wood', indoor: true }],
+        resources: [
+          ...slots.resources,
+          { id: KURT(4), name: 'Kurt 4', surface: 'wood', surfaceName: null, indoor: true },
+        ],
       }
     },
   })
@@ -893,7 +896,10 @@ describe('BookingView day columns (screen-booking-timeslots T1–T20)', () => {
           )
           return {
             ...slots,
-            resources: [...slots.resources, { id: KURT(4), name: 'Kurt 4', surface: 'wood', indoor: true }],
+            resources: [
+              ...slots.resources,
+              { id: KURT(4), name: 'Kurt 4', surface: 'wood', surfaceName: null, indoor: true },
+            ],
           }
         },
       }),

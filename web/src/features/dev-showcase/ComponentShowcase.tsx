@@ -16,6 +16,7 @@ import cs from './locales/cs.json'
 import en from './locales/en.json'
 import { customerOptions, SHOWCASE_TIMEZONE, showcaseAvailability } from './showcase.data'
 import { CourtIcon, IndoorIcon, SunIcon } from './showcaseIcons'
+import { ShowcaseIconSheet } from './ShowcaseIconSheet'
 
 import type { DateRange } from 'src/components/date/dateRange'
 
@@ -143,6 +144,8 @@ export const ComponentShowcase = () => {
           />
         </Stage>
       </Section>
+
+      <ShowcaseIconSheet />
     </Page>
   )
 }

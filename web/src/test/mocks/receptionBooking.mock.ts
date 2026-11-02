@@ -35,6 +35,7 @@ const court = (n: number) => ({
   id: KURT(n),
   name: `Kurt ${String(n)}`,
   surface: null,
+  surfaceName: null,
   indoor: true,
   floodlights: false,
 })
@@ -43,6 +44,7 @@ const court = (n: number) => ({
 const squashActivity: ReceptionActivityDto = {
   id: SQUASH,
   name: 'Squash',
+  sportPreset: 'squash',
   slotMinutes: HALF_HOUR,
   minMinutes: HALF_HOUR,
   maxMinutes: 120,
@@ -174,7 +176,7 @@ const created = (body: CreateDeskBookingDto, name: string): ReceptionBookingDto 
     version: 0,
     status: 'confirmed_unpaid',
     activity: { id: SQUASH, name: 'Squash' },
-    resource: { id: first ?? '', name: courtName(first), surface: null, indoor: true },
+    resource: { id: first ?? '', name: courtName(first), surface: null, surfaceName: null, indoor: true },
     date: TOMORROW,
     startMinute: 540,
     endMinute: 540 + body.minutes,

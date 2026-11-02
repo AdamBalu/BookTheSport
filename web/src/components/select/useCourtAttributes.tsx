@@ -1,23 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
-import { BulbIcon, CarpetIcon, ClayIcon, HardIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
+import { BulbIcon, IndoorIcon, SunIcon } from 'src/components/icons/icons'
+import { SURFACE_ICON } from 'src/components/icons/surfaceIcon'
 import { capitalize } from 'src/utils/capitalize'
 
-import type { ReactNode } from 'react'
 import type { CourtSurface } from 'src/api/model'
 
 type Court = { surface: CourtSurface | null; indoor: boolean; floodlights?: boolean }
-
-const SURFACE_ICON: Record<CourtSurface, ReactNode> = {
-  clay: <ClayIcon />,
-  carpet: <CarpetIcon />,
-  hard: <HardIcon />,
-  concrete: <HardIcon />,
-  wood: <HardIcon />,
-  artificial_grass: <CarpetIcon />,
-  sand: <ClayIcon />,
-  other: <HardIcon />,
-}
 
 // A court's attributes as icons with what each means (RES-8): its surface, indoor or outdoor, floodlights.
 export const useCourtAttributes = () => {

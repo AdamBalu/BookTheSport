@@ -40,6 +40,8 @@ type ActivityRow = Omit<ActivityDto, 'resourceCount' | 'surfaces' | 'season'>
 
 const activity = (n: number, name: string, fields: Partial<ActivityRow> = {}): ActivityRow => ({
   id: uuid(1, n),
+  sportPreset: null,
+  racket: false,
   name,
   sortOrder: n,
   slotMinutes: 60,
@@ -76,6 +78,7 @@ const court = (n: number, name: string, activityIds: string[], fields: Partial<R
   sortOrder: n,
   activityIds,
   surface: null,
+  surfaceName: null,
   indoor: true,
   floodlights: false,
   season: null,

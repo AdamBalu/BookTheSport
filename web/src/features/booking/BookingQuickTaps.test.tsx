@@ -33,6 +33,7 @@ const courts: BookingResourceRefDto[] = [1, 2, 3].map((n) => ({
   id: KURT(n),
   name: `Kurt ${String(n)}`,
   surface: 'clay',
+  surfaceName: null,
   indoor: true,
 }))
 const handlers = () =>

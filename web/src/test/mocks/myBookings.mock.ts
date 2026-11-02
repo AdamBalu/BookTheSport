@@ -56,7 +56,13 @@ export const myBooking = (change: Partial<MyBookingDto> = {}): MyBookingDto => (
   siblings: [],
   status: 'confirmed_unpaid',
   activity: { id: 'b0000000-0000-4000-8000-000000000001', name: 'Squash' },
-  resource: { id: 'b1000000-0000-4000-8000-000000000002', name: 'Kurt 2', surface: 'wood', indoor: true },
+  resource: {
+    id: 'b1000000-0000-4000-8000-000000000002',
+    name: 'Kurt 2',
+    surface: 'wood',
+    surfaceName: null,
+    indoor: true,
+  },
   date: '2026-10-30',
   startMinute: 1080,
   endMinute: 1140,
@@ -111,7 +117,13 @@ export const summaryOf = (booking: MyBookingDto): MyBookingSummaryDto => ({
 const badminton = myBooking({
   id: BADMINTON_ID,
   activity: { id: 'b0000000-0000-4000-8000-000000000002', name: 'Badminton' },
-  resource: { id: 'b1000000-0000-4000-8000-000000000011', name: 'Kurt 1', surface: null, indoor: true },
+  resource: {
+    id: 'b1000000-0000-4000-8000-000000000011',
+    name: 'Kurt 1',
+    surface: null,
+    surfaceName: null,
+    indoor: true,
+  },
   date: '2026-11-02',
   startMinute: 600,
   endMinute: 660,
@@ -124,7 +136,13 @@ export const upcoming: MyBookingSummaryDto[] = [
   summaryOf(
     myBooking({
       id: SQUASH_K3_ID,
-      resource: { id: 'b1000000-0000-4000-8000-000000000003', name: 'Kurt 3', surface: 'wood', indoor: true },
+      resource: {
+        id: 'b1000000-0000-4000-8000-000000000003',
+        name: 'Kurt 3',
+        surface: 'wood',
+        surfaceName: null,
+        indoor: true,
+      },
       siblings: [{ id: SQUASH_K2_ID, resourceName: 'Kurt 2' }],
     }),
   ),

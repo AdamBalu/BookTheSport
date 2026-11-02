@@ -37,6 +37,7 @@ export const KURT = (n: number) => `b1000000-0000-4000-8000-00000000000${String(
 export const squash: BookingActivityDto = {
   id: SQUASH_ID,
   name: 'Squash',
+  sportPreset: 'squash',
   slotMinutes: 30,
   offeredMinutes: [30, 60, 90, 120],
   defaultMinutes: 60,
@@ -53,6 +54,7 @@ export const badminton: BookingActivityDto = {
   ...squash,
   id: BADMINTON_ID,
   name: 'Badminton',
+  sportPreset: 'badminton',
   resourceCount: 2,
   surfaces: [],
   today: { state: 'sold_out', freeCount: 0 },
@@ -66,6 +68,7 @@ const resource = (n: number, free: number[], date: string): DayResourceDto => ({
   id: KURT(n),
   name: `Kurt ${String(n)}`,
   surface: 'wood',
+  surfaceName: null,
   indoor: true,
   floodlights: false,
   runs: [
@@ -140,7 +143,13 @@ export const slotsOf = (date: string, minutes: number, chips: Partial<SlotChipDt
         })),
       },
     ],
-    resources: [1, 2, 3].map((n) => ({ id: KURT(n), name: `Kurt ${String(n)}`, surface: 'wood', indoor: true })),
+    resources: [1, 2, 3].map((n) => ({
+      id: KURT(n),
+      name: `Kurt ${String(n)}`,
+      surface: 'wood',
+      surfaceName: null,
+      indoor: true,
+    })),
     alternatives: null,
     me: null,
     courtLimit,

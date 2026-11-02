@@ -284,6 +284,39 @@ export const HardIcon = createOutlineIcon(
   </>,
   'HardIcon',
 )
+export const ConcreteIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <path d="M9 6l1.8 3.5-2.3 2.5 2 6M10.8 9.5l4 1.5 1.7 2.5M14.8 11l1.2-2" />
+  </>,
+  'ConcreteIcon',
+)
+export const WoodIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <path d="M3 10h18M3 14h18M9 6v4M15.5 10v4M7 14v4M17 14v4" />
+  </>,
+  'WoodIcon',
+)
+export const GrassIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <path d="M7 15.5c0-1.8-.5-3.1-1.3-4.2M7 15.5c.2-1.4.8-2.5 1.7-3.3M12 15.5c0-2.3-.3-4-1.2-5.8M12 15.5c.2-2 .7-3.4 1.8-4.8M17 15.5c0-1.8-.5-3.1-1.3-4.2M17 15.5c.2-1.4.8-2.5 1.7-3.3" />
+  </>,
+  'GrassIcon',
+)
+export const SandIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="6" width="18" height="12" rx="3" />
+    <path d="M3 15.5c2.5-3.8 5.5-5 8.5-3 1 .7 2 1.7 3 2.7 2-2 4-2.5 6.5-1.2" />
+    <path d="M8 9h.01M13.5 8.7h.01M17.5 10h.01" />
+  </>,
+  'SandIcon',
+)
+export const OtherSurfaceIcon = createOutlineIcon(
+  <rect x="3" y="6" width="18" height="12" rx="3" />,
+  'OtherSurfaceIcon',
+)
 export const QrIcon = createOutlineIcon(
   <>
     <rect x="4" y="4" width="6" height="6" rx="1.5" />

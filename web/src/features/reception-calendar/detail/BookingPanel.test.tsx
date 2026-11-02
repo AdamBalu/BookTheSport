@@ -147,7 +147,7 @@ describe('the booking panel', () => {
       http.get(`http://localhost/api/reception/bookings/${siblingId}`, () =>
         HttpResponse.json(
           panelBooking(siblingId, {
-            resource: { id: court(2), name: 'Kurt 2', surface: null, indoor: true },
+            resource: { id: court(2), name: 'Kurt 2', surface: null, surfaceName: null, indoor: true },
             siblings: [{ id: ID, resourceName: 'Kurt 1' }],
           }),
         ),

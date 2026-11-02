@@ -26,6 +26,7 @@ const courtDto = (n: number) => ({
   id: court(n),
   name: `Kurt ${String(n)}`,
   surface: null,
+  surfaceName: null,
   indoor: true,
   floodlights: false,
 })
@@ -33,6 +34,7 @@ const courtDto = (n: number) => ({
 const squash: ReceptionActivityDto = {
   id: SQUASH_ID,
   name: 'Squash',
+  sportPreset: 'squash',
   slotMinutes: HALF_HOUR,
   minMinutes: HALF_HOUR,
   maxMinutes: 120,
