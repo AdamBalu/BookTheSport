@@ -12,6 +12,7 @@ import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { isEnded } from '../bookings/booking-status'
 import { validMembershipsOn } from '../bookings/pay-later'
+import { currentCheckInMode } from '../check-in/check-in-mode'
 import { CustomerBookingsReader } from '../customer-summary/customer-bookings.reader'
 import { BookingHoverDto } from './booking-hover.dto'
 import {
@@ -104,7 +105,6 @@ export class BookingHoverService {
     // The limit only matters when no staff block wins over it (customers' standing rule).
     const limited =
       row.bookerProfile.blockedAt === null && (await this.customerBookings.limitOf(tx, profileId, now)).limited
-    const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
     return this.mapper.mapBookingHoverToDto(row, {
       passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
       memberships,
@@ -117,7 +117,7 @@ export class BookingHoverService {
       use,
       owedMinor,
       limited,
-      checkInMode,
+      checkInMode: await currentCheckInMode(tx),
       timezone,
       now,
     })

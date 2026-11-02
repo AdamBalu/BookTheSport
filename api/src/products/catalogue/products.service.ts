@@ -11,6 +11,7 @@ import { isVatRateOf } from '../../pricing/vat-rates'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
+import { kindsOn, requireKind } from '../sales/sold-product'
 import {
   assertItemCount,
   assertKindColumns,
@@ -85,11 +86,12 @@ export class ProductsService {
     private readonly mapper: ProductsMapper,
   ) {}
 
-  /** Live products first, then the archived tail when asked for. */
+  /** Live products first, then the archived tail when asked for. A kind whose module is off isn't listed (§7.3). */
   async getAll(query: ProductQueryDto): Promise<ProductDto[]> {
+    const wanted = this.mapper.kindOfDto(query.kind)
     const products = await this.txHost.tx.product.findMany({
       where: {
-        kind: this.mapper.kindOfDto(query.kind),
+        kind: { in: kindsOn(this.centres.modules()).filter((kind) => kind === wanted) },
         ...(query.includeArchived === true ? {} : { status: ProductStatus.active }),
       },
       orderBy: ORDER_BY,
@@ -101,6 +103,7 @@ export class ProductsService {
   async create(dto: CreateProductDto): Promise<ProductDto> {
     await this.scope.lock()
     const kind = this.mapper.kindOfDto(dto.kind)
+    requireKind(this.centres.modules(), kind)
     const settings = this.mapper.createSettingsFromDto(dto)
     assertNoVoucherVat(kind, dto.vatRateBp)
     if (kind !== ProductKind.gift_voucher && dto.vatRateBp === undefined) {
@@ -193,6 +196,7 @@ export class ProductsService {
   private async setStatus(productId: string, status: ProductStatus): Promise<ProductDto> {
     await this.scope.lock()
     const product = await this.findProduct(productId)
+    requireKind(this.centres.modules(), product.kind)
     if (product.status === status) return this.mapper.mapProductToDto(product)
     if (status === ProductStatus.active) {
       await this.assertReferences(product)
@@ -273,6 +277,7 @@ export class ProductsService {
 
   private async findEditable(productId: string): Promise<ProductWithItems> {
     const product = await this.findProduct(productId)
+    requireKind(this.centres.modules(), product.kind)
     if (product.status === ProductStatus.archived) {
       throw archived('An archived product cannot be changed. Restore it first.')
     }

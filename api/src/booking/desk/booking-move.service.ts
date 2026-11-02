@@ -229,7 +229,7 @@ export class BookingMoveService {
         quote.fingerprint,
       ])
     if (refundMinor > 0) assertMayRefund(this.staff())
-    const refund = refundChoiceOf(refundMinor, body.refund)
+    const refund = refundChoiceOf(refundMinor, body.refund, this.centre().modules)
 
     const { count } = await tx.booking
       .updateMany({

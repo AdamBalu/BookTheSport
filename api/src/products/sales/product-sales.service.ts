@@ -11,6 +11,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { LedgerService } from '../../sales/ledger/ledger.service'
 import { saleEntries } from '../../sales/ledger/product-postings'
 import { OrdersService } from '../../sales/orders/orders.service'
+import { CentreModuleSet } from '../../tenancy/centre-modules'
 import { issueMembership } from '../memberships/membership-issue'
 import { issuePass } from '../passes/pass-issue'
 import { issueVoucher } from '../vouchers/voucher-issue'
@@ -19,6 +20,7 @@ import {
   isOnSale,
   IssuedProduct,
   notOnSale,
+  requireKind,
   SOLD_PRODUCT,
   SoldTerms,
   soldTermsIn,
@@ -69,8 +71,14 @@ export class ProductSalesService {
   ) {}
 
   /** The product a channel sells, by id. Off this channel reads like any product not on sale; `createOrder` checks the rest. */
-  async sellable(tx: TenantTx, productId: string, channel: 'soldOnline' | 'soldAtDesk'): Promise<Product> {
+  async sellable(
+    tx: TenantTx,
+    productId: string,
+    channel: 'soldOnline' | 'soldAtDesk',
+    modules: CentreModuleSet,
+  ): Promise<Product> {
     const product = await tx.product.findUniqueOrThrow({ where: { id: productId } })
+    requireKind(modules, product.kind)
     if (!product[channel]) throw notOnSale()
     return product
   }

@@ -9,6 +9,8 @@ import { LedgerService } from '../../sales/ledger/ledger.service'
 import { protectingPaymentWhere } from '../../sales/orders/orders.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { requireModule } from '../../tenancy/require-module'
 import { DiscountRuleFacts } from '../discounts/discount-inputs'
 import { discountRefusalOf } from '../discounts/discount-limits'
 import { holdingVoid } from '../passes/pass-uses.service'
@@ -176,6 +178,7 @@ export class CodeGate {
     code: string,
     ctx: { activityId: string; actor: CodeActor; now: Date; spending?: boolean },
   ): Promise<GatedDiscount> {
+    requireModule(this.centres.modules(), CentreModuleEnum.VOUCHERS)
     const resolved = await this.resolve(tx, code, ctx.actor, ctx.now)
     if (resolved.kind === 'refused' && resolved.of === null) throw new WrongCodeException(ctx.actor)
     if (resolved.kind !== 'discount') throw refusal(resolved)

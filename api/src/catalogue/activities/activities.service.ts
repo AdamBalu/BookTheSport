@@ -7,6 +7,9 @@ import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { requireModule } from '../../tenancy/require-module'
 import { CATALOGUE_LIMITS, CatalogueScope, limitReached, nextSortOrder, withNameRule } from '../catalogue-scope'
 import { sportPresetFromDto } from '../presets/sport-presets'
 import { commonSeason, SeasonColumns } from '../resources/season'
@@ -107,6 +110,7 @@ export class ActivitiesService {
     private readonly scope: CatalogueScope,
     private readonly audit: AuditService,
     private readonly mapper: ActivitiesMapper,
+    private readonly centres: CentreContextStore,
   ) {}
 
   /** The page and the count are one snapshot (the request transaction). */
@@ -134,6 +138,8 @@ export class ActivitiesService {
   /** Appended last with the §2.1 defaults; at most 50 non-archived activities. */
   async create(dto: CreateActivityDto): Promise<ActivityDto> {
     await this.scope.lock()
+    const modules = this.centres.modules()
+    if (dto.bookable === true) requireModule(modules, CentreModuleEnum.RESERVATIONS)
     assertRacketOnCustom(dto.racket, sportPresetFromDto(dto.sportPreset ?? null))
     await this.assertBelowLimit()
     const max = await this.txHost.tx.activity.aggregate({ _max: { sortOrder: true } })
@@ -141,6 +147,7 @@ export class ActivitiesService {
       centreId: this.scope.centreId(),
       sortOrder: nextSortOrder(max),
       updatedBy: this.scope.updatedBy(),
+      bookable: dto.bookable ?? modules.reservations,
     })
     const activity = await withNameRule(() => this.txHost.tx.activity.create({ data }), nameTaken)
     await this.audit.record(this.txHost.tx, {
@@ -155,6 +162,7 @@ export class ActivitiesService {
   /** The request's keys merged into the activity, validated whole, saved and audited (changed fields only). */
   async update(activityId: string, dto: UpdateActivityDto): Promise<ActivityDto> {
     await this.scope.lock()
+    if (dto.bookable === true) requireModule(this.centres.modules(), CentreModuleEnum.RESERVATIONS)
     const activity = await this.findActivity(activityId)
     const settings = this.mapper.patchActivityFromDto(dto, activity)
     assertBookingLengths(settings)

@@ -28,6 +28,8 @@ export interface ProfileExtra {
   now: Date
   today: LocalDate
   reminderLeadHours: number
+  /** Studentský status: off, a customer sees no document (centre modules design §7.3). The rows stay. */
+  documentsOn: boolean
 }
 interface MeExtra extends ProfileExtra {
   actor: ActorContext
@@ -72,7 +74,7 @@ export class MeMapper {
       language: LANGUAGES[profile.language],
       marketingConsent: profile.consents[0]?.granted ?? false,
       preferredPickMode: profile.preferredPickMode === null ? null : PICK_MODES[profile.preferredPickMode],
-      documentStatuses: documentStatuses(profile.groupMemberships, extra.today, extra.now),
+      documentStatuses: extra.documentsOn ? documentStatuses(profile.groupMemberships, extra.today, extra.now) : [],
       reminderEmails: profile.reminderEmails,
       reminderLeadHours: extra.reminderLeadHours,
     }

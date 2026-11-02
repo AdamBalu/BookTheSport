@@ -37,6 +37,7 @@ interface ActivityCreateExtra {
   centreId: string
   sortOrder: number
   updatedBy: string
+  bookable: boolean
 }
 
 const NO_RESOURCES: ActivityExtra = { resourceCount: 0, surfaces: [], season: null }
@@ -107,6 +108,7 @@ export class ActivitiesMapper {
       name: dto.name,
       sportPreset,
       customRacket: sportPreset === null && dto.racket === true,
+      bookable: extra.bookable,
       sortOrder: extra.sortOrder,
       slotMinutes: dto.slotMinutes,
       minMinutes: dto.slotMinutes,

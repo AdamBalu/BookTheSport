@@ -12,6 +12,7 @@ import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { RemainderMethodEnum } from '../availability/booking-availability.enum'
 import { BookingDepositService } from './booking-deposit.service'
 import { effectiveCourtLimit } from './court-limit'
+import { effectivePaymentMethods } from './effective-payment-methods'
 import { payLaterReason, PayLaterReasonEnum, validMembershipsOn } from './pay-later'
 
 /** A scheme the caller can use on the priced courts (benefit-cards design §2.4). */
@@ -174,11 +175,7 @@ export class BookingCheckoutService {
   ): Promise<CreditOnOffer | null> {
     const balanceMinor = await this.credit.balance(tx, ctx.profileId)
     if (balanceMinor <= 0) return null
-    const activity = await tx.activity.findUniqueOrThrow({
-      where: { id: ctx.activityId },
-      select: { paymentMethods: true },
-    })
-    if (!activity.paymentMethods.includes(PaymentMethod.credit)) return null
+    if (!(await this.methodsOf(tx, ctx.activityId)).includes(PaymentMethod.credit)) return null
     if (!(await this.company.isComplete(tx))) return null
     return { balanceMinor, ...(await this.deposits.spendableOnline(tx, ctx.profileId, ctx.now)) }
   }
@@ -187,11 +184,7 @@ export class BookingCheckoutService {
   private async gatewayOffered(tx: TenantTx, ctx: { profileId: string; activityId: string }): Promise<boolean> {
     const accounts = await tx.paymentGatewayAccount.count({ where: { archivedAt: null } })
     if (accounts === 0) return false
-    const activity = await tx.activity.findUniqueOrThrow({
-      where: { id: ctx.activityId },
-      select: { paymentMethods: true },
-    })
-    if (!activity.paymentMethods.includes(PaymentMethod.gateway)) return false
+    if (!(await this.methodsOf(tx, ctx.activityId)).includes(PaymentMethod.gateway)) return false
     const profile = await tx.customerProfile.findUniqueOrThrow({
       where: { id: ctx.profileId },
       select: { emailNormalized: true, phoneE164: true },
@@ -201,11 +194,16 @@ export class BookingCheckoutService {
   }
 
   private async voucherAccepted(tx: TenantTx, activityId: string): Promise<boolean> {
+    return (await this.methodsOf(tx, activityId)).includes(PaymentMethod.voucher) && this.company.isComplete(tx)
+  }
+
+  /** What the activity takes now: its switch and the centre's modules (centre modules design §7.3). */
+  private async methodsOf(tx: TenantTx, activityId: string): Promise<readonly PaymentMethod[]> {
     const { paymentMethods } = await tx.activity.findUniqueOrThrow({
       where: { id: activityId },
       select: { paymentMethods: true },
     })
-    return paymentMethods.includes(PaymentMethod.voucher) && this.company.isComplete(tx)
+    return effectivePaymentMethods(paymentMethods, this.centres.modules())
   }
 
   /**

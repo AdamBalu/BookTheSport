@@ -18,6 +18,9 @@ import { exclusionViolation } from '../../common/exceptions/exclusion-violation'
 import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { requireModule } from '../../tenancy/require-module'
 import { PricingScope } from '../pricing-scope'
 import {
   CreateCustomerGroupDto,
@@ -182,6 +185,7 @@ export class CustomerGroupsService {
     private readonly audit: AuditService,
     private readonly mapper: CustomerGroupsMapper,
     private readonly logger: CustomLogger,
+    private readonly centres: CentreContextStore,
   ) {}
 
   /** The default group first (sort order 0, it is created first); the page and the count are one snapshot. */
@@ -210,6 +214,7 @@ export class CustomerGroupsService {
     await this.scope.lock()
     await this.ensureDefaultGroup()
     const rule = this.mapper.ruleOfDto(dto.validity)
+    this.assertDocumentsOn(rule.kind)
     assertValidRule(rule, this.mapper.joinRuleOfDto(dto.joinRule), this.scope.today())
     await this.assertBelowLimit()
     const max = await this.txHost.tx.customerGroup.aggregate({ _max: { sortOrder: true } })
@@ -237,6 +242,7 @@ export class CustomerGroupsService {
     const group = await this.findEditableGroup(groupId)
     const settings = this.mapper.patchCustomerGroupFromDto(dto, group)
     if (dto.validity !== undefined) {
+      this.assertDocumentsOn(this.mapper.ruleOfDto(dto.validity).kind)
       // An unchanged rule whose end date has passed does not block a rename; a new rule or a recompute is checked.
       const [, changed] = changedFields(group, { ...group, ...settings })
       const ruleChanged = VALIDITY_FIELDS.some((field) => field in changed)
@@ -259,6 +265,11 @@ export class CustomerGroupsService {
       })
     }
     return this.get(group.id)
+  }
+
+  /** A document's expiry is Studentský status (centre modules design §7.3). Existing groups and rows stay as they are. */
+  private assertDocumentsOn(kind: GroupValidityKind): void {
+    if (kind === GroupValidityKind.document) requireModule(this.centres.modules(), CentreModuleEnum.STUDENT_STATUS)
   }
 
   /**

@@ -14,6 +14,8 @@ import { CreditService } from '../../sales/credit/credit.service'
 import { OrdersService } from '../../sales/orders/orders.service'
 import { RefundsService } from '../../sales/refunds/refunds.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { requireRefundTarget } from '../../tenancy/require-module'
 import { REFUND_INCLUDE, RefundMapper } from '../refunds/refund.mapper'
 import { RefundDto } from '../refunds/refunds.dto'
 import { VoidHoldingDto, VoidMembershipDto, VoidPreviewDto } from './void-holding.dto'
@@ -42,6 +44,7 @@ export class VoidHoldingService {
     private readonly refunds: RefundsService,
     private readonly credit: CreditService,
     private readonly mapper: RefundMapper,
+    private readonly centres: CentreContextStore,
   ) {}
 
   @Transactional()
@@ -77,6 +80,7 @@ export class VoidHoldingService {
 
   private async voided(ref: HoldingRef, body: VoidHoldingDto, amountMinor: number | null): Promise<RefundDto[]> {
     const staff = this.staffWhoMayRefund()
+    requireRefundTarget(this.centres.modules(), body.target)
     const tx = this.txHost.tx
     const sale = await this.voids.saleOf(tx, ref)
     await this.orders.lockOrders(tx, [sale.orderId])

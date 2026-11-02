@@ -36,6 +36,8 @@ import { AllocatedPart, allocateItems, OutstandingShare, splitAcrossTenders } fr
 import { PaidPayment, PaymentPostingService } from '../../sales/payments/payment-posting.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { requireModule } from '../../tenancy/require-module'
 import { assertTopUpAmount } from '../credit/top-up-amount'
 import {
   DeskDueDto,
@@ -60,6 +62,12 @@ import {
   DeskPaymentsMapper,
   DueShare,
 } from './desk-payments.mapper'
+
+/** The tenders a module answers for (centre modules design §7.3); cash and the terminal are always there. */
+const TENDER_MODULES: Partial<Record<DeskTenderEnum, CentreModuleEnum>> = {
+  [DeskTenderEnum.CREDIT]: CentreModuleEnum.CREDIT,
+  [DeskTenderEnum.VOUCHER]: CentreModuleEnum.VOUCHERS,
+}
 
 /** The columns a tender's cash rounding decides (payments design §2.11). The drawer holds `amountMinor`. */
 interface RoundedTender {
@@ -150,7 +158,10 @@ export class DeskPaymentsService {
       customer: this.mapper.mapCustomerToDto(payer),
       items: due.map((share) => this.mapper.mapShareToDto(share)),
       currency: centre.currency,
-      creditAvailableMinor: payer.anonymisedAt === null ? await this.credit.available(tx, payer.id, new Date()) : null,
+      creditAvailableMinor:
+        payer.anonymisedAt === null && centre.modules.credit
+          ? await this.credit.available(tx, payer.id, new Date())
+          : null,
     }
   }
 
@@ -466,6 +477,10 @@ export class DeskPaymentsService {
 
   /** Each tender as the drawer takes it: only cash rounds. A second tender of a kind would be the same `Payment`. */
   private roundedTenders(body: DeskPaymentPreviewReqDto): RoundedTender[] {
+    for (const { tender } of body.tenders) {
+      const module = TENDER_MODULES[tender]
+      if (module !== undefined) requireModule(this.centre().modules, module)
+    }
     if (new Set(body.tenders.map((tender) => tender.tender)).size !== body.tenders.length)
       throw new AppException(
         HttpStatus.BAD_REQUEST,

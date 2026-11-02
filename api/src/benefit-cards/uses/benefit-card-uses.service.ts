@@ -5,6 +5,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
 import { allocateCards, CourtCoverage, CoverageCourt, coverageOf, maxCards } from '../coverage/card-coverage'
 
@@ -100,10 +101,14 @@ interface OrderCoverageInput {
  */
 @Injectable()
 export class BenefitCardUsesService {
-  constructor(private readonly scope: ConfigScope) {}
+  constructor(
+    private readonly scope: ConfigScope,
+    private readonly centres: CentreContextStore,
+  ) {}
 
-  /** The enabled schemes that cover the activity, by name. */
+  /** The enabled schemes that cover the activity, by name; none with Benefit cards off (centre modules design §7.3). */
   async offers(tx: TenantTx, activityId: string): Promise<BenefitOffer[]> {
+    if (!this.centres.modules().benefitCards) return []
     const rows = await tx.benefitCoverage.findMany({
       where: { activityId, provider: { enabled: true } },
       select: { minutesPerCard: true, provider: { select: { id: true, name: true } } },
@@ -118,7 +123,7 @@ export class BenefitCardUsesService {
 
   /**
    * What the cards cover on the courts, at the coverage as it is now. An unknown or foreign provider → 404 (XC-3); one
-   * that is off or does not cover the activity → 409 BENEFIT_NOT_COVERED; more cards than the courts need → 409
+   * that is off, under a module that is off, or does not cover the activity → 409 BENEFIT_NOT_COVERED; more cards than the courts need → 409
    * BENEFIT_CARDS_TOO_MANY [maxCards].
    */
   async coverageOfOrder(tx: TenantTx, input: OrderCoverageInput): Promise<OrderCoverage> {
@@ -131,7 +136,8 @@ export class BenefitCardUsesService {
         coverage: { where: { activityId: input.activityId }, select: { minutesPerCard: true } },
       },
     })
-    const minutesPerCard = provider.enabled ? provider.coverage[0]?.minutesPerCard : undefined
+    const enabled = provider.enabled && this.centres.modules().benefitCards
+    const minutesPerCard = enabled ? provider.coverage[0]?.minutesPerCard : undefined
     if (minutesPerCard === undefined) throw notCovered()
     const most = input.courts.reduce((total, court) => total + maxCards(court.minutes, minutesPerCard), 0)
     if (input.cards > most) throw tooMany(most)

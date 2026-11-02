@@ -75,7 +75,7 @@ export class BookingFeesService {
     const { feeMinor, refundMinor } = preview
     if (feeMinor !== body.expectedFeeMinor) throw feeChanged(feeMinor)
     if (refundMinor > 0) assertMayRefund(this.staff())
-    const refund = refundChoiceOf(refundMinor, body.refund)
+    const refund = refundChoiceOf(refundMinor, body.refund, this.centres.modules())
 
     await this.cancellation.end(tx, row, BookingStatus.no_show, updatedBy, () => bookingChangedNow(tx, bookingId))
     await this.cancellation.settleUsesOnEnd(
@@ -152,7 +152,7 @@ export class BookingFeesService {
     const feeMinor = preview.feeMinor - waivedFeeMinor
     const { walkRefundMinor: refundMinor } = endedTenders({ settledMinor, feeMinor, passMinor, passUses, passDead })
     if (refundMinor > 0) assertMayRefund(this.staff())
-    const refund = refundChoiceOf(refundMinor, body.refund)
+    const refund = refundChoiceOf(refundMinor, body.refund, this.centres.modules())
 
     const booker = await tx.customerProfile.findUniqueOrThrow({
       where: { id: row.bookerProfileId },

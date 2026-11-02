@@ -18,6 +18,8 @@ import { CreditService } from '../../sales/credit/credit.service'
 import { CreditSpendService } from '../../sales/credit/credit-spend.service'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
+import { requireModule } from '../../tenancy/require-module'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { AnsweredOrder, OrderPayment, PaymentsService } from '../payments.service'
 import { MyShopProductDto, ProductOrderReqDto, ProductOrderStartDto } from './product-sales.dto'
@@ -60,13 +62,18 @@ export class ProductOrdersService {
 
   /**
    * `GET /me/products`: what the caller can buy online. Where the centre takes no online payment, what credit pays whole
-   * (§8.3), since that needs no gateway. The figures are the ones `start` will compare against.
+   * (§8.3), since that needs no gateway. The figures are the ones `start` will compare against. With Online platby off
+   * nothing: `POST /me/product-orders` is that module's, and the screen falls back on what the desk sells.
    */
   async getShop(): Promise<MyShopProductDto[]> {
     const tx = this.txHost.tx
     const profileId = await this.holdings.requireOwnProfile()
+    const modules = this.centres.modules()
+    if (!modules.onlinePayments) return []
     const gatewayOffered = (await tx.paymentGatewayAccount.count({ where: { archivedAt: null } })) > 0
-    const { spendableMinor } = await this.deposits.spendableOnline(tx, profileId, new Date())
+    const { spendableMinor } = modules.credit
+      ? await this.deposits.spendableOnline(tx, profileId, new Date())
+      : { spendableMinor: 0 }
     const products = await this.holdings.getShop(profileId)
     return products.flatMap((product) => {
       const creditDrawMinor = drawable(spendableMinor, {
@@ -81,11 +88,12 @@ export class ProductOrdersService {
 
   /**
    * `GET /me/products/at-desk`: where the centre takes no online payment, what can be bought at the reception, to read
-   * (G-V6). Nothing where a gateway is: there the account sells what is on sale online, and only that.
+   * (G-V6). Nothing where a gateway is: there the account sells what is on sale online, and only that. A gateway with
+   * Online platby off is no gateway here, as `getShop` then sells nothing (centre modules design §7.3).
    */
   async getDeskShop(): Promise<ShopProductDto[]> {
     const gateways = await this.txHost.tx.paymentGatewayAccount.count({ where: { archivedAt: null } })
-    return gateways > 0 ? [] : this.holdings.getDeskShop()
+    return gateways > 0 && this.centres.modules().onlinePayments ? [] : this.holdings.getDeskShop()
   }
 
   async start(body: ProductOrderReqDto): Promise<ProductOrderStartDto> {
@@ -110,8 +118,11 @@ export class ProductOrdersService {
     const replay = await this.replayOf(tx, body.clientRequestId, caller.profileIds)
     if (replay !== null) return { answered: replay }
     await this.deposits.assertNoDebt(tx, caller.profileId, new Date())
-    const product = await this.sales.sellable(tx, body.productId, 'soldOnline')
-    if (body.credit !== undefined) this.assertCreditBuys(product)
+    const product = await this.sales.sellable(tx, body.productId, 'soldOnline', this.centres.modules())
+    if (body.credit !== undefined) {
+      requireModule(this.centres.modules(), CentreModuleEnum.CREDIT)
+      this.assertCreditBuys(product)
+    }
     if (body.credit?.expectedMinor === product.priceMinor) {
       const paymentId = await this.payWholeByCredit(tx, body, product, caller)
       return { answered: { paymentId, redirectUrl: null, fulfilled: true } }

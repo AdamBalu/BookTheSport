@@ -38,6 +38,13 @@ export class CentreContextStore {
     return this.cls.isActive() ? this.cls.get('centre') : undefined
   }
 
+  /** What this request's centre has, for a service gate. A job has no request, and reads the flags from its own row. */
+  modules(): CentreModuleSet {
+    const centre = this.get()
+    if (!centre) throw new Error('A module gate needs a resolved centre (CentreScope required).')
+    return centre.modules
+  }
+
   set(centre: ResolvedCentre): void {
     this.cls.set('centre', centre)
   }

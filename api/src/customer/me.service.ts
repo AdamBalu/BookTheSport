@@ -229,7 +229,7 @@ export class MeService {
       where: { centreId: centre.id },
       select: { reminderLeadHours: true },
     })
-    return { now, today: todayIn(centre.timezone, now), reminderLeadHours }
+    return { now, today: todayIn(centre.timezone, now), reminderLeadHours, documentsOn: centre.modules.studentStatus }
   }
 
   private findOwnProfile(userAccountId: string): Promise<ProfileWithSelf | null> {

@@ -9,6 +9,7 @@ import {
   Prisma,
 } from '../../../generated/prisma'
 import { TenantTx } from '../../sales/settlement/settlement.port'
+import { modeOf } from '../check-in/check-in-mode'
 import { CHECK_IN_SUBJECT_SELECT, CheckInReasonsService, checkInSubjectOf } from '../check-in/check-in-reasons.service'
 import { shouldComplete } from './completion-rule'
 
@@ -59,7 +60,7 @@ export class BookingCompletionService {
     limit: number,
   ): Promise<{ completed: number; next: CompletionCursor | null; fetched: number }> {
     const settings = await this.settings(tx)
-    if (settings.checkInMode === CheckInMode.everyone) return { completed: 0, next: null, fetched: 0 }
+    if (settings.mode === CheckInMode.everyone) return { completed: 0, next: null, fetched: 0 }
     const rows = await tx.booking.findMany({
       where: {
         ...OPEN_WHERE,
@@ -88,7 +89,7 @@ export class BookingCompletionService {
   async completeIfDone(tx: TenantTx, bookingIds: readonly string[], now: Date): Promise<string[]> {
     if (bookingIds.length === 0) return []
     const settings = await this.settings(tx)
-    if (settings.checkInMode === CheckInMode.everyone) return []
+    if (settings.mode === CheckInMode.everyone) return []
     const rows = await tx.booking.findMany({
       where: { ...OPEN_WHERE, endsAt: { lte: now }, id: { in: [...bookingIds] } },
       select: CANDIDATE_SELECT,
@@ -96,25 +97,26 @@ export class BookingCompletionService {
     return this.complete(tx, rows, settings, now)
   }
 
-  private settings(tx: TenantTx) {
-    return tx.centreSettings.findFirstOrThrow({
-      select: { checkInMode: true, centre: { select: { timezone: true } } },
+  /** The flag comes with the timezone: a job has no request to read it from (centre modules design §8). */
+  private async settings(tx: TenantTx): Promise<{ mode: CheckInMode; timezone: string }> {
+    const row = await tx.centreSettings.findFirstOrThrow({
+      select: { checkInMode: true, centre: { select: { timezone: true, moduleCheckIn: true } } },
     })
+    return { mode: modeOf(row), timezone: row.centre.timezone }
   }
 
   private async complete(
     tx: TenantTx,
     rows: readonly Candidate[],
-    settings: { checkInMode: CheckInMode; centre: { timezone: string } },
+    { mode, timezone }: { mode: CheckInMode; timezone: string },
     now: Date,
   ): Promise<string[]> {
-    const mode = settings.checkInMode
     const findings =
       mode === CheckInMode.off
         ? null
         : await this.reasons.evaluate(
             tx,
-            rows.map((row) => checkInSubjectOf(row, settings.centre.timezone)),
+            rows.map((row) => checkInSubjectOf(row, timezone)),
             now,
           )
     const written: Candidate[] = []

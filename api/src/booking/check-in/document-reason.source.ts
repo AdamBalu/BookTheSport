@@ -12,7 +12,8 @@ const LOOKBACK_DAYS = 366
 /**
  * The document reasons and `document_valid` (check-in design §2.2, §5.1): the bookers' non-revoked memberships in
  * non-archived desk-verified document groups. The rule follows the group's join and validity rules, not a "student"
- * flag (architect's call 3). One read over every subject.
+ * flag (architect's call 3). One read over every subject. With Studentský status off, no document is anything to the
+ * desk (centre modules design §7.3): the flag comes from the row, as the completion sweep has no request to read it from.
  */
 @Injectable()
 export class DocumentReasonSource implements CheckInReasonSource {
@@ -20,6 +21,11 @@ export class DocumentReasonSource implements CheckInReasonSource {
 
   async evaluate(tx: TenantTx, subjects: readonly CheckInSubject[], now: Date): Promise<Map<string, CheckInFindings>> {
     const earliest = subjects.map((subject) => subject.date).reduce((min, date) => (date < min ? date : min))
+    const { centre } = await tx.centreSettings.findFirstOrThrow({
+      select: { centre: { select: { moduleStudentStatus: true } } },
+    })
+    if (!centre.moduleStudentStatus)
+      return new Map(subjects.map((subject) => [subject.bookingId, documentFindings([], subject.date)]))
     const rows = await tx.customerGroupMembership.findMany({
       where: {
         customerProfileId: { in: [...new Set(subjects.map((subject) => subject.bookerProfileId))] },

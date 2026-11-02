@@ -8,6 +8,7 @@ import { TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { checkInNotAllowed, CheckInService } from '../check-in/check-in.service'
+import { CHECK_IN_MODE_SELECT, modeOf } from '../check-in/check-in-mode'
 import { CheckInReasonsService, checkInSubjectOf } from '../check-in/check-in-reasons.service'
 import { checkInState } from '../check-in/check-in-rules'
 import { SelfCheckInDto, SelfCheckInResultDto } from './self-check-in.dto'
@@ -67,9 +68,11 @@ export class SelfCheckInService {
     timezone: string,
     now: Date,
   ): Promise<SelfCheckInResultDto> {
-    const { checkInMode: mode, selfCheckInEnabled } = await tx.centreSettings.findFirstOrThrow({
-      select: { checkInMode: true, selfCheckInEnabled: true },
+    const settings = await tx.centreSettings.findFirstOrThrow({
+      select: { ...CHECK_IN_MODE_SELECT, selfCheckInEnabled: true },
     })
+    const mode = modeOf(settings)
+    const { selfCheckInEnabled } = settings
     if (!selfCheckInEnabled || mode === 'off')
       throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.SELF_CHECK_IN_OFF, 'Self check-in is turned off.')
     // An unknown code and another centre's look the same: 404 (P2025, XC-3).

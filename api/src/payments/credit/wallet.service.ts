@@ -168,6 +168,7 @@ export class WalletService {
 
   /** What `gateway` needs (credit design §4): an active account, the company gate, an e-mail or phone to send it to. */
   private async canPayOnline(profileId: string): Promise<boolean> {
+    if (!this.centre().modules.onlinePayments) return false
     const tx = this.txHost.tx
     const account = await tx.paymentGatewayAccount.findFirst({ where: { archivedAt: null }, select: { id: true } })
     if (account === null || !(await this.company.isComplete(tx))) return false

@@ -8,6 +8,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
+import { effectiveCheckInMode } from '../../tenancy/centre-modules'
 import { ConfigScope } from '../../tenancy/config-scope'
 import {
   BenefitProviderDto,
@@ -222,8 +223,8 @@ export class BenefitProvidersService {
   private async isCheckInOff(): Promise<boolean> {
     const settings = await this.txHost.tx.centreSettings.findUniqueOrThrow({
       where: { centreId: this.scope.centreId() },
-      select: { checkInMode: true },
+      select: { checkInMode: true, centre: { select: { moduleCheckIn: true } } },
     })
-    return settings.checkInMode === CheckInMode.off
+    return effectiveCheckInMode(settings.checkInMode, settings.centre) === CheckInMode.off
   }
 }

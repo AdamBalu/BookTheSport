@@ -16,6 +16,7 @@ import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlem
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { effectiveStatus, isEnded } from '../bookings/booking-status'
 import { Attention, attentionOf, paymentOf } from '../calendar/attention'
+import { currentCheckInMode } from '../check-in/check-in-mode'
 import { CustomerBookingsReader } from '../customer-summary/customer-bookings.reader'
 import { moveBlockOf } from './desk-rules'
 import { ReceptionBookingDto } from './reception-booking.dto'
@@ -96,7 +97,6 @@ export class ReceptionBookingsService {
       select: RECEPTION_BOOKING_SELECT,
     })
     const { settledMinor, use, day, attention, outsideHours, previews } = await this.previewsOf(tx, row, now)
-    const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
     const extra: ReceptionBookingExtra = {
       timezone: centre.timezone,
       settledMinor,
@@ -116,7 +116,7 @@ export class ReceptionBookingsService {
       closure: await this.closureOf(tx, row, day),
       outsideHours,
       previews,
-      checkInMode,
+      checkInMode: await currentCheckInMode(tx),
       staffNames: await this.staffNamesOf(tx, row),
       resourceNames: await this.movedFromNamesOf(tx, row),
       providerNames: await this.benefitProviderNamesOf(tx, row),
@@ -199,10 +199,15 @@ export class ReceptionBookingsService {
   }
 
   /**
-   * Whether a refund of the booking may go to credit (the dialogs' choice): only an anonymised customer's may not, so a
-   * panel with nothing to refund reads no further.
+   * Whether a refund of the booking may go to credit (the dialogs' choice): not with Kredit off, and not an anonymised
+   * customer's, so a panel with nothing to refund reads no further.
    */
-  creditAllowed(tx: TenantTx, row: Pick<ReceptionBookingRow, 'id' | 'orderId'>, refundMinor: number): Promise<boolean> {
+  async creditAllowed(
+    tx: TenantTx,
+    row: Pick<ReceptionBookingRow, 'id' | 'orderId'>,
+    refundMinor: number,
+  ): Promise<boolean> {
+    if (!this.centre().modules.credit) return false
     return this.settlement.canRefund(tx, {
       orderId: row.orderId,
       bookingId: row.id,

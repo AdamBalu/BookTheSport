@@ -13,6 +13,8 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { HoldingVoids } from '../../products/holdings/holding-voids.service'
 import { OrdersService } from '../../sales/orders/orders.service'
 import { RefundsService } from '../../sales/refunds/refunds.service'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { requireRefundTarget } from '../../tenancy/require-module'
 import { REFUND_INCLUDE, RefundMapper } from './refund.mapper'
 import { RefundOutcomes } from './refund-outcomes'
 import { REFUND_ROW_INCLUDE, RefundRowMapper } from './refund-row.mapper'
@@ -45,11 +47,13 @@ export class ManualRefundsService {
     private readonly outcomes: RefundOutcomes,
     private readonly audit: AuditService,
     private readonly voids: HoldingVoids,
+    private readonly centres: CentreContextStore,
   ) {}
 
   @Transactional()
   async create(paymentId: string, body: CreateRefundDto): Promise<RefundDto[]> {
     const staff = this.staffWhoMayRefund()
+    requireRefundTarget(this.centres.modules(), body.target)
     const tx = this.txHost.tx
     const now = new Date()
     const payment = await tx.payment.findFirstOrThrow({
@@ -87,6 +91,7 @@ export class ManualRefundsService {
   /** What the dialog shows before anyone confirms: the walk `create` would take, read only. */
   async preview(paymentId: string, query: RefundPreviewQuery): Promise<RefundPreviewDto> {
     this.staffWhoMayRefund()
+    requireRefundTarget(this.centres.modules(), query.target)
     const tx = this.txHost.tx
     await tx.payment.findFirstOrThrow({ where: { id: paymentId, deletedAt: null }, select: { id: true } })
     const { amountMinor, target } = query

@@ -11,6 +11,7 @@ import { PassOffer, ProductsTenders } from '../../products/tenders/products-tend
 import { VoucherSpendService } from '../../products/vouchers/voucher-spend'
 import { allocateItems } from '../../sales/payments/allocation'
 import { TenantTx } from '../../sales/settlement/settlement.port'
+import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { CheckoutOptions } from './checkout.service'
 import { allocateTenders, openMinorOf } from './tender-allocation'
 
@@ -96,6 +97,7 @@ export class CheckoutTendersService {
     private readonly codes: CodeGate,
     private readonly products: ProductsTenders,
     private readonly vouchers: VoucherSpendService,
+    private readonly centres: CentreContextStore,
   ) {}
 
   /** The options with the passes offered on these courts (§2.2), for an answer that shows the checkout. */
@@ -263,6 +265,7 @@ export class CheckoutTendersService {
     ctx: PassContext,
     courts: Parameters<ProductsTenders['offers']>[2],
   ): Promise<PassOffer[]> {
+    if (!this.centres.modules().passes) return []
     return this.products.offers(
       tx,
       { holderIds: await this.holdersOf(tx, ctx.profileId), activityId: ctx.activityId, date: ctx.date },

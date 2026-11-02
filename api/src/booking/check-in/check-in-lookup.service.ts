@@ -13,6 +13,7 @@ import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlem
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { CheckInLookupDto, CheckInViewDto } from './check-in.dto'
 import { CheckInViaEnum } from './check-in.enum'
+import { currentCheckInMode } from './check-in-mode'
 import { CheckInFindings } from './check-in-reasons.port'
 import { CheckInReasonsService, checkInSubjectOf } from './check-in-reasons.service'
 import { CheckInModeValue, checkInState } from './check-in-rules'
@@ -20,7 +21,7 @@ import { CHECK_IN_VIEW_SELECT, CheckInViewCards, CheckInViewMapper, CheckInViewR
 
 /** The centre's current mode; `off` is 409 CHECK_IN_OFF for every check-in route (the screen shows the off state). */
 export async function activeCheckInMode(tx: TenantTx): Promise<CheckInModeValue> {
-  const { checkInMode } = await tx.centreSettings.findFirstOrThrow({ select: { checkInMode: true } })
+  const checkInMode = await currentCheckInMode(tx)
   if (checkInMode === 'off')
     throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CHECK_IN_OFF, 'Check-in is switched off at this centre.')
   return checkInMode

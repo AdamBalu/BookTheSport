@@ -6,6 +6,7 @@ import { OnlineStandingService } from '../../customer/online-standing'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { debtRefusal } from './debt-refusal'
+import { effectivePaymentMethods } from './effective-payment-methods'
 import { lateCancelRule, strikesOf, strikesSince } from './strikes'
 
 /**
@@ -60,11 +61,14 @@ export class BookingDepositService {
 
   /** Whether every activity of the order takes credit: the activity's switch, as a checkout reads it (credit design §2.4). */
   async creditAcceptedOn(tx: TenantTx, orderId: string): Promise<boolean> {
+    const modules = this.centres.modules()
     const bookings = await tx.booking.findMany({
       where: { orderId },
       select: { activity: { select: { paymentMethods: true } } },
     })
-    return bookings.every(({ activity }) => activity.paymentMethods.includes(PaymentMethod.credit))
+    return bookings.every(({ activity }) =>
+      effectivePaymentMethods(activity.paymentMethods, modules).includes(PaymentMethod.credit),
+    )
   }
 
   /**

@@ -578,6 +578,25 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T4: the write step takes the centre row `FOR UPDATE` and runs the rules again, so two switches at one centre answer 409 with a code, never the CHECK's 500, and the audit's old set is the one this call changed.
 - T4: the audit stores one key, `modulesOff`, before and after, because `AuditService` keeps only the keys that changed. Eight boolean keys would have left only the moved one, and §5 asks for both sets.
 - T4: `live` is answered on every row, on or off. §9.8 shows it on an off row only, and T12 filters. `moduleBlock` joins the pure file; on a row where both apply, `core` outranks `needed_by`, as `PUT` refuses in that order.
+- T3: `CentreContextStore.modules()` is how a service gate reads the set. It throws with no centre, so a gate can't quietly pass on a path with no request; jobs read the flags from a row instead. Traced every gated path: none runs at `PAID`, in a cron or on a push, so a payment finishing after a module went off meets no gate.
+- T3: the mode has one home, `booking/check-in/check-in-mode.ts` (`CHECK_IN_MODE_SELECT`, `modeOf`, `currentCheckInMode`), reading the flag from the settings row's `centre`. Requests and the completion sweep read it alike. `benefit-providers` selects the flag itself, as `benefit-cards-not-to-domain` keeps it out of booking. `DocumentReasonSource` reads `moduleStudentStatus` from the row too, as the sweep calls it with no request.
+- T3: `effectivePaymentMethods` is what `BookingCheckoutService` and `BookingDepositService` read for gateway, credit and voucher. Pass and benefit cards gate where their offers are made, `CheckoutTendersService.offersOf` and `BenefitCardUsesService`, because `products-not-to-domain` and `benefit-cards-not-to-domain` stop those modules importing a file from `booking/`. A pass or a card named at a checkout answers its existing refusal, `PASS_NOT_APPLICABLE` and `BENEFIT_NOT_COVERED`.
+- T3: the column `payments.service` reads in `startForOwnOrder` stays bare: `POST /me/orders/:id/payments` is `all(onlinePayments)`, so that read is unreachable with the method off.
+- T3: a discount code in a price check or a confirmation is 404 `MODULE_OFF` with Poukazy off, in `CodeGate.discountFor`. §7.3 doesn't list it, but no tag sees a code in a body.
+- T3: a product of an off kind also refuses archive, restore, replacing its items and `dates`, not only create and patch, so no write or read path reaches a kind the list hides.
+- T3: `creditAllowed` on the reception panel and the move preview reads false with Kredit off, and `DeskDueDto.creditAvailableMinor` null, beyond §7.3, so the dialogs don't offer what the server refuses. `cancellation.refundTargets` is `[]` for the same reason; `RefundTargetCard` handles a target not in the list.
+- T3: a refund's gate is on a person's choice only: `requireRefundTarget` in `refundChoiceOf` (no-show, cancel, move), `ManualRefundsService` create and preview, `VoidHoldingService`. A customer's own cancellation under a policy targeting credit isn't gated, since it's no one's choice and only the 60 s window can reach it.
+- T3: `refundChoiceOf` runs after `assertMayRefund`, so the order of answers holds: 403 before `MODULE_OFF`.
+- T3: `CreateActivityDto` gains an optional `bookable`, as the plan's "`bookable: true` 404" can't otherwise answer anything but 400 under `forbidNonWhitelisted`. Absent means `reservations`; with every module on it stores true as before. Additive in `openapi.json`.
+- T3: `sellable` takes the set as a parameter, as `prisma/seed/products.seed.ts` constructs `ProductSalesService` by hand.
+- T3 readers (Step 4, `rg -n "checkInMode" api/src`), every read through `effectiveCheckInMode` or the stored setting:
+  - `benefit-providers.service.ts:228` `effectiveCheckInMode(settings.checkInMode, settings.centre)`
+  - `check-in-mode.ts:10` `effectiveCheckInMode(row.checkInMode, row.centre)`, the one home
+  - `check-in-lookup.service.ts:24`, `booking-hover.service.ts:120`, `reception-bookings.service.ts:119` `currentCheckInMode(tx)`
+  - `self-check-in.service.ts` `modeOf(settings)` over `CHECK_IN_MODE_SELECT`
+  - `booking-completion.service.ts:103` selects the column and the flag, `modeOf(row)`
+  - `booking-hover.mapper.ts:81,150`, `reception-booking.mapper.ts:186,299` the value handed to them above
+  - `booking-rules.mapper.ts:27,159,224`, `booking-rules.service.ts:32` the stored setting
 
 ### Deviations
 
@@ -596,6 +615,11 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T4: §15's `module-live-sources-only` also exempts `platform-centres.service.ts`, which already imports the defaults a new centre is born with. `platform-module-leaf` exempts the port, and a new `module-live-source-binding` keeps each domain's reader to the one array.
 - T4: `unconfirmed_cards` repeats `OPEN_WHERE`'s values rather than importing it: `benefit-cards-not-to-domain` lets that module read booking tables through Prisma only.
 - T4: `test/platform/centres.e2e-spec.ts` and `web/src/test/mocks/platform.mock.ts` gain `modulesOff`, as T1 did for `modules`. Not in the plan's file list.
+- T3: `GET /booking/rules` reads the stored mode, as the plan's spec and Review Focus 2 say, not through `effectiveCheckInMode` as §7.3's list has `booking-rules.mapper`. A form that read `off` would look like a setting someone chose.
+- T3: `GET /booking/activities` answers no `paymentMethods`, so the plan's assertion has nothing to read. What a customer is offered is `checkout` of `POST /booking/price`; the spec reads `remainderMethods`, `voucherAccepted`, `credit`, `passOffers`, `benefitOffers` there. `GET /catalogue/activities` keeps the stored column, for the admin's form.
+- T3: `GET /me/products/at-desk` answers the desk's products with Online platby off even where a gateway account stands, rather than "unchanged". Unchanged it answers `[]` at such a centre, and §7.3's "`BuyList` lists desk products with 'Koupíte na recepci'" wouldn't hold. With no account it is unchanged, and the spec pins both.
+- T3: `kiosks.service` is unchanged, though §7.3 lists it: it reads `selfCheckInEnabled`, not the mode, and its routes are `all(reservations, checkIn)`.
+- T3: `bookings.service.ts`, `refunds.dto.ts`, `credit.mapper.ts` and `customer-desk/memberships/*` are unchanged, as their gates landed a layer down (`checkout.service`, `requireRefundTarget`, `wallet.service`, `group-memberships.service`). Beyond the plan's list: `checkout-tenders.service`, `booking-deposit.service`, `benefit-card-uses.service`, `code-gate.service`, `sold-product`, `product-sales.service`, `booking-fees.service`, `booking-move.service`, `refund-choice`, `void-holding.service`, `wallet.service`, `me.service`, `group-memberships.service`, `centre-context.store`, `require-module`, and the new `check-in-mode.ts`.
 
 ### Tradeoffs
 

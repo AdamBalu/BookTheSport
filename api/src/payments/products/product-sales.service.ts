@@ -95,7 +95,7 @@ export class DeskProductSalesService {
     }
     await this.profiles.share(tx, body.customerId)
     await this.desk.assertCompanyComplete(tx)
-    const product = await this.sales.sellable(tx, body.productId, 'soldAtDesk')
+    const product = await this.sales.sellable(tx, body.productId, 'soldAtDesk', this.centres.modules())
     if (body.tenders.reduce((sum, tender) => sum + tender.amountMinor, 0) !== product.priceMinor)
       throw new AppException(
         HttpStatus.BAD_REQUEST,

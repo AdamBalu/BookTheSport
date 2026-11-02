@@ -121,6 +121,12 @@ export class CreateActivityDto {
   @NotRequired()
   @IsBoolean()
   racket?: boolean
+
+  /** Absent: as the centre goes, bookable unless Rezervace is off. True with Rezervace off → 404 MODULE_OFF. */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  bookable?: boolean
 }
 
 /** Any subset; the merged activity is validated whole (400 INVALID_BOOKING_LENGTHS, 400 PICK_MODE_DISABLED). */

@@ -52,7 +52,8 @@ export class PassDeskService {
     const replayed = await this.replayOf(tx, body.clientRequestId)
     if (replayed !== null) return this.holdings.getPass(replayed)
     const { pass, allowance } = await this.begin(tx, passId, body.allowanceId)
-    if (allowance.activity.bookable)
+    // With Rezervace off, nothing books a court, so a customer's pass is used at the desk (centre modules design §2, 16).
+    if (allowance.activity.bookable && this.centre().modules.reservations)
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.PASS_USE_NEEDS_BOOKING,

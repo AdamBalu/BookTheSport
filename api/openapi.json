@@ -22608,6 +22608,9 @@
           },
           "racket": {
             "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
           }
         },
         "required": [

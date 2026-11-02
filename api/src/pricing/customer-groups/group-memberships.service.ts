@@ -17,7 +17,9 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { exclusionViolation } from '../../common/exceptions/exclusion-violation'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ConfigScope } from '../../tenancy/config-scope'
+import { requireModule } from '../../tenancy/require-module'
 import { CustomerGroupsMapper } from './customer-groups.mapper'
 import { defaultValidUntil } from './group-validity'
 
@@ -128,6 +130,8 @@ export class GroupMembershipsService {
         ErrorCodeEnum.CUSTOMER_GROUP_ARCHIVED,
         'The customer group is archived.',
       )
+    if (group.validityKind === GroupValidityKind.document)
+      requireModule(this.centres.modules(), CentreModuleEnum.STUDENT_STATUS)
     const source = GRANT_SOURCES[group.joinRule]
     if (source === undefined) throw notGrantable()
     assertMayManage(group.joinRule, input.role)

@@ -42,6 +42,8 @@ export interface BookingRulesExtra {
   /** The live kiosks, newest first. */
   kiosks: KioskDto[]
   offBlockedByBenefit: boolean
+  /** With Kredit off, credit is no target to offer: a save refuses it (centre modules design §7.3). */
+  creditOn: boolean
 }
 
 interface PolicyCreateExtra {
@@ -140,7 +142,7 @@ export class BookingRulesMapper {
       cancellation: {
         policyId: extra.policy.id,
         refundTarget: REFUND_TARGETS[content.refundTarget],
-        refundTargets: SELECTABLE_REFUND_TARGETS,
+        refundTargets: extra.creditOn ? SELECTABLE_REFUND_TARGETS : [],
         tiers: content.tiers.map((tier) => this.mapTierToDto(tier)),
         noShow: this.mapNoShowToDto(content.noShow),
       },
@@ -203,16 +205,24 @@ export class BookingRulesMapper {
     }
   }
 
-  /** The saved form's settings; an absent `courtLimit`, `checkIn` or `reminderLeadHours` keeps the current values of its fields. */
-  createBookingSettingsFromDto(dto: SaveBookingRulesDto, extra: BookingSettingsFields): BookingSettingsFields {
+  /**
+   * The saved form's settings; an absent `courtLimit`, `checkIn` or `reminderLeadHours` keeps the current values of its
+   * fields, and so does `checkIn` with the module off.
+   */
+  createBookingSettingsFromDto(
+    dto: SaveBookingRulesDto,
+    extra: BookingSettingsFields,
+    checkInOn: boolean,
+  ): BookingSettingsFields {
+    const checkIn = checkInOn ? dto.checkIn : undefined
     return {
       holdMinutes: dto.holdMinutes,
       lateCancelLimitCount: dto.lateCancel.count,
       lateCancelPeriodDays: dto.lateCancel.periodDays,
       lateCancelDepositMinor: dto.lateCancel.depositMinor,
       maxCourtsAtOnce: dto.courtLimit?.centre ?? extra.maxCourtsAtOnce,
-      checkInMode: dto.checkIn ? CHECK_IN_MODES_OF_DTO[dto.checkIn.mode] : extra.checkInMode,
-      selfCheckInEnabled: dto.checkIn?.selfCheckIn ?? extra.selfCheckInEnabled,
+      checkInMode: checkIn ? CHECK_IN_MODES_OF_DTO[checkIn.mode] : extra.checkInMode,
+      selfCheckInEnabled: checkIn?.selfCheckIn ?? extra.selfCheckInEnabled,
       reminderLeadHours: dto.reminderLeadHours ?? extra.reminderLeadHours,
     }
   }

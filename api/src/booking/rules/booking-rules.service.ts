@@ -141,6 +141,7 @@ export class BookingRulesService {
       courtLimitGroups: limits.flatMap((group) =>
         group.maxCourtsAtOnce === null ? [] : [{ id: group.id, maxCourtsAtOnce: group.maxCourtsAtOnce }],
       ),
+      creditOn: centre.modules.credit,
       kiosks: await this.kiosks.getLive(),
       offBlockedByBenefit: await this.offBlockedByBenefit(),
     })
@@ -154,7 +155,8 @@ export class BookingRulesService {
   /**
    * The whole form. Validated before anything is written: the tiers (400), the court limits (400), the refund target
    * (409), the pay-later ids and the court-limit groups (404 unknown or foreign, 409 archived or the default group),
-   * the mode `off` against benefit cards (409, benefit-cards design §2.6).
+   * the mode `off` against benefit cards (409, benefit-cards design §2.6). With Kredit off, credit is no target (409);
+   * with Check-in off, `checkIn` is ignored, so the stored mode comes back when the module does (centre modules §7.3).
    * Then the changed settings, the changed pay-later flags, the changed group court limits and, when the tiers, the
    * no-show fee or the target changed, a superseding policy version.
    */
@@ -166,6 +168,14 @@ export class BookingRulesService {
       content.noShow,
     )
     if (dto.courtLimit) assertValidCourtLimit(dto.courtLimit)
+    const modules = this.centres.modules()
+    if (content.refundTarget === RefundTarget.credit && !modules.credit) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCodeEnum.REFUND_TARGET_UNAVAILABLE,
+        'Refunds to credit are not available at this centre.',
+      )
+    }
     if (content.refundTarget !== RefundTarget.credit && !(await this.hasGatewayAccount())) {
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -183,7 +193,7 @@ export class BookingRulesService {
           isDefault: "The centre's court limit applies to everyone; set it there, not on the default customer group.",
         },
       )
-    if (dto.checkIn?.mode === CheckInModeEnum.OFF && (await this.offBlockedByBenefit())) {
+    if (modules.checkIn && dto.checkIn?.mode === CheckInModeEnum.OFF && (await this.offBlockedByBenefit())) {
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.BENEFIT_NEEDS_CHECK_IN,
@@ -278,7 +288,7 @@ export class BookingRulesService {
   private async saveSettings(dto: SaveBookingRulesDto): Promise<void> {
     const centreId = this.scope.centreId()
     const settings = await this.txHost.tx.centreSettings.findUniqueOrThrow({ where: { centreId } })
-    const fields = this.mapper.createBookingSettingsFromDto(dto, settings)
+    const fields = this.mapper.createBookingSettingsFromDto(dto, settings, this.centres.modules().checkIn)
     const changed = SETTINGS_FIELDS.filter((field) => settings[field] !== fields[field])
     if (changed.length === 0) return
     await this.txHost.tx.centreSettings.update({

@@ -18,7 +18,9 @@ import { membershipDates } from '../memberships/membership-dates'
 import {
   assertStartChoice,
   isOnSale,
+  kindsOn,
   notOnSale,
+  requireKind,
   SOLD_PRODUCT,
   SoldProduct,
   startChoiceOf,
@@ -86,6 +88,7 @@ export class HoldingsService {
       today: this.today(),
       tz: this.timezone(),
       passBalances: await this.ledger.passBalances(this.txHost.tx, [passId]),
+      reservationsOn: this.centres.modules().reservations,
     })
   }
 
@@ -104,7 +107,11 @@ export class HoldingsService {
     return {
       pass:
         pass &&
-        this.mapper.mapPassToDto(pass, { ...clock, passBalances: await this.ledger.passBalances(tx, [pass.id]) }),
+        this.mapper.mapPassToDto(pass, {
+          ...clock,
+          passBalances: await this.ledger.passBalances(tx, [pass.id]),
+          reservationsOn: this.centres.modules().reservations,
+        }),
       membership: membership && this.mapper.mapMembershipToDto(membership, clock),
       voucher:
         voucher &&
@@ -178,6 +185,7 @@ export class HoldingsService {
   ): Promise<ProductDatesDto> {
     const tx = this.txHost.tx
     const product = await tx.product.findUniqueOrThrow({ where: { id: productId }, include: SOLD_PRODUCT })
+    requireKind(this.centres.modules(), product.kind)
     const today = this.today()
     if (!product[channel] || !isOnSale(product, today)) throw notOnSale()
     assertStartChoice(product, validFrom, today, chooser)
@@ -236,14 +244,15 @@ export class HoldingsService {
           passes.map((pass) => pass.id),
         ),
         renewable: (productId) => onSale.has(productId),
+        reservationsOn: this.centres.modules().reservations,
       },
     )
   }
 
-  /** The products a channel sells today, in catalogue order. */
+  /** The products a channel sells today, in catalogue order: only the kinds this centre has (§7.3). */
   private async onSale(channel: SaleChannel, today: LocalDate): Promise<SoldProduct[]> {
     const products = await this.txHost.tx.product.findMany({
-      where: { status: ProductStatus.active, [channel]: true },
+      where: { status: ProductStatus.active, [channel]: true, kind: { in: kindsOn(this.centres.modules()) } },
       orderBy: CATALOGUE_ORDER,
       include: SOLD_PRODUCT,
     })

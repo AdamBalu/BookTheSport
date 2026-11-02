@@ -4,7 +4,23 @@ import { Prisma, Product, ProductKind, ProductStatus } from '../../../generated/
 import { addDays, fromLocalDate, LocalDate, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { CentreModuleEnum, CentreModuleSet } from '../../tenancy/centre-modules'
+import { requireModule } from '../../tenancy/require-module'
 import { periodEnd } from '../memberships/membership-dates'
+
+const KIND_MODULES: Readonly<Record<ProductKind, CentreModuleEnum>> = {
+  [ProductKind.pass]: CentreModuleEnum.PASSES,
+  [ProductKind.membership]: CentreModuleEnum.PASSES,
+  [ProductKind.gift_voucher]: CentreModuleEnum.VOUCHERS,
+}
+
+/** The kinds this centre has (centre modules design §7.3); a route's tag can't tell one kind from another. */
+export const kindsOn = (set: CentreModuleSet): ProductKind[] =>
+  Object.values(ProductKind).filter((kind) => set[KIND_MODULES[kind]])
+
+export const requireKind = (set: CentreModuleSet, kind: ProductKind): void => {
+  requireModule(set, KIND_MODULES[kind])
+}
 
 /** What a sale copies from a product and what decides whether it can still be sold. */
 export const SOLD_PRODUCT = {

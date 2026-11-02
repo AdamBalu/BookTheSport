@@ -50,6 +50,12 @@ export interface HoldingsClock {
   tz: string
 }
 
+/** How a pass reads now. `reservationsOn`: with Rezervace off no allowance reads bookable, and the column stays (§2, 16). */
+interface PassExtra extends HoldingsClock {
+  passBalances: Map<string, number>
+  reservationsOn: boolean
+}
+
 /** One holding with what it sorts by: whether it can still be used, and the day that decides its place. */
 interface Placed<T> {
   dto: T
@@ -75,9 +81,8 @@ function arranged<T>(rows: Placed<T>[], today: LocalDate): T[] {
 export class HoldingsMapper {
   mapHoldingsToDto(
     rows: { passes: HeldPass[]; memberships: HeldMembership[]; vouchers: HeldVoucher[] },
-    extra: HoldingsClock & {
+    extra: PassExtra & {
       balances: Map<string, number>
-      passBalances: Map<string, number>
       renewable: (productId: string) => boolean
     },
   ): HoldingsDto {
@@ -97,8 +102,8 @@ export class HoldingsMapper {
     }
   }
 
-  mapPassToDto(pass: HeldPass, clock: HoldingsClock & { passBalances: Map<string, number> }): HoldingPassDto {
-    return this.placePass(pass, clock).dto
+  mapPassToDto(pass: HeldPass, extra: PassExtra): HoldingPassDto {
+    return this.placePass(pass, extra).dto
   }
 
   mapMembershipToDto(membership: HeldMembership, clock: HoldingsClock): HoldingMembershipDto {
@@ -142,15 +147,12 @@ export class HoldingsMapper {
     }
   }
 
-  private placePass(
-    pass: HeldPass,
-    { today, tz, passBalances }: HoldingsClock & { passBalances: Map<string, number> },
-  ): Placed<HoldingPassDto> {
+  private placePass(pass: HeldPass, { today, tz, passBalances, reservationsOn }: PassExtra): Placed<HoldingPassDto> {
     const allowances = pass.allowances.map((allowance) => ({
       id: allowance.id,
       activityId: allowance.activityId,
       activityName: allowance.activity.name,
-      bookable: allowance.activity.bookable,
+      bookable: allowance.activity.bookable && reservationsOn,
       usesGranted: allowance.usesGranted,
       remaining: allowance.uses.reduce((sum, use) => sum + use.delta, allowance.usesGranted),
       minutesPerUse: allowance.minutesPerUse,
