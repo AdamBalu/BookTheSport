@@ -63,3 +63,42 @@ export const RACKET_PRESETS: readonly SportPreset[] = Object.values(SportPreset)
 /** A preset's mark comes from the list; only a custom sport (no preset) reads the admin's `customRacket`. */
 export const isRacketSport = (activity: { sportPreset: SportPreset | null; customRacket: boolean }): boolean =>
   activity.sportPreset === null ? activity.customRacket : SPORT_PRESETS[activity.sportPreset].racket
+
+const PRESET_DTOS: Readonly<Record<SportPreset, SportPresetEnum>> = {
+  [SportPreset.squash]: SportPresetEnum.SQUASH,
+  [SportPreset.badminton]: SportPresetEnum.BADMINTON,
+  [SportPreset.tennis]: SportPresetEnum.TENNIS,
+  [SportPreset.padel]: SportPresetEnum.PADEL,
+  [SportPreset.table_tennis]: SportPresetEnum.TABLE_TENNIS,
+  [SportPreset.pickleball]: SportPresetEnum.PICKLEBALL,
+  [SportPreset.volleyball]: SportPresetEnum.VOLLEYBALL,
+  [SportPreset.beach_volleyball]: SportPresetEnum.BEACH_VOLLEYBALL,
+  [SportPreset.nohejbal]: SportPresetEnum.NOHEJBAL,
+  [SportPreset.basketball]: SportPresetEnum.BASKETBALL,
+  [SportPreset.football]: SportPresetEnum.FOOTBALL,
+  [SportPreset.floorball]: SportPresetEnum.FLOORBALL,
+  [SportPreset.handball]: SportPresetEnum.HANDBALL,
+  [SportPreset.bowling]: SportPresetEnum.BOWLING,
+  [SportPreset.billiards]: SportPresetEnum.BILLIARDS,
+  [SportPreset.climbing]: SportPresetEnum.CLIMBING,
+  [SportPreset.fitness]: SportPresetEnum.FITNESS,
+  [SportPreset.group_class]: SportPresetEnum.GROUP_CLASS,
+  [SportPreset.swimming]: SportPresetEnum.SWIMMING,
+  [SportPreset.ice_skating]: SportPresetEnum.ICE_SKATING,
+  [SportPreset.sauna]: SportPresetEnum.SAUNA,
+  [SportPreset.wellness]: SportPresetEnum.WELLNESS,
+  [SportPreset.massage]: SportPresetEnum.MASSAGE,
+  [SportPreset.kids_club]: SportPresetEnum.KIDS_CLUB,
+}
+
+const PRESETS_OF_DTOS = new Map(
+  Object.values(SportPreset).map((preset): [SportPresetEnum, SportPreset] => [PRESET_DTOS[preset], preset]),
+)
+
+/** The stored preset on the wire; null is a custom sport. */
+export const sportPresetToDto = (preset: SportPreset | null): SportPresetEnum | null =>
+  preset === null ? null : PRESET_DTOS[preset]
+
+/** The wire's preset as stored; null is a custom sport. */
+export const sportPresetFromDto = (preset: SportPresetEnum | null): SportPreset | null =>
+  preset === null ? null : (PRESETS_OF_DTOS.get(preset) ?? null)

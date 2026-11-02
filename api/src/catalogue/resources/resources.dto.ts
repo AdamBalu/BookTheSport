@@ -11,6 +11,7 @@ import {
   IsInt,
   IsObject,
   IsUUID,
+  Matches,
   Max,
   Min,
   ValidateIf,
@@ -19,6 +20,7 @@ import {
 
 import { IncludeArchivedQuery } from '../../common/dto/include-archived.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
+import { PlainName } from '../../common/validation/plain-name.decorator'
 import { CatalogueName, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
 import { CourtSurfaceEnum } from './resources.enum'
 
@@ -26,9 +28,13 @@ import { CourtSurfaceEnum } from './resources.enum'
 const ACTIVITIES_MAX = 10
 const MMDD_MIN = 101
 const MMDD_MAX = 1231
+/** RES-10, and the column's CHECK. */
+const SURFACE_NAME_MIN = 1
+const SURFACE_NAME_MAX = 40
+const NO_MARKUP = /^[^<>]*$/
 
 /** `null` is validated as "explicitly none"; any other value must pass the rest. */
-const UnlessNull = () => ValidateIf((_dto, value) => value !== null)
+export const UnlessNull = () => ValidateIf((_dto, value) => value !== null)
 
 const lowerCase = (value: unknown): unknown => (typeof value === 'string' ? value.toLowerCase() : value)
 
@@ -44,6 +50,14 @@ const ActivityIds = () =>
   )
 
 const SurfaceOrNull = () => applyDecorators(UnlessNull(), IsEnum(CourtSurfaceEnum))
+
+/** Plain text and no markup: customers read it beside a court. */
+const SurfaceNameOrNull = () =>
+  applyDecorators(
+    UnlessNull(),
+    PlainName(SURFACE_NAME_MIN, SURFACE_NAME_MAX),
+    Matches(NO_MARKUP, { message: 'surfaceName must not contain markup.' }),
+  )
 
 const SeasonOrNull = () =>
   applyDecorators(
@@ -96,6 +110,10 @@ export class ResourceDto {
   @ApiProperty({ enum: CourtSurfaceEnum, enumName: 'CourtSurface', nullable: true })
   surface: CourtSurfaceEnum | null
 
+  /** RES-10: what an `other` surface is called. A label only: pricing and filters read `surface`. Raw text (XC-19). */
+  @ApiProperty({ type: String, nullable: true })
+  surfaceName: string | null
+
   @ApiProperty()
   indoor: boolean
 
@@ -123,6 +141,18 @@ export class CreateResourceDto {
   @ApiProperty({ enum: CourtSurfaceEnum, enumName: 'CourtSurface', nullable: true })
   @SurfaceOrNull()
   surface: CourtSurfaceEnum | null
+
+  /** With the surface `other` only, else 400 SURFACE_NAME_NOT_OTHER. */
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    minLength: SURFACE_NAME_MIN,
+    maxLength: SURFACE_NAME_MAX,
+  })
+  @NotRequired()
+  @SurfaceNameOrNull()
+  surfaceName?: string | null
 
   @ApiProperty()
   @IsBoolean()
@@ -160,6 +190,18 @@ export class UpdateResourceDto {
   @NotRequired()
   @SurfaceOrNull()
   surface?: CourtSurfaceEnum | null
+
+  /** With the surface `other` only, else 400 SURFACE_NAME_NOT_OTHER; a surface moved off `other` loses its name. */
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    minLength: SURFACE_NAME_MIN,
+    maxLength: SURFACE_NAME_MAX,
+  })
+  @NotRequired()
+  @SurfaceNameOrNull()
+  surfaceName?: string | null
 
   @ApiProperty({ required: false })
   @NotRequired()

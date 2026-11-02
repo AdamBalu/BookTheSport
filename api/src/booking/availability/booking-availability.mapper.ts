@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common'
 
-import { BookingPickMode, BookingWatch, CourtSurface, WatchPart } from '../../../generated/prisma'
+import { BookingPickMode, BookingWatch, CourtSurface, SportPreset, WatchPart } from '../../../generated/prisma'
 import { OrderCoverage } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { toLocalDate } from '../../catalogue/availability/local-time'
+import { sportPresetToDto } from '../../catalogue/presets/sport-presets'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import type { Currency, Quote } from '../../pricing/engine/pricing.types'
 import { orderFingerprint } from '../../pricing/quotes/pricing-quote.service'
@@ -92,6 +93,7 @@ export interface BookingResource {
   id: string
   name: string
   surface: CourtSurface | null
+  surfaceName: string | null
   indoor: boolean
   floodlights: boolean
 }
@@ -100,6 +102,7 @@ export interface BookingResource {
 export interface BookingActivity {
   id: string
   name: string
+  sportPreset: SportPreset | null
   slotMinutes: number
   offeredMinutes: number[]
   horizonDays: number
@@ -157,6 +160,7 @@ export class BookingAvailabilityMapper {
     return {
       id: activity.id,
       name: activity.name,
+      sportPreset: sportPresetToDto(activity.sportPreset),
       slotMinutes: activity.slotMinutes,
       offeredMinutes: [...activity.offeredMinutes],
       defaultMinutes: extra.defaultMinutes,
@@ -197,6 +201,7 @@ export class BookingAvailabilityMapper {
           id: resource.id,
           name: resource.name,
           surface: resource.surface === null ? null : SURFACES[resource.surface],
+          surfaceName: resource.surfaceName,
           indoor: resource.indoor,
           floodlights: resource.floodlights,
           runs: runsOf(day, resourceDay).map((run) => ({
@@ -245,6 +250,7 @@ export class BookingAvailabilityMapper {
           id: resource.id,
           name: resource.name,
           surface: resource.surface === null ? null : SURFACES[resource.surface],
+          surfaceName: resource.surfaceName,
           indoor: resource.indoor,
         }
       }),

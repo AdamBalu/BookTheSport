@@ -71,6 +71,7 @@ const DAY_END_MINUTE = 1440
 const ACTIVITY_SELECT = {
   id: true,
   name: true,
+  sportPreset: true,
   sortOrder: true,
   archivedAt: true,
   slotMinutes: true,
@@ -82,7 +83,17 @@ const ACTIVITY_SELECT = {
   resources: {
     where: { resource: { archivedAt: null } },
     select: {
-      resource: { select: { id: true, name: true, sortOrder: true, surface: true, indoor: true, floodlights: true } },
+      resource: {
+        select: {
+          id: true,
+          name: true,
+          sortOrder: true,
+          surface: true,
+          surfaceName: true,
+          indoor: true,
+          floodlights: true,
+        },
+      },
     },
   },
 } satisfies Prisma.ActivitySelect

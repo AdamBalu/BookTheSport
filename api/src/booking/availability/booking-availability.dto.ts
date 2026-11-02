@@ -17,6 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator'
 
+import { SportPresetEnum } from '../../catalogue/presets/sport-presets'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import { CODE_MAX } from '../../common/validation/code-max'
 import { CourtsOnly, InSingleCourtForm } from '../../common/validation/courts-form.decorator'
@@ -91,6 +92,10 @@ export class BookingActivityDto {
 
   @ApiProperty()
   name: string
+
+  /** RES-9: which sport it is, for its icon. null: a custom sport. */
+  @ApiProperty({ enum: SportPresetEnum, enumName: 'SportPreset', nullable: true })
+  sportPreset: SportPresetEnum | null
 
   @ApiProperty({ type: 'integer' })
   slotMinutes: number
@@ -184,6 +189,10 @@ export class DayResourceDto {
 
   @ApiProperty({ enum: BookingSurfaceEnum, enumName: 'CourtSurface', nullable: true })
   surface: BookingSurfaceEnum | null
+
+  /** RES-10: what an `other` surface is called. Raw text (XC-19). */
+  @ApiProperty({ type: String, nullable: true })
+  surfaceName: string | null
 
   @ApiProperty()
   indoor: boolean
@@ -354,6 +363,10 @@ export class SlotResourceDto {
 
   @ApiProperty({ enum: BookingSurfaceEnum, enumName: 'CourtSurface', nullable: true })
   surface: BookingSurfaceEnum | null
+
+  /** RES-10: what an `other` surface is called. Raw text (XC-19). */
+  @ApiProperty({ type: String, nullable: true })
+  surfaceName: string | null
 
   @ApiProperty()
   indoor: boolean

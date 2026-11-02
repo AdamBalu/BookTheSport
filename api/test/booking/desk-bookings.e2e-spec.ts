@@ -240,7 +240,7 @@ describe('DeskBookingsController', () => {
         orderId: expect.any(String),
         siblings: [],
         activity: { id: ACT.squash, name: 'Squash' },
-        resource: { id: court(2), name: 'Kurt 2', surface: 'wood', indoor: true },
+        resource: { id: court(2), name: 'Kurt 2', surface: 'wood', surfaceName: null, indoor: true },
         date: D,
         startMinute: 1140,
         endMinute: 1200,

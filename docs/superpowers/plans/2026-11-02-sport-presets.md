@@ -398,6 +398,9 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T5: the Sport dropdown has 25 rows, so `AppSelect`'s search (over `SEARCH_THRESHOLD`) and its 236 px scrolling list apply, and the phone sheet confirms with `Potvrdit {{label}}`, as the shared select does. Povrch has 9 rows and no search. `Neuvedeno` takes no icon slot, so its text starts further left.
 - T5: the racket icons lean by a `<g transform="rotate(-35 12 12)">`. T6 copies it with the paths.
 - T5: frames beyond §14, because the states exist: G-SP1 with the required error and with a preset picked, G-SP2 scrolled to its end so `Jiný sport` shows last, G-SP4 on a custom sport, G-SP6 with no name, and G-SP9 also shows the three existing surface icons for comparison. Every frame but G-SP9 is drawn at phone and desktop width in both themes; §14 asks fewer.
+- T3: `PlainName` trims and refuses control characters, but it accepts markup, while T3 and §15 ask for a 400 on `<b>`. `surfaceName` adds its own rule against `<` and `>` (`surfaceName must not contain markup.`); other catalogue names are untouched, so an activity or court name still takes them, rendered as text (XC-19).
+- T3: a preset sent with `racket: true` is a 400 even on a custom row, as the merged preset decides (§5). A name sent with a move off `other` is a 400; only a move with no `surfaceName` key clears the stored one.
+- T3: the wire and stored presets convert through `sportPresetToDto` and `sportPresetFromDto` in `presets/sport-presets.ts`, one exhaustive table for the activities, booking and calendar mappers, as the Prisma type and the wire enum don't assign to each other.
 
 ### Deviations
 
@@ -405,6 +408,8 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T1: the SQL came from `prisma migrate diff --from-config-datasource --to-schema --script` on stack 100, not `migrate dev --create-only`, which refuses a non-interactive shell (the Credit plan's note). Same generator; the two CHECKs were appended by hand. Timestamp `20261102001500`, from the clock at generation.
 - T4: `booking.seed.ts` and the `pricing-constraints`, `tenancy-invariants`, `suspended-centre`, `centre-context` and `centre-offers` specs change too, beyond the plan's file list. `seedJihRules` walked every seeded activity except Sever's, so it now leaves out Východ's as well; the specs pin the centres and the exact offers object. None is weakened: each pinned value is now exact for five centres.
 - T4: `keycloak/realm-export.json` gains the `vychod` hosts beside `sever` and `skript`, for a fresh import. The running Keycloak does not re-import: `web-hosts-ensure` adds them (see the wiki point).
+- T3: `test-customer` gets the repo's 404 on the staff routes, not §15's 403: `expectStaffProtected` pins the unknown-route answer for anyone without a membership (XC-3). Reception gets the 403.
+- T3: the quote case is its own spec, `api/test/pricing/named-surface.e2e-spec.ts`, not a case in `quotes.e2e-spec.ts`: it moves courts and publishes lists, which that suite's shared seed can't take. `surfacesOf` is a web function, so T3 pins the api's side, `ActivityDto.surfaces`.
 
 ### Tradeoffs
 

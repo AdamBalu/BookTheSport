@@ -11,7 +11,7 @@ export type ResourceWithActivities = Resource & { activities: { activityId: stri
 /** The settings an admin edits, as the columns store them (the served activities apart). */
 export type ResourceSettings = Pick<
   Resource,
-  'name' | 'surface' | 'indoor' | 'floodlights' | 'seasonStartMmdd' | 'seasonEndMmdd'
+  'name' | 'surface' | 'surfaceName' | 'indoor' | 'floodlights' | 'seasonStartMmdd' | 'seasonEndMmdd'
 >
 
 interface ResourceCreateExtra {
@@ -42,7 +42,7 @@ const COURT_SURFACES: Record<CourtSurfaceEnum, CourtSurface> = {
   [CourtSurfaceEnum.OTHER]: CourtSurface.other,
 }
 
-const surfaceFromDto = (surface: CourtSurfaceEnum | null): CourtSurface | null =>
+export const surfaceFromDto = (surface: CourtSurfaceEnum | null): CourtSurface | null =>
   surface === null ? null : COURT_SURFACES[surface]
 
 /** The served activity ids, sorted: the DTO and the audit entry list them alike. */
@@ -58,6 +58,7 @@ export class ResourcesMapper {
       sortOrder: resource.sortOrder,
       activityIds: activityIdsOf(resource),
       surface: resource.surface === null ? null : SURFACES[resource.surface],
+      surfaceName: resource.surfaceName,
       indoor: resource.indoor,
       floodlights: resource.floodlights,
       season: seasonOf(resource),
@@ -76,6 +77,7 @@ export class ResourcesMapper {
       name: dto.name,
       sortOrder: extra.sortOrder,
       surface: surfaceFromDto(dto.surface),
+      surfaceName: dto.surfaceName ?? null,
       indoor: dto.indoor,
       floodlights: dto.floodlights,
       ...seasonColumnsOf(dto.season),
@@ -85,9 +87,14 @@ export class ResourcesMapper {
 
   /** The resource's settings with the request's keys applied. */
   patchResourceFromDto(dto: UpdateResourceDto, resource: Resource): ResourceSettings {
+    const surface = dto.surface === undefined ? resource.surface : surfaceFromDto(dto.surface)
     return {
       name: dto.name ?? resource.name,
-      surface: dto.surface === undefined ? resource.surface : surfaceFromDto(dto.surface),
+      surface,
+      // No key: the name stays on `other` and goes with any move off it. A name sent is the service's to check.
+      surfaceName:
+        dto.surfaceName ??
+        (dto.surfaceName === undefined && surface === CourtSurface.other ? resource.surfaceName : null),
       indoor: dto.indoor ?? resource.indoor,
       floodlights: dto.floodlights ?? resource.floodlights,
       ...(dto.season === undefined

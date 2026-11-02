@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { IsUUID } from 'class-validator'
 
+import { SportPresetEnum } from '../../catalogue/presets/sport-presets'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
 import { BookingSurfaceEnum } from '../availability/booking-availability.enum'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
@@ -56,6 +57,10 @@ export class CalendarCourtDto {
   @ApiProperty({ enum: BookingSurfaceEnum, enumName: 'CourtSurface', nullable: true })
   surface: BookingSurfaceEnum | null
 
+  /** RES-10: what an `other` surface is called. Raw text (XC-19). */
+  @ApiProperty({ type: String, nullable: true })
+  surfaceName: string | null
+
   @ApiProperty()
   indoor: boolean
 
@@ -69,6 +74,10 @@ export class ReceptionActivityDto {
 
   @ApiProperty()
   name: string
+
+  /** RES-9: which sport it is, for its icon. null: a custom sport. */
+  @ApiProperty({ enum: SportPresetEnum, enumName: 'SportPreset', nullable: true })
+  sportPreset: SportPresetEnum | null
 
   @ApiProperty({ type: 'integer' })
   slotMinutes: number

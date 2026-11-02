@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 import { Activity, BookingPickMode, CourtSurface, PaymentMethod, Prisma } from '../../../generated/prisma'
+import { isRacketSport, sportPresetFromDto, sportPresetToDto } from '../presets/sport-presets'
 import { SURFACES } from '../resources/resources.mapper'
 import { Season } from '../resources/season'
 import { ActivityDto, CreateActivityDto, UpdateActivityDto } from './activities.dto'
@@ -18,6 +19,8 @@ export interface ActivityExtra {
 export type ActivitySettings = Pick<
   Activity,
   | 'name'
+  | 'sportPreset'
+  | 'customRacket'
   | 'slotMinutes'
   | 'minMinutes'
   | 'maxMinutes'
@@ -72,6 +75,8 @@ export class ActivitiesMapper {
     return {
       id: activity.id,
       name: activity.name,
+      sportPreset: sportPresetToDto(activity.sportPreset),
+      racket: isRacketSport(activity),
       sortOrder: activity.sortOrder,
       slotMinutes: activity.slotMinutes,
       minMinutes: activity.minMinutes,
@@ -96,9 +101,12 @@ export class ActivitiesMapper {
 
   /** Design §2.1 defaults: min = slot, max = max(slot, 120), offered [60], horizon 14, both modes, calendar first. */
   createActivityFromDto(dto: CreateActivityDto, extra: ActivityCreateExtra): Prisma.ActivityUncheckedCreateInput {
+    const sportPreset = sportPresetFromDto(dto.sportPreset ?? null)
     return {
       centreId: extra.centreId,
       name: dto.name,
+      sportPreset,
+      customRacket: sportPreset === null && dto.racket === true,
       sortOrder: extra.sortOrder,
       slotMinutes: dto.slotMinutes,
       minMinutes: dto.slotMinutes,
@@ -114,8 +122,12 @@ export class ActivitiesMapper {
 
   /** The activity's settings with the request's keys applied; `offeredMinutes` ascending. */
   patchActivityFromDto(dto: UpdateActivityDto, activity: Activity): ActivitySettings {
+    const sportPreset = dto.sportPreset === undefined ? activity.sportPreset : sportPresetFromDto(dto.sportPreset)
     return {
       name: dto.name ?? activity.name,
+      sportPreset,
+      // Whatever the row held: a preset carries its own mark, and the CHECK refuses both.
+      customRacket: sportPreset === null && (dto.racket ?? activity.customRacket),
       slotMinutes: dto.slotMinutes ?? activity.slotMinutes,
       minMinutes: dto.minMinutes ?? activity.minMinutes,
       maxMinutes: dto.maxMinutes ?? activity.maxMinutes,

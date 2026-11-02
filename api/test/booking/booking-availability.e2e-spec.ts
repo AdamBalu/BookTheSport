@@ -267,6 +267,7 @@ describe('BookingAvailabilityController', () => {
       expect(body[0]).toEqual({
         id: ACT.squash,
         name: 'Squash',
+        sportPreset: null,
         slotMinutes: 30,
         offeredMinutes: [30, 60, 90, 120],
         defaultMinutes: 60,
@@ -379,6 +380,7 @@ describe('BookingAvailabilityController', () => {
         id: KURT_6,
         name: 'Kurt 6',
         surface: 'wood',
+        surfaceName: null,
         indoor: true,
         floodlights: false,
         // The cancelled 7:00 and the imported-history 8:00 rows are free; so is the stale 18:30 hold.
@@ -673,7 +675,13 @@ describe('BookingAvailabilityController', () => {
         startsAt: iso(TUE, '18:30'),
         resourceIds: [KURT_6],
       })
-      expect(body.resources[0]).toEqual({ id: KURT_1, name: 'Kurt 1', surface: 'wood', indoor: true })
+      expect(body.resources[0]).toEqual({
+        id: KURT_1,
+        name: 'Kurt 1',
+        surface: 'wood',
+        surfaceName: null,
+        indoor: true,
+      })
     })
 
     it('60 minutes on Tuesday: no free chip from 15:00 to 22:00', async () => {

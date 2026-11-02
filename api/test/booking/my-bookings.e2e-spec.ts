@@ -183,7 +183,7 @@ describe('MyBookingsController — lists and detail', () => {
           id: idOf('api'),
           passUse: null,
           activity: { id: CATALOGUE_IDS.activities.squash, name: 'Squash' },
-          resource: { id: court(1), name: 'Kurt 1', surface: 'wood', indoor: true },
+          resource: { id: court(1), name: 'Kurt 1', surface: 'wood', surfaceName: null, indoor: true },
           date: D,
           startMinute: 1140,
           endMinute: 1200,
@@ -235,7 +235,7 @@ describe('MyBookingsController — lists and detail', () => {
     expect(res.body).toEqual({
       id: idOf('api'),
       activity: { id: CATALOGUE_IDS.activities.squash, name: 'Squash' },
-      resource: { id: court(1), name: 'Kurt 1', surface: 'wood', indoor: true },
+      resource: { id: court(1), name: 'Kurt 1', surface: 'wood', surfaceName: null, indoor: true },
       date: D,
       startMinute: 1140,
       endMinute: 1200,

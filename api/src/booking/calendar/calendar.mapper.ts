@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common'
 
-import { BookingOrigin, BookingSource, ClosureReasonKind, CourtSurface, Prisma } from '../../../generated/prisma'
+import {
+  BookingOrigin,
+  BookingSource,
+  ClosureReasonKind,
+  CourtSurface,
+  Prisma,
+  SportPreset,
+} from '../../../generated/prisma'
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { InstantRange, LocalDate, ResourceDayAvailability } from '../../catalogue/availability/availability.types'
 import { localPartsOf } from '../../catalogue/availability/local-time'
+import { sportPresetToDto } from '../../catalogue/presets/sport-presets'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { effectiveStatus, payableMinorOf } from '../bookings/booking-status'
 import { BookingStatusEnum, PaymentStateEnum } from '../bookings/bookings.enum'
@@ -58,6 +66,7 @@ export interface CalendarCourt {
   id: string
   name: string
   surface: CourtSurface | null
+  surfaceName: string | null
   indoor: boolean
   floodlights: boolean
 }
@@ -65,6 +74,7 @@ export interface CalendarCourt {
 export interface CalendarActivity {
   id: string
   name: string
+  sportPreset: SportPreset | null
   slotMinutes: number
   minMinutes: number
   maxMinutes: number
@@ -147,6 +157,7 @@ export class CalendarMapper {
     return {
       id: activity.id,
       name: activity.name,
+      sportPreset: sportPresetToDto(activity.sportPreset),
       slotMinutes: activity.slotMinutes,
       minMinutes: activity.minMinutes,
       maxMinutes: activity.maxMinutes,
@@ -227,6 +238,7 @@ export class CalendarMapper {
       id: court.id,
       name: court.name,
       surface: court.surface === null ? null : SURFACES[court.surface],
+      surfaceName: court.surfaceName,
       indoor: court.indoor,
       floodlights: court.floodlights,
     }

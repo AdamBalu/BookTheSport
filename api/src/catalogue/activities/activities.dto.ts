@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common'
 import { ApiProperty } from '@nestjs/swagger'
 import {
   ArrayMaxSize,
@@ -15,7 +16,8 @@ import {
 import { IncludeArchivedQuery } from '../../common/dto/include-archived.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { CatalogueName, NAME_MAX, NAME_MIN } from '../catalogue-item.dto'
-import { SeasonDto } from '../resources/resources.dto'
+import { SportPresetEnum } from '../presets/sport-presets'
+import { SeasonDto, UnlessNull } from '../resources/resources.dto'
 import { CourtSurfaceEnum } from '../resources/resources.enum'
 import { BookingPickModeEnum, PaymentMethodEnum } from './activities.enum'
 
@@ -24,6 +26,8 @@ const SLOT_MINUTES = [15, 30, 60] as const
 export const LENGTH_MAX = 480
 const OFFERED_MAX = 8
 const HORIZON_MAX = 365
+
+const SportPresetOrNull = () => applyDecorators(UnlessNull(), IsEnum(SportPresetEnum))
 
 export class ActivityQueryDto extends IncludeArchivedQuery {}
 
@@ -34,6 +38,14 @@ export class ActivityDto {
   /** Raw text: clients render it as text only (XC-19). */
   @ApiProperty()
   name: string
+
+  /** RES-9: which sport it is, whatever its name says. null: a custom sport. */
+  @ApiProperty({ enum: SportPresetEnum, enumName: 'SportPreset', nullable: true })
+  sportPreset: SportPresetEnum | null
+
+  /** A preset's own mark, or a custom sport's switch. */
+  @ApiProperty()
+  racket: boolean
 
   @ApiProperty()
   sortOrder: number
@@ -97,6 +109,18 @@ export class CreateActivityDto {
   @ApiProperty({ enum: SLOT_MINUTES, type: Number })
   @IsIn(SLOT_MINUTES)
   slotMinutes: number
+
+  /** Absent or null: a custom sport. Never changes `name`; setting one clears a custom sport's racket switch. */
+  @ApiProperty({ required: false, enum: SportPresetEnum, enumName: 'SportPreset', nullable: true })
+  @NotRequired()
+  @SportPresetOrNull()
+  sportPreset?: SportPresetEnum | null
+
+  /** A custom sport only: true on a preset → 400 ACTIVITY_RACKET_NOT_CUSTOM. */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  racket?: boolean
 }
 
 /** Any subset; the merged activity is validated whole (400 INVALID_BOOKING_LENGTHS, 400 PICK_MODE_DISABLED). */
@@ -105,6 +129,18 @@ export class UpdateActivityDto {
   @NotRequired()
   @CatalogueName()
   name?: string
+
+  /** Absent or null: a custom sport. Never changes `name`; setting one clears a custom sport's racket switch. */
+  @ApiProperty({ required: false, enum: SportPresetEnum, enumName: 'SportPreset', nullable: true })
+  @NotRequired()
+  @SportPresetOrNull()
+  sportPreset?: SportPresetEnum | null
+
+  /** A custom sport only: true on a preset → 400 ACTIVITY_RACKET_NOT_CUSTOM. */
+  @ApiProperty({ required: false })
+  @NotRequired()
+  @IsBoolean()
+  racket?: boolean
 
   @ApiProperty({ required: false, enum: SLOT_MINUTES, type: Number })
   @NotRequired()

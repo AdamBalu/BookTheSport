@@ -18,7 +18,7 @@ export const BOOKING_WHEN_SELECT = {
   startsAt: true,
   endsAt: true,
   activity: { select: { id: true, name: true } },
-  resource: { select: { id: true, name: true, surface: true, indoor: true } },
+  resource: { select: { id: true, name: true, surface: true, surfaceName: true, indoor: true } },
 } satisfies Prisma.BookingSelect
 
 /** `BookingWhenDto`'s fields as a plain object: what the answers spread into their own DTOs. */
@@ -113,6 +113,7 @@ export class BookingsMapper {
       id: resource.id,
       name: resource.name,
       surface: resource.surface === null ? null : SURFACES[resource.surface],
+      surfaceName: resource.surfaceName,
       indoor: resource.indoor,
     }
   }

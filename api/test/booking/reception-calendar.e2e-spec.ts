@@ -184,6 +184,7 @@ describe('CalendarController', () => {
     id,
     name,
     surface: 'wood',
+    surfaceName: null,
     indoor: true,
     floodlights: false,
     open: OPEN_7_22,
@@ -327,6 +328,7 @@ describe('CalendarController', () => {
       expect(squash).toEqual({
         id: ACT.squash,
         name: 'Squash',
+        sportPreset: null,
         slotMinutes: 30,
         minMinutes: 30,
         maxMinutes: 120,
@@ -335,6 +337,7 @@ describe('CalendarController', () => {
           id,
           name: `Kurt ${String(i + 1)}`,
           surface: 'wood',
+          surfaceName: null,
           indoor: true,
           floodlights: false,
         })),
@@ -620,7 +623,7 @@ describe('CalendarController', () => {
       const weekend = [{ startMinute: 480, endMinute: 1320 }]
       expect({ ...res.body, days: undefined }).toEqual({
         activityId: ACT.tenis,
-        resource: { id: TENIS_1, name: 'Kurt 1', surface: 'clay', indoor: false, floodlights: true },
+        resource: { id: TENIS_1, name: 'Kurt 1', surface: 'clay', surfaceName: null, indoor: false, floodlights: true },
         weekStart: '2026-10-26',
         todayDate: MON,
         slotMinutes: 60,

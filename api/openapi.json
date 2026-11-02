@@ -15357,7 +15357,9 @@
           "CREDIT_UNAVAILABLE",
           "CREDIT_PAYOUT_OFF",
           "CREDIT_TEST_MONEY",
-          "CREDIT_CHANGED"
+          "CREDIT_CHANGED",
+          "ACTIVITY_RACKET_NOT_CUSTOM",
+          "SURFACE_NAME_NOT_OTHER"
         ]
       },
       "ErrorDto": {
@@ -15668,6 +15670,35 @@
           "providers"
         ]
       },
+      "SportPreset": {
+        "type": "string",
+        "enum": [
+          "squash",
+          "badminton",
+          "tennis",
+          "padel",
+          "table_tennis",
+          "pickleball",
+          "volleyball",
+          "beach_volleyball",
+          "nohejbal",
+          "basketball",
+          "football",
+          "floorball",
+          "handball",
+          "bowling",
+          "billiards",
+          "climbing",
+          "fitness",
+          "group_class",
+          "swimming",
+          "ice_skating",
+          "sauna",
+          "wellness",
+          "massage",
+          "kids_club"
+        ]
+      },
       "BookingPickMode": {
         "type": "string",
         "enum": [
@@ -15727,6 +15758,14 @@
           "name": {
             "type": "string"
           },
+          "sportPreset": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SportPreset"
+              }
+            ]
+          },
           "slotMinutes": {
             "type": "integer"
           },
@@ -15771,6 +15810,7 @@
         "required": [
           "id",
           "name",
+          "sportPreset",
           "slotMinutes",
           "offeredMinutes",
           "defaultMinutes",
@@ -15916,6 +15956,10 @@
               }
             ]
           },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true
+          },
           "indoor": {
             "type": "boolean"
           },
@@ -15939,6 +15983,7 @@
           "id",
           "name",
           "surface",
+          "surfaceName",
           "indoor",
           "floodlights",
           "runs",
@@ -16295,6 +16340,10 @@
               }
             ]
           },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true
+          },
           "indoor": {
             "type": "boolean"
           }
@@ -16303,6 +16352,7 @@
           "id",
           "name",
           "surface",
+          "surfaceName",
           "indoor"
         ]
       },
@@ -17183,6 +17233,10 @@
               }
             ]
           },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true
+          },
           "indoor": {
             "type": "boolean"
           }
@@ -17191,6 +17245,7 @@
           "id",
           "name",
           "surface",
+          "surfaceName",
           "indoor"
         ]
       },
@@ -19863,6 +19918,10 @@
               }
             ]
           },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true
+          },
           "indoor": {
             "type": "boolean"
           },
@@ -19874,6 +19933,7 @@
           "id",
           "name",
           "surface",
+          "surfaceName",
           "indoor",
           "floodlights"
         ]
@@ -19887,6 +19947,14 @@
           },
           "name": {
             "type": "string"
+          },
+          "sportPreset": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SportPreset"
+              }
+            ]
           },
           "slotMinutes": {
             "type": "integer"
@@ -19913,6 +19981,7 @@
         "required": [
           "id",
           "name",
+          "sportPreset",
           "slotMinutes",
           "minMinutes",
           "maxMinutes",
@@ -20008,6 +20077,10 @@
               }
             ]
           },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true
+          },
           "indoor": {
             "type": "boolean"
           },
@@ -20037,6 +20110,7 @@
           "id",
           "name",
           "surface",
+          "surfaceName",
           "indoor",
           "floodlights",
           "open",
@@ -21986,6 +22060,17 @@
           "name": {
             "type": "string"
           },
+          "sportPreset": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SportPreset"
+              }
+            ]
+          },
+          "racket": {
+            "type": "boolean"
+          },
           "sortOrder": {
             "type": "number"
           },
@@ -22061,6 +22146,8 @@
         "required": [
           "id",
           "name",
+          "sportPreset",
+          "racket",
           "sortOrder",
           "slotMinutes",
           "minMinutes",
@@ -22123,6 +22210,17 @@
               30,
               60
             ]
+          },
+          "sportPreset": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SportPreset"
+              }
+            ]
+          },
+          "racket": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -22137,6 +22235,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "sportPreset": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SportPreset"
+              }
+            ]
+          },
+          "racket": {
+            "type": "boolean"
           },
           "slotMinutes": {
             "type": "number",
@@ -22220,6 +22329,10 @@
               }
             ]
           },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true
+          },
           "indoor": {
             "type": "boolean"
           },
@@ -22247,6 +22360,7 @@
           "sortOrder",
           "activityIds",
           "surface",
+          "surfaceName",
           "indoor",
           "floodlights",
           "season",
@@ -22309,6 +22423,12 @@
               }
             ]
           },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 40
+          },
           "indoor": {
             "type": "boolean"
           },
@@ -22359,6 +22479,12 @@
                 "$ref": "#/components/schemas/CourtSurface"
               }
             ]
+          },
+          "surfaceName": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 40
           },
           "indoor": {
             "type": "boolean"

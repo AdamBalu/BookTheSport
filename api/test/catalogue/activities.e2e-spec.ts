@@ -53,6 +53,8 @@ const seeded = (
 ) => ({
   id,
   name,
+  sportPreset: null as string | null,
+  racket: false,
   sortOrder,
   slotMinutes,
   minMinutes,
@@ -191,6 +193,8 @@ describe('ActivitiesController', () => {
       const created = {
         id: expect.any(String),
         name: 'Florbal',
+        sportPreset: null,
+        racket: false,
         sortOrder: 6,
         slotMinutes: 15,
         minMinutes: 15,
@@ -220,6 +224,8 @@ describe('ActivitiesController', () => {
           oldValues: null,
           newValues: {
             name: 'Florbal',
+            sportPreset: null,
+            customRacket: false,
             sortOrder: 6,
             slotMinutes: 15,
             minMinutes: 15,

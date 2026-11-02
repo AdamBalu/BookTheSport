@@ -50,6 +50,7 @@ const COURT_SELECT = {
   name: true,
   sortOrder: true,
   surface: true,
+  surfaceName: true,
   indoor: true,
   floodlights: true,
   archivedAt: true,
@@ -58,6 +59,7 @@ const COURT_SELECT = {
 const ACTIVITY_SELECT = {
   id: true,
   name: true,
+  sportPreset: true,
   archivedAt: true,
   slotMinutes: true,
   minMinutes: true,
@@ -70,16 +72,18 @@ type CourtRow = Prisma.ResourceGetPayload<{ select: typeof COURT_SELECT }>
 
 const byDisplayOrder = (a: CourtRow, b: CourtRow): number =>
   a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-const courtOf = ({ id, name, surface, indoor, floodlights }: CourtRow): CalendarCourt => ({
+const courtOf = ({ id, name, surface, surfaceName, indoor, floodlights }: CourtRow): CalendarCourt => ({
   id,
   name,
   surface,
+  surfaceName,
   indoor,
   floodlights,
 })
 const activityOf = (row: ActivityRow): CalendarActivity => ({
   id: row.id,
   name: row.name,
+  sportPreset: row.sportPreset,
   slotMinutes: row.slotMinutes,
   minMinutes: row.minMinutes,
   maxMinutes: row.maxMinutes,

@@ -249,6 +249,9 @@ export enum ErrorCodeEnum {
   CREDIT_TEST_MONEY = 'CREDIT_TEST_MONEY',
   // details = the figure that holds now: [availableMinor] on a payout, [drawMinor] on a draw.
   CREDIT_CHANGED = 'CREDIT_CHANGED',
+  // sport presets design §5: a preset carries its own racket mark, and a surface name goes with `other` only.
+  ACTIVITY_RACKET_NOT_CUSTOM = 'ACTIVITY_RACKET_NOT_CUSTOM',
+  SURFACE_NAME_NOT_OTHER = 'SURFACE_NAME_NOT_OTHER',
 }
 
 export class ErrorDto {

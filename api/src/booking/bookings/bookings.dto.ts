@@ -317,6 +317,10 @@ export class BookingResourceRefDto {
   @ApiProperty({ enum: BookingSurfaceEnum, enumName: 'CourtSurface', nullable: true })
   surface: BookingSurfaceEnum | null
 
+  /** RES-10: what an `other` surface is called. Raw text (XC-19). */
+  @ApiProperty({ type: String, nullable: true })
+  surfaceName: string | null
+
   @ApiProperty()
   indoor: boolean
 }

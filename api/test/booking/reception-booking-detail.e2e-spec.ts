@@ -128,7 +128,7 @@ describe('ReceptionBookingsController', () => {
         id: bookingId,
         passUse: null,
         activity: { id: expect.any(String), name: 'Squash' },
-        resource: { id: KURT_4, name: 'Kurt 4', surface: 'wood', indoor: true },
+        resource: { id: KURT_4, name: 'Kurt 4', surface: 'wood', surfaceName: null, indoor: true },
         date: D,
         startMinute: 1140,
         endMinute: 1200,
@@ -413,7 +413,7 @@ describe('ReceptionBookingsController', () => {
         totalMinor: body.totalMinor,
         payment: body.payment,
       }).toEqual({
-        resource: { id: KURT_5, name: 'Kurt 5', surface: 'wood', indoor: true },
+        resource: { id: KURT_5, name: 'Kurt 5', surface: 'wood', surfaceName: null, indoor: true },
         startMinute: 1080,
         version: 1,
         lines: [expect.objectContaining({ kind: 'court_time', amountMinor: 40_000, resourceId: KURT_5 })],

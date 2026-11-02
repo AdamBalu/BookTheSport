@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { Prisma, Resource } from '../../../generated/prisma'
+import { CourtSurface, Prisma, Resource } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -10,7 +10,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { ActivitiesService } from '../activities/activities.service'
 import { CATALOGUE_LIMITS, CatalogueScope, itemArchived, limitReached, nextSortOrder } from '../catalogue-scope'
 import { CreateResourceDto, ResourceDto, ResourceQueryDto, UpdateResourceDto } from './resources.dto'
-import { activityIdsOf, ResourcesMapper, ResourceWithActivities } from './resources.mapper'
+import { activityIdsOf, ResourcesMapper, ResourceWithActivities, surfaceFromDto } from './resources.mapper'
 import { assertValidSeason } from './season'
 
 /** The audited fields (ADR-0028); the served activities as the sorted `activityIds` (design §4). */
@@ -19,6 +19,7 @@ const AUDITED_FIELDS = [
   'sortOrder',
   'activityIds',
   'surface',
+  'surfaceName',
   'indoor',
   'floodlights',
   'seasonStartMmdd',
@@ -45,6 +46,17 @@ const notBookable = () =>
     ErrorCodeEnum.ACTIVITY_NOT_BOOKABLE,
     'A service that is not booked gets no resources (passes design §2.1).',
   )
+
+/** RES-10: a name only labels the surface `other`, which also keeps a null surface from holding one. */
+function assertSurfaceName(surface: CourtSurface | null, surfaceName: string | null) {
+  if (surfaceName !== null && surface !== CourtSurface.other) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCodeEnum.SURFACE_NAME_NOT_OTHER,
+      'A surface name goes with the surface Other only.',
+    )
+  }
+}
 
 /** RES-1 / RES-2 / RES-3 / RES-8: the centre's courts and other resources (design §2.2, §5). */
 @Injectable()
@@ -85,6 +97,7 @@ export class ResourcesService {
   async create(dto: CreateResourceDto): Promise<ResourceDto> {
     await this.scope.lock()
     assertValidSeason(dto.season)
+    assertSurfaceName(surfaceFromDto(dto.surface), dto.surfaceName ?? null)
     const activities = await this.activities.findActivities(dto.activityIds)
     if (activities.some((activity) => activity.archivedAt !== null)) throw archivedActivity()
     if (activities.some((activity) => !activity.bookable)) throw notBookable()
@@ -118,6 +131,7 @@ export class ResourcesService {
     const resource = await this.findResource(resourceId)
     if (dto.season !== undefined) assertValidSeason(dto.season)
     const settings = this.mapper.patchResourceFromDto(dto, resource)
+    assertSurfaceName(settings.surface, settings.surfaceName)
     const oldIds = activityIdsOf(resource)
     const activityIds = dto.activityIds ?? oldIds
     const added = activityIds.filter((id) => !oldIds.includes(id))

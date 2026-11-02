@@ -72,7 +72,7 @@ const NOT_HELD = {
 /** Where `squash(1, '19:00')` lies, as every booking answer shows it. */
 const KURT_1_AT_19 = {
   activity: { id: ACT.squash, name: 'Squash' },
-  resource: { id: court(1), name: 'Kurt 1', surface: 'wood', indoor: true },
+  resource: { id: court(1), name: 'Kurt 1', surface: 'wood', surfaceName: null, indoor: true },
   date: D,
   startMinute: 1140,
   endMinute: 1200,

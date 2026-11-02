@@ -2,12 +2,13 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { Activity, BookingPickMode, CourtSurface, Prisma } from '../../../generated/prisma'
+import { Activity, BookingPickMode, CourtSurface, Prisma, SportPreset } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CATALOGUE_LIMITS, CatalogueScope, limitReached, nextSortOrder, withNameRule } from '../catalogue-scope'
+import { sportPresetFromDto } from '../presets/sport-presets'
 import { commonSeason, SeasonColumns } from '../resources/season'
 import { ActivityDto, ActivityQueryDto, CreateActivityDto, LENGTH_MAX, UpdateActivityDto } from './activities.dto'
 import { ActivitiesMapper, ActivityExtra, ActivitySettings } from './activities.mapper'
@@ -15,6 +16,8 @@ import { ActivitiesMapper, ActivityExtra, ActivitySettings } from './activities.
 /** The audited columns (ADR-0028): the settings and the position. */
 const AUDITED_FIELDS = [
   'name',
+  'sportPreset',
+  'customRacket',
   'sortOrder',
   'slotMinutes',
   'minMinutes',
@@ -85,6 +88,17 @@ function assertPickModes(settings: ActivitySettings) {
   }
 }
 
+/** Sport presets design §5: a preset carries its own racket mark, so only a custom sport takes the switch. */
+function assertRacketOnCustom(racket: boolean | undefined, sportPreset: SportPreset | null) {
+  if (racket === true && sportPreset !== null) {
+    throw new AppException(
+      HttpStatus.BAD_REQUEST,
+      ErrorCodeEnum.ACTIVITY_RACKET_NOT_CUSTOM,
+      'The racket setting applies to a custom sport only.',
+    )
+  }
+}
+
 /** RES-1 / RES-4 / BKG-14: the centre's activities (design §2.1, §5). Runs in the request transaction. */
 @Injectable()
 export class ActivitiesService {
@@ -120,6 +134,7 @@ export class ActivitiesService {
   /** Appended last with the §2.1 defaults; at most 50 non-archived activities. */
   async create(dto: CreateActivityDto): Promise<ActivityDto> {
     await this.scope.lock()
+    assertRacketOnCustom(dto.racket, sportPresetFromDto(dto.sportPreset ?? null))
     await this.assertBelowLimit()
     const max = await this.txHost.tx.activity.aggregate({ _max: { sortOrder: true } })
     const data = this.mapper.createActivityFromDto(dto, {
@@ -144,6 +159,7 @@ export class ActivitiesService {
     const settings = this.mapper.patchActivityFromDto(dto, activity)
     assertBookingLengths(settings)
     assertPickModes(settings)
+    assertRacketOnCustom(dto.racket, settings.sportPreset)
     if (activity.bookable && !settings.bookable) await this.assertNoResources(activity.id)
     const updated = await withNameRule(
       () =>
