@@ -6,7 +6,7 @@
   "testRegex": [
     "/pg/.*\\.e2e-spec\\.ts$",
     "/common/unique-violation\\.e2e-spec\\.ts$",
-    "/platform/(centres|snapshots)\\.e2e-spec\\.ts$",
+    "/platform/(centres|snapshots|restore-access|restore-gateway|restore-support-grants)\\.e2e-spec\\.ts$",
     "/customer/walk-in\\.e2e-spec\\.ts$",
     "/customer-data/(account-erasure|erasure-canary|erasure-rules)\\.e2e-spec\\.ts$",
     "/identity/account-erasure-functions\\.e2e-spec\\.ts$",
