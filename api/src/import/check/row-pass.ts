@@ -5,6 +5,7 @@ import { hasPlainLocalPart } from '../../common/validation/is-plain-email.decora
 import { phoneRegionFor } from '../../customer/phone'
 import { normalizeEmail } from '../../identity/user-account.service'
 import { voucherCodeHash, voucherCodeLast4 } from '../../products/vouchers/voucher-code'
+import { StoredImportFile } from '../files/import-file.store'
 import { FormatFile, ImportCurrency, NormalizedValue } from '../format/format.types'
 import { severityOf, validateRow } from '../format/validate-row'
 import { CheckCode, CheckProblem } from './codes'
@@ -18,6 +19,10 @@ const INTERNAL_PREFIX = '_'
 const SECRET_STAND_IN = '*'
 /** `sales_order_line_amounts`. */
 const LINE_AMOUNT_MAX = 100_000_000
+/** A document's PDF is read whole into memory, once, at commit. */
+export const PDF_BYTES_MAX = 20 * 1024 * 1024
+/** Where `stage` keeps a PDF: `StoredImportFile.name`, for a plain file name of the `pdf_file` column. */
+const PDF_STORE_PREFIX = 'billing_pdfs/'
 /** What an anonymised row of the source may not bring along (design §10.3). */
 const PERSONAL_COLUMNS = ['first_name', 'last_name', 'email', 'phone', 'date_of_birth', 'blocked_at', 'block_reason']
 
@@ -25,6 +30,8 @@ export interface RowContext {
   currency: ImportCurrency
   timezone: string
   cutoverAt: Date
+  /** What `stage` stored, by its name there. Only ever looked up by a whole name, never joined into a path. */
+  files: ReadonlyMap<string, StoredImportFile>
 }
 
 export interface RowResult {
@@ -159,6 +166,27 @@ const voucherRules = (row: RowResult, raw: Readonly<Record<string, string>>): vo
   delete normalized.code
 }
 
+/**
+ * Design §17, plan I15: a class S file, so a document whose PDF can't be used is a skip by row, here, and never a commit that
+ * stops. What `commit` needs of the stored file goes on the row, under keys of ours.
+ */
+const billingDocumentRules = (row: RowResult, ctx: RowContext): void => {
+  const { normalized, problems } = row
+  if (typeof normalized.pdf_file !== 'string') return
+  const stored = ctx.files.get(`${PDF_STORE_PREFIX}${normalized.pdf_file}`)
+  if (!stored) {
+    problems.push({ code: 'PDF_NOT_FOUND', column: 'pdf_file', severity: 'skip' })
+  } else if (stored.bytes > PDF_BYTES_MAX) {
+    problems.push({ code: 'PDF_TOO_LARGE', column: 'pdf_file', severity: 'skip' })
+  } else if (!stored.pdfSignature) {
+    problems.push({ code: 'PDF_INVALID', column: 'pdf_file', severity: 'skip' })
+  } else {
+    normalized._pdf_store_id = stored.storeId
+    normalized._pdf_bytes = stored.bytes
+    normalized._pdf_sha256 = stored.sha256
+  }
+}
+
 const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx: RowContext) => void>> = {
   customers: (_file, row, ctx) => {
     customerRules(row, ctx)
@@ -180,6 +208,9 @@ const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx
     if (typeof total === 'number' && typeof remaining === 'number' && remaining > total) {
       row.problems.push({ code: 'PASS_REMAINING_ABOVE_TOTAL', column: 'uses_remaining', severity: 'blocker' })
     }
+  },
+  billing_documents: (_file, row, ctx) => {
+    billingDocumentRules(row, ctx)
   },
   past_payments: (_file, row) => {
     if (row.normalized.order_id === undefined && row.normalized.booking_id === undefined) {

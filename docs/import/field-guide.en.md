@@ -450,7 +450,7 @@ Column | Type | Required | Description
 
 ## billing_documents.csv
 
-Issued documents. The PDFs go in the billing_pdfs folder. Optional file. A bad row may be skipped once you confirm it. This version cannot load it yet.
+Issued documents. The PDFs go in the billing_pdfs folder. Optional file. A bad row may be skipped once you confirm it.
 
 Column | Type | Required | Description
 --- | --- | --- | ---
@@ -462,4 +462,4 @@ Column | Type | Required | Description
 `total` | amount with a dot, such as `1234.50` | yes | Total.
 `currency` | currency code | no | Currency. When filled in, it must be the centre's.
 `issued_at` | ISO 8601 time with an offset, or local `YYYY-MM-DDTHH:mm` | yes | Issued.
-`pdf_file` | file name with no path | no | File name in the billing_pdfs folder.
+`pdf_file` | file name with no path | no | File name in the billing_pdfs folder, at most 20 MB.

@@ -434,7 +434,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
       to: {
-        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings|opening-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|credit-module-live|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
+        path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings|opening-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern|retention)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|credit-module-live|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
       },
     },
     {

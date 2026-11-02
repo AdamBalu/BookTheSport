@@ -30,6 +30,13 @@ export interface ReconciliationLine {
   difference: number
 }
 
+/** A stored file a chunk's rows name, and where its row will say it is. */
+export interface ChunkFile {
+  storeId: string
+  storageKey: string
+  sha256: string
+}
+
 /** Design §7.7: the same pattern as `PROFILE_MERGE_STEPS`. Check logic stays in `check`'s passes. */
 export interface ImportStep {
   /** The `import_staging.row` entity type of the file's rows, which isn't always a value of `ImportEntityType`. */
@@ -42,6 +49,11 @@ export interface ImportStep {
   wholeFile?: boolean
   /** Once per run, in a transaction of its own, before the step's first chunk (plan P8). What it wrote counts as the step's. */
   prepare?(tx: TenantTx, ctx: StepContext): Promise<StepCounts>
+  /**
+   * The bytes a chunk's rows will name. `commit` writes them before the chunk's transaction opens, so a transaction never waits
+   * on a file, and a resume writes the same key again. A revert removes what no row came to name.
+   */
+  filesOf?(tx: TenantTx, ctx: StepContext, fromSeq: number, toSeq: number): Promise<ChunkFile[]>
   commit(tx: TenantTx, ctx: StepContext, fromSeq: number, toSeq: number): Promise<StepCounts>
   verify(tx: TenantTx, ctx: StepContext): Promise<ReconciliationLine[]>
 }

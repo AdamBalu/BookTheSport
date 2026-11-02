@@ -20,6 +20,35 @@ export const isValidPattern = (pattern: string): boolean =>
 export const canCollide = (a: string, b: string): boolean =>
   a.replace(NUMBER_TOKEN, '{N}') === b.replace(NUMBER_TOKEN, '{N}')
 
+/** A pattern's printed numbers, as a Postgres regular expression, and which of its groups hold the year and the number. */
+export interface NumberMatcher {
+  regex: string
+  yearGroup: number | null
+  numberGroup: number
+}
+
+const REGEX_SPECIAL = /[.\-/]/g
+/** More digits than a series can ever print, read as no number of it. */
+const NUMBER_DIGITS_MAX = 10
+
+/** The inverse of `formatNumber`. `{N…}` grows past its width, so its digits aren't counted. Only for a pattern already valid. */
+export function numberMatcher(pattern: string): NumberMatcher {
+  const parts = pattern.split(/(\{N+\}|\{YYYY\})/)
+  const tokens = parts.filter((part) => part.startsWith('{'))
+  const yearAt = tokens.indexOf(YEAR_TOKEN)
+  const regex = parts
+    .map((part) => {
+      if (part === YEAR_TOKEN) return '(\\d{4})'
+      return part.startsWith('{') ? `(\\d{1,${String(NUMBER_DIGITS_MAX)}})` : part.replace(REGEX_SPECIAL, '\\$&')
+    })
+    .join('')
+  return {
+    regex: `^${regex}$`,
+    yearGroup: yearAt < 0 ? null : yearAt + 1,
+    numberGroup: tokens.findIndex((token) => token !== YEAR_TOKEN) + 1,
+  }
+}
+
 /** The number as printed: `{N…}` is padded to its width and grows past it. */
 export function formatNumber(pattern: string, year: number, n: number): string {
   return pattern

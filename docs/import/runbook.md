@@ -102,6 +102,10 @@ Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers f
 
 **If it fails at 02:00:** `revert`, and the centre stays on the old system on Sunday. It was only frozen, never changed, so going back costs a day.
 
+## Closing
+
+`commit's` last transaction advances the customer number sequence again and moves every number series above the highest number in `billing_documents.csv` that fits its pattern, by pattern and not by kind, with skipped rows and erased people's rows counted, because those numbers were printed. A `{YYYY}` series moves on to a later year it finds there, and never back to an earlier one. A number nothing here can print again, such as 11 digits or more, doesn't move a series. A restore keeps the higher value. The audit entry of `commit` says `seriesRaised`. An imported document has no series, order or snapshot, and it is never drawn again: its PDF is the source's, or there is none and the download answers 404. A PDF above 20 MB, missing, or not starting as a PDF skips its row at `check`.
+
 ## When a commit stops
 
 `failureCode` reads `CHUNK_FAILED:<file>:<from>-<to>:<sqlstate>`. It names a chunk, not a row, because Postgres's own message quotes values. Earlier chunks stay, and the centre stays closed. Fix the cause and run `commit` again: it resumes on the same snapshot. Or `revert`.
@@ -110,6 +114,7 @@ Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers f
 - `COMMIT_RUNNING`: another process holds the centre's session lock. It waits 30 s, then says so.
 - `MODULES_CHANGED`: the console's module switches moved since the check, either way, so the report no longer says what this load means. Run `check` again. A batch left `committing` by a dead run can't be checked: set the switches back and run `commit`, or `revert`.
 - `bookings` applies every change of court, time and status, and every cancellation of a booking gone from a full export, in one transaction ahead of its chunks. So a new booking can take a place the load frees, and two imported bookings can swap courts. A `23P01` now means a real collision that `check` could not see, such as a staff booking made after the check: `check` again.
+- `billing_documents` writes a chunk's PDFs to the document store just before the chunk's transaction, under the row's own id. A resume writes the same file again, and `revert` removes any file no row came to name. So a run that died leaves a file with no row until one of those two runs.
 - An export that dies with its process leaves an encrypted `<id>.snapshot.tmp` in the snapshot store. Nothing sweeps it: delete it by hand.
 
 ## `verify`

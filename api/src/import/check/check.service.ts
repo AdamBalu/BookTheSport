@@ -247,6 +247,7 @@ export class CheckService {
       currency: batch.centre.currency,
       timezone: batch.centre.timezone,
       cutoverAt: batch.cutoverAt,
+      files: new Map((batch.counts.stage?.files ?? []).map((stored) => [stored.name, stored])),
     }
     let tombstoned = 0
     for (const file of files) {

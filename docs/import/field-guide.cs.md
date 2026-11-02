@@ -450,7 +450,7 @@ Sloupec | Typ | Povinný | Popis
 
 ## billing_documents.csv
 
-Vydané doklady. PDF patří do složky billing_pdfs. Nepovinný soubor. Vadný řádek se může přeskočit, když to potvrdíte. Tato verze ho zatím nedokáže nahrát.
+Vydané doklady. PDF patří do složky billing_pdfs. Nepovinný soubor. Vadný řádek se může přeskočit, když to potvrdíte.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---
@@ -462,4 +462,4 @@ Sloupec | Typ | Povinný | Popis
 `total` | částka s tečkou, například `1234.50` | ano | Celkem.
 `currency` | kód měny | ne | Měna. Pokud je vyplněná, musí to být měna centra.
 `issued_at` | čas ISO 8601 s posunem, nebo místní `YYYY-MM-DDTHH:mm` | ano | Vystaveno.
-`pdf_file` | název souboru bez cesty | ne | Název souboru ve složce billing_pdfs.
+`pdf_file` | název souboru bez cesty | ne | Název souboru ve složce billing_pdfs, nejvýš 20 MB.

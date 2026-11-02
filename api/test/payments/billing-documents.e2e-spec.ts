@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ME_TAG } from '../../src/customer/config'
 import { DocumentService } from '../../src/documents/document.service'
+import { DocumentBytes } from '../../src/documents/document-bytes.service'
 import {
   BILLING_DOCUMENT_PDF_PATH,
   BILLING_DOCUMENTS_PATH,
@@ -125,6 +127,82 @@ describe('Billing document downloads', () => {
     expect(failed.headers['content-type']).not.toContain('application/pdf')
     expect((await h.documentOf(receipt.id)).documentId).toBeNull()
     await api().get(deskUrl(receipt.id)).set(getAuthHeader('test-reception')).expect(200)
+  })
+
+  describe('a document from an old system (data migration design §3.3 F)', () => {
+    const SOURCE_PDF = Buffer.from('%PDF-1.4 as the old system printed it')
+    let number = 0
+
+    /** As the import step leaves it: no series, no snapshot, no buyer, never for the worker. */
+    const imported = async (withFile: boolean) => {
+      number += 1
+      const id = randomUUID()
+      const storageKey = `${JIH}/${id}.pdf`
+      if (withFile) await h.app.get(DocumentBytes, { strict: false }).write(storageKey, SOURCE_PDF)
+      await h.onJih(async (tx) => {
+        if (withFile) {
+          await tx.document.create({
+            data: {
+              id,
+              centreId: JIH,
+              subjectProfileId: PEOPLE_IDS.jihCustomer,
+              kind: 'invoice_pdf',
+              sensitivity: 'personal',
+              storageKey,
+              contentType: 'application/pdf',
+              byteSize: SOURCE_PDF.length,
+              sha256: 'a'.repeat(64),
+            },
+          })
+        }
+        await tx.billingDocument.create({
+          data: {
+            id,
+            centreId: JIH,
+            subjectProfileId: PEOPLE_IDS.jihCustomer,
+            documentId: withFile ? id : null,
+            number: `IMP-${String(number)}`,
+            kind: 'invoice',
+            totalMinor: 100,
+            currency: 'CZK',
+            vatBreakdown: [],
+            language: 'cs',
+            issuedAt: new Date('2025-01-01T10:00:00Z'),
+            renderedAt: new Date('2026-01-01T10:00:00Z'),
+          },
+        })
+      })
+      return id
+    }
+
+    it('served as it came, and a desk download of what names a customer leaves a line, with no buyer on the row', async () => {
+      const id = await imported(true)
+      const before = (await accessLog()).length
+      const res = await api().get(deskUrl(id)).set(getAuthHeader('test-reception')).buffer(true).parse(binary)
+      expect(res.status).toBe(200)
+      expect((res.body as Buffer).equals(SOURCE_PDF)).toBe(true)
+      expect(res.headers['content-disposition']).toBe(`attachment; filename="IMP-${String(number)}.pdf"`)
+      expect(await accessLog()).toHaveLength(before + 1)
+    })
+
+    it('its customer can have it, another cannot, and another centre finds nothing', async () => {
+      const id = await imported(true)
+      const own = await api().get(meUrl(id)).set(getAuthHeader('test-customer')).buffer(true).parse(binary)
+      expect(own.status).toBe(200)
+      expect((own.body as Buffer).equals(SOURCE_PDF)).toBe(true)
+      await api().get(meUrl(id)).set(getAuthHeader('test-customer-trusted')).expect(404)
+      const onSever = centreUrl('sever', `/${RECEPTION_BILLING_DOCUMENTS_PATH}/${id}/${BILLING_DOCUMENT_PDF_PATH}`)
+      await api().get(onSever).set(getAuthHeader('test-sever-reception')).expect(404)
+    })
+
+    it('with no PDF there is nothing to download, and nothing tries to draw one', async () => {
+      const id = await imported(false)
+      const failed = jest.spyOn(h.app.get(DocumentService, { strict: false }), 'storePdf')
+      await api().get(deskUrl(id)).set(getAuthHeader('test-reception')).expect(404)
+      expect(await h.render.run(JIH)).toBe(0)
+      expect(failed).not.toHaveBeenCalledWith(expect.objectContaining({ id }), expect.anything())
+      failed.mockRestore()
+    })
   })
 
   it('past its retention the number stays and the file does not: 404, and `ready` says so', async () => {

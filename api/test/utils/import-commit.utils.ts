@@ -132,7 +132,15 @@ export function miniFixture(customers: number): string {
   const kept = rows.slice(0, customers)
   writeRows(join(dir, 'customers.csv'), [header, ...kept])
   const ids = new Set(kept.map((row) => row[0]))
-  for (const file of ['consents', 'customer_notes', 'group_memberships', 'bookings', 'visits', 'past_payments']) {
+  for (const file of [
+    'consents',
+    'customer_notes',
+    'group_memberships',
+    'bookings',
+    'visits',
+    'past_payments',
+    'billing_documents',
+  ]) {
     const [head = [], ...lines] = readRows(join(dir, `${file}.csv`))
     const column = head.indexOf('customer_id')
     writeRows(join(dir, `${file}.csv`), [head, ...lines.filter((line) => ids.has(line[column]))])

@@ -10,6 +10,7 @@ import { RestoreService } from '../../platform/snapshots/restore.service'
 import { SnapshotService } from '../../platform/snapshots/snapshot.service'
 import { ImportAudit, REVERT_STARTED } from '../audit/import-audit'
 import { ImportDb, TenantTx } from '../db/import-db.service'
+import { ImportedPdfs } from '../files/imported-pdfs'
 import { ImportGrantService } from '../grant/import-grant.service'
 import { ImportRefusal } from '../refusal'
 
@@ -72,6 +73,7 @@ export class RevertService {
     private readonly snapshots: SnapshotService,
     private readonly restores: RestoreService,
     private readonly runner: DataJobRunner,
+    private readonly pdfs: ImportedPdfs,
     @Inject(IMPORT_STATUS_SETTLE_MS) private readonly settleMs: number,
   ) {}
 
@@ -108,6 +110,7 @@ export class RevertService {
       if (err instanceof DataJobFailure || err instanceof AppException) throw stopped(err.code)
       throw err
     }
+    await this.pdfs.removeUnnamed(centreId, batchId)
     const sourcesUnarchived = await this.finish(scope, archivedBefore)
     return { snapshotId, sourcesUnarchived }
   }

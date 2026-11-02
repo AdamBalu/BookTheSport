@@ -221,8 +221,8 @@ export const MONEY_FILES: readonly FormatFile[] = [
     naturalKey: ['number'],
     requiredFile: false,
     idRepeats: false,
-    status: 'pending',
-    waitsFor: 'payments',
+    status: 'ready',
+    waitsFor: null,
     guide: {
       cs: 'Vydané doklady. PDF patří do složky billing_pdfs.',
       en: 'Issued documents. The PDFs go in the billing_pdfs folder.',
@@ -239,8 +239,8 @@ export const MONEY_FILES: readonly FormatFile[] = [
       optional(
         'pdf_file',
         { kind: 'file_name' },
-        'Název souboru ve složce billing_pdfs.',
-        'File name in the billing_pdfs folder.',
+        'Název souboru ve složce billing_pdfs, nejvýš 20 MB.',
+        'File name in the billing_pdfs folder, at most 20 MB.',
       ),
     ],
   },

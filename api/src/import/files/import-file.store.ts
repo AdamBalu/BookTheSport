@@ -17,6 +17,7 @@ import { FilesystemSnapshotStore } from '../../platform/snapshots/store/filesyst
 const CHUNK_BYTES = 256 * 1024
 /** Not a snapshot of a database: the field has to say something, and a snapshot restore never reads this store. */
 const NO_SCHEMA = 'import-source-file'
+const PDF_SIGNATURE = Buffer.from('%PDF-')
 
 export interface ImportFileScope {
   centreId: string
@@ -31,6 +32,8 @@ export interface StoredImportFile {
   storeId: string
   sha256: string
   bytes: number
+  /** It starts as a PDF does. `check` reads this, so it needn't open every file of a batch. */
+  pdfSignature: boolean
 }
 
 /**
@@ -49,6 +52,7 @@ export class ImportFileStore {
     const writer = new ArchiveWriter(await driver.openWrite(storeId), { key, keyId })
     const plain = createHash('sha256')
     let bytes = 0
+    let head: Buffer = Buffer.alloc(0)
     try {
       const createdAt = new Date().toISOString()
       await writer.write({
@@ -60,6 +64,7 @@ export class ImportFileStore {
       })
       for await (const chunk of createReadStream(path, { highWaterMark: CHUNK_BYTES }) as AsyncIterable<Buffer>) {
         plain.update(chunk)
+        if (bytes === 0) head = chunk.subarray(0, PDF_SIGNATURE.length)
         bytes += chunk.length
         await writer.write({ kind: 'document_bytes', storageKey: name, data: chunk.toString('base64') })
       }
@@ -83,7 +88,7 @@ export class ImportFileStore {
       await driver.abortWrite(storeId)
       throw err
     }
-    return { name, storeId, sha256: plain.digest('hex'), bytes }
+    return { name, storeId, sha256: plain.digest('hex'), bytes, pdfSignature: head.equals(PDF_SIGNATURE) }
   }
 
   /**

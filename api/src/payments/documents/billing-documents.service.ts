@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable, NotFoundException, StreamableFile } from '@nestjs/common'
 
-import { Prisma } from '../../../generated/prisma'
+import { DocumentSensitivity, Prisma } from '../../../generated/prisma'
 import { PersonalDataAccessService } from '../../audit/personal-data-access.service'
 import { AuthenticatedUser } from '../../auth/authentication/jwt.types'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -31,7 +31,8 @@ interface DocumentRow {
   id: string
   number: string
   renderedAt: Date | null
-  hasBuyer: boolean
+  /** Its file names someone: a buyer here, the customer on a document brought over from an old system. */
+  personal: boolean
   subjectProfileId: string | null
   storageKey: string | null
 }
@@ -75,11 +76,11 @@ export class BillingDocumentsService {
     return this.deliver(row)
   }
 
-  /** XC-16: a download of a document naming a buyer leaves a line in the access log; a receipt names nobody. */
+  /** XC-16: a download of a document naming someone leaves a line in the access log; a receipt names nobody. */
   async downloadForStaff(id: string): Promise<StreamableFile> {
     const row = await this.tenantDb.run(this.centreId(), (tx) => this.readRow(tx, { id }))
-    return this.deliver(row, async (tx, { hasBuyer, subjectProfileId }) => {
-      if (hasBuyer && subjectProfileId !== null) await this.dataAccess.recordDocumentDownload(tx, subjectProfileId)
+    return this.deliver(row, async (tx, { personal, subjectProfileId }) => {
+      if (personal && subjectProfileId !== null) await this.dataAccess.recordDocumentDownload(tx, subjectProfileId)
     })
   }
 
@@ -125,9 +126,8 @@ export class BillingDocumentsService {
         id: true,
         number: true,
         renderedAt: true,
-        buyer: true,
         subjectProfileId: true,
-        document: { select: { storageKey: true } },
+        document: { select: { storageKey: true, sensitivity: true } },
       },
     })
     if (!row) throw notFound()
@@ -135,7 +135,7 @@ export class BillingDocumentsService {
       id: row.id,
       number: row.number,
       renderedAt: row.renderedAt,
-      hasBuyer: row.buyer !== null,
+      personal: row.document?.sensitivity === DocumentSensitivity.personal,
       subjectProfileId: row.subjectProfileId,
       storageKey: row.document?.storageKey ?? null,
     }

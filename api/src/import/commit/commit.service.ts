@@ -11,11 +11,12 @@ import { CentreModuleColumns, MODULE_COLUMNS_SELECT, moduleSetOf, modulesOffOf }
 import { ImportAudit } from '../audit/import-audit'
 import { STAGING } from '../check/cross-row.sql'
 import { ImportDb, TenantTx } from '../db/import-db.service'
+import { ImportedPdfs } from '../files/imported-pdfs'
 import { ImportCurrency } from '../format/format.types'
 import { ImportGrantService, LiveImportGrant } from '../grant/import-grant.service'
 import { ImportRefusal } from '../refusal'
 import { BatchCounts, StageCounts } from '../stage/batch-counts'
-import { advanceCustomerNumbers } from '../steps/customers'
+import { closeBatch } from '../steps/closing'
 import { IMPORT_STEPS } from '../steps/import-steps'
 import { ImportStep, StepContext, StepCounts } from '../steps/step.types'
 import { addCounts } from '../steps/step-sql'
@@ -101,6 +102,7 @@ export class CommitService {
     private readonly grants: ImportGrantService,
     private readonly audit: ImportAudit,
     private readonly snapshots: SnapshotService,
+    private readonly pdfs: ImportedPdfs,
     @Inject(SESSION_LOCK) private readonly sessionLock: SessionLock,
   ) {}
 
@@ -279,7 +281,7 @@ export class CommitService {
         })
         results.push({ file: step.file, ...written })
       }
-      await this.close(batch, stage, grant, progress)
+      await this.close(batch, ctx, stage, grant, progress)
     } catch (err) {
       if (err instanceof ImportRefusal) throw err
       throw await this.fail(batch.id, batch.centreId, current, err)
@@ -318,6 +320,13 @@ export class CommitService {
     const ranges = step.wholeFile ? chunkRanges(start, last, Math.max(last - start + 1, 1)) : chunkRanges(start, last)
     for (const range of ranges) {
       onChunk(range)
+      if (step.filesOf) {
+        const files = await this.db.step(
+          centreId,
+          async (tx) => (await step.filesOf?.(tx, ctx, range.from, range.to)) ?? [],
+        )
+        await this.pdfs.copy(batchId, files)
+      }
       const counts = await this.db.step(centreId, async (tx) => {
         await tx.$executeRawUnsafe(`SET LOCAL synchronous_commit = off`)
         await this.assertOwnRun(tx, batchId, progress.runId)
@@ -371,9 +380,10 @@ export class CommitService {
     }
   }
 
-  /** Design §10.2 for re-runs (plan P8), then `committed` and the audit entry with the counts (§8.1). */
+  /** Design §7.6, §10.2 for re-runs (plan P8), then `committed` and the audit entry with the counts (§8.1). */
   private close(
     batch: LoadedBatch,
+    ctx: StepContext,
     stage: StageCounts,
     grant: LiveImportGrant,
     progress: CommitProgress,
@@ -381,7 +391,7 @@ export class CommitService {
     const { centreId, id: batchId } = batch
     return this.db.step(centreId, async (tx) => {
       await this.assertOwnRun(tx, batchId, progress.runId)
-      await advanceCustomerNumbers(tx, batchId)
+      const seriesRaised = await closeBatch(tx, ctx)
       const total = Object.values(progress.counts).reduce((sum, part) => addCounts(sum, part), NOTHING)
       await tx.importBatch.update({
         where: { id: batchId },
@@ -392,7 +402,10 @@ export class CommitService {
           counts: { ...batch.counts, stage, commit: progress.counts } as unknown as Prisma.InputJsonObject,
         },
       })
-      await this.audit.record(tx, { centreId, batchId, actorAccountId: grant.granteeAccountId }, 'commit', { ...total })
+      await this.audit.record(tx, { centreId, batchId, actorAccountId: grant.granteeAccountId }, 'commit', {
+        ...total,
+        seriesRaised,
+      })
     })
   }
 

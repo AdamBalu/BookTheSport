@@ -1,6 +1,7 @@
 import { activitiesStep } from './activities'
 import { addOnsStep } from './add-ons'
 import { benefitProvidersStep } from './benefit-providers'
+import { billingDocumentsStep } from './billing-documents'
 import { bookingsStep } from './bookings'
 import { centreSettingsStep } from './centre-settings'
 import { companyStep } from './company'
@@ -41,4 +42,5 @@ export const IMPORT_STEPS: readonly ImportStep[] = [
   bookingsStep,
   visitsStep,
   pastPaymentsStep,
+  billingDocumentsStep,
 ]

@@ -13,6 +13,7 @@ import { CheckService } from '../check/check.service'
 import { CommitService } from '../commit/commit.service'
 import { ImportDbModule } from '../db/import-db.module'
 import { ImportFilesModule } from '../files/import-files.module'
+import { ImportedPdfs } from '../files/imported-pdfs'
 import { GoliveService } from '../golive/golive.service'
 import { PreliveService } from '../golive/prelive.service'
 import { ImportGrantService } from '../grant/import-grant.service'
@@ -43,6 +44,7 @@ import { ImportCliTask } from './import-cli.task'
   ],
   providers: [
     ImportAudit,
+    ImportedPdfs,
     ImportGrantService,
     StagingWriter,
     StageService,

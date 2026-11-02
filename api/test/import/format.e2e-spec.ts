@@ -111,7 +111,6 @@ describe('import format', () => {
         [
           'credit_balances',
           'debts',
-          'billing_documents',
           'products',
           'discount_codes',
           'passes',

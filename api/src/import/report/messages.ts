@@ -221,6 +221,22 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Budoucí rezervace je v objednávce s jiným zákazníkem. Objednávka patří jednomu člověku: rozdělte ji, nebo opravte zákazníka.',
     en: 'A future booking shares an order with another customer. An order belongs to one person: split it or correct the customer.',
   },
+  PDF_NOT_FOUND: {
+    cs: 'Soubor uvedený u dokladu ve složce billing_pdfs není. Doplňte ho, jinak se doklad nepřenese.',
+    en: 'The file this document names is not in the billing_pdfs folder. Add it, or the document does not move.',
+  },
+  PDF_TOO_LARGE: {
+    cs: 'PDF dokladu je větší než 20 MB. Zmenšete ho, jinak se doklad nepřenese.',
+    en: 'The PDF of this document is larger than 20 MB. Make it smaller, or the document does not move.',
+  },
+  PDF_INVALID: {
+    cs: 'Soubor uvedený u dokladu není PDF. Opravte ho, jinak se doklad nepřenese.',
+    en: 'The file this document names is not a PDF. Correct it, or the document does not move.',
+  },
+  DOCUMENT_NUMBER_REPEATED: {
+    cs: 'Toto číslo dokladu už má jiný řádek souboru. Přenese se jen ten první.',
+    en: 'Another row of the file has this document number. Only the first one moves.',
+  },
   HISTORY_CHANGED_KEPT: {
     cs: 'Ve starém systému se tento minulý záznam změnil. Zůstane tak, jak se přenesl.',
     en: 'This past record changed in the old system. It stays as it was moved.',

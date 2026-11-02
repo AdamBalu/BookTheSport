@@ -106,8 +106,9 @@ const settleOwners = async (tx: TenantTx, batchId: string): Promise<void> => {
     severity: 'warning',
     plan: 'unchanged',
   })
-  // `bts_import` may only insert a past payment, and a visit is what happened: neither follows the source (design §5.3, §7.5).
-  for (const entityType of ['past_payment', 'visit']) {
+  // `bts_import` may only insert a past payment, a visit is what happened, and an issued document never changes: none follows
+  // the source (design §5.3, §7.5).
+  for (const entityType of ['past_payment', 'visit', 'billing_document']) {
     await settleChanged(tx, batchId, {
       entityType,
       where: 'true',
@@ -198,6 +199,7 @@ const ADOPTIONS: readonly AdoptionRule[] = [
   { file: 'customer_groups', table: 'pricing_customer_group', on: liveByName('pricing_customer_group') },
   { file: 'price_lists', table: 'pricing_price_list', on: `l.name = r.normalized->>'name'` },
   { file: 'benefit_providers', table: 'benefit_provider', on: `l.name = r.normalized->>'name'` },
+  { file: 'billing_documents', table: 'billing_document', on: `l.number = r.normalized->>'number'` },
 ]
 
 const adoptConfig = async (tx: TenantTx, { batchId, centreId, sourceId }: BatchScope): Promise<void> => {
@@ -356,6 +358,8 @@ interface PlaceRule {
   file: string
   entityType: string
   column: string
+  /** What the report says of it: by default that the row breaks a rule of the configuration. */
+  code?: BatchProblem['code']
   /** The row's place, over `r`, and the same over the other row `o` of the file. */
   key: (row: string) => string
   overlaps: (a: string, b: string) => string
@@ -374,6 +378,16 @@ const timesOf = (row: string): string =>
   `tstzrange((${row}.normalized->>'starts_at')::timestamptz, (${row}.normalized->>'ends_at')::timestamptz, '[)')`
 
 const PLACE_RULES: readonly PlaceRule[] = [
+  {
+    file: 'billing_documents',
+    entityType: 'billing_document',
+    column: 'number',
+    code: 'DOCUMENT_NUMBER_REPEATED',
+    key: (row) => `${row}.normalized->>'number'`,
+    overlaps: () => 'true',
+    // Adoption has already taken a number that is live here.
+    live: 'false',
+  },
   {
     file: 'opening_hours',
     entityType: 'opening_schedule',
@@ -408,7 +422,7 @@ const PLACE_RULES: readonly PlaceRule[] = [
 
 /** Class S files whose constraints would otherwise refuse a whole chunk at commit (design §8.2): a skip, by row, here. */
 const findTakenPlaces = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
-  for (const { file, entityType, column, key, overlaps, live } of PLACE_RULES) {
+  for (const { file, entityType, column, code = 'CONFIG_INVALID', key, overlaps, live } of PLACE_RULES) {
     const rows = await tx.$queryRawUnsafe<{ seq: number; external_id: string | null }[]>(
       `SELECT r.seq, r.external_id FROM ${STAGING} r
        WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan = 'create' AND $2::uuid IS NOT NULL
@@ -429,7 +443,7 @@ const findTakenPlaces = async (tx: TenantTx, { batchId, sourceId }: BatchScope):
       tx,
       batchId,
       entityType,
-      all.map(({ seq }) => ({ seq, problem: { code: 'CONFIG_INVALID', column, severity: 'skip' } })),
+      all.map(({ seq }) => ({ seq, problem: { code, column, severity: 'skip' } })),
     )
     await tx.$executeRawUnsafe(
       `UPDATE ${STAGING} SET plan = 'skip' WHERE batch_id = $1::uuid AND file = '${file}' AND seq = ANY($2::int[])`,
