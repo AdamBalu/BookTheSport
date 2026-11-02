@@ -17,6 +17,8 @@ const NOTHING = {
   vouchers: false,
   voucherCodes: false,
   discountCodes: false,
+  // Not a product: the seeded racket sports stay whatever each case does to what is on sale.
+  racketSport: true,
 }
 const JANA = PEOPLE_IDS.jihCustomer
 const PAST = new Date('2020-01-01')

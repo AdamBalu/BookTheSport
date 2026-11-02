@@ -127,6 +127,7 @@ const JIH_TIERS = [
 ] as const
 const NO_SHOW_BP = 10_000
 const PAY_LATER_ACTIVITIES: readonly string[] = [ACT.tenis, ACT.beach]
+const NOT_JIH: readonly string[] = [ACT.severTennis, ACT.vychodBowling, ACT.vychodMinigolf]
 const PAY_LATER_GROUPS: readonly string[] = [G.clenove, G.vsLiga]
 /** §18.2: the groups whose members may hold more courts at once than the centre default; every other group has none. */
 const COURT_LIMIT_GROUPS: Readonly<Record<string, number>> = { [G.clenove]: 4, [G.studenti]: 3 }
@@ -948,7 +949,7 @@ async function seedJihRules(tx: Tx, centreId: string, now: Date): Promise<void> 
       { centreId, policyId: JIH_POLICY_ID, feeKind: FeeKind.percent, feeValue: NO_SHOW_BP, noShow: true },
     ],
   })
-  for (const activityId of Object.values(ACT).filter((a) => a !== ACT.severTennis)) {
+  for (const activityId of Object.values(ACT).filter((a) => !NOT_JIH.includes(a))) {
     await tx.activity.update({
       where: { id: activityId },
       data: { payLaterAllowed: PAY_LATER_ACTIVITIES.includes(activityId) },

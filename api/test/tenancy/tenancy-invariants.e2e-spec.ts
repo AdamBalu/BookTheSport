@@ -759,8 +759,8 @@ describe('Tenancy invariants', () => {
              (SELECT count(*)::int FROM document WHERE id::text LIKE 'd0c00000-%') AS documents,
              (SELECT count(*)::int FROM centre_photo) AS photos`
     expect(counts).toEqual({
-      centres: 4,
-      sites: 4,
+      centres: 5,
+      sites: 5,
       accounts: Object.keys(TEST_IDENTITIES).length,
       staff: 6,
       profiles: identityProfiles.length,

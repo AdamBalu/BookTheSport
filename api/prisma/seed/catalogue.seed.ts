@@ -4,6 +4,7 @@ import {
   ClosureReasonKind,
   CourtSurface,
   OpeningExceptionKind,
+  SportPreset,
 } from '../../generated/prisma'
 import {
   addDays,
@@ -32,6 +33,8 @@ export const CATALOGUE_IDS = {
     beach: id(1, 5),
     nohejbal: id(1, 6),
     severTennis: id(1, 101),
+    vychodBowling: id(1, 201),
+    vychodMinigolf: id(1, 202),
   },
   resources: {
     squashKurt4: id(2, 4),
@@ -61,6 +64,8 @@ interface ActivitySeed {
   maxMinutes: number
   offeredMinutes: number[]
   defaultPickMode: BookingPickMode
+  /** Null: a custom sport. */
+  sportPreset: SportPreset | null
 }
 
 interface ResourceSeed {
@@ -68,6 +73,7 @@ interface ResourceSeed {
   name: string
   activityIds: string[]
   surface: CourtSurface | null
+  surfaceName?: string
   indoor: boolean
   floodlights: boolean
   season: { start: number; end: number } | null
@@ -107,7 +113,17 @@ const activity = (
   [slotMinutes, minMinutes, maxMinutes]: [number, number, number],
   offeredMinutes: number[],
   defaultPickMode: BookingPickMode,
-): ActivitySeed => ({ id: activityId, name, slotMinutes, minMinutes, maxMinutes, offeredMinutes, defaultPickMode })
+  sportPreset: SportPreset | null,
+): ActivitySeed => ({
+  id: activityId,
+  name,
+  slotMinutes,
+  minMinutes,
+  maxMinutes,
+  offeredMinutes,
+  defaultPickMode,
+  sportPreset,
+})
 
 /** `count` courts "Kurt 1…" from resource number `first` on. */
 const courts = (
@@ -136,12 +152,26 @@ const holiday = (n: number, dateFrom: LocalDate, reason = 'Státní svátek', da
 const JIH: CatalogueSeed = {
   centreId: CENTRE_IDS.jih,
   activities: [
-    activity(ACT.squash, 'Squash', [30, 30, 120], [30, 60, 90, 120], BookingPickMode.calendar),
-    activity(ACT.badminton, 'Badminton', [30, 60, 120], [60, 90, 120], BookingPickMode.time_slots),
-    activity(ACT.padel, 'Padel', [30, 60, 90], [60, 90], BookingPickMode.time_slots),
-    activity(ACT.tenis, 'Tenis', [60, 60, 120], [60, 120], BookingPickMode.calendar),
-    activity(ACT.beach, 'Beach volejbal', [60, 60, 120], [60, 120], BookingPickMode.calendar),
-    activity(ACT.nohejbal, 'Nohejbal', [60, 60, 120], [60, 120], BookingPickMode.calendar),
+    activity(ACT.squash, 'Squash', [30, 30, 120], [30, 60, 90, 120], BookingPickMode.calendar, SportPreset.squash),
+    activity(
+      ACT.badminton,
+      'Badminton',
+      [30, 60, 120],
+      [60, 90, 120],
+      BookingPickMode.time_slots,
+      SportPreset.badminton,
+    ),
+    activity(ACT.padel, 'Padel', [30, 60, 90], [60, 90], BookingPickMode.time_slots, SportPreset.padel),
+    activity(ACT.tenis, 'Tenis', [60, 60, 120], [60, 120], BookingPickMode.calendar, SportPreset.tennis),
+    activity(
+      ACT.beach,
+      'Beach volejbal',
+      [60, 60, 120],
+      [60, 120],
+      BookingPickMode.calendar,
+      SportPreset.beach_volleyball,
+    ),
+    activity(ACT.nohejbal, 'Nohejbal', [60, 60, 120], [60, 120], BookingPickMode.calendar, SportPreset.nohejbal),
   ],
   resources: [
     ...courts(1, 6, ACT.squash, { ...INDOOR, surface: CourtSurface.wood }),
@@ -207,11 +237,44 @@ const JIH: CatalogueSeed = {
 const SEVER_DAY = { opensMinute: H(8), closesMinute: H(21) }
 const SEVER: CatalogueSeed = {
   centreId: CENTRE_IDS.sever,
-  activities: [activity(ACT.severTennis, 'Tennis', [60, 60, 120], [60], BookingPickMode.calendar)],
+  activities: [activity(ACT.severTennis, 'Tennis', [60, 60, 120], [60], BookingPickMode.calendar, SportPreset.tennis)],
   resources: courts(101, 2, ACT.severTennis, { ...INDOOR, surface: CourtSurface.hard }, 'Court'),
   addOns: [],
   scheduleId: id(4, 101),
   week: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((weekday) => [weekday, SEVER_DAY])),
+  holidays: [],
+  closure: null,
+}
+
+const VYCHOD_DAY = { opensMinute: H(10), closesMinute: H(22) }
+/** Sport presets design §13: a preset on a named surface and a custom sport, neither of them a racket sport. */
+const VYCHOD: CatalogueSeed = {
+  centreId: CENTRE_IDS.vychod,
+  activities: [
+    activity(ACT.vychodBowling, 'Bowling', [60, 60, 120], [60, 120], BookingPickMode.calendar, SportPreset.bowling),
+    activity(ACT.vychodMinigolf, 'Minigolf', [60, 60, 120], [60, 120], BookingPickMode.calendar, null),
+  ],
+  resources: [
+    ...courts(
+      201,
+      4,
+      ACT.vychodBowling,
+      { ...INDOOR, surface: CourtSurface.other, surfaceName: 'Syntetická dráha' },
+      'Dráha',
+    ),
+    {
+      id: id(2, 205),
+      name: 'Hřiště',
+      activityIds: [ACT.vychodMinigolf],
+      surface: null,
+      indoor: false,
+      floodlights: false,
+      season: null,
+    },
+  ],
+  addOns: [],
+  scheduleId: id(4, 201),
+  week: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((weekday) => [weekday, VYCHOD_DAY])),
   holidays: [],
   closure: null,
 }
@@ -226,15 +289,28 @@ function nextWednesday(timezone: string): LocalDate {
 async function seedCentreCatalogue(tx: Tx, seed: CatalogueSeed, timezone: string): Promise<void> {
   const { centreId } = seed
   for (const [sortOrder, a] of seed.activities.entries()) {
-    const values = { ...a, sortOrder, horizonDays: 14, calendarModeEnabled: true, timeSlotsModeEnabled: true }
+    const values = {
+      ...a,
+      customRacket: false,
+      sortOrder,
+      horizonDays: 14,
+      calendarModeEnabled: true,
+      timeSlotsModeEnabled: true,
+    }
     await tx.activity.upsert({
       where: { id: a.id },
       create: { centreId, ...values },
       update: { ...values, archivedAt: null },
     })
   }
-  for (const [sortOrder, { activityIds, season, ...r }] of seed.resources.entries()) {
-    const values = { ...r, sortOrder, seasonStartMmdd: season?.start ?? null, seasonEndMmdd: season?.end ?? null }
+  for (const [sortOrder, { activityIds, season, surfaceName, ...r }] of seed.resources.entries()) {
+    const values = {
+      ...r,
+      surfaceName: surfaceName ?? null,
+      sortOrder,
+      seasonStartMmdd: season?.start ?? null,
+      seasonEndMmdd: season?.end ?? null,
+    }
     await tx.resource.upsert({
       where: { id: r.id },
       create: { centreId, ...values },
@@ -303,14 +379,14 @@ async function seedCentreCatalogue(tx: Tx, seed: CatalogueSeed, timezone: string
 
 /**
  * Idempotent demo catalogue (design §9): jih's six activities, nineteen courts, add-ons, weekly hours, public holidays
- * and next Wednesday's closure; sever's tennis for the cross-centre checks. Runs as the schema owner with `app.centre_id`
- * set per centre, because FORCE row level security applies to the owner too (ADR-0010).
+ * and next Wednesday's closure; sever's tennis for the cross-centre checks; vychod's bowling and minigolf. Runs as the
+ * schema owner with `app.centre_id` set per centre, because FORCE row level security applies to the owner too (ADR-0010).
  *
  * The closure's date moves with the clock: an e2e spec that asserts on it re-seeds first (so "next Wednesday" is
  * computed for the spec's own today) or derives next Wednesday the same way, never a literal date (design §13).
  */
 export async function seedCatalogue(client: ExtendedPrismaClient): Promise<void> {
-  for (const seed of [JIH, SEVER]) {
+  for (const seed of [JIH, SEVER, VYCHOD]) {
     const { timezone } = await client.centre.findUniqueOrThrow({
       where: { id: seed.centreId },
       select: { timezone: true },

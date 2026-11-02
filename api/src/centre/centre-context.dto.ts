@@ -24,6 +24,10 @@ export class CentreOffersDto {
   /** A discount code that has not ended and is not used up. */
   @ApiProperty()
   discountCodes: boolean
+
+  /** A bookable, live racket sport with a live court: the loader's rally needs one. */
+  @ApiProperty()
+  racketSport: boolean
 }
 
 export class CentreContextDto {

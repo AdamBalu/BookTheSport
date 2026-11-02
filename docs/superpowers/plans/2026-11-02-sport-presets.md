@@ -392,12 +392,18 @@ T10 is the only task that waits on I10 (§11.5). If I10 slips, batches A, B ship
 - T1: `matchSurface` reads the eight enum keys before the aliases, case-sensitively, so `artificial_grass` is `exact` and `Clay` is an alias match. §7.2's `artificial_grass` alias can never be reached through `plainWords`, so the table omits it. The custom name is the text trimmed, and blank text gives `other` with no name, as the column's CHECK refuses an empty name. T10 skips an empty cell before calling it (§11.2).
 - T2: the backfill spec runs the migration as a role made owner of `catalogue_activity`, with no superuser and no BYPASSRLS, because the harness's session is a superuser on both PGlite and the dev PostgreSQL and FORCE RLS binds neither. A control run with the `set_config` line removed writes nothing under that role, so the spec fails if the loop goes.
 - T2: `TestDb` gains `ownerScript`: Prisma's raw calls prepare one statement, so a migration file needs the driver's simple protocol, as `prisma migrate deploy` uses.
+- T4: the seed sets `customRacket: false` on every seeded sport as well as its preset, because a QE's custom racket on a seeded row would otherwise break the CHECK on a re-seed. A court's `surfaceName` is written as null when the seed names none, so a re-seed restores it.
+- T4: Východ has no price list, staff or company, as §13 asks only for the rows a new centre gets. Its sports show on the public home and in the picker with free slots; pricing them is not this card's.
 
 ### Deviations
 
 - T2: §6's `WHERE` gains `AND NOT a.custom_racket`. A row marked as a custom racket sport named "Tennis" would otherwise break `catalogue_activity_racket_custom` and abort the whole deploy. T3's API can write such a row on any database that has T1 but not this migration. Such a row stays custom.
 - T1: the SQL came from `prisma migrate diff --from-config-datasource --to-schema --script` on stack 100, not `migrate dev --create-only`, which refuses a non-interactive shell (the Credit plan's note). Same generator; the two CHECKs were appended by hand. Timestamp `20261102001500`, from the clock at generation.
+- T4: `booking.seed.ts` and the `pricing-constraints`, `tenancy-invariants`, `suspended-centre`, `centre-context` and `centre-offers` specs change too, beyond the plan's file list. `seedJihRules` walked every seeded activity except Sever's, so it now leaves out Východ's as well; the specs pin the centres and the exact offers object. None is weakened: each pinned value is now exact for five centres.
+- T4: `keycloak/realm-export.json` gains the `vychod` hosts beside `sever` and `skript`, for a fresh import. The running Keycloak does not re-import: `web-hosts-ensure` adds them (see the wiki point).
 
 ### Tradeoffs
+
+- T4: the one-statement rule is checked in code, since no query counter exists: `offersOf` holds one `$queryRaw` and one `txHost` use.
 
 ### Open questions

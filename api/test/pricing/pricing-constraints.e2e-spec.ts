@@ -443,6 +443,7 @@ describe('Pricing constraints (pricing)', () => {
         sever: { groups: 1, defaults: 1, memberships: 0, lists: 1, rows: 3, cells: 3, surcharges: 0 },
         skript: { groups: 1, defaults: 1, memberships: 0, lists: 0, rows: 0, cells: 0, surcharges: 0 },
         zapad: { groups: 1, defaults: 1, memberships: 0, lists: 0, rows: 0, cells: 0, surcharges: 0 },
+        vychod: { groups: 1, defaults: 1, memberships: 0, lists: 0, rows: 0, cells: 0, surcharges: 0 },
       })
     })
 
@@ -525,6 +526,7 @@ describe('Pricing constraints (pricing)', () => {
         sever: shape('Everyone'),
         skript: shape('Všichni'),
         zapad: shape('Všichni'),
+        vychod: shape('Všichni'),
       })
     })
 
@@ -811,6 +813,7 @@ describe('Pricing constraints (pricing)', () => {
       sever: await perCentre(SEVER),
       skript: await perCentre(CENTRE_IDS.skript),
       zapad: await perCentre(CENTRE_IDS.zapad),
+      vychod: await perCentre(CENTRE_IDS.vychod),
     }
   }
 })

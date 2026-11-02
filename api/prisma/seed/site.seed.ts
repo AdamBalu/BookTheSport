@@ -91,7 +91,7 @@ const JIH_PRIVACY = [
 
 /**
  * Design §8 Seed: jih full, sever sparse (empty states), skript with a hostile tagline (XC-19), zapad sparse and
- * suspended (platform-administration design §8).
+ * suspended (platform-administration design §8), vychod sparse (sport presets design §13).
  */
 const SITES: readonly SiteSeed[] = [
   {
@@ -147,6 +147,19 @@ const SITES: readonly SiteSeed[] = [
       addressPostalCode: '635 00',
       addressCity: 'Brno',
       contactPhoneE164: '+420500300400',
+    },
+  },
+  {
+    centreId: CENTRE_IDS.vychod,
+    fontPairKey: 'manrope',
+    logo: null,
+    photos: [],
+    details: {
+      ...NO_DETAILS,
+      addressStreet: 'Východní 7',
+      addressPostalCode: '628 00',
+      addressCity: 'Brno',
+      contactPhoneE164: '+420500400500',
     },
   },
 ]

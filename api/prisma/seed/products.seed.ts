@@ -16,6 +16,7 @@ import {
   Prisma,
   ProductKind,
   ProductStatus,
+  SportPreset,
   Tender,
 } from '../../generated/prisma'
 import {
@@ -273,6 +274,8 @@ async function writeProduct(
 async function seedSauna(tx: Tx, centreId: string): Promise<void> {
   const values = {
     name: 'Sauna',
+    sportPreset: SportPreset.sauna,
+    customRacket: false,
     sortOrder: 6,
     slotMinutes: 60,
     minMinutes: 60,

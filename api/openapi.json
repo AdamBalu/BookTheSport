@@ -26269,6 +26269,9 @@
           },
           "discountCodes": {
             "type": "boolean"
+          },
+          "racketSport": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -26276,7 +26279,8 @@
           "memberships",
           "vouchers",
           "voucherCodes",
-          "discountCodes"
+          "discountCodes",
+          "racketSport"
         ]
       },
       "CentreContextDto": {

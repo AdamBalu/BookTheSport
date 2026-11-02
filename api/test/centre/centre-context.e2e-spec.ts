@@ -73,7 +73,14 @@ const SKRIPT_LOOK = {
   },
 }
 
-const NO_OFFERS = { passes: false, memberships: false, vouchers: false, voucherCodes: false, discountCodes: false }
+const NO_OFFERS = {
+  passes: false,
+  memberships: false,
+  vouchers: false,
+  voucherCodes: false,
+  discountCodes: false,
+  racketSport: false,
+}
 
 const JIH = {
   id: CENTRE_IDS.jih,

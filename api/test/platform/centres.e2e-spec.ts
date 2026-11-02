@@ -101,6 +101,12 @@ const SEEDED = {
     status: 'suspended',
     suspendedAt: ZAPAD_SUSPENDED_AT,
   }),
+  vychod: seeded({
+    id: CENTRE_IDS.vychod,
+    name: 'Bowling Východ',
+    slug: 'vychod',
+    webHost: `vychod.${TEST_BASE_DOMAIN}`,
+  }),
 }
 
 const page = (data: unknown[], total = data.length, pageSize = 100) => ({
@@ -155,31 +161,31 @@ describe('PlatformCentresController', () => {
     it('lists the four seeded centres, zapad suspended, with an admin aggregate and no person', async () => {
       const res = await api().get(CENTRES).set(asPlatform())
       expect(res.status).toBe(200)
-      expect(res.body).toEqual(page([SEEDED.skript, SEEDED.jih, SEEDED.sever, SEEDED.zapad]))
+      expect(res.body).toEqual(page([SEEDED.vychod, SEEDED.skript, SEEDED.jih, SEEDED.sever, SEEDED.zapad]))
     })
 
     it('filters by status', async () => {
       const suspended = await api().get(CENTRES).query({ status: 'suspended' }).set(asPlatform())
       expect(suspended.body).toEqual(page([SEEDED.zapad]))
       const active = await api().get(CENTRES).query({ status: 'active' }).set(asPlatform())
-      expect(active.body).toEqual(page([SEEDED.skript, SEEDED.jih, SEEDED.sever]))
+      expect(active.body).toEqual(page([SEEDED.vychod, SEEDED.skript, SEEDED.jih, SEEDED.sever]))
     })
 
     it('searches the name, slug and custom domain, case-insensitively; a blank search is no filter', async () => {
       expect(await listed('ZÁPAD')).toEqual([SEEDED.zapad])
       expect(await listed('seve')).toEqual([SEEDED.sever])
       expect(await listed('JIH.TEST')).toEqual([SEEDED.jih])
-      expect(await listed('   ')).toHaveLength(4)
+      expect(await listed('   ')).toHaveLength(5)
     })
 
     it('pages', async () => {
       const res = await api().get(CENTRES).query({ pageSize: 2, pageNumber: 1 }).set(asPlatform())
       expect(res.body).toEqual({
-        data: [SEEDED.sever, SEEDED.zapad],
+        data: [SEEDED.jih, SEEDED.sever],
         pageSize: 2,
         pageNumber: 1,
-        pageCount: 2,
-        total: 4,
+        pageCount: 3,
+        total: 5,
       })
     })
 
@@ -197,13 +203,13 @@ describe('PlatformCentresController', () => {
     it('counts the seeded centres by status', async () => {
       const res = await api().get(SUMMARY).set(asPlatform())
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ active: 3, suspended: 1, prelive: 0 })
+      expect(res.body).toEqual({ active: 4, suspended: 1, prelive: 0 })
     })
 
     it('counts a prelive centre apart', async () => {
       await db.centre.update({ where: { id: CENTRE_IDS.sever }, data: { status: 'prelive' } })
       const res = await api().get(SUMMARY).set(asPlatform())
-      expect(res.body).toEqual({ active: 2, suspended: 1, prelive: 1 })
+      expect(res.body).toEqual({ active: 3, suspended: 1, prelive: 1 })
     })
   })
 
@@ -320,7 +326,7 @@ describe('PlatformCentresController', () => {
 
       expect(await listed('testovaci')).toEqual([res.body])
       const all = await api().get(CENTRES).set(asPlatform())
-      expect(all.body.total).toBe(5)
+      expect(all.body.total).toBe(6)
     })
 
     it('creates the three default number series with the centre, in the centre’s current year (payments design §2.10)', async () => {

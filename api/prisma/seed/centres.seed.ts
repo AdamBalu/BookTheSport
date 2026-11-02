@@ -7,6 +7,7 @@ export const CENTRE_IDS = {
   sever: 'a1b2c3d4-0000-4000-8000-000000000002',
   skript: 'a1b2c3d4-0000-4000-8000-000000000003',
   zapad: 'a1b2c3d4-0000-4000-8000-000000000004',
+  vychod: 'a1b2c3d4-0000-4000-8000-000000000005',
 } as const
 
 /** Allowlist, not a production denylist: an unset, mistyped or new ENV never seeds demo data. */
@@ -76,6 +77,19 @@ const CENTRES: readonly CentreSeed[] = [
     status: CentreStatus.suspended,
     suspendedAt: new Date('2026-10-01T08:00:00.000Z'),
     brand: { accentColor: '#B4532A', secondaryColor: '#1F2933', tertiaryColor: null },
+  },
+  {
+    // Sport presets design §13: no racket sport, so the loader's dots, the generic icon and a named surface have a centre.
+    id: CENTRE_IDS.vychod,
+    slug: 'vychod',
+    name: 'Bowling Východ',
+    currency: Currency.CZK,
+    defaultLanguage: Language.cs,
+    timezone: 'Europe/Prague',
+    customDomain: null,
+    status: CentreStatus.active,
+    suspendedAt: null,
+    brand: { accentColor: '#1F5F8B', secondaryColor: '#F2A541', tertiaryColor: null },
   },
 ]
 
