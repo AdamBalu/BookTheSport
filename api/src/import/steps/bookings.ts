@@ -4,6 +4,7 @@ import { importedChargePosting, importedSettlementPosting, postOpening } from '.
 import { TenantTx } from '../db/import-db.service'
 import {
   applyChanges,
+  applyPlaces,
   cancelDeletedBookings,
   chargePartsOf,
   settleOrderStatus,
@@ -277,7 +278,8 @@ export const bookingsStep: ImportStep = {
     await pointRowsAtOrders(tx, ctx)
     const policy = await ensureHistoryPolicy(tx, ctx)
     const deleted = await cancelDeletedBookings(tx, ctx)
-    return addCounts({ inserted: policy }, deleted)
+    const places = await applyPlaces(tx, ctx)
+    return addCounts({ inserted: policy }, deleted, places)
   },
   commit: async (tx, ctx, from, to) => {
     const orders = await insertOrders(tx, ctx, from, to)

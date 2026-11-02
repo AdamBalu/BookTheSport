@@ -482,21 +482,45 @@ const findTakenNumbers = async (tx: TenantTx, { batchId, centreId }: BatchScope)
   )
 }
 
-/** Design §8.1: against live rows too, through the court the row resolves to. The booking's own row doesn't count. */
-const findLiveOverlaps = async (tx: TenantTx, { batchId, centreId }: BatchScope): Promise<void> => {
+const COURT = resolvedTarget('resource', 'resource_id', '$3')
+
+/**
+ * Design §8.1: against the state this load leaves, through the court the row resolves to. Only a row that writes a place can
+ * collide: a row kept or unchanged writes nothing. A live booking this load changes or cancels leaves its place, so it doesn't
+ * count: where a changed one ends up is `findBookingOverlaps`'s, among the file's rows. What stays is another booking a person
+ * has to settle, and that blocks. `bookings.prepare` applies the changes and the cancellations first, so `commit` agrees.
+ */
+const findLiveOverlaps = async (
+  tx: TenantTx,
+  { batchId, centreId, sourceId }: BatchScope,
+  fullExport: boolean,
+): Promise<void> => {
+  const deleted = fullExport
+    ? `UNION ALL
+       SELECT d.id FROM import_external_ref x
+       JOIN booking d ON d.id::text = x.entity_id
+       WHERE x.source_id = $3::uuid AND x.entity_type = 'booking'::import_entity_type
+         AND d.origin = 'imported' AND d.version = 0 AND d.status NOT IN ('cancelled', 'expired', 'completed', 'no_show')
+         AND NOT EXISTS (SELECT 1 FROM ${STAGING} g
+                         WHERE g.batch_id = $1::uuid AND g.entity_type = 'booking' AND g.external_id = x.external_id)`
+    : ''
   const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
-    `SELECT DISTINCT r.seq FROM ${STAGING} r
-     JOIN ${STAGING} court ON court.batch_id = r.batch_id AND court.file = 'resources'
-       AND court.external_id = r.normalized->>'resource_id'
-     JOIN booking b ON b.centre_id = $2::uuid AND b.resource_id = court.target_id AND b.id <> r.target_id
+    `WITH leaving AS (
+       SELECT m.target_id AS id FROM ${STAGING} m
+       WHERE m.batch_id = $1::uuid AND m.file = 'bookings' AND m.plan = 'update'
+       ${deleted})
+     SELECT DISTINCT r.seq FROM ${STAGING} r
+     JOIN booking b ON b.centre_id = $2::uuid AND b.resource_id = ${COURT} AND b.id <> r.target_id
        AND b.status NOT IN ('cancelled', 'expired') AND b.origin <> 'imported_history' AND b.deleted_at IS NULL
        AND tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange(
              (r.normalized->>'starts_at')::timestamptz, (r.normalized->>'ends_at')::timestamptz, '[)')
-     WHERE r.batch_id = $1::uuid AND r.file = 'bookings' AND r.plan IS DISTINCT FROM 'tombstoned'
+     WHERE r.batch_id = $1::uuid AND r.file = 'bookings' AND r.plan IN ('create', 'update')
        AND r.normalized->>'_future' = 'true' AND r.normalized->>'status' = 'upcoming'
-       AND (r.normalized->>'starts_at')::timestamptz < (r.normalized->>'ends_at')::timestamptz`,
+       AND (r.normalized->>'starts_at')::timestamptz < (r.normalized->>'ends_at')::timestamptz
+       AND NOT EXISTS (SELECT 1 FROM leaving l WHERE l.id = b.id)`,
     batchId,
     centreId,
+    sourceId,
   )
   await addProblems(
     tx,
@@ -601,7 +625,7 @@ export const planPass = async (
   await settleAppendOnly(tx, scope, options.cutoverAt)
   await settleMemberships(tx, scope)
   await findTakenNumbers(tx, scope)
-  await findLiveOverlaps(tx, scope)
+  await findLiveOverlaps(tx, scope, options.fullExport)
   await findOrdersOfTwoCustomers(tx, scope)
   await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET plan = NULL WHERE r.batch_id = $1::uuid AND ${HAS_BLOCKER}`,

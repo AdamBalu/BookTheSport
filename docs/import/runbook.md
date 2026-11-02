@@ -81,7 +81,7 @@ Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers f
 `failureCode` reads `CHUNK_FAILED:<file>:<from>-<to>:<sqlstate>`. It names a chunk, not a row, because Postgres's own message quotes values. Earlier chunks stay, and the centre stays closed. Fix the cause and run `commit` again: it resumes on the same snapshot. Or `revert`.
 
 - `COMMIT_RUNNING`: another process holds the centre's session lock. It waits 30 s, then says so.
-- Two imported bookings that swapped courts between loads fail with `23P01`. Re-stage with one of them cancelled, or revert.
+- `bookings` applies every change of court, time and status, and every cancellation of a booking gone from a full export, in one transaction ahead of its chunks. So a new booking can take a place the load frees, and two imported bookings can swap courts. A `23P01` now means a real collision that `check` could not see, such as a staff booking made after the check: `check` again.
 - An export that dies with its process leaves an encrypted `<id>.snapshot.tmp` in the snapshot store. Nothing sweeps it: delete it by hand.
 
 ## `verify`

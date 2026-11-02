@@ -7,6 +7,9 @@ import { addCounts, cell, inChunk, intCell, resolvedTarget, STAGING } from './st
 
 const FILE = 'bookings'
 const CHANGED = inChunk(FILE, ['update'])
+/** `inChunk`'s range, over the whole file: `applyPlaces` is one transaction ahead of every chunk. */
+const FIRST_SEQ = 0
+const LAST_SEQ = 2_147_483_647
 /** Design §5.3: only an `imported` booking nobody touched follows the source. `check` said so too; this is what writes. */
 const FOLLOWS_SOURCE = `b.origin = 'imported' AND b.version = 0`
 const RESOURCE = resolvedTarget('resource', 'resource_id', '$4')
@@ -127,7 +130,7 @@ const postDeltas = async (tx: TenantTx, ctx: StepContext, wanted: readonly Wante
   }
 }
 
-const insertStatusEvents = (tx: TenantTx, ctx: StepContext, from: number, to: number): Promise<number> =>
+const insertStatusEvents = (tx: TenantTx, ctx: StepContext): Promise<number> =>
   tx.$executeRawUnsafe(
     `INSERT INTO booking_event (centre_id, booking_id, kind, from_status, to_status, actor_kind, details, updated_at)
      SELECT r.centre_id, b.id, 'status_changed'::booking_event_kind, b.status, ${STORED_STATUS}, 'import'::actor_kind,
@@ -135,25 +138,53 @@ const insertStatusEvents = (tx: TenantTx, ctx: StepContext, from: number, to: nu
      FROM ${STAGING} r JOIN booking b ON b.id = r.target_id
      WHERE ${CHANGED} AND ${FOLLOWS_SOURCE} AND b.status <> ${STORED_STATUS}`,
     ctx.batchId,
-    from,
-    to,
+    FIRST_SEQ,
+    LAST_SEQ,
+  )
+
+const PLACE_DIFFERS = `(b.resource_id, b.starts_at, b.ends_at, b.status, b.pay_later)
+  IS DISTINCT FROM (${RESOURCE}, ${STARTS_AT}, ${ENDS_AT}, ${STORED_STATUS}, ${PAY_LATER})`
+
+/**
+ * `booking_no_overlap` isn't deferrable, and it is checked row by row, so two bookings that swap courts would refuse each other
+ * whatever the order. For the length of this transaction every booking about to change holds no court, as a cancelled one.
+ */
+const parkChanging = (tx: TenantTx, ctx: StepContext): Promise<number> =>
+  tx.$executeRawUnsafe(
+    `UPDATE booking b SET status = 'cancelled'::booking_status
+     FROM ${STAGING} r
+     WHERE ${CHANGED} AND b.id = r.target_id AND ${FOLLOWS_SOURCE} AND ${PLACE_DIFFERS}`,
+    ctx.batchId,
+    FIRST_SEQ,
+    LAST_SEQ,
+    ctx.sourceId,
   )
 
 /** Time, court and status, with no mail (design §5.3). `version` stays 0, so the final load can still follow the source. */
-const updateBookings = (tx: TenantTx, ctx: StepContext, from: number, to: number): Promise<number> =>
+const updateBookings = (tx: TenantTx, ctx: StepContext): Promise<number> =>
   tx.$executeRawUnsafe(
     `UPDATE booking b
      SET resource_id = ${RESOURCE}, starts_at = ${STARTS_AT}, ends_at = ${ENDS_AT}, status = ${STORED_STATUS},
          pay_later = ${PAY_LATER}, updated_at = now()
      FROM ${STAGING} r
-     WHERE ${CHANGED} AND b.id = r.target_id AND ${FOLLOWS_SOURCE}
-       AND (b.resource_id, b.starts_at, b.ends_at, b.status, b.pay_later)
-           IS DISTINCT FROM (${RESOURCE}, ${STARTS_AT}, ${ENDS_AT}, ${STORED_STATUS}, ${PAY_LATER})`,
+     WHERE ${CHANGED} AND b.id = r.target_id AND ${FOLLOWS_SOURCE} AND ${PLACE_DIFFERS}`,
     ctx.batchId,
-    from,
-    to,
+    FIRST_SEQ,
+    LAST_SEQ,
     ctx.sourceId,
   )
+
+/**
+ * Before any chunk inserts, across the whole file, so a new booking in a place this load frees never meets the old one, wherever
+ * their rows fall (`check` compares with the same state). One transaction: a dead run leaves all of it or none, and a repeat finds
+ * nothing to do. What it costs stays in the chunks: the lines and the postings read the row, not the booking's old status.
+ */
+export const applyPlaces = async (tx: TenantTx, ctx: StepContext): Promise<StepCounts> => {
+  const events = await insertStatusEvents(tx, ctx)
+  await parkChanging(tx, ctx)
+  const bookings = await updateBookings(tx, ctx)
+  return addCounts({ inserted: events, updated: bookings })
+}
 
 const updateLines = (tx: TenantTx, ctx: StepContext, from: number, to: number): Promise<number> =>
   tx.$executeRawUnsafe(
@@ -170,8 +201,8 @@ const updateLines = (tx: TenantTx, ctx: StepContext, from: number, to: number): 
   )
 
 /**
- * Design §5.3's row of a changed `imported` booking. What it wants is read first, then the rows follow; the postings wait for the
- * charge part, which reads the new amounts.
+ * Design §5.3's row of a changed `imported` booking: its money, as `applyPlaces` already moved it. What it wants is read first,
+ * then the line follows; the postings wait for the charge part, which reads the new amounts.
  */
 export const applyChanges = async (
   tx: TenantTx,
@@ -188,11 +219,9 @@ export const applyChanges = async (
     from,
     to,
   )
-  const events = await insertStatusEvents(tx, ctx, from, to)
-  const bookings = await updateBookings(tx, ctx, from, to)
   const lines = await updateLines(tx, ctx, from, to)
   return {
-    counts: addCounts({ inserted: events, updated: bookings + lines }),
+    counts: addCounts({ updated: lines }),
     post: () => postDeltas(tx, ctx, wanted),
   }
 }

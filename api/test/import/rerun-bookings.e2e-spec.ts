@@ -7,6 +7,7 @@ import { ImportCliModule } from '../../src/import/cli/import-cli.module'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { createTestTaskContext } from '../create-app'
+import { ownerBooking } from '../utils/booking.utils'
 import { inCentre, OwnerTx } from '../utils/centre.utils'
 import { folderOf, stagedRows } from '../utils/import.utils'
 import {
@@ -56,7 +57,7 @@ describe('Commit: re-runs of bookings', () => {
 
   const load = (centre: FreshCentre, rows: readonly Readonly<Record<string, string>>[], fullExport = false) => {
     const dir = harness.remember(
-      folderOf({ ...CONFIG, bookings: bookingsCsv(...rows) }, { cutoverAt: CUTOVER, fullExport }),
+      folderOf({ ...CONFIG, bookings: bookingsCsv(...rows) }, { cutoverAt: CUTOVER, fullExport, controlTotals: {} }),
     )
     return harness.commitFolder(centre, dir)
   }
@@ -283,6 +284,165 @@ describe('Commit: re-runs of bookings', () => {
       ])
     }
   }, 120_000)
+
+  describe('a place this load frees (review H1): compared with the state the load leaves', () => {
+    const NEW_HERE = { ...FUTURE, id: 'G', paid_amount: '0.00' }
+
+    /** G has the first seq, so a commit that inserted before it changed would meet the old F. One row per chunk, too. */
+    const finalLoad = async (centre: FreshCentre, rows: readonly Readonly<Record<string, string>>[], full = false) => {
+      const stepsModule = await import('../../src/import/commit/chunks')
+      const chunks = jest.spyOn(stepsModule, 'chunkRanges').mockImplementation((from, to, size) => {
+        const ranges = []
+        for (let at = from; at <= to; at += 1) ranges.push({ from: at, to: at })
+        return size === undefined ? ranges : [{ from, to }]
+      })
+      try {
+        return await load(centre, rows, full)
+      } finally {
+        chunks.mockRestore()
+      }
+    }
+    const courtOf = async (centre: FreshCentre, id: string) => {
+      const { resourceId } = await bookingOf(db, centre.id, id)
+      return onCentre(centre, async (tx) => {
+        const court = await tx.resource.findUniqueOrThrow({ where: { id: resourceId } })
+        return court.name
+      })
+    }
+
+    it('F cancelled, and G new in its place', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+
+      const { report } = await finalLoad(centre, [NEW_HERE, { ...FUTURE, status: 'cancelled' }])
+
+      expect(report.blockerCount).toBe(0)
+      expect((await bookingOf(db, centre.id, 'F')).status).toBe('cancelled')
+      expect((await bookingOf(db, centre.id, 'G')).status).toBe('confirmed_unpaid')
+    }, 120_000)
+
+    it('F moved to another court, and G new in its place', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+
+      const { report } = await finalLoad(centre, [NEW_HERE, { ...FUTURE, resource_id: 'K5' }])
+
+      expect(report.blockerCount).toBe(0)
+      expect(await courtOf(centre, 'F')).toBe('Kurt 5')
+      expect(await courtOf(centre, 'G')).toBe('Kurt 4')
+    }, 120_000)
+
+    it('F gone under fullExport, and G new in its place', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+
+      const { report } = await finalLoad(centre, [NEW_HERE], true)
+
+      expect(report.blockerCount).toBe(0)
+      expect((await bookingOf(db, centre.id, 'F')).status).toBe('cancelled')
+      expect(await courtOf(centre, 'G')).toBe('Kurt 4')
+    }, 120_000)
+
+    it('a partial export names no deletion: F stays, so G still blocks', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+
+      const { report } = await harness.prepare(
+        centre,
+        harness.remember(
+          folderOf({ ...CONFIG, bookings: bookingsCsv(NEW_HERE) }, { cutoverAt: CUTOVER, fullExport: false }),
+        ),
+      )
+
+      expect(report.blockerCount).toBe(1)
+    }, 120_000)
+
+    it('two imported bookings swap courts', async () => {
+      const centre = await freshCentre(db)
+      const other = { ...FUTURE, id: 'E', resource_id: 'K5' }
+      await load(centre, [FUTURE, other])
+
+      const { batchId, report } = await finalLoad(centre, [
+        { ...FUTURE, resource_id: 'K5' },
+        { ...other, resource_id: 'K4' },
+      ])
+
+      expect(report.blockerCount).toBe(0)
+      expect(await courtOf(centre, 'F')).toBe('Kurt 5')
+      expect(await courtOf(centre, 'E')).toBe('Kurt 4')
+      const after = await bookingOf(db, centre.id, 'F')
+      expect(after.status).toBe('confirmed_unpaid')
+      expect(after.events.map((event) => event.kind)).toEqual(['created'])
+      expect((await harness.verify(batchId)).differences).toBe(0)
+    }, 120_000)
+
+    it('a status change among the moves says from what it came, once', async () => {
+      const centre = await freshCentre(db)
+      const other = { ...FUTURE, id: 'E', resource_id: 'K5' }
+      await load(centre, [FUTURE, other])
+
+      await finalLoad(centre, [
+        { ...FUTURE, resource_id: 'K5', paid_amount: '300.00' },
+        { ...other, resource_id: 'K4' },
+      ])
+
+      const after = await bookingOf(db, centre.id, 'F')
+      expect(after.events.map((event) => [event.kind, event.fromStatus, event.toStatus])).toEqual([
+        ['created', null, 'confirmed_unpaid'],
+        ['status_changed', 'confirmed_unpaid', 'confirmed_paid'],
+      ])
+      expect(after.status).toBe('confirmed_paid')
+    }, 120_000)
+
+    it('a staff booking in the place still blocks: nothing in this load moves it', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+      const first = await bookingOf(db, centre.id, 'F')
+      await onCentre(centre, (tx) => tx.booking.update({ where: { id: first.id }, data: { version: 1 } }))
+
+      const { report } = await harness.prepare(
+        centre,
+        harness.remember(
+          folderOf(
+            { ...CONFIG, bookings: bookingsCsv(NEW_HERE, { ...FUTURE, resource_id: 'K5' }) },
+            { cutoverAt: CUTOVER, fullExport: false },
+          ),
+        ),
+      )
+
+      expect(report.blockerCount).toBe(1)
+    }, 120_000)
+
+    it('a row kept or unchanged writes nothing, so a place staff took since is no blocker for it', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+      const first = await bookingOf(db, centre.id, 'F')
+      await onCentre(centre, async (tx) => {
+        const court = await tx.resource.findFirstOrThrow({ where: { centreId: centre.id, name: 'Kurt 5' } })
+        await tx.booking.update({ where: { id: first.id }, data: { version: 1, resourceId: court.id } })
+      })
+      await onCentre(centre, (tx) =>
+        ownerBooking(tx, {
+          centreId: centre.id,
+          profileId: first.bookerProfileId,
+          activityId: first.activityId,
+          resourceId: first.resourceId,
+          startsAt: first.startsAt,
+          endsAt: first.endsAt,
+          currency: 'CZK',
+          status: 'confirmed_unpaid',
+        }),
+      )
+
+      const { report, batchId } = await load(centre, [{ ...FUTURE, label: 'Jinak' }])
+
+      expect(report.blockerCount).toBe(0)
+      const rows = await stagedRows(db, centre.id, batchId)
+      expect(rows.find((row) => row.external_id === 'F')?.problems).toEqual([
+        expect.objectContaining({ code: 'BOOKING_CHANGED_KEPT', severity: 'warning' }),
+      ])
+    }, 120_000)
+  })
 
   describe('deletion inference', () => {
     const OTHER = { ...FUTURE, id: 'G', resource_id: 'K5' }
