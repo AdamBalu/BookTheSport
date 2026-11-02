@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Typography } from '@mui/material'
 
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { AlertIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
@@ -51,6 +52,8 @@ const BlockerText = ({ centre, blocker }: { centre: ErasureCentreDto; blocker: E
 
 const MyBookingsLink = () => {
   const { t } = useTranslation()
+  const { reservations } = useCentreModules()
+  if (!reservations) return null
   return (
     <Button component={Link} to={MY_BOOKINGS_ROUTE} variant="text" size="small">
       {t('account.data.myBookings')}

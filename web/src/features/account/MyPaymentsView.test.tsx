@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { MY_PAYMENTS_ROUTE } from 'src/app/routes'
+import { stenaCentre } from 'src/test/fixtures/centre-context'
 import { myPayment, myPaymentsHandler, receipt } from 'src/test/mocks/payments.mock'
 import { isAuthorized, unauthorized } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
@@ -158,6 +159,19 @@ describe('MyPaymentsView', () => {
 
     expect(await screen.findByText('Paid')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Issue an invoice' })).not.toBeInTheDocument()
+  })
+
+  it('offers no booking with Rezervace off', async () => {
+    server.use(myPaymentsHandler([]))
+    renderWithProviders(
+      <Routes>
+        <Route path={MY_PAYMENTS_ROUTE} element={<MyPaymentsView />} />
+      </Routes>,
+      { route: MY_PAYMENTS_ROUTE, centre: stenaCentre },
+    )
+
+    expect(await screen.findByText('There are no payments here yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /book/iu })).not.toBeInTheDocument()
   })
 
   it('offers a booking when there are no payments', async () => {

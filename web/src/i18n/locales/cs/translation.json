@@ -760,7 +760,26 @@
       "book": "Rezervovat {{name}}",
       "loading": "Načítám sporty…"
     },
-    "photoCounter": "{{index}} / {{count}}"
+    "photoCounter": "{{index}} / {{count}}",
+    "products": {
+      "title": "Koupit",
+      "loading": "Načítám nabídku…",
+      "buy": "Koupit {{name}}",
+      "uses_one": "{{count}} vstup",
+      "uses_few": "{{count}} vstupy",
+      "uses_many": "{{count}} vstupů",
+      "uses_other": "{{count}} vstupů",
+      "validity_one": "platí {{count}} měsíc",
+      "validity_few": "platí {{count}} měsíce",
+      "validity_many": "platí {{count}} měsíců",
+      "validity_other": "platí {{count}} měsíců",
+      "membership_one": "Členství na {{count}} měsíc",
+      "membership_few": "Členství na {{count}} měsíce",
+      "membership_many": "Členství na {{count}} měsíců",
+      "membership_other": "Členství na {{count}} měsíců",
+      "atDesk": "Koupíte na recepci"
+    },
+    "student": "Studentský status ověříte na recepci."
   },
   "centreText": {
     "title": {
@@ -4035,6 +4054,14 @@
   "entries": {
     "desk": {
       "title": "Vstupy"
+    },
+    "code": {
+      "title": "Vstupní kód",
+      "caption": "Ukažte ho na recepci.",
+      "loading": "Načítám…",
+      "loadError": "Kód se nepodařilo načíst.",
+      "retry": "Zkusit znovu",
+      "enlarge": "Zvětšit vstupní kód"
     }
   },
   "checkIn": {
@@ -4454,6 +4481,7 @@
     "bookAgain": "Rezervovat znovu",
     "holdGone": "Termín už nedržíme. Vyberte ho prosím znovu.",
     "laterPayment": "Peníze se nepohnuly. Zaplatit můžete znovu u své rezervace.",
+    "noMoneyMoved": "Peníze se nepohnuly.",
     "productPayment": "Peníze se nepohnuly a produkt jste nezískali.",
     "waiting": {
       "title": "Čekáme na potvrzení platby",

@@ -3,7 +3,7 @@ import { Skeleton, Typography } from '@mui/material'
 
 import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { mockupTokens, tokens } from 'src/app/tokens'
-import { useCentre } from 'src/centre/useCentre'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { ErrorView } from 'src/components/ErrorView'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -79,7 +79,17 @@ const WalletContent = ({ wallet }: { wallet: WalletDto }) => {
   const money = useMoney()
   const indebted = wallet.debtMinor > 0
   const heldMinor = wallet.balanceMinor - wallet.availableMinor
-  const debts = useDebtBookings(indebted)
+  const { credit, reservations } = useCentreModules()
+  const debts = useDebtBookings(indebted && reservations)
+  if (!credit)
+    return (
+      <Columns>
+        <FirstColumn>
+          {indebted && <DebtNotice wallet={wallet} debts={debts} />}
+          <DebtButtons wallet={wallet} />
+        </FirstColumn>
+      </Columns>
+    )
   return (
     <Columns>
       <FirstColumn>
@@ -112,6 +122,16 @@ const WalletContent = ({ wallet }: { wallet: WalletDto }) => {
 const WalletSkeleton = () => {
   const { t } = useTranslation()
   const { figure } = tokens.type
+  const { credit } = useCentreModules()
+  if (!credit)
+    return (
+      <Columns role="status" aria-label={t('wallet.loading')}>
+        <FirstColumn aria-hidden>
+          <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
+          <Skeleton variant="rounded" height={tokens.space.buttonHeight} />
+        </FirstColumn>
+      </Columns>
+    )
   return (
     <Columns>
       <FirstColumn>
@@ -167,7 +187,8 @@ const WalletSkeleton = () => {
 }
 
 // screen-account-wallet (G-KC1, G-KC4): the balance at this centre, "Dobít" or the debt, and the account's rows. Every
-// figure is the server's; only the dock's "nový zůstatek" is added up here, for display.
+// figure is the server's; only the dock's "nový zůstatek" is added up here, for display. With Kredit off (§9.3) only a
+// debt brings someone here, so it is the debt and its buttons: no balance, no rows, nothing of the module asked.
 export const WalletView = () => {
   const { t } = useTranslation()
   const wallet = useWalletGetWallet()

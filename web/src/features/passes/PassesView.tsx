@@ -6,6 +6,7 @@ import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { useMyHoldingsGetMine } from 'src/api/endpoints/holdings/holdings'
 import { useMyProductOrdersGetDeskShop, useMyProductOrdersGetShop } from 'src/api/endpoints/payments/payments'
 import { WALLET_ROUTE } from 'src/app/routes'
+import { useCentreModules } from 'src/centre/useCentre'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageStack } from 'src/components/PageStack'
@@ -15,6 +16,7 @@ import { WalletHeader } from 'src/components/wallet-tabs/WalletHeader'
 import { BuyList } from './BuyList'
 import { DebtNote } from './DebtNote'
 import { EndedTail } from './EndedTail'
+import { EntryCodeCard } from './EntryCodeCard'
 import { MembershipCard, PassCard } from './HoldingCards'
 import { PassesSkeleton } from './PassesSkeleton'
 import { Column, Columns, Group, RenewButton } from './PassesView.styles'
@@ -41,6 +43,7 @@ const PassesContent = ({ holdings, shop, atDesk, debtMinor }: PassesContentProps
   return (
     <Columns>
       <Column>
+        <EntryCodeCard />
         {owes && shop.length > 0 && <DebtNote debtMinor={debtMinor} />}
         {held === 0 && (
           <Typography component="p" color="textSecondary">
@@ -89,7 +92,8 @@ const PassesContent = ({ holdings, shop, atDesk, debtMinor }: PassesContentProps
 
 // screen-account-passes (G-V5): what the customer holds, what has ended, and "Koupit". Every figure is the server's. A
 // debtor reads the note and the products, and nothing opens a purchase that would be refused. A centre with none of this
-// and a customer who never held any: the page isn't there, and the address goes to the wallet.
+// and a customer who never held any: the page isn't there, and the address goes to the wallet; with Kredit off there is
+// no wallet to go to, and "Permanentky" is the customer's tab, so the page stays and says it is empty.
 export const PassesView = () => {
   const { t } = useTranslation()
   const holdings = useMyHoldingsGetMine({ query: { refetchOnMount: 'always' } })
@@ -98,7 +102,8 @@ export const PassesView = () => {
   const wallet = useWalletGetWallet({ query: { refetchOnMount: 'always' } })
   const pending = holdings.isPending || shop.isPending || desk.isPending || wallet.isPending
   const tab = usePassesTab()
-  if (tab.known && !tab.shown && !tab.failed) return <Navigate to={WALLET_ROUTE} replace />
+  const { credit } = useCentreModules()
+  if (credit && tab.known && !tab.shown && !tab.failed) return <Navigate to={WALLET_ROUTE} replace />
   const content = () => {
     if (holdings.isError || shop.isError)
       return (

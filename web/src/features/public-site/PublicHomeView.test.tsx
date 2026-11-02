@@ -1,12 +1,15 @@
+import { http, HttpResponse } from 'msw'
 import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { motion } from 'src/app/motion'
 import { START_ROUTE } from 'src/app/routes'
-import { jihCentre, severCentre } from 'src/test/fixtures/centre-context'
-import { bookingHandlers } from 'src/test/mocks/booking.mock'
+import { jihCentre, severCentre, stenaCentre } from 'src/test/fixtures/centre-context'
+import { bookingHandlers, squash } from 'src/test/mocks/booking.mock'
 import {
   jihPublicSite,
+  publicProductOf,
+  publicProductsHandler,
   publicSiteFailsHandler,
   publicSiteHandler,
   severPublicSite,
@@ -38,6 +41,43 @@ const pressedTransforms = (element: Element) => {
     .map((rule) => /(?:^|;)transform:([^;}]+)/u.exec(rule.split('}')[0] ?? '')?.[1] ?? '')
     .filter((transform) => transform !== '')
 }
+
+describe('PublicHomeView, which tiles lead', () => {
+  const API = 'http://localhost/api'
+  const asked = () => {
+    const seen = { activities: 0, products: 0 }
+    server.use(
+      http.get(`${API}/booking/activities`, () => {
+        seen.activities += 1
+        return HttpResponse.json([squash])
+      }),
+      publicProductsHandler([publicProductOf()], () => {
+        seen.products += 1
+      }),
+    )
+    return seen
+  }
+
+  it('with Rezervace on: the sports as today, and no public products request', async () => {
+    const seen = asked()
+    renderHome(jihPublicSite)
+
+    expect(await screen.findByRole('heading', { name: 'Book' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Book Squash' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Buy' })).not.toBeInTheDocument()
+    expect(seen).toEqual({ activities: 1, products: 0 })
+  })
+
+  it('with Rezervace off: "Buy" and the products, no booking request and no "Book" anywhere', async () => {
+    const seen = asked()
+    renderHome(jihPublicSite, { centre: stenaCentre })
+
+    expect(await screen.findByRole('heading', { name: 'Buy' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Buy 10 vstupů' })).toBeInTheDocument()
+    expect(screen.queryByText(/\bBook\b/u)).not.toBeInTheDocument()
+    expect(seen).toEqual({ activities: 0, products: 1 })
+  })
+})
 
 describe('PublicHomeView', () => {
   it('shows the seeded centre: photos, identity, the map with its attribution, directions, contacts and texts', async () => {

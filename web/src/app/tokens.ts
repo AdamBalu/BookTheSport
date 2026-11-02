@@ -306,6 +306,8 @@ export const mockupTokens = {
     cardCountWidth: 76,
     quantityWidth: 56,
     qr: 180,
+    // The entry code enlarged (G-CM7).
+    qrLarge: 300,
     okIcon: 32,
     gatewayLock: 16,
   },

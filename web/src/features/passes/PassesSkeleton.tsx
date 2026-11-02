@@ -5,6 +5,7 @@ import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { StackCard } from 'src/components/StackCard'
 import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 
+import { EntryCodeSkeleton } from './EntryCodeSkeleton'
 import { BetweenRow, Column, Columns, RowText } from './PassesView.styles'
 
 const CARD_SKELETONS = 2
@@ -17,6 +18,7 @@ export const PassesSkeleton = () => {
   return (
     <Columns role="status" aria-label={t(vouchersOnly ? 'passes.vouchersOnly.loading' : 'passes.loading')}>
       <Column aria-hidden>
+        <EntryCodeSkeleton />
         {Array.from({ length: CARD_SKELETONS }, (_, index) => (
           <StackCard key={index}>
             <BetweenRow>

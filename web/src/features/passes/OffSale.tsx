@@ -10,8 +10,9 @@ import { CardPaperButton } from 'src/components/PaperButton'
 import { CheckoutTitle } from 'src/components/payment/CheckoutTitle'
 import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
 
-// G-V6: the product went off sale meanwhile, so there is nothing to pay for.
-export const OffSale = () => {
+// G-V6: the product went off sale meanwhile, so there is nothing to pay for. `atDesk`: the home page offered it online,
+// but this centre can't take the money yet (no gateway), and the desk sells it (G-CM5).
+export const OffSale = ({ atDesk = false }: { atDesk?: boolean }) => {
   const { t } = useTranslation()
   const { vouchersOnly } = usePassesTab()
   return (
@@ -20,7 +21,7 @@ export const OffSale = () => {
       <Narrow>
         <Notice tone="caution" role="status">
           <InfoIcon />
-          <span>{t('errors.PRODUCT_NOT_ON_SALE')}</span>
+          <span>{t(atDesk ? 'passes.buy.atDesk' : 'errors.PRODUCT_NOT_ON_SALE')}</span>
         </Notice>
         <CardPaperButton component={Link} to={PASSES_ROUTE}>
           {t(vouchersOnly ? 'passes.vouchersOnly.back' : 'passes.checkout.back')}

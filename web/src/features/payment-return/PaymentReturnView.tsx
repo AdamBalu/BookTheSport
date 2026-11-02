@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Typography } from '@mui/material'
 
 import { BOOK_ROUTE, MY_PAYMENTS_ROUTE, PASSES_ROUTE } from 'src/app/routes'
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { ErrorView } from 'src/components/ErrorView'
@@ -33,6 +34,7 @@ export const PaymentReturnView = () => {
   const { t } = useTranslation()
   const money = useMoney()
   const { vouchersOnly } = usePassesTab()
+  const { reservations } = useCentreModules()
   const { paymentId = '' } = useParams()
   const { payment, waitedOut } = usePaymentReturn(paymentId)
   if (!payment.data) {
@@ -62,11 +64,12 @@ export const PaymentReturnView = () => {
         )}
         actions={
           <>
-            {product ? (
+            {product && (
               <Button component={Link} to={PASSES_ROUTE}>
                 {t(vouchersOnly ? 'paymentReturn.product.vouchersOnly.back' : 'paymentReturn.product.back')}
               </Button>
-            ) : (
+            )}
+            {!product && reservations && (
               <Button component={Link} to={BOOK_ROUTE}>
                 {t('paymentReturn.bookAgain')}
               </Button>

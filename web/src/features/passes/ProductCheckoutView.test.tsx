@@ -5,7 +5,14 @@ import { screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PAYMENT_RETURN_ROUTE, PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
-import { datesHandler, MIX_ID, productOf, productOrderHandler, shopHandler } from 'src/test/mocks/passes.mock'
+import {
+  datesHandler,
+  deskShopHandler,
+  MIX_ID,
+  productOf,
+  productOrderHandler,
+  shopHandler,
+} from 'src/test/mocks/passes.mock'
 import { GATEWAY_URL, PAYMENT_ID } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
 import { fullWalletHandler, walletOf } from 'src/test/mocks/wallet.mock'
@@ -212,16 +219,31 @@ describe('ProductCheckoutView', () => {
     expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument()
   })
 
-  it('a product that is not in the shop reads as off sale', async () => {
-    server.use(shopHandler([]), fullWalletHandler(walletOf()))
-    renderWithProviders(
-      <Routes>
-        <Route path={PRODUCT_CHECKOUT_ROUTE} element={<ProductCheckoutView />} />
-      </Routes>,
-      { route: generatePath(PRODUCT_CHECKOUT_ROUTE, { productId: MIX_ID }) },
-    )
+  describe('a product that is not in the shop', () => {
+    const renderMissing = (atDesk: Parameters<typeof deskShopHandler>[0]) => {
+      server.use(shopHandler([]), deskShopHandler(atDesk), fullWalletHandler(walletOf()))
+      renderWithProviders(
+        <Routes>
+          <Route path={PRODUCT_CHECKOUT_ROUTE} element={<ProductCheckoutView />} />
+        </Routes>,
+        { route: generatePath(PRODUCT_CHECKOUT_ROUTE, { productId: MIX_ID }) },
+      )
+    }
 
-    expect(await screen.findByRole('link', { name: 'Back to passes' })).toBeInTheDocument()
+    it('reads as off sale, with the way back', async () => {
+      renderMissing([])
+
+      expect(await screen.findByText('This product is not on sale right now.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Back to passes' })).toBeInTheDocument()
+    })
+
+    it('says the desk sells it where the home page offered it and no gateway can take the money', async () => {
+      renderMissing([productOf()])
+
+      expect(await screen.findByText('Buy at the reception')).toBeInTheDocument()
+      expect(screen.queryByText('This product is not on sale right now.')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Back to passes' })).toBeInTheDocument()
+    })
   })
 
   it('a live payment found instead is shown on its return page', async () => {

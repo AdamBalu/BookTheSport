@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 
 import { getMeGetQueryKey } from 'src/api/endpoints/me/me'
 import { CustomerLayout } from 'src/app/CustomerLayout'
+import { jihCentre, stenaCentre } from 'src/test/fixtures/centre-context'
 import {
   customerMe,
   customerProfile,
@@ -291,6 +292,64 @@ describe('ProfileView', () => {
 
     expect(await screen.findByText('Something went wrong.')).toBeInTheDocument()
     expect(marketing).not.toBeChecked()
+  })
+
+  describe('with modules off', () => {
+    const CAPTION = 'Student status is verified at reception.'
+    const renderAt = (centre: typeof jihCentre, documentStatuses: MyProfileDto['documentStatuses'] = []) => {
+      server.use(
+        meHandler(() => ({ ...customerMe, profile: { ...customerProfile, language: 'en', documentStatuses } })),
+      )
+      renderWithProviders(<ProfileView />, { centre })
+    }
+    const status: MyProfileDto['documentStatuses'][number] = {
+      groupId: 'ca7a0000-0000-4000-8000-000000000099',
+      groupName: 'Students',
+      validUntil: '2099-09-30',
+      expired: false,
+    }
+
+    it('Rezervace off: no reminder row, and marketing stays', async () => {
+      renderAt(stenaCentre)
+
+      expect(await screen.findByRole('switch', { name: /marketing|offers|news/iu })).toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: /^Reminder/u })).not.toBeInTheDocument()
+    })
+
+    it('Student status off: no status row, whatever the profile carries, and no caption', async () => {
+      renderAt(
+        {
+          ...stenaCentre,
+          modules: { ...stenaCentre.modules, studentStatus: false },
+          offers: { ...stenaCentre.offers, documentGroup: false },
+        },
+        [status],
+      )
+
+      await screen.findByRole('heading', { name: 'Profile' })
+      expect(screen.queryByText(/Students/u)).not.toBeInTheDocument()
+      expect(screen.queryByText(CAPTION)).not.toBeInTheDocument()
+    })
+
+    it('Student status on with none, Rezervace off: the caption', async () => {
+      renderAt(stenaCentre)
+
+      expect(await screen.findByText(CAPTION)).toBeInTheDocument()
+    })
+
+    it('holding a status: the row and no caption', async () => {
+      renderAt(stenaCentre, [status])
+
+      expect(await screen.findByText(/Students/u)).toBeInTheDocument()
+      expect(screen.queryByText(CAPTION)).not.toBeInTheDocument()
+    })
+
+    it('every module on: nothing new, as today', async () => {
+      renderAt(jihCentre)
+
+      expect(await screen.findByRole('switch', { name: /^Reminder/u })).toBeInTheDocument()
+      expect(screen.queryByText(CAPTION)).not.toBeInTheDocument()
+    })
   })
 
   describe('the reminder row', () => {

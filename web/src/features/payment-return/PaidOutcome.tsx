@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { BOOK_ROUTE, MY_PAYMENTS_ROUTE } from 'src/app/routes'
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { CheckIcon } from 'src/components/icons/icons'
@@ -18,11 +19,13 @@ import type { MyPaymentDto } from 'src/api/model'
 
 // "Zaplaceno" (G-P2): the composition of screen-booking-confirmed plus the document where the money was for a booking
 // still to come, and the plain result where it settled something past, such as a debt (§2.12). The order is read
-// afresh: the page may hold its answer from before the money, with no code yet.
+// afresh: the page may hold its answer from before the money, with no code yet. With Rezervace off (a payment finishing
+// after the switch) no order is asked: the plain result, with no way to a booking.
 export const PaidOutcome = ({ payment }: { payment: MyPaymentDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
-  const orderId = paymentOrderId(payment)
+  const { reservations } = useCentreModules()
+  const orderId = reservations ? paymentOrderId(payment) : null
   const order = useMyOrdersGet(orderId ?? '', {
     query: { enabled: orderId !== null, retry: false, refetchOnMount: 'always' },
   })
@@ -49,9 +52,11 @@ export const PaidOutcome = ({ payment }: { payment: MyPaymentDto }) => {
           <CardPaperButton component={Link} to={MY_PAYMENTS_ROUTE}>
             {t('paymentReturn.myPayments')}
           </CardPaperButton>
-          <Button variant="text" component={Link} to={BOOK_ROUTE}>
-            {t('paymentReturn.book')}
-          </Button>
+          {reservations && (
+            <Button variant="text" component={Link} to={BOOK_ROUTE}>
+              {t('paymentReturn.book')}
+            </Button>
+          )}
         </>
       }
     >

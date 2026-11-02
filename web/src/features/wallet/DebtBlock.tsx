@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { debtDrawMinor } from 'src/components/credit/debtDraw'
@@ -22,7 +23,8 @@ type DebtProps = { wallet: WalletDto; debts: MyBookingSummaryDto[] }
 export const DebtNotice = ({ wallet, debts }: DebtProps) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const payable = wallet.topUp.online || wallet.availableMinor > 0
+  const { credit } = useCentreModules()
+  const payable = wallet.topUp.online || (credit && wallet.availableMinor > 0)
   return (
     <Notice tone="caution" role="status">
       <AlertIcon />
@@ -46,14 +48,16 @@ export const DebtNotice = ({ wallet, debts }: DebtProps) => {
 }
 
 // G-KC1, D-K8: "Zaplatit z kreditu" is the one filled button whenever there is credit, for what it can cover; §2.6's
-// rest stays owed. Without credit the online payment takes its place. Nothing is ever drawn without this tap.
+// rest stays owed. Without credit, or with Kredit off whatever the balance, the online payment takes its place. Nothing
+// is ever drawn without this tap.
 export const DebtButtons = ({ wallet }: { wallet: WalletDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
   const { spending, payFromCredit } = usePayDebtsFromCredit()
   const { paying, payDebts } = usePayOnline()
   const { debtMinor, topUp } = wallet
-  const draw = debtDrawMinor(wallet)
+  const { credit } = useCentreModules()
+  const draw = credit ? debtDrawMinor(wallet) : 0
   const rest = debtMinor - draw
   if (draw === 0 && !topUp.online) return null
   return (

@@ -3,9 +3,10 @@ import { screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PASSES_ROUTE, PRODUCT_CHECKOUT_ROUTE, WALLET_ROUTE } from 'src/app/routes'
-import { jihCentre, noOffersCentre, vouchersOnlyCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, noOffersCentre, stenaCentre, vouchersOnlyCentre } from 'src/test/fixtures/centre-context'
 import {
   deskShopHandler,
+  entryCodeHandler,
   holdingsHandler,
   membershipOf,
   MIX_ID,
@@ -37,6 +38,64 @@ const renderPasses = (
   )
   return renderWithProviders(<PassesView />)
 }
+
+describe('PassesView with Rezervace off', () => {
+  const renderAt = (centre: typeof stenaCentre, debtMinor = 0, shop: MyShopProductDto[] = []) => {
+    server.use(
+      holdingsHandler({ passes: [passOf()] }),
+      shopHandler(shop),
+      deskShopHandler([]),
+      fullWalletHandler(walletOf({ debtMinor })),
+      entryCodeHandler(),
+    )
+    return renderWithProviders(
+      <Routes>
+        <Route path={PASSES_ROUTE} element={<PassesView />} />
+        <Route path={WALLET_ROUTE} element={<p>The wallet</p>} />
+      </Routes>,
+      { centre, route: PASSES_ROUTE },
+    )
+  }
+
+  it('puts the entry code above what the customer holds', async () => {
+    renderAt(stenaCentre)
+
+    const code = await screen.findByRole('button', { name: 'Enlarge the entry code' })
+    const pass = await screen.findByText('Mix 8')
+    expect(code.compareDocumentPosition(pass)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('has no way to the wallet from the debt note, as there is none with Kredit off', async () => {
+    renderAt(stenaCentre, 18500, [productOf()])
+
+    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /185/u })).not.toBeInTheDocument()
+  })
+
+  it('stays on the page with Kredit off where nothing is on offer and nothing held', async () => {
+    const empty = {
+      ...stenaCentre,
+      offers: { ...stenaCentre.offers, passes: false, memberships: false },
+    }
+    server.use(
+      entryCodeHandler(),
+      holdingsHandler({}),
+      shopHandler([]),
+      deskShopHandler([]),
+      fullWalletHandler(walletOf()),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path={PASSES_ROUTE} element={<PassesView />} />
+        <Route path={WALLET_ROUTE} element={<p>The wallet</p>} />
+      </Routes>,
+      { centre: empty, route: PASSES_ROUTE },
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Vouchers' })).toBeInTheDocument()
+    expect(screen.queryByText('The wallet')).not.toBeInTheDocument()
+  })
+})
 
 describe('PassesView at a centre that offers none of it', () => {
   const renderAt = (holdings: Partial<HoldingsDto> | Response, shop: MyShopProductDto[] = []) => {

@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 
 import { HOME_ROUTE, MY_BOOKINGS_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
 import { useSessionStore } from 'src/auth/session.store'
+import { stenaCentre } from 'src/test/fixtures/centre-context'
 import {
   dataExportFailsHandler,
   dataExportHandler,
@@ -21,6 +22,7 @@ import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 import { mockViewport } from 'src/test/viewport'
 
+import { CentreBlockers } from './DeleteAccountBlockers'
 import { ErasureDoneToast } from './ErasureDoneToast'
 import { MyDataSection } from './MyDataSection'
 
@@ -66,6 +68,17 @@ beforeEach(() => {
   mockViewport('desktop')
   window.sessionStorage.clear()
   useSessionStore.getState().reset()
+})
+
+describe('MyDataSection with Rezervace off', () => {
+  it('names an upcoming booking with no link to the bookings', () => {
+    renderWithProviders(
+      <CentreBlockers centre={{ ...jihErasureCentre, upcomingBookings: 1, blockers: ['upcoming_booking'] }} />,
+      { centre: stenaCentre },
+    )
+
+    expect(screen.queryByRole('link', { name: 'My bookings' })).not.toBeInTheDocument()
+  })
 })
 
 describe('MyDataSection', () => {

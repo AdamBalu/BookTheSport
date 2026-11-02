@@ -152,6 +152,13 @@ describe('the routes of a module switched off (design §9.1)', () => {
       expect(await screen.findByRole('heading', { name: NOT_FOUND })).toBeInTheDocument()
     })
 
+    it('shows the way on when the debt is gone, as one paid at the desk ends the page', async () => {
+      server.use(http.get(WALLET_URL, () => HttpResponse.json(walletOf({ debtMinor: 0 }))))
+      renderRoute(WALLET_ROUTE, off('credit'))
+
+      expect(await screen.findByRole('link', { name: 'My bookings' })).toHaveAttribute('href', MY_BOOKINGS_ROUTE)
+    })
+
     it('is not found at a centre with no reservations and no credit, with nothing asked', async () => {
       const asked = vi.fn()
       server.use(

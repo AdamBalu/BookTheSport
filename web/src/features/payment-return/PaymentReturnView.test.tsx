@@ -5,6 +5,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PASSES_ROUTE, PAYMENT_RETURN_ROUTE, WALLET_ROUTE } from 'src/app/routes'
+import { stenaCentre } from 'src/test/fixtures/centre-context'
 import { confirmedOrder, heldOrder, myOrderHandler, ORDER_ID, orderHandler } from 'src/test/mocks/checkout.mock'
 import { GATEWAY_URL, myPayment, PAYMENT_ID, receipt, refreshHandler } from 'src/test/mocks/payments.mock'
 import { failure } from 'src/test/mocks/respond'
@@ -92,6 +93,58 @@ describe('PaymentReturnView', () => {
 
     expect(await screen.findByRole('button', { name: /TEST-1a2b3c4d/ })).toBeInTheDocument()
     expect(calls).toHaveLength(1)
+  })
+
+  describe('with Rezervace off', () => {
+    const renderOff = (payment: MyPaymentDto) => {
+      let ordersAsked = 0
+      server.use(
+        refreshHandler([payment]),
+        http.get('http://localhost/api/me/orders/:orderId', () => {
+          ordersAsked += 1
+          return failure(404, 'MODULE_OFF')
+        }),
+        http.get('http://localhost/api/bookings/orders/:orderId', () => {
+          ordersAsked += 1
+          return failure(404, 'MODULE_OFF')
+        }),
+      )
+      renderWithProviders(
+        <Routes>
+          <Route path={PAYMENT_RETURN_ROUTE} element={<PaymentReturnView />} />
+        </Routes>,
+        { route: generatePath(PAYMENT_RETURN_ROUTE, { paymentId: PAYMENT_ID }), centre: stenaCentre },
+      )
+      return () => ordersAsked
+    }
+    const noBookingLink = () => {
+      expect(screen.queryByRole('link', { name: /book/iu })).not.toBeInTheDocument()
+    }
+
+    it('paid: the plain result, with no order asked and no way to a booking', async () => {
+      const ordersAsked = renderOff(paid({ amountMinor: 18500 }))
+
+      expect(await screen.findByText(/is paid\.$/u)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'My payments' })).toBeInTheDocument()
+      noBookingLink()
+      expect(ordersAsked()).toBe(0)
+    })
+
+    it.each(['cancelled', 'failed'] as const)('%s: no money moved, and the way on is the payments', async (outcome) => {
+      const ordersAsked = renderOff(myPayment({ status: outcome, outcome }))
+
+      expect(await screen.findByText('No money moved.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'My payments' })).toBeInTheDocument()
+      noBookingLink()
+      expect(ordersAsked()).toBe(0)
+    })
+
+    it('returned: no new booking is offered', async () => {
+      renderOff(myPayment({ status: 'paid', outcome: 'returned' }))
+
+      expect(await screen.findByRole('link', { name: 'My payments' })).toBeInTheDocument()
+      noBookingLink()
+    })
   })
 
   it('shows a paid debt as a plain result', async () => {

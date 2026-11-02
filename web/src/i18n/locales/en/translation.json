@@ -752,7 +752,20 @@
       "book": "Book {{name}}",
       "loading": "Loading sports…"
     },
-    "photoCounter": "{{index}} / {{count}}"
+    "photoCounter": "{{index}} / {{count}}",
+    "products": {
+      "title": "Buy",
+      "loading": "Loading what is on offer…",
+      "buy": "Buy {{name}}",
+      "uses_one": "{{count}} entry",
+      "uses_other": "{{count}} entries",
+      "validity_one": "valid for {{count}} month",
+      "validity_other": "valid for {{count}} months",
+      "membership_one": "Membership for {{count}} month",
+      "membership_other": "Membership for {{count}} months",
+      "atDesk": "Buy at reception"
+    },
+    "student": "Student status is verified at reception."
   },
   "centreText": {
     "title": {
@@ -3892,6 +3905,14 @@
   "entries": {
     "desk": {
       "title": "Entries"
+    },
+    "code": {
+      "title": "Entry code",
+      "caption": "Show it at reception.",
+      "loading": "Loading…",
+      "loadError": "The code couldn't be loaded.",
+      "retry": "Try again",
+      "enlarge": "Enlarge the entry code"
     }
   },
   "checkIn": {
@@ -4299,6 +4320,7 @@
     "bookAgain": "Book again",
     "holdGone": "We're no longer holding this time. Please choose it again.",
     "laterPayment": "No money moved. You can pay again from your booking.",
+    "noMoneyMoved": "No money moved.",
     "productPayment": "No money moved and you did not get the product.",
     "waiting": {
       "title": "Waiting for the payment to be confirmed",

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { Card, IconButton, Typography } from '@mui/material'
 
 import { BOOK_ROUTE, PROFILE_ROUTE } from 'src/app/routes'
+import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
@@ -26,6 +27,7 @@ import { DesktopTitle } from './MyPaymentsView.styles'
 export const MyPaymentsView = () => {
   const { t } = useTranslation()
   const pages = useMyPaymentPages()
+  const { reservations } = useCentreModules()
   const [invoicing, setInvoicing] = useState<{ id: string; open: boolean } | null>(null)
   const payments = [
     ...new Map((pages.data?.pages.flatMap((page) => page.data) ?? []).map((payment) => [payment.id, payment])).values(),
@@ -45,9 +47,11 @@ export const MyPaymentsView = () => {
         <Card>
           <EmptyBlock>
             <Typography component="p">{t('account.payments.empty')}</Typography>
-            <OnCardButton size="small" component={Link} to={BOOK_ROUTE}>
-              {t('myBookings.book')}
-            </OnCardButton>
+            {reservations && (
+              <OnCardButton size="small" component={Link} to={BOOK_ROUTE}>
+                {t('myBookings.book')}
+              </OnCardButton>
+            )}
           </EmptyBlock>
         </Card>
       )

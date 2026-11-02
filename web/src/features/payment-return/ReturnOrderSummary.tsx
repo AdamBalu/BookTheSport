@@ -3,6 +3,7 @@ import { Skeleton, Typography } from '@mui/material'
 
 import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { mockupTokens } from 'src/app/tokens'
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { BenefitCardIcon, CalendarIcon, CourtIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
@@ -23,7 +24,8 @@ type ReturnOrderSummaryProps = { payment: MyPaymentDto; stacked?: boolean; hideA
 export const ReturnOrderSummary = ({ payment, stacked = false, hideAmount = false }: ReturnOrderSummaryProps) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const orderId = paymentOrderId(payment)
+  const { reservations } = useCentreModules()
+  const orderId = reservations ? paymentOrderId(payment) : null
   const order = useMyOrdersGet(orderId ?? '', { query: { enabled: orderId !== null, retry: false } })
   const amount = money(payment.amountMinor)
   const [first] = order.data?.bookings ?? []

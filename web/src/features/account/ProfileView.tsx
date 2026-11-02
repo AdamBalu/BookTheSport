@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { IconButton, Typography } from '@mui/material'
 
 import { useMe } from 'src/auth/useMe'
+import { useCentre, useCentreModules } from 'src/centre/useCentre'
 import { Avatar } from 'src/components/Avatar'
 import { EditIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
@@ -26,12 +27,15 @@ const REMINDER_LABEL_ID = 'profile-reminder-label'
 export const ProfileView = () => {
   const { t } = useTranslation()
   const profile = useMe().data?.profile
+  const { reservations, studentStatus } = useCentreModules()
+  const { documentGroup } = useCentre().offers
   const [editOpen, setEditOpen] = useState(false)
   const marketing = useMarketingSetting(profile?.marketingConsent ?? false)
   const reminder = useReminderSetting(profile?.reminderEmails ?? false)
 
   if (!profile) return null
   const contact = [profile.email, profile.phone && formatPhone(profile.phone)].filter(Boolean).join(' · ')
+  const statuses = studentStatus ? profile.documentStatuses : []
 
   return (
     <>
@@ -57,9 +61,14 @@ export const ProfileView = () => {
               <EditIcon />
             </IconButton>
           </IdentityCard>
-          {profile.documentStatuses.map((status) => (
+          {statuses.map((status) => (
             <DocumentStatusRow key={status.groupId} status={status} />
           ))}
+          {!reservations && documentGroup && statuses.length === 0 && (
+            <Typography variant="caption" component="p">
+              {t('publicHome.student')}
+            </Typography>
+          )}
           <ProfileSettings />
         </SectionColumn>
         <SectionColumn>
@@ -68,7 +77,7 @@ export const ProfileView = () => {
               {t('account.profile.notifications')}
             </Typography>
             <ListSurface>
-              {profile.reminderLeadHours > 0 && (
+              {reservations && profile.reminderLeadHours > 0 && (
                 <ListRow>
                   <Grow id={REMINDER_LABEL_ID}>
                     {t('account.profile.reminder', { hours: profile.reminderLeadHours })}

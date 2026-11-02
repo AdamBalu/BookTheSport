@@ -132,3 +132,20 @@ export const productOrderHandler = (answers: (() => Response)[], bodies: unknown
     bodies.push(await request.json())
     return answer ? answer() : new HttpResponse(null, { status: 500 })
   })
+
+export const ENTRY_TOKEN = 'entry-token-of-the-customer'
+
+/** POST /me/entry-code: each answer in turn, the last one repeating; counts what it was asked. */
+export const entryCodeHandler = (
+  answers: (() => Response)[] = [() => HttpResponse.json({ token: ENTRY_TOKEN })],
+  onRequest: () => void = () => undefined,
+) => {
+  let call = 0
+  return http.post(`${API}/me/entry-code`, ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    onRequest()
+    const answer = answers[Math.min(call, answers.length - 1)]
+    call += 1
+    return answer?.() ?? unauthorized()
+  })
+}

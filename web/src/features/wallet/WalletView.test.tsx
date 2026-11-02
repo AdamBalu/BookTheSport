@@ -3,7 +3,7 @@ import { vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { noOffersCentre } from 'src/test/fixtures/centre-context'
+import { jihCentre, noOffersCentre } from 'src/test/fixtures/centre-context'
 import { holdingsHandler, passOf } from 'src/test/mocks/passes.mock'
 import { GATEWAY_URL, myPayment, PAYMENT_ID } from 'src/test/mocks/payments.mock'
 import { failure, isAuthorized } from 'src/test/mocks/respond'
@@ -46,6 +46,54 @@ const started = () =>
   HttpResponse.json({ paymentId: PAYMENT_ID, redirectUrl: GATEWAY_URL, holdExpiresAt: null }, { status: 201 })
 
 const customField = () => screen.findByLabelText('Other amount')
+
+describe('WalletView with Kredit off', () => {
+  const kreditOff = { ...jihCentre, modules: { ...jihCentre.modules, credit: false } }
+
+  const renderOff = (change: Partial<WalletDto>) => {
+    let entriesAsked = false
+    server.use(
+      fullWalletHandler(walletOf({ debtMinor: 18500, ...change })),
+      debtBookingsHandler([debtBooking()]),
+      http.get(`${API}/me/wallet/entries`, () => {
+        entriesAsked = true
+        return HttpResponse.json({ data: [], total: 0, pageNumber: 0, pageSize: 20, pageCount: 0 })
+      }),
+    )
+    renderWithProviders(<WalletView />, { centre: kreditOff })
+    return () => entriesAsked
+  }
+
+  it('shows the debt and the online payment: no balance, no credit button, no entries asked', async () => {
+    const entriesAsked = renderOff({})
+
+    expect(await screen.findByRole('button', { name: /^Pay CZK\s185$/ })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/You owe CZK\s185/u)
+    expect(screen.queryByText(/^Balance at/u)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pay from credit/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Passes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Activity' })).not.toBeInTheDocument()
+    expect(entriesAsked()).toBe(false)
+  })
+
+  it('with no online payment either it sends the customer to reception, whatever the balance', async () => {
+    const { topUp } = walletOf()
+    renderOff({ topUp: { ...topUp, online: false } })
+
+    expect(await screen.findByText(/at the front desk\.$/u)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pay/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('WalletView with Online platby off', () => {
+  it('keeps "Top up" at the desk', async () => {
+    const { topUp } = walletOf()
+    renderWallet(walletOf({ topUp: { ...topUp, online: false } }))
+
+    expect(await screen.findByText('You can top up your credit at reception.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Other amount')).not.toBeInTheDocument()
+  })
+})
 
 describe('WalletView, the switch to the passes', () => {
   const TAB = { name: 'Passes' }

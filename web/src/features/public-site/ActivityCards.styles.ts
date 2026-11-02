@@ -64,6 +64,14 @@ export const Tile = styled(TapCardLink, { shouldForwardProp: (prop) => prop !== 
   }),
 )
 
+// A tile with nowhere to go: a product the desk sells (G-CM5).
+export const StaticTile = styled(Card, { shouldForwardProp: (prop) => prop !== 'wide' })<{ wide: boolean }>(
+  ({ theme, wide }) => ({
+    ...tileLayout(theme),
+    ...(wide && { gridColumn: '1 / -1' }),
+  }),
+)
+
 // On a phone a tile's two lines of text make it this tall, over its least height.
 export const SkeletonTile = styled(Card)(({ theme }) => ({
   ...tileLayout(theme),
@@ -131,6 +139,17 @@ export const TileTop = styled('span')(({ theme }) => ({
 export const TileName = styled('span')(({ theme }) => ({
   ...theme.typography.h2,
   [wideUp]: { ...theme.typography.h1 },
+}))
+
+// Mockup .ph-go: a product's price, and its chevron when the tile opens something.
+export const TileEnd = styled('span')(({ theme }) => ({
+  ...theme.typography.subtitle1,
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: theme.spacing(3),
+  fontVariantNumeric: 'tabular-nums',
+  whiteSpace: 'nowrap',
+  '& > svg': { color: theme.vars.palette.text.secondary },
 }))
 
 // Mockup .ph-avail: a green dot and "Dnes N volných", or the muted dot with "Dnes plno" / "Dnes zavřeno".

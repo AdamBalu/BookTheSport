@@ -6,6 +6,7 @@ import { Typography } from '@mui/material'
 
 import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
 import { useMe } from 'src/auth/useMe'
+import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { Grid2 } from 'src/components/Grid2'
@@ -58,6 +59,7 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel, document 
   const money = useMoney()
   const { enqueueSnackbar } = useSnackbar()
   const email = useMe().data?.profile?.email
+  const { reservations } = useCentreModules()
   const [downloading, setDownloading] = useState(false)
   const { bookings, payment, benefit } = order
   const several = bookings.length > 1
@@ -119,9 +121,11 @@ export const OrderConfirmation = ({ order, first, title, paymentLabel, document 
         <CardPaperButton startIcon={<DownloadIcon />} loading={downloading} onClick={() => void addToCalendar()}>
           {t('checkout.confirmed.calendar')}
         </CardPaperButton>
-        <Button variant="text" component={Link} to={MY_BOOKINGS_ROUTE}>
-          {t('checkout.confirmed.myBookings')}
-        </Button>
+        {reservations && (
+          <Button variant="text" component={Link} to={MY_BOOKINGS_ROUTE}>
+            {t('checkout.confirmed.myBookings')}
+          </Button>
+        )}
       </ActionStack>
     </>
   )

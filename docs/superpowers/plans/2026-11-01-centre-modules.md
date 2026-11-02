@@ -632,6 +632,11 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T12: a `MODULE_LIVE` refusal is the sentence and hides the X, as G-CM3 draws an empty status slot. `MODULE_NEEDS` and `MODULE_CORE_REQUIRED` only reach a dialog gone stale: they are the X with their `errors.*` copy, and the re-read brings the row's caption up to date.
 - T12: each save ends in a re-read of the set, after writing its answer to the cache, as two switches can save at once and their answers can cross. The dialog's body owns the query with `gcTime: 0` and unmounts with it, so reopening starts from the skeleton and recomputes. `same` is `neverSame`: a value that sprang back has to save again.
 - T12: an off row that is also locked, say Benefitní karty off with an unconfirmed card and Rezervace off, shows both lines, as both are true; `aria-describedby` names both.
+- T13: `useEntryCode` reads `POST /me/entry-code` through `useQuery` with a local key and `staleTime: Infinity`, not the generated mutation. The first read makes the code and every later one answers the same, so it behaves as a read, and no effect is needed to fire it on mount.
+- T13: `QrCode` gains `size` and `scanLight`. `scanLight` takes `tokens.color.light` for the frame and the modules rather than `data-theme="light"` as the mockup does: the theme's selector is the class on the root, so a light scope can't be nested. The frame shrinks with `maxWidth: 100%` and `aspectRatio`, so 300 px fits a phone narrower than 332 px.
+- T13: T7's dead end is answered at `ProductCheckoutView`: a product not on `GET /me/products` reads `GET /me/products/at-desk`, and one the desk sells says "Koupíte na recepci" with the way back; anything else stays `OffSale`. Seen on the stack with `stena`'s gateway account archived.
+- T13: T11's question: `RequireWallet`'s not-found with Kredit off and no debt carries a "Moje rezervace" button, so a debt paid at the desk doesn't end on a page with no way on. It stays not-found, as §9.1 has for a direct link. Seen on the stack.
+- T13: with Rezervace off, `PaidOutcome` and `ReturnOrderSummary` ask for no order and `OpenOutcome` for no held order, as those routes would answer `MODULE_OFF`. `OpenOutcome` then says "Peníze se nepohnuly." and leads to "Moje platby", since both of its other messages lead to a booking.
 
 ### Deviations
 
@@ -680,6 +685,9 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T9: `MODULES_CHANGED` is English only, as every `ImportRefusal` is: the console has no language. §12's Czech sentence isn't in the code.
 - T12: copy §11 lacks, added: `platform.centres.modules.retry` "Zkusit znovu", `errors.MODULE_LIVE` (a refusal whose kinds this build can't name), `errors.MODULE_NEEDS`, `errors.MODULE_CORE_REQUIRED` (the core caption's text), `errors.TEST_MONEY_VOID_FAILED` (the restore fix).
 - T12: the failed read uses the app's `EmptyBlock` with `StateIcon warn` and `OnCardButton`, as the audit log's failed read does, where G-CM2 draws a danger icon. Guided: consistent with the implemented screens.
+- T13: the profile's student caption also needs Rezervace off and `offers.documentGroup`, narrower than §9.3's "`studentStatus` on and no status". As §9.3 reads, every customer with no status at an all-on centre gains a line, and "with every module on, nothing changes" no longer holds; without a document group it promises what the centre doesn't do.
+- T13: a tile's membership icon is `PRODUCT_KIND_ICON`'s people, not G-CM5's shield, as that map is the one icon per kind everywhere else. `TopUpBlock.tsx` and `ActivityCards.tsx` needed no change; the plan listed them.
+- T13: beyond the plan's list: `PassesView` stays on the page with Kredit off and nothing on offer, where it redirected to a wallet that is not there; `DebtNote` drops its wallet link with Kredit and Rezervace both off. New: `useEntryCode.ts`, `EntryCodeSkeleton.tsx`, `EntryCodeCard.styles.ts`, `ActivityCards.styles`' `StaticTile` and `TileEnd`, and four keys §11 lacks: `publicHome.products.loading`, `publicHome.products.buy`, `entries.code.loading`, and `paymentReturn.noMoneyMoved`.
 
 ### Tradeoffs
 
@@ -689,6 +697,7 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - T9: a document group is found in this export's `customer_groups` only. A `group_memberships` row whose group came with an earlier load gets no `MODULE_OFF_HISTORY`. It is a warning and nothing is lost; reading the live group through a ref for it wasn't worth another path.
 - T9: `ImportCliModule` now boots the domain modules `ModuleLiveModule` reaches through `SettlementModule` (booking, products, customer data, Keycloak admin and others), every command, `golive` or not. It adds no boot hook: `OnApplicationBootstrap` is on the snapshot sweep only, whose module isn't in the graph, and no schedule module is loaded.
 - T9: the gate's read and its row lock are two transactions, as §5's switch is. A staff write landing between them is what §5's 60 s window already accepts, and an off module refuses it anyway.
+- T13: `G-CM7` draws "1 vstup · Koupíte na recepci" in the passes page's Koupit, but `GET /me/products/at-desk` answers `[]` where a gateway is, so at `stena` the desk's product shows on the home page and not on the passes page. The API's rule is T3's; left as it is.
 
 ### Open questions
 

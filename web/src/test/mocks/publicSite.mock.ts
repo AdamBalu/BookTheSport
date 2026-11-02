@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 
-import type { PublicSiteDto } from 'src/api/model'
+import type { PublicProductDto, PublicSiteDto } from 'src/api/model'
 
 const PUBLIC_SITE_URL = 'http://localhost/api/site/public'
 
@@ -62,3 +62,25 @@ export const publicSiteHandler = (site: PublicSiteDto, onRequest: (request: Requ
 export const publicSiteFailsHandler = http.get(PUBLIC_SITE_URL, () =>
   HttpResponse.json({ statusCode: 500, code: 'INTERNAL', message: 'INTERNAL' }, { status: 500 }),
 )
+
+export const publicProductOf = (change: Partial<PublicProductDto> = {}): PublicProductDto => ({
+  id: 'ab100000-0000-4000-8000-000000000010',
+  kind: 'pass',
+  name: '10 vstupů',
+  priceMinor: 190000,
+  validityMonths: 6,
+  validUntilDate: null,
+  periodMonths: null,
+  items: [{ activityName: 'Lezení', uses: 10 }],
+  onlinePurchase: true,
+  ...change,
+})
+
+export const publicProductsHandler = (
+  products: PublicProductDto[],
+  onRequest: (request: Request) => void = () => undefined,
+) =>
+  http.get(`${PUBLIC_SITE_URL}/products`, ({ request }) => {
+    onRequest(request)
+    return HttpResponse.json(products)
+  })
