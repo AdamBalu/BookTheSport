@@ -241,19 +241,19 @@ function subtract(range: { from: number; to: number }, holes: readonly { from: n
 }
 
 /**
- * The centre-wide hours of a local date: a public holiday's own hours (null: closed), else the schedule in force. Pass
- * `centreId` where it matters: the dev seed's owner is a superuser, which row level security does not filter.
+ * The centre-wide hours of a local date: a public holiday's own hours (null: closed), else the schedule in force. The
+ * centre is required: the dev seed's owner is a superuser, which row level security does not filter, and every centre's
+ * schedule starts on the same day, so without it physical row order picks whose hours these are.
  */
 export async function openRange(
   tx: Tx,
   date: LocalDate,
-  centreId?: string,
+  centreId: string,
 ): Promise<{ from: number; to: number } | null> {
   const day = fromLocalDate(date)
-  const centre = centreId === undefined ? {} : { centreId }
   const holiday = await tx.openingException.findFirst({
     where: {
-      ...centre,
+      centreId,
       resourceId: null,
       kind: OpeningExceptionKind.public_holiday,
       dateFrom: { lte: day },
@@ -267,7 +267,7 @@ export async function openRange(
       : { from: holiday.opensMinute, to: holiday.closesMinute }
   }
   const schedule = await tx.openingSchedule.findFirst({
-    where: { ...centre, resourceId: null, validFrom: { lte: day } },
+    where: { centreId, resourceId: null, validFrom: { lte: day } },
     orderBy: { validFrom: 'desc' },
     select: { hours: { where: { weekday: weekdayOf(date) }, select: { opensMinute: true, closesMinute: true } } },
   })
@@ -275,11 +275,11 @@ export async function openRange(
   return hours ? { from: hours.opensMinute, to: hours.closesMinute } : null
 }
 
-async function isHoliday(tx: Tx, date: LocalDate, centreId?: string): Promise<boolean> {
+async function isHoliday(tx: Tx, date: LocalDate, centreId: string): Promise<boolean> {
   const day = fromLocalDate(date)
   const count = await tx.openingException.count({
     where: {
-      ...(centreId === undefined ? {} : { centreId }),
+      centreId,
       resourceId: null,
       kind: OpeningExceptionKind.public_holiday,
       dateFrom: { lte: day },
@@ -290,9 +290,9 @@ async function isHoliday(tx: Tx, date: LocalDate, centreId?: string): Promise<bo
 }
 
 /** The latest of `dates` that is a weekday and not a public holiday (the debt booking's 7–15 weekday price). */
-async function latestWeekday(tx: Tx, dates: readonly LocalDate[]): Promise<LocalDate> {
+async function latestWeekday(tx: Tx, centreId: string, dates: readonly LocalDate[]): Promise<LocalDate> {
   for (const date of dates) {
-    if (weekdayOf(date) <= 5 && !(await isHoliday(tx, date))) return date
+    if (weekdayOf(date) <= 5 && !(await isHoliday(tx, date, centreId))) return date
   }
   throw new Error(`None of ${dates.join(', ')} is a weekday without a public holiday.`)
 }
@@ -300,6 +300,7 @@ async function latestWeekday(tx: Tx, dates: readonly LocalDate[]): Promise<Local
 /** The named bookings of design §10, relative to the centre-local today `D`. */
 async function namedBookings(
   tx: Tx,
+  centreId: string,
   today: LocalDate,
   court: Lookups['courts'],
   closure: Window,
@@ -310,7 +311,7 @@ async function namedBookings(
   const tenis = (name: string) => ({ activityId: ACT.tenis, resourceId: court(ACT.tenis, name) })
   const online = { desk: false }
   // Far enough back that a run on New Year's Day still finds one past Christmas (26, 25, 24 December are no weekdays).
-  const debtDate = await latestWeekday(tx, [D(-6), D(-7), D(-8), D(-9), D(-10), D(-11), D(-12)])
+  const debtDate = await latestWeekday(tx, centreId, [D(-6), D(-7), D(-8), D(-9), D(-10), D(-11), D(-12)])
   const B = BOOKING_IDS
   return [
     // BKG-4: held 16 minutes ago, the hold ran out a minute ago → the slot shows free; the sweep expires it.
@@ -504,6 +505,7 @@ async function namedBookings(
  */
 async function fillerBookings(
   tx: Tx,
+  centreId: string,
   today: LocalDate,
   court: Lookups['courts'],
   named: readonly BookingSeed[],
@@ -512,7 +514,7 @@ async function fillerBookings(
   const fillers: BookingSeed[] = []
   for (const day of FILLER_DAYS) {
     const date = addDays(today, day)
-    const open = await openRange(tx, date)
+    const open = await openRange(tx, date, centreId)
     if (!open) continue
     for (const n of [1, 2, 3, 4, 5, 6]) {
       const resourceId = court(ACT.squash, `Kurt ${String(n)}`)
@@ -1149,9 +1151,9 @@ async function seedJihBookings(
     to: localPartsOf(closureRow.endsAt, timezone).minute,
   }
 
-  const named = await namedBookings(tx, today, court, closure)
+  const named = await namedBookings(tx, centreId, today, court, closure)
   const activeNamed = named.filter((b) => !INACTIVE.includes(FINAL_STATUS[b.story]))
-  const seeds = [...named, ...(await fillerBookings(tx, today, court, activeNamed, closure))]
+  const seeds = [...named, ...(await fillerBookings(tx, centreId, today, court, activeNamed, closure))]
 
   const actors = await loadActors(tx, seeds)
   const all: BookingRows[] = []

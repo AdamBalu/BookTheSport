@@ -150,6 +150,7 @@ const ownedIds = (): string[] => [
 ]
 
 interface Context {
+  centreId: string
   today: LocalDate
   now: Date
   timezone: string
@@ -159,8 +160,13 @@ interface Context {
 const ended = (ctx: Context, date: LocalDate, to: number): boolean => instantAt(date, to, ctx.timezone) <= ctx.now
 
 /** Blocks inside the day's jih hours (a public holiday's shorter hours drop the rest; a closed day drops all). */
-async function withinHours<T extends { from: number; to: number }>(tx: Tx, date: LocalDate, rows: T[]): Promise<T[]> {
-  const open = await openRange(tx, date)
+async function withinHours<T extends { from: number; to: number }>(
+  tx: Tx,
+  ctx: Context,
+  date: LocalDate,
+  rows: T[],
+): Promise<T[]> {
+  const open = await openRange(tx, date, ctx.centreId)
   return open ? rows.filter((r) => r.from >= open.from && r.to <= open.to) : []
 }
 
@@ -188,7 +194,7 @@ async function daySeeds(tx: Tx, ctx: Context): Promise<BookingSeed[]> {
       story,
     }
   })
-  return withinHours(tx, ctx.today, [...afternoon, ...morning])
+  return withinHours(tx, ctx, ctx.today, [...afternoon, ...morning])
 }
 
 async function weekSeeds(
@@ -216,20 +222,20 @@ async function weekSeeds(
       desk: true,
       unlistedHourlyMinor: TENIS_UNLISTED_HOURLY_MINOR,
     }
-    seeds.push(...(await withinHours(tx, date, [seed])))
+    seeds.push(...(await withinHours(tx, ctx, date, [seed])))
   }
   return seeds
 }
 
 /** The first Monday on or after D+5 that is open and not a public holiday's other hours (Po–Pá 7–15 at 300 Kč). */
-async function moveMonday(tx: Tx, today: LocalDate): Promise<LocalDate> {
-  const first = addDays(today, 5 + ((8 - weekdayOf(addDays(today, 5))) % 7))
+async function moveMonday(tx: Tx, ctx: Context): Promise<LocalDate> {
+  const first = addDays(ctx.today, 5 + ((8 - weekdayOf(addDays(ctx.today, 5))) % 7))
   for (let week = 0; week < 4; week++) {
     const date = addDays(first, week * 7)
-    const open = await openRange(tx, date)
+    const open = await openRange(tx, date, ctx.centreId)
     if (open && open.from <= H(7) && open.to >= H(22)) return date
   }
-  throw new Error(`No regular Monday after ${today}.`)
+  throw new Error(`No regular Monday after ${ctx.today}.`)
 }
 
 /**
@@ -237,7 +243,7 @@ async function moveMonday(tx: Tx, today: LocalDate): Promise<LocalDate> {
  * same court's 18:00–19:00 (the 400 Kč band) and tomorrow's Kurt 2 9:00–10:00 (the walk-in) are kept free.
  */
 async function moveSeeds(tx: Tx, ctx: Context): Promise<{ seed: BookingSeed; free: Span[] }> {
-  const date = await moveMonday(tx, ctx.today)
+  const date = await moveMonday(tx, ctx)
   const tomorrow = addDays(ctx.today, 1)
   const span = (court: number, on: LocalDate, from: number, to: number): Span => ({
     resourceId: ctx.squash(court),
@@ -272,7 +278,7 @@ async function holdSeed(tx: Tx, ctx: Context, day: readonly BookingSeed[]): Prom
     story: 'live_hold' as const,
     desk: false,
   }
-  const open = await openRange(tx, ctx.today)
+  const open = await openRange(tx, ctx.today, ctx.centreId)
   const courts = [1, 2, 3, 4, 5, 6].map((n) => ctx.squash(n))
   const others = await tx.booking.findMany({
     where: {
@@ -367,6 +373,7 @@ export async function seedReception(client: ExtendedPrismaClient): Promise<void>
       )
       const court = await courtLookup(tx)
       const ctx: Context = {
+        centreId,
         today: todayIn(centre.timezone, now),
         now,
         timezone: centre.timezone,
