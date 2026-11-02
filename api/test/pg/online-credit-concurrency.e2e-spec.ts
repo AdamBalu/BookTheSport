@@ -57,8 +57,9 @@ describe('Online credit concurrency on real PostgreSQL', () => {
         activityId: CATALOGUE_IDS.activities.squash,
         resourceIds: [court(OPEN_COURTS[hour % OPEN_COURTS.length] ?? 1)],
         startsAt: jihAt(
-          addDays(todayIn(PRAGUE), 3 + Math.floor(hour / 14)),
-          `${String(7 + (hour % 14)).padStart(2, '0')}:00`,
+          // Not before 8, when the weekend opens: the days the suite lands on move with the calendar.
+          addDays(todayIn(PRAGUE), 3 + Math.floor(hour / 12)),
+          `${String(8 + (hour % 12)).padStart(2, '0')}:00`,
         ).toISOString(),
         minutes: 60,
       })

@@ -202,15 +202,16 @@ describe('Write conflicts on real PostgreSQL', () => {
 
   it('the reception move deadlocked on the exclusion constraint: 409 SLOT_TAKEN, never a 500', async () => {
     const { id } = await deskBooking(court(3), '9:00')
-    const target = { resourceId: court(4), startsAt: jihAt(day, '17:30').toISOString() }
+    // Not Kurt 4: the seed closes it next Wednesday, which is this day when the suite runs on a Monday.
+    const target = { resourceId: court(6), startsAt: jihAt(day, '17:30').toISOString() }
     const preview = await reception(`${RECEPTION_BOOKINGS}/${id}/${MOVE_PREVIEW_PATH}`).send(target).expect(200)
     const body = {
       ...target,
       expectedFingerprint: (preview.body as { fingerprint: string }).fingerprint,
       expectedVersion: 0,
     }
-    const res = await plantedAround(court(4), () => reception(`${RECEPTION_BOOKINGS}/${id}/${MOVE_PATH}`).send(body))
-    expect(answerOf(res)).toEqual({ status: 409, body: { ...SLOT_TAKEN, details: [court(4)] } })
+    const res = await plantedAround(court(6), () => reception(`${RECEPTION_BOOKINGS}/${id}/${MOVE_PATH}`).send(body))
+    expect(answerOf(res)).toEqual({ status: 409, body: { ...SLOT_TAKEN, details: [court(6)] } })
   })
 
   it('any other write deadlocked (P2034, a customer cancelling): 409 CONFLICT, never a 500', async () => {

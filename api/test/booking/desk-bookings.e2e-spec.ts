@@ -253,6 +253,7 @@ describe('DeskBookingsController', () => {
         flags: { closure: null, outsideHours: false },
         source: 'desk',
         origin: 'native',
+        paidInSourceMinor: null,
         passUse: null,
         customer: {
           id: expect.any(String),

@@ -609,7 +609,7 @@ describe('NotificationsSendTask', () => {
         {
           message: 'Notifications processed',
           code: 'NOTIFICATIONS_SENT',
-          centres: 3,
+          centres: 4,
           sent: 1,
           skipped: 0,
           retried: 1,

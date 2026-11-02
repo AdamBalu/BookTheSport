@@ -18,7 +18,7 @@ import { getAuthHeader } from '../utils/auth.utils'
 import { catalogueSpec } from '../utils/catalogue-items.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 
-const { jih, sever } = CENTRE_IDS
+const { jih, sever, vychod } = CENTRE_IDS
 const ACTIVITIES = `/${CATALOGUE_TAG}/${ACTIVITIES_PATH}`
 const ME_PATH = `/${ME_TAG}`
 const LIMIT_REACHED = {
@@ -106,8 +106,8 @@ describe('Real PostgreSQL smoke', () => {
       expect(await centresSeen(appClient(), null)).toEqual([])
     })
 
-    it('bts_platform (BYPASSRLS) sees both centres', async () => {
-      expect(await centresSeen(platformClient(), null)).toEqual([jih, sever].sort())
+    it('bts_platform (BYPASSRLS) sees every centre with a catalogue', async () => {
+      expect(await centresSeen(platformClient(), null)).toEqual([jih, sever, vychod].sort())
     })
 
     it('rejects writing a sever row while jih is set (WITH CHECK), and reads no sever row by id', async () => {
