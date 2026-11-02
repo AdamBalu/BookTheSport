@@ -257,6 +257,19 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     en: 'This amount is no longer in the export, but it is open here. Resolve it by hand.',
   },
 
+  ERASED_EMAIL_DROPPED: {
+    cs: 'Tento e-mail patřil člověku, který byl u nás smazán. Zákazník se přenese bez e-mailu a e-mail se nikomu nevrátí. Doplnit ho může recepce, když ho zákazník sám uvede.',
+    en: 'This e-mail belonged to someone erased here. The customer moves with no e-mail, and it comes back on nobody. Reception can add one if the customer gives it.',
+  },
+  ERASED_EMAIL_NOT_MOVED: {
+    cs: 'Tento e-mail patřil člověku, který byl u nás smazán, a toto ID neznáme. Může to být stejný člověk, proto se řádek nepřenese. Je to někdo jiný? Vymažte e-mail v souboru a spusťte stage znovu.',
+    en: 'This e-mail belonged to someone erased here, and we do not know this id. It may be the same person, so the row does not move. If it is someone else, blank the e-mail in the file and run stage again.',
+  },
+  ERASED_EMAIL_OPEN_MONEY: {
+    cs: 'Tento e-mail patřil člověku, který byl u nás smazán, a toto ID neznáme. Řádek má budoucí rezervaci nebo otevřené peníze, takže ho nejde jen vynechat. Zjistěte, kdo to je. Někdo jiný: vymažte e-mail v souboru. Stejný člověk: vyřešte peníze ve starém systému a jeho řádky odstraňte. Pak spusťte stage znovu.',
+    en: 'This e-mail belonged to someone erased here, and we do not know this id. The row has a future booking or open money, so it cannot just be left out. Find out who it is. Someone else: blank the e-mail in the file. The same person: settle the money in the old system and remove their rows. Then run stage again.',
+  },
+
   ACTING_STAFF_UNKNOWN: {
     cs: 'V manifestu je pracovník, který v tomto centru není. Doplňte ID správce centra, který import schválil.',
     en: 'The manifest names a staff member who is not at this centre. Give the id of the centre admin who approved the import.',

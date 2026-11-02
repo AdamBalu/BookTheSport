@@ -51,6 +51,16 @@ A `map` is a closed list. Unmapped values stop `adapt`, by design, because it me
 
 The After-go-live sheet says what will happen, counted as of the cutover: reminders in the first 24 h (without bookings made inside their own lead, whose customer was told at booking), student notices of the first 14 days (statuses ending 11 to 28 days after the cutover, of a group the admin has unarchived by then), profiles the first night's job anonymises, customers refused online booking for a debt, pairs with one phone, customers with no e-mail. Tell the centre.
 
+**The e-mail of someone erased here.** A tombstone by id is that person: the row stays out, and it only counts. A hit on the e-mail alone is not proof, because two people can share a mailbox:
+
+| The row | Code | What happens |
+|---|---|---|
+| Its id has a ref under this source | `ERASED_EMAIL_DROPPED`, warning | The erasure took that person's own refs, so this is someone else. They load with no e-mail. |
+| A new id, nothing open | `ERASED_EMAIL_NOT_MOVED`, warning | It may be the same person, so it stays out. If it is someone else, blank the e-mail in the file and stage again. |
+| A new id, with a future booking, credit, a debt or a pass | `ERASED_EMAIL_OPEN_MONEY`, blocker | Find out who it is in the old system. Someone else: blank the e-mail in the file. The same person: settle the money there and remove their rows. Stage again. |
+
+The erased person's e-mail comes back on nobody. Only rows found by id count as erased in the report.
+
 ## Cutover day (§8.7)
 
 Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers from the performance gate (G1) replace them.

@@ -47,6 +47,10 @@ export type CheckCode =
   | 'DELETED_BOOKING_CANCELLED'
   | 'DELETED_CUSTOMER_KEPT'
   | 'DELETED_MONEY_ROW'
+  // An e-mail someone erased here held, on a row that isn't known to be them (design §10.3).
+  | 'ERASED_EMAIL_DROPPED'
+  | 'ERASED_EMAIL_NOT_MOVED'
+  | 'ERASED_EMAIL_OPEN_MONEY'
   // Of the batch, not a row (design §3.4, §7.7).
   | 'ACTING_STAFF_UNKNOWN'
   | 'FILE_NOT_LOADABLE_YET'

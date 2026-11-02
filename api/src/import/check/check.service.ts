@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { isUUID } from 'class-validator'
 
-import { ImportBatchStatus, Prisma } from '../../../generated/prisma'
+import { ImportBatchStatus, ImportEntityType, Prisma } from '../../../generated/prisma'
 import { AppConfigService } from '../../config/app-config.service'
 import { readCatalog } from '../../platform/snapshots/catalog'
 import { ImportAudit } from '../audit/import-audit'
@@ -16,9 +16,13 @@ import { ReportModel } from '../report/sheets'
 import { BatchCounts, CheckCounts, StageCounts } from '../stage/batch-counts'
 import { tombstoneHash } from '../tombstones/tombstone-hash'
 import { checkSummary } from './check-summary.sql'
-import { BatchProblem, LocatedProblem } from './codes'
+import { BatchProblem, CheckProblem, LocatedProblem } from './codes'
 import {
   BatchScope,
+  ERASED_EMAIL_LIVE_REF,
+  ERASED_EMAIL_MARK,
+  ERASED_EMAIL_NEW_ROW,
+  ERASED_EMAIL_PENDING,
   findBookingOverlaps,
   findRepeatedIds,
   findRepeatedNumbers,
@@ -28,6 +32,7 @@ import {
   markSkips,
   resolveMembershipOverlaps,
   scrubErased,
+  settleErasedEmails,
   spreadSkips,
   STAGING,
   unifyRepeatedIds,
@@ -38,6 +43,8 @@ import { checkRow, RowContext, RowResult } from './row-pass'
 
 /** Rows per transaction of the row pass, as `stage` wrote them. */
 const CHUNK_ROWS = 2_000
+/** On a raw row whose e-mail `check` removed: the checksum the row had with it. */
+const KEPT_CHECKSUM = '_checksum'
 /** Plan P16: what a `check` may start from. A batch being written, or written, is not one. */
 const CHECKABLE: readonly ImportBatchStatus[] = [
   ImportBatchStatus.staged,
@@ -60,6 +67,18 @@ interface CheckResult {
   warningCount: number
   reportPath: string
 }
+
+/** Who a tombstone found among a chunk of customers, by `seq`. */
+interface ErasedRows {
+  /** By their id under this source: this is the person. */
+  byId: ReadonlySet<number>
+  /** By the e-mail alone, under an id we don't know: `settleErasedEmails` decides. */
+  newRows: ReadonlySet<number>
+  /** By the e-mail alone, under an id with a live ref: someone else, who loads without it. */
+  liveRefs: ReadonlySet<number>
+}
+
+const NOBODY: ErasedRows = { byId: new Set(), newRows: new Set(), liveRefs: new Set() }
 
 interface LoadedBatch {
   id: string
@@ -104,6 +123,7 @@ export class CheckService {
     await this.db.step(centreId, (tx) => this.reset(tx, batch.id))
     const tombstoned = await this.rowPass(batch, stagedFiles)
     await this.db.step(centreId, async (tx) => {
+      await settleErasedEmails(tx, batch.id)
       await followTombstones(tx, batch.id)
       await scrubErased(tx, batch.id)
       for (const file of stagedFiles.filter((candidate) => !candidate.idRepeats)) {
@@ -207,7 +227,7 @@ export class CheckService {
     )
   }
 
-  /** Answers how many people were found erased here. */
+  /** Answers how many people were found erased here: by id, since an e-mail alone doesn't say it is them. */
   private async rowPass(batch: LoadedBatch, files: readonly FormatFile[]): Promise<number> {
     const ctx: RowContext = {
       currency: batch.centre.currency,
@@ -229,9 +249,9 @@ export class CheckService {
             afterSeq,
           )
           const results = rows.map((row) => ({ ...row, result: checkRow(file, row.raw, ctx) }))
-          const erased = file.file === 'customers' ? await this.erasedSeqs(tx, batch, results) : new Set<number>()
+          const erased = file.file === 'customers' ? await this.erasedRows(tx, batch, results) : NOBODY
           await this.writeRows(tx, batch.id, file, results, erased)
-          tombstoned += erased.size
+          tombstoned += erased.byId.size
           return rows.at(-1)?.seq ?? null
         })
         if (seen === null) break
@@ -241,54 +261,89 @@ export class CheckService {
     return tombstoned
   }
 
-  /** Plan P13: ids against this source, the e-mail against every source of the centre not yet archived. */
-  private async erasedSeqs(
+  /**
+   * Plan P13: ids against this source, the e-mail against every source of the centre not yet archived. Review H2: a hit on the
+   * e-mail alone isn't this person when the id has a live ref here, because erasing someone took away their own refs. Those two
+   * are someone else who shared a mailbox.
+   */
+  private async erasedRows(
     tx: TenantTx,
     batch: LoadedBatch,
-    rows: readonly { seq: number; external_id: string | null; result: RowResult }[],
-  ): Promise<Set<number>> {
+    rows: readonly { seq: number; external_id: string | null; raw: Record<string, string>; result: RowResult }[],
+  ): Promise<ErasedRows> {
     const sources = await tx.importSource.findMany({
       where: { centreId: batch.centreId, archivedAt: null },
       select: { id: true },
     })
     const key = this.config.importTombstoneKey
-    const hashesOf = new Map<number, string[]>()
-    for (const { seq, external_id: id, result } of rows) {
+    const hashes = rows.flatMap(({ seq, external_id: id, result }) => {
       const email = result.normalized.email
-      hashesOf.set(seq, [
-        ...(id === null ? [] : [tombstoneHash(key, batch.centreId, batch.sourceId, id)]),
+      return [
+        ...(id === null ? [] : [{ seq, byId: true, hash: tombstoneHash(key, batch.centreId, batch.sourceId, id) }]),
         ...(typeof email === 'string'
-          ? sources.map((source) => tombstoneHash(key, batch.centreId, source.id, email))
+          ? sources.map((source) => ({
+              seq,
+              byId: false,
+              hash: tombstoneHash(key, batch.centreId, source.id, email),
+            }))
           : []),
-      ])
-    }
+      ]
+    })
     const found = await tx.importTombstone.findMany({
-      where: { centreId: batch.centreId, hash: { in: [...hashesOf.values()].flat() } },
+      where: { centreId: batch.centreId, hash: { in: hashes.map(({ hash }) => hash) } },
       select: { hash: true },
     })
     const hits = new Set(found.map((row) => row.hash))
-    return new Set([...hashesOf].filter(([, hashes]) => hashes.some((hash) => hits.has(hash))).map(([seq]) => seq))
+    const byId = new Set(hashes.filter((row) => row.byId && hits.has(row.hash)).map(({ seq }) => seq))
+    const byEmail = new Set(hashes.filter((row) => !row.byId && hits.has(row.hash)).map(({ seq }) => seq))
+    const open = rows.filter(({ seq }) => !byId.has(seq))
+    const refs = await tx.externalRef.findMany({
+      where: {
+        sourceId: batch.sourceId,
+        entityType: ImportEntityType.customer_profile,
+        externalId: { in: open.flatMap(({ seq, external_id: id }) => (byEmail.has(seq) && id !== null ? [id] : [])) },
+      },
+      select: { externalId: true },
+    })
+    const withRef = new Set(refs.map((ref) => ref.externalId))
+    const marked = (mark: string) => open.filter(({ raw }) => raw[ERASED_EMAIL_MARK] === mark).map(({ seq }) => seq)
+    const emailHits = open.filter(({ seq }) => byEmail.has(seq))
+    const hasRef = ({ external_id: id }: { external_id: string | null }): boolean => id !== null && withRef.has(id)
+    return {
+      byId,
+      newRows: new Set([
+        ...marked(ERASED_EMAIL_NEW_ROW),
+        ...emailHits.filter((row) => !hasRef(row)).map(({ seq }) => seq),
+      ]),
+      liveRefs: new Set([...marked(ERASED_EMAIL_LIVE_REF), ...emailHits.filter(hasRef).map(({ seq }) => seq)]),
+    }
   }
 
   private writeRows(
     tx: TenantTx,
     batchId: string,
     file: FormatFile,
-    rows: readonly { seq: number; result: RowResult }[],
-    erased: ReadonlySet<number>,
+    rows: readonly { seq: number; raw: Record<string, string>; result: RowResult }[],
+    erased: ErasedRows,
   ): Promise<number> {
-    const lines = rows.map(({ seq, result }) =>
-      erased.has(seq)
-        ? { seq, normalized: {}, problems: null, checksum: null, plan: 'tombstoned', raw: {} }
-        : {
-            seq,
-            normalized: result.normalized,
-            problems: result.problems.length > 0 ? result.problems : null,
-            checksum: result.checksum,
-            plan: result.dropped ? 'skip' : null,
-            raw: result.raw,
-          },
-    )
+    const lines = rows.map(({ seq, raw, result }) => {
+      if (erased.byId.has(seq)) {
+        return { seq, normalized: {}, problems: null, checksum: null, plan: 'tombstoned', raw: {} }
+      }
+      if (erased.newRows.has(seq)) {
+        const pending = { [ERASED_EMAIL_PENDING]: true }
+        return { seq, normalized: pending, problems: null, checksum: null, plan: 'tombstoned', raw: null }
+      }
+      if (erased.liveRefs.has(seq)) return this.withoutErasedEmail(seq, raw, result)
+      return {
+        seq,
+        normalized: result.normalized,
+        problems: result.problems.length > 0 ? result.problems : null,
+        checksum: result.checksum,
+        plan: result.dropped ? 'skip' : null,
+        raw: result.raw,
+      }
+    })
     return tx.$executeRawUnsafe(
       `UPDATE ${STAGING} r
        SET normalized = x.normalized, problems = x.problems, checksum = x.checksum, plan = x.plan, raw = coalesce(x.raw, r.raw)
@@ -298,6 +353,24 @@ export class CheckService {
       batchId,
       file.file,
     )
+  }
+
+  /**
+   * The e-mail goes from the row, here and in staging, and it comes back on nobody. The checksum stays the one with the e-mail, as
+   * the ref holds it, so an unchanged row reads unchanged, also on the next check, when the e-mail can no longer be read.
+   */
+  private withoutErasedEmail(seq: number, raw: Record<string, string>, result: RowResult) {
+    const { email: _email, ...normalized } = result.normalized
+    const checksum = raw[KEPT_CHECKSUM] ?? result.checksum
+    const problem: CheckProblem = { code: 'ERASED_EMAIL_DROPPED', column: 'email', severity: 'warning' }
+    return {
+      seq,
+      normalized,
+      problems: [...result.problems, problem],
+      checksum,
+      plan: result.dropped ? 'skip' : null,
+      raw: { ...raw, email: '', [ERASED_EMAIL_MARK]: ERASED_EMAIL_LIVE_REF, [KEPT_CHECKSUM]: checksum },
+    }
   }
 
   /** Design §3.4, §7.7: what belongs to the batch and to no row. */

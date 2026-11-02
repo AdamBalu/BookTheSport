@@ -163,6 +163,58 @@ export const findRepeatedIds = async (tx: TenantTx, batchId: string, file: Forma
   )
 }
 
+/** On a customer's raw row, as `check` left it: what a later check can no longer read from the e-mail, which is gone. */
+export const ERASED_EMAIL_MARK = '_erased_email'
+export const ERASED_EMAIL_NEW_ROW = 'new'
+export const ERASED_EMAIL_LIVE_REF = 'live_ref'
+/** On a row's normalized values, for the length of one check: the row pass found this, and `settleErasedEmails` decides. */
+export const ERASED_EMAIL_PENDING = '_erased_email'
+
+/** A row of these names something still to happen, or money that is open (design §6). */
+const OPEN_MONEY = `(m.file IN ('debts', 'passes', 'memberships')
+  OR (m.file = 'bookings' AND m.normalized->>'status' = 'upcoming')
+  OR (m.file = 'credit_balances' AND coalesce((m.normalized->>'balance')::bigint, 1) <> 0))`
+
+/**
+ * Design §10.3, §6, review H2. A new id with only the e-mail of someone erased here may be that person, or may be someone who
+ * shared a mailbox with them, and a keyed hash can't tell. So it stays out, as an erasure asks, and it says so by row. A row with
+ * a future booking or open money can't just stay out, because money is never dropped, and loading it unasked could bring an erased
+ * person back: it blocks, and a person who can see the old system decides.
+ */
+export const settleErasedEmails = async (tx: TenantTx, batchId: string): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number; open: boolean }[]>(
+    `SELECT c.seq, EXISTS (SELECT 1 FROM ${STAGING} m
+                           WHERE m.batch_id = c.batch_id AND m.subject_id = btrim(c.external_id) AND ${OPEN_MONEY}) AS open
+     FROM ${STAGING} c
+     WHERE c.batch_id = $1::uuid AND c.file = 'customers' AND c.plan = 'tombstoned'
+       AND c.normalized->>'${ERASED_EMAIL_PENDING}' = 'true'`,
+    batchId,
+  )
+  const problem = (open: boolean): CheckProblem =>
+    open
+      ? { code: 'ERASED_EMAIL_OPEN_MONEY', column: 'email', severity: 'blocker' }
+      : { code: 'ERASED_EMAIL_NOT_MOVED', column: 'email', severity: 'warning' }
+  await addProblems(
+    tx,
+    batchId,
+    'customer_profile',
+    rows.map(({ seq, open }) => ({ seq, problem: problem(open) })),
+  )
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} SET plan = NULL, normalized = '{}'::jsonb
+     WHERE batch_id = $1::uuid AND file = 'customers' AND seq = ANY($2::int[])`,
+    batchId,
+    rows.filter(({ open }) => open).map(({ seq }) => seq),
+  )
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} SET raw = $3::jsonb, normalized = '{}'::jsonb
+     WHERE batch_id = $1::uuid AND file = 'customers' AND seq = ANY($2::int[])`,
+    batchId,
+    rows.filter(({ open }) => !open).map(({ seq }) => seq),
+    JSON.stringify({ [ERASED_EMAIL_MARK]: ERASED_EMAIL_NEW_ROW }),
+  )
+}
+
 /** Design §10.3: everything of a person erased here stays out, without a line of its own. Their customer row says how many. */
 export const followTombstones = (tx: TenantTx, batchId: string): Promise<number> =>
   tx.$executeRawUnsafe(

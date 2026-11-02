@@ -10,8 +10,9 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestTaskContext } from '../create-app'
 import { accountIdOf } from '../utils/auth.utils'
 import { inCentre } from '../utils/centre.utils'
-import { stagedRows } from '../utils/import.utils'
+import { changeManifest, stagedRows } from '../utils/import.utils'
 import {
+  bookingOf,
   bookingsCsv,
   commitHarness,
   csv,
@@ -259,6 +260,193 @@ describe('Import: erasure', () => {
       expect(writesOf(result)).toBe(0)
       expect(await profiles(centre.id)).toBe(before)
     }, 90_000)
+  })
+
+  describe('a mailbox two people shared (review H2)', () => {
+    const FAMILY = 'rodina@example.com'
+    const CONFIG = {
+      activities: csv(
+        'id,name,sort_order,slot_minutes,min_minutes,max_minutes,offered_minutes,horizon_days,pay_later_allowed',
+        'SQ,Squash,1,30,30,120,30;60,14,false',
+      ),
+      resources: csv('id,name,activity_id,sort_order,surface,indoor,floodlights', 'K4,Kurt 4,SQ,1,carpet,true,false'),
+    }
+    const ANNA = {
+      id: 'K-A',
+      first_name: 'Anna',
+      last_name: 'Rodinná',
+      email: FAMILY,
+      last_visit_at: '2030-01-02T10:00',
+    }
+    const BEDA = {
+      id: 'K-B',
+      first_name: 'Běda',
+      last_name: 'Rodinný',
+      email: FAMILY,
+      last_visit_at: '2030-01-01T10:00',
+    }
+    const PAID = {
+      id: 'R-1',
+      customer_id: 'K-B',
+      resource_id: 'K4',
+      activity_id: 'SQ',
+      starts_at: '2030-03-26T10:00',
+      ends_at: '2030-03-26T11:00',
+      status: 'upcoming',
+      amount: '300.00',
+      paid_amount: '300.00',
+    }
+    const rowOf = async (centre: FreshCentre, batchId: string, id: string) => {
+      const rows = await stagedRows(db, centre.id, batchId)
+      const row = rows.find(({ file, external_id: externalId }) => file === 'customers' && externalId === id)
+      if (!row) throw new Error('The row is staged.')
+      return row
+    }
+    const erasedOf = async (centre: FreshCentre, batchId: string) => {
+      const batch = await inCentre(db, centre.id, (tx) => tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }))
+      return (batch.counts as { check: { erasedCount: number } }).check.erasedCount
+    }
+    const holdersOf = (centre: FreshCentre) =>
+      inCentre(db, centre.id, (tx) =>
+        tx.customerProfile.count({ where: { centreId: centre.id, emailNormalized: FAMILY } }),
+      )
+    /** Anna holds it, Běda loaded with none, Anna is erased. */
+    const annaErased = async () => {
+      const centre = await freshCentre(db)
+      await harness.commitFolder(centre, harness.folder({ customers: customersCsv(ANNA, BEDA) }))
+      expect((await profileOf(db, centre.id, 'K-B')).emailNormalized).toBeNull()
+      await erase(centre.id, (await profileOf(db, centre.id, 'K-A')).id)
+      expect(await holdersOf(centre)).toBe(0)
+      return centre
+    }
+
+    it('someone with a live ref stays, with no e-mail, and her new paid booking loads', async () => {
+      const centre = await annaErased()
+      const { id: bedaId } = await profileOf(db, centre.id, 'K-B')
+
+      const dir = harness.folder({ ...CONFIG, customers: customersCsv(ANNA, BEDA), bookings: bookingsCsv(PAID) })
+      changeManifest(dir, { controlTotals: {} })
+      const { batchId, report } = await harness.commitFolder(centre, dir)
+
+      expect(report.blockerCount).toBe(0)
+      expect(await rowOf(centre, batchId, 'K-A')).toMatchObject({ plan: 'tombstoned' })
+      const beda = await rowOf(centre, batchId, 'K-B')
+      expect(beda.plan).toBe('unchanged')
+      expect(beda.problems).toEqual([expect.objectContaining({ code: 'ERASED_EMAIL_DROPPED', severity: 'warning' })])
+      expect(JSON.stringify(beda)).not.toContain(FAMILY)
+      expect(await erasedOf(centre, batchId)).toBe(1)
+      const booking = await bookingOf(db, centre.id, 'R-1')
+      expect(booking).toMatchObject({ bookerProfileId: bedaId, status: 'confirmed_paid' })
+      expect(await holdersOf(centre)).toBe(0)
+      expect((await harness.verify(batchId)).differences).toBe(0)
+    }, 120_000)
+
+    it('a second check says the same, though the e-mail is gone from staging', async () => {
+      const centre = await annaErased()
+      const { batchId } = await harness.prepare(centre, harness.folder({ customers: customersCsv(ANNA, BEDA) }))
+      const first = await rowOf(centre, batchId, 'K-B')
+
+      await harness.check({ batchId, outDir: harness.outDir })
+
+      expect(await rowOf(centre, batchId, 'K-B')).toMatchObject({
+        plan: first.plan,
+        checksum: first.checksum,
+        problems: first.problems,
+      })
+      expect(await erasedOf(centre, batchId)).toBe(1)
+    }, 120_000)
+
+    it('a change of hers follows, and the e-mail does not come with it', async () => {
+      const centre = await annaErased()
+
+      const { batchId } = await harness.commitFolder(
+        centre,
+        harness.folder({ customers: customersCsv(ANNA, { ...BEDA, phone: '+420601234567' }) }),
+      )
+
+      expect((await rowOf(centre, batchId, 'K-B')).plan).toBe('update')
+      expect(await profileOf(db, centre.id, 'K-B')).toMatchObject({ phoneE164: '+420601234567', emailNormalized: null })
+      expect(await holdersOf(centre)).toBe(0)
+    }, 120_000)
+
+    it('a new id with her e-mail and nothing open stays out, and the report names the row, not an erased person', async () => {
+      const centre = await annaErased()
+
+      const { batchId, report } = await harness.prepare(
+        centre,
+        harness.folder({ customers: customersCsv({ ...BEDA, id: 'K-N', last_name: 'Nová' }) }),
+      )
+
+      expect(report.blockerCount).toBe(0)
+      const row = await rowOf(centre, batchId, 'K-N')
+      expect(row.plan).toBe('tombstoned')
+      expect(row.problems).toEqual([expect.objectContaining({ code: 'ERASED_EMAIL_NOT_MOVED', severity: 'warning' })])
+      expect(JSON.stringify(row)).not.toContain('Nová')
+      expect(JSON.stringify(row)).not.toContain(FAMILY)
+      expect(await erasedOf(centre, batchId)).toBe(0)
+
+      await harness.check({ batchId, outDir: harness.outDir })
+
+      expect((await rowOf(centre, batchId, 'K-N')).problems).toEqual(row.problems)
+    }, 120_000)
+
+    it.each([
+      ['a future booking', { bookings: bookingsCsv({ ...PAID, customer_id: 'K-N' }) }],
+      ['credit', { credit_balances: csv('customer_id,balance,as_of', 'K-N,250.00,2030-03-23') }],
+    ])(
+      'a new id with her e-mail and %s blocks: money is never dropped, and a person says who it is',
+      async (_, files) => {
+        const centre = await annaErased()
+        const person = { ...BEDA, id: 'K-N', last_name: 'Nová' }
+
+        const { batchId, report } = await harness.prepare(
+          centre,
+          harness.folder({ ...CONFIG, customers: customersCsv(person), ...files }),
+        )
+
+        expect(report.blockerCount).toBe(1)
+        const row = await rowOf(centre, batchId, 'K-N')
+        expect(row.problems).toEqual([
+          expect.objectContaining({ code: 'ERASED_EMAIL_OPEN_MONEY', column: 'email', severity: 'blocker' }),
+        ])
+        expect(row.plan).toBeNull()
+        expect(await erasedOf(centre, batchId)).toBe(0)
+      },
+      120_000,
+    )
+
+    it('credit of nothing is no open money', async () => {
+      const centre = await annaErased()
+
+      const { batchId, report } = await harness.prepare(
+        centre,
+        harness.folder({
+          customers: customersCsv({ ...BEDA, id: 'K-N' }),
+          credit_balances: csv('customer_id,balance,as_of', 'K-N,0.00,2030-03-23'),
+        }),
+      )
+
+      expect(report.blockerCount).toBe(0)
+      expect((await rowOf(centre, batchId, 'K-N')).plan).toBe('tombstoned')
+    }, 120_000)
+
+    it('the way out the message gives: with the e-mail blank in the file, the row and its money load', async () => {
+      const centre = await annaErased()
+      const person = { ...BEDA, id: 'K-N', last_name: 'Nová', email: '' }
+
+      const { report } = await harness.commitFolder(
+        centre,
+        harness.folder({
+          ...CONFIG,
+          customers: customersCsv(person),
+          bookings: bookingsCsv({ ...PAID, customer_id: 'K-N' }),
+        }),
+      )
+
+      expect(report.blockerCount).toBe(0)
+      expect((await bookingOf(db, centre.id, 'R-1')).status).toBe('confirmed_paid')
+      expect(await holdersOf(centre)).toBe(0)
+    }, 120_000)
   })
 
   describe('what the erasure leaves', () => {

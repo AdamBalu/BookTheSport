@@ -178,13 +178,13 @@ const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx
   },
 }
 
-/** Without the keys `check` itself added to a voucher's raw row, and with a stand-in where the code was. */
-const validatableRaw = (raw: Readonly<Record<string, string>>): Record<string, string> => {
-  const cells = { ...raw }
-  delete cells.code_hash
-  delete cells.code_last4
-  return cells
-}
+/** Without the keys `check` itself added to a raw row, and with a stand-in where a voucher's code was. */
+const validatableRaw = (raw: Readonly<Record<string, string>>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(raw).filter(
+      ([key]) => !key.startsWith(INTERNAL_PREFIX) && key !== 'code_hash' && key !== 'code_last4',
+    ),
+  )
 
 /**
  * Data migration design §5.2: the row pass. One row against its own file, in TypeScript: `validateRow`, then the rules that
