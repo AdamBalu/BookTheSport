@@ -63,7 +63,7 @@ const walk = async (page: Page, phone: boolean) => {
     await expect(async () => {
       await page.mouse.click(PHONE.width / 2, BESIDE_THE_SHEET)
       await expect(panel).toBeHidden({ timeout: 1000 })
-    }).toPass()
+    }).toPass({ timeout: 15_000 })
   }
   const scan = (code: string) => wedge(page, code)
   // The sheet hides what lies under it from the accessibility tree; the count still has to move.
