@@ -32182,6 +32182,7 @@
           "PAYMENT_KEY_MISSING",
           "IDENTITY_UNAVAILABLE",
           "ERASURE_REAPPLY_FAILED",
+          "TEST_MONEY_VOID_FAILED",
           "INTERNAL"
         ]
       },

@@ -6,6 +6,7 @@ import { CustomerDataModule } from '../../customer-data/customer-data.module'
 import { DocumentsModule } from '../../documents/documents.module'
 import { IdentityModule } from '../../identity/identity.module'
 import { LoggingModule } from '../../logging/logging.module'
+import { TestMoneyWalkModule } from '../../payments/gateway-account/test-money-walk.module'
 import { TenancyModule } from '../../tenancy/tenancy.module'
 import { PlatformDbModule } from '../db/platform-db.module'
 import { PlatformActor } from '../platform-actor.service'
@@ -28,6 +29,7 @@ import { SnapshotsMapper } from './snapshots.mapper'
     LoggingModule,
     PlatformDbModule,
     TenancyModule,
+    TestMoneyWalkModule,
   ],
   providers: [DataJobRunner, PlatformActor, RestoreService, SNAPSHOT_STORE_PROVIDER, SnapshotService, SnapshotsMapper],
   exports: [DataJobRunner, PlatformActor, RestoreService, SnapshotService],

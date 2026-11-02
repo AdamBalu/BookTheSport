@@ -5,7 +5,6 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 import { ActorKind, PaymentProvider } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
-import { BookingSettlementService } from '../../booking/settlement/booking-settlement.service'
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
@@ -13,15 +12,12 @@ import { AppConfigService } from '../../config/app-config.service'
 import { BROWSER_API_PREFIX } from '../../files/config'
 import { CustomLogger } from '../../logging/logger.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { CreditTopUpsService, TestDrawsSpent } from '../../sales/credit/credit-top-ups.service'
-import { RefundsService } from '../../sales/refunds/refunds.service'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { webOriginOf } from '../../utils/web-origin.utils'
 import { COMGATE_NOTIFY_PATH } from '../config'
 import { GatewayCredentials, gatewayOf, PAYMENT_GATEWAYS, PaymentGateways } from '../gateway/payment-gateway.port'
-import { TestHoldingVoids } from '../products/test-holding-voids.service'
 import { GatewayCredentialsService } from './gateway-credentials.service'
 import { GatewaySecretCipher } from './gateway-secret.cipher'
 import {
@@ -32,6 +28,7 @@ import {
   PutPaymentGatewayDto,
 } from './payment-gateway.dto'
 import { GatewayAccountFields, PaymentGatewayMapper } from './payment-gateway.mapper'
+import { TestMoneyTaken, TestMoneyWalk } from './test-money-walk.service'
 
 /** The one provider a centre can connect in v1 (payments design §1). */
 const PROVIDER = PaymentProvider.comgate
@@ -50,18 +47,6 @@ const ACCOUNT_SELECT = {
  * The default's 10 s is the per-request budget (ADR-0010); measured on the seed in the plan's running notes.
  */
 const SWITCH_TX = { timeout: 60_000 }
-
-/** What one walk of `voidTestMoney` took back: the audit entry's sums, and the preview's figures. */
-interface TestMoneyTaken {
-  testCreditVoidedMinor: number
-  testCreditVoidedCount: number
-  testPaymentsVoidedMinor: number
-  testPaymentsVoidedCount: number
-  testHoldingsVoidedMinor: number
-  testHoldingsVoidedCount: number
-  testFutureBookingCount: number
-  testDebtCount: number
-}
 
 /** Carries the preview's answer out of the transaction it rolls back. */
 class PreviewRolledBack extends Error {
@@ -89,10 +74,7 @@ export class PaymentGatewayService {
     private readonly mapper: PaymentGatewayMapper,
     private readonly logger: CustomLogger,
     private readonly actors: ActorContextStore,
-    private readonly topUps: CreditTopUpsService,
-    private readonly refunds: RefundsService,
-    private readonly holdings: TestHoldingVoids,
-    private readonly bookingSettlement: BookingSettlementService,
+    private readonly testMoney: TestMoneyWalk,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
 
@@ -207,37 +189,15 @@ export class PaymentGatewayService {
     })
   }
 
-  /**
-   * Same transaction as the switch (credit design §2.9), after the row: a test payment landing now then voids itself. What
-   * paid for a court or a debt first, then the holdings test money bought, so the credit a court drew is back on the balance
-   * for the voids that follow. The status change, by this admin, and the sums in this entry are what staff read: the
-   * bookings stay on the calendar, unpaid. Runs for the switch and for its preview, which rolls back.
-   */
-  private async voidTestMoney(now: Date): Promise<TestMoneyTaken> {
+  /** Same transaction as the switch, after the row. Runs for the switch and for its preview, which rolls back. */
+  private voidTestMoney(now: Date): Promise<TestMoneyTaken> {
     const { staff } = this.actors.get()
     if (!staff) throw new Error('A configuration route needs a staff actor (Access.staff).')
-    const tx = this.txHost.tx
-    const actor = { kind: ActorKind.staff, staffId: staff.staffMemberId }
-    const spent: TestDrawsSpent = new Map()
-    const payments = await this.refunds.voidTestPayments(tx, actor, now, spent)
-    const holdings = await this.holdings.voidAll(tx, { actor, updatedBy: staff.userAccountId, now }, spent)
-    await this.bookingSettlement.syncPaid(
-      tx,
-      [...payments.bookingIds, ...holdings.bookingIds],
-      { kind: ActorKind.staff, accountId: staff.userAccountId },
+    return this.testMoney.run(this.txHost.tx, {
+      actor: { kind: ActorKind.staff, staffId: staff.staffMemberId },
+      accountId: staff.userAccountId,
       now,
-    )
-    const credit = await this.topUps.voidTestMoney(tx, actor, now, spent)
-    return {
-      testCreditVoidedMinor: credit.voidedMinor,
-      testCreditVoidedCount: credit.voidedCount,
-      testPaymentsVoidedMinor: payments.voidedMinor,
-      testPaymentsVoidedCount: payments.voidedCount,
-      testHoldingsVoidedMinor: holdings.voidedMinor,
-      testHoldingsVoidedCount: holdings.holdingCount,
-      testFutureBookingCount: new Set([...payments.courtBookingIds, ...holdings.bookingIds]).size,
-      testDebtCount: payments.debtCount + holdings.debtCount,
-    }
+    })
   }
 
   /** Archives: not offered from then on, while in-flight payments and refunds keep reading the row. */

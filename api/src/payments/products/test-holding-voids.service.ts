@@ -218,7 +218,7 @@ export class TestHoldingVoids {
     tx: TenantTx,
     ref: HoldingRef,
     sale: HoldingSale,
-    { actor, now }: SwitchActor,
+    { actor, updatedBy, now }: SwitchActor,
   ): Promise<string[]> {
     if (ref.kind === 'voucher') return (await this.refunds.voidTestVoucherDraws(tx, ref.id, actor, now)).bookingIds
     const courts = await this.voids.courtsToCome(tx, ref, now)
@@ -231,13 +231,19 @@ export class TestHoldingVoids {
       const returned = await this.tenders.returnUses(tx, { bookingId, centreId: sale.centreId }, actor, now)
       if (returned === null) continue
       bookingIds.push(bookingId)
-      await this.audit.record(tx, {
-        entityType: 'Pass',
-        entityId: returned.passId,
-        oldValues: {},
-        newValues: { action: 'returned', bookingId, uses: returned.uses },
-        anchors: { customerProfileId: sale.customerProfileId },
-      })
+      await this.audit.recordAs(
+        tx,
+        sale.centreId,
+        {
+          entityType: 'Pass',
+          entityId: returned.passId,
+          oldValues: {},
+          newValues: { action: 'returned', bookingId, uses: returned.uses },
+          anchors: { customerProfileId: sale.customerProfileId },
+        },
+        actor.kind,
+        updatedBy,
+      )
     }
     return bookingIds
   }

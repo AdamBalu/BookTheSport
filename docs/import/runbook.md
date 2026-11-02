@@ -5,7 +5,7 @@ For the platform operator. Design: `docs/superpowers/specs/2026-10-31-data-migra
 ## Two doors that open one way
 
 - **The centre's `golive`.** After it, `revert` refuses for good, even if the centre is suspended again: customers may have booked and paid, and a restore would delete that. Anything wrong is fixed forward: suspend, a new batch, `commit`, `verify`, `golive`.
-- **The payment gateway's switch to live** (ADR-0126), which the centre's admin makes in the app. It has no way back. It takes back test gateway money with no mail, and money paid in the old system stays paid. `revert` refuses a snapshot older than that switch (`GATEWAY_WENT_LIVE`), because a restore would put the merchant back in test.
+- **The payment gateway's switch to live** (ADR-0126), which the centre's admin makes in the app. It has no way back. It takes back test gateway money with no mail, and money paid in the old system stays paid. `revert` refuses a snapshot older than that switch (`GATEWAY_WENT_LIVE`), because its undo is meant for a centre with nothing real on it. The console's restore stays open, for disaster recovery, and keeps the switch: the merchant rows stay as they are now and the snapshot's test money is taken back again (ADR-0126). Real card money since the snapshot leaves the books while it stays moved, as its dialog warns: the `pre_restore` snapshot holds those rows, and the centre's log counts them.
 
 The two are independent, in either order. Rehearse with test accounts, on a test environment. Agree with the centre that the gateway goes live only after the final load's `verify`, so `revert` stays available to the end of the cutover night.
 

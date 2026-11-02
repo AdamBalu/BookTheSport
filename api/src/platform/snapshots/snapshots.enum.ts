@@ -42,6 +42,8 @@ export enum DataJobFailureEnum {
   IDENTITY_UNAVAILABLE = 'IDENTITY_UNAVAILABLE',
   /** The data is restored, but erasures made since the snapshot are not applied again: the centre stays suspended. */
   ERASURE_REAPPLY_FAILED = 'ERASURE_REAPPLY_FAILED',
+  /** The data is restored behind a switch to live, but its test money is not taken back: the centre stays suspended. */
+  TEST_MONEY_VOID_FAILED = 'TEST_MONEY_VOID_FAILED',
   /** Anything unexpected; the log has the details. */
   INTERNAL = 'INTERNAL',
 }

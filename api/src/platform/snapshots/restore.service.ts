@@ -18,7 +18,9 @@ import { AppConfigService } from '../../config/app-config.service'
 import { ErasureReapplyService } from '../../customer-data/erasure/erasure-reapply.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
+import { TestMoneyWalk } from '../../payments/gateway-account/test-money-walk.service'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
+import { TenantDb } from '../../tenancy/tenant-db.service'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
 import {
@@ -32,6 +34,7 @@ import {
   TenantTable,
 } from './catalog'
 import { DataJobFailure, DataJobRunner, dataJobRunning, lockCentreData, scrubbedError } from './data-job.runner'
+import { carryGatewayAccounts, gatewayAccountsOf, LeftBehind, leftBehindSince } from './restore-carry'
 import { snapshotNotReady, SnapshotService, VerifiedArchive } from './snapshot.service'
 import { SnapshotManifest } from './snapshot-manifest'
 import { CentreRestoreDto } from './snapshots.dto'
@@ -43,6 +46,7 @@ type Row = Record<string, unknown>
 /** The append-only consent log (GDPR-3): its records written after the snapshot are carried over a restore. */
 const CONSENT_TABLE = 'customer_consent'
 const TOMBSTONE_TABLE = 'import_tombstone'
+const GATEWAY_TABLE = 'payment_gateway_account'
 
 /** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
 const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
@@ -50,12 +54,17 @@ const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = 
 /** Rows per `jsonb_populate_recordset` statement: one bound JSON parameter each, far below any protocol limit. */
 const INSERT_CHUNK = 1_000
 
+/** The walk of a whole centre's test money, as long as the switch itself may take (`SWITCH_TX`). */
+const TEST_MONEY_TX = { timeout: 60_000 }
+
 /** What pass 2 leaves for after the commit: files to remove and resolver keys to drop. */
 interface Pass2Result {
   counts: Record<string, number>
   orphanStorageKeys: string[]
   /** The centre's resolver keys before and after (slug and custom domain may both have changed). */
   resolverCentres: { slug: string; customDomain: string | null }[]
+  /** The restored state is older than the switch to live, so its test money stands again (ADR-0126). */
+  voidTestMoneyAgain: boolean
 }
 
 const snapshotNotFound = () => new NotFoundException('The snapshot was not found in the snapshot store.')
@@ -129,7 +138,8 @@ function orderSelfReferenced(rows: Row[], references: ForeignKey[]): Row[] {
  * `pre_restore` snapshot, in one `PlatformDb` step. Generic over the catalog: accounts are remapped by Keycloak
  * subject, sequence-backed keys re-keyed, append-only tables never deleted. Erasures made since the snapshot are applied
  * again before the job reports `completed` (customer-data-gdpr design §2.8); a centre restored from nothing has no later
- * log, so into an absent centre the archive's state stands.
+ * log, so into an absent centre the archive's state stands. Going live stays one-way (ADR-0126): a centre that has gone
+ * live keeps its merchant rows as they are now, and test money the restore brought back is taken back again.
  */
 @Injectable()
 export class RestoreService {
@@ -145,6 +155,8 @@ export class RestoreService {
     private readonly erasures: ErasureReapplyService,
     private readonly logger: CustomLogger,
     private readonly config: AppConfigService,
+    private readonly tenantDb: TenantDb,
+    private readonly testMoney: TestMoneyWalk,
   ) {}
 
   /** `POST /platform/restores`: the request-level preconditions, the claim and the audit entry, then 202. */
@@ -288,7 +300,7 @@ export class RestoreService {
     }
   }
 
-  /** Pass 1 (verify), the pre-restore snapshot, pass 1b (document bytes), pass 2 (one step), clean-up, the erasures. */
+  /** Pass 1 (verify), the pre-restore snapshot, pass 1b (document bytes), pass 2 (one step), clean-up, what must follow. */
   private async restore(
     restoreId: string,
     manifest: SnapshotManifest,
@@ -323,6 +335,7 @@ export class RestoreService {
     }
     await this.deleteFiles(result.orphanStorageKeys)
     for (const centre of result.resolverCentres) this.resolver.invalidateCentre(centre)
+    if (result.voidTestMoneyAgain) await this.voidTestMoneyAgain(restoreId, manifest.centreId, accountId)
     await this.reapplyErasures(restoreId, manifest.centreId)
     return result.counts
   }
@@ -363,6 +376,46 @@ export class RestoreService {
     }
   }
 
+  /**
+   * ADR-0126: the switch runs once, and a restore of an older snapshot brings back what it took, on a centre that will not
+   * switch again. In a tenant step, since the walk reads by RLS, and before the erasures, as the switch came before them.
+   * Pass 2 has committed, and `counts` keeps the centre from reactivation until a restore finishes this.
+   */
+  private async voidTestMoneyAgain(restoreId: string, centreId: string, accountId: string): Promise<void> {
+    try {
+      await this.tenantDb.run(
+        centreId,
+        async (tx) => {
+          const taken = await this.testMoney.run(tx, {
+            actor: { kind: ActorKind.system, staffId: null },
+            accountId,
+            now: new Date(),
+          })
+          if (Object.values(taken).every((value) => value === 0)) return
+          await this.audit.recordAs(
+            tx,
+            centreId,
+            {
+              entityType: 'CentreRestore',
+              entityId: restoreId,
+              oldValues: null,
+              newValues: { action: 'test_money_voided_again', ...taken },
+            },
+            ActorKind.system,
+            accountId,
+          )
+        },
+        TEST_MONEY_TX,
+      )
+    } catch (err: unknown) {
+      this.logger.errorWithCapture(
+        { message: 'Test money was not taken back after a restore.', code: 'TEST_MONEY_VOID_FAILED', restoreId },
+        scrubbedError(err),
+      )
+      throw new DataJobFailure(DataJobFailureEnum.TEST_MONEY_VOID_FAILED, 'The test money was not taken back.')
+    }
+  }
+
   /** Best effort after the commit: a file left behind is unreachable (its row is gone), never wrong. */
   private async deleteFiles(storageKeys: string[]): Promise<void> {
     for (const storageKey of storageKeys) {
@@ -400,6 +453,8 @@ export class RestoreService {
     const laterConsents = existed ? await this.consentsAfter(tx, centreId, takenAt) : []
     const laterTombstones = existed ? await this.tombstonesAfter(tx, centreId, takenAt) : []
     const currentSeries = existed ? await this.seriesOf(tx, centreId) : []
+    const currentAccounts = existed ? await gatewayAccountsOf(tx, centreId) : []
+    const leftBehind = existed ? await leftBehindSince(tx, centreId, takenAt) : null
 
     if (existed) {
       for (const table of [...catalog.tables].reverse()) {
@@ -421,11 +476,14 @@ export class RestoreService {
     await this.writeCentre(tx, catalog, verified.centre, existed, accountId)
 
     await this.insertArchivedRows(tx, manifest, catalog, accountMap, existed)
+    const gateway = await carryGatewayAccounts(tx, centreId, currentAccounts, new Date())
     const carried: Record<string, number> = {
       [CONSENT_TABLE]: await this.carryConsents(tx, centreId, laterConsents),
       [TOMBSTONE_TABLE]: await this.carryTombstones(tx, centreId, laterTombstones),
+      [GATEWAY_TABLE]: gateway.created,
     }
     await this.keepSeriesHigh(tx, centreId, currentSeries)
+    await this.auditCarried(tx, restoreId, centreId, accountId, gateway.audit, leftBehind)
 
     const counts: Record<string, number> = { [CENTRE_TABLE]: 1, [ACCOUNT_TABLE]: verified.accounts.length }
     for (const table of catalog.tables) {
@@ -445,7 +503,41 @@ export class RestoreService {
     const kept = new Set(await this.storageKeysOf(tx, centreId))
     const customDomain = typeof verified.centre.custom_domain === 'string' ? verified.centre.custom_domain : null
     const resolverCentres = [...(before ? [before] : []), { slug: String(verified.centre.slug), customDomain }]
-    return { counts, orphanStorageKeys: oldStorageKeys.filter((key) => !kept.has(key)), resolverCentres }
+    return {
+      counts,
+      orphanStorageKeys: oldStorageKeys.filter((key) => !kept.has(key)),
+      resolverCentres,
+      voidTestMoneyAgain: gateway.voidTestMoneyAgain,
+    }
+  }
+
+  /**
+   * What the restore did not take back, and the real money it left behind (ids and sums, never a person), in the centre's
+   * own log, because the platform entry has no centre. Nothing to say, no entry.
+   */
+  private async auditCarried(
+    tx: PlatformTx,
+    restoreId: string,
+    centreId: string,
+    accountId: string,
+    carried: Record<string, unknown>,
+    leftBehind: LeftBehind | null,
+  ): Promise<void> {
+    const hasCarried = Object.keys(carried).length > 0
+    const lostMoney = leftBehind !== null && leftBehind.livePayments + leftBehind.liveRefunds > 0
+    if (!hasCarried && !lostMoney) return
+    await this.audit.recordAs(
+      tx,
+      centreId,
+      {
+        entityType: 'CentreRestore',
+        entityId: restoreId,
+        oldValues: null,
+        newValues: { carried, ...(lostMoney ? { leftBehind } : {}) },
+      },
+      ActorKind.system,
+      accountId,
+    )
   }
 
   /**

@@ -312,6 +312,16 @@ export class HoldingVoids {
     })
   }
 
+  /** By the void's own actor, since a restore's walk has no staff of the centre (`TestMoneyWalk`). */
+  private auditVoid(
+    tx: TenantTx,
+    centreId: string,
+    { actor, updatedBy }: HoldingVoid,
+    change: Parameters<AuditService['recordAs']>[2],
+  ): Promise<void> {
+    return this.audit.recordAs(tx, centreId, change, actor.kind, updatedBy)
+  }
+
   private async endVoucher(
     tx: TenantTx,
     voucherId: string,
@@ -325,7 +335,7 @@ export class HoldingVoids {
       data: { voidedAt: change.now },
       select: { codeLast4: true },
     })
-    await this.audit.record(tx, {
+    await this.auditVoid(tx, sale.centreId, change, {
       entityType: 'GiftVoucher',
       entityId: voucherId,
       oldValues: { voidedAt: null },
@@ -350,7 +360,7 @@ export class HoldingVoids {
       select: { id: true },
     })
     for (const { id } of freePasses) await this.endPass(tx, await this.uses.lock(tx, id), sale, 0, change)
-    await this.audit.record(tx, {
+    await this.auditVoid(tx, sale.centreId, change, {
       entityType: 'Membership',
       entityId: ref.id,
       oldValues: { voidedAt: null },
@@ -366,8 +376,9 @@ export class HoldingVoids {
     pass: LockedPass,
     sale: HoldingSale,
     amountMinor: number,
-    { actor, now }: HoldingVoid,
+    change: HoldingVoid,
   ): Promise<void> {
+    const { actor, now } = change
     let uses = 0
     for (const allowance of pass.allowances) {
       const remaining = remainingOf(allowance)
@@ -382,7 +393,7 @@ export class HoldingVoids {
       )
     }
     await tx.pass.update({ where: { id: pass.id }, data: { voidedAt: now }, select: { id: true } })
-    await this.audit.record(tx, {
+    await this.auditVoid(tx, sale.centreId, change, {
       entityType: 'Pass',
       entityId: pass.id,
       oldValues: { remaining: uses },
