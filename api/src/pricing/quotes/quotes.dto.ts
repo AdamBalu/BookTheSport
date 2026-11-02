@@ -1,5 +1,5 @@
 import { applyDecorators, Type as ClassType } from '@nestjs/common'
-import { ApiProperty, ApiPropertyOptions, getSchemaPath } from '@nestjs/swagger'
+import { ApiExtraModels, ApiOkResponse, ApiProperty, ApiPropertyOptions, getSchemaPath } from '@nestjs/swagger'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -18,6 +18,7 @@ import { CurrencyEnum } from '../../centre/centre-context.enum'
 import { CourtsOnly, InSingleCourtForm } from '../../common/validation/courts-form.decorator'
 import { IsBookingStart } from '../../common/validation/is-booking-start.decorator'
 import { MINUTES_MAX } from '../config'
+import { UnpricedReasonEnum } from '../price-lists/price-lists.enum'
 import { QuoteChargeUnitEnum, QuoteLineKindEnum, QuotePriceUnitEnum } from './quotes.enum'
 
 /** Design §9.1 (abuse): ≤ 30 add-ons bound the work of one quote (with `MINUTES_MAX`). */
@@ -316,6 +317,10 @@ export const linesOneOfByKind = (dtos: Partial<Record<QuoteLineKindEnum, ClassTy
  * customer pays; `fingerprint` identifies the charge for the booking snapshot (PRC-7).
  */
 export class QuoteDto {
+  /** Always true here: what tells this answer from `UnpricedQuoteDto`. */
+  @ApiProperty({ type: 'boolean', enum: [true] })
+  priced: true
+
   @ApiProperty({ enum: CurrencyEnum, enumName: 'Currency' })
   currency: CurrencyEnum
 
@@ -382,3 +387,32 @@ export class DeskQuoteDto extends QuoteDto {
   @ApiProperty({ type: [DeskQuoteCourtDto] })
   courts: DeskQuoteCourtDto[]
 }
+
+/**
+ * What a read that only asks for a price answers when the time has none ("Bez ceny"): an answer, not an error. Of an
+ * order, the first court in display order without one. Whatever creates or changes a booking still refuses that time
+ * with 409 PRICE_UNAVAILABLE `details [reason, date, minute]`.
+ */
+export class UnpricedQuoteDto {
+  /** Always false here: what tells this answer from a priced one. */
+  @ApiProperty({ type: 'boolean', enum: [false] })
+  priced: false
+
+  @ApiProperty({ enum: UnpricedReasonEnum, enumName: 'UnpricedReason' })
+  reason: UnpricedReasonEnum
+
+  /** The centre-local day of the first slot without a price. */
+  @ApiProperty({ format: 'date' })
+  date: string
+
+  /** Its minute of that day (600 = 10:00). */
+  @ApiProperty({ type: 'integer' })
+  minute: number
+}
+
+/** The 200 of a price read: `dto`, or `UnpricedQuoteDto`, told apart by `priced`. */
+export const pricedOrUnpriced = (dto: ClassType): MethodDecorator & ClassDecorator =>
+  applyDecorators(
+    ApiExtraModels(dto, UnpricedQuoteDto),
+    ApiOkResponse({ schema: { oneOf: [{ $ref: getSchemaPath(dto) }, { $ref: getSchemaPath(UnpricedQuoteDto) }] } }),
+  )

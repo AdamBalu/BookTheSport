@@ -11,6 +11,7 @@ import {
 
 import { Access } from '../../auth/authorization/access.decorator'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { pricedOrUnpriced, UnpricedQuoteDto } from '../../pricing/quotes/pricing-quote.service'
 import { CodeRoute } from '../../products/codes/code-route'
 import {
   ACTIVITIES_PATH,
@@ -27,7 +28,7 @@ import {
   BookingDayQuery,
   BookingDaysDto,
   BookingDaysQuery,
-  BookingPriceDto,
+  BookingPriceAnswerDto,
   BookingPriceRequestDto,
   BookingSlotsDto,
   BookingSlotsQuery,
@@ -81,14 +82,14 @@ export class BookingAvailabilityController {
     return this.availabilityService.getSlots(query)
   }
 
-  /** 409 CATALOGUE_ITEM_ARCHIVED or PRICE_UNAVAILABLE as the pricing quote answers them; 409 or 429 for a code. */
+  /** A time without a price is an answer; 409 CATALOGUE_ITEM_ARCHIVED as the pricing quote answers it; 409 or 429 for a code. */
   @CodeRoute()
   @Post(PRICE_PATH)
-  @ApiOkResponse({ type: BookingPriceDto })
+  @pricedOrUnpriced(BookingPriceAnswerDto)
   @ApiConflictResponse({ type: ErrorDto })
   @ReadErrors()
   @HttpCode(200)
-  getPrice(@Body() body: BookingPriceRequestDto, @Ip() ip: string): Promise<BookingPriceDto> {
+  getPrice(@Body() body: BookingPriceRequestDto, @Ip() ip: string): Promise<BookingPriceAnswerDto | UnpricedQuoteDto> {
     return this.availabilityService.getPrice(body, ip)
   }
 }

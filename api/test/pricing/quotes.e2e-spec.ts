@@ -9,6 +9,7 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
 import { Public } from '../../src/auth/authentication/public.decorator'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
+import { CustomLogger } from '../../src/logging/logger.service'
 import { DESK_QUOTES_PATH, PRICING_PATH, QUOTES_PATH } from '../../src/pricing/config'
 import { orderFingerprint } from '../../src/pricing/engine/order-fingerprint'
 import { PricingModule } from '../../src/pricing/pricing.module'
@@ -159,6 +160,7 @@ describe('QuotesController', () => {
     it("prices test-customer's own profile: Squash Po 9:00 → 220 Kč as Studenti, every field", async () => {
       const res = await post(QUOTES, squash('2026-11-02T08:00:00.000Z'), 'test-customer').expect(200)
       expect(res.body).toEqual({
+        priced: true,
         currency: 'CZK',
         totalMinor: 22000,
         regularTotalMinor: 30000,
@@ -221,6 +223,12 @@ describe('QuotesController', () => {
         currency: 'EUR',
         vat: [{ rateBp: 2300, grossMinor: 2400, vatMinor: 449 }],
       })
+    })
+
+    it('answers a time without a price with 200 and its reason', async () => {
+      const body = squash('2026-11-03T09:00:00.000Z', { activityId: ACT.tenis, resourceId: TENIS_KURT_1 })
+      const res = await post(QUOTES, body, 'test-customer').expect(200)
+      expect(res.body).toEqual({ priced: false, reason: 'no_price_list', date: '2026-11-03', minute: 600 })
     })
 
     it('rejects a customerProfileId and every client amount (customer isolation, XC-8)', async () => {
@@ -382,15 +390,23 @@ describe('QuotesController', () => {
         expect(amounts(await desk(body))).toEqual({ total, lines, applied: ['Všichni'] })
       })
 
-      it('answers an unpriced slot with 409 PRICE_UNAVAILABLE: Tenis Kurt 1 Út 3. 11. 10:00 has no list', async () => {
-        const body = squash('2026-11-03T09:00:00.000Z', { activityId: ACT.tenis, resourceId: TENIS_KURT_1 })
-        const res = await post(DESK_QUOTES, { ...body, customerProfileId: null }).expect(409)
-        expect(res.body).toEqual({
-          statusCode: 409,
-          code: 'PRICE_UNAVAILABLE',
-          message: 'This time has no price.',
-          details: ['no_price_list', '2026-11-03', '600'],
-        })
+      it('answers an unpriced slot with 200 and its reason, logging no warning: Tenis Kurt 1 Út 3. 11. 10:00 has no list', async () => {
+        const warn = jest.spyOn(CustomLogger.prototype, 'warn')
+        try {
+          const body = squash('2026-11-03T09:00:00.000Z', { activityId: ACT.tenis, resourceId: TENIS_KURT_1 })
+          const res = await post(DESK_QUOTES, { ...body, customerProfileId: null }).expect(200)
+          expect(res.body).toEqual({ priced: false, reason: 'no_price_list', date: '2026-11-03', minute: 600 })
+          expect(warn).not.toHaveBeenCalled()
+        } finally {
+          warn.mockRestore()
+        }
+      })
+
+      it('names the first court without a price of several, a band gap as no_price_row', async () => {
+        const courts = [SQUASH_KURT_1, SQUASH_KURT_2].map((resourceId) => ({ resourceId, addOns: [] }))
+        const { resourceId: _single, addOns: _none, ...window } = squash('2026-11-02T22:00:00.000Z')
+        const res = await post(DESK_QUOTES, { ...window, courts, customerProfileId: null }).expect(200)
+        expect(res.body).toEqual({ priced: false, reason: 'no_price_row', date: '2026-11-02', minute: 1380 })
       })
 
       it('adds add-ons at the list rate: Zapůjčení rakety × 2 → 100 Kč', async () => {
@@ -415,11 +431,9 @@ describe('QuotesController', () => {
       )
       await onJih((tx) => tx.priceCell.delete({ where: { id: row.id } }))
       try {
-        const res = await post(DESK_QUOTES, { ...squash('2026-11-02T08:00:00.000Z'), customerProfileId: null })
-        expect({ status: res.status, details: res.body.details }).toEqual({
-          status: 409,
-          details: ['no_price', '2026-11-02', '540'],
-        })
+        const body = { ...squash('2026-11-02T08:00:00.000Z'), customerProfileId: null }
+        const res = await post(DESK_QUOTES, body).expect(200)
+        expect(res.body).toEqual({ priced: false, reason: 'no_price', date: '2026-11-02', minute: 540 })
       } finally {
         await seedPricing(db)
       }
@@ -669,7 +683,7 @@ describe('QuotesController', () => {
 
       it('accepts the last bookable hour of 2100', async () => {
         const res = await post(DESK_QUOTES, { ...squash('2100-12-31T22:00:00Z'), customerProfileId: null })
-        expect({ status: res.status, code: res.body.code }).toEqual({ status: 409, code: 'PRICE_UNAVAILABLE' })
+        expect({ status: res.status, priced: res.body.priced }).toEqual({ status: 200, priced: false })
       })
 
       it("fails loudly (500), never as 'no price', when the centre has no default group", async () => {

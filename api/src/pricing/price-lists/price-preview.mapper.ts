@@ -1,22 +1,15 @@
 import { Injectable } from '@nestjs/common'
 
-import type { PricingList, QuoteOutcome, UnpricedReason } from '../engine/pricing.types'
+import type { PricingList, QuoteOutcome } from '../engine/pricing.types'
 import { UNSAVED_PRICE_LIST_ID } from '../quotes/quotes.dto'
 import { QuoteLineKindEnum } from '../quotes/quotes.enum'
-import { QuotesMapper } from '../quotes/quotes.mapper'
+import { QuotesMapper, UNPRICED_REASONS } from '../quotes/quotes.mapper'
 import { SavePriceListDto } from './price-lists.dto'
-import { UnpricedReasonEnum } from './price-lists.enum'
 import { PricePreviewDto, PricePreviewLineDto } from './price-preview.dto'
 
 /** The names of the centre's groups by id (the quote mapper's `appliedGroups`). */
 export interface PricePreviewExtra {
   groupNames: ReadonlyMap<string, string>
-}
-
-const REASONS: Record<UnpricedReason, UnpricedReasonEnum> = {
-  no_price_list: UnpricedReasonEnum.NO_PRICE_LIST,
-  no_price_row: UnpricedReasonEnum.NO_PRICE_ROW,
-  no_price: UnpricedReasonEnum.NO_PRICE,
 }
 
 @Injectable()
@@ -45,7 +38,8 @@ export class PricePreviewMapper {
 
   /** A priced outcome shows its total, lines and VAT as a quote does; an unpriced one only its reason. */
   mapPricePreviewToDto(outcome: QuoteOutcome, extra: PricePreviewExtra): PricePreviewDto {
-    if (!outcome.ok) return { priced: false, reason: REASONS[outcome.reason], totalMinor: null, lines: [], vat: [] }
+    if (!outcome.ok)
+      return { priced: false, reason: UNPRICED_REASONS[outcome.reason], totalMinor: null, lines: [], vat: [] }
     const { totalMinor, lines, vat } = this.quotesMapper.mapQuoteToDto(outcome.quote, extra)
     // The preview quotes no add-ons, so the filter only narrows the type to the preview's two line kinds.
     const previewLines = lines.filter((line): line is PricePreviewLineDto => line.kind !== QuoteLineKindEnum.ADD_ON)

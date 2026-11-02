@@ -835,3 +835,10 @@ export class BookingPriceDto {
   @ApiProperty({ type: 'integer' })
   remainderMinor: number
 }
+
+/** `POST /booking/price` with a price; the hold's and the order's `price` is the plain `BookingPriceDto`. */
+export class BookingPriceAnswerDto extends BookingPriceDto {
+  /** Always true here: what tells this answer from the unpriced one (`UnpricedQuoteDto`). */
+  @ApiProperty({ type: 'boolean', enum: [true] })
+  priced: true
+}

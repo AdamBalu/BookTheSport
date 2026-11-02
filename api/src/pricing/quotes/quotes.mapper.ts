@@ -1,8 +1,17 @@
 import { Injectable } from '@nestjs/common'
 
 import { CurrencyEnum } from '../../centre/centre-context.enum'
-import type { ChargeUnit, Currency, PriceUnit, Quote, QuoteLine } from '../engine/pricing.types'
-import { DeskQuoteDto, QuoteDto, QuoteLineDto, QuoteVatDto } from './quotes.dto'
+import type {
+  ChargeUnit,
+  Currency,
+  PriceUnit,
+  Quote,
+  QuoteLine,
+  QuoteOutcome,
+  UnpricedReason,
+} from '../engine/pricing.types'
+import { UnpricedReasonEnum } from '../price-lists/price-lists.enum'
+import { DeskQuoteDto, QuoteDto, QuoteLineDto, QuoteVatDto, UnpricedQuoteDto } from './quotes.dto'
 import { QuoteChargeUnitEnum, QuoteLineKindEnum, QuotePriceUnitEnum } from './quotes.enum'
 
 /** A quote and the names of the groups it may name (the answer's `appliedGroups`). */
@@ -33,10 +42,21 @@ const CHARGE_UNITS: Record<ChargeUnit, QuoteChargeUnitEnum> = {
   per_hour: QuoteChargeUnitEnum.PER_HOUR,
 }
 
+export const UNPRICED_REASONS: Record<UnpricedReason, UnpricedReasonEnum> = {
+  no_price_list: UnpricedReasonEnum.NO_PRICE_LIST,
+  no_price_row: UnpricedReasonEnum.NO_PRICE_ROW,
+  no_price: UnpricedReasonEnum.NO_PRICE,
+}
+
 @Injectable()
 export class QuotesMapper {
+  mapUnpricedToDto(unpriced: Extract<QuoteOutcome, { ok: false }>): UnpricedQuoteDto {
+    return { priced: false, reason: UNPRICED_REASONS[unpriced.reason], date: unpriced.date, minute: unpriced.minute }
+  }
+
   mapQuoteToDto(quote: Quote, extra: QuoteExtra): QuoteDto {
     return {
+      priced: true,
       currency: CURRENCIES[quote.currency],
       totalMinor: quote.totalMinor,
       regularTotalMinor: quote.regularTotalMinor,
@@ -74,6 +94,7 @@ export class QuotesMapper {
     }
     const groups = new Map(quotes.flatMap((q) => q.appliedGroups).map((group) => [group.groupId, group]))
     return {
+      priced: true,
       currency: first.currency,
       totalMinor: order.totalMinor,
       regularTotalMinor: quotes.reduce((total, q) => total + q.regularTotalMinor, 0),

@@ -11,13 +11,14 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { orderFingerprint } from '../engine/order-fingerprint'
 import { quote } from '../engine/pricing.engine'
-import type { DiscountInput } from '../engine/pricing.types'
+import type { DiscountInput, QuoteOutcome } from '../engine/pricing.types'
 import { PricingConfigInput, PricingConfigLoader } from './pricing-config.loader'
-import { DeskQuoteDto, DeskQuoteRequestDto, QuoteDto, QuoteRequestDto } from './quotes.dto'
+import { DeskQuoteDto, DeskQuoteRequestDto, QuoteDto, QuoteRequestDto, UnpricedQuoteDto } from './quotes.dto'
 import { OrderQuote, PricedQuote, QuotesMapper } from './quotes.mapper'
 
-// Booking reaches the order fingerprint through the quote service (`pricing-public-surface`).
+// Booking reaches the order fingerprint and the unpriced answer through the quote service (`pricing-public-surface`).
 export { orderFingerprint } from '../engine/order-fingerprint'
+export { pricedOrUnpriced, UnpricedQuoteDto } from './quotes.dto'
 
 const MINUTE_MS = 60_000
 
@@ -57,11 +58,23 @@ const deskCourtsOf = (body: DeskQuoteRequestDto): OrderQuoteInput['courts'] => {
 const invalidStart = () =>
   new AppException(HttpStatus.BAD_REQUEST, ErrorCodeEnum.INVALID_TIME_WINDOW, 'The start must be on a whole minute.')
 
+/** The refusal of an unpriced time, keeping its outcome for `orUnpriced`: a write's 409 as the client reads it. */
+class UnpricedTimeException extends AppException {
+  constructor(readonly unpriced: Extract<QuoteOutcome, { ok: false }>) {
+    super(HttpStatus.CONFLICT, ErrorCodeEnum.PRICE_UNAVAILABLE, 'This time has no price.', [
+      unpriced.reason,
+      unpriced.date,
+      String(unpriced.minute),
+    ])
+  }
+}
+
 /**
- * Prices a booking (pricing design §5, §6): loads one `PricingConfig`, calls the pure `quote()` and answers an unpriced
- * slot with 409 PRICE_UNAVAILABLE `details [reason, date, minute]`. The one entry point for every price: the quote
- * routes here, and customer-booking / reception-calendar through `quote()` (design §6.6), whose `Quote` is the PRC-7
- * snapshot. Reads only, in the request's tenant transaction; no lock.
+ * Prices a booking (pricing design §5, §6): loads one `PricingConfig`, calls the pure `quote()` and refuses an unpriced
+ * slot with 409 PRICE_UNAVAILABLE `details [reason, date, minute]`, which a read that only asks turns into its answer
+ * (`orUnpriced`). The one entry point for every price: the quote routes here, and customer-booking / reception-calendar
+ * through `quote()` (design §6.6), whose `Quote` is the PRC-7 snapshot. Reads only, in the request's tenant transaction;
+ * no lock.
  */
 @Injectable()
 export class PricingQuoteService {
@@ -74,25 +87,29 @@ export class PricingQuoteService {
   ) {}
 
   /** `POST /pricing/quotes`: the caller's own profile at this centre (none yet: the default group), online add-ons. */
-  async quoteOnline(body: QuoteRequestDto): Promise<QuoteDto> {
+  async quoteOnline(body: QuoteRequestDto): Promise<QuoteDto | UnpricedQuoteDto> {
     const customerProfileId = await this.callerProfileId()
-    return this.toDto(await this.quote({ ...this.inputOf(body), customerProfileId, onlineOnly: true }))
+    return this.orUnpriced(async () =>
+      this.toDto(await this.quote({ ...this.inputOf(body), customerProfileId, onlineOnly: true })),
+    )
   }
 
   /**
    * `POST /pricing/desk-quotes`: any profile of this centre or a walk-in, every add-on, one court or several at one
    * start and length (reception-calendar G-R12), as the desk create prices them (`quoteOrder`).
    */
-  async quoteAtDesk(body: DeskQuoteRequestDto): Promise<DeskQuoteDto> {
-    const order = await this.quoteOrder({
-      activityId: body.activityId,
-      startsAt: new Date(body.startsAt),
-      minutes: body.minutes,
-      courts: deskCourtsOf(body),
-      customerProfileId: body.customerProfileId,
-      onlineOnly: false,
+  async quoteAtDesk(body: DeskQuoteRequestDto): Promise<DeskQuoteDto | UnpricedQuoteDto> {
+    return this.orUnpriced(async () => {
+      const order = await this.quoteOrder({
+        activityId: body.activityId,
+        startsAt: new Date(body.startsAt),
+        minutes: body.minutes,
+        courts: deskCourtsOf(body),
+        customerProfileId: body.customerProfileId,
+        onlineOnly: false,
+      })
+      return this.mapper.mapDeskQuoteToDto(order)
     })
-    return this.mapper.mapDeskQuoteToDto(order)
   }
 
   /**
@@ -144,13 +161,21 @@ export class PricingQuoteService {
       },
       now,
     )
-    if (!outcome.ok)
-      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.PRICE_UNAVAILABLE, 'This time has no price.', [
-        outcome.reason,
-        outcome.date,
-        String(outcome.minute),
-      ])
+    if (!outcome.ok) throw new UnpricedTimeException(outcome)
     return { quote: outcome.quote, groupNames }
+  }
+
+  /**
+   * Runs a read that only asks for a price: a time without one is its answer, not an error, and logs nothing. Every other
+   * refusal passes through. What writes must not call: they refuse that time.
+   */
+  async orUnpriced<T>(read: () => Promise<T>): Promise<T | UnpricedQuoteDto> {
+    try {
+      return await read()
+    } catch (error) {
+      if (error instanceof UnpricedTimeException) return this.mapper.mapUnpricedToDto(error.unpriced)
+      throw error
+    }
   }
 
   /**

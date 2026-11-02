@@ -822,7 +822,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookingPriceDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BookingPriceAnswerDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnpricedQuoteDto"
+                    }
+                  ]
                 }
               }
             }
@@ -6530,7 +6537,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/QuoteDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/QuoteDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnpricedQuoteDto"
+                    }
+                  ]
                 }
               }
             }
@@ -6601,7 +6615,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeskQuoteDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DeskQuoteDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnpricedQuoteDto"
+                    }
+                  ]
                 }
               }
             }
@@ -16361,130 +16382,6 @@
           "courtLimit"
         ]
       },
-      "BookingAddOnReqDto": {
-        "type": "object",
-        "properties": {
-          "addOnId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "quantity": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20
-          }
-        },
-        "required": [
-          "addOnId",
-          "quantity"
-        ]
-      },
-      "BookingCourtReqDto": {
-        "type": "object",
-        "properties": {
-          "resourceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "addOns": {
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BookingAddOnReqDto"
-            }
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "minutes": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 480
-          }
-        },
-        "required": [
-          "resourceId",
-          "addOns"
-        ]
-      },
-      "BenefitCardsReqDto": {
-        "type": "object",
-        "properties": {
-          "providerId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "cards": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 480
-          }
-        },
-        "required": [
-          "providerId",
-          "cards"
-        ]
-      },
-      "BookingPriceRequestDto": {
-        "type": "object",
-        "properties": {
-          "activityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "resourceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "minutes": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 480
-          },
-          "addOns": {
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BookingAddOnReqDto"
-            }
-          },
-          "courts": {
-            "minItems": 1,
-            "maxItems": 8,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BookingCourtReqDto"
-            }
-          },
-          "benefitCards": {
-            "$ref": "#/components/schemas/BenefitCardsReqDto"
-          },
-          "discountCode": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          },
-          "voucherCode": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          },
-          "passId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "activityId",
-          "startsAt",
-          "minutes"
-        ]
-      },
       "Currency": {
         "type": "string",
         "enum": [
@@ -16922,7 +16819,7 @@
           "remainingAfterMinor"
         ]
       },
-      "BookingPriceDto": {
+      "BookingPriceAnswerDto": {
         "type": "object",
         "properties": {
           "currency": {
@@ -17003,6 +16900,12 @@
           },
           "remainderMinor": {
             "type": "integer"
+          },
+          "priced": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "required": [
@@ -17017,7 +16920,171 @@
           "discount",
           "pass",
           "voucher",
-          "remainderMinor"
+          "remainderMinor",
+          "priced"
+        ]
+      },
+      "UnpricedReason": {
+        "type": "string",
+        "enum": [
+          "no_price_list",
+          "no_price_row",
+          "no_price"
+        ]
+      },
+      "UnpricedQuoteDto": {
+        "type": "object",
+        "properties": {
+          "priced": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnpricedReason"
+              }
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "minute": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "priced",
+          "reason",
+          "date",
+          "minute"
+        ]
+      },
+      "BookingAddOnReqDto": {
+        "type": "object",
+        "properties": {
+          "addOnId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "addOnId",
+          "quantity"
+        ]
+      },
+      "BookingCourtReqDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddOnReqDto"
+            }
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          }
+        },
+        "required": [
+          "resourceId",
+          "addOns"
+        ]
+      },
+      "BenefitCardsReqDto": {
+        "type": "object",
+        "properties": {
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cards": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          }
+        },
+        "required": [
+          "providerId",
+          "cards"
+        ]
+      },
+      "BookingPriceRequestDto": {
+        "type": "object",
+        "properties": {
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingAddOnReqDto"
+            }
+          },
+          "courts": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingCourtReqDto"
+            }
+          },
+          "benefitCards": {
+            "$ref": "#/components/schemas/BenefitCardsReqDto"
+          },
+          "discountCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "voucherCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "passId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "activityId",
+          "startsAt",
+          "minutes"
         ]
       },
       "HoldItemDto": {
@@ -17172,6 +17239,104 @@
           "minutes",
           "id",
           "resource"
+        ]
+      },
+      "BookingPriceDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Currency"
+              }
+            ]
+          },
+          "totalMinor": {
+            "type": "integer"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingLineDto"
+            }
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingVatDto"
+            }
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "courts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingCourtPriceDto"
+            }
+          },
+          "checkout": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingCheckoutDto"
+              }
+            ]
+          },
+          "benefit": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingBenefitPriceDto"
+              }
+            ]
+          },
+          "discount": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingDiscountPriceDto"
+              }
+            ]
+          },
+          "pass": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutPassDto"
+              }
+            ]
+          },
+          "voucher": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingVoucherPriceDto"
+              }
+            ]
+          },
+          "remainderMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "totalMinor",
+          "lines",
+          "vat",
+          "fingerprint",
+          "courts",
+          "checkout",
+          "benefit",
+          "discount",
+          "pass",
+          "voucher",
+          "remainderMinor"
         ]
       },
       "ChargeUnit": {
@@ -24023,60 +24188,6 @@
           "vatRateBp"
         ]
       },
-      "QuoteAddOnReqDto": {
-        "type": "object",
-        "properties": {
-          "addOnId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "quantity": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 20
-          }
-        },
-        "required": [
-          "addOnId",
-          "quantity"
-        ]
-      },
-      "QuoteRequestDto": {
-        "type": "object",
-        "properties": {
-          "activityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "resourceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "minutes": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 480
-          },
-          "addOns": {
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/QuoteAddOnReqDto"
-            }
-          }
-        },
-        "required": [
-          "activityId",
-          "resourceId",
-          "startsAt",
-          "minutes",
-          "addOns"
-        ]
-      },
       "QuoteAppliedGroupDto": {
         "type": "object",
         "properties": {
@@ -24141,6 +24252,12 @@
       "QuoteDto": {
         "type": "object",
         "properties": {
+          "priced": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "currency": {
             "allOf": [
               {
@@ -24205,6 +24322,7 @@
           }
         },
         "required": [
+          "priced",
           "currency",
           "totalMinor",
           "regularTotalMinor",
@@ -24216,34 +24334,27 @@
           "quotedAt"
         ]
       },
-      "QuoteCourtReqDto": {
+      "QuoteAddOnReqDto": {
         "type": "object",
         "properties": {
-          "resourceId": {
+          "addOnId": {
             "type": "string",
             "format": "uuid"
           },
-          "addOns": {
-            "maxItems": 30,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/QuoteAddOnReqDto"
-            }
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
           }
         },
         "required": [
-          "resourceId",
-          "addOns"
+          "addOnId",
+          "quantity"
         ]
       },
-      "DeskQuoteRequestDto": {
+      "QuoteRequestDto": {
         "type": "object",
         "properties": {
-          "customerProfileId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
           "activityId": {
             "type": "string",
             "format": "uuid"
@@ -24267,21 +24378,14 @@
             "items": {
               "$ref": "#/components/schemas/QuoteAddOnReqDto"
             }
-          },
-          "courts": {
-            "minItems": 1,
-            "maxItems": 8,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/QuoteCourtReqDto"
-            }
           }
         },
         "required": [
-          "customerProfileId",
           "activityId",
+          "resourceId",
           "startsAt",
-          "minutes"
+          "minutes",
+          "addOns"
         ]
       },
       "DeskQuoteCourtDto": {
@@ -24332,6 +24436,12 @@
       "DeskQuoteDto": {
         "type": "object",
         "properties": {
+          "priced": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "currency": {
             "allOf": [
               {
@@ -24402,6 +24512,7 @@
           }
         },
         "required": [
+          "priced",
           "currency",
           "totalMinor",
           "regularTotalMinor",
@@ -24412,6 +24523,74 @@
           "fingerprint",
           "quotedAt",
           "courts"
+        ]
+      },
+      "QuoteCourtReqDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAddOnReqDto"
+            }
+          }
+        },
+        "required": [
+          "resourceId",
+          "addOns"
+        ]
+      },
+      "DeskQuoteRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerProfileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "activityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 480
+          },
+          "addOns": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteAddOnReqDto"
+            }
+          },
+          "courts": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteCourtReqDto"
+            }
+          }
+        },
+        "required": [
+          "customerProfileId",
+          "activityId",
+          "startsAt",
+          "minutes"
         ]
       },
       "PriceListStatus": {
@@ -25050,14 +25229,6 @@
           "startMinute",
           "minutes",
           "groupId"
-        ]
-      },
-      "UnpricedReason": {
-        "type": "string",
-        "enum": [
-          "no_price_list",
-          "no_price_row",
-          "no_price"
         ]
       },
       "PricePreviewDto": {

@@ -4,7 +4,6 @@ import {
   ApiConflictResponse,
   ApiExtraModels,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger'
@@ -14,12 +13,23 @@ import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
 import { DESK_QUOTES_PATH, PRICING_PATH, QUOTES_PATH, QUOTES_TAG } from '../config'
 import { PricingQuoteService } from './pricing-quote.service'
-import { DeskQuoteDto, DeskQuoteRequestDto, QUOTE_LINE_DTOS, QuoteDto, QuoteRequestDto } from './quotes.dto'
+import {
+  DeskQuoteDto,
+  DeskQuoteRequestDto,
+  pricedOrUnpriced,
+  QUOTE_LINE_DTOS,
+  QuoteDto,
+  QuoteRequestDto,
+  UnpricedQuoteDto,
+} from './quotes.dto'
 
-/** Both routes answer alike: a quote (the desk's also per court), or 400 / 404 / 409 (unpriced, archived) / 503 (suspended centre). */
+/**
+ * Both routes answer alike: a quote (the desk's also per court) or that the time has no price, or 400 / 404 / 409
+ * (archived) / 503 (suspended centre).
+ */
 const QuoteResponses = (type: ClassType<QuoteDto>) =>
   applyDecorators(
-    ApiOkResponse({ type }),
+    pricedOrUnpriced(type),
     ApiBadRequestResponse({ type: ErrorDto }),
     ApiNotFoundResponse({ type: ErrorDto }),
     ApiConflictResponse({ type: ErrorDto }),
@@ -40,14 +50,14 @@ export class QuotesController {
 
   @Post(QUOTES_PATH)
   @QuoteResponses(QuoteDto)
-  quote(@Body() body: QuoteRequestDto): Promise<QuoteDto> {
+  quote(@Body() body: QuoteRequestDto): Promise<QuoteDto | UnpricedQuoteDto> {
     return this.quoteService.quoteOnline(body)
   }
 
   @Access.staff(StaffRoleEnum.RECEPTION)
   @Post(DESK_QUOTES_PATH)
   @QuoteResponses(DeskQuoteDto)
-  deskQuote(@Body() body: DeskQuoteRequestDto): Promise<DeskQuoteDto> {
+  deskQuote(@Body() body: DeskQuoteRequestDto): Promise<DeskQuoteDto | UnpricedQuoteDto> {
     return this.quoteService.quoteAtDesk(body)
   }
 }

@@ -8,8 +8,18 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedIdentities, TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { PRICING_IDS, seedPricing } from '../../prisma/seed/pricing.seed'
-import { ACTIVITIES_PATH, BOOKING_PATH, DAY_PATH, DAYS_PATH, PRICE_PATH, SLOTS_PATH } from '../../src/booking/config'
+import {
+  ACTIVITIES_PATH,
+  BOOKING_PATH,
+  BOOKINGS_PATH,
+  DAY_PATH,
+  DAYS_PATH,
+  PRICE_PATH,
+  RECEPTION_PATH,
+  SLOTS_PATH,
+} from '../../src/booking/config'
 import { fromLocalDate, instantAt } from '../../src/catalogue/availability/local-time'
+import { CustomLogger } from '../../src/logging/logger.service'
 import { createBffDocument } from '../../src/openapi'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { postLedger } from '../../src/sales/ledger/posting'
@@ -889,6 +899,90 @@ describe('BookingAvailabilityController', () => {
       await expectOptionalSignIn(app, 'post', centreUrl('jih', PRICE))
     })
 
+    describe('a time without a price: Tenis Kurt 1 Út 3. 11. 10:00 has no list in the pricing seed', () => {
+      const TENIS_KURT_1 = 'ca7a0000-0000-4000-8000-000000020013'
+      const unpriced = {
+        activityId: ACT.tenis,
+        startsAt: iso(TUE, '10:00'),
+        minutes: 60,
+      }
+      const single = { ...unpriced, resourceId: TENIS_KURT_1, addOns: [] }
+      const refusal = {
+        statusCode: 409,
+        code: 'PRICE_UNAVAILABLE',
+        message: 'This time has no price.',
+        details: ['no_price_list', TUE, '600'],
+      }
+      const warnings = () => jest.spyOn(app.get(CustomLogger), 'warn')
+
+      it.each([
+        ['a guest', undefined],
+        ['a customer', 'test-customer'],
+      ] as const)('the preview answers %s 200 with its reason and logs no warning', async (_who, identity) => {
+        const warn = warnings()
+        try {
+          const res = await price(single, identity).expect(200)
+          expect(res.body).toEqual({ priced: false, reason: 'no_price_list', date: TUE, minute: 600 })
+          expect(warn).not.toHaveBeenCalled()
+        } finally {
+          warn.mockRestore()
+        }
+      })
+
+      it('names the time of a selection where only a later court has none, in the courts form', async () => {
+        const courts = [
+          { resourceId: 'ca7a0000-0000-4000-8000-000000020015', addOns: [] },
+          { resourceId: TENIS_KURT_1, addOns: [] },
+        ]
+        const res = await price({ ...unpriced, courts }).expect(200)
+        expect(res.body).toMatchObject({ priced: false, reason: 'no_price_list', date: TUE })
+      })
+
+      it('a priced answer says so', async () => {
+        expect((await price(squash()).expect(200)).body.priced).toBe(true)
+      })
+
+      it('a hold of that time still answers 409 PRICE_UNAVAILABLE, and logs it', async () => {
+        const warn = warnings()
+        // Otherwise the prepayment gate answers before the price is asked.
+        await onJih((tx) => tx.activity.update({ where: { id: ACT.tenis }, data: { payLaterAllowed: true } }))
+        try {
+          const res = await request(app.getHttpServer())
+            .post(centreUrl('jih', `/${BOOKINGS_PATH}`))
+            .set(getAuthHeader('test-customer'))
+            .send({ ...unpriced, resourceIds: [TENIS_KURT_1] })
+          expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: refusal })
+          expect(warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'RESPONSE_ERROR' }))
+        } finally {
+          warn.mockRestore()
+          await onJih((tx) => tx.activity.update({ where: { id: ACT.tenis }, data: { payLaterAllowed: false } }))
+        }
+      })
+
+      it('a desk create on that time still answers 409 PRICE_UNAVAILABLE', async () => {
+        const res = await request(app.getHttpServer())
+          .post(centreUrl('jih', `/${RECEPTION_PATH}/${BOOKINGS_PATH}`))
+          .set(getAuthHeader('test-reception'))
+          .send({
+            ...single,
+            customerProfileId: PEOPLE_IDS.jihCustomer,
+            payment: 'at_desk',
+            expectedFingerprint: 'a'.repeat(64),
+          })
+        expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: refusal })
+      })
+
+      it('an archived activity is still a refusal, not an unpriced answer', async () => {
+        await onJih((tx) => tx.activity.update({ where: { id: ACT.tenis }, data: { archivedAt: new Date() } }))
+        try {
+          const res = await price(single).expect(409)
+          expect(res.body.code).toBe('CATALOGUE_ITEM_ARCHIVED')
+        } finally {
+          await onJih((tx) => tx.activity.update({ where: { id: ACT.tenis }, data: { archivedAt: null } }))
+        }
+      })
+    })
+
     it('prices a guest by Všichni with every field and no checkout', async () => {
       const res = await price(squash({ addOns: [{ addOnId: RAKETA, quantity: 1 }] })).expect(200)
       const lines = [
@@ -918,6 +1012,7 @@ describe('BookingAvailabilityController', () => {
         },
       ]
       expect(res.body).toEqual({
+        priced: true,
         currency: 'CZK',
         totalMinor: 45_000,
         lines,

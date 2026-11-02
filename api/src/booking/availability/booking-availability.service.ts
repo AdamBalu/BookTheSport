@@ -20,7 +20,7 @@ import {
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { ownProfileId } from '../../customer/own-profile'
-import { PricingQuoteService } from '../../pricing/quotes/pricing-quote.service'
+import { PricingQuoteService, UnpricedQuoteDto } from '../../pricing/quotes/pricing-quote.service'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { CodeGate, GatedDiscount } from '../../products/codes/code-gate.service'
 import { discountLabelOf } from '../../products/discounts/discount-inputs'
@@ -40,6 +40,7 @@ import {
   BookingDayQuery,
   BookingDaysDto,
   BookingDaysQuery,
+  BookingPriceAnswerDto,
   BookingPriceDto,
   BookingPriceRequestDto,
   BookingSlotsDto,
@@ -225,12 +226,16 @@ export class BookingAvailabilityService {
   }
 
   /**
-   * `POST /booking/price`: one quote per court for the caller's groups with online add-ons only (pricing's errors pass
-   * through; availability is not checked), the courts in display order, what the caller can finish it with (BKG-5,
-   * design §7.2, §18.3), what the asked cards would cover (benefit-cards design §2.4; a guest gets none) and what a code
-   * takes off (passes design §2.5; a guest's is a 401).
+   * `POST /booking/price`: one quote per court for the caller's groups with online add-ons only (a time without a price
+   * is the answer, pricing's other errors pass through; availability is not checked), the courts in display order, what
+   * the caller can finish it with (BKG-5, design §7.2, §18.3), what the asked cards would cover (benefit-cards design
+   * §2.4; a guest gets none) and what a code takes off (passes design §2.5; a guest's is a 401).
    */
-  async getPrice(body: BookingPriceRequestDto, ip: string): Promise<BookingPriceDto> {
+  getPrice(body: BookingPriceRequestDto, ip: string): Promise<BookingPriceAnswerDto | UnpricedQuoteDto> {
+    return this.pricing.orUnpriced(async () => Object.assign(await this.priceOf(body, ip), { priced: true as const }))
+  }
+
+  private async priceOf(body: BookingPriceRequestDto, ip: string): Promise<BookingPriceDto> {
     const calendar = await this.calendar()
     const { profileId } = calendar
     if (profileId === null && (body.passId !== undefined || body.voucherCode !== undefined)) throw this.noProfile()
