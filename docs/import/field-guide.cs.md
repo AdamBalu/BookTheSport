@@ -408,7 +408,7 @@ Sloupec | Typ | Povinný | Popis
 
 ## debts.csv
 
-Co zákazníci dluží. Nepovinný soubor. Vadný řádek zastaví import. Tato verze ho zatím nedokáže nahrát.
+Co zákazníci dluží. Nepovinný soubor. Vadný řádek zastaví import.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---
@@ -423,7 +423,7 @@ Sloupec | Typ | Povinný | Popis
 
 ## credit_balances.csv
 
-Kredit zákazníků k datu převodu. Nepovinný soubor. Vadný řádek zastaví import. Tato verze ho zatím nedokáže nahrát.
+Kredit zákazníků k datu převodu. Nepovinný soubor. Vadný řádek zastaví import.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---

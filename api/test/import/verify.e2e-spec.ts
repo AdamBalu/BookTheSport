@@ -77,7 +77,12 @@ describe('Import: verify', () => {
       expect([...new Set(lines.map(({ check }) => check))].sort()).toEqual([
         'accounts_created',
         'counts',
+        'credit_amount',
+        'credit_of_erased',
+        'credit_per_account',
         'customers_control',
+        'debts_amount',
+        'debts_per_row',
         'equity_identity',
         'future_bookings',
         'future_bookings_amount',
@@ -97,7 +102,7 @@ describe('Import: verify', () => {
           .filter(({ check }) => check === 'not_loaded')
           .map(({ file }) => file)
           .sort(),
-      ).toEqual(['credit_balances', 'debts', 'gift_vouchers', 'passes'])
+      ).toEqual(['gift_vouchers', 'passes'])
       expect(new Set(spotCheckIds).size).toBe(20)
       const batch = await onCentre(centre, (tx) => tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }))
       expect(batch.verifiedAt).toEqual(expect.any(Date))

@@ -93,7 +93,7 @@ const DUE_PART_SELECT = {
     select: {
       dueParts: { where: { purpose: DuePartPurpose.fee }, select: { id: true }, orderBy: { seq: 'asc' } },
       lines: {
-        where: { kind: { in: [...FEE_LINE_KINDS] } },
+        where: { OR: [{ kind: { in: [...FEE_LINE_KINDS] } }, { kind: OrderLineKind.imported, bookingId: null }] },
         select: { kind: true, bookingId: true, amountMinor: true, label: true },
         orderBy: { id: 'asc' },
       },
@@ -343,10 +343,13 @@ export class CustomerBookingsReader {
     if (part.purpose === DuePartPurpose.charge) {
       const [only, ...others] = part.order.bookings
       const onlyId = only !== undefined && others.length === 0 ? only.id : null
-      return { kind: 'charge', bookingId: owingBookingId ?? onlyId, line: null }
+      // An imported debt naming no booking: its order holds that one line, and the source's label is all it can say.
+      const line = part.order.lines.find((l) => l.kind === OrderLineKind.imported) ?? null
+      return { kind: 'charge', bookingId: owingBookingId ?? onlyId, line }
     }
     const index = part.order.dueParts.findIndex((p) => p.id === part.id)
-    const line = part.order.lines[index] ?? part.order.lines.at(-1) ?? null
+    const feeLines = part.order.lines.filter((l) => l.kind !== OrderLineKind.imported)
+    const line = feeLines[index] ?? feeLines.at(-1) ?? null
     return {
       kind: line?.kind === OrderLineKind.no_show_fee ? 'no_show_fee' : 'cancellation_fee',
       bookingId: line?.bookingId ?? null,

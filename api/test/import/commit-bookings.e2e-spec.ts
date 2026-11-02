@@ -8,6 +8,7 @@ import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { CANCEL_PATH, CHECK_IN_PATH, MOVE_PATH, MOVE_PREVIEW_PATH } from '../../src/booking/config'
 import { ImportCliModule } from '../../src/import/cli/import-cli.module'
 import { ImportDb } from '../../src/import/db/import-db.service'
+import { DEBT_SEQ_FROM } from '../../src/import/steps/booking-mapping'
 import { DESK_QUOTES_PATH, PRICING_PATH } from '../../src/pricing/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { defaultNumberSeriesRows } from '../../src/sales/billing/default-number-series'
@@ -460,7 +461,8 @@ describe('Commit: bookings, visits and past payments', () => {
                    JOIN ledger_account a ON a.id = e.account_id
                    WHERE e.centre_id = $1::uuid AND t.kind = 'imported_settlement' AND a.kind = 'order') AS settled,
                   (SELECT count(*)::int FROM sales_order_due_part p WHERE p.centre_id = $1::uuid AND NOT EXISTS
-                    (SELECT 1 FROM booking b WHERE b.order_id = p.order_id AND b.origin = 'imported')) AS history_parts`,
+                    (SELECT 1 FROM booking b WHERE b.order_id = p.order_id AND b.origin = 'imported')
+                    AND p.seq < ${String(DEBT_SEQ_FROM)}) AS history_parts`,
           centre.id,
         )
         expect(row).toMatchObject({ lonely: 0, eventless: 0, history_parts: 0 })
@@ -471,7 +473,8 @@ describe('Commit: bookings, visits and past payments', () => {
       })
       const { unbalanced, equity } = (await ledgerOf(centre)) ?? { unbalanced: -1, equity: -1 }
       expect(unbalanced).toBe(0)
-      expect(equity).toBe(settled)
+      // What the fixture's credit and debts add: 22 135,50 Kč of credit less 5 950 Kč of debts (design §7.2).
+      expect(equity).toBe(settled + 2_213_550 - 595_000)
       expect(equity).toBeGreaterThan(0)
     }, 300_000)
   })

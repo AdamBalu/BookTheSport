@@ -1,7 +1,7 @@
 import { deltaPosting, postOpening } from '../../sales/ledger/opening-postings'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { TenantTx } from '../db/import-db.service'
-import { AMOUNT, ENDED_STATUSES, ENDS_AT, PAY_LATER, STARTS_AT, STORED_STATUS } from './booking-mapping'
+import { AMOUNT, DEBT_SEQ_FROM, ENDED_STATUSES, ENDS_AT, PAY_LATER, STARTS_AT, STORED_STATUS } from './booking-mapping'
 import { StepContext, StepCounts } from './step.types'
 import { addCounts, cell, inChunk, intCell, resolvedTarget, STAGING } from './step-sql'
 
@@ -27,11 +27,11 @@ interface WantedMoney {
 
 const bySameOrder = (a: WantedMoney, b: WantedMoney): number => a.orderId.localeCompare(b.orderId)
 
-/** The charge part of each order. There is one: the debts of I14 add parts of their own only after it. */
+/** The charge part of each order. A debt's part is another, from `DEBT_SEQ_FROM`. */
 export const chargePartsOf = async (tx: TenantTx, orderIds: readonly string[]): Promise<Map<string, string>> => {
   const rows = await tx.$queryRawUnsafe<{ order_id: string; id: string }[]>(
     `SELECT DISTINCT ON (order_id) order_id::text, id::text FROM sales_order_due_part
-     WHERE order_id = ANY($1::uuid[]) AND purpose = 'charge' ORDER BY order_id, seq`,
+     WHERE order_id = ANY($1::uuid[]) AND purpose = 'charge' AND seq < ${String(DEBT_SEQ_FROM)} ORDER BY order_id, seq`,
     orderIds,
   )
   return new Map(rows.map((row) => [row.order_id, row.id]))
@@ -63,7 +63,8 @@ export const writeChargeParts = async (tx: TenantTx, orderIds: readonly string[]
   const updated = await tx.$executeRawUnsafe(
     `UPDATE sales_order_due_part p SET amount_minor = t.amount, due_at = t.due_at, updated_at = now()
      FROM (${totals}) t
-     WHERE p.id = (SELECT c.id FROM sales_order_due_part c WHERE c.order_id = t.order_id AND c.purpose = 'charge'
+     WHERE p.id = (SELECT c.id FROM sales_order_due_part c
+                   WHERE c.order_id = t.order_id AND c.purpose = 'charge' AND c.seq < ${String(DEBT_SEQ_FROM)}
                    ORDER BY c.seq LIMIT 1)
        AND (p.amount_minor <> t.amount OR p.due_at <> t.due_at)`,
     orderIds,
@@ -72,24 +73,30 @@ export const writeChargeParts = async (tx: TenantTx, orderIds: readonly string[]
   const inserted = await tx.$executeRawUnsafe(
     `INSERT INTO sales_order_due_part (id, centre_id, order_id, seq, purpose, amount_minor, due_at, updated_at)
      SELECT gen_random_uuid(), t.centre_id, t.order_id,
-            (SELECT coalesce(max(c.seq), 0) + 1 FROM sales_order_due_part c WHERE c.order_id = t.order_id),
+            (SELECT coalesce(max(c.seq), 0) + 1 FROM sales_order_due_part c
+             WHERE c.order_id = t.order_id AND c.seq < ${String(DEBT_SEQ_FROM)}),
             'charge'::due_part_purpose, t.amount, t.due_at, now()
      FROM (${totals}) t
-     WHERE NOT EXISTS (SELECT 1 FROM sales_order_due_part c WHERE c.order_id = t.order_id AND c.purpose = 'charge')`,
+     WHERE NOT EXISTS (SELECT 1 FROM sales_order_due_part c
+                       WHERE c.order_id = t.order_id AND c.purpose = 'charge' AND c.seq < ${String(DEBT_SEQ_FROM)})`,
     orderIds,
     TOTAL_LINE_KINDS,
   )
   return updated + inserted
 }
 
-/** Design §7.3, `endedOrderWhere`: `cancelled` once every booking has ended with no fee part, else `open`; never `settled`. */
+/**
+ * Design §7.3, `endedOrderWhere`: `cancelled` once every booking has ended with no fee part, else `open`; never `settled`. An order
+ * holding a debt stays `open`, whatever its bookings did.
+ */
 export const settleOrderStatus = (tx: TenantTx, orderIds: readonly string[]): Promise<number> =>
   tx.$executeRawUnsafe(
     `UPDATE sales_order o SET status = next.status, updated_at = now()
      FROM (
        SELECT i.id, (CASE WHEN NOT EXISTS (SELECT 1 FROM booking b WHERE b.order_id = i.id
                                            AND b.status NOT IN ('cancelled', 'expired', 'no_show'))
-                           AND NOT EXISTS (SELECT 1 FROM sales_order_due_part p WHERE p.order_id = i.id AND p.purpose = 'fee')
+                           AND NOT EXISTS (SELECT 1 FROM sales_order_due_part p WHERE p.order_id = i.id
+                                           AND (p.purpose = 'fee' OR p.seq >= ${String(DEBT_SEQ_FROM)}))
                           THEN 'cancelled' ELSE 'open' END)::order_status AS status
        FROM sales_order i WHERE i.id = ANY($1::uuid[])) next
      WHERE o.id = next.id AND o.status <> next.status`,

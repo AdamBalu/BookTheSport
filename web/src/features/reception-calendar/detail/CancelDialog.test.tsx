@@ -27,7 +27,14 @@ const withCancel = (extra: Partial<StaffCancelPreviewDto>): ReceptionBookingDto 
       refundAllowed: true,
       refundCreditAllowed: true,
       refundTarget: 'original_method',
-      refundSplit: { gatewayMinor: 12000, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
+      refundSplit: {
+        gatewayMinor: 12000,
+        cashMinor: 8000,
+        terminalMinor: 0,
+        voucherMinor: 0,
+        creditMinor: 0,
+        importedMinor: 0,
+      },
       ...extra,
     },
   },
@@ -94,7 +101,14 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
         waivable: true,
         refundIfWaivedMinor: 5000,
         passUsesReturnedIfWaived: 1,
-        refundSplitIfWaived: { gatewayMinor: 0, cashMinor: 5000, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
+        refundSplitIfWaived: {
+          gatewayMinor: 0,
+          cashMinor: 5000,
+          terminalMinor: 0,
+          voucherMinor: 0,
+          creditMinor: 0,
+          importedMinor: 0,
+        },
       }),
     )
     await user.click(inside.getByRole('switch', { name: 'Waive the fee' }))
@@ -107,7 +121,14 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
     const { inside, user } = openCancel(
       withCancel({
         refundMinor: 37000,
-        refundSplit: { gatewayMinor: 17000, cashMinor: 0, terminalMinor: 0, voucherMinor: 20000, creditMinor: 0 },
+        refundSplit: {
+          gatewayMinor: 17000,
+          cashMinor: 0,
+          terminalMinor: 0,
+          voucherMinor: 20000,
+          creditMinor: 0,
+          importedMinor: 0,
+        },
       }),
     )
     expect(inside.getByText(/CZK\s170 to the card/u)).toBeInTheDocument()
@@ -123,7 +144,14 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
       withCancel({
         refundMinor: 40000,
         refundTarget: 'credit',
-        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 40000, creditMinor: 0 },
+        refundSplit: {
+          gatewayMinor: 0,
+          cashMinor: 0,
+          terminalMinor: 0,
+          voucherMinor: 40000,
+          creditMinor: 0,
+          importedMinor: 0,
+        },
       }),
     )
     expect(inside.getByText(/CZK\s400 goes back on the voucher\./u)).toBeInTheDocument()
@@ -139,7 +167,14 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
   it('the voucher has expired since: credit, and nothing to choose', () => {
     const { inside } = openCancel(
       withCancel({
-        refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 20000 },
+        refundSplit: {
+          gatewayMinor: 0,
+          cashMinor: 0,
+          terminalMinor: 0,
+          voucherMinor: 0,
+          creditMinor: 20000,
+          importedMinor: 0,
+        },
       }),
     )
     expect(inside.getByText(/CZK\s200 to the customer’s credit/u)).toBeInTheDocument()
@@ -152,7 +187,14 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
         feeMinor: 5000,
         waivable: true,
         refundMinor: 15000,
-        refundSplit: { gatewayMinor: 15000, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
+        refundSplit: {
+          gatewayMinor: 15000,
+          cashMinor: 0,
+          terminalMinor: 0,
+          voucherMinor: 0,
+          creditMinor: 0,
+          importedMinor: 0,
+        },
         refundIfWaivedMinor: 37000,
         refundSplitIfWaived: {
           gatewayMinor: 17000,
@@ -160,6 +202,7 @@ describe('a pass and a voucher in the dialogs (G-V11)', () => {
           terminalMinor: 0,
           voucherMinor: 20000,
           creditMinor: 0,
+          importedMinor: 0,
         },
       }),
     )
@@ -201,7 +244,14 @@ describe('the refund section (G-P3)', () => {
   it('credit-paid money: the split names what goes to credit whatever the target', () => {
     const { inside } = openCancel(
       withCancel({
-        refundSplit: { gatewayMinor: 0, cashMinor: 8000, terminalMinor: 0, voucherMinor: 0, creditMinor: 12000 },
+        refundSplit: {
+          gatewayMinor: 0,
+          cashMinor: 8000,
+          terminalMinor: 0,
+          voucherMinor: 0,
+          creditMinor: 12000,
+          importedMinor: 0,
+        },
       }),
     )
 
@@ -299,7 +349,14 @@ describe('the refund section (G-P3)', () => {
       refundMinor: 20000,
       refundAllowed: true,
       refundCreditAllowed: true,
-      refundSplit: { gatewayMinor: 0, cashMinor: 20000, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
+      refundSplit: {
+        gatewayMinor: 0,
+        cashMinor: 20000,
+        terminalMinor: 0,
+        voucherMinor: 0,
+        creditMinor: 0,
+        importedMinor: 0,
+      },
     })
     const booking = { ...paid, actions: { ...paid.actions, noShow: started } }
     const seen = { 'no-show': [], cancel: [], 'move-preview': [], move: [] } as Record<string, unknown[]>

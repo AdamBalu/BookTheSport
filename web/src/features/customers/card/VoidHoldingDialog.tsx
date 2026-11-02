@@ -59,7 +59,7 @@ const Body = ({ open, customerId, customerName, target, onClose }: BodyProps) =>
   const membership = target.kind === 'membership'
   const finished = refusal !== null
   const { preview } = holding
-  const split = preview ? { ...preview.refundSplit, voucherMinor: 0 } : null
+  const split = preview ? { ...preview.refundSplit, voucherMinor: 0, importedMinor: 0 } : null
   const waiting = useSkeletonHold(holding.reading.isPending)
   const form = () => {
     if (waiting)

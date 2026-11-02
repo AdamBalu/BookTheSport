@@ -6,9 +6,11 @@ import { bookingsStep } from './bookings'
 import { centreSettingsStep } from './centre-settings'
 import { companyStep } from './company'
 import { consentsStep } from './consents'
+import { creditBalancesStep } from './credit-balances'
 import { customerGroupsStep } from './customer-groups'
 import { customerNotesStep } from './customer-notes'
 import { customersStep } from './customers'
+import { debtsStep } from './debts'
 import { groupMembershipsStep } from './group-memberships'
 import { numberSeriesStep } from './number-series'
 import { closuresStep, openingExceptionsStep, openingHoursStep } from './opening-hours'
@@ -41,6 +43,8 @@ export const IMPORT_STEPS: readonly ImportStep[] = [
   groupMembershipsStep,
   bookingsStep,
   visitsStep,
+  debtsStep,
+  creditBalancesStep,
   pastPaymentsStep,
   billingDocumentsStep,
 ]

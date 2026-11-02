@@ -45,6 +45,7 @@ export type CheckCode =
   | 'MEMBERSHIP_OVERLAP'
   | 'BOOKING_OVERLAP'
   | 'ORDER_OF_TWO_CUSTOMERS'
+  | 'DEBT_BOOKING_INVALID'
   // Against what is live (plan M8, design §5.3, §5.4, §8.1).
   | 'CUSTOMER_NUMBER_TAKEN'
   | 'BOOKING_OVERLAP_LIVE'

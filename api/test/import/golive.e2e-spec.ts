@@ -1,6 +1,8 @@
 import { INestApplication, INestApplicationContext } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { Workbook } from 'exceljs'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import request from 'supertest'
 
 import { seedIdentities } from '../../prisma/seed/identities.seed'
@@ -69,10 +71,11 @@ describe('Import: golive', () => {
     (await db.centre.findUniqueOrThrow({ where: { id: centre.id }, select: { status: true } })).status
 
   /** Loaded, verified and reviewed: the gate has nothing to say. */
-  const ready = async (customers = 5) => {
+  const ready = async (customers = 5, change?: (dir: string) => void) => {
     const centre = await freshCentre(db)
     const dir = harness.remember(miniFixture(customers))
     changeManifest(dir, { controlTotals: {} })
+    change?.(dir)
     const { batchId } = await harness.commitFolder(centre, dir)
     await reviewedByAdmin(db, centre.id)
     const { differences } = await harness.verify(batchId)
@@ -170,7 +173,9 @@ describe('Import: golive', () => {
       }
 
       it('names the module and its figures; settled, the gate passes with the module still off', async () => {
-        const { centre } = await ready()
+        const { centre } = await ready(5, (dir) => {
+          rmSync(join(dir, 'credit_balances.csv'))
+        })
         await setFlags(centre, { moduleCredit: false })
         await refusedFor(centre, 'MODULE_OFF_LIVE')
         await expect(open(centre)).rejects.toMatchObject({

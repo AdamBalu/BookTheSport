@@ -408,7 +408,7 @@ Column | Type | Required | Description
 
 ## debts.csv
 
-What customers owe. Optional file. A bad row stops the import. This version cannot load it yet.
+What customers owe. Optional file. A bad row stops the import.
 
 Column | Type | Required | Description
 --- | --- | --- | ---
@@ -423,7 +423,7 @@ Column | Type | Required | Description
 
 ## credit_balances.csv
 
-Customers' credit at the move. Optional file. A bad row stops the import. This version cannot load it yet.
+Customers' credit at the move. Optional file. A bad row stops the import.
 
 Column | Type | Required | Description
 --- | --- | --- | ---

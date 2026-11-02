@@ -114,6 +114,7 @@ export class BookingPassService {
     const part = await tx.orderDuePart.findFirstOrThrow({
       where: { orderId: row.orderId, purpose: DuePartPurpose.charge, deletedAt: null },
       select: { id: true },
+      orderBy: { seq: 'asc' },
     })
     const coverage = await this.tenders.apply(
       tx,

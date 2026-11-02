@@ -23,7 +23,7 @@ const raw = (minor: number) => formatMoney(minor, 'CZK', 'en')
 const plain = (minor: number) => raw(minor).replace(/\s/g, ' ')
 const paid = { state: 'paid', payLater: false, settledMinor: 37000, outstandingMinor: 0 } as const
 const unpaid = { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 37000 } as const
-const noSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 }
+const noSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0, importedMinor: 0 }
 const FUTURE = { startsAt: '2099-01-01T09:00:00.000Z', endsAt: '2099-01-01T10:00:00.000Z', date: '2099-01-01' }
 
 const renderDetail = (booking: MyBookingDto, online = true) => {

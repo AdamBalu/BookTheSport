@@ -9,7 +9,14 @@ const API = 'http://localhost/api/reception/bookings'
 
 export const CUSTOMER_ID = 'c0000000-0000-4000-8000-0000000000e1'
 
-const noRefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 }
+const noRefundSplit = {
+  gatewayMinor: 0,
+  cashMinor: 0,
+  terminalMinor: 0,
+  voucherMinor: 0,
+  creditMinor: 0,
+  importedMinor: 0,
+}
 
 const noStrike: StrikePreviewDto = { ruleOn: true, adds: false, strikesAfter: 0, limitCount: 2, reachesLimit: false }
 export const strike: StrikePreviewDto = {

@@ -1,4 +1,6 @@
 import { INestApplicationContext } from '@nestjs/common'
+import { appendFileSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
@@ -109,13 +111,21 @@ describe('Commit: failure and resume', () => {
       }
     })
 
+  /** The fixture's first customers hold no debt, and a step with no rows never runs. */
+  const miniWithDebt = (): string => {
+    const dir = miniFixture(CUSTOMERS)
+    const first = readFileSync(join(dir, 'customers.csv'), 'utf8').split('\n')[1]?.split(',')[0] ?? ''
+    appendFileSync(join(dir, 'debts.csv'), `D-RESUME,${first},,100.00,,2030-02-28T23:59,charge,Dluh\n`)
+    return dir
+  }
+
   beforeAll(async () => {
     ;({ context, db } = await createTestTaskContext(ImportCliModule))
     await seedCentres(db)
     await seedIdentities(db)
     harness = commitHarness(context, db)
     const centre = await freshCentre(db)
-    await harness.commitFolder(centre, harness.remember(miniFixture(CUSTOMERS)))
+    await harness.commitFolder(centre, harness.remember(miniWithDebt()))
     uninterrupted = await stateOf(centre.id)
   }, 240_000)
 
@@ -140,7 +150,7 @@ describe('Commit: failure and resume', () => {
   describe.each(IMPORT_STEPS.map((step) => [step.file, step] as const))('a failure in %s', (file, step) => {
     it('rolls its chunk back, leaves the batch failed, and resumes to the same state as an uninterrupted run', async () => {
       const centre = await freshCentre(db)
-      const { batchId, report } = await harness.prepare(centre, harness.remember(miniFixture(CUSTOMERS)))
+      const { batchId, report } = await harness.prepare(centre, harness.remember(miniWithDebt()))
       const input = { batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount }
       const real = step.commit.bind(step)
       // After the step's own writes, so the rollback is what is under test, not a failure before anything happened.
@@ -177,7 +187,7 @@ describe('Commit: failure and resume', () => {
 
   it('a process that died mid-run (status committing) resumes on its snapshot', async () => {
     const centre = await freshCentre(db)
-    const { batchId, report } = await harness.prepare(centre, harness.remember(miniFixture(CUSTOMERS)))
+    const { batchId, report } = await harness.prepare(centre, harness.remember(miniWithDebt()))
     const input = { batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount }
     const customers = IMPORT_STEPS.find((step) => step.file === 'customers')
     if (!customers) throw new Error('No customers step')
@@ -195,7 +205,7 @@ describe('Commit: failure and resume', () => {
 
   it('a re-check of a failed batch takes no second snapshot, and the next commit restarts harmlessly', async () => {
     const centre = await freshCentre(db)
-    const { batchId, report } = await harness.prepare(centre, harness.remember(miniFixture(CUSTOMERS)))
+    const { batchId, report } = await harness.prepare(centre, harness.remember(miniWithDebt()))
     const notes = IMPORT_STEPS.find((step) => step.file === 'customer_notes')
     if (!notes) throw new Error('No notes step')
     jest.spyOn(notes, 'commit').mockRejectedValueOnce(new Error('injected'))
@@ -216,7 +226,7 @@ describe('Commit: failure and resume', () => {
 
   it('a stale second process stops at its next chunk, leaving the batch to the run that took over', async () => {
     const centre = await freshCentre(db)
-    const { batchId, report } = await harness.prepare(centre, harness.remember(miniFixture(CUSTOMERS)))
+    const { batchId, report } = await harness.prepare(centre, harness.remember(miniWithDebt()))
     const importDb = context.get(ImportDb)
     const real = importDb.step.bind(importDb)
     let steps = 0
@@ -245,7 +255,7 @@ describe('Commit: failure and resume', () => {
 
   it('the session lock comes after the snapshot, so the snapshot claim never meets this commit (plan P9)', async () => {
     const centre = await freshCentre(db)
-    const { batchId, report } = await harness.prepare(centre, harness.remember(miniFixture(CUSTOMERS)))
+    const { batchId, report } = await harness.prepare(centre, harness.remember(miniWithDebt()))
     const order: string[] = []
     const lock = context.get<SessionLock>(SESSION_LOCK, { strict: false })
     const realRun = lock.run.bind(lock)

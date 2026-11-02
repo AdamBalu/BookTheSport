@@ -58,6 +58,8 @@ export interface RefundSplit {
   voucherMinor: number
   /** Goes to credit whatever the target says: credit money, a dead voucher's, money from the old system. */
   creditMinor: number
+  /** Of `creditMinor`, what was paid in the old system (data-migration design §7.4): the reason a dialog gives for it. */
+  importedMinor: number
 }
 
 /** What credit and the gateway settled on a booking, each net of what its refunds took back. */

@@ -60,6 +60,13 @@ export type ReconciliationCheck =
   | 'past_payments'
   | 'past_payments_amount'
   | 'ledger_unbalanced'
+  | 'credit_amount'
+  | 'credit_per_account'
+  | 'credit_of_erased'
+  | 'credit_control'
+  | 'debts_amount'
+  | 'debts_per_row'
+  | 'debts_control'
   | 'equity_identity'
   | 'no_participant'
   | 'no_self_person'
@@ -217,7 +224,14 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
       past_payments: 'Minulé platby, počet',
       past_payments_amount: 'Minulé platby, částka',
       ledger_unbalanced: 'Účetní transakce, které nedávají nulu',
-      equity_identity: 'Zaplaceno ve starém systému, účet migrace',
+      credit_amount: 'Kredit, částka',
+      credit_per_account: 'Kredit, účty s jinou částkou',
+      credit_of_erased: 'Kredit lidí tady vymazaných',
+      credit_control: 'Kredit podle starého systému',
+      debts_amount: 'Dluhy, částka',
+      debts_per_row: 'Dluhy s jinou částkou',
+      debts_control: 'Dluhy podle starého systému',
+      equity_identity: 'Peníze ze starého systému, účet migrace',
       no_participant: 'Rezervace bez účastníka',
       no_self_person: 'Profily bez vlastní osoby',
       outbox_created: 'Zprávy vzniklé importem',
@@ -241,7 +255,14 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
       past_payments: 'Past payments, count',
       past_payments_amount: 'Past payments, sum',
       ledger_unbalanced: 'Ledger transactions not summing to zero',
-      equity_identity: 'Paid in the old system, migration account',
+      credit_amount: 'Credit, sum',
+      credit_per_account: 'Credit, accounts holding another sum',
+      credit_of_erased: 'Credit of people erased here',
+      credit_control: 'Credit by the old system',
+      debts_amount: 'Debts, sum',
+      debts_per_row: 'Debts holding another sum',
+      debts_control: 'Debts by the old system',
+      equity_identity: 'Money from the old system, migration account',
       no_participant: 'Bookings with no participant',
       no_self_person: 'Profiles with no person of their own',
       outbox_created: 'Messages the import created',

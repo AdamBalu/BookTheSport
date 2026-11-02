@@ -18,4 +18,11 @@ export class RefundSplitDto {
   /** Goes to credit whatever the target says: credit money, a dead voucher's, money from the old system. */
   @ApiProperty({ type: 'integer' })
   creditMinor: number
+
+  /**
+   * Of `creditMinor`, not beside it: what was paid in the old system, so a dialog can say why it goes to credit whatever was
+   * asked (data-migration design §7.4, G-M6). 0 on any booking that wasn't imported.
+   */
+  @ApiProperty({ type: 'integer' })
+  importedMinor: number
 }

@@ -150,8 +150,8 @@ export const MONEY_FILES: readonly FormatFile[] = [
     naturalKey: null,
     requiredFile: false,
     idRepeats: false,
-    status: 'pending',
-    waitsFor: 'payments',
+    status: 'ready',
+    waitsFor: null,
     guide: { cs: 'Co zákazníci dluží.', en: 'What customers owe.' },
     columns: [
       idColumn(),
@@ -172,8 +172,8 @@ export const MONEY_FILES: readonly FormatFile[] = [
     naturalKey: ['customer_id'],
     requiredFile: false,
     idRepeats: false,
-    status: 'pending',
-    waitsFor: 'payments',
+    status: 'ready',
+    waitsFor: null,
     guide: { cs: 'Kredit zákazníků k datu převodu.', en: "Customers' credit at the move." },
     columns: [
       customerColumn(),

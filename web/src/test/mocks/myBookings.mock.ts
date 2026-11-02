@@ -33,7 +33,7 @@ export const preview = (change: Partial<Preview> & { currentMinutes?: number } =
     noShow: { feeKind: 'percent', feeValue: 10_000 },
     feeMinor: 0,
     refundMinor: 0,
-    refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 },
+    refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0, importedMinor: 0 },
     passUsesReturned: 0,
     passUsesKept: 0,
     refundTarget: 'credit',

@@ -21,6 +21,9 @@ const OWNED_ROWS = [
   `SELECT 'pass', id::text FROM product_pass WHERE holder_profile_id = ANY($1::uuid[])`,
   `SELECT 'membership', id::text FROM product_membership WHERE customer_profile_id = ANY($1::uuid[])`,
   `SELECT 'ledger_account', id::text FROM ledger_account WHERE customer_profile_id = ANY($1::uuid[])`,
+  `SELECT 'credit_balance', id::text FROM ledger_account WHERE customer_profile_id = ANY($1::uuid[])`,
+  `SELECT 'debt', p.id::text FROM sales_order_due_part p JOIN sales_order o ON o.id = p.order_id
+    WHERE o.customer_profile_id = ANY($1::uuid[])`,
   `SELECT 'billing_document', id::text FROM billing_document WHERE subject_profile_id = ANY($1::uuid[])`,
 ].join(' UNION ALL ')
 

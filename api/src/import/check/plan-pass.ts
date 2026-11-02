@@ -24,7 +24,8 @@ const CONFIG_ENTITIES = [
   'product',
   'discount_code',
 ]
-const MONEY_ENTITIES = ['credit_balance', 'debt', 'gift_voucher', 'pass']
+/** No delta rule yet: any change blocks. I16 replaces this for its files, as `settleCreditChanged` and `settleDebtsChanged` do. */
+const HOLDINGS_WITHOUT_DELTA = ['gift_voucher', 'pass']
 
 /** Rows that exist here with this source's id: their target is ours, followed through a merge (design §5.3). */
 const followRefs = (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<number> =>
@@ -81,8 +82,101 @@ const settleChanged = async (
   )
 }
 
+const HOLDS_OTHER_ENTRIES = (entries: string): string => `EXISTS (SELECT 1 FROM ledger_entry e
+  JOIN ledger_transaction t ON t.id = e.transaction_id WHERE ${entries} AND t.kind <> 'opening_balance')`
+
+const blockMoney = async (
+  tx: TenantTx,
+  batchId: string,
+  entityType: string,
+  seqs: readonly number[],
+): Promise<void> => {
+  await addProblems(
+    tx,
+    batchId,
+    entityType,
+    seqs.map((seq) => ({ seq, problem: { code: 'MONEY_CHANGED_AFTER_LOAD', column: null, severity: 'blocker' } })),
+  )
+  await tx.$executeRawUnsafe(
+    `UPDATE ${STAGING} r SET plan = NULL WHERE r.batch_id = $1::uuid AND r.entity_type = $2 AND r.seq = ANY($3::int[])`,
+    batchId,
+    entityType,
+    seqs,
+  )
+}
+
+/**
+ * Design §5.3, §7.2: a changed credit row is a delta while the account holds nothing but opening entries. The account is one per
+ * person and several source ids may share it, so the compare is by account: the rows of its refs against Σ its opening entries.
+ * It blocks when that differs and the difference has nowhere true to go: the money moved here since (a spend, a refund, a merge,
+ * and a merged-away account stays behind its survivor), or a ref on the account, of this source or another, isn't in this file, so
+ * what the account should hold can't be known. The same sum with another `as_of` blocks nothing, because nothing would post.
+ */
+const settleCreditChanged = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
+    `WITH standing AS (
+       SELECT c.account,
+              (SELECT coalesce(sum((s.normalized->>'balance')::bigint), 0) FROM ${STAGING} s
+               WHERE s.batch_id = $1::uuid AND s.entity_type = 'credit_balance' AND s.target_id = c.account
+                 AND s.plan IN ('update', 'unchanged')) AS wanted,
+              (SELECT coalesce(0 - sum(e.amount_minor), 0) FROM ledger_entry e JOIN ledger_transaction t ON t.id = e.transaction_id
+               WHERE e.account_id = c.account AND t.kind = 'opening_balance') AS opened,
+              ${HOLDS_OTHER_ENTRIES('e.account_id = c.account')} AS moved,
+              EXISTS (SELECT 1 FROM ledger_account a JOIN customer_profile p ON p.id = a.customer_profile_id
+                      WHERE a.id = c.account AND p.merged_into_id IS NOT NULL) AS merged,
+              EXISTS (SELECT 1 FROM import_external_ref x
+                      WHERE x.entity_id = c.account::text AND x.entity_type = 'credit_balance'::import_entity_type
+                        AND NOT (x.source_id = $2::uuid AND EXISTS (
+                          SELECT 1 FROM ${STAGING} n WHERE n.batch_id = $1::uuid AND n.entity_type = 'credit_balance'
+                            AND n.external_id = x.external_id))) AS unnamed
+       FROM (SELECT DISTINCT r.target_id AS account FROM ${STAGING} r
+             WHERE r.batch_id = $1::uuid AND r.entity_type = 'credit_balance' AND r.plan = 'update') c)
+     SELECT r.seq FROM ${STAGING} r JOIN standing s ON s.account = r.target_id
+     WHERE r.batch_id = $1::uuid AND r.entity_type = 'credit_balance' AND r.plan = 'update'
+       AND s.wanted <> s.opened AND (s.moved OR s.merged OR s.unnamed)`,
+    batchId,
+    sourceId,
+  )
+  await blockMoney(
+    tx,
+    batchId,
+    'credit_balance',
+    rows.map(({ seq }) => seq),
+  )
+}
+
+const DEBTOR = resolvedTarget('customer_profile', 'customer_id', '$2')
+const DEBT_BOOKING = resolvedTarget('booking', 'booking_id', '$2')
+
+/**
+ * Design §5.3, §7.2: a changed debt is a delta while its due part holds nothing but opening entries. Once paid, waived or written
+ * off, another amount blocks. Who owes it, on what, and whether it is a charge or a fee can't follow at all: the part, the order
+ * and what was paid hang on them. A new row with a new id can say it.
+ */
+const settleDebtsChanged = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
+    `SELECT r.seq FROM ${STAGING} r
+     JOIN sales_order_due_part p ON p.id = r.target_id
+     JOIN sales_order o ON o.id = p.order_id
+     WHERE r.batch_id = $1::uuid AND r.entity_type = 'debt' AND r.plan = 'update' AND (
+       p.purpose::text <> r.normalized->>'kind'
+       OR o.customer_profile_id IS DISTINCT FROM ${DEBTOR}
+       OR (SELECT e.booking_id FROM ledger_entry e WHERE e.order_due_part_id = p.id LIMIT 1) IS DISTINCT FROM ${DEBT_BOOKING}
+       OR ((r.normalized->>'amount')::int <> p.amount_minor AND ${HOLDS_OTHER_ENTRIES('e.order_due_part_id = p.id')}))`,
+    batchId,
+    sourceId,
+  )
+  await blockMoney(
+    tx,
+    batchId,
+    'debt',
+    rows.map(({ seq }) => seq),
+  )
+}
+
 /** Design §5.3's table: who owns a row that changed in the source. What is left stays `update`. */
-const settleOwners = async (tx: TenantTx, batchId: string): Promise<void> => {
+const settleOwners = async (tx: TenantTx, scope: BatchScope): Promise<void> => {
+  const { batchId } = scope
   // Review M2: history never follows, and a future booking, paid above all, is never dropped (design §6).
   await settleChanged(tx, batchId, {
     entityType: 'booking',
@@ -134,8 +228,9 @@ const settleOwners = async (tx: TenantTx, batchId: string): Promise<void> => {
       plan: 'unchanged',
     })
   }
-  // Until I14 and I16 no such ref exists. They allow a delta while the account holds only opening entries (design §5.3).
-  for (const entityType of MONEY_ENTITIES) {
+  await settleCreditChanged(tx, scope)
+  await settleDebtsChanged(tx, scope)
+  for (const entityType of HOLDINGS_WITHOUT_DELTA) {
     await settleChanged(tx, batchId, {
       entityType,
       where: 'true',
@@ -623,6 +718,50 @@ const findOrdersOfTwoCustomers = async (tx: TenantTx, { batchId, sourceId }: Bat
   )
 }
 
+/**
+ * Plan M30, design §7.3: a debt lives on the order of the past booking it names, and it owes under that order's one customer. A
+ * future booking carries what it still owes itself, also one a final load found played, so a row naming one would count it twice.
+ * Another customer's booking would owe, and block online booking, under the wrong person. Who holds the order, as
+ * `bookings.prepare` will decide it: the booking's live order, else the source order's ref, else the first row of that source order.
+ */
+const findDebtBookings = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
+  const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
+    `SELECT r.seq FROM ${STAGING} r
+     LEFT JOIN ${STAGING} s ON s.batch_id = r.batch_id AND s.entity_type = 'booking'
+       AND s.external_id = r.normalized->>'booking_id'
+     LEFT JOIN booking b ON b.id = ${DEBT_BOOKING}
+     LEFT JOIN sales_order lo ON lo.id = b.order_id
+     LEFT JOIN import_external_ref x ON x.source_id = $2::uuid AND x.entity_type = 'order'::import_entity_type
+       AND x.external_id = s.normalized->>'order_id'
+     LEFT JOIN sales_order ro ON ro.id = x.entity_id::uuid
+     LEFT JOIN LATERAL (
+       SELECT f.normalized->>'customer_id' AS customer FROM ${STAGING} f
+       WHERE f.batch_id = r.batch_id AND f.entity_type = 'booking'
+         AND (f.seq = s.seq OR f.normalized->>'order_id' = s.normalized->>'order_id')
+         AND f.plan IN ('create', 'update', 'unchanged')
+       ORDER BY f.seq LIMIT 1) first ON true
+     LEFT JOIN LATERAL (
+       SELECT c.target_id AS id FROM ${STAGING} c
+       WHERE c.batch_id = r.batch_id AND c.entity_type = 'customer_profile' AND c.external_id = first.customer LIMIT 1) staged ON true
+     LEFT JOIN import_external_ref y ON y.source_id = $2::uuid AND y.entity_type = 'customer_profile'::import_entity_type
+       AND y.external_id = first.customer
+     WHERE r.batch_id = $1::uuid AND r.entity_type = 'debt' AND r.plan = 'create' AND r.normalized->>'booking_id' IS NOT NULL
+       AND (s.normalized->>'status' = 'upcoming' OR b.origin = 'imported'
+            OR coalesce(lo.customer_profile_id, ro.customer_profile_id, staged.id, y.entity_id::uuid) IS DISTINCT FROM ${DEBTOR})`,
+    batchId,
+    sourceId,
+  )
+  await addProblems(
+    tx,
+    batchId,
+    'debt',
+    rows.map(({ seq }) => ({
+      seq,
+      problem: { code: 'DEBT_BOOKING_INVALID', column: 'booking_id', severity: 'blocker' },
+    })),
+  )
+}
+
 const DELETIONS: readonly (Pick<BatchProblem, 'code' | 'severity'> & { entityType: string; file: string })[] = [
   { entityType: 'booking', file: 'bookings', code: 'DELETED_BOOKING_CANCELLED', severity: 'warning' },
   { entityType: 'customer_profile', file: 'customers', code: 'DELETED_CUSTOMER_KEPT', severity: 'warning' },
@@ -674,7 +813,7 @@ export const planPass = async (
   const { batchId } = scope
   await followRefs(tx, scope)
   await followMerges(tx, batchId)
-  await settleOwners(tx, batchId)
+  await settleOwners(tx, scope)
   await adoptConfig(tx, scope)
   await settleSettings(tx, batchId)
   await adoptProfiles(tx, scope)
@@ -689,6 +828,7 @@ export const planPass = async (
   await findPartyChanged(tx, scope)
   await findLiveOverlaps(tx, scope, options.fullExport)
   await findOrdersOfTwoCustomers(tx, scope)
+  await findDebtBookings(tx, scope)
   await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET plan = NULL WHERE r.batch_id = $1::uuid AND ${HAS_BLOCKER}`,
     batchId,

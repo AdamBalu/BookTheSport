@@ -78,5 +78,39 @@ export const deltaPosting = (
   ]
 }
 
+/**
+ * Design §7.2: credit the customer held at the cutover, Dr `migration_equity`, Cr `customer_credit`. Negative is a delta down,
+ * and it reaches only an account holding nothing but opening entries (§5.3), so the "never below 0" guard can't fire.
+ */
+export const openingCreditPosting = (profileId: string, amountMinor: number, occurredAt: Date): LedgerPosting => ({
+  kind: LedgerTransactionKind.opening_balance,
+  actor: IMPORT_ACTOR,
+  occurredAt,
+  entries: [
+    { account: { kind: 'system', system: 'migration_equity' }, amountMinor },
+    { account: { kind: 'customer_credit', profileId }, amountMinor: 0 - amountMinor },
+  ],
+})
+
+/** Design §7.2: a debt at the cutover, Dr the order on its due part, Cr `migration_equity`. Negative is a delta down. */
+export const openingDebtPosting = (
+  debt: { orderId: string; duePartId: string; bookingId: string | null },
+  amountMinor: number,
+  occurredAt: Date,
+): LedgerPosting => ({
+  kind: LedgerTransactionKind.opening_balance,
+  actor: IMPORT_ACTOR,
+  occurredAt,
+  entries: [
+    {
+      account: { kind: 'order', orderId: debt.orderId },
+      amountMinor,
+      orderDuePartId: debt.duePartId,
+      ...(debt.bookingId === null ? {} : { bookingId: debt.bookingId }),
+    },
+    { account: { kind: 'system', system: 'migration_equity' }, amountMinor: 0 - amountMinor },
+  ],
+})
+
 /** `LedgerService.post` is this same function: a step is plain data and injects nothing (design §7.7). */
 export const postOpening = (tx: TenantTx, posting: LedgerPosting): Promise<unknown> => postLedger(tx, posting)

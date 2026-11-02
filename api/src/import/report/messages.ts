@@ -269,6 +269,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Toto nastavení se změnilo ve starém systému. Zůstane to, co je tady.',
     en: 'This setting changed in the old system. What is here stays.',
   },
+  DEBT_BOOKING_INVALID: {
+    cs: 'Dluh může patřit jen k minulé rezervaci téhož zákazníka. Budoucí rezervace svůj nedoplatek nese sama, takže by se počítal dvakrát. Opravte booking_id, nebo ho nechte prázdné.',
+    en: 'A debt can belong only to a past booking of the same customer. A future booking carries what it still owes itself, so this would count twice. Correct booking_id, or leave it empty.',
+  },
   MONEY_CHANGED_AFTER_LOAD: {
     cs: 'Tato částka se od minulého přenosu změnila a nejde ji upravit automaticky. Vyřešte ji ručně.',
     en: 'This amount changed since the last move and cannot be adjusted automatically. Resolve it by hand.',

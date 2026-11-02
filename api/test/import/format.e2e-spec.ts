@@ -109,8 +109,6 @@ describe('import format', () => {
           .sort(),
       ).toEqual(
         [
-          'credit_balances',
-          'debts',
           'products',
           'discount_codes',
           'passes',

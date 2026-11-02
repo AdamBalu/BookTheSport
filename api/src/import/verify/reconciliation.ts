@@ -1,7 +1,8 @@
 import { STAGING } from '../check/cross-row.sql'
 import { TenantTx } from '../db/import-db.service'
-import { FORMAT_FILES } from '../format/format'
+import { CURRENCY_DECIMALS, FORMAT_FILES } from '../format/format'
 import { Manifest } from '../format/manifest'
+import { parseMoney } from '../format/parse-money'
 import { ReconciliationCheck, VerifyLine } from '../report/sheets'
 import { AMOUNT, ENDS_AT, STARTS_AT, STORED_STATUS } from '../steps/booking-mapping'
 import { IMPORT_STEPS } from '../steps/import-steps'
@@ -26,7 +27,7 @@ const IS_PAST_ROW = `${cell('status')} <> 'upcoming'`
 const SPOT_CHECK_ALL = 20
 const SPOT_CHECK_PER_KIND = 7
 /** Design §8.4, §7.7: what `verify` says of a money file that isn't loaded yet. */
-const MONEY_FILES = ['credit_balances', 'debts', 'gift_vouchers', 'passes']
+const MONEY_FILES = ['gift_vouchers', 'passes']
 
 export interface ReconciliationInput {
   ctx: StepContext
@@ -196,12 +197,153 @@ const pastPayments = async (tx: TenantTx, { ctx }: ReconciliationInput): Promise
   return rows.flatMap((row) => [lineOf('past_payments', row.scope, row), amountLine('past_payments_amount', row)])
 }
 
+/** One money file against the opening entries it should have written, all in minor units. */
+interface OpeningTotals {
+  /** Σ the file, an erased person's rows included: what the old system said. */
+  source: bigint
+  erased: bigint
+  /** Σ the rows that load, less any this batch can't compare. */
+  expected: bigint
+  /** Σ the opening entries of those rows. */
+  found: bigint
+  /** How many accounts or due parts hold another sum than their rows. */
+  wrong: number
+  /** Σ the opening entries of the whole centre, whichever batch wrote them. */
+  allOpened: bigint
+}
+
 /**
- * Design §7.2: Σ `migration_equity` = Σ credit + Σ vouchers + Σ future settled − Σ debts, debit positive. Only future settled
- * exists until I14 and I16. The whole centre, since the account is one: a booking this batch names should hold what the file
- * says it paid; one it doesn't name, or one we kept, holds what is settled, because a later load left it so (I11).
+ * Design §7.2, §8.4: credit per account, since several source ids of one person share one. Opening entries only: a spend or a merge
+ * since moves the balance and never these, so they say what was loaded. An account with a ref this file doesn't name can't be
+ * compared (a partial export, another source): it stays out of both sides, and the identity takes its entries as they stand.
  */
-const equityIdentity = async (tx: TenantTx, { ctx }: ReconciliationInput): Promise<VerifyLine[]> => {
+const creditTotals = async (tx: TenantTx, { ctx }: ReconciliationInput): Promise<OpeningTotals> => {
+  const balance = `(${cell('balance')})::bigint`
+  const opening = `coalesce((SELECT 0 - sum(e.amount_minor) FROM ledger_entry e JOIN ledger_transaction t ON t.id = e.transaction_id
+                             WHERE e.account_id = n.account AND t.kind = 'opening_balance'), 0)`
+  const [row] = await tx.$queryRawUnsafe<[OpeningTotals]>(
+    `WITH rows AS (
+       SELECT r.plan, ${balance} AS minor, x.entity_id::uuid AS account
+       FROM ${STAGING} r
+       LEFT JOIN import_external_ref x ON x.source_id = $2::uuid AND x.entity_type = 'credit_balance'::import_entity_type
+         AND x.external_id = r.external_id
+       WHERE r.batch_id = $1::uuid AND r.file = 'credit_balances' AND ${balance} IS NOT NULL),
+     loads AS (SELECT * FROM rows r WHERE ${LOADS}),
+     named AS (
+       SELECT l.account, sum(l.minor) AS wanted FROM loads l WHERE l.account IS NOT NULL GROUP BY 1),
+     partial AS (
+       SELECT n.account, n.wanted FROM named n WHERE EXISTS (
+         SELECT 1 FROM import_external_ref y
+         WHERE y.entity_id = n.account::text AND y.entity_type = 'credit_balance'::import_entity_type
+           AND NOT (y.source_id = $2::uuid AND EXISTS (
+             SELECT 1 FROM ${STAGING} s WHERE s.batch_id = $1::uuid AND s.file = 'credit_balances' AND s.external_id = y.external_id)))),
+     whole AS (
+       SELECT n.account, n.wanted, ${opening} AS found FROM named n WHERE n.account NOT IN (SELECT account FROM partial))
+     SELECT coalesce((SELECT sum(minor) FROM rows), 0)::bigint AS source,
+            coalesce((SELECT sum(minor) FROM rows WHERE plan = 'tombstoned'), 0)::bigint AS erased,
+            (coalesce((SELECT sum(minor) FROM loads), 0) - coalesce((SELECT sum(wanted) FROM partial), 0))::bigint AS expected,
+            coalesce((SELECT sum(found) FROM whole), 0)::bigint AS found,
+            (SELECT count(*)::int FROM whole WHERE wanted <> found) AS wrong,
+            coalesce((SELECT 0 - sum(e.amount_minor) FROM ledger_entry e JOIN ledger_account a ON a.id = e.account_id
+                      JOIN ledger_transaction t ON t.id = e.transaction_id
+                      WHERE a.kind = 'customer_credit' AND t.kind = 'opening_balance'), 0)::bigint AS "allOpened"`,
+    ctx.batchId,
+    ctx.sourceId,
+  )
+  return row
+}
+
+/** Design §7.2, §8.4: each debt's due part, by its opening entries: a payment or a write-off since moves what it owes, not those. */
+const debtTotals = async (tx: TenantTx, { ctx }: ReconciliationInput): Promise<OpeningTotals> => {
+  const amount = `(${cell('amount')})::bigint`
+  const [row] = await tx.$queryRawUnsafe<[OpeningTotals]>(
+    `WITH rows AS (
+       SELECT r.plan, ${amount} AS minor,
+              coalesce((SELECT sum(e.amount_minor) FROM ledger_entry e JOIN ledger_transaction t ON t.id = e.transaction_id
+                        WHERE e.order_due_part_id::text = x.entity_id AND t.kind = 'opening_balance'), 0) AS found
+       FROM ${STAGING} r
+       LEFT JOIN import_external_ref x ON x.source_id = $2::uuid AND x.entity_type = 'debt'::import_entity_type
+         AND x.external_id = r.external_id
+       WHERE r.batch_id = $1::uuid AND r.file = 'debts' AND ${amount} IS NOT NULL),
+     loads AS (SELECT * FROM rows r WHERE ${LOADS})
+     SELECT coalesce((SELECT sum(minor) FROM rows), 0)::bigint AS source,
+            coalesce((SELECT sum(minor) FROM rows WHERE plan = 'tombstoned'), 0)::bigint AS erased,
+            coalesce((SELECT sum(minor) FROM loads), 0)::bigint AS expected,
+            coalesce((SELECT sum(found) FROM loads), 0)::bigint AS found,
+            (SELECT count(*)::int FROM loads WHERE minor <> found) AS wrong,
+            coalesce((SELECT sum(e.amount_minor) FROM ledger_entry e JOIN ledger_account a ON a.id = e.account_id
+                      JOIN ledger_transaction t ON t.id = e.transaction_id
+                      WHERE a.kind = 'order' AND t.kind = 'opening_balance'), 0)::bigint AS "allOpened"`,
+    ctx.batchId,
+    ctx.sourceId,
+  )
+  return row
+}
+
+const openingLines = (
+  checks: { amount: ReconciliationCheck; rows: ReconciliationCheck; control: ReconciliationCheck },
+  file: string,
+  totals: OpeningTotals,
+  control: string | undefined,
+  currency: ReconciliationInput['ctx']['currency'],
+): VerifyLine[] => {
+  const source = Number(totals.source)
+  const expected = Number(totals.expected)
+  const found = Number(totals.found)
+  const controlMinor = control === undefined ? null : parseMoney(control, CURRENCY_DECIMALS[currency])
+  return [
+    lineOf(checks.amount, file, { source, skipped: source - expected, expected, found }),
+    mustBeZero(checks.rows, file, totals.wrong),
+    ...(typeof controlMinor === 'number'
+      ? [
+          lineOf(checks.control, file, {
+            source: controlMinor,
+            skipped: source - expected,
+            expected: controlMinor - (source - expected),
+            found,
+          }),
+        ]
+      : []),
+  ]
+}
+
+/** Design §8.4, §10.3: the file against the entries, the old system's own figure, and an erased person's credit as one figure. */
+const openingMoney = async (tx: TenantTx, input: ReconciliationInput): Promise<VerifyLine[]> => {
+  const { ctx, manifest } = input
+  const credit = await creditTotals(tx, input)
+  const debts = await debtTotals(tx, input)
+  const erased = Number(credit.erased)
+  return [
+    ...openingLines(
+      { amount: 'credit_amount', rows: 'credit_per_account', control: 'credit_control' },
+      'credit_balances',
+      credit,
+      manifest.controlTotals.totalCredit,
+      ctx.currency,
+    ),
+    lineOf('credit_of_erased', 'credit_balances', { source: erased, skipped: erased, expected: 0, found: 0 }),
+    ...openingLines(
+      { amount: 'debts_amount', rows: 'debts_per_row', control: 'debts_control' },
+      'debts',
+      debts,
+      manifest.controlTotals.totalDebts,
+      ctx.currency,
+    ),
+  ]
+}
+
+/**
+ * Design §7.2: Σ `migration_equity` = Σ credit + Σ vouchers + Σ future settled − Σ debts, debit positive. Vouchers wait for I16.
+ * The whole centre, since the account is one: a booking this batch names should hold what the file says it paid; one it doesn't
+ * name, or one we kept, holds what is settled, because a later load left it so (I11). Credit and debts the same way: what the file
+ * says of the rows it can compare, and the entries as they stand of everything else.
+ */
+const equityIdentity = async (tx: TenantTx, input: ReconciliationInput): Promise<VerifyLine[]> => {
+  const { ctx } = input
+  const credit = await creditTotals(tx, input)
+  const debts = await debtTotals(tx, input)
+  const openedExpected =
+    Number(credit.allOpened - credit.found + credit.expected) - Number(debts.allOpened - debts.found + debts.expected)
   const [row] = await tx.$queryRawUnsafe<{ expected: bigint; found: bigint }[]>(
     `WITH settled AS (
        SELECT e.booking_id, 0 - sum(e.amount_minor) AS minor FROM ledger_entry e
@@ -222,7 +364,7 @@ const equityIdentity = async (tx: TenantTx, { ctx }: ReconciliationInput): Promi
     ctx.batchId,
     ctx.sourceId,
   )
-  const expected = Number(row?.expected ?? 0)
+  const expected = Number(row?.expected ?? 0) + openedExpected
   return [
     lineOf('equity_identity', 'migration_equity', {
       source: expected,
@@ -283,6 +425,7 @@ export const reconcile = async (tx: TenantTx, input: ReconciliationInput): Promi
   ...(await pastBookings(tx, input)),
   ...(await pastPayments(tx, input)),
   ...notLoaded(input.stageRows),
+  ...(await openingMoney(tx, input)),
   ...(await equityIdentity(tx, input)),
   ...(await zeroChecks(tx, input)),
 ]

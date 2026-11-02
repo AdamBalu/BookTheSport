@@ -118,7 +118,7 @@ describe('The import check', () => {
     sourceId: string,
     batchId: string,
     fields: {
-      entityType: 'customer_profile' | 'booking' | 'activity' | 'credit_balance'
+      entityType: 'customer_profile' | 'booking' | 'activity' | 'gift_voucher'
       externalId: string
       entityId: string
       checksum: string
@@ -787,22 +787,24 @@ describe('The import check', () => {
         expect(codesOf(row(second.rows, 'activities', 'S'))).toEqual(['CONFIG_OURS_WINS'])
       })
 
-      it('changed money with a ref blocks until a later task allows a delta', async () => {
+      // Credit and debts have their delta rule (money.e2e-spec). I16 replaces this for vouchers and passes.
+      it('a changed voucher with a ref blocks until its card allows a delta', async () => {
         const money = () =>
           small({
             customers: customers({ id: 'K1', last_name: 'A' }),
-            credit_balances: 'customer_id,balance,as_of\nK1,100.00,2030-03-23\n',
+            products: 'id,kind,name,price,vat_bp\nP1,gift_voucher,Poukaz,100.00,2100\n',
+            gift_vouchers: 'id,product_id,code,face_value,remaining_value\nV1,P1,KOD-1,100.00,50.00\n',
           })
         const first = await run(money())
         const sourceId = await sourceIdOf(first.batchId)
         await plantRef(sourceId, first.batchId, {
-          entityType: 'credit_balance',
-          externalId: 'K1',
+          entityType: 'gift_voucher',
+          externalId: 'V1',
           entityId: PEOPLE_IDS.jihCustomer,
           checksum: 'old',
         })
         const second = await run(money())
-        expect(codesOf(row(second.rows, 'credit_balances', 'K1'))).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
+        expect(codesOf(row(second.rows, 'gift_vouchers', 'V1'))).toContain('MONEY_CHANGED_AFTER_LOAD')
       })
 
       it('a ref missing from a full export is reported; a partial export infers nothing', async () => {

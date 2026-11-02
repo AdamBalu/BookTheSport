@@ -36,3 +36,10 @@ export const ENDED_STATUSES: readonly string[] = ['cancelled', 'no_show']
 
 /** Design §8.1: one archived, tier-less version per centre, so no history row depends on a real rule. Its id is its name. */
 export const HISTORY_POLICY_ID = `md5('import-history-policy:' || r.centre_id::text)::uuid`
+
+/**
+ * Where a debt's due part starts (design §7.2, M30). A debt of kind `charge` on a past booking's order has purpose `charge`, and
+ * every reader of an order's charge part takes the lowest `seq` with that purpose. So a part from here on is never taken for it,
+ * and a charge part a later load adds to that order still comes first.
+ */
+export const DEBT_SEQ_FROM = 1_000

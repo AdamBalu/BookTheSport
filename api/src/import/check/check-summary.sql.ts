@@ -273,7 +273,7 @@ const afterGoLive = async (tx: TenantTx, input: SummaryInput): Promise<AfterGoLi
        -- A booking the final load found played and unpaid is a debt, as for a native one (design §5.3).
        (SELECT count(DISTINCT r.normalized->>'customer_id')::int FROM ${STAGING} r
         WHERE r.batch_id = $1::uuid AND ${LOADS}
-          AND ((r.file = 'debts' AND (r.normalized->>'due_at')::timestamptz <= $2::timestamptz)
+          AND ((r.file = 'debts' AND (r.normalized->>'amount')::int > 0 AND (r.normalized->>'due_at')::timestamptz <= $2::timestamptz)
                OR (r.file = 'bookings' AND r.plan = 'update' AND r.normalized->>'status' = 'played'
                    AND (r.normalized->>'amount')::int > coalesce((r.normalized->>'paid_amount')::int, 0)))
        ) AS "refusedForDebt",

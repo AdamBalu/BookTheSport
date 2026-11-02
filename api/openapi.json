@@ -18682,6 +18682,9 @@
           },
           "creditMinor": {
             "type": "integer"
+          },
+          "importedMinor": {
+            "type": "integer"
           }
         },
         "required": [
@@ -18689,7 +18692,8 @@
           "cashMinor",
           "terminalMinor",
           "voucherMinor",
-          "creditMinor"
+          "creditMinor",
+          "importedMinor"
         ]
       },
       "RefundTarget": {

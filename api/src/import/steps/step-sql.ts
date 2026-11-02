@@ -41,13 +41,14 @@ export const insertRefs = (
   entityType: string,
   from: number,
   to: number,
+  also = '',
 ): Promise<number> =>
   tx.$executeRawUnsafe(
     `INSERT INTO import_external_ref (centre_id, source_id, last_batch_id, entity_type, external_id, entity_id, checksum, updated_at)
      SELECT DISTINCT ON (r.external_id) r.centre_id, $4::uuid, r.batch_id, '${entityType}'::import_entity_type,
             r.external_id, r.target_id::text, r.checksum, now()
      FROM ${STAGING} r
-     WHERE ${inChunk(file, ['create', 'adopt'])} AND r.external_id IS NOT NULL
+     WHERE ${inChunk(file, ['create', 'adopt'])} AND r.external_id IS NOT NULL ${also}
      ORDER BY r.external_id, r.seq
      ON CONFLICT (source_id, entity_type, external_id) DO NOTHING`,
     ctx.batchId,

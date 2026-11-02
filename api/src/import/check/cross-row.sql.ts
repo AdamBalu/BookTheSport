@@ -227,14 +227,17 @@ export const followTombstones = (tx: TenantTx, batchId: string): Promise<number>
 
 /**
  * Design §10.3: what `stage` wrote of someone erased here doesn't wait for the purge. Left of a row naming them: the link, so the
- * next check finds it again, a balance, the one figure the report states (`credit_of_erased`), and a document's number, which
- * names nobody and which the closing stage must not issue again (design §7.6). The customer's own row is emptied in the row pass.
+ * next check finds it again, a balance, the one figure the report states (`credit_of_erased`), a debt's amount, or `verify`
+ * couldn't reconcile the old system's own total, and a document's number, which names nobody and which the closing stage must not
+ * issue again (design §7.6). The customer's own row is emptied in the row pass.
  */
 export const scrubErased = (tx: TenantTx, batchId: string): Promise<number> =>
   tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r
-     SET raw = jsonb_strip_nulls(jsonb_build_object('customer_id', r.raw->'customer_id', 'balance', r.raw->'balance', 'number', r.raw->'number')),
-         normalized = jsonb_strip_nulls(jsonb_build_object('balance', r.normalized->'balance', 'number', r.normalized->'number')),
+     SET raw = jsonb_strip_nulls(jsonb_build_object('customer_id', r.raw->'customer_id', 'balance', r.raw->'balance', 'number', r.raw->'number',
+                                                  'amount', CASE WHEN r.file = 'debts' THEN r.raw->'amount' END)),
+         normalized = jsonb_strip_nulls(jsonb_build_object('balance', r.normalized->'balance', 'number', r.normalized->'number',
+                                                           'amount', CASE WHEN r.file = 'debts' THEN r.normalized->'amount' END)),
          checksum = NULL
      WHERE r.batch_id = $1::uuid AND r.file <> 'customers' AND r.plan = 'tombstoned'`,
     batchId,

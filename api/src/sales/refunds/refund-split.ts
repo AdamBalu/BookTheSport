@@ -174,7 +174,17 @@ export function capToShares(parts: readonly RemainingPart[], caps: readonly Shar
 
 /** A refund by the tender of the money behind it, as the previews show it (payments design §4). */
 export function splitByTender(slices: readonly RefundSlice[]): RefundSplit {
-  const split: RefundSplit = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0 }
-  for (const slice of slices) split[tenderRefund(slice.tender).bucket ?? 'creditMinor'] += slice.amountMinor
+  const split: RefundSplit = {
+    gatewayMinor: 0,
+    cashMinor: 0,
+    terminalMinor: 0,
+    voucherMinor: 0,
+    creditMinor: 0,
+    importedMinor: 0,
+  }
+  for (const slice of slices) {
+    split[tenderRefund(slice.tender).bucket ?? 'creditMinor'] += slice.amountMinor
+    if (slice.tender === IMPORTED_MONEY) split.importedMinor += slice.amountMinor
+  }
   return split
 }

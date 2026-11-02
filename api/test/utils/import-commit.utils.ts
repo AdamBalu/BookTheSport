@@ -138,6 +138,8 @@ export function miniFixture(customers: number): string {
     'group_memberships',
     'bookings',
     'visits',
+    'debts',
+    'credit_balances',
     'past_payments',
     'billing_documents',
   ]) {
