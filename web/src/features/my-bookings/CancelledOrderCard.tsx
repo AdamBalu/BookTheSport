@@ -5,7 +5,7 @@ import { StatusBadge } from 'src/components/StatusBadge'
 
 import { DetailRow, Label, PaymentBadges, Value } from './BookingDetailView.styles'
 import { BookingPolicyNote } from './BookingPolicyNote'
-import { cancelledFeeParts, sharedWhen } from './myOrder.badges'
+import { cancelledFeeParts, debtBeyondFees, sharedWhen } from './myOrder.badges'
 import { useBookingCopy } from './useBookingCopy'
 
 import type { MyBookingDto } from 'src/api/model'
@@ -29,6 +29,7 @@ export const CancelledOrderCard = ({ courts }: { courts: readonly MyBookingDto[]
   const voucherMinor = courts.reduce((total, court) => total + court.voucherMinor, 0)
   const feeParts = cancelledFeeParts(courts)
   const owing = courts.find(({ fee }) => fee && fee.outstandingMinor > 0)
+  const debtMinor = debtBeyondFees(courts)
   return (
     <>
       <ListSurface>
@@ -67,6 +68,12 @@ export const CancelledOrderCard = ({ courts }: { courts: readonly MyBookingDto[]
                 </StatusBadge>
               ))}
             </PaymentBadges>
+          </DetailRow>
+        )}
+        {debtMinor > 0 && (
+          <DetailRow>
+            <Label>{t('myBookings.detail.payment')}</Label>
+            <StatusBadge tone="pending">{t('myBookings.badge.debt', { price: copy.money(debtMinor) })}</StatusBadge>
           </DetailRow>
         )}
       </ListSurface>

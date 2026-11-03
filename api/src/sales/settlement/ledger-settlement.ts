@@ -9,6 +9,7 @@ import {
   creditBalancesOf,
   feeBalanceByBooking,
   outstandingByBooking,
+  owedByBooking,
   owedRows,
   paidByOf,
   payableByOrder,
@@ -98,6 +99,10 @@ export class LedgerSettlement implements Settlement {
 
   feeBalanceByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, FeeBalance>> {
     return feeBalanceByBooking(tx, bookingIds)
+  }
+
+  owedByBooking(tx: TenantTx, bookingIds: readonly string[], now: Date): Promise<Map<string, number>> {
+    return owedByBooking(tx, bookingIds, now)
   }
 
   async owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number> {

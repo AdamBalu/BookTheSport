@@ -105,6 +105,8 @@ export interface Settlement {
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
   /** `owedPastDue` for many profiles in a fixed number of reads (search hits, list rows); every id is a key. */
   owedPastDueOf(tx: TenantTx, profileIds: readonly string[], now: Date): Promise<Map<string, number>>
+  /** What each booking owes past due: its share of `owedPastDue`, a share of an imported debt too. Every id is a key. */
+  owedByBooking(tx: TenantTx, bookingIds: readonly string[], now: Date): Promise<Map<string, number>>
   /**
    * Per booking: what its booker owes past due on anything except this booking's own share (CHK-2 "debt", check-in
    * design §7.2): `owedPastDue`'s rows without the booking's own; every booking id is a key.

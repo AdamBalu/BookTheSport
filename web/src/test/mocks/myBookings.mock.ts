@@ -53,6 +53,8 @@ export const myBooking = (change: Partial<MyBookingDto> = {}): MyBookingDto => (
   gatewayMinor: 0,
   orderPayableMinor: change.payment?.outstandingMinor ?? 37000,
   orderCreditDrawMinor: 0,
+  // A fee is due as it is charged, so all of it is past due; anything else a test states.
+  owedMinor: change.fee?.outstandingMinor ?? 0,
   orderId: ORDER_ID,
   siblings: [],
   status: 'confirmed_unpaid',
@@ -112,6 +114,7 @@ export const summaryOf = (booking: MyBookingDto): MyBookingSummaryDto => ({
   totalMinor: booking.totalMinor,
   payment: booking.payment,
   fee: booking.fee,
+  owedMinor: booking.owedMinor,
   orderPayableMinor: booking.orderPayableMinor,
 })
 

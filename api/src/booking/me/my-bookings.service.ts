@@ -10,7 +10,7 @@ import { ExtendedPrismaClient } from '../../prisma/prisma.client'
 import { ProductsTenders } from '../../products/tenders/products-tenders.service'
 import { SETTLEMENT, Settlement } from '../../sales/settlement/settlement.port'
 import { BookingDepositService } from '../bookings/booking-deposit.service'
-import { isEnded } from '../bookings/booking-status'
+import { owesByLedger } from '../bookings/booking-status'
 import { CANCELLATION_SELECT, CancellationService } from '../cancellation/cancellation.service'
 import { BookingCaller, BookingCallerService } from './booking-caller.service'
 import { bookingsIcs, ICS_SEQUENCE_SELECT, icsSequenceOf } from './ics'
@@ -154,13 +154,14 @@ export class MyBookingsService {
     const settledByBooking = await this.settlement.settledByBooking(tx, ids)
     const endedOutstanding = await this.settlement.outstandingByBooking(
       tx,
-      rows.filter((row) => isEnded(row, now)).map((row) => row.id),
+      rows.filter((row) => owesByLedger(row, now)).map((row) => row.id),
     )
     const uses = await this.benefitCards.usesOf(tx, ids)
     return this.mapper.mapArrayMyBookingSummaryToDto(rows, {
       timezone: this.callers.centre().timezone,
       settledByBooking,
       endedOutstanding,
+      owedByBooking: await this.settlement.owedByBooking(tx, ids, now),
       feeBalances: await this.settlement.feeBalanceByBooking(tx, ids),
       uses,
       passUses: await this.products.passUsesOf(tx, ids),
@@ -272,9 +273,10 @@ export class MyBookingsService {
     return this.mapper.mapMyBookingToDto(row, {
       timezone: this.callers.centre().timezone,
       settledMinor,
-      endedOutstandingMinor: isEnded(row, now)
+      endedOutstandingMinor: owesByLedger(row, now)
         ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
         : null,
+      owedMinor: (await this.settlement.owedByBooking(tx, [row.id], now)).get(row.id) ?? 0,
       feeBalance: (await this.settlement.feeBalanceByBooking(tx, [row.id])).get(row.id) ?? {
         outstandingMinor: 0,
         waivedMinor: 0,

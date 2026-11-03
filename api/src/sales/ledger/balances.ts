@@ -122,6 +122,33 @@ export async function owedRows(tx: TenantTx, profileIds: readonly string[], now:
   return rows.map(({ sum, ...row }) => ({ ...row, outstandingMinor: minorOf(sum) }))
 }
 
+/**
+ * `owedRows` by booking: what each booking owes past due, over the very rows `owedPastDue` sums, so what a booking says and
+ * the customer's total agree. Every id is a key.
+ */
+export async function owedByBooking(
+  tx: TenantTx,
+  bookingIds: readonly string[],
+  now: Date,
+): Promise<Map<string, number>> {
+  if (bookingIds.length === 0) return new Map()
+  const rows = await tx.$queryRaw<{ id: string; sum: bigint | null }[]>`
+    SELECT owed.id, SUM(owed.sum)::bigint AS sum
+    FROM (
+      SELECT e.booking_id AS id, SUM(e.amount_minor)::bigint AS sum
+      FROM ${ORDER_ENTRIES}
+        JOIN sales_order_due_part p ON p.centre_id = e.centre_id AND p.id = e.order_due_part_id
+      WHERE ${OF_THE_CENTRE}
+        AND e.booking_id = ANY(${[...bookingIds]}::uuid[])
+        AND p.due_at <= ${now}::timestamptz
+        AND ${NOT_AWAITING_CARDS}
+      GROUP BY e.order_due_part_id, e.booking_id
+      HAVING SUM(e.amount_minor) > 0
+    ) owed
+    GROUP BY owed.id`
+  return keyedMap(bookingIds, rows, (minor) => minor)
+}
+
 /** A past-due share of any customer of the centre, with its due time. */
 export type OpenItemRow = OwedRow
 

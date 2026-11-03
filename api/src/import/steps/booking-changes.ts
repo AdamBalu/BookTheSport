@@ -1,9 +1,8 @@
 import { deltaPosting, postOpening } from '../../sales/ledger/opening-postings'
-import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
+import { DEBT_SEQ_FROM, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { TenantTx } from '../db/import-db.service'
 import {
   AMOUNT,
-  DEBT_SEQ_FROM,
   ENDED_STATUSES,
   ENDS_AT,
   followsSource,

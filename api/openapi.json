@@ -18854,6 +18854,9 @@
               }
             ]
           },
+          "owedMinor": {
+            "type": "integer"
+          },
           "benefit": {
             "nullable": true,
             "type": "object",
@@ -18922,6 +18925,7 @@
           "totalMinor",
           "payment",
           "fee",
+          "owedMinor",
           "benefit",
           "passUse",
           "voucherMinor",
@@ -19568,6 +19572,9 @@
               }
             ]
           },
+          "owedMinor": {
+            "type": "integer"
+          },
           "benefit": {
             "nullable": true,
             "type": "object",
@@ -19598,6 +19605,7 @@
           "totalMinor",
           "payment",
           "fee",
+          "owedMinor",
           "benefit",
           "orderPayableMinor"
         ]

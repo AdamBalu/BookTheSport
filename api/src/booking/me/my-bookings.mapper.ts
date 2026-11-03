@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
-import { FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
+import { BookingOrigin, FeeKind, OrderLineKind, Prisma, RefundTarget } from '../../../generated/prisma'
 import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
 import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
@@ -89,8 +89,10 @@ export interface MyBookingSummaryExtra {
   timezone: string
   /** `SETTLEMENT.settled` of the booking's order. */
   settledMinor: number
-  /** `SETTLEMENT.outstandingByBooking` of an ended booking; null while it is active (payments design §2.2). */
+  /** `SETTLEMENT.outstandingByBooking` of a booking that `owesByLedger`; null while it is active (payments design §2.2). */
   endedOutstandingMinor: number | null
+  /** `SETTLEMENT.owedByBooking`. */
+  owedMinor: number
   /** `SETTLEMENT.feeBalanceByBooking`: what its fee parts still owe and what was written off them. */
   feeBalance: FeeBalance
   /** The booking's benefit card use, if any. */
@@ -169,6 +171,7 @@ interface Money {
   totalMinor: number
   payment: BookingPaymentDto
   fee: BookingFeeDto | null
+  owedMinor: number
 }
 
 /** A booking that no longer takes place: not counted in its order's totals. */
@@ -218,10 +221,11 @@ export class MyBookingsMapper {
     rows: readonly MyBookingSummaryRow[],
     extra: Omit<
       MyBookingSummaryExtra,
-      'settledMinor' | 'endedOutstandingMinor' | 'feeBalance' | 'use' | 'passUse' | 'orderPayableMinor'
+      'settledMinor' | 'endedOutstandingMinor' | 'owedMinor' | 'feeBalance' | 'use' | 'passUse' | 'orderPayableMinor'
     > & {
       settledByBooking: ReadonlyMap<string, number>
       endedOutstanding: ReadonlyMap<string, number>
+      owedByBooking: ReadonlyMap<string, number>
       feeBalances: ReadonlyMap<string, FeeBalance>
       uses: ReadonlyMap<string, BenefitUse>
       passUses: ReadonlyMap<string, HeldPassUse>
@@ -233,6 +237,7 @@ export class MyBookingsMapper {
         ...extra,
         settledMinor: extra.settledByBooking.get(row.id) ?? 0,
         endedOutstandingMinor: extra.endedOutstanding.get(row.id) ?? null,
+        owedMinor: extra.owedByBooking.get(row.id) ?? 0,
         feeBalance: extra.feeBalances.get(row.id) ?? { outstandingMinor: 0, waivedMinor: 0 },
         use: extra.uses.get(row.id) ?? null,
         passUse: extra.passUses.get(row.id) ?? null,
@@ -273,6 +278,7 @@ export class MyBookingsMapper {
   /**
    * The booking's own money (`settledByBooking`): what was settled of its price, and its fees as the ledger has them. A
    * fee taken from a payment left no fee part, so nothing owed; a written-off one is owed no more, though never settled.
+   * Imported history has no price to settle: what an imported debt left on it is simply unpaid.
    */
   private moneyOf(row: MyBookingSummaryRow, extra: MyBookingSummaryExtra): Money {
     // Σ every revision's price lines and their reversals = the current revision's (reception-calendar design §7.2).
@@ -280,10 +286,20 @@ export class MyBookingsMapper {
     const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
     const payableMinor = payableMinorOf(row, totalMinor)
     const settledMinor = Math.min(extra.settledMinor, payableMinor)
+    const payment = paymentOf(payableMinor, settledMinor, row.payLater, extra.endedOutstandingMinor)
     return {
       totalMinor,
-      payment: paymentOf(payableMinor, settledMinor, row.payLater, extra.endedOutstandingMinor),
+      payment:
+        row.origin === BookingOrigin.imported_history && payment.outstandingMinor > 0
+          ? {
+              state: PaymentStateEnum.UNPAID,
+              payLater: payment.payLater,
+              settledMinor: payment.settledMinor,
+              outstandingMinor: payment.outstandingMinor,
+            }
+          : payment,
       fee: fees.length === 0 ? null : { amountMinor: sum(fees), ...extra.feeBalance },
+      owedMinor: extra.owedMinor,
     }
   }
 

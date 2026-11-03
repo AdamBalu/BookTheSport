@@ -2,7 +2,7 @@ import { createInstance } from 'i18next'
 
 import cs from 'src/i18n/locales/cs/translation.json'
 
-import { courtBadge, orderBadges, orderStateBadges, paymentBeyondNoShows } from './myOrder.badges'
+import { courtBadge, debtBeyondFees, orderBadges, orderStateBadges, paymentBeyondDebts } from './myOrder.badges'
 
 import type { MyBookingSummaryDto, MyOrderSummaryDto } from 'src/api/model'
 
@@ -17,6 +17,7 @@ const court = (change: Partial<MyBookingSummaryDto> = {}) =>
     fee: null,
     benefit: null,
     payment: { state: 'paid', payLater: false, settledMinor: 37000, outstandingMinor: 0 },
+    owedMinor: change.fee?.outstandingMinor ?? 0,
     ...change,
   }) as MyBookingSummaryDto
 
@@ -116,7 +117,7 @@ describe('orderBadges', () => {
     it('written off with nothing ever paid: neither paid nor a debt', () => {
       const all = { ...order([waived, waived]), payment: clear }
       expect(keys(orderBadges(all, NOW))).toEqual(['myBookings.badge.noShow'])
-      expect(paymentBeyondNoShows(all, NOW).feeOnly).toBe(true)
+      expect(paymentBeyondDebts(all, NOW).feeOnly).toBe(true)
     })
 
     const unpaid = (outstandingMinor: number, settledMinor = 0) =>
@@ -168,6 +169,60 @@ describe('orderBadges', () => {
         'myBookings.badge.someNoShow',
         'myBookings.badge.paid',
       ])
+    })
+  })
+
+  describe('a debt the ledger holds on a court, beyond any fee', () => {
+    const owes = (outstandingMinor: number) =>
+      ({ state: 'unpaid', payLater: false, settledMinor: 0, outstandingMinor }) as const
+    const history = (status: MyBookingSummaryDto['status'] = 'completed', minor = 5000) =>
+      court({ status, endsAt: OVER, owedMinor: minor, payment: owes(minor) })
+
+    it('played: the order reads the debt once, with no second payment figure', () => {
+      const clear = { state: 'paid', payLater: false, settledMinor: 0, outstandingMinor: 0 } as const
+      const paidCourt = court({ status: 'completed', endsAt: OVER, payment: clear })
+      const whole = order([history(), paidCourt], { payment: owes(5000) })
+      expect(orderBadges(whole, NOW)).toEqual([
+        { tone: 'neutral', key: 'myBookings.badge.completed' },
+        { tone: 'pending', key: 'myBookings.badge.debt', minor: 5000 },
+      ])
+      expect(paymentBeyondDebts(whole, NOW).feeOnly).toBe(true)
+    })
+
+    it('a no-show with no fee: what is owed really is not its fee, and it still reads', () => {
+      expect(orderBadges(order([history('no_show')], { payment: owes(5000) }), NOW)).toContainEqual({
+        tone: 'pending',
+        key: 'myBookings.badge.debt',
+        minor: 5000,
+      })
+    })
+
+    it('a cancelled court stays out of the payment, and its debt still reads', () => {
+      const whole = order([history('cancelled'), court()], {
+        payment: { ...owes(0), state: 'paid', settledMinor: 37000 },
+      })
+      expect(paymentBeyondDebts(whole, NOW).payment.outstandingMinor).toBe(0)
+      expect(orderBadges(whole, NOW)).toContainEqual({ tone: 'pending', key: 'myBookings.badge.debt', minor: 5000 })
+    })
+
+    it('money not yet due stays the payment, as "Nezaplaceno"', () => {
+      const notDue = court({ status: 'completed', endsAt: OVER, owedMinor: 0, payment: owes(5000) })
+      expect(orderBadges(order([notDue], { payment: owes(5000) }), NOW).at(-1)).toEqual({
+        tone: 'pending',
+        key: 'myBookings.badge.unpaid',
+        minor: 5000,
+      })
+    })
+
+    it('debtBeyondFees is what no fee of a cancelled court names', () => {
+      const fee = { amountMinor: 2000, outstandingMinor: 2000, waivedMinor: 0 }
+      expect(
+        debtBeyondFees([
+          { fee, owedMinor: 7000 },
+          { fee: null, owedMinor: 5000 },
+        ]),
+      ).toBe(10000)
+      expect(debtBeyondFees([{ fee, owedMinor: 2000 }])).toBe(0)
     })
   })
 

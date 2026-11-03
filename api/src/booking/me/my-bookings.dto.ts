@@ -154,6 +154,10 @@ export class MyBookingDto extends BookingWhenDto {
   @ApiProperty({ type: BookingFeeDto, nullable: true })
   fee: BookingFeeDto | null
 
+  /** What this booking owes past due, by the ledger: its share of the customer's debt, whatever it is made of. */
+  @ApiProperty({ type: 'integer' })
+  owedMinor: number
+
   /** This booking's cards; null without a use (benefit-cards design §4.2). */
   @ApiProperty({ type: BookingBenefitDto, nullable: true })
   benefit: BookingBenefitDto | null
@@ -247,6 +251,10 @@ export class MyBookingSummaryDto extends BookingWhenDto {
 
   @ApiProperty({ type: BookingFeeDto, nullable: true })
   fee: BookingFeeDto | null
+
+  /** What this booking owes past due, by the ledger: its share of the customer's debt, whatever it is made of. */
+  @ApiProperty({ type: 'integer' })
+  owedMinor: number
 
   /** This booking's cards; null without a use (benefit-cards design §4.2). */
   @ApiProperty({ type: BookingBenefitDto, nullable: true })

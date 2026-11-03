@@ -52,6 +52,15 @@ export const paymentBadge = ({ payment }: Pick<MyBookingSummaryDto, 'payment'>):
   return { tone: 'pending', key, minor: payment.outstandingMinor }
 }
 
+type OwedBooking = Pick<MyBookingSummaryDto, 'status' | 'owedMinor' | 'fee' | 'endsAt'>
+
+// What reads as a debt on a booking: what the ledger says it owes past due, on the card, the detail, the order and the
+// wallet alike. A booking still ahead has its payment badge to say what is due, so only a fee is a debt of its own there.
+export const debtOf = ({ status, owedMinor, fee, endsAt }: OwedBooking, now = Date.now()) => {
+  const running = status === 'checked_in' ? Date.parse(endsAt) > now : isActive(status)
+  return running ? (fee?.outstandingMinor ?? 0) : owedMinor
+}
+
 const CHECKED_IN: Badge = { tone: 'done', key: 'myBookings.badge.checkedIn' }
 
 type BenefitStage = 'pending' | 'visited' | null
@@ -90,10 +99,10 @@ const benefitBadges = (booking: Pick<MyBookingSummaryDto, 'status' | 'payment' |
 }
 
 // A card's badges: the payment of an upcoming booking, the status of a past one (Zrušeno with its storno when one
-// was charged), then the debt a fee left (G20 "Dluh 150 Kč"). "Odbaveno" (G-K21) sits before the payment while the
+// was charged), then what it owes (G20 "Dluh 150 Kč"). "Odbaveno" (G-K21) sits before the payment while the
 // booking runs and replaces it once the booking has ended.
 export const cardBadges = (
-  booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'fee' | 'endsAt' | 'benefit'>,
+  booking: Pick<MyBookingSummaryDto, 'status' | 'payment' | 'fee' | 'owedMinor' | 'endsAt' | 'benefit'>,
   now = Date.now(),
 ): Badge[] => {
   const cards = benefitBadges(booking)
@@ -105,10 +114,8 @@ export const cardBadges = (
     status === 'cancelled' && chargedMinor > 0
       ? { tone: 'neutral' as const, key: 'myBookings.badge.cancelledFee', minor: chargedMinor }
       : (statusBadge(status) ?? paymentBadge(booking))
-  const debt =
-    fee !== null && fee.outstandingMinor > 0
-      ? [{ tone: 'pending' as const, key: 'myBookings.badge.debt', minor: fee.outstandingMinor }]
-      : []
+  const debtMinor = debtOf(booking, now)
+  const debt = debtMinor > 0 ? [{ tone: 'pending' as const, key: 'myBookings.badge.debt', minor: debtMinor }] : []
   if (status !== 'checked_in') return [main, ...debt]
   return Date.parse(booking.endsAt) > now ? [CHECKED_IN, main, ...debt] : [CHECKED_IN, ...debt]
 }

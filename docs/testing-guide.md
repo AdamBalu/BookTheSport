@@ -220,6 +220,7 @@ The demo data fills the day of the last `npm run seed`. A seed run after 12:00 s
   - A two-court order is one card with both courts, its total and one payment state; with different times each court is a row.
   - Open it: every court has its own code and "Zrušit rezervaci". Cancelling one court keeps the other, the card reads "Zrušeno 1 ze 2" beside its payment state and stays under "Nadcházející", and that court's row reads "Zrušeno". Cancel the other too and you land on "Moje rezervace" with "Rezervace je zrušená.", and the card reads plainly "Zrušeno" under "Proběhlé". A single booking cancelled from its own page ends the same way; a cancel that fails stays on the page.
   - Open that cancelled order: one card, "Zrušeno" once at the end of the title, the courts and the time once, no code and no actions. "Storno poplatek" is one total; if the courts differ, one line per status ("Zaplaceno", "Prominuto", "Dluh"), and no row with no fee. On a wide window the status ends where the card ends, also on a partly cancelled order's courts.
+  - A past booking that owes past due, an imported debt included, reads "Dluh" with the amount on its card, under "Platba" on its detail and on its court on the order page, and the rows of "Kredit" sum to what it says is owed (a debt on no booking has no row). A no-show shows "Platba" only when what is owed is more than its fee.
 
 ### Check-in (`http://jih.localhost:4173/check-in`, as `test-reception` with the app code)
 

@@ -15,7 +15,7 @@ import { StatusBadge } from 'src/components/StatusBadge'
 import { formatCalendarDate } from 'src/utils/calendarDate'
 
 import { debtName } from './wallet.format'
-import { owedOn, useWalletEntryPages } from './wallet.queries'
+import { useWalletEntryPages } from './wallet.queries'
 import { EmptyCard, EntryAmount, EntryDocument, EntryRow, EntryText, Group } from './WalletView.styles'
 
 import type { CreditEntryDto, MyBookingSummaryDto } from 'src/api/model'
@@ -84,7 +84,7 @@ const DebtLine = ({ debt }: { debt: MyBookingSummaryDto }) => {
           {formatCalendarDate(debt.startsAt, timezone, i18n.language)}
         </Typography>
       </EntryText>
-      <StatusBadge tone="pending">{money(owedOn(debt))}</StatusBadge>
+      <StatusBadge tone="pending">{money(debt.owedMinor)}</StatusBadge>
     </EntryRow>
   )
 }

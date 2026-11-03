@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common'
 
-import { ActorKind, BookingEventKind, BookingStatus } from '../../../generated/prisma'
+import { ActorKind, BookingEventKind, BookingOrigin, BookingStatus } from '../../../generated/prisma'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlement.port'
 import { BookingTouch } from '../calendar/booking-touch'
@@ -23,7 +23,8 @@ function statusOfMoney(status: BookingStatus, settledMinor: number, totalMinor: 
 /**
  * A booking's status follows the money (payments design §2.6). Sales never imports booking, so the booking module owns
  * this: every settlement calls it, in its own transaction, with the order locked. It also closes what the money was the
- * last thing holding open (`completeIfDone`, check-in design §7.3).
+ * last thing holding open (`completeIfDone`, check-in design §7.3). An imported history row stands as it was: a debt on it
+ * is paid in the ledger, and its status never follows the money (data migration design §7.3).
  */
 @Injectable()
 export class BookingSettlementService {
@@ -37,7 +38,7 @@ export class BookingSettlementService {
     if (bookingIds.length === 0) return
     const ids = [...new Set(bookingIds)]
     const rows = await tx.booking.findMany({
-      where: { id: { in: ids }, deletedAt: null },
+      where: { id: { in: ids }, origin: { not: BookingOrigin.imported_history }, deletedAt: null },
       select: { id: true, centreId: true, status: true, version: true },
     })
     const totals = await tx.orderLine.groupBy({

@@ -13,7 +13,6 @@ import { usePayOnline } from 'src/components/payment/usePayOnline'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 
 import { debtName } from './wallet.format'
-import { owedOn } from './wallet.queries'
 import { CentredCaption, DebtActions, Group } from './WalletView.styles'
 
 import type { MyBookingSummaryDto, WalletDto } from 'src/api/model'
@@ -39,7 +38,7 @@ export const DebtNotice = ({ wallet, debts }: DebtProps) => {
               activity: debt.activity.name,
               day: formatBookingDay(debt.date, i18n.language),
               name: debtName(debt, t).toLocaleLowerCase(i18n.language),
-              amount: money(owedOn(debt)),
+              amount: money(debt.owedMinor),
             })}
           </Typography>
         ))}

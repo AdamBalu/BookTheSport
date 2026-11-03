@@ -31,7 +31,7 @@ import {
 import { CancelledOrderCard } from './CancelledOrderCard'
 import { payableOnline, paymentBadge } from './myBookings.badges'
 import { orderCalendarPath } from './myBookings.queries'
-import { orderStateBadges, paymentBeyondNoShows, sharedWhen } from './myOrder.badges'
+import { orderStateBadges, paymentBeyondDebts, sharedWhen } from './myOrder.badges'
 import { MyOrderSkeleton } from './MyOrderSkeleton'
 import { OrderCourtSection } from './OrderCourtSection'
 import { PayOrderButton } from './PayOrderButton'
@@ -72,7 +72,7 @@ const MyOrderContent = ({ order }: { order: UseQueryResult<MyOrderDto, unknown> 
   if (!order.data || !first) return null
 
   const { orderId, totalMinor, benefit } = order.data
-  const { feeOnly, payment } = paymentBeyondNoShows(order.data, copy.now)
+  const { feeOnly, payment } = paymentBeyondDebts(order.data, copy.now)
   const { sameDay, sameTime } = sharedWhen(courts)
   const activity = [...new Set(courts.map((court) => court.activity.name))].join(', ')
   const upcoming = courts.some((court) => court.qrToken)

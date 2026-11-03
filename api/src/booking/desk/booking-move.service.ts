@@ -2,7 +2,14 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { ActorKind, BookingEventKind, NotificationKind, OrderLineKind, Prisma } from '../../../generated/prisma'
+import {
+  ActorKind,
+  BookingEventKind,
+  BookingOrigin,
+  NotificationKind,
+  OrderLineKind,
+  Prisma,
+} from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffAccess } from '../../auth/authorization/staff-access.reader'
@@ -443,7 +450,12 @@ export class BookingMoveService {
       where: {
         orderId,
         kind: { in: [...TOTAL_LINE_KINDS] },
-        booking: { deletedAt: null, status: { notIn: [...ENDED_STATUSES] } },
+        // Imported history carries no money, so its source amount is no part of the charge (data migration design §7.1).
+        booking: {
+          deletedAt: null,
+          status: { notIn: [...ENDED_STATUSES] },
+          origin: { not: BookingOrigin.imported_history },
+        },
       },
       _sum: { amountMinor: true },
     })

@@ -38,6 +38,14 @@ export function isEnded(row: StatusRow, now: Date): boolean {
 }
 
 /**
+ * Whether a booking's money is read from the ledger rather than from its total: it no longer takes place, or it is imported
+ * history, which owes only what an imported debt on it says (data migration design §7.2).
+ */
+export function owesByLedger(row: StatusRow & { origin: BookingOriginValue }, now: Date): boolean {
+  return isEnded(row, now) || row.origin === 'imported_history'
+}
+
+/**
  * Whether a row blocks its time (XC-7, design §2.1 "active"): not cancelled or expired, effectively included (a stale
  * hold is free), not imported history. The database's `booking_no_overlap` predicate, minus the stale holds it cannot
  * see (`now()` is not immutable); every insert path expires those first.

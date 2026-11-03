@@ -1,7 +1,7 @@
 import { DuePartPurpose, OrderLineKind, OrderStatus } from '../../../generated/prisma'
 import { openingDebtPosting, postOpening } from '../../sales/ledger/opening-postings'
+import { DEBT_SEQ_FROM } from '../../sales/orders/orders.service'
 import { TenantTx } from '../db/import-db.service'
-import { DEBT_SEQ_FROM } from './booking-mapping'
 import { ImportStep, StepContext } from './step.types'
 import {
   addCounts,

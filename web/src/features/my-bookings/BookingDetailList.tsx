@@ -7,7 +7,7 @@ import { StatusBadge } from 'src/components/StatusBadge'
 import { BookingBenefitRows } from './BookingBenefitRows'
 import { DetailRow, Label, Together, Value } from './BookingDetailView.styles'
 import { BookingPaymentBadges } from './BookingPaymentBadges'
-import { isActive } from './myBookings.badges'
+import { debtOf, isActive } from './myBookings.badges'
 import { myBookingPath } from './myBookings.queries'
 import { useBookingCopy } from './useBookingCopy'
 
@@ -53,8 +53,11 @@ export const BookingDetailList = ({ booking, online, together = true }: BookingD
     payment.outstandingMinor > 0 ||
     payment.settledMinor - voucherMinor - (passUse?.coveredMinor ?? 0) > 0
   const feeLabel = FEE_LABEL[booking.status]
+  const feeRow = feeLabel !== undefined && fee !== null && fee.amountMinor > 0
+  // What is owed beyond the fee row below is "Platba"'s to name, a debt on a booking that is plainly cancelled too.
+  const debtMinor = debtOf(booking) - (feeRow ? fee.outstandingMinor : 0)
   // A no-show's outstanding is its fee, the row below: "Platba" is left with what was paid, if anything.
-  const onlyItsFee = booking.status === 'no_show' && payment.settledMinor === 0
+  const onlyItsFee = booking.status === 'no_show' && payment.settledMinor === 0 && debtMinor === 0
   return (
     <ListSurface>
       <DetailRow>
@@ -80,13 +83,13 @@ export const BookingDetailList = ({ booking, online, together = true }: BookingD
           <Value>{money(voucherMinor)}</Value>
         </DetailRow>
       )}
-      {paysBooking && !benefit && !onlyItsFee && (!tendered || otherMoney) && (
+      {(debtMinor > 0 || (paysBooking && !benefit && !onlyItsFee && (!tendered || otherMoney))) && (
         <DetailRow>
           <Label>{t('myBookings.detail.payment')}</Label>
-          <BookingPaymentBadges booking={booking} online={online} />
+          <BookingPaymentBadges booking={booking} online={online} debtMinor={debtMinor} />
         </DetailRow>
       )}
-      {feeLabel && fee && fee.amountMinor > 0 && (
+      {feeRow && (
         <DetailRow>
           <Label>{t(feeLabel)}</Label>
           <FeeBadge fee={fee} />

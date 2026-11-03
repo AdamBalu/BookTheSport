@@ -337,8 +337,9 @@ export class OrdersService {
    * A move re-plans the order's single `charge` due part in place (reception-calendar design §2.4, ERD Choice 61): its
    * amount, and its due time when one is given (a pay-later booking's new end; null keeps it). A settlement allocated
    * to the part stays attached. A sibling court that has ended (cancelled, no-show) leaves its lines and any fee part
-   * as they are: only the charge changes. Refused (409 `CONFLICT`) unless the order has a confirmed booking and no hold
-   * (held, expired), and exactly one `charge` part.
+   * as they are: only the charge changes. An imported debt's part, from `DEBT_SEQ_FROM`, is no charge of this order and
+   * stays too. Refused (409 `CONFLICT`) unless the order has a confirmed booking and no hold (held, expired), and exactly
+   * one `charge` part.
    */
   async replanCharge(
     tx: TenantTx,
@@ -349,12 +350,14 @@ export class OrdersService {
       throw new Error('A due part amount is a non-negative integer.')
     const order = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
-      select: { bookings: { select: { status: true } }, dueParts: { select: { id: true, purpose: true } } },
+      select: { bookings: { select: { status: true } }, dueParts: { select: { id: true, purpose: true, seq: true } } },
     })
     const statuses = order.bookings.map((booking) => booking.status)
     if (!statuses.some((status) => CONFIRMED_STATUSES.includes(status)) || statuses.some(isHoldStatus))
       throw conflict('Only the charge of a confirmed booking is re-planned.')
-    const [part, ...others] = order.dueParts.filter((duePart) => duePart.purpose === DuePartPurpose.charge)
+    const [part, ...others] = order.dueParts.filter(
+      (duePart) => duePart.purpose === DuePartPurpose.charge && duePart.seq < DEBT_SEQ_FROM,
+    )
     if (!part || others.length > 0) throw conflict('Only an order with one charge part is re-planned.')
     await tx.orderDuePart.update({
       where: { id: part.id },
@@ -378,6 +381,13 @@ export class OrdersService {
     })
   }
 }
+
+/**
+ * Where a debt's due part starts (data migration design §7.2, M30). A debt of kind `charge` on a past booking's order has
+ * purpose `charge`, and every reader of an order's charge part takes the lowest `seq` with that purpose. So a part from here
+ * on is never taken for it, and a charge part a later load adds to that order still comes first.
+ */
+export const DEBT_SEQ_FROM = 1_000
 
 const conflict = (message: string): AppException =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CONFLICT, message)

@@ -73,6 +73,40 @@ const renderOrder = (answers: MyOrderDto[]) => {
 describe('MyOrderView', () => {
   freezeDate(NOW)
 
+  describe('with a debt the ledger holds beyond any fee', () => {
+    const OVER = { endsAt: '2020-01-01T10:00:00.000Z', qrToken: null, cancellation: null, siblings: [] }
+    const owes = (outstandingMinor: number) =>
+      ({ state: 'unpaid', payLater: false, settledMinor: 0, outstandingMinor }) as const
+
+    it('a played court names it in its own section, and the order adds no second figure', async () => {
+      const clear = { state: 'paid', payLater: false, settledMinor: 0, outstandingMinor: 0 } as const
+      const owing = k2({
+        ...OVER,
+        status: 'completed',
+        totalMinor: 30000,
+        fee: null,
+        owedMinor: 5000,
+        payment: owes(5000),
+      })
+      const played = k3({ ...OVER, status: 'completed', totalMinor: 30000, fee: null, payment: clear })
+      renderOrder([{ ...orderOf([owing, played], 60000), payment: owes(5000) }])
+
+      const court = await screen.findByRole('region', { name: 'Kurt 2' })
+      expect(within(court).getByText(/^Owed CZK\s50$/u)).toBeInTheDocument()
+      expect(screen.getAllByText(/^Owed/u)).toHaveLength(1)
+      expect(screen.queryByText(/^Unpaid/u)).not.toBeInTheDocument()
+    })
+
+    it('every court cancelled: the one card has a "Payment" row for what no fee names', async () => {
+      const owing = (court: typeof k2) => court({ ...ENDED, fee: null, owedMinor: 5000, payment: owes(5000) })
+      renderOrder([{ ...orderOf([owing(k2), owing(k3)], 0), payment: { ...owes(0), state: 'paid' } }])
+
+      expect(await screen.findByText(/^Owed CZK\s100$/u)).toBeInTheDocument()
+      expect(screen.getByText('Payment')).toBeInTheDocument()
+      expect(screen.queryByText('Cancellation fee')).not.toBeInTheDocument()
+    })
+  })
+
   describe('with a no-show court, whose ledger figure is its fee', () => {
     const OVER = { endsAt: '2020-01-01T10:00:00.000Z', qrToken: null, cancellation: null, siblings: [] }
     const unpaid = (outstandingMinor: number) =>
@@ -124,6 +158,7 @@ describe('MyOrderView', () => {
     })
 
     it('the other court unpaid: "Payment" reads what that court owes, not the fee too', async () => {
+      // Not due yet: the order's one due time is its last end.
       const played = k2({ ...OVER, status: 'completed', totalMinor: 22000, payment: unpaid(22000) })
       renderOrder([orderWith(played, unpaid(44000))])
 

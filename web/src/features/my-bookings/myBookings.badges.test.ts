@@ -1,4 +1,4 @@
-import { cardBadges } from './myBookings.badges'
+import { cardBadges, debtOf } from './myBookings.badges'
 
 import type { BookingPaymentDto } from 'src/api/model'
 
@@ -7,7 +7,14 @@ const paid = { state: 'paid', outstandingMinor: 0 } as BookingPaymentDto
 const keys = (badges: ReturnType<typeof cardBadges>) => badges.map(({ key }) => key)
 
 describe('cardBadges (G-K21)', () => {
-  const booking = { status: 'checked_in', payment: paid, fee: null, endsAt: ENDS_AT, benefit: null } as const
+  const booking = {
+    status: 'checked_in',
+    payment: paid,
+    fee: null,
+    owedMinor: 0,
+    endsAt: ENDS_AT,
+    benefit: null,
+  } as const
 
   it('puts "Odbaveno" before the payment while the booking runs', () => {
     const running = cardBadges(booking, Date.parse('2026-10-31T17:10:00.000Z'))
@@ -36,7 +43,14 @@ describe('cardBadges with benefit cards (G-B8)', () => {
     remainderMinor: 15000,
   }
   const unpaid = { state: 'unpaid', outstandingMinor: 30000 } as BookingPaymentDto
-  const booking = { status: 'confirmed_unpaid', payment: unpaid, fee: null, endsAt: ENDS_AT, benefit: use } as const
+  const booking = {
+    status: 'confirmed_unpaid',
+    payment: unpaid,
+    fee: null,
+    owedMinor: 0,
+    endsAt: ENDS_AT,
+    benefit: use,
+  } as const
   const later = Date.parse('2026-11-01T00:00:00.000Z')
 
   it("shows the cards to bring and the use's remainder, never the outstanding full price", () => {
@@ -76,6 +90,7 @@ describe('cardBadges with benefit cards (G-B8)', () => {
       ...booking,
       status: 'no_show',
       fee: { amountMinor: 30000, outstandingMinor: 30000, waivedMinor: 0 },
+      owedMinor: 30000,
     } as const
 
     expect(keys(cardBadges(noShow))).toEqual(['myBookings.badge.noShow', 'myBookings.badge.debt'])
@@ -89,26 +104,73 @@ describe('cardBadges with benefit cards (G-B8)', () => {
     })
 
     it('owes nothing on a no-show once it is waived whole', () => {
-      const noShow = { ...booking, status: 'no_show', fee: fee(0, 30000) } as const
+      const noShow = { ...booking, status: 'no_show', fee: fee(0, 30000), owedMinor: 0 } as const
       expect(keys(cardBadges(noShow))).toEqual(['myBookings.badge.noShow'])
     })
 
     it('owes the remainder only when part of it is waived', () => {
-      const noShow = { ...booking, status: 'no_show', fee: fee(20000, 10000) } as const
+      const noShow = { ...booking, status: 'no_show', fee: fee(20000, 10000), owedMinor: 20000 } as const
       expect(cardBadges(noShow)).toContainEqual({ tone: 'pending', key: 'myBookings.badge.debt', minor: 20000 })
     })
 
     it('leaves a cancelled booking plainly cancelled once it is waived whole', () => {
-      const cancelled = { ...booking, status: 'cancelled', fee: fee(0, 30000) } as const
+      const cancelled = { ...booking, status: 'cancelled', fee: fee(0, 30000), owedMinor: 0 } as const
       expect(keys(cardBadges(cancelled))).toEqual(['myBookings.badge.cancelled'])
     })
 
     it('names only what stands of a cancellation fee when part of it is waived', () => {
-      const cancelled = { ...booking, status: 'cancelled', fee: fee(20000, 10000) } as const
+      const cancelled = { ...booking, status: 'cancelled', fee: fee(20000, 10000), owedMinor: 20000 } as const
       expect(cardBadges(cancelled)).toEqual([
         { tone: 'neutral', key: 'myBookings.badge.cancelledFee', minor: 20000 },
         { tone: 'pending', key: 'myBookings.badge.debt', minor: 20000 },
       ])
     })
+  })
+})
+
+describe('what the ledger says is owed on a booking', () => {
+  const LATER = Date.parse('2026-11-01T00:00:00.000Z')
+  const owes = { state: 'unpaid', settledMinor: 0, payLater: false, outstandingMinor: 5000 } as BookingPaymentDto
+  const owing = {
+    status: 'completed',
+    payment: owes,
+    fee: null,
+    owedMinor: 5000,
+    endsAt: ENDS_AT,
+    benefit: null,
+  } as const
+  const debt = { tone: 'pending', key: 'myBookings.badge.debt', minor: 5000 }
+
+  it('a played booking with a charge debt reads "Dluh" with the amount', () => {
+    expect(cardBadges(owing, LATER)).toEqual([{ tone: 'neutral', key: 'myBookings.badge.completed' }, debt])
+  })
+
+  it('a no-show with a charge debt and no fee reads it too', () => {
+    expect(cardBadges({ ...owing, status: 'no_show' }, LATER)).toContainEqual(debt)
+  })
+
+  it('a cancelled booking with a charge debt reads it too', () => {
+    expect(cardBadges({ ...owing, status: 'cancelled' }, LATER)).toContainEqual(debt)
+  })
+
+  it('a fee and a charge on one booking read as their sum', () => {
+    const fee = { amountMinor: 2000, outstandingMinor: 2000, waivedMinor: 0 }
+    expect(cardBadges({ ...owing, fee, owedMinor: 7000 }, LATER)).toContainEqual({ ...debt, minor: 7000 })
+  })
+
+  it('money not yet due is no debt', () => {
+    expect(keys(cardBadges({ ...owing, owedMinor: 0 }, LATER))).toEqual(['myBookings.badge.completed'])
+  })
+
+  it('a booking still ahead keeps its payment badge, with no second figure', () => {
+    const ahead = { ...owing, status: 'confirmed_unpaid', endsAt: '2026-11-02T18:00:00.000Z' } as const
+    expect(keys(cardBadges(ahead, LATER))).toEqual(['myBookings.badge.unpaid'])
+    expect(debtOf(ahead, LATER)).toBe(0)
+  })
+
+  it('a check-in owes it only once it has ended', () => {
+    const running = { ...owing, status: 'checked_in' } as const
+    expect(debtOf(running, Date.parse(ENDS_AT) - 1)).toBe(0)
+    expect(cardBadges(running, LATER)).toEqual([{ tone: 'done', key: 'myBookings.badge.checkedIn' }, debt])
   })
 })

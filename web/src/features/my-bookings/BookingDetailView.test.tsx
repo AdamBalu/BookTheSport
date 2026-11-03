@@ -368,6 +368,61 @@ describe('BookingDetailView', () => {
     expect(screen.queryByText(/^Pay the fee at the reception/u)).not.toBeInTheDocument()
   })
 
+  describe('what the ledger says is owed, beyond any fee', () => {
+    const ended = { qrToken: null, cancellation: null, totalMinor: 30000 }
+    const owes = (outstandingMinor: number) =>
+      ({ state: 'unpaid', payLater: false, settledMinor: 0, outstandingMinor }) as const
+    const rowOf = (label: string) => screen.getByText(label).parentElement
+
+    it('a played booking with a charge debt: "Payment" reads what is owed, and no paid sum', async () => {
+      renderDetail([myBooking({ ...ended, status: 'completed', fee: null, owedMinor: 5000, payment: owes(5000) })])
+      await screen.findByText('Payment')
+      expect(rowOf('Payment')).toHaveTextContent(/Owed CZK\s50/)
+      expect(screen.queryByText(/^Paid/)).not.toBeInTheDocument()
+    })
+
+    it('a no-show with a charge debt and no fee keeps "Payment": what is owed is not its fee', async () => {
+      renderDetail([myBooking({ ...ended, status: 'no_show', fee: null, owedMinor: 5000, payment: owes(5000) })])
+      await screen.findByText('Payment')
+      expect(rowOf('Payment')).toHaveTextContent(/Owed CZK\s50/)
+    })
+
+    it('a no-show with a fee and a charge debt: each row says its own', async () => {
+      const fee = { amountMinor: 2000, outstandingMinor: 2000, waivedMinor: 0 }
+      renderDetail([myBooking({ ...ended, status: 'no_show', fee, owedMinor: 7000, payment: owes(7000) })])
+      await screen.findByText('Payment')
+      expect(rowOf('Payment')).toHaveTextContent(/Owed CZK\s50/)
+      expect(screen.getByText(/^Owed CZK\s20$/)).toBeInTheDocument()
+    })
+
+    it('a cancelled booking with a charge debt shows "Payment" just for it', async () => {
+      renderDetail([myBooking({ ...ended, status: 'cancelled', fee: null, owedMinor: 5000, payment: owes(5000) })])
+      await screen.findByText('Payment')
+      expect(rowOf('Payment')).toHaveTextContent(/Owed CZK\s50/)
+    })
+
+    it('a no-show that paid: what was paid and what is owed beyond it', async () => {
+      const payment = { state: 'partly_paid', payLater: false, settledMinor: 1000, outstandingMinor: 5000 } as const
+      renderDetail([myBooking({ ...ended, status: 'no_show', fee: null, owedMinor: 5000, payment })])
+      await screen.findByText('Payment')
+      expect(rowOf('Payment')).toHaveTextContent(/Paid .*10/)
+      expect(rowOf('Payment')).toHaveTextContent(/Owed CZK\s50/)
+    })
+
+    it('a debt not yet due reads as unpaid, not owed', async () => {
+      renderDetail([myBooking({ ...ended, status: 'completed', fee: null, owedMinor: 0, payment: owes(5000) })])
+      await screen.findByText('Payment')
+      expect(screen.queryByText(/^Owed/)).not.toBeInTheDocument()
+      expect(rowOf('Payment')).toHaveTextContent(/CZK\s50/)
+    })
+
+    it('a native no-show whose whole outstanding is its fee still has no "Payment"', async () => {
+      renderDetail([noShow(0, 22000)])
+      await screen.findByText(/^Owed CZK\s220$/)
+      expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+    })
+  })
+
   it('shows a no-show with its state and fee, without the cards (G-B8)', async () => {
     renderDetail([
       myBooking({

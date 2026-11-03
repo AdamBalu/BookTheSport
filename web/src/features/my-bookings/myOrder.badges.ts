@@ -1,4 +1,4 @@
-import { type Badge, benefitStage, paymentBadge } from './myBookings.badges'
+import { type Badge, benefitStage, debtOf, paymentBadge } from './myBookings.badges'
 
 import type { BookingStatus, MyBookingSummaryDto, MyOrderSummaryDto } from 'src/api/model'
 
@@ -70,22 +70,27 @@ export const cancelledFeeParts = (courts: readonly Pick<MyBookingSummaryDto, 'fe
   ].filter(({ minor }) => minor > 0)
 }
 
-// A no-show court's ledger figure is its fee, which the debt badge names: as on its own card, it adds no payment. What
-// the order owes beyond its fees; `feeOnly` when that is nothing and no court is still ahead to say it is paid. A fee
-// written off with nothing ever paid is the same: nothing is due, and nothing was paid to claim.
-const isNoShow = ({ status }: Pick<MyBookingSummaryDto, 'status'>) => status === 'no_show'
+// What cancelled courts owe that no fee of theirs names: an imported debt on them, "Platba" of the cancelled order's card.
+export const debtBeyondFees = (courts: readonly Pick<MyBookingSummaryDto, 'fee' | 'owedMinor'>[]) =>
+  courts.reduce((total, { owedMinor }) => total + owedMinor, 0) - sumFees(courts, 'outstandingMinor')
 
-export const paymentBeyondNoShows = (
+// What a court owes as a debt is its debt badge's to name (a no-show's fee, a played court's unpaid charge): as on its own
+// card, it adds no payment. What the order owes beyond its debts; `feeOnly` when that is nothing and no court is still
+// ahead to say it is paid. A fee written off with nothing ever paid is the same: nothing is due, and nothing was paid to
+// claim. A cancelled court is outside the order's payment, so its debt is not taken from it.
+const isNoShow = ({ status }: Pick<MyBookingSummaryDto, 'status'>) => status === 'no_show'
+const leftTheOrder = ({ status }: Pick<MyBookingSummaryDto, 'status'>) => status === 'cancelled' || status === 'expired'
+
+export const paymentBeyondDebts = (
   { bookings, payment }: Pick<MyOrderSummaryDto, 'bookings' | 'payment'>,
   now = Date.now(),
 ) => {
-  const noShowMinor = bookings.reduce(
-    (total, booking) => total + (isNoShow(booking) ? booking.payment.outstandingMinor : 0),
-    0,
-  )
-  const outstandingMinor = payment.outstandingMinor - noShowMinor
+  const debtMinor = bookings
+    .filter((booking) => !leftTheOrder(booking))
+    .reduce((total, booking) => total + Math.min(debtOf(booking, now), booking.payment.outstandingMinor), 0)
+  const outstandingMinor = payment.outstandingMinor - debtMinor
   const waived = payment.settledMinor === 0 && sumFees(bookings.filter(isNoShow), 'waivedMinor') > 0
-  const clear = (noShowMinor > 0 || waived) && outstandingMinor === 0
+  const clear = (debtMinor > 0 || waived) && outstandingMinor === 0
   const ahead = bookings.some((booking) => courtState(booking, now) === null)
   return {
     ahead,
@@ -109,7 +114,7 @@ const moneyBadges = (order: MyOrderSummaryDto, now: number): Badge[] => {
       ? [cards, { tone: 'pending', key: 'myBookings.badge.remainder', minor: benefit.remainderMinor }]
       : [cards]
   }
-  const { ahead, feeOnly, payment } = paymentBeyondNoShows(order, now)
+  const { ahead, feeOnly, payment } = paymentBeyondDebts(order, now)
   if (feeOnly) return []
   if (payment.state === 'paid' && !ahead && (totalMinor === 0 || payment.settledMinor === 0)) return []
   return [paymentBadge({ payment })]
@@ -119,7 +124,7 @@ const moneyBadges = (order: MyOrderSummaryDto, now: number): Badge[] => {
 export const orderBadges = (order: MyOrderSummaryDto, now = Date.now()): Badge[] => {
   const courts = order.bookings
   const charged = sumFees(courts, 'amountMinor') - sumFees(courts, 'waivedMinor')
-  const debt = sumFees(courts, 'outstandingMinor')
+  const debt = courts.reduce((total, court) => total + debtOf(court, now), 0)
   const allCancelled = courts.every(({ status }) => status === 'cancelled')
   const states: Badge[] =
     allCancelled && charged > 0

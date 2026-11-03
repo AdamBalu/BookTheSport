@@ -472,6 +472,45 @@ describe('WalletView', () => {
       expect(await screen.findByText(/Squash · .* · cancellation fee CZK\s100/)).toBeInTheDocument()
     })
 
+    it('names a charge debt on a played booking, fee null: the rows sum to the total', async () => {
+      renderDebt({ debtMinor: 5000 }, [
+        debtBooking({
+          status: 'completed',
+          fee: null,
+          owedMinor: 5000,
+          payment: { state: 'unpaid', payLater: false, settledMinor: 0, outstandingMinor: 5000 },
+        }),
+      ])
+      expect(await screen.findByText(/Squash · .* · unpaid booking CZK\s50/)).toBeInTheDocument()
+      expect(screen.getByText('Unpaid booking · unpaid')).toBeInTheDocument()
+    })
+
+    it('a fee and a charge on one booking: their sum, under the name that holds for both', async () => {
+      renderDebt({ debtMinor: 7000 }, [
+        debtBooking({
+          status: 'no_show',
+          fee: { amountMinor: 2000, outstandingMinor: 2000, waivedMinor: 0 },
+          owedMinor: 7000,
+        }),
+      ])
+      expect(await screen.findByText(/Squash · .* · unpaid booking CZK\s70/)).toBeInTheDocument()
+    })
+
+    it('leaves out a booking that owes nothing past due, whatever its payment says', async () => {
+      renderDebt({ debtMinor: 18500 }, [
+        debtBooking(),
+        debtBooking({
+          id: 'b00c0000-0000-4000-8000-000000010014',
+          status: 'completed',
+          fee: null,
+          owedMinor: 0,
+          payment: { state: 'unpaid', payLater: false, settledMinor: 0, outstandingMinor: 5000 },
+        }),
+      ])
+      await screen.findByText(/Squash · .* · cancellation fee CZK\s185/)
+      expect(screen.queryByText(/unpaid booking/)).not.toBeInTheDocument()
+    })
+
     it('draws part of it and says what stays owed', async () => {
       renderDebt({ debtMinor: 40000, balanceMinor: 10000, availableMinor: 10000 })
       expect(await screen.findByRole('button', { name: /^Pay from credit CZK\s100$/ })).toBeInTheDocument()

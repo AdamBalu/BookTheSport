@@ -197,6 +197,7 @@ describe('MyBookingsController — lists and detail', () => {
           totalMinor: 32000,
           payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 32000 },
           fee: null,
+          owedMinor: 0,
           benefit: null,
           orderPayableMinor: 32000,
         },
@@ -264,6 +265,7 @@ describe('MyBookingsController — lists and detail', () => {
       totalMinor: 32000,
       payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 32000 },
       fee: null,
+      owedMinor: 0,
       benefit: null,
       qrToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
       cancellation: {
