@@ -1151,7 +1151,7 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
         expect(figure.codesOf('gift_vouchers', 'V1')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
         const code = await checked(centre, {
           ...files,
-          gift_vouchers: vouchers('V1,P-V,JINY-KOD-0001,1000.00,600.00,2031-12-31', OPEN_ENDED),
+          gift_vouchers: vouchers('V1,P-V,JINY-KOD-0001-ABCDE,1000.00,600.00,2031-12-31', OPEN_ENDED),
         })
         expect(code.codesOf('gift_vouchers', 'V1')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
         // The same code under a new id can't bring the money back either.
