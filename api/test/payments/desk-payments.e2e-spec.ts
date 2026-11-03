@@ -256,6 +256,24 @@ describe('DeskPaymentsController', () => {
       expect(await orderBalance(fixture.orderId)).toBe(37049)
       expect(await ledgerSum()).toBe(before)
     })
+
+    it('refuses above what is outstanding with 409 NOTHING_DUE, as the payment would (breaker S3)', async () => {
+      const fixture = await booking(30000)
+      const preview = (amountMinor: number) =>
+        request(app.getHttpServer())
+          .post(PREVIEW)
+          .set(getAuthHeader('test-reception'))
+          .send({ items: [item(fixture, amountMinor)], tenders: [terminal(amountMinor)] })
+      const above = await preview(90000)
+      expect({ status: above.status, body: above.body }).toEqual({ status: 409, body: NOTHING_DUE })
+      await preview(30000).expect(200)
+      // A sale previews before its due part exists: its stand-in id names none, and only the sum counts.
+      const sale = await request(app.getHttpServer())
+        .post(PREVIEW)
+        .set(getAuthHeader('test-reception'))
+        .send({ items: [{ duePartId: randomUUID(), bookingId: null, amountMinor: 50000 }], tenders: [terminal(50000)] })
+      expect({ status: sale.status, total: sale.body.totalMinor }).toEqual({ status: 200, total: 50000 })
+    })
   })
 
   describe(`[POST] /${RECEPTION_PAYMENTS_PATH}`, () => {

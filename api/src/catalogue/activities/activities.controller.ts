@@ -70,6 +70,7 @@ export class ActivitiesController {
   @Post(`${ACTIVITY_PATH}/${ARCHIVE_PATH}`)
   @ApiOkResponse({ type: ActivityDto })
   @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
   @HttpCode(200)
   archive(@Param(ACTIVITY_PARAM, ParseUUIDPipe) activityId: string): Promise<ActivityDto> {
     return this.activitiesService.archive(activityId)

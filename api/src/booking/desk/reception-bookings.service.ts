@@ -199,15 +199,16 @@ export class ReceptionBookingsService {
   }
 
   /**
-   * Whether a refund of the booking may go to credit (the dialogs' choice): not with Kredit off, and not an anonymised
-   * customer's, so a panel with nothing to refund reads no further.
+   * Whether a refund of the booking may go to credit (the dialogs' choice): not with Kredit off, not an anonymised
+   * customer's, and never offered to a viewer who may not refund (breaker S2: the dialog offers no refund then), so a
+   * panel with nothing to refund reads no further.
    */
   async creditAllowed(
     tx: TenantTx,
     row: Pick<ReceptionBookingRow, 'id' | 'orderId'>,
     refundMinor: number,
   ): Promise<boolean> {
-    if (!this.centre().modules.credit) return false
+    if (!this.centre().modules.credit || !this.viewer().mayRefund) return false
     return this.settlement.canRefund(tx, {
       orderId: row.orderId,
       bookingId: row.id,

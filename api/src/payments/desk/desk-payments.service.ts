@@ -189,8 +189,24 @@ export class DeskPaymentsService {
     return { data, total }
   }
 
-  /** The rounded figures and the change: the server's arithmetic, so the client computes nothing that counts (XC-8). */
-  preview(body: DeskPaymentPreviewReqDto): DeskPaymentPreviewDto {
+  /**
+   * The rounded figures and the change: the server's arithmetic, so the client computes nothing that counts (XC-8). An
+   * item naming a due part asks no more than is outstanding, as the recording refuses it (409 `NOTHING_DUE`, breaker S3);
+   * a sale previews before its due part exists, so its stand-in id names none and only its sum counts.
+   */
+  async preview(body: DeskPaymentPreviewReqDto): Promise<DeskPaymentPreviewDto> {
+    const tx = this.txHost.tx
+    const ids = [...new Set(body.items.map((item) => item.duePartId))]
+    const parts = await tx.orderDuePart.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true, orderId: true },
+    })
+    if (parts.length > 0) {
+      const known = new Set(parts.map((part) => part.id))
+      const items = body.items.filter((item) => known.has(item.duePartId))
+      const orderIds = [...new Set(parts.map((part) => part.orderId))]
+      if (!allocateItems(items, await this.sharesInDisplayOrder(tx, orderIds))) throw nothingDue()
+    }
     return {
       totalMinor: sumOf(body.items),
       tenders: this.roundedTenders(body).map(({ deskTender, dueMinor, amountMinor, roundingMinor, tenderedMinor }) => ({

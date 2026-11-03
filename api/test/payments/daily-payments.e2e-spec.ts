@@ -93,7 +93,9 @@ describe('DailyPaymentsController', () => {
     return row.id
   }
 
-  const staffOf = async (username: 'test-reception' | 'test-reception-refund'): Promise<string> => {
+  const staffOf = async (
+    username: 'test-reception' | 'test-reception-refund' | 'test-centre-admin',
+  ): Promise<string> => {
     const userAccountId = await accountIdOf(f.db, username)
     return f.onJih(async (tx) => {
       const { id } = await tx.staffMember.findFirstOrThrow({ where: { centreId: JIH, userAccountId } })
@@ -199,6 +201,7 @@ describe('DailyPaymentsController', () => {
       expect(ids).not.toEqual(expect.arrayContaining([before, after]))
     })
 
+    // Breaker S4: two people whose short names match read by their full names; a unique one stays short.
     it('an empty day answers empty lists, and all five methods at 0', async () => {
       const date = '2031-04-15'
       const body = await daily(date)
@@ -216,8 +219,9 @@ describe('DailyPaymentsController', () => {
         ],
         byStaff: [],
         staffOptions: expect.arrayContaining([
-          { staffMemberId: await staffOf('test-reception'), name: 'Test R.' },
-          { staffMemberId: await staffOf('test-reception-refund'), name: 'Test R.' },
+          { staffMemberId: await staffOf('test-reception'), name: 'Test Reception' },
+          { staffMemberId: await staffOf('test-reception-refund'), name: 'Test ReceptionRefund' },
+          { staffMemberId: await staffOf('test-centre-admin'), name: 'Test C.' },
         ]),
         drawer: { cashInMinor: 0, cashOutMinor: 0, cashNetMinor: 0 },
       })
@@ -251,8 +255,8 @@ describe('DailyPaymentsController', () => {
         { method: 'credit', count: 0, refundCount: 0, testCount: 0, sumMinor: 0 },
       ])
       expect(body.byStaff).toEqual([
-        { staffMemberId: reception, name: 'Test R.', count: 2, refundCount: 0, sumMinor: 95500 },
-        { staffMemberId: refunder, name: 'Test R.', count: 0, refundCount: 1, sumMinor: -12000 },
+        { staffMemberId: reception, name: 'Test Reception', count: 2, refundCount: 0, sumMinor: 95500 },
+        { staffMemberId: refunder, name: 'Test ReceptionRefund', count: 0, refundCount: 1, sumMinor: -12000 },
       ])
       expect(body.drawer).toEqual({ cashInMinor: 55500, cashOutMinor: 12000, cashNetMinor: 43500 })
 
@@ -272,7 +276,7 @@ describe('DailyPaymentsController', () => {
         customer: { id: PEOPLE_IDS.jihCustomer, name: expect.any(String), anonymised: false },
         item: { kind: 'booking', names: ['Kurt 4'], withFee: false },
         method: 'cash',
-        staffName: 'Test R.',
+        staffName: 'Test Reception',
         amountMinor: 55500,
         documentNumber: expect.any(String),
         testMode: false,
@@ -281,6 +285,7 @@ describe('DailyPaymentsController', () => {
         expect.objectContaining({
           paymentId: cash,
           item: { kind: 'booking', names: ['Kurt 4'], withFee: false },
+          staffName: 'Test ReceptionRefund',
           documentNumber: expect.any(String),
         }),
       )
@@ -296,7 +301,7 @@ describe('DailyPaymentsController', () => {
       expect(body.rows.total).toBe(1)
       expect(body.byMethod[0]).toEqual({ method: 'cash', count: 0, refundCount: 1, testCount: 0, sumMinor: -5000 })
       expect(body.byStaff).toEqual([
-        { staffMemberId: refunder, name: 'Test R.', count: 0, refundCount: 1, sumMinor: -5000 },
+        { staffMemberId: refunder, name: 'Test ReceptionRefund', count: 0, refundCount: 1, sumMinor: -5000 },
       ])
       expect(body.drawer).toEqual({ cashInMinor: 0, cashOutMinor: 5000, cashNetMinor: -5000 })
       expect(body.staffOptions.map((option) => option.staffMemberId)).toContain(await staffOf('test-reception'))
@@ -415,12 +420,12 @@ describe('DailyPaymentsController', () => {
       ])
       expect(body.drawer).toEqual({ cashInMinor: 10000, cashOutMinor: 0, cashNetMinor: 10000 })
       expect(body.byStaff).toEqual([
-        { staffMemberId: reception, name: 'Test R.', count: 1, refundCount: 0, sumMinor: 10000 },
+        { staffMemberId: reception, name: 'Test Reception', count: 1, refundCount: 0, sumMinor: 10000 },
       ])
       expect((await csv({ date })).slice(1).trimEnd().split('\r\n')).toEqual([
         'Čas;Položka;Způsob;Personál;Částka;Číslo dokladu',
-        expect.stringMatching(/^12:02;Jiná položka;Z kreditu;Test R\.;296,00;$/),
-        expect.stringMatching(/^12:01;Rezervace Kurt \d;Hotově;Test R\.;100,00;.+$/),
+        expect.stringMatching(/^12:02;Jiná položka;Z kreditu;Test Reception;296,00;$/),
+        expect.stringMatching(/^12:01;Rezervace Kurt \d;Hotově;Test Reception;100,00;.+$/),
       ])
     })
 
@@ -636,8 +641,8 @@ describe('DailyPaymentsController', () => {
       const lines = file.slice(1).trimEnd().split('\r\n')
       expect(lines).toEqual([
         'Čas;Položka;Způsob;Personál;Částka;Číslo dokladu',
-        expect.stringMatching(/^12:02;Vrácení · Rezervace Kurt 4;Hotově;Test R\.;-120,00;.+$/),
-        expect.stringMatching(/^12:01;Rezervace Kurt 4;Hotově;Test R\.;555,00;.+$/),
+        expect.stringMatching(/^12:02;Vrácení · Rezervace Kurt 4;Hotově;Test ReceptionRefund;-120,00;.+$/),
+        expect.stringMatching(/^12:01;Rezervace Kurt 4;Hotově;Test Reception;555,00;.+$/),
       ])
 
       const { firstName, lastName } = await f.onJih((tx) =>

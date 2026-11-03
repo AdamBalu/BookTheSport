@@ -73,6 +73,7 @@ export class ResourcesController {
   @Post(`${RESOURCE_PATH}/${ARCHIVE_PATH}`)
   @ApiOkResponse({ type: ResourceDto })
   @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
   @HttpCode(200)
   archive(@Param(RESOURCE_PARAM, ParseUUIDPipe) resourceId: string): Promise<ResourceDto> {
     return this.resourcesService.archive(resourceId)

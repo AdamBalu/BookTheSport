@@ -4259,6 +4259,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -4579,6 +4589,16 @@
             }
           },
           "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "",
             "content": {
               "application/json": {
@@ -9590,6 +9610,16 @@
             }
           },
           "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "",
             "content": {
               "application/json": {
@@ -16388,6 +16418,7 @@
           "ADD_ON_NAME_TAKEN",
           "CATALOGUE_LIMIT_REACHED",
           "CATALOGUE_ITEM_ARCHIVED",
+          "CATALOGUE_ITEM_HAS_BOOKINGS",
           "INVALID_BOOKING_LENGTHS",
           "PICK_MODE_DISABLED",
           "INVALID_SEASON",
@@ -21211,6 +21242,9 @@
               }
             ]
           },
+          "archived": {
+            "type": "boolean"
+          },
           "slotMinutes": {
             "type": "integer"
           },
@@ -21237,6 +21271,7 @@
           "id",
           "name",
           "sportPreset",
+          "archived",
           "slotMinutes",
           "minMinutes",
           "maxMinutes",

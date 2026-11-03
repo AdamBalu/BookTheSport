@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { Currency } from '../../generated/prisma'
+import { BookingOrigin, BookingStatus, Currency } from '../../generated/prisma'
 import { AuditService } from '../audit/audit.service'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -88,6 +88,31 @@ export class CatalogueScope {
       oldValues: { archivedAt: item.archivedAt },
       newValues: { archivedAt },
     })
+  }
+
+  /**
+   * An activity or court with bookings still to come stays (breaker S1, as the module switch-off counts them): archived,
+   * its day would leave the calendar and those bookings with no way to reach them. 409 with the count.
+   */
+  async assertNoUpcomingBookings(
+    where: { activityId: string } | { resourceId: string },
+    message: string,
+  ): Promise<void> {
+    const now = new Date()
+    const count = await this.txHost.tx.booking.count({
+      where: {
+        ...where,
+        origin: { not: BookingOrigin.imported_history },
+        deletedAt: null,
+        endsAt: { gt: now },
+        OR: [
+          { status: { in: [BookingStatus.confirmed_unpaid, BookingStatus.confirmed_paid, BookingStatus.checked_in] } },
+          { status: BookingStatus.held, holdExpiresAt: { gt: now } },
+        ],
+      },
+    })
+    if (count > 0)
+      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_ITEM_HAS_BOOKINGS, message, [String(count)])
   }
 
   /**

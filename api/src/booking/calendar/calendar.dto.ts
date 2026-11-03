@@ -79,6 +79,10 @@ export class ReceptionActivityDto {
   @ApiProperty({ enum: SportPresetEnum, enumName: 'SportPreset', nullable: true })
   sportPreset: SportPresetEnum | null
 
+  /** Archived, listed for its past days only: it takes no new booking (breaker S1). */
+  @ApiProperty()
+  archived: boolean
+
   @ApiProperty({ type: 'integer' })
   slotMinutes: number
 

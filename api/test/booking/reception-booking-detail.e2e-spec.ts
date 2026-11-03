@@ -41,7 +41,7 @@ const NOT_STARTED = {
   passUsesKept: 0,
   refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0, importedMinor: 0 },
   refundTarget: 'credit',
-  refundCreditAllowed: true,
+  refundCreditAllowed: false,
   refundAllowed: false,
   strike: NO_STRIKE,
 }
@@ -68,7 +68,7 @@ const CANCEL_FREE = {
   passUsesKept: 0,
   refundSplit: { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, voucherMinor: 0, creditMinor: 0, importedMinor: 0 },
   refundTarget: 'credit',
-  refundCreditAllowed: true,
+  refundCreditAllowed: false,
   refundAllowed: false,
   strike: NO_STRIKE,
 }
@@ -309,11 +309,16 @@ describe('ReceptionBookingsController', () => {
       }
 
       expect((await panel(bookingId)).actions.cancel).toEqual(tier)
-      expect((await panel(bookingId, 'test-reception-refund')).actions.cancel).toEqual({ ...tier, refundAllowed: true })
+      expect((await panel(bookingId, 'test-reception-refund')).actions.cancel).toEqual({
+        ...tier,
+        refundAllowed: true,
+        refundCreditAllowed: true,
+      })
       expect((await panel(bookingId, 'test-centre-admin')).actions.cancel).toEqual({
         ...tier,
         waivable: true,
         refundAllowed: true,
+        refundCreditAllowed: true,
       })
     })
 

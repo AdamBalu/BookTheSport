@@ -25,6 +25,12 @@ import {
   WEEK_PATH,
 } from '../../src/booking/config'
 import { fromLocalDate, instantAt } from '../../src/catalogue/availability/local-time'
+import {
+  ACTIVITIES_PATH as CATALOGUE_ACTIVITIES_PATH,
+  ARCHIVE_PATH,
+  CATALOGUE_TAG,
+  RESOURCES_PATH,
+} from '../../src/catalogue/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -329,6 +335,7 @@ describe('CalendarController', () => {
         id: ACT.squash,
         name: 'Squash',
         sportPreset: 'squash',
+        archived: false,
         slotMinutes: 30,
         minMinutes: 30,
         maxMinutes: 120,
@@ -590,15 +597,162 @@ describe('CalendarController', () => {
       ])
       expect(spring.body.resources[0].open).toEqual([{ startMinute: 0, endMinute: 1440 }])
     })
+  })
 
-    it('answers 409 CATALOGUE_ITEM_ARCHIVED for an archived activity', async () => {
-      await onJih((tx) => tx.activity.update({ where: { id: ACT.padel }, data: { archivedAt: new Date() } }))
-      try {
-        const res = await get(DAY, { activityId: ACT.padel, date: MON })
-        expect({ status: res.status, code: res.body.code }).toEqual({ status: 409, code: 'CATALOGUE_ITEM_ARCHIVED' })
-      } finally {
-        await onJih((tx) => tx.activity.update({ where: { id: ACT.padel }, data: { archivedAt: null } }))
+  /**
+   * Breaker S1: an archive is refused while bookings are still to come, so an archived activity or court holds history;
+   * its days stay readable. The test's own sport with two courts, one archived, on a past day.
+   */
+  describe('archived activities and courts', () => {
+    const PAST = '2026-10-20'
+    const LATER = '2026-10-21'
+    const own: Record<string, string> = {}
+    const courtOf = (id: string, name: string) => ({
+      id,
+      name,
+      surface: null,
+      surfaceName: null,
+      indoor: true,
+      floodlights: false,
+    })
+
+    /** A sport of the test's own, its courts after every seeded one. */
+    async function ownSport(tx: OwnerTx, name: string, courts: string[]) {
+      const sortOrder = 900 + Object.keys(own).length
+      const { id: activityId } = await tx.activity.create({
+        data: {
+          centreId: JIH,
+          name,
+          sortOrder,
+          slotMinutes: 60,
+          minMinutes: 60,
+          maxMinutes: 60,
+          offeredMinutes: [60],
+          horizonDays: 14,
+        },
+        select: { id: true },
+      })
+      const courtIds: string[] = []
+      for (const [index, courtName] of courts.entries()) {
+        const { id } = await tx.resource.create({
+          data: { centreId: JIH, name: courtName, sortOrder: sortOrder + index, indoor: true },
+          select: { id: true },
+        })
+        await tx.resourceActivity.create({ data: { centreId: JIH, resourceId: id, activityId } })
+        courtIds.push(id)
       }
+      return { activityId, courtIds }
+    }
+
+    beforeAll(async () => {
+      await onJih(async (tx) => {
+        const { activityId, courtIds } = await ownSport(tx, 'Archivní sport', ['Hala A', 'Hala B'])
+        own.activity = activityId
+        ;[own.live = '', own.gone = ''] = courtIds
+        const ours = { activityId, date: PAST, from: '10:00', to: '11:00' }
+        own.onLive = await book(tx, { ...ours, resourceId: own.live })
+        own.onGone = await book(tx, { ...ours, resourceId: own.gone })
+        await tx.resource.update({ where: { id: own.gone }, data: { archivedAt: new Date(NOW) } })
+        await tx.activity.update({ where: { id: activityId }, data: { archivedAt: new Date(NOW) } })
+      })
+    })
+
+    const archive = (path: string) =>
+      request(app.getHttpServer())
+        .post(centreUrl('jih', `/${CATALOGUE_TAG}/${path}/${ARCHIVE_PATH}`))
+        .set(getAuthHeader('test-centre-admin'))
+
+    it('refuses to archive an activity or court while a booking is still to come, with the count', async () => {
+      const sport = await onJih(async (tx) => {
+        const { activityId, courtIds } = await ownSport(tx, 'Sport s rezervací', ['Hala C'])
+        return { activityId, resourceId: courtIds[0] ?? '' }
+      })
+      const upcoming = await onJih((tx) => book(tx, { ...sport, date: '2026-11-20', from: '10:00', to: '11:00' }))
+      await onJih((tx) =>
+        book(tx, {
+          ...sport,
+          date: '2026-11-21',
+          from: '10:00',
+          to: '11:00',
+          status: BookingStatus.held,
+          holdExpiresAt: new Date(new Date(NOW).getTime() - MINUTE_MS),
+        }),
+      )
+      const activityPath = `${CATALOGUE_ACTIVITIES_PATH}/${sport.activityId}`
+      const resourcePath = `${RESOURCES_PATH}/${sport.resourceId}`
+      const refused = [await archive(activityPath), await archive(resourcePath)]
+      expect(refused.map((res) => ({ status: res.status, body: res.body }))).toEqual([
+        {
+          status: 409,
+          body: {
+            statusCode: 409,
+            code: 'CATALOGUE_ITEM_HAS_BOOKINGS',
+            message: 'The activity has upcoming bookings.',
+            details: ['1'],
+          },
+        },
+        {
+          status: 409,
+          body: {
+            statusCode: 409,
+            code: 'CATALOGUE_ITEM_HAS_BOOKINGS',
+            message: 'The resource has upcoming bookings.',
+            details: ['1'],
+          },
+        },
+      ])
+      await onJih((tx) => tx.booking.update({ where: { id: upcoming }, data: { status: BookingStatus.cancelled } }))
+      await archive(resourcePath).expect(200)
+      await archive(activityPath).expect(200)
+    })
+
+    const ownBlock = (id: string | undefined, resourceId: string | undefined) =>
+      block(id, resourceId ?? '', '10:00', '11:00', { activityId: own.activity, attention: 'outside_hours' })
+
+    it('lists the archived activity after the live ones, with its live courts', async () => {
+      const res = await get(ACTIVITIES, {}).expect(200)
+      const list = res.body as { id: string; archived: boolean }[]
+      expect(list.filter((a) => a.id === own.activity)).toEqual([
+        {
+          id: own.activity,
+          name: 'Archivní sport',
+          sportPreset: null,
+          archived: true,
+          slotMinutes: 60,
+          minMinutes: 60,
+          maxMinutes: 60,
+          deskMinutes: [60],
+          resources: [courtOf(own.live ?? '', 'Hala A')],
+        },
+      ])
+      const firstArchived = list.findIndex((a) => a.archived)
+      expect(list.slice(firstArchived).every((a) => a.archived)).toBe(true)
+    })
+
+    it("shows the archived activity's day, the archived court with a booking that day included", async () => {
+      const res = await get(DAY, { activityId: own.activity ?? '', date: PAST }).expect(200)
+      const closed = { open: [], closures: [], bookable: [] }
+      expect({ state: res.body.state, resources: res.body.resources, bookings: res.body.bookings }).toEqual({
+        state: 'closed',
+        resources: [
+          { ...courtOf(own.live ?? '', 'Hala A'), ...closed },
+          { ...courtOf(own.gone ?? '', 'Hala B'), ...closed },
+        ],
+        bookings: [ownBlock(own.onLive, own.live), ownBlock(own.onGone, own.gone)],
+      })
+      const later = await get(DAY, { activityId: own.activity ?? '', date: LATER }).expect(200)
+      expect(later.body.resources.map((r: { id: string }) => r.id)).toEqual([own.live])
+      await get(DAY_STAMP, { activityId: own.activity ?? '', date: PAST }).expect(200)
+    })
+
+    it("shows the archived court's week", async () => {
+      const query = { activityId: own.activity ?? '', resourceId: own.gone ?? '', date: PAST }
+      const res = await get(WEEK, query).expect(200)
+      expect({ resource: res.body.resource, bookings: res.body.bookings }).toEqual({
+        resource: courtOf(own.gone ?? '', 'Hala B'),
+        bookings: [{ ...ownBlock(own.onGone, own.gone), date: PAST }],
+      })
+      await get(WEEK_STAMP, query).expect(200)
     })
   })
 

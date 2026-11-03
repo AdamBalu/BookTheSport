@@ -213,6 +213,7 @@ export class ActivitiesService {
     const activity = await this.findActivity(activityId)
     await this.scope.setArchived({ entityType: 'Activity', ...activity }, archived, async (archivedAt) => {
       if (archivedAt === null) await this.assertBelowLimit()
+      else await this.scope.assertNoUpcomingBookings({ activityId: activity.id }, 'The activity has upcoming bookings.')
       await withNameRule(
         () =>
           this.txHost.tx.activity.update({

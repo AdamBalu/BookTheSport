@@ -66,6 +66,7 @@ export const DAILY_PAYMENT_SELECT = {
   testMode: true,
   paidAt: true,
   customerProfileId: true,
+  recordedByStaffId: true,
   recordedByStaff: { select: STAFF_NAME_SELECT },
   parts: {
     select: { orderId: true, bookingId: true, orderDuePart: { select: { purpose: true } } },
@@ -94,6 +95,7 @@ export const DAILY_REFUND_SELECT = {
       },
     },
   },
+  staffId: true,
   staff: { select: STAFF_NAME_SELECT },
   documents: DOCUMENT_NUMBER,
 } satisfies Prisma.RefundSelect
@@ -122,6 +124,8 @@ export interface DailyLabels {
 export interface DailyRowExtra {
   customers: ReadonlyMap<string, DailyCustomerRow>
   labels: DailyLabels
+  /** `toStaffNames`: the day's names, two people never read alike. */
+  staffNames: ReadonlyMap<string, string | null>
 }
 
 interface DailyPart {
@@ -172,7 +176,7 @@ export class DailyPaymentsMapper {
         extra.labels,
       ),
       method: this.countedMethod(payment.tender),
-      staffName: staffNameOf(payment.recordedByStaff),
+      staffName: this.staffNameOf(payment.recordedByStaffId, payment.recordedByStaff, extra),
       amountMinor: payment.amountMinor,
       documentNumber: payment.documents[0]?.number ?? null,
       testMode: payment.testMode,
@@ -188,7 +192,7 @@ export class DailyPaymentsMapper {
       customer: this.customerOf(refund.order.customerProfileId, extra),
       item: this.itemOf(this.refundedParts(refund), extra.labels),
       method: this.countedMethod(refund.tender),
-      staffName: staffNameOf(refund.staff),
+      staffName: this.staffNameOf(refund.staffId, refund.staff, extra),
       // What left the drawer: the order's money and the rounding (plan P13).
       amountMinor: 0 - refund.amountMinor - refund.roundingMinor,
       documentNumber: refund.documents[0]?.number ?? null,
@@ -244,8 +248,29 @@ export class DailyPaymentsMapper {
     return { cashInMinor, cashOutMinor, cashNetMinor: cashInMinor - cashOutMinor }
   }
 
+  /**
+   * The desk's short name ("Jana N."), or the full name where two of the centre's staff would read alike (breaker S4):
+   * the day's lists tell people apart by name alone.
+   */
   toStaffNames(rows: readonly StaffOptionRow[]): Map<string, string | null> {
-    return new Map(rows.map((row) => [row.id, staffNameOf(row)]))
+    const short = rows.map((row) => staffNameOf(row))
+    const taken = (name: string | null) => name !== null && short.filter((other) => other === name).length > 1
+    return new Map(
+      rows.map((row, index) => {
+        const name = short[index] ?? null
+        if (!taken(name)) return [row.id, name]
+        const { firstName, lastName } = row.userAccount
+        return [row.id, [firstName, lastName].filter((part) => part).join(' ')]
+      }),
+    )
+  }
+
+  private staffNameOf(
+    staffId: string | null,
+    staff: Parameters<typeof staffNameOf>[0],
+    extra: DailyRowExtra,
+  ): string | null {
+    return (staffId === null ? undefined : extra.staffNames.get(staffId)) ?? staffNameOf(staff)
   }
 
   toStaffOptions(names: ReadonlyMap<string, string | null>): DailyStaffOptionDto[] {

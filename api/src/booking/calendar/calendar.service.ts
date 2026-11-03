@@ -64,8 +64,20 @@ const ACTIVITY_SELECT = {
   slotMinutes: true,
   minMinutes: true,
   maxMinutes: true,
-  resources: { where: { resource: { archivedAt: null } }, select: { resource: { select: COURT_SELECT } } },
+  resources: { select: { resource: { select: COURT_SELECT } } },
 } satisfies Prisma.ActivitySelect
+
+/**
+ * The calendar's activities: the live ones with a live court, then the archived ones that have bookings, so their days
+ * stay readable (breaker S1). An archive is refused while bookings are still to come, so those days are history.
+ */
+const CALENDAR_ACTIVITIES_WHERE = {
+  bookable: true,
+  OR: [
+    { archivedAt: null, resources: { some: { resource: { archivedAt: null } } } },
+    { archivedAt: { not: null }, bookings: { some: { deletedAt: null } } },
+  ],
+} satisfies Prisma.ActivityWhereInput
 
 type ActivityRow = Prisma.ActivityGetPayload<{ select: typeof ACTIVITY_SELECT }>
 type CourtRow = Prisma.ResourceGetPayload<{ select: typeof COURT_SELECT }>
@@ -80,18 +92,28 @@ const courtOf = ({ id, name, surface, surfaceName, indoor, floodlights }: CourtR
   indoor,
   floodlights,
 })
-const activityOf = (row: ActivityRow): CalendarActivity => ({
-  id: row.id,
-  name: row.name,
-  sportPreset: row.sportPreset,
-  slotMinutes: row.slotMinutes,
-  minMinutes: row.minMinutes,
-  maxMinutes: row.maxMinutes,
-  resources: row.resources
-    .map(({ resource }) => resource)
-    .sort(byDisplayOrder)
-    .map(courtOf),
-})
+/** An activity's courts as the calendar holds them, live and archived apart, each in display order. */
+interface CalendarActivityRow {
+  activity: CalendarActivity
+  archivedCourts: CalendarCourt[]
+}
+
+const activityOf = (row: ActivityRow): CalendarActivityRow => {
+  const courts = row.resources.map(({ resource }) => resource).sort(byDisplayOrder)
+  return {
+    activity: {
+      id: row.id,
+      name: row.name,
+      sportPreset: row.sportPreset,
+      archived: row.archivedAt !== null,
+      slotMinutes: row.slotMinutes,
+      minMinutes: row.minMinutes,
+      maxMinutes: row.maxMinutes,
+      resources: courts.filter((court) => court.archivedAt === null).map(courtOf),
+    },
+    archivedCourts: courts.filter((court) => court.archivedAt !== null).map(courtOf),
+  }
+}
 
 /** The Monday of `date`'s week in the centre's calendar. */
 const mondayOf = (date: LocalDate): LocalDate => addDays(date, 1 - weekdayOf(date))
@@ -127,31 +149,43 @@ export class CalendarService {
     private readonly mapper: CalendarMapper,
   ) {}
 
-  /** `GET /reception/calendar/activities`: live activities with a live court, by sort order. */
+  /** `GET /reception/calendar/activities`: by sort order, the live ones first, then the archived ones with bookings. */
   async getActivities(): Promise<ReceptionActivityDto[]> {
     const rows = await this.txHost.tx.activity.findMany({
-      where: { archivedAt: null, bookable: true, resources: { some: { resource: { archivedAt: null } } } },
+      where: CALENDAR_ACTIVITIES_WHERE,
       select: ACTIVITY_SELECT,
-      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      orderBy: [{ archivedAt: { sort: 'asc', nulls: 'first' } }, { sortOrder: 'asc' }, { id: 'asc' }],
       take: ACTIVITIES_MAX,
     })
-    return rows.map((row) => this.mapper.mapActivityToDto(activityOf(row)))
+    return rows.map((row) => this.mapper.mapActivityToDto(activityOf(row).activity))
   }
 
-  /** `GET /reception/calendar/day`: every live court of the activity on `date`, with every shown booking on them. */
+  /**
+   * `GET /reception/calendar/day`: every live court of the activity on `date`, and an archived one that holds a shown
+   * booking that day, with every shown booking on them.
+   */
   async getDay(query: ReceptionDayQuery): Promise<ReceptionDayDto> {
     const calendar = this.calendar()
-    const activity = await this.activity(query.activityId)
-    const window = { resourceIds: activity.resources.map((court) => court.id), dates: [query.date] }
+    const { activity, archivedCourts } = await this.activity(query.activityId)
+    const window = {
+      resourceIds: [...activity.resources, ...archivedCourts].map((court) => court.id),
+      dates: [query.date],
+    }
     const extra = await this.load(activity, window, calendar)
-    return this.mapper.mapDayToDto({ ...extra, date: query.date })
+    const held = new Set(extra.bookings.map((booking) => booking.resourceId))
+    // The live courts, then the archived ones with a booking that day, each in display order.
+    const resources = [...activity.resources, ...archivedCourts.filter((court) => held.has(court.id))]
+    return this.mapper.mapDayToDto({ ...extra, activity: { ...activity, resources }, date: query.date })
   }
 
-  /** `GET /reception/calendar/day/stamp`: the day's change stamp (design §2.7). */
+  /** `GET /reception/calendar/day/stamp`: the day's change stamp (design §2.7), over the courts a day may show. */
   async getDayStamp(query: ReceptionDayQuery): Promise<CalendarStampDto> {
     const calendar = this.calendar()
-    const activity = await this.activity(query.activityId)
-    const window = { resourceIds: activity.resources.map((court) => court.id), dates: [query.date] }
+    const { activity, archivedCourts } = await this.activity(query.activityId)
+    const window = {
+      resourceIds: [...activity.resources, ...archivedCourts].map((court) => court.id),
+      dates: [query.date],
+    }
     return { stamp: await this.stamp(window, calendar) }
   }
 
@@ -183,27 +217,26 @@ export class CalendarService {
     return datesBetween(monday, addDays(monday, WEEK_DAYS - 1))
   }
 
-  /** Unknown, foreign or not booked → 404 (XC-3); archived → 409 CATALOGUE_ITEM_ARCHIVED, as the booking reads answer it. */
-  private async activity(activityId: string): Promise<CalendarActivity> {
+  /**
+   * Unknown, foreign or not booked → 404 (XC-3). An archived activity or court is read as it is: the calendar shows
+   * what was on it (breaker S1), and the writes refuse it themselves.
+   */
+  private async activity(activityId: string): Promise<CalendarActivityRow> {
     const row = await this.txHost.tx.activity.findUniqueOrThrow({
       where: { id: activityId, bookable: true },
       select: ACTIVITY_SELECT,
     })
-    if (row.archivedAt)
-      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, 'The activity is archived.')
     return activityOf(row)
   }
 
-  /** The week's court: a live court serving the activity, else 404 / 409 / 400 RESOURCE_NOT_FOR_ACTIVITY. */
+  /** The week's court: a court serving the activity, archived or not, else 404 / 400 RESOURCE_NOT_FOR_ACTIVITY. */
   private async court(query: ReceptionWeekQuery): Promise<{ activity: CalendarActivity; court: CalendarCourt }> {
-    const activity = await this.activity(query.activityId)
+    const { activity, archivedCourts } = await this.activity(query.activityId)
     const row = await this.txHost.tx.resource.findUniqueOrThrow({
       where: { id: query.resourceId },
-      select: COURT_SELECT,
+      select: { id: true },
     })
-    if (row.archivedAt)
-      throw new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.CATALOGUE_ITEM_ARCHIVED, 'The resource is archived.')
-    const court = activity.resources.find((resource) => resource.id === row.id)
+    const court = [...activity.resources, ...archivedCourts].find((resource) => resource.id === row.id)
     if (!court)
       throw new AppException(
         HttpStatus.BAD_REQUEST,

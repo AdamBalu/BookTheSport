@@ -295,7 +295,7 @@ describe('DeskBookingsController', () => {
               creditMinor: 0,
               importedMinor: 0,
             },
-            refundCreditAllowed: true,
+            refundCreditAllowed: false,
             strike: NO_RULE,
           },
           cancel: {
@@ -329,7 +329,7 @@ describe('DeskBookingsController', () => {
               creditMinor: 0,
               importedMinor: 0,
             },
-            refundCreditAllowed: true,
+            refundCreditAllowed: false,
             strike: NO_RULE,
           },
           checkIn: { allowed: false, reason: 'too_early' },

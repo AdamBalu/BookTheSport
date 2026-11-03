@@ -75,10 +75,12 @@ export interface CalendarActivity {
   id: string
   name: string
   sportPreset: SportPreset | null
+  /** Shown for its history only: it takes no new booking. */
+  archived: boolean
   slotMinutes: number
   minMinutes: number
   maxMinutes: number
-  /** The live courts in display order. */
+  /** The live courts in display order; a day adds the archived ones holding a booking that day. */
   resources: CalendarCourt[]
 }
 
@@ -158,6 +160,7 @@ export class CalendarMapper {
       id: activity.id,
       name: activity.name,
       sportPreset: sportPresetToDto(activity.sportPreset),
+      archived: activity.archived,
       slotMinutes: activity.slotMinutes,
       minMinutes: activity.minMinutes,
       maxMinutes: activity.maxMinutes,

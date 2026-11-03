@@ -182,6 +182,7 @@ export class ResourcesService {
     const resource = await this.findResource(resourceId)
     await this.scope.setArchived({ entityType: 'Resource', ...resource }, archived, async (archivedAt) => {
       if (archivedAt === null) await this.assertRestorable(resource)
+      else await this.scope.assertNoUpcomingBookings({ resourceId: resource.id }, 'The resource has upcoming bookings.')
       await this.txHost.tx.resource.update({
         where: this.whereId(resourceId),
         data: { archivedAt, updatedBy: this.scope.updatedBy() },

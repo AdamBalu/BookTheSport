@@ -383,7 +383,7 @@ describe('ReceptionBookingsController', () => {
           importedMinor: 0,
         },
         refundTarget: 'credit',
-        refundCreditAllowed: true,
+        refundCreditAllowed: false,
         refundAllowed: false,
         lines: [courtLine(40_000, KURT_5, to)],
         fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -552,6 +552,12 @@ describe('ReceptionBookingsController', () => {
           importedMinor: 0,
         },
         target: 'credit',
+        credit: false,
+      })
+      // Credit is offered only to whom may refund (breaker S2).
+      const permitted = await post(paid.bookingId, MOVE_PREVIEW_PATH, target, 'test-reception-refund').expect(200)
+      expect({ allowed: permitted.body.refundAllowed, credit: permitted.body.refundCreditAllowed }).toEqual({
+        allowed: true,
         credit: true,
       })
       const body = { ...target, expectedFingerprint: preview.body.fingerprint, expectedVersion: 0 }

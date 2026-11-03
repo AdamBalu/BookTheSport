@@ -81,13 +81,8 @@ export class DailyPaymentsService {
     const scope = this.scopeOf(query, centre)
     const groups = await this.groups(tx, scope)
     const total = groups.reduce((sum, group) => sum + group.count, 0)
-    const data = await this.rows(tx, scope, query.pageSize, query.pageNumber * query.pageSize)
-    const names = this.mapper.toStaffNames(
-      await tx.staffMember.findMany({
-        where: { centreId: centre.id, activatedAt: { not: null } },
-        select: { id: true, ...STAFF_NAME_SELECT },
-      }),
-    )
+    const names = await this.staffNames(tx, centre)
+    const data = await this.rows(tx, scope, query.pageSize, query.pageNumber * query.pageSize, names)
     return {
       date: query.date,
       currency: centre.currency,
@@ -115,7 +110,8 @@ export class DailyPaymentsService {
     const centre = this.centre()
     const scope = this.scopeOf(body, centre)
     const total = (await this.groups(tx, scope)).reduce((sum, group) => sum + group.count, 0)
-    const rows = (await this.rows(tx, scope, total, 0)).filter((row) => !row.testMode)
+    const names = await this.staffNames(tx, centre)
+    const rows = (await this.rows(tx, scope, total, 0, names)).filter((row) => !row.testMode)
     const { defaultLanguage } = await tx.centre.findUniqueOrThrow({
       where: { id: centre.id },
       select: { defaultLanguage: true },
@@ -186,7 +182,22 @@ export class DailyPaymentsService {
   }
 
   /** Newest first. The order is total, so a page boundary neither repeats nor loses a row. */
-  private async rows(tx: TenantTx, scope: DayScope, limit: number, offset: number): Promise<DailyRowDto[]> {
+  private async staffNames(tx: TenantTx, centre: ResolvedCentre): Promise<Map<string, string | null>> {
+    return this.mapper.toStaffNames(
+      await tx.staffMember.findMany({
+        where: { centreId: centre.id, activatedAt: { not: null } },
+        select: { id: true, ...STAFF_NAME_SELECT },
+      }),
+    )
+  }
+
+  private async rows(
+    tx: TenantTx,
+    scope: DayScope,
+    limit: number,
+    offset: number,
+    staffNames: ReadonlyMap<string, string | null>,
+  ): Promise<DailyRowDto[]> {
     const branch = limit + offset
     const page = await tx.$queryRaw<RawRow[]>`
       SELECT kind, id, at FROM (
@@ -214,6 +225,7 @@ export class DailyPaymentsService {
       select: DAILY_CUSTOMER_SELECT,
     })
     const extra: DailyRowExtra = {
+      staffNames,
       customers: new Map(customers.map((customer) => [customer.id, customer])),
       labels: await this.labels(tx, [
         ...payments.flatMap((payment) => payment.parts),
