@@ -35,6 +35,7 @@ import {
   tenderPosting,
 } from '../ledger/posting'
 import { voucherRedeemEntries } from '../ledger/product-postings'
+import { DEBT_SEQ_FROM } from '../orders/orders.service'
 import { RefundInitiator, RefundRequest, RefundSplit, TenantTx } from '../settlement/settlement.port'
 import {
   capToShares,
@@ -60,6 +61,15 @@ const ACTIVE: readonly BookingStatus[] = [
   BookingStatus.confirmed_paid,
   BookingStatus.checked_in,
 ]
+
+/**
+ * Whether a refund's share reopens what it paid rather than being written down (§2.7). A booking still taking place owes
+ * its charge again; a fee is over and is written down. A debt the import loaded is owed again whatever the booking's
+ * stored status: the money went back, and a write-down would forgive a debt that was never revenue here (review 2,
+ * finding 2). Native played bookings keep the write-down.
+ */
+const reopens = (share: { purpose: DuePartPurpose; importedDebt: boolean }, active: boolean): boolean =>
+  share.importedDebt || (active && share.purpose !== DuePartPurpose.fee)
 
 const refundKey = (paymentId: string | null, orderDuePartId: string | null, bookingId: string | null): string =>
   [paymentId ?? '', orderDuePartId ?? '', bookingId ?? ''].join('|')
@@ -302,7 +312,7 @@ export class RefundsService {
       await this.writeDownForRefund(
         tx,
         { id: slice.orderId, bookingId: slice.bookingId },
-        slice.shares.filter((share) => !active || share.purpose === DuePartPurpose.fee),
+        slice.shares.filter((share) => !reopens(share, active)),
         req,
         destination,
       )
@@ -972,7 +982,7 @@ export class RefundsService {
         orderDuePartId: true,
         bookingId: true,
         amountMinor: true,
-        orderDuePart: { select: { purpose: true } },
+        orderDuePart: { select: { purpose: true, seq: true } },
         booking: { select: { status: true } },
         payment: {
           select: { tender: true, paidAt: true, giftVoucher: { select: { validUntil: true, voidedAt: true } } },
@@ -1002,6 +1012,7 @@ export class RefundsService {
           orderDuePartId: part.orderDuePartId,
           bookingId: part.bookingId,
           purpose: part.orderDuePart.purpose,
+          importedDebt: part.orderDuePart.seq >= DEBT_SEQ_FROM,
           bookingStatus: part.booking?.status ?? null,
           remainingMinor: part.amountMinor - already,
         },
@@ -1032,7 +1043,7 @@ export class RefundsService {
         orderDuePartId: true,
         amountMinor: true,
         account: { select: { orderId: true } },
-        orderDuePart: { select: { purpose: true } },
+        orderDuePart: { select: { purpose: true, seq: true } },
         booking: { select: { status: true } },
       },
     })
@@ -1053,6 +1064,7 @@ export class RefundsService {
         orderDuePartId,
         bookingId,
         purpose: orderDuePart.purpose,
+        importedDebt: orderDuePart.seq >= DEBT_SEQ_FROM,
         bookingStatus: booking?.status ?? null,
         remainingMinor: 0 - (taken.get(refundKey(null, orderDuePartId, bookingId)) ?? 0),
       }

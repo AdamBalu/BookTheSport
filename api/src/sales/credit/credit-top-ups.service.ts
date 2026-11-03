@@ -252,7 +252,7 @@ export class CreditTopUpsService {
         bookingId: null,
         tender: input.tender,
         amountMinor,
-        shares: [{ orderDuePartId: duePartId, purpose: DuePartPurpose.charge, amountMinor }],
+        shares: [{ orderDuePartId: duePartId, purpose: DuePartPurpose.charge, importedDebt: false, amountMinor }],
       },
       { centreId, currency, customerProfileId: profileId, creditProfileId: null },
       {

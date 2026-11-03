@@ -312,6 +312,95 @@ describe('A debt naming a past booking', () => {
 
       expect(await historyRow(centre, row.id)).toEqual(before)
     }, 120_000)
+
+    /** Review 2, finding 2: the money went back, so the debt is owed again, and nothing is written down. */
+    describe('a refund of what paid the debt reopens it, whatever the stored status', () => {
+      const refundOf = (centre: FreshCentre, paymentId: string) =>
+        request(server())
+          .post(centreUrl(centre.slug, `/${PAYMENTS_PATH}/${paymentId}/${PAYMENT_REFUNDS_PATH}`))
+          .set(getAuthHeader(ADMIN))
+          .send({
+            clientRequestId: randomUUID(),
+            target: 'original_method',
+            reason: 'other',
+            note: 'Chyba obsluhy.',
+            amountMinor: AMOUNT,
+          })
+      const paymentOf = async (centre: FreshCentre, duePartId: string) =>
+        (
+          await inCentre(db, centre.id, (tx) =>
+            tx.paymentPart.findFirstOrThrow({ where: { orderDuePartId: duePartId }, select: { paymentId: true } }),
+          )
+        ).paymentId
+      const adjustments = (centre: FreshCentre) =>
+        inCentre(db, centre.id, (tx) => tx.ledgerTransaction.count({ where: { kind: 'order_adjustment' } }))
+      const walletDebt = async (centre: FreshCentre) =>
+        (
+          (
+            await request(server())
+              .get(centreUrl(centre.slug, `/${WALLET_PATH}`))
+              .set(claimed())
+              .expect(200)
+          ).body as { debtMinor: number }
+        ).debtMinor
+      /** No source status loads as `confirmed_*` history (check refuses a past `upcoming`), so the row is set past its guard. */
+      const storeStatus = (centre: FreshCentre, id: string, status: 'confirmed_paid' | 'confirmed_unpaid') =>
+        inCentre(db, centre.id, async (tx) => {
+          await tx.$executeRaw`SET LOCAL session_replication_role = replica`
+          await tx.$executeRaw`UPDATE booking SET status = ${status}::booking_status WHERE id = ${id}::uuid`
+        })
+
+      it.each([
+        ['completed', 'played', null],
+        ['no_show', 'no_show', null],
+        ['confirmed_paid', 'played', 'confirmed_paid'],
+        ['confirmed_unpaid', 'played', 'confirmed_unpaid'],
+      ] as const)(
+        'stored %s: desk payment refunded, the customer and the wallet owe the debt again',
+        async (stored, source, set) => {
+          const { centre, row, profile } = await owing({}, [played('B', { status: source })])
+          if (set !== null) await storeStatus(centre, row.id, set)
+          await claim(centre)
+          const part = await partOf(centre, 'D')
+          const before = await historyRow(centre, row.id)
+          expect(before.status).toBe(stored)
+          expectStatus(await deskPay(centre, part.id, row.id, AMOUNT), 201)
+          expect(await owedOf(centre, profile.id)).toBe(0)
+          const writtenDown = await adjustments(centre)
+
+          expectStatus(await refundOf(centre, await paymentOf(centre, part.id)), 201)
+
+          expect(await owedOf(centre, profile.id)).toBe(AMOUNT)
+          expect(await walletDebt(centre)).toBe(AMOUNT)
+          expect(await adjustments(centre)).toBe(writtenDown)
+          expect(await historyRow(centre, row.id)).toEqual(before)
+        },
+        120_000,
+      )
+
+      it('a fee debt on a played booking reopens too: it was never revenue here', async () => {
+        const { centre, row, profile } = await owing({
+          debts: csv(DEBTS, chargeOn('D', 'B', { kind: 'fee', label: 'Poplatek' })),
+        })
+        const part = await partOf(centre, 'D')
+        expectStatus(await deskPay(centre, part.id, row.id, AMOUNT), 201)
+
+        expectStatus(await refundOf(centre, await paymentOf(centre, part.id)), 201)
+
+        expect(await owedOf(centre, profile.id)).toBe(AMOUNT)
+      }, 120_000)
+
+      it('a debt with no booking reopens too', async () => {
+        const { centre, profile } = await owing({ debts: csv(DEBTS, chargeOn('D', '')) })
+        const part = await partOf(centre, 'D')
+        expectStatus(await deskPay(centre, part.id, null, AMOUNT), 201)
+        expect(await owedOf(centre, profile.id)).toBe(0)
+
+        expectStatus(await refundOf(centre, await paymentOf(centre, part.id)), 201)
+
+        expect(await owedOf(centre, profile.id)).toBe(AMOUNT)
+      }, 120_000)
+    })
   })
 
   describe('what the customer reads: the ledger, on the booking, the order and the wallet', () => {

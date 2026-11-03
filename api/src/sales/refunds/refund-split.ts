@@ -18,12 +18,14 @@ export interface RemainingPart {
   orderDuePartId: string
   bookingId: string | null
   purpose: DuePartPurpose
+  /** A debt the import loaded (`DEBT_SEQ_FROM`): never booked as revenue here, so a refund reopens it (review 2, finding 2). */
+  importedDebt: boolean
   bookingStatus: BookingStatus | null
   remainingMinor: number
 }
 
 /** One share of a refund, where the money was settled. */
-type RefundShare = Pick<RemainingPart, 'orderDuePartId' | 'purpose'> & { amountMinor: number }
+type RefundShare = Pick<RemainingPart, 'orderDuePartId' | 'purpose' | 'importedDebt'> & { amountMinor: number }
 
 /** One `Refund`: of one payment, on one order and booking (payments design §2.7). */
 export interface RefundSlice {
@@ -151,7 +153,12 @@ export function walkParts(parts: readonly RemainingPart[], amountMinor: number):
       shares: [],
     }
     slice.amountMinor += take
-    slice.shares.push({ orderDuePartId: part.orderDuePartId, purpose: part.purpose, amountMinor: take })
+    slice.shares.push({
+      orderDuePartId: part.orderDuePartId,
+      purpose: part.purpose,
+      importedDebt: part.importedDebt,
+      amountMinor: take,
+    })
     slices.set(key, slice)
   }
   return { slices: [...slices.values()], unbackedMinor: left }

@@ -114,6 +114,7 @@ describe('Refunds', () => {
         orderDuePartId: 'p',
         bookingId: 'b',
         purpose: 'charge' as const,
+        importedDebt: false,
         bookingStatus: 'cancelled' as const,
       }
       const walk = walkParts(
