@@ -172,12 +172,32 @@ An autosave row whose value the server can refuse uses `same: neverSame` with it
 
 ## Light QR on a dark page
 
-`QrCode` with `scanLight` draws its frame and modules from `tokens.color.light`, since the theme's selector is the root's class and can't be nested. Scanners read dark on light.
+`QrCode` with `scanLight` draws its frame and modules from `tokens.color.light`, since the theme's selector is the root's class and can't be nested. Every QR code, the booking's too, is dark modules on a light quiet zone in both themes, and the desk's camera scanner still reads both inversions (`setInversionMode('both')`).
 
 ## Booking fixtures take a free slot
 
-An api test books through `freeSlot` (`api/test/utils/booking.utils.ts`) and an e2e spec picks a day by its properties (`eveningDay` in `credit-checkout.spec.ts`), never a fixed time or offset (ADR-0159).
+An api test books through `freeSlot` (`api/test/utils/booking.utils.ts`) and an e2e spec picks a day by its properties (`eveningDay` in `credit-checkout.spec.ts`), never a fixed time or offset (ADR-0159). A count test compares with the count the api gave just before, never a fixed number. A browser check that depends on today's availability pins the state with `page.route` plus `route.fetch` aimed at `hostApi(...)`; `route.fetch` alone fails with ENOTFOUND on `*.localhost`.
 
 ## A new seeded centre
 
 A commit that seeds a new centre updates the centre-count expectations in `api/test/booking/hold-expiry.e2e-spec.ts` and `api/test/notifications/notifications-send.e2e-spec.ts` in the same commit (missed twice). `api/test/auth/route-access-inventory.e2e-spec.ts` pins routes by exact list.
+
+## Keeping part of a staged row the app can't read
+
+When `bts_app` must keep part of a staged import row it cannot read, an owner SECURITY DEFINER function keeps it, with a mark in `raw` that every later pass preserves (`app_import_keep_erased_numbers`, `_erased`; ADR-0161).
+
+## Old-system rows after the native ones
+
+A list that shows imported rows beside native ones pages the native rows first and the old system's after the last native page ("Načíst další" pages the payments, then the imported documents; `importedAfterPayments`, ADR-0162).
+
+## Docked at the bottom of a phone
+
+Anything docked at the bottom of a phone screen, dialog and sheet actions included, registers with `toastFloor`, so a toast rises above it and never covers a confirm button.
+
+## Icons
+
+One icon, one meaning: a new meaning gets its own drawing (ADR-0163, `docs/design-language.md` §6). The icon in a closed field dropdown (Sport, Povrch) is muted like every field's icon; a page-level select's icon keeps the accent.
+
+## A save status inside a button
+
+`FieldSaveStatus` inside a control that is itself a button takes `insideButton`, used only where the error X can't show, so no button nests in a button.

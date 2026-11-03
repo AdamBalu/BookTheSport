@@ -176,7 +176,9 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 - When numbers 41–44 are taken, `e2e-parallel.mjs` takes `--first-n <n>`.
 - `e2e-parallel.mjs` loses a shard if its stack fails to start: the summary says `did not run`, and those specs have no result. Read the summary before counting a run as whole.
 - Overlapping full runs have failed with ENOBUFS; run one at a time.
-- `test-stack.mjs` links `node_modules` for `api`, `web` and `e2e`, not `mobile`, so `node scripts/verify.mjs` fails on mobile in any worktree. That's an environment failure, not a finding; see open-questions.md.
+- `test-stack.mjs` links `node_modules` for `api`, `web` and `e2e`, and for `mobile` when the checkout has `mobile/package.json`.
+- Playwright defaults (`e2e/playwright.config.ts`): `navigationTimeout` 45 s and `actionTimeout` 30 s, so a stall fails at its step; a spec that needs longer passes its own timeout to that step.
+- A stack's api runs from `dist/main.js`, but an api started in watch mode (`npm run start:dev`) restarts when the worktree's `api/src` changes: don't edit `api/` while specs run against such an api.
 
 ## Payments in dev
 

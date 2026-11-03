@@ -201,3 +201,31 @@ ADR-0037–ADR-0071 (centre-local configuration through the sever reception test
 - **Status:** Accepted
 - **Decision:** Owner, 2026-11-03. A test creates its own data and never relies on seed rows staying as they are, on fixed courts or times, on run order, on today's date (pick a day by its properties, not an offset), or on counts of things it didn't create. A booking fixture takes its slot from `freeSlot` (`api/test/utils/booking.utils.ts`): the asked time when free, else the next free one; an intended overlap says `exactSlot: true`. Browser specs wait on what the user sees. One full run per closing pass; only affected specs rerun. A test touched that breaks this is fixed there. Extends ADR-0121.
 - **Why:** fixed and random times collided with `booking_no_overlap` and the seeded holiday, and the failures were the tests', not the product's.
+
+## ADR-0160 — Archiving a service stops sales, never the use of what was sold
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Owner, 2026-11-03. A usable pass (uses left, in date, not voided) is drawn at the desk even when its activity or product is archived, native and imported alike. One predicate, `usedThroughBooking` in `api/src/products/passes/pass-uses.service.ts` (bookable, not archived, Rezervace on), decides for the draw, the entry take, the entry options and the holdings mapper, so `HoldingAllowanceDto.bookable` is false for an archived service and the card offers "Odečíst vstup". `screen-account-passes` gains the caption "Uplatníte na recepci." under a service not booked online (owner-sanctioned deviation).
+- **Why:** the desk answered 409 `PASS_USE_NEEDS_BOOKING` for an archived bookable service, so an imported pass, whose activity lands archived, could be neither booked nor drawn.
+
+## ADR-0161 — An erasure never loses a staged document number
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Before an import erasure deletes a person's staged rows, `app_import_keep_erased_numbers` (SECURITY DEFINER, EXECUTE for `bts_app`, migration `20261103140000_import_erasure_keeps_numbers`) keeps each of their `billing_documents` rows with only `number` and `issued_at` and the mark `_erased`; the row pass keeps it out, `scrubErased` keeps the mark, and `raiseSeries` counts it, so a series always ends above every source number. `REPORT_STALE` stays for the report only. Closes the residual accepted beside ADR-0157.
+- **Why:** an erasure between `stage` and `commit` could drop the highest printed number, and the series could then print it again.
+
+## ADR-0162 — Old-system documents are listed beside native ones
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Owner, 2026-11-03. `GET /me/billing-documents/imported` and `GET /customers/:customerId/billing-documents/imported` page the documents with neither payment nor refund (which every native one has), newest first, with the payments list's access. The web lists them after the last payment page on "Moje platby" and the card's "Platby", in the native `.py-pay` row with "z předchozího systému" (no frame exists; recorded deviation). The PDF goes through the existing download routes; no buyer is ever read.
+- **Why:** an imported document was reachable only by id and in the data copy.
+
+## ADR-0163 — One icon, one meaning
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Owner, 2026-11-03. An icon names one thing across the app; a new meaning gets its own drawing in `web/src/components/icons/icons.tsx` and on the dev showcase sheet (`web/src/features/dev-showcase/ShowcaseIconSheet.tsx`), never a generic stand-in. The meaning map is `docs/design-language.md` §6. The mockup keeps the old marks until its next refresh.
+- **Why:** stand-ins (a ticket for bookings, a mortarboard for groups, a payment card for benefit cards) read as something else.

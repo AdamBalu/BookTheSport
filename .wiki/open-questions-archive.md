@@ -228,3 +228,15 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 
 - **Passes:** G-V14's "Prodloužit ho můžete v účtu nebo na recepci" is untrue for a product off sale (proposed: leave the sentence out, or name only the place it is sold in). G-V12: no error is named for turning "Rezervuje se" off on an activity with courts (proposed: 409 with the field's X, "Nejdřív odeberte kurty."). `TOTAL_LINE_KINDS` lacks `discount` (V3 fixes it). Owner: V2, V11, W1.
   - Resolved 2026-11-01: G-V14's sentence now names only where the product is sold (`membership-mail.source.ts`); G-V12 answers `ACTIVITY_HAS_RESOURCES`, "Nejdřív odeberte kurty."; `TOTAL_LINE_KINDS` holds `discount`.
+
+### Resolved at the after-close sync (2026-11-03)
+
+From "Modules and entry, while building (2026-11-02)" and "Data migration, built (2026-11-03)" in open-questions.md.
+
+- **Booking QR on Winter night:** the entry code is dark on white in both themes, because `qr-scanner` reads dark on light unless told otherwise and the web never sets inversion. The booking QR has the same question. Owner: web.
+  - Resolved 2026-11-03: every QR code is dark on light in both themes, and the desk's scanner reads both inversions (patterns, "Light QR on a dark page").
+- **No screen lists an imported document:** the desk and customer lists reach documents through a payment, so one is reachable by id and in the data copy only.
+  - Resolved 2026-11-03: listed on "Moje platby" and the card's "Platby" (ADR-0162). The PDF limit and `internal` points stay open.
+- **Accepted:** an erasure between `stage` and `commit` can drop the highest document number, and a later issue then skips it (ADR-0157).
+  - Resolved 2026-11-03: an erasure keeps the number (ADR-0161).
+

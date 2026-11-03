@@ -34,7 +34,7 @@
 - Nothing is posted for a tender before the money arrives; a live gateway payment reserves by columns only.
 - A reversal reads the booking's entries.
 - `RefundsService` never sees pass money; voucher money returns to the voucher, or to credit if expired, never as cash.
-- Sold items keep their terms; products archive.
+- Sold items keep their terms; products archive. Archiving stops new sales and online bookings, never the use of value already sold: `usedThroughBooking` decides for every draw path (ADR-0160).
 - A pass's refundable value is what its paid, unplayed uses are worth; goodwill carries none, and a played court's use never turns into money.
 - A draw on a court goes by the date of play (ADR-0130).
 - A customer sees products only where the centre has them (`CentreContextDto.offers`); their own holdings stay visible whatever it says.
@@ -43,7 +43,7 @@
 
 ## Decisions recorded
 
-- Design §17 calls 1, 3, 4, 5, 6 are domain rules here; §17 as a whole is the architect's, overrulable.
+- Design §17 calls 1, 3, 4, 5, 6 are domain rules here; §17 as a whole is the architect's, overrulable. Deviation (owner): `screen-account-passes` reads "Uplatníte na recepci." under a service not booked online.
 - A hold already enforced the horizon for every customer, so §15 case 1 was wrong and V4 added no check.
 - Membership mail copy: "{name} končí {date}" (DV1), because the seed names the product "Členství roční"; V11 follows the drawing unless the owner reverses it.
 
@@ -61,7 +61,7 @@
 
 ## ADRs affecting this feature
 
-- ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109, ADR-0110, ADR-0111, ADR-0126, ADR-0130, ADR-0131, ADR-0148, ADR-0154, ADR-0155; also ADR-0005, ADR-0010, ADR-0034, ADR-0046, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094.
+- ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109, ADR-0110, ADR-0111, ADR-0126, ADR-0130, ADR-0131, ADR-0148, ADR-0154, ADR-0155, ADR-0160; also ADR-0005, ADR-0010, ADR-0034, ADR-0046, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094.
 
 ## Seed data requirements
 

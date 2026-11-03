@@ -57,6 +57,7 @@ _Indicative, the architect's plan decides._
 - [ADR-0028 — Audit log](../decisions-archive.md#adr-0028--audit-log)
 - [ADR-0029 — Maps without third-party embeds](../decisions-archive.md#adr-0029--maps-without-third-party-embeds)
 - [ADR-0002 — One base design, no skin families in version 1](../decisions-archive.md#adr-0002--one-base-design-no-skin-families-in-version-1)
+- ADR-0163 — one icon, one meaning across the base design; the meaning map is `docs/design-language.md` §6
 
 ## Seed data requirements
 

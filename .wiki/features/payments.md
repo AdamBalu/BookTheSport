@@ -42,7 +42,7 @@
 - Live mode is refused until `PAYMENTS_LIVE_ALLOWED`. Going live is one-way, and test money pays for nothing real after it (ADR-0126).
 - A desk booking falls due at its end (ADR-0129). A document renders when asked for, never "not ready" (ADR-0128).
 - `src/` holds no fake-aware branch and never imports `test/mocks/fake-comgate/`; the terminal stays unconnected, so no copy promises one.
-- Import step required (data-migration design §7.7).
+- Imported documents are the ones with neither payment nor refund, listed after the native pages (ADR-0162); their row is the native `.py-pay` row (deviation, no frame).
 
 ## Owner decisions (delegated, 2026-10-31)
 
@@ -64,7 +64,7 @@
 
 ## ADRs affecting this feature
 
-- ADR-0091, ADR-0092, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0125, ADR-0126, ADR-0128, ADR-0129, ADR-0131; also ADR-0001, ADR-0005, ADR-0025, ADR-0028, ADR-0046, ADR-0052, ADR-0053, ADR-0055, ADR-0057, ADR-0060, ADR-0063, ADR-0064, ADR-0068, ADR-0069, ADR-0122.
+- ADR-0091, ADR-0092, ADR-0093, ADR-0094, ADR-0095, ADR-0096, ADR-0097, ADR-0098, ADR-0125, ADR-0126, ADR-0128, ADR-0129, ADR-0131, ADR-0162; also ADR-0001, ADR-0005, ADR-0025, ADR-0028, ADR-0046, ADR-0052, ADR-0053, ADR-0055, ADR-0057, ADR-0060, ADR-0063, ADR-0064, ADR-0068, ADR-0069, ADR-0122.
 
 ## Seed data requirements
 

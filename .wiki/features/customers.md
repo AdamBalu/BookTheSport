@@ -48,7 +48,7 @@
 
 - [ADR-0008](../decisions-archive.md#adr-0008--profiles-are-claimed-automatically-only-by-a-verified-e-mail) — profile claims; the phone-match claim is a desk merge
 - ADR-0016, ADR-0028, ADR-0030 — access, audit log, platform console
-- [ADR-0059](../decisions.md#adr-0059--customer-search-through-a-tenant-scoped-definer-function)–[ADR-0065](../decisions.md#adr-0065--dev-realm-customer-block-and-duplicate-test-users) — search, merge, views, support access, audit values, staff block, test users
+- [ADR-0059](../decisions-archive-2.md#adr-0059--customer-search-through-a-tenant-scoped-definer-function)–[ADR-0065](../decisions-archive-2.md#adr-0065--dev-realm-customer-block-and-duplicate-test-users) — search, merge, views, support access, audit values, staff block, test users
 
 ## Regression specs
 
@@ -67,10 +67,7 @@
 
 ## Notes
 
-- From accounts-sign-in: the api `POST /customers/walk-in` exists; this card adds the "Nový zákazník" UI in pickers and search, and the phone-match claim confirmation, which is the CUS-4 merge of the desk profile into the account profile (ADR-0008). Converting `emailNormalized` to a partial unique (excluding merged and anonymised) belongs here or to GDPR.
-
-- From platform-administration: XC-20 support access lands here. A centre admin issues a `SupportGrant` to one platform admin for at most 72 h, revocable; support-readable customer read routes declare it explicitly, mutations stay staff-only, and every read writes `PersonalDataAccess` (kind `support_view`, with the grant id). Seed: 404 without a grant, allowed and logged with one, 404 after expiry. Needs a gap mockup for the grant screen.
-
-- The accounts-sign-in note (claim confirmation, partial unique) and the platform-administration XC-20 note above are answered by this card (ADR-0060, ADR-0062).
+- The phone-match claim is the CUS-4 merge of the desk profile into the account profile (ADR-0008, ADR-0060); XC-20 support access lands here (ADR-0062).
+- "Poslední návštěva" shows the later of the last booking and an imported last visit (`importedLastVisitAt`); a sign-in is no visit. Customer search's 90-day recency reads both. The phone list card shows no last visit.
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._

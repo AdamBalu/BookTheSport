@@ -221,7 +221,6 @@ From the plans' running notes; not rechecked since. All low, none blocks.
 
 ## Modules and entry, while building (2026-11-02)
 
-- **Booking QR on Winter night:** the entry code is dark on white in both themes, because `qr-scanner` reads dark on light unless told otherwise and the web never sets inversion. The booking QR has the same question. Owner: web.
 - **`arrive` ignores the stored `checkInMode` when the module is on** (`api/src/products/entries/entries.service.ts`). Owner: centre-modules.
 
 ## Centre modules at close (2026-11-03)
@@ -247,14 +246,29 @@ Built; G1 closed; QE2 green. R1, the rehearsal, needs a test environment. From t
 
 - **R1 rehearsal** needs a hosted test environment with a real export file (design §22). Owner: owner, hosting.
 - **Not verified in a browser:** using an imported pass or redeeming an imported voucher at checkout; `revert` and `golive`. Owner: QE at R1.
-- **No screen lists an imported document:** the desk and customer lists reach documents through a payment, so one is reachable by id and in the data copy only. The 20 MB PDF limit is the agent's choice. A PDF with no customer in the file is `internal`, though its text may name someone. Owner: owner.
+- **Imported documents:** the 20 MB PDF limit is the agent's choice. A PDF with no customer in the file is `internal`, though its text may name someone. Owner: owner.
 - **An imported voucher has no purchaser,** so it is a bearer instrument in no customer's holdings (owner aware). **An imported membership ending within 7 days** gets `membership_expiry` soon after opening, and the go-live sheet doesn't count it. Owner: owner.
 - **Debt readings, each a product call:** a debt with no booking has no row, so the wallet's rows can sum below its total; a written-off history booking reads "Zaplaceno"; `orderPayableMinor` of an upcoming court includes a past sibling's debt; a refund after play writes a native debt down rather than reopening it. Owner: owner.
 - **A charge written off on an upcoming booking that becomes a no-show:** `payment.outstandingMinor` 0 while `fee.outstandingMinor` is the whole fee, and the write-off and the revenue reversal count the loss twice (review L1). A reporting problem, no cash path. The staff card still shows the storno X after a write-off. Owner: accountant.
 - **Review lows left:** a fee part with a future `due_at` shows "Dluh" while the wallet says nothing (L2); PDF file names survive erasure and purge in `ImportBatch.counts` (L4); a changed `as_of` with the same balance posts nothing, so the expiry anchor stays old (L5). Owner: data-migration.
-- **Accepted:** an erasure between `stage` and `commit` can drop the highest document number, and a later issue then skips it (ADR-0157); voiding an imported membership doesn't void the free-time passes loaded beside it (the runbook says to void them); a code under 8 characters can't be found by last four; `bookings_overpaid` can hold `golive` while a gateway refund is pending. An imported voucher hashed before ADR-0155 reads as changed on a repeat load; no real load exists yet.
+- **Accepted:** voiding an imported membership doesn't void the free-time passes loaded beside it (the runbook says to void them); a code under 8 characters can't be found by last four; `bookings_overpaid` can hold `golive` while a gateway refund is pending. An imported voucher hashed before ADR-0155 reads as changed on a repeat load; no real load exists yet.
 - **A void with no refund keeps no free-text note** (needs a column). **No-show and move** give no reason when imported money goes to credit; only the cancel dialog names it. Owner: design.
 - **Not checked:** whether a receipt paying a history debt prints the old source price. Owner: QE.
 - **G1 not measured:** `adapt`, a slow disk or a remote database, two centres loading at once, a final load over many staff edits, more than 500 PDFs. Owner: hosting at R1.
 - **Tests:** `e2e/spec-map.json` lacks the import step files; spec-local booking helpers (`booking-constraints`, `booking-move`) don't take `freeSlot`; `kurt4Closure` can overlap another closure; other `day(14)` evening specs can hit the seeded 17. 11. holiday on other dates; no two-desk e2e spec for a second entry. Owner: QE.
 - **Flaky under memory load at the closing run:** `accounts-sign-in.spec.ts:199`, `notifications-delivery.spec.ts:284`, `centre-administration.spec.ts:1063`, `check-in-entries.spec.ts:119`, `check-in-modes.spec.ts:84`, `reception-calendar.spec.ts:530`, the customer data "Exportovat" control, `payments-desk.spec.ts:56` on a used database, `my-bookings` ECONNRESET then `SLOT_TAKEN`. Owner: QE, if they recur on a quiet machine.
+
+## After the closing run (2026-11-03)
+
+From the data-migration and centre-modules plans' running notes after close, and the review of `a4d6416a`. Each is low.
+
+- **A reverted batch's stray-number documents** (`DOCUMENT_NUMBER_STRAY`) leave no reserved number, so a later counter can print one again unless the batch is re-committed (review L4). Holding numbers outside `billing_document` is a schema change. Is the runbook's "a revert always needs a new check and commit" enough? Owner: owner.
+- **A schema change refuses older snapshots:** `importedLastVisitAt` changed the schema fingerprint, so a pre-deploy snapshot answers `SCHEMA_CHANGED` to `revert`. Recheck any batch in flight across a deploy. Owner: data-migration, at R1.
+- **The phone customer list shows no last visit** for anyone, native or imported; the column exists on desktop only. Owner: design.
+- **The desk draw route takes a membership's free-time pass** while the QR entry refuses it (older than ADR-0160). Owner: passes.
+- **Icons:** `docs/html/files/mockups.html` still draws the old marks until a mockup refresh (ADR-0163). Not checked in a browser: the swaps in merge, duplicates, check-in benefit, payment return, the platform menu and the audit log. Owner: design, QE.
+- **Sport presets carry no unit word,** so bowling reads "4 kurty"; a lane word ("dráha") is new copy the mockups would draw first. Owner: design.
+- **The mockup's Jih sample copy** still names stolní tenis and pickleball, which Jih doesn't seed; the live copy keeps the old Jih text until a reseed. Owner: design.
+- **Imported documents on mobile:** the app has no listing. Owner: mobile.
+- **Not rerun:** the pg performance spec after customer search's recency started reading `imported_last_visit_at` (review L2). Owner: QE.
+- **Small leftovers:** an emotion dev warning on `'& > :first-child'` in `web/src/components/ListSurface.styles.ts`; a dev favicon 404. Owner: web.

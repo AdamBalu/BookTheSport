@@ -46,6 +46,7 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 - One definition of free time (`free-time.ts`) feeds every customer screen and the home tiles.
 - Closures never cancel, move or re-status a booking; they write one outbox row per newly affected booking (`BookingClosureImpact`).
 - Customer copy promises only what the system does at that moment; online payment, credit and refunds join it as their cards ship.
+- The cancel sheet lists every part whenever a refund goes more than one way (card, credit, the old-system money's line), from the preview's `refundSplit`.
 - A hold survives a reload: `pagehide` shortens it to 30 s, a read of the order restores it, and a confirmation in flight still wins (ADR-0122).
 - **Časy:** each time is one row with one count button; a tap swaps it for that time's court chips in place. One row open per picker, except that a row holding a chosen court stays open; one free court shows the chip directly; a full time reads "Plno". The selection rules and the hold request are unchanged.
 - **Court map:** always on in Časy, for any activity with two or more courts. From 1000 px one floating window (open by default in Časy, a 64 px minimised button in Kalendář, remembered per device per mode); below that the map above the rows, then one sticky strip of the same toggles. Picks narrow every row, several at once, and are kept in the link as `pick`; Kalendář shares them.
@@ -76,7 +77,6 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 - A price read answers "no price" and only a write refuses (ADR-0137). Every wait shows the rally or the dots, in a button too, with a second click blocked (design-language §5.5, ADR-0135).
 - The calendar is the product's most important screen (owner): vertical below 1280 px or on coarse pointers, horizontal above; drag to select, right-click to remove; the summary floats bottom-right from 1280 px and folds on short viewports.
 - Design §18.7 and G7, G32, G33, G36 are superseded by the Časy rows above; the plan's running notes record it, the design was not edited. The row height animation is a noted exception to design-language §5.
-- "Dnes" in the picker is not in the mockup: owner's request, 2026-10-31.
-- A hold already enforces the horizon for every customer, so passes design §15 case 1 added no check. Kalendář has no court map; Časy keeps it (owner, 2026-11-01).
+- "Dnes" in the picker is not in the mockup (owner, 2026-10-31). Kalendář has no court map; Časy keeps it (owner, 2026-11-01).
 
 _User-editable. Status changes during implementation go here. Preserved verbatim across regenerations._
