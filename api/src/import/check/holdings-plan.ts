@@ -272,7 +272,8 @@ const findRepeatedVoucherCodes = async (tx: TenantTx, batchId: string): Promise<
  */
 const findHeldGroups = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
   const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
-    `WITH product_group AS (
+    // G1: MATERIALIZED, or a CTE used once is folded into the EXISTS and resolved again for every membership: 6.7 min at 1 500.
+    `WITH product_group AS MATERIALIZED (
        SELECT r.external_id, ${resolvedTarget('customer_group', 'group_id', '$2')} AS group_id
        FROM ${STAGING} r WHERE r.batch_id = $1::uuid AND r.entity_type = 'product'),
      memberships AS (
@@ -283,7 +284,7 @@ const findHeldGroups = async (tx: TenantTx, { batchId, sourceId }: BatchScope): 
        LEFT JOIN product_group g ON g.external_id = r.normalized->>'product_id'
        WHERE r.batch_id = $1::uuid AND r.entity_type = 'membership' AND r.plan IN ('create', 'update')
          AND (r.normalized->>'valid_from')::date <= (r.normalized->>'valid_until')::date),
-     staged_rows AS (
+     staged_rows AS MATERIALIZED (
        SELECT ${HOLDER} AS profile, ${resolvedTarget('customer_group', 'group_id', '$2')} AS group_id,
               daterange((r.normalized->>'valid_from')::date, (r.normalized->>'valid_until')::date, '[]') AS during
        FROM ${STAGING} r

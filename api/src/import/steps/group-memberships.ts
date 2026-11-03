@@ -53,10 +53,10 @@ export const groupMembershipsStep: ImportStep = {
       ctx.sourceId,
     )
     const refreshed = await tx.$executeRawUnsafe(
-      `UPDATE import_external_ref x SET checksum = r.checksum, last_batch_id = r.batch_id, updated_at = now()
-       FROM ${STAGING} r
-       WHERE ${inChunk(FILE, ['update'])} AND x.source_id = $4::uuid AND x.entity_type = '${ENTITY}'::import_entity_type
-         AND x.external_id = r.external_id`,
+      `WITH changed AS MATERIALIZED (SELECT r.external_id, r.checksum, r.batch_id FROM ${STAGING} r WHERE ${inChunk(FILE, ['update'])})
+       UPDATE import_external_ref x SET checksum = r.checksum, last_batch_id = r.batch_id, updated_at = now()
+       FROM changed r
+       WHERE x.source_id = $4::uuid AND x.entity_type = '${ENTITY}'::import_entity_type AND x.external_id = r.external_id`,
       ctx.batchId,
       from,
       to,

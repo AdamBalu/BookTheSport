@@ -65,7 +65,10 @@ export const insertRefs = (
     ctx.sourceId,
   )
 
-/** A changed row's ref now says this batch and this checksum, so the next run reads it as unchanged. */
+/**
+ * A changed row's ref now says this batch and this checksum, so the next run reads it as unchanged. G1: the chunk's rows first,
+ * once. Joined directly, the chunk's own new refs went outer and the chunk was read again per ref: 5 min a chunk of 10 000.
+ */
 export const refreshRefs = (
   tx: TenantTx,
   ctx: StepContext,
@@ -75,9 +78,10 @@ export const refreshRefs = (
   to: number,
 ): Promise<number> =>
   tx.$executeRawUnsafe(
-    `UPDATE import_external_ref x SET checksum = r.checksum, last_batch_id = r.batch_id, updated_at = now()
-     FROM ${STAGING} r
-     WHERE ${inChunk(file, ['update'])} AND x.source_id = $4::uuid AND x.entity_type = '${entityType}'::import_entity_type
+    `WITH changed AS MATERIALIZED (SELECT r.external_id, r.checksum, r.batch_id FROM ${STAGING} r WHERE ${inChunk(file, ['update'])})
+     UPDATE import_external_ref x SET checksum = r.checksum, last_batch_id = r.batch_id, updated_at = now()
+     FROM changed r
+     WHERE x.source_id = $4::uuid AND x.entity_type = '${entityType}'::import_entity_type
        AND x.external_id = r.external_id AND x.checksum IS DISTINCT FROM r.checksum`,
     ctx.batchId,
     from,
