@@ -14,6 +14,7 @@
 - §4.11 — Passes, memberships and vouchers (PAS, MEM, VOU)
 - Requirement IDs: `PAS-1`–`PAS-3`, `MEM-1`, `MEM-2`, `VOU-1`–`VOU-3`
 - Related: `XC-10`, `XC-26`, `XC-27`, `PRC-3`, `BKG-3`, `CUS-2`, `CUS-3`
+- `PAS-2` amendment (after P3): with Rezervace off, every service of a pass is drawn at the desk ([centre modules design §6](../../docs/superpowers/specs/2026-11-02-centre-modules-design.md), `CHK-5`, ADR-0148)
 - Later than R1: automatic membership renewal with a stored card (MEM-2 follow-up); family members using a pass (PAS-3, P4)
 
 ## Mockup anchors
@@ -37,7 +38,8 @@
 - A pass's refundable value is what its paid, unplayed uses are worth; goodwill carries none, and a played court's use never turns into money.
 - A draw on a court goes by the date of play (ADR-0130).
 - A customer sees products only where the centre has them (`CentreContextDto.offers`); their own holdings stay visible whatever it says.
-- Import step required (data-migration design §7.7): task V12, which blocks the migration rehearsal.
+- Import step landed (V12, the data-migration plan's I16). An imported holding ends with a void, never a refund: `POST /reception/{passes,vouchers,memberships}/:id/void/imported` (ADR-0154); imported vouchers are listed under the customers list (G-V15). Voucher hashes are keyed (ADR-0155).
+- A group row is managed by a membership when `membership_id` is set.
 
 ## Decisions recorded
 
@@ -59,7 +61,7 @@
 
 ## ADRs affecting this feature
 
-- ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109, ADR-0110, ADR-0111, ADR-0126, ADR-0130, ADR-0131; also ADR-0005, ADR-0010, ADR-0034, ADR-0046, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094.
+- ADR-0105, ADR-0106, ADR-0107, ADR-0108, ADR-0109, ADR-0110, ADR-0111, ADR-0126, ADR-0130, ADR-0131, ADR-0148, ADR-0154, ADR-0155; also ADR-0005, ADR-0010, ADR-0034, ADR-0046, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094.
 
 ## Seed data requirements
 

@@ -1,6 +1,6 @@
 # Open questions archive
 
-The oldest sections of [open-questions.md](open-questions.md), moved verbatim on 2026-10-31 to keep it under 300 lines; only `- Resolved …` sub-bullets are added. A top-level bullet without one is **still open**. The last section holds questions closed later, moved by section on 2026-11-02. Landed only via `/wiki-sync`.
+The oldest sections of [open-questions.md](open-questions.md), moved verbatim on 2026-10-31 to keep it under 300 lines; only `- Resolved …` sub-bullets are added. A top-level bullet without one is **still open**. Five sections from "Platform administration (2026-10-30)" to "Web and design follow-ups (2026-10-30)" moved verbatim on 2026-11-03; their open items still stand. The last section holds questions closed later, moved by section on 2026-11-02. Landed only via `/wiki-sync`.
 
 ## Setup (2026-10-29)
 
@@ -84,6 +84,65 @@ Raised by `/generate-spec-from-materials`; each mirrors a tag in `docs/spec.md` 
 - **Concurrent `GET /me` after a sign-up** can answer one 500 (`PrismaClientValidationError`). Owner: accounts-sign-in.
   - Resolved 2026-10-30: `app_sync_user_account` retries once on its own e-mail-index conflict (ADR-0049).
 - **Platform admins and the api's Keycloak client.** The deny on platform admins lists users one by one; each new platform admin must be added to it (a group-based deny is the alternative). Owner: platform-administration.
+
+## Platform administration (2026-10-30)
+
+- **Custom domains are redirect URIs without an ownership check.** A mistyped or lapsed domain stays a valid OAuth redirect for the shared realm; whoever controls it could capture sign-ins of any user. Needs a DNS ownership check before registering, and removal on domain change or centre deletion. Owner: platform-administration follow-up, before the first live custom domain.
+- **Staff role held without a membership is never checked.** The reconciler would need realm-management `view-realm` to list role members. Owner: owner decision (ADR-0035).
+- **Snapshot hosting.** Object storage for the snapshot store, the key in the secret store, and a keyring so rotating the key keeps old archives restorable. Owner: hosting.
+- **Single-replica job runner.** Interrupted jobs are marked at api boot, so deploys must stop the old api before starting the new one. Owner: hosting.
+- **Cron schedules** for `staff-role-reconcile` and `web-hosts-ensure` have no deployment entry yet. Owner: hosting.
+- **Large centres.** A restore holds the centre in memory and runs in one transaction; chunking belongs to XC-27 tooling.
+  - Partly resolved 2026-10-31: snapshots stream, restore stays one transaction (ADR-0117).
+- **Slug or domain change after creation** is not supported. Owner: platform-administration follow-up.
+- **Platform console details.** No phone mockup; suspend acts without a confirmation; the list loads 100 centres without paging; centre contexts reach the console bundle through `web/src/app/providers.tsx` (never mounted there).
+
+## Resources and opening hours (2026-10-30)
+
+- **An exception may start in the past.** Only `dateTo` before today is refused, so a create or edit that ends today or later changes the hours of past days. Refuse `dateFrom` before today on create, and a change of a past `dateFrom` on edit? Owner: design.
+- **"Platí od" on an upcoming version adds, it does not move.** Picking another day while an upcoming version is open saves a second version; the opened one stays until deleted. Should it move the version (delete and save as one step)? Owner: design.
+- **`PUT /opening-hours/schedules` upserts an existing upcoming `validFrom` silently.** The web now opens that version instead of saving over it; should the api refuse it unless the client asks to replace? Owner: design.
+- **Rename and restore have no drawings.** Renaming a sport (the ⋯ menu's Přejmenovat) reuses the "Nový sport" dialog with Název only; restoring an archived court or add-on shows Obnovit where Archivovat is drawn. Draw them as G2 / G5 states? Owner: orchestrator (`/generate-mockups`).
+- **Christmas hours.** The seed has 24.–26. 12. as a public holiday 8–20; the mockup's exceptions list and public card draw "Vánoce · Zavřeno". Which is the demo truth? Owner: owner.
+- **Public hours card on error** is hidden (the card disappears), since no error state is drawn for it. Draw one, or keep hiding? Owner: design.
+- **Scope select width on `screen-admin-opening-hours`.** The mockup stretches the scope dropdown across the column; the shipped one is content-width. Being fixed (`web/src/features/opening-hours/ScopeSelect.tsx`).
+- **"Kurty pro <sport>" lowercases the sport name** (`web/src/features/catalogue/CourtsCard.tsx`, as the mockup's "Kurty pro tenis"); a name such as an acronym or a brand reads wrong. Keep the name as entered? Owner: design.
+- **`PaginatedQuery` accepts `pageSize` 0 and 1.5** (`api/src/common/dto/paginator.dto.ts`: `@IsNumber` and `@Max(1000)`, no integer or minimum check). It is the base of every list query. Owner: architect.
+- **Resolver load on large windows.** A 31-day staff window over 200 resources is 6 200 resource-days in memory per call; the public booking card must call it per activity and day. Measure before customer-booking ships. Owner: customer-booking.
+- **`wallClock` and `centreToday` overlap** in `web/src/utils/localTime.ts`: both read the centre's calendar through `Intl`, one memoised per zone, the other building a formatter per call. Fold into one. Owner: web.
+- **The staff-role reconciler's 15-minute in-flight grace** (`api/src/platform/cron/staff-role-reconcile.task.ts`) keys on any active membership's `updatedAt`, so any recent write to a membership, not only an invitation, holds off a revoke for 15 minutes. Raised during this card, outside its scope. Owner: platform-administration.
+- **Reordering activities and resources.** `sortOrder` has no UI; new items are appended. Owner: design, when a centre asks.
+- **Several ranges per weekday** (a lunch break): the model and the `ranges` contract allow it, v1 validates one. Owner: design.
+- **Add-on VAT rate** (`AddOn.vatRateBp` in the ERD) is not stored yet. Owner: pricing (PRC-8, with the VAT question).
+  - Partly resolved 2026-10-30: an add-on takes the VAT rate of the list that prices its booking (ADR-0046); `AddOn.vatRateBp` moves to payments (PAY-4, ADM-4).
+- **Flag bookings left outside shortened hours, a new closed day or a shortened season** (without e-mail), through the same derived flag as closures. Recommended yes. Owner: customer-booking.
+- **Review flow for imported (archived) catalogue items** (ERD Choice 18). Owner: the import card (XC-27).
+
+## Pricing (2026-10-30)
+
+- **A surcharge cannot express "weekdays but not holidays".** Price rows replace on a holiday, surcharges only add (ADR-0048), so a weekday surcharge also applies on a holiday of that weekday. Is an exclusion needed? Owner: owner, then design.
+- **Dialog footers in the mockup are inconsistent** (15 secondary small buttons vs 11 text buttons, the customer groups among them). The app follows the shared `AppDialog` footer everywhere (`web/src/components/AppDialog.tsx`). Unify the mockup. Owner: design.
+- **A quote outside the activity's `minMinutes` / `maxMinutes`** (a multiple of the slot, at most 480) is priced; only booking refuses it, so the desk can price any length. Should pricing refuse it? Owner: customer-booking.
+- **Future-dated memberships** (`validFrom` after today) are not recomputed by `applyToExisting`; they keep their granted end. Owner: design, if the customers card grants ahead of time.
+- **`/impact.endedCount`** (members who would lose the group today) is not drawn; the dialog folds them into "ztratí dříve". Owner: design.
+- **The preview skips the save's carried-archived-group check** (it has no `supersedesId`), so it can price a body that a save rejects with 409 `CUSTOMER_GROUP_ARCHIVED`. Owner: pricing follow-up.
+- **Customer-groups dialog leftovers:** the yearly "30. 6." format is not locale-aware in English; `ImpactCard` concatenates translated fragments; the `.b-neutral` ring is missing on the neutral `StatusBadge`. Owner: web.
+- **QE gaps:** G8 "no activities" is verified by a component test only; the phone layout of Ceníky was not exercised; the overlap-conflict recompute (`conflictCount > 0`) is reachable on the real stack only once customers grants memberships. Owner: QE with customers.
+- **Case-insensitive group names with Č, Ř** follow the database collation (`lower(name)`); the dev PostgreSQL and PGlite were not compared. Owner: architect.
+- **Code comments cite the draft ADR numbers** ("ADR-0040 draft" … "ADR-0044 draft" in `api/.dependency-cruiser.cjs` and `api/src`), which now name other ADRs; the landed ids are ADR-0043–ADR-0047. Re-point them. Owner: architect.
+- **Mockup leftover:** the audit-log row "Squash · Zima 2026/27". Owner: design.
+
+## Accounts and identity follow-ups (2026-10-30)
+
+- **Identity-mirror repairs are not audited** (ADR-0049): they need a centreless write path (a platform step or a SECURITY DEFINER function, actor kind system). Owner: accounts-sign-in.
+- **A deleted user's old customer profile keeps `email_normalized`**, so the new account gets 409 from `POST /me/profile` at that centre. Release or erase it with GDPR erasure? Owner: accounts-sign-in with customer-data-gdpr.
+
+## Web and design follow-ups (2026-10-30)
+
+- **The mockup frame is 1100 px against a 956 px stage at a 1280 px viewport**, so every screen is clipped on the right. Owner: design.
+- **On a phone `AppDialog` is a centred dialog** (e.g. the profile edit dialog), not the drawn bottom sheet; only `ResponsiveSurface` footers and the tab bar are toast floors. Owner: design with web.
+- **A toast container that exists when a MUI dialog opens is `aria-hidden`** until the dialog closes (MUI hides siblings). Owner: web.
+- **List stagger cap:** the web follows the design token (8 steps), the mockup script `Math.min(i, 8)`, so the 9th and later rows differ by 45 ms; the open-state label "Skrýt" was added for strict fidelity. Align the mockup? Owner: design.
 
 ## Closed, moved 2026-11-02
 

@@ -16,7 +16,7 @@
 
 ## Mockup anchors
 
-- [`screen-centre-suspended`](../../docs/html/files/mockups.html#screen-centre-suspended), [`screen-platform-centres`](../../docs/html/files/mockups.html#screen-platform-centres), [`screen-reception-customer-card`](../../docs/html/files/mockups.html#screen-reception-customer-card); G-M1–G-M5 drawn; G-M6 waits on D2.
+- [`screen-centre-suspended`](../../docs/html/files/mockups.html#screen-centre-suspended), [`screen-platform-centres`](../../docs/html/files/mockups.html#screen-platform-centres), [`screen-reception-customer-card`](../../docs/html/files/mockups.html#screen-reception-customer-card); G-M1–G-M6 drawn; G-V15 (imported vouchers) under the customers list.
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
 ## Binding invariants
@@ -30,6 +30,10 @@
 - An erased person does not come back; undo ends at go-live.
 - A changed customer or activity on a booking we hold blocks (`BOOKING_PARTY_CHANGED`); the way out is the old row cancelled and a new row under a new id. A preset never merges rows (ADR-0136).
 - Two one-way doors: `golive`, and the gateway's switch, behind which `revert` refuses (ADR-0142).
+- A repeat load posts only a delta read from the ledger; a reversal of an opening is never `opening_balance` (ADR-0153, ADR-0154).
+- An imported holding ends with a void, never a refund (ADR-0154). Imported products land archived; discount codes land live.
+- A voucher code reaches no staged row in plain text, and its hash is keyed (ADR-0155). A group row is managed by a membership when `membership_id` is set.
+- `verify`'s `bookings_overpaid` must be 0.
 
 ## Owner decisions (delegated, 2026-10-31; design §16)
 
@@ -51,15 +55,16 @@
 
 ## Open questions
 
-- Design §22. Running items: "Money cards in progress (2026-10-31)" and "Import and restores (2026-11-02)" in [open-questions.md](../open-questions.md).
+- Design §22. Running items: "Money cards in progress (2026-10-31)", "Import and restores (2026-11-02)" and "Data migration, built (2026-11-03)" in [open-questions.md](../open-questions.md).
 
 ## ADRs affecting this feature
 
-- ADR-0112, ADR-0113, ADR-0114, ADR-0115, ADR-0116, ADR-0117, ADR-0118, ADR-0119, ADR-0120, ADR-0136, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0143; also ADR-0126, ADR-0005, ADR-0007, ADR-0008, ADR-0010, ADR-0033, ADR-0034, ADR-0059.
+- ADR-0112, ADR-0113, ADR-0114, ADR-0115, ADR-0116, ADR-0117, ADR-0118, ADR-0119, ADR-0120 (in decisions-archive-4.md), ADR-0136, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0143, ADR-0149, ADR-0152, ADR-0153, ADR-0154, ADR-0155, ADR-0157, ADR-0158; also ADR-0126, ADR-0005, ADR-0007, ADR-0008, ADR-0010, ADR-0033, ADR-0034, ADR-0059.
 
 ## Notes
 
-- Progress (the LOCKED plan is authoritative): the importer through `verify`, `revert` and `golive`, the prelive reads and the independent review's fixes have landed. Left: G1, QE1, I14, D2, I15, I16, QE2, R1. Refunds to credit live through Credit, so I14 has less to do.
+- Status 2026-11-03: built. Performance gate G1 closed (every design §11 budget met at 500 000 bookings; the measured table is in §11, times per step in the runbook). QE2 green, through the CLI on a test stack. Left: R1, the rehearsal, which needs a test environment.
+- Review L3, open for this card: an erasure between `stage` and `commit` takes the person's staged document row, so `closing` can miss the highest printed number; `bts_app` can neither read nor keep it (plan P4), and the runbook tells the operator what to compare at `REPORT_STALE`. Since ADR-0157 a later issue skips a held number. Decide whether the residual is acceptable.
 - Operator's guide: `docs/import/runbook.md`.
 - `FormatFile.file` has no extension; `IMPORT_COVERAGE` rows gain `alsoFiles` for files that only add to a table (plan notes, I2).
 

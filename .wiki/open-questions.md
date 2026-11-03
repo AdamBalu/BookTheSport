@@ -2,66 +2,7 @@
 
 Unresolved questions for BookTheSport. A question is a top-level bullet under a `##` / `###` section; its answer is recorded in place as a `- Resolved …` sub-bullet. Landed only via `/wiki-sync`.
 
-Sections older than "Platform administration (2026-10-30)" are in [open-questions-archive.md](open-questions-archive.md); their open items still stand. Questions resolved, decided or moved elsewhere went there on 2026-11-02, by section, to keep this file under 300 lines: what stays here is open or narrowed.
-
-## Platform administration (2026-10-30)
-
-- **Custom domains are redirect URIs without an ownership check.** A mistyped or lapsed domain stays a valid OAuth redirect for the shared realm; whoever controls it could capture sign-ins of any user. Needs a DNS ownership check before registering, and removal on domain change or centre deletion. Owner: platform-administration follow-up, before the first live custom domain.
-- **Staff role held without a membership is never checked.** The reconciler would need realm-management `view-realm` to list role members. Owner: owner decision (ADR-0035).
-- **Snapshot hosting.** Object storage for the snapshot store, the key in the secret store, and a keyring so rotating the key keeps old archives restorable. Owner: hosting.
-- **Single-replica job runner.** Interrupted jobs are marked at api boot, so deploys must stop the old api before starting the new one. Owner: hosting.
-- **Cron schedules** for `staff-role-reconcile` and `web-hosts-ensure` have no deployment entry yet. Owner: hosting.
-- **Large centres.** A restore holds the centre in memory and runs in one transaction; chunking belongs to XC-27 tooling.
-  - Partly resolved 2026-10-31: snapshots stream, restore stays one transaction (ADR-0117).
-- **Slug or domain change after creation** is not supported. Owner: platform-administration follow-up.
-- **Platform console details.** No phone mockup; suspend acts without a confirmation; the list loads 100 centres without paging; centre contexts reach the console bundle through `web/src/app/providers.tsx` (never mounted there).
-
-## Resources and opening hours (2026-10-30)
-
-- **An exception may start in the past.** Only `dateTo` before today is refused, so a create or edit that ends today or later changes the hours of past days. Refuse `dateFrom` before today on create, and a change of a past `dateFrom` on edit? Owner: design.
-- **"Platí od" on an upcoming version adds, it does not move.** Picking another day while an upcoming version is open saves a second version; the opened one stays until deleted. Should it move the version (delete and save as one step)? Owner: design.
-- **`PUT /opening-hours/schedules` upserts an existing upcoming `validFrom` silently.** The web now opens that version instead of saving over it; should the api refuse it unless the client asks to replace? Owner: design.
-- **Rename and restore have no drawings.** Renaming a sport (the ⋯ menu's Přejmenovat) reuses the "Nový sport" dialog with Název only; restoring an archived court or add-on shows Obnovit where Archivovat is drawn. Draw them as G2 / G5 states? Owner: orchestrator (`/generate-mockups`).
-- **Christmas hours.** The seed has 24.–26. 12. as a public holiday 8–20; the mockup's exceptions list and public card draw "Vánoce · Zavřeno". Which is the demo truth? Owner: owner.
-- **Public hours card on error** is hidden (the card disappears), since no error state is drawn for it. Draw one, or keep hiding? Owner: design.
-- **Scope select width on `screen-admin-opening-hours`.** The mockup stretches the scope dropdown across the column; the shipped one is content-width. Being fixed (`web/src/features/opening-hours/ScopeSelect.tsx`).
-- **"Kurty pro <sport>" lowercases the sport name** (`web/src/features/catalogue/CourtsCard.tsx`, as the mockup's "Kurty pro tenis"); a name such as an acronym or a brand reads wrong. Keep the name as entered? Owner: design.
-- **`PaginatedQuery` accepts `pageSize` 0 and 1.5** (`api/src/common/dto/paginator.dto.ts`: `@IsNumber` and `@Max(1000)`, no integer or minimum check). It is the base of every list query. Owner: architect.
-- **Resolver load on large windows.** A 31-day staff window over 200 resources is 6 200 resource-days in memory per call; the public booking card must call it per activity and day. Measure before customer-booking ships. Owner: customer-booking.
-- **`wallClock` and `centreToday` overlap** in `web/src/utils/localTime.ts`: both read the centre's calendar through `Intl`, one memoised per zone, the other building a formatter per call. Fold into one. Owner: web.
-- **The staff-role reconciler's 15-minute in-flight grace** (`api/src/platform/cron/staff-role-reconcile.task.ts`) keys on any active membership's `updatedAt`, so any recent write to a membership, not only an invitation, holds off a revoke for 15 minutes. Raised during this card, outside its scope. Owner: platform-administration.
-- **Reordering activities and resources.** `sortOrder` has no UI; new items are appended. Owner: design, when a centre asks.
-- **Several ranges per weekday** (a lunch break): the model and the `ranges` contract allow it, v1 validates one. Owner: design.
-- **Add-on VAT rate** (`AddOn.vatRateBp` in the ERD) is not stored yet. Owner: pricing (PRC-8, with the VAT question).
-  - Partly resolved 2026-10-30: an add-on takes the VAT rate of the list that prices its booking (ADR-0046); `AddOn.vatRateBp` moves to payments (PAY-4, ADM-4).
-- **Flag bookings left outside shortened hours, a new closed day or a shortened season** (without e-mail), through the same derived flag as closures. Recommended yes. Owner: customer-booking.
-- **Review flow for imported (archived) catalogue items** (ERD Choice 18). Owner: the import card (XC-27).
-
-## Pricing (2026-10-30)
-
-- **A surcharge cannot express "weekdays but not holidays".** Price rows replace on a holiday, surcharges only add (ADR-0048), so a weekday surcharge also applies on a holiday of that weekday. Is an exclusion needed? Owner: owner, then design.
-- **Dialog footers in the mockup are inconsistent** (15 secondary small buttons vs 11 text buttons, the customer groups among them). The app follows the shared `AppDialog` footer everywhere (`web/src/components/AppDialog.tsx`). Unify the mockup. Owner: design.
-- **A quote outside the activity's `minMinutes` / `maxMinutes`** (a multiple of the slot, at most 480) is priced; only booking refuses it, so the desk can price any length. Should pricing refuse it? Owner: customer-booking.
-- **Future-dated memberships** (`validFrom` after today) are not recomputed by `applyToExisting`; they keep their granted end. Owner: design, if the customers card grants ahead of time.
-- **`/impact.endedCount`** (members who would lose the group today) is not drawn; the dialog folds them into "ztratí dříve". Owner: design.
-- **The preview skips the save's carried-archived-group check** (it has no `supersedesId`), so it can price a body that a save rejects with 409 `CUSTOMER_GROUP_ARCHIVED`. Owner: pricing follow-up.
-- **Customer-groups dialog leftovers:** the yearly "30. 6." format is not locale-aware in English; `ImpactCard` concatenates translated fragments; the `.b-neutral` ring is missing on the neutral `StatusBadge`. Owner: web.
-- **QE gaps:** G8 "no activities" is verified by a component test only; the phone layout of Ceníky was not exercised; the overlap-conflict recompute (`conflictCount > 0`) is reachable on the real stack only once customers grants memberships. Owner: QE with customers.
-- **Case-insensitive group names with Č, Ř** follow the database collation (`lower(name)`); the dev PostgreSQL and PGlite were not compared. Owner: architect.
-- **Code comments cite the draft ADR numbers** ("ADR-0040 draft" … "ADR-0044 draft" in `api/.dependency-cruiser.cjs` and `api/src`), which now name other ADRs; the landed ids are ADR-0043–ADR-0047. Re-point them. Owner: architect.
-- **Mockup leftover:** the audit-log row "Squash · Zima 2026/27". Owner: design.
-
-## Accounts and identity follow-ups (2026-10-30)
-
-- **Identity-mirror repairs are not audited** (ADR-0049): they need a centreless write path (a platform step or a SECURITY DEFINER function, actor kind system). Owner: accounts-sign-in.
-- **A deleted user's old customer profile keeps `email_normalized`**, so the new account gets 409 from `POST /me/profile` at that centre. Release or erase it with GDPR erasure? Owner: accounts-sign-in with customer-data-gdpr.
-
-## Web and design follow-ups (2026-10-30)
-
-- **The mockup frame is 1100 px against a 956 px stage at a 1280 px viewport**, so every screen is clipped on the right. Owner: design.
-- **On a phone `AppDialog` is a centred dialog** (e.g. the profile edit dialog), not the drawn bottom sheet; only `ResponsiveSurface` footers and the tab bar are toast floors. Owner: design with web.
-- **A toast container that exists when a MUI dialog opens is `aria-hidden`** until the dialog closes (MUI hides siblings). Owner: web.
-- **List stagger cap:** the web follows the design token (8 steps), the mockup script `Math.min(i, 8)`, so the 9th and later rows differ by 45 ms; the open-state label "Skrýt" was added for strict fidelity. Align the mockup? Owner: design.
+Sections older than "Customer booking follow-ups (2026-10-30)" are in [open-questions-archive.md](open-questions-archive.md); their open items still stand. Questions resolved, decided or moved elsewhere went there on 2026-11-02, by section, to keep this file under 300 lines: what stays here is open or narrowed. Platform administration through Web and design follow-ups (2026-10-30) moved there verbatim on 2026-11-03.
 
 ## Customer booking follow-ups (2026-10-30)
 
@@ -126,6 +67,7 @@ These cards are in progress; their status is unchanged.
 - **Which language should a reset e-mail use?** It follows the locale stored at sign-up, not the customer's current one, because a stored locale beats `ui_locales`; the api may not write Keycloak users. Owner: NOT-3 / identity.
 - **Raw queries passing a bare `Date`** rely on the session being UTC; the send worker's pg test found it and passes ISO text. Owner: api.
 - **`openRange` callers with no `centreId`** read across centres under the dev superuser. Owner: seed.
+  - Resolved 2026-11-03: every seed reader passes its centre (`api/prisma/seed/booking.seed.ts`, `reception.seed.ts`), which also ended the re-seed failure "No regular Monday after …" once `stena` was seeded.
 - **Benefit provider limit of 20** counts disabled providers, and providers are never deleted, so a centre at 20 can't free a place. Owner: benefit-cards.
 - **Benefit card drawing calls to confirm:** "Použito karet: 2" above the declared count; "Odeberte doplněk, nebo rezervujte přímo na recepci" for a must-prepay customer at the maximum; "Zaplaceno" on the hover card excludes coverage; past waiting blocks stay unfaded. Owner: owner.
 
@@ -207,6 +149,7 @@ Nothing here blocks building. Pointers, not copies: the answer's place in the co
 - **Devices:** tablet camera and https on the centre's network, USB scanner on a Czech Windows layout, a tablet on the kiosk screen all day ([check-in card](features/check-in.md)); the 250 ms long press on a real tablet; the search panel with a real phone keyboard; the length toggle's hover on a real phone; `screen-sign-in`'s six cells on a phone.
 - **Hosting, deployment entries:** `booking-holds-expire`, `booking-complete`, `booking-reminders`, `notifications-send`, `student-status-expiry`, `customer-anonymise` (daily), `account-erasure-finish` (hourly), `staff-role-reconcile`, `web-hosts-ensure`, and with their cards `payments-work`, `comgate-ips-check`, `credit-expiry`, `products-work`, `import-purge`.
 - **Hosting, secrets and roles:** `bts_customer_search`, `bts_customer_erasure`, `bts_import` provisioned before their migrations; `PAYMENT_SECRET_KEYS`, `IMPORT_TOMBSTONE_KEY`, `PAYMENT_EGRESS_IPS`; voucher PDFs encrypted at rest (passes design §19); backup retention.
+  - Added 2026-11-03: `VOUCHER_CODE_PEPPER`, set once per deployment and never changed (ADR-0155); deployment entries for the import's daily `import-purge` and the cron jobs above have no config yet.
 - **Data:** the first real export file and the channel for receiving it (data-migration design §22); a centre's terms on credit (credit design Q15).
 - **Accountant, from the reviews (2026-11-01):** an invoice on a payment drawn on credit or a voucher (`invoiceAllowed` doesn't decide it); a correcting document for an accepted refund that later fails, whose credit note stands, and a re-issue writes a second; VAT rows (top-up receipts have none, a non-CZK company has no decided rates); the date of taxable supply on an invoice; late money's documents, printing the order's current lines pro rata.
 - **Lawyer, credit expiry mail (2026-11-01):** "Kredit {amount} u {centre} propadne {date}.", now with the `lapsesOn` date (ADR-0127).
@@ -215,7 +158,7 @@ Nothing here blocks building. Pointers, not copies: the answer's place in the co
 
 ## Closing run of the money cards, not done (2026-11-01)
 
-The owner closed Payments, Credit and Passes without these; [ADR-0131](decisions.md) has the evidence. None reopens that.
+The owner closed Payments, Credit and Passes without these; [ADR-0131](decisions-archive-4.md) has the evidence. None reopens that.
 
 - **Requirement walk:** no evidence that CRD-1–3, CRD-5, CRD-6 and PAS, MEM, VOU were walked one by one. Next: `quality-engineer` walks them on a fresh stack, a verdict per requirement, before the first live centre.
   - Still open 2026-11-02: the walk of Credit and Passes has not been done.
@@ -223,7 +166,9 @@ The owner closed Payments, Credit and Passes without these; [ADR-0131](decisions
   - Narrowed 2026-11-02. The import work: reviewed at `9a143856`, reported as no critical, 5 high, 6 medium; the plan's "Review H1" to "Review L4" notes and their fixes are in git. The API side of the start date, play date, on-demand documents and audit keys: reported as reviewed with nothing concrete; the report is outside git, so the repo can't confirm it. Left: the web side of `b633efa1` and `7b9bc8af`.
 - **A clean full run on the last commit:** none exists. Next: `node scripts/e2e-parallel.mjs --shards 4` with a QE verdict table, judging first `admin-resources.spec.ts:109`, `centre-administration.spec.ts:290` and `reception-calendar.spec.ts:959` (the first paint), then `node scripts/verify.mjs` and `npm run test:e2e:pg`, at the next batch end.
   - Narrowed 2026-11-02, from the QE report on sport-presets, whose logs are outside git, so the repo can't confirm the results; it confirms only that the commits and tests exist. `admin-resources.spec.ts:109`, `centre-administration.spec.ts:290` and `reception-calendar.spec.ts:959` (the first paint, passing on its production stack) passed in the full browser run at `d3e68d45` and a rerun. `node scripts/verify.mjs` at `481014c1`: 2 stale api failures and a mobile environment failure, each with a verdict. `npm run test:e2e:pg`: 65 of 69, fixed in `d9a1ebff`; no later full run of either is on record. Left: one clean full browser run.
+  - Narrowed 2026-11-03, from the closing QE pass of centre modules and data migration, whose logs are outside git: one full run, `node scripts/verify.mjs` with 1 api fixture failure and 4 web test races, `node scripts/e2e-parallel.mjs` on 2 shards 671 passed and 9 failed, all 9 green alone, no product bug; the test fixes followed (ADR-0159). Left: a clean full run on one commit.
 - **Silent test-stack deaths:** unknown on a quiet machine. Next: in that run, nothing else on the machine, and read the shards' restart lines against `scripts/stack-exit-log.mjs`'s log line.
+  - Still open 2026-11-03: the closing run was not quiet either (the owner was gaming; a shard's api restarted twice under memory load).
 
 ## Money cards, carried over (2026-11-01)
 
@@ -264,10 +209,12 @@ From the plans' running notes; not rechecked since. All low, none blocks.
 
 - **Adopted profile numbers:** an adopted customer keeps our number, so an old printed card finds nothing (design §10.1 taken over §10.2). Owner: owner.
 - **Across a restore:** a customer block, the `reminder_emails` opt-out and a repeat refund are not carried the way access is (ADR-0143). What should each do? Owner: design.
+  - Narrowed 2026-11-03: block and opt-out are carried (ADR-0152). Left: a repeat refund, and a blocked customer added since the snapshot gets a fresh unblocked profile on signing in again. Known limit: a watch changed since the snapshot rewinds and can still mail.
 - **A failed chunk names a seq range, not a row** (NFR-11). Owner: data-migration.
 - **A student status ending in the first 11 days after go-live gets no notice.** Owner: data-migration.
 - **Adoption of soft-deleted rows:** review L3 fixed exceptions and closures; `liveByName` and the other keys in `ADOPTIONS` were not checked. Owner: data-migration.
 - **A true overpayment** can't be carried until credit loads (I14); today the centre settles it in the old system first. Owner: data-migration.
+  - Narrowed 2026-11-03: credit and debts load since I14, with `bookings_overpaid` in `verify` (must be 0); whether an overpaid future booking now carries to credit isn't recorded in the plan. Owner: data-migration.
 - **A batch held back from the purge** keeps personal data past its 30 days while nobody acts (`IMPORT_PURGE_HELD_BACK`, review M6). Owner: lawyer's list.
 - **Prelive note:** `/check-in` and the support layout have no G-M2 note; `/self-check-in` was not walked. **Audit lines** drop the file name from `commit:<file>`. **Copy:** I9's report reads "1 lidí bylo". Owner: web.
 - **`customer-data.spec.ts:1344` was red on main** at W1; not rechecked here. Owner: QE.
@@ -276,3 +223,38 @@ From the plans' running notes; not rechecked since. All low, none blocks.
 
 - **Booking QR on Winter night:** the entry code is dark on white in both themes, because `qr-scanner` reads dark on light unless told otherwise and the web never sets inversion. The booking QR has the same question. Owner: web.
 - **`arrive` ignores the stored `checkInMode` when the module is on** (`api/src/products/entries/entries.service.ts`). Owner: centre-modules.
+
+## Centre modules at close (2026-11-03)
+
+Centre modules is Done. From its plan's running notes and the review; each is low unless it says otherwise.
+
+- **Switch order matters for a new centre:** its policy refunds to credit (`defaultBookingRows`), so Kredit refuses to go off until the policy changes, and that route needs Rezervace. Kredit first, then Rezervace, works; the other way round needs Rezervace back on. Owner: design.
+- **Same-day entry undo answers 404 once Check-in is off** (`entries.undo` needs both Check-in and Permanentky). Owner: centre-modules follow-up.
+- **"Vypnuto, ale" has no owner:** money that lands in an off Kredit (ADR-0150) shows on the console only; nothing alerts anyone, and `credit-expiry` against such a balance was not exercised. Owner: owner.
+- **Still reachable with Kredit off:** a no-show of a started booking, a free staff cancel of a running booking under a closure, a manual refund of credit money on a played booking or a holding, a voucher voided after the switch. Each lands on credit by ADR-0150. Owner: owner.
+- **An admin who moved the policy off credit** keeps reading "storna vrací peníze na kredit" until the courts on the old version start, with no way out but waiting. Owner: design.
+- **`TopUpOutcome` links to the wallet after Kredit goes off.** **G-CM7** draws "1 vstup · Koupíte na recepci" on the passes page, but `GET /me/products/at-desk` answers `[]` where a gateway exists, so at `stena` the desk's product shows on the home page only. Owner: design.
+- **Esc after a desk sale at phone width** doesn't close the sheet: the focus goes back to a "Prodat vstup" that has gone. A tap and the drag work. Owner: web.
+- **Left on purpose, staff can still see of an off module:** the look editor's preview, the audit log's "Rezervace" filter, the customer export's columns, the merge dialog's block line, the go-live dialog's counts, "Firma a platby" with Online platby off. Revisit if a centre is confused. Owner: owner.
+- **Watch:** an unexplained `networkidle` hang on jih's desktop admin about 15 pages in; one stalled `page.goto` on `stena`; web console CSP and `:first-child` warnings. Owner: QE.
+- **No verdict recorded** for `sport-presets.spec.ts:613` (Squash tile colour on the public home) and `desk-passes.spec.ts:420` (Kalendář heading after the sign-in redirect; the spec passed alone). Owner: QE.
+- **Load more can skip an order** crossing a page boundary when one leaves the upcoming list: `GET /me/orders` and `GET /me/bookings` page by offset. Owner: web, api.
+- **Should `MyOrderDto` gain `confirmedAt`?** Pay-later's success moment reads router state today. Owner: api.
+
+## Data migration, built (2026-11-03)
+
+Built; G1 closed; QE2 green. R1, the rehearsal, needs a test environment. From the plan's running notes and the two money and import reviews.
+
+- **R1 rehearsal** needs a hosted test environment with a real export file (design §22). Owner: owner, hosting.
+- **Not verified in a browser:** using an imported pass or redeeming an imported voucher at checkout; `revert` and `golive`. Owner: QE at R1.
+- **No screen lists an imported document:** the desk and customer lists reach documents through a payment, so one is reachable by id and in the data copy only. The 20 MB PDF limit is the agent's choice. A PDF with no customer in the file is `internal`, though its text may name someone. Owner: owner.
+- **An imported voucher has no purchaser,** so it is a bearer instrument in no customer's holdings (owner aware). **An imported membership ending within 7 days** gets `membership_expiry` soon after opening, and the go-live sheet doesn't count it. Owner: owner.
+- **Debt readings, each a product call:** a debt with no booking has no row, so the wallet's rows can sum below its total; a written-off history booking reads "Zaplaceno"; `orderPayableMinor` of an upcoming court includes a past sibling's debt; a refund after play writes a native debt down rather than reopening it. Owner: owner.
+- **A charge written off on an upcoming booking that becomes a no-show:** `payment.outstandingMinor` 0 while `fee.outstandingMinor` is the whole fee, and the write-off and the revenue reversal count the loss twice (review L1). A reporting problem, no cash path. The staff card still shows the storno X after a write-off. Owner: accountant.
+- **Review lows left:** a fee part with a future `due_at` shows "Dluh" while the wallet says nothing (L2); PDF file names survive erasure and purge in `ImportBatch.counts` (L4); a changed `as_of` with the same balance posts nothing, so the expiry anchor stays old (L5). Owner: data-migration.
+- **Accepted:** an erasure between `stage` and `commit` can drop the highest document number, and a later issue then skips it (ADR-0157); voiding an imported membership doesn't void the free-time passes loaded beside it (the runbook says to void them); a code under 8 characters can't be found by last four; `bookings_overpaid` can hold `golive` while a gateway refund is pending. An imported voucher hashed before ADR-0155 reads as changed on a repeat load; no real load exists yet.
+- **A void with no refund keeps no free-text note** (needs a column). **No-show and move** give no reason when imported money goes to credit; only the cancel dialog names it. Owner: design.
+- **Not checked:** whether a receipt paying a history debt prints the old source price. Owner: QE.
+- **G1 not measured:** `adapt`, a slow disk or a remote database, two centres loading at once, a final load over many staff edits, more than 500 PDFs. Owner: hosting at R1.
+- **Tests:** `e2e/spec-map.json` lacks the import step files; spec-local booking helpers (`booking-constraints`, `booking-move`) don't take `freeSlot`; `kurt4Closure` can overlap another closure; other `day(14)` evening specs can hit the seeded 17. 11. holiday on other dates; no two-desk e2e spec for a second entry. Owner: QE.
+- **Flaky under memory load at the closing run:** `accounts-sign-in.spec.ts:199`, `notifications-delivery.spec.ts:284`, `centre-administration.spec.ts:1063`, `check-in-entries.spec.ts:119`, `check-in-modes.spec.ts:84`, `reception-calendar.spec.ts:530`, the customer data "Exportovat" control, `payments-desk.spec.ts:56` on a used database, `my-bookings` ECONNRESET then `SLOT_TAKEN`. Owner: QE, if they recur on a quiet machine.

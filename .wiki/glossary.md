@@ -32,3 +32,9 @@ Domain terms of BookTheSport as the spec, the code and the UI use them. Landed o
 - **Sport preset** — one of 24 sports the system knows, with its icon and racket mark; it names what an activity is and never renames it (ADR-0132).
 - **Custom sport** — an activity on no preset: a generic icon, and a racket switch for an admin, default off (ADR-0132).
 - **Not saved by staff** — in an import, a number series or setting still on its untouched default, so the file may write it until staff save it.
+- **Module** — one of eight parts a platform operator switches per centre: Rezervace, Permanentky a členství, Poukazy a slevové kódy, Kredit, Online platby, Studentský status, Benefitní karty, Check-in. Off hides and refuses, never deletes (MOD-1, ADR-0144, ADR-0146).
+- **Entry code** — a customer's own QR code at a centre, `CustomerProfile.entryToken`, which reception scans to take an entry with no booking (ADR-0148).
+- **Entry with no booking** — an `Attendance` with `bookingId` null: one entry off a pass, or a visit on a valid membership, taken at the desk (CHK-5).
+- **Vypnuto, ale** — the console's line for an off module that still holds something, such as credit a refund put there after the switch (ADR-0150).
+- **Dluh** — what is past due: it blocks online booking and is what the wallet totals; an amount due later reads "Nezaplaceno" (ADR-0156).
+- **Imported void** — ending a pass, voucher or membership carried from the previous system with no money back (ADR-0154).

@@ -4,154 +4,7 @@ Architecture decision records for BookTheSport. **Append-only**: an existing ADR
 
 ADR-0032–ADR-0036 (Keycloak writes for centre hosts, suspended centre, single-centre snapshots, the `staff` realm role, catalogue changes) moved to the archive on 2026-10-31. ADR-0024–ADR-0031 (centre palette, documents, font pairs, Keycloak look, audit log, maps, platform console, platform database client) moved to the archive on 2026-10-31. ADR-0001–ADR-0023 (stack lock, base design, staff authorisation, tenant isolation, money ledger, XC-26 mechanics, import readiness, profile claims, centre from the request address, tenant transactions and roles, design values before first paint, rate limits; `HOST`, error envelope, the `e2e/` workspace, declarative access, staff 2FA and invitations, identity rows through a SECURITY DEFINER function, two-step sign-up, the sign-in dev stack, manual tenant transactions, per-resource page names, invitations across centres) are in force and live verbatim in [decisions-archive.md](decisions-archive.md).
 
-ADR-0037–ADR-0071 (centre-local configuration through the sever reception test user) moved verbatim to [decisions-archive-2.md](decisions-archive-2.md) on 2026-10-31. ADR-0072–ADR-0090 (check-in, notifications, centre administration, benefit cards, customer data: the five cards this sync closed) landed in [decisions-archive-3.md](decisions-archive-3.md) to keep this file under 300 lines. ADR-0091–ADR-0111 (ledger, gateway, credit, passes: cards now Done) moved verbatim to the same file on 2026-11-02. All are in force unless a later ADR supersedes them by id.
-
-## ADR-0112 — The import is a platform-operator CLI over staging
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** One canonical CSV format with a declarative mapping profile per source file; a generic `import_staging.row` outside the ERD and snapshots; `stage`, `check`, `commit`, `verify`, `revert`, `golive`; steps in a fixed array; `IMPORT_COVERAGE` classifies every tenant table. Commit runs in resumable chunks of set-based SQL. No route accepts an import. Implements XC-27; extends ADR-0007.
-- **Why:** the smallest thing that handles 500 000 rows, with no upload surface.
-
-## ADR-0113 — `bts_import`: no BYPASSRLS
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** A NOLOGIN role, a member of `bts_app`, plus staging rights, provisioned outside migrations; forced RLS applies to every commit, so one batch can only ever write one centre. It never sets `app.platform_restore`. Extends ADR-0010, ADR-0031, ADR-0059.
-- **Why:** tenancy is enforced by the database, not by a `WHERE` in thousands of rows of hand SQL.
-
-## ADR-0114 — A migration needs a live support grant
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Each command except `adapt` and `golive` requires the centre admin's existing grant, recorded on the batch and in the centre's audit log. The report and logs hold no personal values. Implements XC-20 for imports.
-- **Why:** the operator handles the raw file; the centre should decide and see it.
-
-## ADR-0115 — Open positions in the ledger, the past beside it
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Credit, debts, voucher value and money paid on future bookings post at cutover against `migration_equity`; nothing earlier posts. Past payments are `ImportedPayment`, never `Payment`. Money paid in the old system refunds to credit only. A re-run posts a delta only while an account holds nothing but opening entries. Imported history carries no strikes. Refines ADR-0005, ADR-0007; amends payments §7.8 and ERD Choice 15.
-- **Why:** balances reconcile to the crown, and history cannot reach live money flows.
-
-## ADR-0116 — `CentreStatus.prelive`
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Staff of the centre only; every job skips it because they all filter on `active`. Extends ADR-0033.
-- **Why:** staff must see migrated data before customers or mail do.
-
-## ADR-0117 — Undo ends at go-live
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** A `pre_import` snapshot precedes every commit; `revert` restores it only while the centre has not been active since; afterwards fixes go forward. Snapshots stream; restore stays one transaction. Extends ADR-0034.
-- **Why:** a restore after opening would delete real bookings and money.
-
-## ADR-0118 — Erased people stay erased through re-imports
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Erasure deletes `ExternalRef` and writes keyed hashes of source id and e-mail in `ImportTombstone`, removed when the source is archived. `check` drops matches. Amends GDPR §7.4 (customer-data-gdpr design).
-- **Why:** deleting the ref alone would let the re-run bring the person back.
-
-## ADR-0119 — Consent carries over only with evidence
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Dated marketing yes and no, and dated terms as evidence; never accepted as our terms; absent or undated means none. Extends ADR-0007.
-- **Why:** never fabricate consent.
-
-## ADR-0120 — Dev stack: `bts_import`
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** `bts_import` in `docker/postgres/init/01-roles.sql`, `IMPORT_STORE_DIR` and `IMPORT_TOMBSTONE_KEY` in `.example.env`; `.wiki/dev-environment.md` lists them. Extends ADR-0020.
-
-## ADR-0121 — Checks scale with a task's risk; full runs once per batch
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Owner, 2026-10-31. A plan states each task's risk level; high means money, permissions, personal data or a migration. A task runs checks scaled to that risk: `ts:check`, `lint:check`, `knip` and `depcruise` in the touched workspace, only the touched suites, and the specs `node scripts/e2e-affected.mjs` selects. The full `node scripts/verify.mjs`, `npm run test:e2e:pg` and the whole Playwright run (`node scripts/e2e-parallel.mjs`) run once per batch. Independent review runs for high risk only, and a review never blocks the next task. A task's real-runtime evidence stays per task, as every LOCKED plan's gates say.
-- **Why:** the owner's call: full gates and reviews on every task cost more than they catch once the batch run holds the same line. A selection is a task's check, not a replacement for the full run.
-
-## ADR-0122 — A server grace period replaces the hold release worker
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** `pagehide` sends `POST /bookings/orders/:orderId/hold/deferred-release`: `holdExpiresAt` becomes at most 30 s from now (`DEFERRED_RELEASE_MS`) and `originalHoldExpiresAt` keeps the original, so the stale-hold logic frees the time with no new reader logic. `GET /bookings/orders/:orderId` restores the original; a page restored from the back/forward cache reads it again on `pageshow`. A stale marked hold ends as a release (`hold_released`, actor system, no e-mail, no watchers, hidden from history, 409 `BOOKING_NOT_HELD`). The mark bumps no version, so a confirmation in flight still wins. An in-app leave and `DELETE .../hold` stay immediate. Extends ADR-0052; ERD Choice 88; ADR-0094's guard applies: a hold with a payment in flight is not deferred.
-- **Why:** the service worker that did this held a bearer in memory, was missing on plain http hosts and right after the first load, and lost the hold on a reload over 5 s.
-
-## ADR-0123 — Hover summaries prefetch; `hover_view` only when shown
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Supersedes the sentence of ADR-0070 and reception calendar design §2.8 that the web asks after 400 ms and "never prefetches" a summary. The hover card opens after 150 ms, and an open card moves to the next block at once. The blocks on screen are cached while the page is idle through `POST /reception/bookings/summaries` (at most `SUMMARIES_MAX`, 20 ids). That batch writes no `hover_view`; the card a person sees still reads the logged `GET …/summary` in the background, so an audit row keeps meaning "shown". The panel is still never prefetched. The rest of ADR-0070 stands.
-- **Why:** the owner found the card laggy. Whether delivering phones and notes to the browser unseen counts as a view under XC-16 is on the lawyer's list.
-
-## ADR-0124 — The owner delegates decisions with a recommendation
-
-- **Date:** 2026-10-31
-- **Status:** Accepted
-- **Decision:** Owner, 2026-10-31. A design or plan decision comes with one recommendation, and the orchestrator takes it, recording it as "Owner delegated, <date>" where it applies (a design, a plan's running notes). Only irreversible and legal decisions go back to the owner. A legal or tax point never stops the build: it proceeds on the design's safe default and goes to the accountant's or lawyer's list, which blocks going live.
-- **Why:** waiting on a yes for each reversible call costs more than the rare reversal, and the record keeps every such call overrulable.
-
-## ADR-0125 — A staff block does not stop paying a debt
-
-- **Date:** 2026-11-01
-- **Status:** Accepted
-- **Decision:** Supersedes one clause of ADR-0064, "every later online sale path must call it": `POST /me/debts/payments` (`startForDebts`) and a debt paid from credit run with no block check. Own orders, top-ups and products still refuse with `BOOKING_BLOCKED`, and an order's credit spend too. The rest of ADR-0064 stands. Implements CUS-7.
-- **Why:** clearing what is owed is no sale, and CUS-7 stops booking and buying. A blocked customer could clear a debt from credit but not by card, while the wallet offered both.
-
-## ADR-0126 — Going live is one-way; the switch takes test money back
-
-- **Date:** 2026-11-01
-- **Status:** Accepted
-- **Decision:** Owner, on the second review of test money. `PaymentGatewayAccount.wentLiveAt` is stamped once and copied onto later accounts; a switch back answers 409 `GATEWAY_WENT_LIVE`, and a new account on such a centre lands live whichever merchant, even with `PAYMENTS_LIVE_ALLOWED` since off. Inside the switch: test gateway money leaves courts to come and debts, holdings bought with test money alone are voided with no refund (`TestHoldingVoids`; real money beside it keeps the holding and the order owes the test share), and credit per profile loses `max(0, test money in − test-mode draws that stay spent)`, capped by the balance, correcting credit design §2.9. A test payment landing later ends `failed`, unposted (`gatewayWentLive`). The preview is the switch rolled back. No customer mail. Refines ADR-0097, ADR-0104.
-- **Why:** test money must pay for nothing real, and going back to test left cases no rule could close.
-
-## ADR-0127 — Credit expiry: one lapse date, and a moved date needs a new warning
-
-- **Date:** 2026-11-01
-- **Status:** Accepted
-- **Decision:** `lapsesOn` = `max(last day + 1, (sent day or today) + 30)` is the one date: the job acts on it, the mail states it, and every `expiresOn` a person reads is it. A warning from before the date last moved counts as never written (`warningStatesOf`; bookings' and attendances' `updated_at`, `CentreSettings.creditExpiryChangedAt`). A profile with no e-mail shows no date (`shownExpiryDateOf`). Corrects credit design §2.8; extends ADR-0102.
-- **Why:** a date that moved and fell back found its old `sent` row and lapsed money with no new notice; a rule switched on late stated a date long past.
-
-## ADR-0128 — A document renders when someone asks for it
-
-- **Date:** 2026-11-01
-- **Status:** Accepted
-- **Decision:** Owner. A download of a document not yet rendered renders it there and then through the worker's own `renderOne`; a failed render answers 503 `DOCUMENT_RENDER_FAILED`. The worker stays for mail and as a backstop. Supersedes payments design §2.13's "not ready" state. Refines ADR-0096.
-- **Why:** a customer or receptionist should never wait on a background job for a receipt.
-
-## ADR-0129 — A desk booking falls due at its end
-
-- **Date:** 2026-11-01
-- **Status:** Accepted
-- **Decision:** Owner. `at_desk` writes `dueAt` = the slot's end, whichever way the desk will be paid, and a move re-plans the charge to the order's last end for every booking. Supersedes payments design §13.10's "a debtor at once". Rows already written are not migrated; the seed and import design §8.1 agree.
-- **Why:** a future desk booking read as a debt on the customer card and the panel.
-
-## ADR-0130 — A pass or membership may start on a chosen day; a draw goes by the date of play
-
-- **Date:** 2026-11-01
-- **Status:** Accepted
-- **Decision:** Owner. Per product `Product.startChoice` and `startChoiceDays`; `validFrom` on both sale routes; state `upcoming`. A draw on a court asks whether the court's date lies in the pass's window, not whether the pass has started today; a draw with no booking asks today. The horizon asks per date (`withinHorizon`), and member prices stay by date of play. A membership period is 1 to 36 months, not 1 or 12. Vouchers are untouched. Refines ADR-0105, ADR-0110; passes design §2.1 stands as written.
-- **Why:** the owner's call, replacing the first "by today" rule; the end date already worked by date of play.
-
-## ADR-0131 — Payments, Credit and Passes closed by owner decision without a final clean run
-
-- **Date:** 2026-11-01
-- **Status:** Accepted
-- **Decision:** Owner, 2026-11-01: stopped the closing test run and said to mark the three cards Done. Their status records that decision, not a clean run on the last commit; never cite it as a passed closing gate. What was run (logs stayed outside git) and what wasn't:
-  - **Gate:** `node scripts/verify.mjs` on `d28784f1` exit 1, only the api job, 1 of 4900 (`erasure-rules`, 23P01 from a fixture's random hour, fixed in `950bd1de`; that suite alone then 30/30). A later full gate exit 0, every job OK, api 4892 passed and 8 skipped; its log names no commit, and by its times it ran on `950bd1de`. None ran on the last commit `39d3c721`, whose diff is e2e only. Real PostgreSQL 1103/1103 on `d28784f1`, not rerun.
-  - **Playwright, first full run (`d28784f1`):** 624 passed, 13 failed, 5 skipped. All 13 later passed alone; 3 of them only after spec fixes.
-  - **Second full run (`950bd1de`):** 629 passed, 9 failed, 11 skipped, plus `notifications-keycloak.spec.ts:102` marked x, an expected failure (`test.fail`, the T6 reset language). Seven of the 9 passed alone afterwards, five after the clock fix and one after the touch-target fix of `39d3c721`. `credit-desk.spec.ts:43` failed, 8 tests after it did not run; the whole file passed 9/9 in the third run. `reception-calendar.spec.ts:958` (first paint) timed out waiting for sign-in, starting a second before its shard's web was restarted, and has no rerun: cause not proven.
-  - **Third full run (`39d3c721`):** stopped by the owner about 10 minutes in, so no result. 172 passed, 1 skipped, 2 failed so far: `admin-resources.spec.ts:109` and `centre-administration.spec.ts:290`, both passing in the second run, neither judged. One of four shards (stack 83) never started.
-  - **Fixes in the run:** product code changed only by `01d269ac` (a merge toast shown twice, dev server only); `950bd1de` and `39d3c721` are spec fixes and the new `void-gateway.spec.ts`.
-  - **QE:** no serious product bug was reported, but the agent was stopped before it reported: no verdict table exists.
-  - **Not done:** the requirement-by-requirement walk of Credit and Passes (no evidence of one); the independent review of the start date, on-demand documents, audit keys (`df0cedc5`) and the import work.
-  - **Unknown:** whether silent test-stack deaths occur on a quiet machine. No run was quiet: `witcher3` in the load log from 17:25 to 19:00 UTC, `TslGame` at the end of the third; web restarted 4 and 3 times in the first two runs.
-- **Why:** the owner's call; the open items are dated in [open-questions.md](open-questions.md) so that nothing reads as verified that was not.
+ADR-0037–ADR-0071 (centre-local configuration through the sever reception test user) moved verbatim to [decisions-archive-2.md](decisions-archive-2.md) on 2026-10-31. ADR-0072–ADR-0090 (check-in, notifications, centre administration, benefit cards, customer data: the five cards this sync closed) landed in [decisions-archive-3.md](decisions-archive-3.md) to keep this file under 300 lines. ADR-0091–ADR-0111 (ledger, gateway, credit, passes: cards now Done) moved verbatim to the same file on 2026-11-02. ADR-0112–ADR-0131 (the import's founding decisions, checks by risk, the hold grace period, hover summaries, the money corrections of 2026-11-01) moved verbatim to [decisions-archive-4.md](decisions-archive-4.md) on 2026-11-03. All are in force unless a later ADR supersedes them by id.
 
 ## ADR-0132 — A preset names the sport, never the activity
 
@@ -236,3 +89,115 @@ ADR-0037–ADR-0071 (centre-local configuration through the sever reception test
 - **Status:** Accepted
 - **Decision:** Support grants stay as they are now; a live grant only the archive holds returns revoked. Staff in both the centre and the snapshot keep their role, permissions and deactivation. A revoked tablet stays revoked. Staff or tablets added since go with the snapshot. What was carried is audited. Extends ADR-0034, XC-20.
 - **Why:** access is not data to rewind. Someone whose access was withdrawn could otherwise undo that through a restore.
+
+## ADR-0144 — A centre's modules are eight flags on its row
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Eight `boolean NOT NULL DEFAULT true` columns on `centre`, written only from the platform console (`GET /platform/centres/:centreId/modules`, `PUT …/:module`), read by `CentreResolver`, cached with the centre for 60 s, and delivered in the boot script (ADR-0011). Centre modules design §18 ADR-A; implements MOD-1, MOD-2.
+- **Why:** no extra query, no RLS exception, no backfill, and a pricing tier can write them later. *Rejected:* a 1:1 table, a row per module, an enum array.
+
+## ADR-0145 — One guard, one tag on every route
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** `CentreModuleGuard` is the fifth global guard, after `AccessGuard`; every route carries `Needs.core`, `Needs.all(…)` or `Needs.any(…)`. A refused route answers 404 `MODULE_OFF`, public routes included, and nothing bypasses it. A data-driven sweep over the route inventory checks every tag, and an untagged route fails a spec. Design §18 ADR-B; implements MOD-3; extends ADR-0016.
+- **Why:** deny by default in its own shape, and a new route can't forget. *Rejected:* checks in services alone; 403, 409 or 503.
+
+## ADR-0146 — Off hides and refuses; it never writes
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Switching off refuses with `MODULE_LIVE`, naming each live item and its count as each domain's own reader sees it; nothing cascades. Off reads through effective values (`effectiveCheckInMode`, `effectivePaymentMethods`, the effective `bookable`) and leaves every stored setting, so switching on restores everything. Design §18 ADR-C; implements MOD-4.
+- **Why:** restore by construction. *Rejected:* a cascade; hiding with money still live.
+
+## ADR-0147 — Money, retention and erasure never ask the module set
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** `payments-work`, `credit-expiry`, the anonymise and erasure jobs, the data copy and the Comgate push run whatever is off; only reminders stop. Design §18 ADR-D; implements MOD-5.
+- **Why:** those duties don't end when a screen does.
+
+## ADR-0148 — Entry with no booking is a scan of a per-customer code, at the desk
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** `CustomerProfile.entryToken`, shown by `POST /me/entry-code`. One thing to take is taken at once, with a same-day undo; anything else asks, with a dropdown. A membership records attendance and draws nothing. An entry is an `Attendance` with `bookingId` null. Not at a tablet. A single entry is a 1× pass, no new entity. A second entry the same day needs `EntryTakeDto.allowSecond`, else 409 `CONFLICT` with the last entry's time. Design §18 ADR-E; implements CHK-5 and the PAS-2 amendment.
+- **Why:** the owner's flow, and a screenshot of a code must not move money unattended. *Rejected:* a code per pass, an anonymous ticket, a kiosk.
+
+## ADR-0149 — An import says what a module set does to it
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** `check` blocks `MODULE_OFF_LIVE` and warns `MODULE_OFF_HISTORY`, `MODULE_OFF_CONFIG`; the set is stamped on the check, and a change since refuses `commit` with `MODULES_CHANGED`, compared as sets. `golive`'s gate adds `MODULE_OFF_LIVE` through `everyModuleLiveOf`, and counts `ACTIVITY_WITHOUT_PRICES` as none with Rezervace off. Design §18 ADR-F; amends data migration design §8.6; extends ADR-0112.
+- **Why:** the CLI runs under no guard, and a silent load would hide money.
+
+## ADR-0150 — Off waits for money that can still come back
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Refines ADR-0146 after the review. A module is not switched off while money or value can still come back into it: a booking that can still be cancelled (`stillCancellableWhere`: confirmed or a live hold, not started, not imported history) counts as `refund_to_credit` when its policy or its money (credit, imported, a voucher that can't take it back) refunds to credit, and as `live_vouchers` / `live_passes` for what it would put back on one still alive. A gateway payment still protected counts as `live_payments` for the module whose kind its order sells. A credit-bound refund that still arrives once Kredit is off lands on the customer's credit account (`BACK_TO_CREDIT`); the console shows "Vypnuto, ale", and switching on gives it back. A block stays with Rezervace off and then names the online sale (`useBlockCopy`).
+- **Why:** a refusal would strand a cancellation over a switch the customer never saw, and money must never land nowhere.
+
+## ADR-0151 — One order is one card
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Owner, 2026-11-02. "Moje rezervace" shows one card per order, not one per court; a multi-court card opens `/bookings/order/:orderId` (`MY_ORDER_ROUTE`), where each court keeps its own code, cancel and state, and there is no cancel of a whole order. `GET /me/orders` pages by order so no order splits across pages; `GET /me/bookings` stays per booking for the wallet's debts, and `/bookings/:id` still works. An order has one booker, and the siblings rely on it. Supersedes the per-court cards of customer-booking design §18.6 and §18.8 (G42, G43 redrawn, G44 new); the design text is not edited.
+- **Why:** the customer ordered one thing.
+
+## ADR-0152 — A restore keeps what was decided about a customer
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** A customer in both the centre and the snapshot keeps their current block, `reminder_emails`, `trustedPayLater` and `bookingLimitLiftedAt`, either way (`carryCustomerDecisions`). Only rows with `updatedBy` set count, so an import's block goes with the import. Erased customers are left to the re-apply. A block author the snapshot doesn't hold returns deactivated, an exception to ADR-0143. A watch removed since the snapshot stays removed; one added since goes with the snapshot. `language` and `preferredPickMode` still rewind, as preferences. What was carried is audited. Extends ADR-0034, ADR-0143, CUS-7, NOT-1, BKG-5, BKG-7, BKG-16.
+- **Why:** a decision about a person is not data to rewind, as access isn't (ADR-0143).
+
+## ADR-0153 — An imported change posts its delta, read from the ledger
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** A repeat load of credit, a debt, a voucher, a pass or a membership posts the difference against the figure the opening wrote (Σ `opening_balance` entries, and for a pass also its uses), never what a row says it was, so a repeat or a resume posts nothing. Credit compares per `ledger_account`. It blocks (`MONEY_CHANGED_AFTER_LOAD`) when anything else stands on the holding or the account. An imported debt's due part starts at `seq` 1000 (`DEBT_SEQ_FROM`), so readers of the charge part (lowest `seq`) never take it, and a refund share on such a part reopens it. `DEBT_BOOKING_INVALID` blocks a debt on a future or another customer's booking. `RefundSplitDto.importedMinor` is a part of `creditMinor`, never beside it. A credit opening has `occurredAt = as_of` at noon UTC, as credit design §2.8 wants. Refines ADR-0115.
+- **Why:** balances must reconcile after every load, and a figure in a file is no proof of what the ledger already holds.
+
+## ADR-0154 — An imported holding ends with a void, not a refund
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Owner, 2026-11-03. `POST /reception/{passes,vouchers,memberships}/:id/void/imported`, a reason code and no note, on the void's permission. What it still holds leaves as `order_adjustment`, Dr the holding, Cr `migration_equity`: not revenue, nothing paid out. Never `opening_balance`, or the delta rule (ADR-0153) would read it as a change and post the money back. The refund route keeps answering `HOLDING_NOT_REFUNDABLE`. A voucher names no purchaser, so its void starts from "Poukazy z předchozího systému" under the customers list, `GET /reception/vouchers/imported`, filtered by the last four only (G-V15).
+- **Why:** the old system took that money; this one can only stop the holding.
+
+## ADR-0155 — Voucher code hashes are keyed; a printed code is honoured
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Every voucher code hash written from now on is HMAC-SHA-256 keyed with `VOUCHER_CODE_PEPPER`, one per deployment, set once and never changed (it would void every code hashed with it); required in stage and production. Lookup tries the keyed hash, then the old plain one; no backfill. An imported code under 6 characters blocks (`VOUCHER_CODE_SHORT`) and keeps nothing; 6 to 15 warns (`VOUCHER_CODE_WEAK`) and loads; under 8 it keeps no last four. `stage` scrubs the plain code before anything else stores it. Refines ADR-0105's voucher rules.
+- **Why:** a database dump alone must not give a short code back, and reissuing printed vouchers is worse than a weak one.
+
+## ADR-0156 — "Dluh" means past due, and every screen reads one figure
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** `MyBookingDto` and `MyBookingSummaryDto` carry `owedMinor` (`SETTLEMENT.owedByBooking`), so the bookings sum to `wallet.debtMinor`; card, detail, order and wallet all read it. A part with a later `due_at` reads "Nezaplaceno" until its date. A native played booking unpaid past due now reads "Dluh". A fee's `outstandingMinor` and `waivedMinor` come from its due parts on the ledger, so a write-off reads "Prominuto". Extends ADR-0053, ADR-0129.
+- **Why:** a debt is what blocks and what the wallet totals; one number on every screen.
+
+## ADR-0157 — A new document never takes a number already held
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** `NumberSeriesService.next` looks each number up on the unique `(centre_id, number)` index under the series' row lock and takes again on a hit. An imported stray (`F-1000` on `F-{NNN}`) warns (`DOCUMENT_NUMBER_STRAY`) and moves nothing; a `number_series.csv` year past the cutover blocks (`SERIES_YEAR_PAST_CUTOVER`). Imported documents are rendered from their first moment and never change. Extends ADR-0096.
+- **Why:** the wrong way round can't be undone, and a printed number must stay unique.
+
+## ADR-0158 — `bts_import` analyzes staging only through a definer function
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Migration `20261103100000_import_staging_analyze_function` revokes `bts_import`'s MAINTAIN on the shared staging table and adds `app_import_analyze_staging()`, SECURITY DEFINER, EXECUTE for `bts_import` only; `check` calls it. Refines ADR-0113. Performance gate G1 closed with every design §11 budget met at 500 000 bookings (measured table in design §11).
+- **Why:** MAINTAIN let the import role VACUUM FULL, CLUSTER and REINDEX a table every centre's batches share.
+
+## ADR-0159 — Tests own their data and their slots
+
+- **Date:** 2026-11-03
+- **Status:** Accepted
+- **Decision:** Owner, 2026-11-03. A test creates its own data and never relies on seed rows staying as they are, on fixed courts or times, on run order, on today's date (pick a day by its properties, not an offset), or on counts of things it didn't create. A booking fixture takes its slot from `freeSlot` (`api/test/utils/booking.utils.ts`): the asked time when free, else the next free one; an intended overlap says `exactSlot: true`. Browser specs wait on what the user sees. One full run per closing pass; only affected specs rerun. A test touched that breaks this is fixed there. Extends ADR-0121.
+- **Why:** fixed and random times collided with `booking_no_overlap` and the seeded holiday, and the failures were the tests', not the product's.

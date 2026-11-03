@@ -24,13 +24,14 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 - [`screen-booking-confirmed`](../../docs/html/files/mockups.html#screen-booking-confirmed) — confirmation with QR and `.ics`
 - [`screen-account-bookings`](../../docs/html/files/mockups.html#screen-account-bookings) — upcoming / past bookings (BKG-11)
 - [`screen-booking-detail`](../../docs/html/files/mockups.html#screen-booking-detail) — booking detail, cancel with fee (BKG-6)
+- [`screen-booking-order`](../../docs/html/files/mockups.html#screen-booking-order) — a multi-court order, G44 (ADR-0151)
 - [`screen-admin-booking-rules`](../../docs/html/files/mockups.html#screen-admin-booking-rules) — hold time, pay later, fee tiers, limit, court limit
 - [`screen-public-home`](../../docs/html/files/mockups.html#screen-public-home) — booking-first centre home with sport tiles
 - Design language: [../../docs/design-language.md](../../docs/design-language.md)
 
 ## ADRs affecting this feature
 
-- ADR-0052 (constraint, hold expiry, court limit), ADR-0053 (settlement port), ADR-0054 (optional sign-in), ADR-0055 (policy versions, fixed fees), ADR-0056 (free time), ADR-0057 (tenant cron), ADR-0058 (test customers), ADR-0122 (hold grace), ADR-0094 (money in flight); ADR-0038 (closure impact binding), ADR-0039 (resolver), ADR-0042 (constraint mapping), ADR-0135, ADR-0137.
+- ADR-0052 (constraint, hold expiry, court limit), ADR-0053 (settlement port), ADR-0054 (optional sign-in), ADR-0055 (policy versions, fixed fees), ADR-0056 (free time), ADR-0057 (tenant cron), ADR-0058 (test customers), ADR-0122 (hold grace), ADR-0094 (money in flight); ADR-0038 (closure impact binding), ADR-0039 (resolver), ADR-0042 (constraint mapping), ADR-0135, ADR-0137, ADR-0151, ADR-0156.
 
 ## Binding invariants
 
@@ -40,6 +41,7 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 - Lines and due parts are immutable from confirmation and priced only by `quote()`; the price shown is the price charged (PRC-7).
 - "Paid", "owed", "credit" and refunds come only through `SETTLEMENT`.
 - Another customer's booking answers 404.
+- One order is one card and has one booker; `GET /me/orders` pages by order (ADR-0151). "Dluh" is past due only (ADR-0156).
 - Fees come from the booking's own policy version; the previewed fee is the charged fee.
 - One definition of free time (`free-time.ts`) feeds every customer screen and the home tiles.
 - Closures never cancel, move or re-status a booking; they write one outbox row per newly affected booking (`BookingClosureImpact`).
@@ -68,7 +70,6 @@ LOCKED plan: [2026-10-30-customer-booking.md](../../docs/superpowers/plans/2026-
 - A customer with upcoming and past bookings across statuses (BKG-10, BKG-11)
 - A watch on a sold-out Squash evening by two customers (BKG-16)
 - Two bookings under the seeded Squash Kurt 4 closure, each notified once, none cancelled (RES-7)
-- Reassigned: the deposit/credit and refund-to-credit lines → credit; the ledger seed → the first money card.
 
 ## Notes
 

@@ -9,7 +9,7 @@ docker compose up -d                    # repo root: PostgreSQL + Keycloak (real
 docker compose ps                       # wait for both "healthy"
 cd api && cp .example.env .env          # once; placeholders only
 npm install && npm run migrations:run   # runs as the owner via MIGRATION_DATABASE_URL
-npm run seed                            # idempotent demo centres jih, sever, skript, vychod (dev/test/local only)
+npm run seed                            # idempotent demo centres jih, sever, skript, vychod, stena (dev/test/local only)
 npm run start:dev                       # bind address is HOST in .env (ADR-0013)
 cd web && npm run dev                   # Vite on :5173; open http://jih.localhost:5173 (sever, skript too)
 cd mobile && npm run web                # RN Web on :8081
@@ -67,7 +67,7 @@ Mail from Keycloak lands in Mailpit (http://127.0.0.1:8025). The api's admin cli
 
 ## Centres in dev
 
-Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` (EUR, en), `skript` (name contains `<script>`, for XC-19), `vychod` ("Bowling Východ", CZK, cs, no racket sport, no price list: it proves the dots, the generic icon and a named surface). Web: `http://<slug>.localhost:5173`; bare `localhost` shows "Centre not found". api directly: `curl localhost:8080/c/jih/centre-context` (path prefix, dev only) or `-H 'Host: jih.localhost'`. api env keys: `HOST`, `CENTRE_BASE_DOMAINS`, `CENTRE_PATH_PREFIX_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_*` (see `api/.example.env`).
+Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` (EUR, en), `skript` (name contains `<script>`, for XC-19), `vychod` ("Bowling Východ", CZK, cs, no racket sport, no price list: it proves the dots, the generic icon and a named surface), `stena` ("Boulder Stěna", CZK, cs: Rezervace, Poukazy, Kredit and Benefitní karty off, non-bookable activities, on the Comgate simulator's second merchant; its people hold fixed entry codes, `STENA_ENTRY_CODES`, so a desk check needs no phone). Every seed run writes all eight module flags back, so a switch a tester flipped returns. Web: `http://<slug>.localhost:5173`; bare `localhost` shows "Centre not found". api directly: `curl localhost:8080/c/jih/centre-context` (path prefix, dev only) or `-H 'Host: jih.localhost'`. api env keys: `HOST`, `CENTRE_BASE_DOMAINS`, `CENTRE_PATH_PREFIX_ENABLED`, `TRUST_PROXY`, `RATE_LIMIT_*` (see `api/.example.env`).
 
 ## Caveats
 
@@ -129,7 +129,7 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 - `cd api && npm run test:e2e:pg` runs the same `createTestApp` on the dev compose PostgreSQL (about 1 min; not in `verify` or CI). It creates `bookthesport_smoke_<pid>`, migrates it with `prisma migrate deploy`, copies one database per test app with `CREATE DATABASE … TEMPLATE`, connects as `bts_app` / `bts_platform` and drops them all at the end; it never touches `bookthesport`.
 - Logins come from `api/.env` (else `.example.env`); the cluster roles from `docker/postgres/init/01-roles.sql` must exist. No PostgreSQL → `SKIPPED`, exit 0.
-- Curated suites are listed in `api/test/config/jest-e2e-pg.json`; pg-only cases live in `api/test/pg/`. A suite that maps a constraint violation belongs in the list (the adapter break was caught only by a suite that ran here). One suite: `npm run test:e2e:pg -- --testPathPatterns=<name>`.
+- Curated suites are listed in `api/test/config/jest-e2e-pg.json`; pg-only cases live in `api/test/pg/`. A suite that maps a constraint violation belongs in the list (the adapter break was caught only by a suite that ran here). One suite: `npm run test:e2e:pg -- --testPathPatterns=<name>`. For `npm run test:e2e` too: a bare path after `--` selects nothing, because the trailing `--setupFiles` swallows it.
 - A killed run leaves `bookthesport_smoke_<pid>*` databases; drop them as the owner.
 
 ## api e2e memory
@@ -171,7 +171,7 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 - State is under `~/.bts-test-stack/`. A stack `n` (1–199) has the database `bts_stack_<n>`, copied from a seeded template (`bts_template_<hash>`), api `127.0.0.1:<8300+n>` and web `127.77.0.<n>:5173`; source `~/.bts-test-stack/stacks/<n>/env.sh` (PowerShell: `env.ps1`).
 - `E2E_API_ENV_FILE` and `DOTENV_CONFIG_PATH` send a spec's seed and cron runs to the stack, so sourcing `env.sh` also points `npm run seed` in that shell at it.
-- Run `test-stack.mjs unlink` before `git worktree remove`.
+- Run `test-stack.mjs unlink` before `git worktree remove`. There is no `link` command: `prepare` and `up` link `node_modules`. A stale main lockfile means `npm ci` in the worktree's own `api/`; a long worktree path on Windows needs `rd /s /q` to remove.
 - A selection is a task's check; the full run is per batch (ADR-0121). `--preview` is faster but not equal to dev: `customer-search.spec.ts:71` fails there.
 - When numbers 41–44 are taken, `e2e-parallel.mjs` takes `--first-n <n>`.
 - `e2e-parallel.mjs` loses a shard if its stack fails to start: the summary says `did not run`, and those specs have no result. Read the summary before counting a run as whole.
@@ -182,7 +182,7 @@ Seeded centres: `jih` (CZK, cs, custom domain `sportcentrum-jih.test`), `sever` 
 
 - `cd api && npm run fake:comgate` runs the simulator of Comgate's documented API (`api/test/mocks/fake-comgate/`; ADR-0098). `.example.env` points `COMGATE_API_URL` at it and `COMGATE_NOTIFY_IPS` at loopback. **An api on an older `.env` calls the real Comgate:** set both. Parallel runs set `FAKE_COMGATE_PORT` and `FAKE_COMGATE_NOTIFY_URL`.
 - Its control routes: `POST /__control/next-push?drop|times|delayMs|format`, `notify/:transId`, `next-refund?mode=unknown|1402`, `next-create?mode=500`, `pay/:transId`, `expire/:transId`, `accounts`, `reset`; `GET /__control/payments`.
-- `PAYMENT_SECRET_KEYS`, `PAYMENT_SECRET_KEY_ID`, `PAYMENT_EGRESS_IPS` default to dev placeholders; stage and production refuse those. `PAYMENTS_LIVE_ALLOWED` stays false until XC-23's review (ADR-0097).
+- `PAYMENT_SECRET_KEYS`, `PAYMENT_SECRET_KEY_ID`, `PAYMENT_EGRESS_IPS` default to dev placeholders; stage and production refuse those. So does `VOUCHER_CODE_PEPPER` (ADR-0155); the seed hashes its voucher code with the dev value, so a stack with another pepper won't find `TEST-2026-DEV0-1000`. `PAYMENTS_LIVE_ALLOWED` stays false until XC-23's review (ADR-0097).
 - `payments-work` and anything taking money through the fake run on a throwaway database: the workers walk every centre, and another agent's payment would be polled against the wrong fake. There: `node dist/cron/payments-work.js`. It renders `RENDER_BATCH` (100) documents per run, oldest first, so a fresh seed needs two runs for all 118; a download renders its own at once (ADR-0128).
 - `api/scripts/pdf-fonts.py` builds the PDF fonts. `comgate-ips-check` logs `COMGATE_NOTIFY_IPS_CHANGED` on a stack unless the env matches the fake's loopback list.
 - `npm run seed` ends with `seedCredit`: jih's rules (presets 500, 1 000, 2 000, 5 000 Kč, custom 100–20 000 Kč, expiry 12 months, payout off), sever's presets 10, 20, 50 EUR at the desk only; fixed ids `CREDIT_IDS` in `api/prisma/seed/people.ids.ts`. A reseed rewrites the credit of `test-customer`, Eva Svobodová, `test-customer-debt`, Filip Novotný and the five `CREDIT_IDS` desk people. `credit-expiry` moves money: on a throwaway database only, `node -r dotenv/config dist/cron/credit-expiry.js`; a fresh seed gives one warning and one expiry.

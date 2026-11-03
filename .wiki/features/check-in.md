@@ -13,6 +13,7 @@
 
 - §4.8 — Check-in (CHK)
 - Requirement IDs: `CHK-0`–`CHK-3`
+- After P3: `CHK-5`, entry with no booking at a centre with Rezervace off, built by [centre-modules](centre-modules.md) ([design §6](../../docs/superpowers/specs/2026-11-02-centre-modules-design.md), ADR-0148)
 - Out of scope for R1: `CHK-4` (P6, turnstiles and doors through the local box)
 - Related: `XC-25` (attendance per person per day), `BKG-10` (checked in / completed statuses), `BEN-3`, `STU-1`
 
@@ -51,7 +52,7 @@
 
 ## ADRs affecting this feature
 
-- ADR-0072, ADR-0073, ADR-0074; also ADR-0016, ADR-0038, ADR-0041, ADR-0042, ADR-0066, ADR-0067.
+- ADR-0072, ADR-0073, ADR-0074; with modules ADR-0146 (`effectiveCheckInMode`), ADR-0148; also ADR-0016, ADR-0038, ADR-0041, ADR-0042, ADR-0066, ADR-0067.
 
 ## Regression specs
 

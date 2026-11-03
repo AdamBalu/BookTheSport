@@ -14,7 +14,7 @@
 - §4.10 — Credit and deposits (CRD)
 - Requirement IDs: `CRD-1`–`CRD-3`, `CRD-5`, `CRD-6`
 - Out of scope for R1: `CRD-4` (P8, top-up bonus credit)
-- Related: `XC-10`, `BKG-6`, `BKG-7`, `BKG-13`
+- Related: `XC-10`, `BKG-6`, `BKG-7`, `BKG-13`; `MOD-1`, `MOD-4`, `MOD-5`: Kredit is a module ([centre-modules](centre-modules.md), [design §5](../../docs/superpowers/specs/2026-11-02-centre-modules-design.md))
 
 ## Mockup anchors
 
@@ -37,12 +37,13 @@
 - An erasure moves no credit.
 - Test credit does not survive going live.
 - Copy states only what the centre's settings make true.
+- With Kredit off, a credit-bound refund still lands on credit, and switching on gives it back (ADR-0150).
 - Import step required (data-migration design §7.7): the `credit_balances` step posts `occurredAt = as_of` (credit design §8.5).
 
 ## Owner decisions
 
 - The architect's calls in design §15.1 were delegated by the owner on 2026-10-31. The owner may overrule D-K1, D-K4 and D-K6 (the Kredit figure returns to the card and list).
-- Replacing D-K1 for the balance only: on the wallet the figure sits in a card on `balance-gradient`; "no KPI tiles" stands for every other stat. With the credit tile shown, the method tiles stack full width at every width. The balance sits on the tile's label line, so every tile is one icon line and one label line (2026-11-01).
+- Replacing D-K1 for the balance only: on the wallet the figure sits in a card on `balance-gradient`; "no KPI tiles" stands for every other stat. With the credit tile shown, the method tiles stack full width at every width. The balance sits on the tile's label line, so every tile is one icon line and one label line (2026-11-01). On a phone the G-KC1 dock is one slim row; the G-KC2 done page is one 420 px column with no particles, shared by every return result (`ReturnLayout`); success pages carry no document link, which stays in "Moje platby" and the mail.
 
 ## Before go-live
 
@@ -58,7 +59,7 @@
 
 ## ADRs affecting this feature
 
-- ADR-0099, ADR-0100, ADR-0101, ADR-0102, ADR-0103, ADR-0104, ADR-0125, ADR-0126, ADR-0127, ADR-0131; also ADR-0005, ADR-0046, ADR-0053, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094, ADR-0097.
+- ADR-0099, ADR-0100, ADR-0101, ADR-0102, ADR-0103, ADR-0104, ADR-0125, ADR-0126, ADR-0127, ADR-0131, ADR-0150, ADR-0153, ADR-0156; also ADR-0005, ADR-0046, ADR-0053, ADR-0057, ADR-0060, ADR-0064, ADR-0091, ADR-0094, ADR-0097.
 
 ## Seed data requirements
 

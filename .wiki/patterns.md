@@ -145,3 +145,39 @@ A child of a component that branches on `me.isError` must not call `useMe` again
 ## A restore's later steps
 
 A restore's post-commit steps share one gate: a failed step fails the job and keeps the centre suspended (ADR-0142).
+
+## A module tag on every route
+
+Every controller method carries `Needs.core`, `Needs.all(…)` or `Needs.any(…)` beside its access decorator, and the route inventory sweep fails without one (ADR-0145). On the web a gate (`RequireModule`) sits inside `RequireStaff` and outside `RequireProfile`, so a role too low reads "no access" and a missing route doesn't ask for onboarding first.
+
+## Effective value, never a rewrite
+
+A module that is off changes what a setting means, not what is stored: read `effectiveCheckInMode`, `effectivePaymentMethods` and the effective `bookable`, and leave the row as it is (ADR-0146). A screen of an off module picks another whole page rather than disabling queries, since a disabled query reads as pending.
+
+## Under RLS, join the resolved target
+
+An import statement never compares against a resolved target as a subquery in a condition (`s.customer_profile_id = <subquery>`): under RLS it reads the whole table per row. Join `resolvedJoin`, or `resolvedFrom` inside an EXISTS. On PGlite's superuser it looks fine; measure on PostgreSQL as `bts_import`.
+
+## A reversal of an opening
+
+A reversal of an imported opening is never posted as `opening_balance`, because Σ those entries is the figure every repeat load compares (ADR-0153, ADR-0154).
+
+## One success language
+
+A success moment is `web/src/components/success-moment` with `useSuccessMoment(id, at)`: it plays once, only when fresh (15 min), and a count-up only from a balance it can prove. Timings live in `mockupTokens`, not in `tokens.motion`.
+
+## A value that springs back
+
+An autosave row whose value the server can refuse uses `same: neverSame` with its pending state, so a value that sprang back saves again. Each save ends in a re-read of the set when two switches can save at once.
+
+## Light QR on a dark page
+
+`QrCode` with `scanLight` draws its frame and modules from `tokens.color.light`, since the theme's selector is the root's class and can't be nested. Scanners read dark on light.
+
+## Booking fixtures take a free slot
+
+An api test books through `freeSlot` (`api/test/utils/booking.utils.ts`) and an e2e spec picks a day by its properties (`eveningDay` in `credit-checkout.spec.ts`), never a fixed time or offset (ADR-0159).
+
+## A new seeded centre
+
+A commit that seeds a new centre updates the centre-count expectations in `api/test/booking/hold-expiry.e2e-spec.ts` and `api/test/notifications/notifications-send.e2e-spec.ts` in the same commit (missed twice). `api/test/auth/route-access-inventory.e2e-spec.ts` pins routes by exact list.
