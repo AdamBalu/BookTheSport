@@ -290,6 +290,23 @@ describe('ResourcesView', () => {
     expect(await screen.findByRole('button', { name: 'Archived (1)' })).toBeInTheDocument()
   })
 
+  it('keeps a sport with one booking still to come, saying so (breaker S1)', async () => {
+    const { user, store } = renderResources()
+    await page()
+    await user.click(sport('Tenis'))
+
+    store.fail.next = { status: 409, code: 'CATALOGUE_ITEM_HAS_BOOKINGS', details: ['1'] }
+    await user.click(screen.getByRole('button', { name: 'More actions: Tenis' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Archive' }))
+
+    expect(
+      await screen.findByText(
+        'There is still 1 upcoming booking. You can archive once it has taken place or been cancelled.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Archived (1)' })).not.toBeInTheDocument()
+  })
+
   it('shows the empty centre with only "New sport", then creates the first sport and selects it', async () => {
     const store = catalogueStore({ activities: [], resources: [], addOns: [] })
     const { user } = renderResources({ store })

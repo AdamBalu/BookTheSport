@@ -45,6 +45,7 @@ const squashActivity: ReceptionActivityDto = {
   id: SQUASH,
   name: 'Squash',
   sportPreset: 'squash',
+  archived: false,
   slotMinutes: HALF_HOUR,
   minMinutes: HALF_HOUR,
   maxMinutes: 120,

@@ -157,7 +157,7 @@ export const ReceptionCalendarView = () => {
             />
           }
         >
-          {activity && (
+          {activity && !activity.archived && (
             <Button
               size="small"
               startIcon={<PlusIcon />}

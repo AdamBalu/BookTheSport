@@ -260,6 +260,20 @@ describe('the court dialog', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps a court with bookings still to come, saying how many (breaker S1)', async () => {
+    const { user, store } = await renderResources()
+
+    await user.click(card('Courts for Squash').getByRole('button', { name: /^Kurt 1/ }))
+    store.fail.next = { status: 409, code: 'CATALOGUE_ITEM_HAS_BOOKINGS', details: ['3'] }
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive' }))
+
+    expect(
+      await screen.findByText(
+        'There are still 3 upcoming bookings. You can archive once they have taken place or been cancelled.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('archives a court into the archived tail and restores it from there', async () => {
     const { user, store } = await renderResources()
     const kurt1 = uuidOf(2, 1)

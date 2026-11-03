@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 
 import { useCodesCheckAtDesk } from 'src/api/endpoints/codes/codes'
+import { codesCheckAtDeskBodyCodeMax } from 'src/api/zod/codes/codes.zod'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
 import type { CodeCheckDto, ErrorCode } from 'src/api/model'
@@ -59,6 +60,11 @@ export const useVoucherTender = () => {
     verify: (onUsable: (availableMinor: number) => void) => {
       const typed = code.trim()
       if (typed === '' || check.isPending) return
+      // Longer than any code: the api would refuse the request, so it reads as a wrong code (breaker C3).
+      if (typed.length > codesCheckAtDeskBodyCodeMax) {
+        setRefusal('takePayment.voucher.refusal.wrong')
+        return
+      }
       check.mutate(
         { data: { code: typed } },
         {

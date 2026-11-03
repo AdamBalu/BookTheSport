@@ -286,6 +286,14 @@ describe('the voucher tile (G-V10)', () => {
     expect(inside.queryByLabelText('From the voucher')).not.toBeInTheDocument()
   })
 
+  it('a code longer than any is a wrong code, asked of nobody (breaker C3)', async () => {
+    const { user, seen } = open({})
+    const inside = await pickVoucher(user)
+    await checkCode(user, inside, 'X'.repeat(65))
+    expect(await inside.findByText("We don't know this code.")).toBeInTheDocument()
+    expect(seen.codes).toEqual([])
+  })
+
   it('blocked after too many tries', async () => {
     const { user } = open({ check: () => ({ status: 429, code: 'CODE_ATTEMPTS_BLOCKED' }) })
     const inside = await pickVoucher(user)

@@ -459,6 +459,9 @@
     "ADD_ON_NAME_TAKEN": "Doplněk s tímto názvem už u sportu je.",
     "CATALOGUE_LIMIT_REACHED": "Dosáhli jste limitu: nejvýš 50 sportů, 200 kurtů a 30 doplňků u jednoho sportu.",
     "CATALOGUE_ITEM_ARCHIVED": "Sport nebo kurt je archivovaný. Nejdřív ho obnovte.",
+    "CATALOGUE_ITEM_HAS_BOOKINGS_one": "Je tu ještě {{count}} budoucí rezervace. Archivovat půjde, až proběhne nebo bude zrušená.",
+    "CATALOGUE_ITEM_HAS_BOOKINGS_few": "Jsou tu ještě {{count}} budoucí rezervace. Archivovat půjde, až proběhnou nebo budou zrušené.",
+    "CATALOGUE_ITEM_HAS_BOOKINGS_other": "Je tu ještě {{count}} budoucích rezervací. Archivovat půjde, až proběhnou nebo budou zrušené.",
     "INVALID_BOOKING_LENGTHS": "Délky rezervací musí být násobky slotu a nabízené délky musí ležet mezi nejkratší a nejdelší.",
     "PICK_MODE_DISABLED": "Výchozí zobrazení musí být povolené.",
     "INVALID_SEASON": "Sezóna potřebuje platný začátek a konec, které nejsou stejný den.",
@@ -3984,6 +3987,7 @@
   },
   "receptionCalendar": {
     "newBooking": "Nová rezervace",
+    "archivedActivity": "{{name}} (archivováno)",
     "heading": "Kalendář",
     "prevDay": "Předchozí den",
     "nextDay": "Další den",

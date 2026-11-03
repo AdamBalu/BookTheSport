@@ -111,6 +111,12 @@ describe('BookingView', () => {
     expect(screen.getByRole('radio', { name: 'Calendar' })).toHaveAttribute('aria-checked', 'true')
   })
 
+  it('shows the not-found state for an id that names no activity here, never another picker (breaker C4)', async () => {
+    renderPicker({ route: pickerPath('0190aaaa-0000-7000-8000-000000000000') })
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Squash' })).not.toBeInTheDocument()
+  })
+
   it('makes the sport the heading and its dropdown, and goes to the chosen sport', async () => {
     renderPicker({ route: BOOK_ROUTE })
     const heading = await screen.findByRole('heading', { level: 1, name: 'Squash' })

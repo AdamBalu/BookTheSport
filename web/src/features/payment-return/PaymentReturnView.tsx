@@ -12,7 +12,6 @@ import { NotFoundView } from 'src/components/NotFoundView'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { isWholeSurplus } from 'src/components/payment/isWholeSurplus'
 import { usePassesTab } from 'src/components/wallet-tabs/usePassesTab'
-import { apiErrorStatus } from 'src/utils/apiError'
 import { leavePage } from 'src/utils/leavePage'
 
 import { OpenOutcome } from './OpenOutcome'
@@ -24,9 +23,7 @@ import { ReturnLayout } from './ReturnLayout'
 import { ReturnOrderSummary } from './ReturnOrderSummary'
 import { TopUpOutcome } from './TopUpOutcome'
 import { TopUpSummary } from './TopUpSummary'
-import { usePaymentReturn } from './usePaymentReturn'
-
-const NOT_FOUND = 404
+import { isUnknownPayment, usePaymentReturn } from './usePaymentReturn'
 
 // screen-payment-return (G-P2): where the gateway sends the customer back. It never says paid from the URL: every state
 // is the server's answer, signed in and for the customer's own payment only (404).
@@ -38,7 +35,7 @@ export const PaymentReturnView = () => {
   const { paymentId = '' } = useParams()
   const { payment, waitedOut } = usePaymentReturn(paymentId)
   if (!payment.data) {
-    if (apiErrorStatus(payment.error) === NOT_FOUND) return <NotFoundView />
+    if (isUnknownPayment(payment.error)) return <NotFoundView />
     return waitedOut ? <ErrorView /> : <PaymentReturnSkeleton />
   }
   const { outcome, redirectUrl, topUp } = payment.data

@@ -52,6 +52,14 @@ const paid = (change: Partial<MyPaymentDto> = {}) =>
   myPayment({ status: 'paid', outcome: 'paid', paidAt: '2026-10-30T15:01:00.000Z', holdExpiresAt: null, ...change })
 
 describe('PaymentReturnView', () => {
+  it('shows the not-found state for an id that is no payment id, asking once (breaker C2)', async () => {
+    const { calls } = renderReturn([failure(400, 'VALIDATION_FAILED')])
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument()
+    expect(calls).toHaveLength(1)
+  })
+
   it('waits while the server says pending, whatever the URL says', async () => {
     renderReturn([myPayment()], confirmedOrder(37000))
 

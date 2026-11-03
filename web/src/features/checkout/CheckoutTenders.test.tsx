@@ -460,6 +460,15 @@ describe('CheckoutView, passes and codes', () => {
       expect(prices.some((body) => 'discountCode' in body || 'voucherCode' in body)).toBe(false)
     })
 
+    it('reads a code longer than any as unknown, not as an outage (breaker C3)', async () => {
+      const long = 'X'.repeat(65)
+      const { user } = renderCheckout({}, { codes: { [long]: failure(400, 'VALIDATION_FAILED') } })
+
+      await apply(user, long)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("We don't know this code.")
+    })
+
     it('blocked after too many tries', async () => {
       const { user } = renderCheckout({}, { codes: { WRONG: failure(429, 'CODE_ATTEMPTS_BLOCKED') } })
 

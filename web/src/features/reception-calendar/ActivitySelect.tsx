@@ -13,7 +13,8 @@ type ActivitySelectProps = {
   onChange: (activityId: string) => void
 }
 
-// The sport the calendar shows (mockup .select-btn "Squash"), a dropdown however few there are (owner rule).
+// The sport the calendar shows (mockup .select-btn "Squash"), a dropdown however few there are (owner rule). An archived
+// one is listed last for its past days (breaker S1), marked so.
 export const ActivitySelect = ({ activities, value, onChange }: ActivitySelectProps) => {
   const { t } = useTranslation()
   return (
@@ -23,7 +24,12 @@ export const ActivitySelect = ({ activities, value, onChange }: ActivitySelectPr
       icon={<SportIcon preset={activities.find(({ id }) => id === value)?.sportPreset ?? null} />}
       value={value}
       onChange={onChange}
-      options={activities.map(activityOption)}
+      options={activities.map((activity) => {
+        const option = activityOption(activity)
+        return activity.archived
+          ? { ...option, label: t('receptionCalendar.archivedActivity', { name: activity.name }) }
+          : option
+      })}
       uncapped={activities.length <= SEARCH_THRESHOLD}
     />
   )

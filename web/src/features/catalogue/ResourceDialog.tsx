@@ -23,7 +23,7 @@ import { IndoorIcon, SunIcon } from 'src/components/icons/icons'
 import { SportIcon } from 'src/components/icons/SportIcon'
 import { SURFACE_ICON } from 'src/components/icons/surfaceIcon'
 import { ListSurface } from 'src/components/ListSurface.styles'
-import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
+import { apiErrorCode, archiveRefusalValues, errorMessageKey } from 'src/utils/apiError'
 import { capitalize } from 'src/utils/capitalize'
 import { resourceLabel } from 'src/utils/resourceLabel'
 
@@ -89,7 +89,7 @@ export const ResourceDialog = ({ open, resource, activity, activities, onClose }
       if (code === 'RESOURCE_NAME_TAKEN') setError('name', { message: 'errors.RESOURCE_NAME_TAKEN' })
       if (code === 'INVALID_SEASON') setError('seasonStart', { message: 'errors.INVALID_SEASON' })
       if (code === 'SURFACE_NAME_NOT_OTHER') setError('surfaceName', { message: 'errors.SURFACE_NAME_NOT_OTHER' })
-      enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' })
+      enqueueSnackbar(t(errorMessageKey(error), archiveRefusalValues(error)), { variant: 'error' })
     },
     onSettled: (saved: ResourceDto | undefined) => {
       if (saved) refresh(touched(saved))

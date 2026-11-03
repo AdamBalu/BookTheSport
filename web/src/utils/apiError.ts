@@ -45,3 +45,7 @@ export const isTransientError = (error: unknown) => {
   const status = apiErrorStatus(error)
   return status === null || status >= FIRST_SERVER_ERROR
 }
+
+// The values of an archive refusal's copy: how many bookings are still to come (breaker S1).
+export const archiveRefusalValues = (error: unknown) =>
+  apiErrorCode(error) === 'CATALOGUE_ITEM_HAS_BOOKINGS' ? { count: Number(apiErrorDetails(error)[0] ?? 0) } : {}

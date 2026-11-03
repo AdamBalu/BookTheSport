@@ -155,7 +155,9 @@ export const catalogueStore = ({
   }
   const requests: { method: string; url: string; body: unknown }[] = []
   // A test answers the next write with an api error (`fail.next = { status, code }`), or fails list reads.
-  const fail: { next?: { status: number; code: ErrorCode }; activityReads: number } = { activityReads: 0 }
+  const fail: { next?: { status: number; code: ErrorCode; details?: string[] }; activityReads: number } = {
+    activityReads: 0,
+  }
 
   const toDto = (row: ActivityRow): ActivityDto => {
     const served = db.resources.filter((r) => r.archivedAt === null && r.activityIds.includes(row.id))
@@ -179,9 +181,9 @@ export const catalogueStore = ({
     if (!isAuthorized(request)) return unauthorized()
     const body = await record(request)
     if (fail.next) {
-      const { status: failStatus, code } = fail.next
+      const { status: failStatus, code, details } = fail.next
       fail.next = undefined
-      return failure(failStatus, code)
+      return failure(failStatus, code, details)
     }
     const result = apply(body)
     return result === undefined ? failure(404, 'NOT_FOUND') : HttpResponse.json(result, { status })

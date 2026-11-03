@@ -456,6 +456,8 @@
     "ADD_ON_NAME_TAKEN": "This sport already has an add-on with this name.",
     "CATALOGUE_LIMIT_REACHED": "Limit reached: at most 50 sports, 200 courts and 30 add-ons per sport.",
     "CATALOGUE_ITEM_ARCHIVED": "The sport or court is archived. Restore it first.",
+    "CATALOGUE_ITEM_HAS_BOOKINGS_one": "There is still {{count}} upcoming booking. You can archive once it has taken place or been cancelled.",
+    "CATALOGUE_ITEM_HAS_BOOKINGS_other": "There are still {{count}} upcoming bookings. You can archive once they have taken place or been cancelled.",
     "INVALID_BOOKING_LENGTHS": "Booking lengths must be multiples of the slot, and the offered lengths must lie between the shortest and the longest.",
     "PICK_MODE_DISABLED": "The default view must be allowed.",
     "INVALID_SEASON": "The season needs a valid start and end that are not the same day.",
@@ -3841,6 +3843,7 @@
   },
   "receptionCalendar": {
     "newBooking": "New booking",
+    "archivedActivity": "{{name}} (archived)",
     "heading": "Calendar",
     "prevDay": "Previous day",
     "nextDay": "Next day",

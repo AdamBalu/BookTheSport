@@ -1,5 +1,5 @@
 import { Route, Routes } from 'react-router'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { getMyOrdersGetQueryKey } from 'src/api/endpoints/my-bookings/my-bookings'
@@ -107,6 +107,20 @@ describe('BookingDetailView', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(bodies).toEqual([{ expectedFeeMinor: 18500 }])
     expect(invalidate).toHaveBeenCalledWith({ queryKey: getMyOrdersGetQueryKey(myBooking().orderId) })
+  })
+
+  it('sends one cancellation for a double tap on the confirm button (breaker C1)', async () => {
+    const { user, bodies } = renderDetail([myBooking()])
+
+    const sheet = await openSheet(user, /^Cancel and record the CZK\s185 fee$/)
+    const confirm = within(sheet).getByRole('button', { name: /^Cancel and record the CZK\s185 fee$/ })
+    fireEvent.click(confirm)
+    fireEvent.click(confirm)
+
+    expect(await screen.findByRole('heading', { name: THE_LIST })).toBeInTheDocument()
+    expect(screen.getByText('The booking is cancelled.')).toBeInTheDocument()
+    expect(screen.queryByText('This booking can no longer be cancelled online.')).not.toBeInTheDocument()
+    expect(bodies).toEqual([{ expectedFeeMinor: 18500 }])
   })
 
   it('stays on the page, focus on its title, when another court of the order stays booked', async () => {

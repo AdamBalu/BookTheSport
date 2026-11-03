@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useSnackbar } from 'notistack'
@@ -33,6 +33,8 @@ export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => 
   const cancel = useMyBookingsCancel()
   const [feeChanged, setFeeChanged] = useState(false)
   const [done, setDone] = useState(false)
+  // A second tap before the first answer re-renders the sheet would send a second cancel (breaker C1): the ref holds at once.
+  const sending = useRef(false)
   const detailKey = getMyBookingsGetQueryKey(booking.id)
   const orderKey = getMyOrdersGetQueryKey(booking.orderId)
 
@@ -50,6 +52,8 @@ export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => 
   }
 
   const submit = (expectedFeeMinor: number) => {
+    if (sending.current) return
+    sending.current = true
     cancel.mutate(
       { bookingId: booking.id, data: { expectedFeeMinor } },
       {
@@ -60,6 +64,7 @@ export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => 
           }, DONE_MS)
         },
         onError: (error) => {
+          sending.current = false
           if (apiErrorCode(error) === 'FEE_CHANGED') {
             setFeeChanged(true)
             void queryClient.invalidateQueries({ queryKey: detailKey })

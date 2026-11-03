@@ -15,6 +15,7 @@ import {
   dayOf,
   hoverSummary,
   seededBlocks,
+  squash,
   SQUASH_ID,
   TODAY,
   weekOf,
@@ -70,6 +71,16 @@ describe('the day grid', () => {
     expect(screen.getByText('Údržba kurtu')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Legend' })).toHaveTextContent('No-show')
     expect(screen.getByRole('button', { name: 'Today' })).toBeDisabled()
+  })
+
+  it('shows an archived sport for its past days, marked so, with no new booking (breaker S1)', async () => {
+    useStaff()
+    server.use(...calendarHandlers({ activities: () => [{ ...squash, archived: true }] }))
+    renderCalendar()
+
+    await blockNamed('Tomáš Dvořák')
+    expect(screen.getByRole('button', { name: /Squash \(archived\)/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New booking' })).not.toBeInTheDocument()
   })
 
   it("marks an unpaid booking and the legend with the centre's currency", async () => {

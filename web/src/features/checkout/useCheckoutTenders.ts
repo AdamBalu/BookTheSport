@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useCodesCheck } from 'src/api/endpoints/codes/codes'
+import { codesCheckBodyCodeMax } from 'src/api/zod/codes/codes.zod'
 import { apiErrorCode } from 'src/utils/apiError'
 
 import type { CodeKind, CodeReason, ErrorCode } from 'src/api/model'
@@ -60,6 +61,11 @@ export const useCheckoutTenders = (activityId: string, restoredPass: string | nu
   const apply = async (voucherAccepted: boolean) => {
     const code = typed.trim()
     if (code === '') return
+    // No code is that long: the api would refuse the request itself, so it reads as a code it does not know (breaker C3).
+    if (code.length > codesCheckBodyCodeMax) {
+      refuse(REASON_KEY.not_valid)
+      return
+    }
     setRefusal(null)
     try {
       const { kind, reason } = await check.mutateAsync({ data: { code, activityId } })

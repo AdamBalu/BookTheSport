@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useSnackbar } from 'notistack'
 
 import { useActivitiesArchive, useActivitiesRestore } from 'src/api/endpoints/catalogue/catalogue'
-import { errorMessageKey } from 'src/utils/apiError'
+import { archiveRefusalValues, errorMessageKey } from 'src/utils/apiError'
 
 import { useCatalogueRefresh } from './useCatalogueRefresh'
 
@@ -25,7 +25,8 @@ export const useActivityArchive = () => {
           const key = archived ? 'catalogue.activity.restored' : 'catalogue.activity.archived'
           enqueueSnackbar(t(key, { name: saved.name }), { variant: 'success' })
         },
-        onError: (error) => enqueueSnackbar(t(errorMessageKey(error)), { variant: 'error' }),
+        onError: (error) =>
+          enqueueSnackbar(t(errorMessageKey(error), archiveRefusalValues(error)), { variant: 'error' }),
         onSettled: () => {
           refresh({ activityIds: [activity.id] })
         },
