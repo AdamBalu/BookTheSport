@@ -5,6 +5,9 @@ import {
   useVoidHoldingPreviewMembership,
   useVoidHoldingPreviewPass,
   useVoidHoldingPreviewVoucher,
+  useVoidHoldingVoidImportedMembership,
+  useVoidHoldingVoidImportedPass,
+  useVoidHoldingVoidImportedVoucher,
   useVoidHoldingVoidMembership,
   useVoidHoldingVoidPass,
   useVoidHoldingVoidVoucher,
@@ -44,6 +47,7 @@ type VoidOptions = { target: VoidTarget; open: boolean; allowed: boolean }
 // voucher give back what they hold; a membership's amount is typed, up to the cap.
 export const useVoidHolding = ({ target, open, allowed }: VoidOptions) => {
   const { kind, id } = target
+  const imported = target.imported === true
   const [clientRequestId] = useState(() => crypto.randomUUID())
   const [amountText, setAmountText] = useState('')
   const [refusedByWrite, setRefusedByWrite] = useState<VoidRefusal | null>(null)
@@ -62,23 +66,26 @@ export const useVoidHolding = ({ target, open, allowed }: VoidOptions) => {
   const typed = useVoidHoldingPreviewMembership(id, inRange(settledMinor) ? { amountMinor: settledMinor } : undefined, {
     query: {
       retry: false,
-      enabled: enabled && kind === 'membership' && inRange(settledMinor),
+      enabled: enabled && kind === 'membership' && !imported && inRange(settledMinor),
       placeholderData: keepPreviousData,
     },
   })
   const voidPass = useVoidHoldingVoidPass()
   const voidVoucher = useVoidHoldingVoidVoucher()
   const voidMembership = useVoidHoldingVoidMembership()
+  const voidImportedPass = useVoidHoldingVoidImportedPass()
+  const voidImportedVoucher = useVoidHoldingVoidImportedVoucher()
+  const voidImportedMembership = useVoidHoldingVoidImportedMembership()
 
   const reading = kind === 'pass' ? pass : kind === 'voucher' ? voucher : cap
   const preview: VoidPreviewDto | null =
-    kind === 'membership'
+    kind === 'membership' && !imported
       ? inRange(typedMinor) && settledMinor === typedMinor
         ? (typed.data ?? null)
         : null
       : (reading.data ?? null)
   const refundableMinor = reading.data?.refundableMinor ?? null
-  const nothingLeft = refundableMinor === 0 ? ({ why: 'not_refundable' } as const) : null
+  const nothingLeft = refundableMinor === 0 && !imported ? ({ why: 'not_refundable' } as const) : null
   const refusal = refusedByWrite ?? (reading.isError ? refusalOf(reading.error) : null) ?? nothingLeft
   const amountMinor = kind === 'membership' ? typedMinor : refundableMinor
 
@@ -91,8 +98,14 @@ export const useVoidHolding = ({ target, open, allowed }: VoidOptions) => {
     amountText,
     setAmountText,
     aboveCap: typedMinor !== null && capMinor !== null && typedMinor > capMinor,
-    canSubmit: preview !== null && (kind !== 'membership' || inRange(typedMinor)),
-    saving: voidPass.isPending || voidVoucher.isPending || voidMembership.isPending,
+    canSubmit: preview !== null && (kind !== 'membership' || imported || inRange(typedMinor)),
+    saving:
+      voidPass.isPending ||
+      voidVoucher.isPending ||
+      voidMembership.isPending ||
+      voidImportedPass.isPending ||
+      voidImportedVoucher.isPending ||
+      voidImportedMembership.isPending,
     send: (choice: RefundChoiceDto, handlers: { onSuccess: () => void; onError: (error: unknown) => void }) => {
       const data = { ...choice, clientRequestId }
       const settled = {
@@ -103,7 +116,12 @@ export const useVoidHolding = ({ target, open, allowed }: VoidOptions) => {
           else handlers.onError(error)
         },
       }
-      if (kind === 'pass') voidPass.mutate({ passId: id, data }, settled)
+      if (imported) {
+        const why = { reason: choice.reason }
+        if (kind === 'pass') voidImportedPass.mutate({ passId: id, data: why }, settled)
+        else if (kind === 'voucher') voidImportedVoucher.mutate({ voucherId: id, data: why }, settled)
+        else voidImportedMembership.mutate({ membershipId: id, data: why }, settled)
+      } else if (kind === 'pass') voidPass.mutate({ passId: id, data }, settled)
       else if (kind === 'voucher') voidVoucher.mutate({ voucherId: id, data }, settled)
       else if (inRange(typedMinor))
         voidMembership.mutate({ membershipId: id, data: { ...data, amountMinor: typedMinor } }, settled)

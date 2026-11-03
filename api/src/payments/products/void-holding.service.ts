@@ -18,7 +18,7 @@ import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { requireRefundTarget } from '../../tenancy/require-module'
 import { REFUND_INCLUDE, RefundMapper } from '../refunds/refund.mapper'
 import { RefundDto } from '../refunds/refunds.dto'
-import { VoidHoldingDto, VoidMembershipDto, VoidPreviewDto } from './void-holding.dto'
+import { VoidHoldingDto, VoidImportedDto, VoidMembershipDto, VoidPreviewDto } from './void-holding.dto'
 
 const tooLarge = (refundableMinor: number) =>
   new AppException(
@@ -27,6 +27,9 @@ const tooLarge = (refundableMinor: number) =>
     'This is more than can still be refunded of this membership.',
     [String(refundableMinor)],
   )
+
+/** An imported holding's dialog: nothing goes anywhere. */
+const NO_SPLIT = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, creditMinor: 0 }
 
 /**
  * A void and its refund, in one transaction (passes design §8.4): the holding stops, an `order_adjustment` makes the order
@@ -62,11 +65,25 @@ export class VoidHoldingService {
     return this.voided({ kind: 'membership', id }, body, body.amountMinor)
   }
 
+  /** An imported holding ends with no refund (§8.4): whatever is owed for it is settled outside. Replays read its void. */
+  @Transactional()
+  async voidImported(ref: HoldingRef, body: VoidImportedDto): Promise<void> {
+    const staff = this.staffWhoMayRefund()
+    await this.voids.voidImported(this.txHost.tx, ref, {
+      actor: { kind: ActorKind.staff, staffId: staff.staffMemberId },
+      updatedBy: staff.userAccountId,
+      now: new Date(),
+      reason: body.reason,
+    })
+  }
+
   /** The figures of the dialog, read-only. A holding that cannot be voided refuses as the void would. */
   @Transactional()
   async preview(ref: HoldingRef, amountMinor: number | undefined): Promise<VoidPreviewDto> {
     this.staffWhoMayRefund()
     const tx = this.txHost.tx
+    if ((await this.voids.importedOf(tx, ref)) !== null)
+      return { refundableMinor: await this.voids.importedValue(tx, ref), refundSplit: NO_SPLIT }
     const { orderId } = await this.voids.saleOf(tx, ref)
     const refundableMinor =
       (await this.voids.refundable(tx, ref)) ?? (await this.refunds.refundableOfOrder(tx, orderId))

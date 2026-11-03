@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsEnum, IsInt, IsUUID, Max, Min, NotEquals } from 'class-validator'
+import { IsEnum, IsInt, IsString, IsUUID, Length, Max, Min, NotEquals } from 'class-validator'
 
 import { PassAdjustReason } from '../../../generated/prisma'
+import { PaginatedQuery } from '../../common/dto/paginator.dto'
 import { IsLocalDate } from '../../common/validation/is-local-date.decorator'
+import { NotRequired } from '../../common/validation/not-required.decorator'
 import { ProductItemDto } from '../catalogue/products.dto'
 import { ProductKindEnum } from '../catalogue/products.enum'
 import { HoldingMembershipStateEnum, HoldingPassStateEnum, HoldingVoucherStateEnum } from './holdings.enum'
@@ -55,6 +57,10 @@ export class HoldingPassDto {
   /** Whether "Vrátit a zrušit" applies: sold here, not voided, with value left. The amount is the void's preview. */
   @ApiProperty()
   refundable: boolean
+
+  /** Whether the void with no money applies: from the old system, not voided, with a use or value left. */
+  @ApiProperty()
+  importedVoidable: boolean
 
   @ApiProperty({ type: [HoldingAllowanceDto] })
   allowances: HoldingAllowanceDto[]
@@ -134,6 +140,10 @@ export class HoldingMembershipDto {
   /** The product to buy again, while it is on sale where the caller is: the account online, the desk at the desk. */
   @ApiProperty({ type: String, nullable: true })
   renewProductId: string | null
+
+  /** Whether the void with no money applies: from the old system, not voided. */
+  @ApiProperty()
+  importedVoidable: boolean
 }
 
 /** Never a code or a hash (VOU-3). */
@@ -176,6 +186,34 @@ export class HoldingsDto {
 
   @ApiProperty({ type: [HoldingVoucherDto] })
   vouchers: HoldingVoucherDto[]
+}
+
+/** A voucher from the old system, which no customer's card lists (passes design §9.5). Never a code or a hash (VOU-3). */
+export class ImportedVoucherDto {
+  @ApiProperty()
+  id: string
+
+  /** Raw text: clients render it as text only (XC-19). */
+  @ApiProperty()
+  name: string
+
+  @ApiProperty({ type: String, nullable: true })
+  last4: string | null
+
+  @ApiProperty()
+  remainingMinor: number
+
+  @ApiProperty({ type: String, nullable: true, format: 'date', example: '2027-11-01' })
+  validUntil: string | null
+}
+
+/** Only the last four: a whole code in a query string would reach the access logs. */
+export class ImportedVouchersQuery extends PaginatedQuery {
+  @ApiProperty({ required: false, minLength: 4, maxLength: 4 })
+  @NotRequired()
+  @IsString()
+  @Length(4, 4)
+  last4?: string
 }
 
 /** The days a start can be chosen from, by the centre's calendar. */

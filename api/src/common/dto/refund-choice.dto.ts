@@ -4,7 +4,7 @@ import { IsEnum, IsIn, IsString, Length, Matches, ValidateIf } from 'class-valid
 import { RefundReason, RefundTarget } from '../../../generated/prisma'
 
 /** What staff may choose (payments design §2.7); the other codes are the system's. */
-const STAFF_REFUND_REASONS = [
+export const STAFF_REFUND_REASONS = [
   RefundReason.closure,
   RefundReason.customer_request,
   RefundReason.service_problem,

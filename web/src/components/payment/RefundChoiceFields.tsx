@@ -10,6 +10,7 @@ import type { RefundChoice } from './useRefundChoice'
 
 // `onSurface`: directly on the dialog's paper, where the refund section's flat card is not behind them.
 type FieldsProps = { choice: RefundChoice; onSurface?: boolean }
+type ReasonFieldsProps = FieldsProps & { reasonOnly?: boolean }
 
 // "Kam vrátit": the choice between credit and the original payment.
 export const RefundTargetField = ({ choice: { control }, onSurface = false }: FieldsProps) => {
@@ -29,7 +30,11 @@ export const RefundTargetField = ({ choice: { control }, onSurface = false }: Fi
 }
 
 // "Důvod", and a note with "Jiný důvod".
-export const RefundReasonFields = ({ choice: { control }, onSurface = false }: FieldsProps) => {
+export const RefundReasonFields = ({
+  choice: { control },
+  onSurface = false,
+  reasonOnly = false,
+}: ReasonFieldsProps) => {
   const { t } = useTranslation()
   const reason = useWatch({ control, name: 'reason' })
   return (
@@ -44,7 +49,7 @@ export const RefundReasonFields = ({ choice: { control }, onSurface = false }: F
           label: t(`refundFields.reasons.${value}`),
         }))}
       />
-      {reason === 'other' && (
+      {reason === 'other' && !reasonOnly && (
         <FormTextField control={control} name="note" label={t('refundFields.note')} onSurface={onSurface} />
       )}
     </>

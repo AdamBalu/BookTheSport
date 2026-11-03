@@ -23,6 +23,7 @@ import { PaymentsCronModule } from '../../src/payments/cron/payments-cron.module
 import { RefundSender } from '../../src/payments/refunds/refund-sender'
 import { CHECK_PATH, CODES_PATH } from '../../src/products/config'
 import { VoucherIssuer } from '../../src/products/vouchers/voucher-issuer.service'
+import { openingHoldingPosting } from '../../src/sales/ledger/opening-postings'
 import { postLedger } from '../../src/sales/ledger/posting'
 import { deskDrawEntries } from '../../src/sales/ledger/product-postings'
 import { comgateFake } from '../mocks/fake-comgate/comgate.mock'
@@ -431,7 +432,7 @@ describe('VoidHoldingController', () => {
       expect(await postingsOf(sold.orderId)).toHaveLength(1)
     })
 
-    it('a free-time pass, an imported pass and a used-up pass cannot be voided, and say so before the action', async () => {
+    it('a free-time pass, an imported pass and a used-up pass cannot be refunded, and say so before the action', async () => {
       const holder = await newProfile()
       const membership = await f.membership({
         freeTimeActivityId: CATALOGUE_IDS.activities.squash,
@@ -537,7 +538,7 @@ describe('VoidHoldingController', () => {
       await preview('vouchers', voucherId).expect(409)
     })
 
-    it('one not yet prepared can be voided, and one imported cannot', async () => {
+    it('one not yet prepared can be voided, and one imported has nothing to refund', async () => {
       const prepare = jest.spyOn(VoucherIssuer.prototype, 'prepare').mockResolvedValue(false)
       const preparing = await f.sell(await f.voucher()).expect(201)
       prepare.mockRestore()
@@ -688,7 +689,7 @@ describe('VoidHoldingController', () => {
       await send('memberships', later.body.membership.id, choice({ amountMinor: 479_000 })).expect(200)
     })
 
-    it('an imported membership cannot be voided', async () => {
+    it('an imported membership has nothing to refund', async () => {
       const holder = await newProfile()
       const product = await f.membership()
       const imported = await f.onJih((tx) =>
@@ -705,6 +706,123 @@ describe('VoidHoldingController', () => {
       )
       const refused = await send('memberships', imported.id, choice({ amountMinor: 100 })).expect(409)
       expect(refused.body.code).toBe('HOLDING_NOT_REFUNDABLE')
+    })
+  })
+
+  describe('an imported holding, with no money (§8.4)', () => {
+    const REASON = { reason: 'recording_error' }
+    const IMPORTED_VOUCHERS = centreUrl('jih', `/${RECEPTION_PATH}/vouchers/imported`)
+    const sendImported = (kind: Kind, id: string, identity: TestUsername = REFUND, centre: 'jih' | 'sever' = 'jih') =>
+      request(server())
+        .post(`${voidUrl(kind, id, centre)}/imported`)
+        .set(getAuthHeader(identity))
+        .send(REASON)
+    const importedVoucher = async (last4: string, validUntil: Date | null, valueMinor = 50_000) => {
+      const product = await f.voucher()
+      return f.onJih(async (tx) => {
+        const voucher = await tx.giftVoucher.create({
+          data: {
+            centreId: JIH,
+            productId: product.id,
+            faceValueMinor: 100_000,
+            currency: 'CZK',
+            codeHash: randomUUID(),
+            codeLast4: last4,
+            validUntil,
+          },
+          select: { id: true },
+        })
+        await postLedger(
+          tx,
+          openingHoldingPosting({ kind: 'gift_voucher', voucherId: voucher.id }, valueMinor, new Date()),
+        )
+        return { id: voucher.id, name: product.name }
+      })
+    }
+    const importedMembership = async () => {
+      const holder = await newProfile()
+      const product = await f.membership()
+      return f.onJih((tx) =>
+        tx.membership.create({
+          data: {
+            centreId: JIH,
+            productId: product.id,
+            customerProfileId: holder,
+            startsOn: new Date('2026-01-01'),
+            endsOn: new Date('2026-12-31'),
+          },
+          select: { id: true },
+        }),
+      )
+    }
+
+    it('takes the Refund permission, is the centre’s own, and names nobody’s money', async () => {
+      const voucher = await importedVoucher('AAA1', null)
+      const membership = await importedMembership()
+      for (const [kind, id] of [
+        ['vouchers', voucher.id],
+        ['memberships', membership.id],
+      ] as [Kind, string][]) {
+        await expectStaffProtected(f.app, 'post', `${voidUrl(kind, id)}/imported`, { minRole: StaffRoleEnum.RECEPTION })
+        const refused = await sendImported(kind, id, 'test-reception').expect(403)
+        expect(refused.body).toEqual({
+          statusCode: 403,
+          code: 'FORBIDDEN',
+          message: 'A refund needs the Refund permission.',
+        })
+        await preview(kind, id, '', 'test-reception').expect(403)
+        await expectForeignCentre404(f.app, 'post', `${voidUrl(kind, id, 'sever')}/imported`, REASON)
+        await sendImported(kind, id).expect(204)
+      }
+    })
+
+    it('refuses one sold here, which has its refund', async () => {
+      const { id } = await soldPass(await newProfile())
+      const refused = await sendImported('passes', id).expect(409)
+      expect(refused.body).toEqual({
+        statusCode: 409,
+        code: 'HOLDING_NOT_REFUNDABLE',
+        message: 'This holding was sold through this system: refund it with its void.',
+      })
+      const sold = await f.sell(await f.voucher()).expect(201)
+      await sendImported('vouchers', sold.body.voucher.id).expect(409)
+    })
+
+    it('the list: what no card shows, those with no end first, by the last four; a void takes it off', async () => {
+      const dated = await importedVoucher('BBB2', new Date('2031-01-31'))
+      const open = await importedVoucher('CCC3', null)
+      await importedVoucher('ZZZ9', null, 0)
+      const sold = await f.sell(await f.voucher()).expect(201)
+      const list = (query: string, identity: TestUsername = REFUND) =>
+        request(server()).get(`${IMPORTED_VOUCHERS}${query}`).set(getAuthHeader(identity))
+
+      await expectStaffProtected(f.app, 'get', IMPORTED_VOUCHERS, { minRole: StaffRoleEnum.RECEPTION })
+      await list('', 'test-reception').expect(403)
+      await list('?last4=ABCDE').expect(400)
+
+      const found = await list('?last4=bbb2').expect(200)
+      expect(found.body).toEqual({
+        data: [{ id: dated.id, name: dated.name, last4: 'BBB2', remainingMinor: 50_000, validUntil: '2031-01-31' }],
+        pageSize: 100,
+        pageNumber: 0,
+        pageCount: 1,
+        total: 1,
+      })
+
+      const all = (await list('?pageSize=1000').expect(200)).body as {
+        data: { id: string; validUntil: string | null }[]
+      }
+      const ids = all.data.map(({ id }) => id)
+      expect(ids.indexOf(open.id)).toBeLessThan(ids.indexOf(dated.id))
+      expect(ids).not.toContain(sold.body.voucher.id)
+      expect((await list('?last4=ZZZ9').expect(200)).body.total).toBe(0)
+
+      const paged = (await list('?pageSize=1&pageNumber=1').expect(200)).body as { total: number; data: unknown[] }
+      expect(paged.data).toHaveLength(1)
+      expect(paged.total).toBe(all.data.length)
+
+      await sendImported('vouchers', dated.id).expect(204)
+      expect((await list('?last4=BBB2').expect(200)).body.total).toBe(0)
     })
   })
 

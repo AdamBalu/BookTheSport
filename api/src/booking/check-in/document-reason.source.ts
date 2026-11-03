@@ -46,6 +46,7 @@ export class DocumentReasonSource implements CheckInReasonSource {
         customerProfileId: true,
         groupId: true,
         source: true,
+        membershipId: true,
         validFrom: true,
         validUntil: true,
         group: { select: { name: true } },
@@ -59,6 +60,7 @@ export class DocumentReasonSource implements CheckInReasonSource {
         groupId: row.groupId,
         groupName: row.group.name,
         source: row.source,
+        membershipId: row.membershipId,
         validFrom: toLocalDate(row.validFrom),
         validUntil: row.validUntil === null ? null : toLocalDate(row.validUntil),
       }

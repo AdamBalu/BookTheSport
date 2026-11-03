@@ -27,6 +27,7 @@ export const PASS_VOID_PATH = 'passes/:passId/void'
 export const VOUCHER_VOID_PATH = 'vouchers/:voucherId/void'
 export const MEMBERSHIP_VOID_PATH = 'memberships/:membershipId/void'
 export const VOID_PREVIEW_PATH = 'preview'
+export const VOID_IMPORTED_PATH = 'imported'
 
 // Credit (credit design §4). The customer's wallet, and the same account as the reception reads it.
 export const CREDIT_TAG = 'credit'

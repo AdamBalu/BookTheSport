@@ -333,8 +333,8 @@ const openingMoney = async (tx: TenantTx, input: ReconciliationInput): Promise<V
 }
 
 /**
- * Design §7.2, passes design §9.5: Σ `migration_equity` = Σ credit + Σ vouchers + Σ pass value + Σ future settled − Σ debts, debit
- * positive. The whole centre, since the account is one: a booking this batch names should hold what the file says it paid; one it doesn't
+ * Design §7.2, passes design §9.5, §8.4: Σ `migration_equity` = Σ credit + Σ vouchers + Σ pass value + Σ future settled − Σ debts −
+ * what voids of imported holdings took back, debit positive. Those voids are the only `order_adjustment` that touches the account. The whole centre, since the account is one: a booking this batch names should hold what the file says it paid; one it doesn't
  * name, or one we kept, holds what is settled, because a later load left it so (I11). Credit, debts and holdings the same way: what the file
  * says of the rows it can compare, and the entries as they stand of everything else.
  */
@@ -345,7 +345,7 @@ const equityIdentity = async (tx: TenantTx, input: ReconciliationInput): Promise
   const opened = ({ allOpened, found, expected }: OpeningTotals): number => Number(allOpened - found + expected)
   const openedExpected =
     opened(credit) - opened(debts) + opened(await voucherTotals(tx, ctx)) + opened(await passTotals(tx, ctx))
-  const [row] = await tx.$queryRawUnsafe<{ expected: bigint; found: bigint }[]>(
+  const [row] = await tx.$queryRawUnsafe<{ expected: bigint; voided: bigint; found: bigint }[]>(
     `WITH settled AS (
        SELECT e.booking_id, 0 - sum(e.amount_minor) AS minor FROM ledger_entry e
        JOIN ledger_transaction t ON t.id = e.transaction_id
@@ -361,11 +361,15 @@ const equityIdentity = async (tx: TenantTx, input: ReconciliationInput): Promise
         LEFT JOIN ${STAGING} r ON ${IN_BATCH_BOOKINGS} AND r.external_id = x.external_id
         WHERE b.origin = 'imported') AS expected,
        (SELECT coalesce(sum(e.amount_minor), 0)::bigint FROM ledger_entry e
+        JOIN ledger_transaction t ON t.id = e.transaction_id
+        JOIN ledger_account a ON a.id = e.account_id
+        WHERE a.kind = 'migration_equity' AND t.kind = 'order_adjustment') AS voided,
+       (SELECT coalesce(sum(e.amount_minor), 0)::bigint FROM ledger_entry e
         JOIN ledger_account a ON a.id = e.account_id WHERE a.kind = 'migration_equity') AS found`,
     ctx.batchId,
     ctx.sourceId,
   )
-  const expected = Number(row?.expected ?? 0) + openedExpected
+  const expected = Number(row?.expected ?? 0) + Number(row?.voided ?? 0) + openedExpected
   return [
     lineOf('equity_identity', 'migration_equity', {
       source: expected,

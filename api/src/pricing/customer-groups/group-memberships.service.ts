@@ -229,7 +229,7 @@ export class GroupMembershipsService {
     })
     assertMayManage(membership.group.joinRule, input.role)
     if (membership.group.joinRule === GroupJoinRule.automatic) throw notGrantable()
-    if (membership.source === GroupMembershipSource.membership)
+    if (membership.source === GroupMembershipSource.membership || membership.membershipId !== null)
       throw managed('This membership comes from a membership product and ends with it.')
     const now = new Date()
     if (membership.revokedAt !== null && membership.revokedAt <= now) return membership.id

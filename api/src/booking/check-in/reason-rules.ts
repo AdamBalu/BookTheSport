@@ -14,6 +14,8 @@ export interface DocumentMembership {
   groupId: string
   groupName: string
   source: 'manual' | 'desk_verified' | 'customer_claimed' | 'membership' | 'imported'
+  /** The membership that manages this row, sold or imported. */
+  membershipId: string | null
   validFrom: LocalDate
   validUntil: LocalDate | null
 }
@@ -60,7 +62,7 @@ function latestEnd(ends: readonly (LocalDate | null)[]): LocalDate | null {
 /** The membership a document reason's end comes from, unless a membership product manages it (it ends with the product). */
 function revocableWith(memberships: readonly DocumentMembership[], end: LocalDate | null): number | null {
   const found = memberships.find((m) => m.validUntil === end)
-  return found && found.source !== 'membership' ? found.id : null
+  return found && found.source !== 'membership' && found.membershipId === null ? found.id : null
 }
 
 /** One group's memberships on `date`: valid and verified, valid but only claimed, recently expired, or nothing. */

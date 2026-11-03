@@ -309,6 +309,7 @@ describe('Memberships', () => {
         horizonDays: 21,
         freeMinutes: null,
         renewProductId: product.id,
+        importedVoidable: false,
       })
       expect(ended.id).toEqual(expect.any(String))
 

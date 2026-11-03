@@ -4,6 +4,7 @@ import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-pr
 
 import { Prisma, ProductKind, ProductStatus } from '../../../generated/prisma'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
+import { assertMayRefund } from '../../auth/authorization/staff-permissions'
 import { fromLocalDate, LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { CompanyService } from '../../centre/company/company.service'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
@@ -27,11 +28,14 @@ import {
   StartChooser,
   validUntilOf,
 } from '../sales/sold-product'
+import { voucherCodeLast4 } from '../vouchers/voucher-code'
 import {
   HoldingMembershipDto,
   HoldingPassDto,
   HoldingsDto,
   HoldingVoucherDto,
+  ImportedVoucherDto,
+  ImportedVouchersQuery,
   ProductDatesDto,
   ShopProductDto,
 } from './holdings.dto'
@@ -79,6 +83,42 @@ export class HoldingsService {
         [profile.mergedIntoId],
       )
     return this.holdingsOf(customerId, 'soldAtDesk')
+  }
+
+  /**
+   * `GET /reception/vouchers/imported`: the old system's vouchers still holding value, the ones with no end first, because
+   * those keep Poukazy on for ever. Who may void them may read them.
+   */
+  async getImportedVouchers(query: ImportedVouchersQuery): Promise<{ data: ImportedVoucherDto[]; total: number }> {
+    const { staff } = this.actors.get()
+    if (!staff) throw new Error('This list needs a staff actor (Access.staff).')
+    assertMayRefund(staff)
+    const tx = this.txHost.tx
+    const last4 = query.last4 === undefined ? null : voucherCodeLast4(query.last4)
+    const rows = await tx.$queryRaw<{ id: string; remainingMinor: number; total: number }[]>`
+      SELECT id, remaining_minor AS "remainingMinor", COUNT(*) OVER ()::int AS total FROM (
+        SELECT v.id, v.valid_until, (0 - SUM(e.amount_minor))::int AS remaining_minor FROM product_gift_voucher v
+          JOIN ledger_account a ON a.centre_id = v.centre_id AND a.gift_voucher_id = v.id
+          JOIN ledger_entry e ON e.centre_id = a.centre_id AND e.account_id = a.id
+        WHERE v.centre_id = app_current_centre_id() AND v.deleted_at IS NULL AND v.voided_at IS NULL
+          AND v.order_line_id IS NULL AND (${last4}::text IS NULL OR v.code_last4 = ${last4}::text)
+        GROUP BY v.id
+        HAVING SUM(e.amount_minor) < 0
+      ) AS held
+      ORDER BY valid_until ASC NULLS FIRST, id ASC
+      LIMIT ${query.pageSize} OFFSET ${query.pageNumber * query.pageSize}`
+    const vouchers = await tx.giftVoucher.findMany({
+      where: { id: { in: rows.map(({ id }) => id) } },
+      include: HELD_VOUCHER,
+    })
+    const byId = new Map(vouchers.map((voucher) => [voucher.id, voucher]))
+    return {
+      data: rows.flatMap(({ id, remainingMinor }) => {
+        const voucher = byId.get(id)
+        return voucher ? [this.mapper.mapImportedVoucherToDto(voucher, remainingMinor)] : []
+      }),
+      total: rows[0]?.total ?? 0,
+    }
   }
 
   /** One pass as the card shows it, after a write on it. */

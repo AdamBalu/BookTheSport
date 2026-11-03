@@ -299,6 +299,7 @@ describe('Fulfilment and holdings', () => {
         state: 'usable',
         fromMembership: false,
         refundable: true,
+        importedVoidable: false,
         allowances: [
           expect.objectContaining({ activityId: ACT.squash, usesGranted: 5, remaining: 5, bookable: true }),
           expect.objectContaining({ activityId: ACT.tenis, usesGranted: 3, remaining: 1, bookable: true }),

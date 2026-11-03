@@ -21,6 +21,8 @@ type RefundFieldsProps = {
   noTotal?: boolean
   // G-M6: one more line under the split, saying why part of it goes to credit.
   note?: string
+  // A void with no refund: only "Důvod", and no note.
+  reasonOnly?: boolean
 }
 
 // G-P3, G-V11: what goes back and where, in the cancel, no-show and move dialogs; every figure is the preview's. Credit
@@ -33,6 +35,7 @@ export const RefundFields = ({
   choice,
   noTotal = false,
   note,
+  reasonOnly = false,
 }: RefundFieldsProps) => {
   const { t } = useTranslation()
   const money = useMoney()
@@ -78,7 +81,7 @@ export const RefundFields = ({
         </Tight>
       )}
       {creditAllowed && outsideMinor !== 0 && <RefundTargetField choice={choice} />}
-      <RefundReasonFields choice={choice} />
+      <RefundReasonFields choice={choice} reasonOnly={reasonOnly} />
     </RefundCard>
   )
 }

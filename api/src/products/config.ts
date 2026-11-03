@@ -17,6 +17,7 @@ export const HOLDINGS_PATH = 'holdings'
 export const CUSTOMER_PARAM = 'customerId'
 export const RECEPTION_CUSTOMER_HOLDINGS_PATH = `customers/:${CUSTOMER_PARAM}/${HOLDINGS_PATH}`
 export const VOUCHER_PARAM = 'voucherId'
+export const IMPORTED_VOUCHERS_PATH = 'vouchers/imported'
 export const VOUCHER_PDF_PATH = `vouchers/:${VOUCHER_PARAM}/pdf`
 
 // One field takes both kinds of code, so one gate does (passes design §2.6).

@@ -4,13 +4,16 @@ import { ApiConflictResponse, ApiNotFoundResponse, ApiOkResponse, ApiProduces, A
 import { Access } from '../../auth/authorization/access.decorator'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
 import { ErrorDto } from '../../common/dto/error.dto'
+import { GetPaginatedDto, Paginator } from '../../common/dto/paginator.dto'
 import { NoStoreInterceptor } from '../../common/interceptors/no-store.interceptor'
 import { CentreModuleEnum } from '../../tenancy/centre-modules'
 import { ManualTenantTransaction } from '../../tenancy/manual-tenant-transaction.decorator'
 import { Needs } from '../../tenancy/needs.decorator'
+import { createPaginatedDto } from '../../utils/paginator.utils'
 import {
   CUSTOMER_PARAM,
   HOLDINGS_TAG,
+  IMPORTED_VOUCHERS_PATH,
   PRODUCT_DATES_PATH,
   PRODUCT_PARAM,
   RECEPTION_CUSTOMER_HOLDINGS_PATH,
@@ -20,7 +23,14 @@ import {
   VOUCHER_PDF_PATH,
 } from '../config'
 import { VoucherFilesService } from '../vouchers/voucher-files.service'
-import { DeskProductDatesQuery, HoldingsDto, ProductDatesDto, ShopProductDto } from './holdings.dto'
+import {
+  DeskProductDatesQuery,
+  HoldingsDto,
+  ImportedVoucherDto,
+  ImportedVouchersQuery,
+  ProductDatesDto,
+  ShopProductDto,
+} from './holdings.dto'
 import { HoldingsService } from './holdings.service'
 
 /** PAS-3: what the desk sells, and what a customer holds on their card (passes design §7). */
@@ -58,6 +68,14 @@ export class ReceptionHoldingsController {
   @ApiConflictResponse({ type: ErrorDto })
   getOfCustomer(@Param(CUSTOMER_PARAM, ParseUUIDPipe) customerId: string): Promise<HoldingsDto> {
     return this.holdingsService.getOfCustomer(customerId)
+  }
+
+  @Needs.all(CentreModuleEnum.VOUCHERS)
+  @Get(IMPORTED_VOUCHERS_PATH)
+  @ApiOkResponse({ type: GetPaginatedDto(ImportedVoucherDto) })
+  async getImportedVouchers(@Query() query: ImportedVouchersQuery): Promise<Paginator<ImportedVoucherDto>> {
+    const { data, total } = await this.holdingsService.getImportedVouchers(query)
+    return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
   }
 
   @ManualTenantTransaction()

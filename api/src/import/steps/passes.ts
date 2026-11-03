@@ -176,8 +176,8 @@ const ONLY_LAST_ROW = `AND NOT EXISTS (SELECT 1 FROM ${STAGING} l
   WHERE l.batch_id = r.batch_id AND l.file = r.file AND l.external_id = r.external_id AND l.seq > $3)`
 
 /**
- * Passes design §9.5, data migration design §7.6: no `orderLineId`, so a void answers `HOLDING_NOT_REFUNDABLE`: the old system took
- * the money. The ref names the pass, which is what an erasure reaches (`OWNED_ROWS`).
+ * Passes design §9.5, data migration design §7.6: no `orderLineId`, so its void refunds nothing (§8.4): the old system took the
+ * money. The ref names the pass, which is what an erasure reaches (`OWNED_ROWS`).
  */
 export const passesStep: ImportStep = {
   entityType: ENTITY,

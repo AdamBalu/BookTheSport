@@ -91,6 +91,7 @@ export const CARD_MEMBERSHIP_SELECT = {
   id: true,
   groupId: true,
   source: true,
+  membershipId: true,
   validFrom: true,
   validUntil: true,
   revokedAt: true,
@@ -278,10 +279,11 @@ export class CustomerCardMapper {
       validUntil: membership.validUntil === null ? null : toLocalDate(membership.validUntil),
       grantedByName: membership.grantedByStaff === null ? null : this.staffName(membership.grantedByStaff),
       grantedAt: membership.createdAt,
-      // §2.4: a membership product's row is managed there; a manual group is the centre admin's (call 15).
+      // §2.4: a membership's row, sold or imported, is managed there; a manual group is the centre admin's (call 15).
       revocable:
         !viewer.support &&
         membership.source !== GroupMembershipSource.membership &&
+        membership.membershipId === null &&
         joinRule !== GroupJoinRule.automatic &&
         (joinRule !== GroupJoinRule.manual || viewer.role === StaffRoleEnum.CENTRE_ADMIN),
       revokedAt: membership.revokedAt,

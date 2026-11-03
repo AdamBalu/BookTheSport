@@ -3101,6 +3101,11 @@
     }
   },
   "customersList": {
+    "importedVouchers": {
+      "title": "Poukazy z předchozího systému ({{count, number}})",
+      "last4": "Poslední 4 znaky kódu",
+      "none": "Poukaz s těmito znaky tu není."
+    },
     "total_one": "{{count, number}} zákazník",
     "total_few": "{{count, number}} zákazníci",
     "total_many": "{{count, number}} zákazníků",
@@ -5035,6 +5040,9 @@
     },
     "void": {
       "title": "Vrátit a zrušit",
+      "importedTitle": "Ukončit bez vrácení",
+      "importedDone": "Ukončeno",
+      "importedSentence": "Tím položka skončí a žádné peníze se nevrátí. Případné vyrovnání peněz se řeší mimo tento systém.",
       "done": "Vráceno",
       "passLine": "{{name}} · {{remaining}} z {{granted}} vstupů",
       "passSentence": "Vrátí se {{amount}} a zbývající vstupy propadnou.",

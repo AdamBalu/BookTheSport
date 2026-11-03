@@ -142,6 +142,7 @@ Every line reads source, not moved, expected, found, difference. **Every differe
 - A booking staff moved or cancelled since the load counts under "not moved": what is live is what they did.
 - A person erased since the load has left staging, so it isn't a difference.
 - `vouchers_amount`, `passes_value` and `passes_uses` compare the file with what the **opening** wrote, so a spend or a draw since is no difference. A row reading another figure than its file at `vouchers_per_row` or `passes_per_row` is a real one: stop and find out.
+- A void of an imported voucher, pass or membership before go-live is no difference: the opening stands, and the identity takes what the void gave back against `migration_equity`. A repeat load leaves it voided, or blocks with `MONEY_CHANGED_AFTER_LOAD` if the file says another figure, code or end.
 - `verify` after go-live refuses. It would compare with what customers have done since.
 
 ## Undo: `revert`
@@ -193,6 +194,8 @@ The gate refuses, listing all of these at once:
 | `PENDING_OUTBOX` | Staff caused messages in `prelive`, which would go out at opening if younger than 48 h. Use `--drop-pending` to end them `skipped`, `stale`. |
 | `HELD_BOOKING` | Finish or cancel it. |
 | `MODULE_OFF_LIVE` | An off module holds live items, named with counts, by the readers of the console's own refusal. A policy refunding to credit counts for Kredit. Turn it on in the console, or settle them. |
+
+**Imported products land archived, and the gate doesn't ask about them:** a centre that hasn't restored the ones it still sells opens selling nothing. Have the admin go through Produkty before this step.
 
 Without `--confirm` it runs the gate and changes nothing. With it: `active`, `wentLiveAt` on every committed batch, an audit entry. The console's reactivate refuses a centre a batch holds (`IMPORT_IN_PROGRESS`), so nothing skips this gate.
 

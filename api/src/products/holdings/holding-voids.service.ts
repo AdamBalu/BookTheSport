@@ -13,7 +13,7 @@ import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { GroupMembershipsService } from '../../pricing/customer-groups/group-memberships.service'
 import { LedgerService } from '../../sales/ledger/ledger.service'
-import { voidEntries } from '../../sales/ledger/product-postings'
+import { importedVoidEntries, voidEntries } from '../../sales/ledger/product-postings'
 import { TenantTx } from '../../sales/settlement/settlement.port'
 import { holdingVoid, LockedPass, PassUsesService, remainingOf } from '../passes/pass-uses.service'
 import { VoucherSpendService } from '../vouchers/voucher-spend'
@@ -32,12 +32,23 @@ export interface HoldingSale {
   customerProfileId: string
 }
 
-/** Who voids it, and how much a membership gives back; a pass or a voucher gives back what it still holds. */
-interface HoldingVoid {
-  amountMinor: number | null
+/** Whose a holding is, for its audit line. A voucher from the old system names nobody. */
+interface HoldingScope {
+  centreId: string
+  customerProfileId: string | null
+}
+
+/** Who voids it. An imported holding's void has no refund to carry its reason, so its audit line does. */
+interface VoidBy {
   actor: LedgerActor
   updatedBy: string
   now: Date
+  reason?: string
+}
+
+/** How much a membership gives back; a pass or a voucher gives back what it still holds. */
+interface HoldingVoid extends VoidBy {
+  amountMinor: number | null
 }
 
 const SOLD_ON = {
@@ -70,7 +81,7 @@ const NOT_PLAYED: readonly BookingStatus[] = [
 const notRefundable = (message: string) =>
   new AppException(HttpStatus.CONFLICT, ErrorCodeEnum.HOLDING_NOT_REFUNDABLE, message)
 
-/** Imported: no order line, so no money to walk. The old system took it and refunds it outside (passes design §8.4). */
+/** Imported: no order line, so no money to walk. The old system took it, and settling it is outside (passes design §8.4). */
 function saleFrom(orderLine: SoldOn): HoldingSale {
   if (orderLine === null) throw notRefundable('This holding was not sold through this system.')
   const { id, centreId, customerProfileId, dueParts } = orderLine.order
@@ -109,6 +120,83 @@ export class HoldingVoids {
         return saleFrom((await tx.giftVoucher.findUniqueOrThrow({ where: { id: ref.id }, select: SOLD_ON })).orderLine)
       case 'membership':
         return saleFrom((await tx.membership.findUniqueOrThrow({ where: { id: ref.id }, select: SOLD_ON })).orderLine)
+    }
+  }
+
+  /**
+   * A holding the old system sold: no order line, and no membership behind it, since a free-time pass has none either. Null
+   * for one sold here. Gone or foreign is a 404.
+   */
+  async importedOf(tx: TenantTx, ref: HoldingRef): Promise<HoldingScope | null> {
+    switch (ref.kind) {
+      case 'pass': {
+        const pass = await tx.pass.findUniqueOrThrow({
+          where: { id: ref.id },
+          select: { centreId: true, orderLineId: true, membershipId: true, holderProfileId: true },
+        })
+        return pass.orderLineId === null && pass.membershipId === null
+          ? { centreId: pass.centreId, customerProfileId: pass.holderProfileId }
+          : null
+      }
+      case 'voucher': {
+        const voucher = await tx.giftVoucher.findUniqueOrThrow({
+          where: { id: ref.id },
+          select: { centreId: true, orderLineId: true },
+        })
+        return voucher.orderLineId === null ? { centreId: voucher.centreId, customerProfileId: null } : null
+      }
+      case 'membership': {
+        const membership = await tx.membership.findUniqueOrThrow({
+          where: { id: ref.id },
+          select: { centreId: true, orderLineId: true, customerProfileId: true },
+        })
+        return membership.orderLineId === null
+          ? { centreId: membership.centreId, customerProfileId: membership.customerProfileId }
+          : null
+      }
+    }
+  }
+
+  /**
+   * What an imported holding's void takes off the books, refusing as the void does. A pass may hold no value and still have
+   * uses to end. 0 for a membership: nothing of it is in the ledger.
+   */
+  async importedValue(tx: TenantTx, ref: HoldingRef): Promise<number> {
+    if (ref.kind !== 'pass') return (await this.refundable(tx, ref)) ?? 0
+    const pass = await this.uses.read(tx, ref.id)
+    if (pass.voidedAt !== null) throw holdingVoid()
+    await this.assertNoUsesAhead(tx, ref.id)
+    const valueMinor = (await this.ledger.passBalances(tx, [ref.id])).get(ref.id) ?? 0
+    if (valueMinor === 0 && pass.allowances.every((allowance) => remainingOf(allowance) === 0))
+      throw notRefundable('This holding has nothing left.')
+    return valueMinor
+  }
+
+  /**
+   * Voids an imported holding with no refund (passes design §8.4): the old system took the money, and settling it is outside.
+   * What it still holds leaves against its opening, so the books and `verify`'s identity stay true. Under the holding's lock,
+   * as a sold one's void: a draw waits, then reads the void.
+   */
+  async voidImported(tx: TenantTx, ref: HoldingRef, change: VoidBy): Promise<void> {
+    const holding = await this.importedOf(tx, ref)
+    if (holding === null) throw notRefundable('This holding was sold through this system: refund it with its void.')
+    switch (ref.kind) {
+      case 'pass': {
+        const pass = await this.uses.lock(tx, ref.id)
+        const amountMinor = await this.importedValue(tx, ref)
+        await this.postBack(tx, { kind: 'pass', passId: ref.id }, amountMinor, change)
+        await this.endPass(tx, pass, holding, amountMinor, change)
+        return
+      }
+      case 'voucher': {
+        await this.vouchers.available(tx, ref.id, change.now)
+        const amountMinor = await this.importedValue(tx, ref)
+        await this.postBack(tx, { kind: 'gift_voucher', voucherId: ref.id }, amountMinor, change)
+        await this.markVoucherVoid(tx, ref.id, holding, amountMinor, change)
+        return
+      }
+      case 'membership':
+        await this.endMembership(tx, ref.id, holding, 0, change)
     }
   }
 
@@ -312,14 +400,29 @@ export class HoldingVoids {
     })
   }
 
+  private async postBack(
+    tx: TenantTx,
+    holding: Parameters<typeof importedVoidEntries>[0],
+    amountMinor: number,
+    { actor, now }: VoidBy,
+  ): Promise<void> {
+    await this.ledger.post(tx, {
+      kind: LedgerTransactionKind.order_adjustment,
+      actor,
+      occurredAt: now,
+      entries: importedVoidEntries(holding, amountMinor),
+    })
+  }
+
   /** By the void's own actor, since a restore's walk has no staff of the centre (`TestMoneyWalk`). */
   private auditVoid(
     tx: TenantTx,
     centreId: string,
-    { actor, updatedBy }: HoldingVoid,
+    { actor, updatedBy, reason }: VoidBy,
     change: Parameters<AuditService['recordAs']>[2],
   ): Promise<void> {
-    return this.audit.recordAs(tx, centreId, change, actor.kind, updatedBy)
+    const said = reason === undefined ? change : { ...change, newValues: { ...change.newValues, reason } }
+    return this.audit.recordAs(tx, centreId, said, actor.kind, updatedBy)
   }
 
   private async endVoucher(
@@ -330,17 +433,27 @@ export class HoldingVoids {
     change: HoldingVoid,
   ): Promise<void> {
     await this.post(tx, sale, { kind: 'gift_voucher', voucherId }, amountMinor, change)
+    await this.markVoucherVoid(tx, voucherId, sale, amountMinor, change)
+  }
+
+  private async markVoucherVoid(
+    tx: TenantTx,
+    voucherId: string,
+    scope: HoldingScope,
+    amountMinor: number,
+    change: VoidBy,
+  ): Promise<void> {
     const { codeLast4 } = await tx.giftVoucher.update({
       where: { id: voucherId },
       data: { voidedAt: change.now },
       select: { codeLast4: true },
     })
-    await this.auditVoid(tx, sale.centreId, change, {
+    await this.auditVoid(tx, scope.centreId, change, {
       entityType: 'GiftVoucher',
       entityId: voucherId,
       oldValues: { voidedAt: null },
       newValues: { voidedAt: change.now, last4: codeLast4, amountMinor },
-      anchors: { customerProfileId: sale.customerProfileId },
+      anchors: { customerProfileId: scope.customerProfileId },
     })
   }
 
@@ -348,35 +461,46 @@ export class HoldingVoids {
   private async voidMembership(tx: TenantTx, ref: HoldingRef, sale: HoldingSale, change: HoldingVoid): Promise<number> {
     const amountMinor = await this.amountOf(tx, ref, change)
     await this.post(tx, sale, { kind: 'membership' }, amountMinor, change)
-    await tx.membership.update({ where: { id: ref.id }, data: { voidedAt: change.now }, select: { id: true } })
-    await this.groups.revokeBySale(tx, {
-      centreId: sale.centreId,
-      membershipId: ref.id,
-      updatedBy: change.updatedBy,
+    await this.endMembership(tx, ref.id, sale, amountMinor, change)
+    return amountMinor
+  }
+
+  /** Written only over a row not yet voided: an imported one has no order to lock, so a double tap ends here. */
+  private async endMembership(
+    tx: TenantTx,
+    membershipId: string,
+    scope: HoldingScope,
+    amountMinor: number,
+    change: VoidBy,
+  ): Promise<void> {
+    const { count } = await tx.membership.updateMany({
+      where: { id: membershipId, voidedAt: null },
+      data: { voidedAt: change.now },
     })
+    if (count === 0) throw holdingVoid()
+    await this.groups.revokeBySale(tx, { centreId: scope.centreId, membershipId, updatedBy: change.updatedBy })
     const freePasses = await tx.pass.findMany({
-      where: { membershipId: ref.id, voidedAt: null },
+      where: { membershipId, voidedAt: null },
       orderBy: { id: 'asc' },
       select: { id: true },
     })
-    for (const { id } of freePasses) await this.endPass(tx, await this.uses.lock(tx, id), sale, 0, change)
-    await this.auditVoid(tx, sale.centreId, change, {
+    for (const { id } of freePasses) await this.endPass(tx, await this.uses.lock(tx, id), scope, 0, change)
+    await this.auditVoid(tx, scope.centreId, change, {
       entityType: 'Membership',
-      entityId: ref.id,
+      entityId: membershipId,
       oldValues: { voidedAt: null },
       newValues: { voidedAt: change.now, amountMinor },
-      anchors: { customerProfileId: sale.customerProfileId },
+      anchors: { customerProfileId: scope.customerProfileId },
     })
-    return amountMinor
   }
 
   /** What is left goes by `adjustment` uses, which post nothing: the void's entry has already taken the value. */
   private async endPass(
     tx: TenantTx,
     pass: LockedPass,
-    sale: HoldingSale,
+    { centreId }: HoldingScope,
     amountMinor: number,
-    change: HoldingVoid,
+    change: VoidBy,
   ): Promise<void> {
     const { actor, now } = change
     let uses = 0
@@ -389,11 +513,11 @@ export class HoldingVoids {
         allowance,
         { kind: PassUseKind.adjustment, delta: 0 - remaining, bookingId: null, reason: null, clientRequestId: null },
         actor,
-        sale.centreId,
+        centreId,
       )
     }
     await tx.pass.update({ where: { id: pass.id }, data: { voidedAt: now }, select: { id: true } })
-    await this.auditVoid(tx, sale.centreId, change, {
+    await this.auditVoid(tx, centreId, change, {
       entityType: 'Pass',
       entityId: pass.id,
       oldValues: { remaining: uses },

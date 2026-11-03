@@ -113,13 +113,18 @@ export const settlePassesChanged = async (tx: TenantTx, { batchId, sourceId }: B
   )
 }
 
-/** Dates follow the source, and whose membership it is and of what product don't: the group row and its price hang on them. */
+/**
+ * Dates follow the source, and whose membership it is and of what product don't: the group row and its price hang on them. Nor
+ * do dates reach one voided here: its row stays ended, so the file would claim what isn't so, and a person has to say which is right.
+ */
 export const settleMembershipsChanged = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
   const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
     `SELECT r.seq FROM ${STAGING} r
      JOIN product_membership m ON m.id = r.target_id
      WHERE r.batch_id = $1::uuid AND r.entity_type = 'membership' AND r.plan = 'update'
-       AND (m.customer_profile_id IS DISTINCT FROM ${HOLDER} OR m.product_id IS DISTINCT FROM ${PRODUCT})`,
+       AND (m.customer_profile_id IS DISTINCT FROM ${HOLDER} OR m.product_id IS DISTINCT FROM ${PRODUCT}
+            OR (m.voided_at IS NOT NULL AND (m.starts_on <> (r.normalized->>'valid_from')::date
+                                             OR m.ends_on <> (r.normalized->>'valid_until')::date)))`,
     batchId,
     sourceId,
   )

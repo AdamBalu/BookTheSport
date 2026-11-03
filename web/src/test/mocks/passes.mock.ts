@@ -24,6 +24,7 @@ export const passOf = (change: Partial<HoldingPassDto> = {}): HoldingPassDto => 
   state: 'usable',
   fromMembership: false,
   refundable: true,
+  importedVoidable: false,
   allowances: [
     {
       id: 'ab300000-0000-4000-8000-000000000001',
@@ -53,6 +54,7 @@ export const membershipOf = (change: Partial<HoldingMembershipDto> = {}): Holdin
   periodMonths: 12,
   startsOn: '2025-11-09',
   endsOn: '2099-11-08',
+  importedVoidable: false,
   state: 'active',
   groupName: 'Členové',
   horizonDays: 21,

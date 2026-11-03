@@ -90,6 +90,22 @@ export function voidEntries(input: HoldingAmount): EntryDraft[] {
   ]
 }
 
+/**
+ * An imported holding voided (passes design §8.4): what it still holds goes back against its opening, Dr the holding, Cr
+ * `migration_equity`. No order and no revenue, since nothing was paid here. Under `order_adjustment`, as every void, never
+ * `opening_balance`: Σ those is the figure a repeat load compares, so a void written as one would read as a delta to post back.
+ */
+export function importedVoidEntries(
+  holding: Extract<AccountRef, { kind: 'pass' | 'gift_voucher' }>,
+  amountMinor: number,
+) {
+  const entries: EntryDraft[] = [
+    { account: holding, amountMinor },
+    { account: { kind: 'system', system: 'migration_equity' }, amountMinor: 0 - amountMinor },
+  ]
+  return entries
+}
+
 /** The opposite signs of entries read back with `tenderEntriesOf`, never recomputed. */
 export function reversalEntries(entries: readonly EntryDraft[]): EntryDraft[] {
   return entries.map((entry) => ({ ...entry, amountMinor: 0 - entry.amountMinor }))

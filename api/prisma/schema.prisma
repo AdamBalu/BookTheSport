@@ -1152,7 +1152,7 @@ model CustomerGroupMembership {
   revokedAt         DateTime?             @map("revoked_at") @db.Timestamptz(3)
   /// The staff member who granted or verified it at the desk (ERD Choice 52); null for customer, import and membership rows.
   grantedByStaffId  String?               @map("granted_by_staff_id") @db.Uuid
-  /// The sold membership that grants this row; null for every other source.
+  /// The membership that manages this row: a sold one (source membership) or one from the old system (source imported). Null otherwise.
   membershipId      String?               @map("membership_id") @db.Uuid
   centre            Centre                @relation(fields: [centreId], references: [id], onDelete: Restrict)
   group             CustomerGroup         @relation(fields: [centreId, groupId], references: [centreId, id], onDelete: Restrict)

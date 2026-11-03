@@ -24,6 +24,7 @@ import { FilterRow } from './CustomersListView.styles'
 import { DuplicatesBanner } from './DuplicatesBanner'
 import { ExportButton } from './ExportButton'
 import { GroupFilter } from './GroupFilter'
+import { ImportedVouchers } from './ImportedVouchers'
 import { ListSearchField } from './ListSearchField'
 import { RetentionCaption } from './RetentionCaption'
 import { useCustomerListPlace } from './useCustomerListPlace'
@@ -106,6 +107,7 @@ export const CustomersListView = () => {
             : undefined
         }
       />
+      <ImportedVouchers />
       {staff && hasStaffRole(staff.role, 'centre_admin') && <RetentionCaption />}
       <CaptionNote>
         <LockIcon />

@@ -12,11 +12,13 @@ type HoldingMenuProps = {
   name: string
   // "Vrátit a zrušit", where the holding can be voided; "Upravit vstupy", for an admin on a pass.
   onVoid?: () => void
+  // From the old system: its void returns nothing, so the item says so.
+  imported?: boolean
   onAdjust?: () => void
 }
 
 // G-V9: a holding's ⋯ on the raised surface. Nothing to offer, no button.
-export const HoldingMenu = ({ name, onVoid, onAdjust }: HoldingMenuProps) => {
+export const HoldingMenu = ({ name, onVoid, imported = false, onAdjust }: HoldingMenuProps) => {
   const { t } = useTranslation()
   const menuId = useId()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -39,7 +41,11 @@ export const HoldingMenu = ({ name, onVoid, onAdjust }: HoldingMenuProps) => {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
-        {onVoid && <MenuItem onClick={pick(onVoid)}>{t('holdings.void.title')}</MenuItem>}
+        {onVoid && (
+          <MenuItem onClick={pick(onVoid)}>
+            {t(imported ? 'holdings.void.importedTitle' : 'holdings.void.title')}
+          </MenuItem>
+        )}
         {onAdjust && <MenuItem onClick={pick(onAdjust)}>{t('holdings.adjust.title')}</MenuItem>}
       </ListMenu>
     </CornerMenu>

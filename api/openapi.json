@@ -8182,6 +8182,69 @@
         ]
       }
     },
+    "/reception/vouchers/imported": {
+      "get": {
+        "operationId": "ReceptionHoldings_getImportedVouchers",
+        "parameters": [
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "last4",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minLength": 4,
+              "maxLength": 4,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedVoucherPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
     "/reception/vouchers/{voucherId}/pdf": {
       "get": {
         "operationId": "ReceptionHoldings_getVoucherPdf",
@@ -11387,6 +11450,225 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/passes/{passId}/void/imported": {
+      "post": {
+        "operationId": "VoidHolding_voidImportedPass",
+        "parameters": [
+          {
+            "name": "passId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidImportedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/vouchers/{voucherId}/void/imported": {
+      "post": {
+        "operationId": "VoidHolding_voidImportedVoucher",
+        "parameters": [
+          {
+            "name": "voucherId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidImportedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reception/memberships/{membershipId}/void/imported": {
+      "post": {
+        "operationId": "VoidHolding_voidImportedMembership",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidImportedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
           },
           "400": {
             "description": "",
@@ -26841,6 +27123,9 @@
           "refundable": {
             "type": "boolean"
           },
+          "importedVoidable": {
+            "type": "boolean"
+          },
           "allowances": {
             "type": "array",
             "items": {
@@ -26856,6 +27141,7 @@
           "state",
           "fromMembership",
           "refundable",
+          "importedVoidable",
           "allowances"
         ]
       },
@@ -26909,6 +27195,9 @@
           "renewProductId": {
             "type": "string",
             "nullable": true
+          },
+          "importedVoidable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -26921,7 +27210,8 @@
           "groupName",
           "horizonDays",
           "freeMinutes",
-          "renewProductId"
+          "renewProductId",
+          "importedVoidable"
         ]
       },
       "HoldingVoucherState": {
@@ -27147,6 +27437,67 @@
           "startChoice",
           "startsOnIfBought",
           "endsOnIfBought"
+        ]
+      },
+      "ImportedVoucherDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "last4": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingMinor": {
+            "type": "number"
+          },
+          "validUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "example": "2027-11-01"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "last4",
+          "remainingMinor",
+          "validUntil"
+        ]
+      },
+      "ImportedVoucherPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportedVoucherDto"
+            }
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "pageNumber": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "pageSize",
+          "pageNumber",
+          "pageCount",
+          "total"
         ]
       },
       "DrawPassReqDto": {
@@ -30525,6 +30876,21 @@
           "reason",
           "clientRequestId",
           "amountMinor"
+        ]
+      },
+      "VoidImportedDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffRefundReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "VoidSplitDto": {

@@ -9,6 +9,8 @@ import { ImportCliModule } from '../../src/import/cli/import-cli.module'
 import { IMPORT_COVERAGE } from '../../src/import/coverage'
 import { VerifyLine } from '../../src/import/report/sheets'
 import { RECEPTION_PAYMENTS_PATH } from '../../src/payments/config'
+import { CENTRES_PATH, MODULES_PATH } from '../../src/platform/centres/config'
+import { PLATFORM_TAG } from '../../src/platform/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CHECK_PATH, CODES_PATH, DRAW_PATH, RECEPTION_PASSES_PATH } from '../../src/products/config'
 import { ProductsPersonalData } from '../../src/products/data/products-personal-data'
@@ -17,7 +19,7 @@ import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { postLedger } from '../../src/sales/ledger/posting'
 import { createTestApp } from '../create-app'
 import { completeCompany } from '../payments/product-desk-fixtures'
-import { getAuthHeader } from '../utils/auth.utils'
+import { getAuthHeader, platformAdminToken, platformHost } from '../utils/auth.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { changeManifest, stagedRows } from '../utils/import.utils'
@@ -1003,24 +1005,357 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
       })
     }, 180_000)
 
-    it('a void answers HOLDING_NOT_REFUNDABLE: the old system took the money', async () => {
-      const { centre } = await load({ passes: passes(SQUASH_PASS), gift_vouchers: vouchers(VOUCHER) })
-      await open(centre)
-      const { pass } = await passOf(centre)
-      const { voucher } = await voucherOf(centre)
-      const body = { clientRequestId: randomUUID(), target: 'credit', reason: 'customer_request' }
-      const onPass = await request(server())
-        .post(centreUrl(centre.slug, `/${RECEPTION_PATH}/passes/${pass.id}/void`))
-        .set(staff())
-        .send(body)
-      const onVoucher = await request(server())
-        .post(centreUrl(centre.slug, `/${RECEPTION_PATH}/vouchers/${voucher.id}/void`))
-        .set(staff())
-        .send(body)
-      expect([onPass.status, onVoucher.status]).toEqual([409, 409])
-      expect(onPass.body.code).toBe('HOLDING_NOT_REFUNDABLE')
-      expect(onVoucher.body.code).toBe('HOLDING_NOT_REFUNDABLE')
-    }, 180_000)
+    describe('a void with no money: passes design §8.4', () => {
+      const CHOICE = { reason: 'other' }
+      const voidUrl = (centre: FreshCentre, kind: string, id: string) =>
+        centreUrl(centre.slug, `/${RECEPTION_PATH}/${kind}/${id}/void`)
+      const sendVoid = (centre: FreshCentre, kind: string, id: string, body: object = CHOICE) =>
+        request(server())
+          .post(`${voidUrl(centre, kind, id)}/imported`)
+          .set(staff())
+          .send(body)
+      const preview = (centre: FreshCentre, kind: string, id: string) =>
+        request(server())
+          .get(`${voidUrl(centre, kind, id)}/preview`)
+          .set(staff())
+      const auditOf = (centre: FreshCentre, entityType: string, entityId: string) =>
+        onCentre(centre, async (tx) => {
+          const rows = await tx.auditLogEntry.findMany({
+            where: { entityType, entityId },
+            orderBy: { id: 'asc' },
+            select: { newValues: true, actorKind: true },
+          })
+          return rows
+        })
+      const holdingsOf = async (centre: FreshCentre, customer: string) => {
+        const { id } = await profileOf(db, centre.id, customer)
+        const res = await request(server())
+          .get(centreUrl(centre.slug, `/reception/customers/${id}/holdings`))
+          .set(staff())
+          .expect(200)
+        return res.body as {
+          passes: { importedVoidable: boolean; refundable: boolean; state: string }[]
+          memberships: { importedVoidable: boolean; state: string }[]
+          ended: { passes: { importedVoidable: boolean }[] }
+        }
+      }
+      /** Back to before the doors open: `stage` refuses a centre in use, and a repeat load is what these ask about. */
+      const preliveAgain = async (centre: FreshCentre) => {
+        jest.useRealTimers()
+        await db.centre.update({ where: { id: centre.id }, data: { status: 'prelive' } })
+      }
+      const NO_SPLIT = { gatewayMinor: 0, cashMinor: 0, terminalMinor: 0, creditMinor: 0 }
+
+      it('a voucher: the value goes back against the opening, the code stops, verify agrees, a repeat load does not revive it', async () => {
+        const OPEN_ENDED = 'V2,P-V,KOD-DRUHY-0002,500.00,499.99,'
+        const files = {
+          gift_vouchers: vouchers(VOUCHER, OPEN_ENDED),
+          debts: csv(
+            'id,customer_id,booking_id,amount,currency,due_at,kind,label',
+            'D1,L,,250.00,,2030-02-28T23:59,charge,Dluh',
+          ),
+        }
+        const { centre, batchId } = await load(files)
+        await open(centre)
+        const { voucher } = await voucherOf(centre)
+        const { voucher: openEnded } = await voucherOf(centre, 'V2')
+        const equity = await equityOf(centre)
+        const refund = { clientRequestId: randomUUID(), target: 'credit', reason: 'customer_request' }
+
+        // The refund's route stays what it says: nothing was paid here, so nothing is refunded here.
+        const refused = await request(server())
+          .post(voidUrl(centre, 'vouchers', voucher.id))
+          .set(staff())
+          .send(refund)
+        expect([refused.status, refused.body.code]).toEqual([409, 'HOLDING_NOT_REFUNDABLE'])
+
+        const read = await preview(centre, 'vouchers', voucher.id).expect(200)
+        expect(read.body).toEqual({ refundableMinor: VALUE_OF_VOUCHER, refundSplit: NO_SPLIT })
+
+        await sendVoid(centre, 'vouchers', voucher.id, {}).expect(400)
+        await sendVoid(centre, 'vouchers', voucher.id, { reason: 'other', target: 'credit' }).expect(400)
+
+        await sendVoid(centre, 'vouchers', voucher.id).expect(204)
+
+        const state = await voucherOf(centre)
+        expect(state.voucher.voidedAt).not.toBeNull()
+        expect(state.heldMinor).toBe(0)
+        expect(state.entries.at(-1)?.transaction).toEqual({ kind: 'order_adjustment', actorKind: 'staff' })
+        expect(await equityOf(centre)).toBe(equity - VALUE_OF_VOUCHER)
+        expect(await auditOf(centre, 'GiftVoucher', voucher.id)).toEqual([
+          {
+            actorKind: 'staff',
+            newValues: expect.objectContaining({ last4: '1234', amountMinor: VALUE_OF_VOUCHER, reason: 'other' }),
+          },
+        ])
+
+        // It stops at once, at the desk and online.
+        const desk = await request(server())
+          .post(centreUrl(centre.slug, `/${RECEPTION_PATH}/${CODES_PATH}/${CHECK_PATH}`))
+          .set(staff())
+          .send({ code: 'Fake-Stary-kod-1234' })
+          .expect(200)
+        expect(desk.body).toEqual({
+          kind: 'voucher',
+          reason: 'empty',
+          last4: null,
+          remainingMinor: null,
+          validUntil: null,
+        })
+        const online = await request(server())
+          .post(centreUrl(centre.slug, `/${CODES_PATH}/${CHECK_PATH}`))
+          .set(getAuthHeader('test-customer'))
+          .send({ code: 'Fake-Stary-kod-1234', activityId: randomUUID() })
+          .expect(200)
+        expect(online.body).toMatchObject({ kind: 'voucher', reason: 'empty' })
+        const duePartId = await onCentre(centre, (tx) =>
+          tx.externalRef
+            .findFirstOrThrow({ where: { centreId: centre.id, entityType: 'debt', externalId: 'D1' } })
+            .then(({ entityId }) => entityId),
+        )
+        const tender = await request(server())
+          .post(centreUrl(centre.slug, `/${RECEPTION_PAYMENTS_PATH}`))
+          .set(staff())
+          .send({
+            clientRequestId: randomUUID(),
+            items: [{ duePartId, bookingId: null, amountMinor: 25_000 }],
+            tenders: [{ tender: 'voucher', code: 'Fake-Stary-kod-1234', amountMinor: 25_000 }],
+          })
+        expect([tender.status, tender.body.code]).toEqual([409, 'HOLDING_VOID'])
+
+        // Once only.
+        const again = await sendVoid(centre, 'vouchers', voucher.id)
+        expect([again.status, again.body.code]).toEqual([409, 'HOLDING_VOID'])
+        const previewAgain = await preview(centre, 'vouchers', voucher.id)
+        expect([previewAgain.status, previewAgain.body.code]).toEqual([409, 'HOLDING_VOID'])
+
+        // The books: every line agrees, and the identity holds to the crown. The support grant reads the real clock.
+        jest.useRealTimers()
+        const lines = (await harness.verify(batchId)).lines
+        expect(differing(lines)).toEqual([])
+        const held = equity - VALUE_OF_VOUCHER
+        expect(lines.find(({ check }) => check === 'equity_identity')).toMatchObject({ expected: held, found: held })
+
+        // A repeat load: the same figure leaves it void; another figure or another code asks a person.
+        await preliveAgain(centre)
+        const repeat = await load(files, centre)
+        expect(writesOf(repeat.result)).toBe(0)
+        const kept = await voucherOf(centre)
+        expect(kept.voucher.voidedAt).not.toBeNull()
+        expect(kept.heldMinor).toBe(0)
+        expect(await equityOf(centre)).toBe(held)
+        const figure = await checked(centre, {
+          ...files,
+          gift_vouchers: vouchers('V1,P-V,Fake-Stary-kod-1234,1000.00,500.00,2031-12-31', OPEN_ENDED),
+        })
+        expect(figure.codesOf('gift_vouchers', 'V1')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
+        const code = await checked(centre, {
+          ...files,
+          gift_vouchers: vouchers('V1,P-V,JINY-KOD-0001,1000.00,600.00,2031-12-31', OPEN_ENDED),
+        })
+        expect(code.codesOf('gift_vouchers', 'V1')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
+        // The same code under a new id can't bring the money back either.
+        const newId = await checked(centre, {
+          ...files,
+          gift_vouchers: vouchers('V9,P-V,Fake-Stary-kod-1234,1000.00,600.00,2031-12-31', OPEN_ENDED),
+        })
+        expect(newId.codesOf('gift_vouchers', 'V9')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
+
+        // One open-ended voucher kept Poukazy on for ever; voided, the module can go.
+        const modules = `/${PLATFORM_TAG}/${CENTRES_PATH}/${centre.id}/${MODULES_PATH}/vouchers`
+        const asPlatform = { Host: platformHost, ...platformAdminToken() }
+        const live = await request(server()).put(modules).set(asPlatform).send({ enabled: false })
+        expect([live.status, live.body.code, live.body.details]).toEqual([409, 'MODULE_LIVE', ['live_vouchers:1']])
+        await open(centre)
+        await sendVoid(centre, 'vouchers', openEnded.id).expect(204)
+        await request(server()).put(modules).set(asPlatform).send({ enabled: false }).expect(200)
+      }, 600_000)
+
+      it('a pass: with a value, with none, and used up; verify agrees, it can’t be drawn, a repeat load does not revive it', async () => {
+        const NO_VALUE = 'PN,P-PASS,L,SQ,2029-10-01,2031-09-30,,5,60,'
+        const USED_UP = 'PU,P-PASS,L,SA,2029-10-01,2031-09-30,10,0,60,'
+        const files = { passes: passes(SQUASH_PASS, NO_VALUE, USED_UP) }
+        const { centre, batchId } = await load(files)
+        await open(centre)
+        const { pass } = await passOf(centre)
+        const { pass: noValue } = await passOf(centre, 'PN')
+        const { pass: usedUp } = await passOf(centre, 'PU')
+        const equity = await equityOf(centre)
+
+        expect((await holdingsOf(centre, 'K')).passes).toEqual([
+          expect.objectContaining({ importedVoidable: true, refundable: false }),
+        ])
+        expect((await preview(centre, 'passes', pass.id).expect(200)).body).toEqual({
+          refundableMinor: VALUE_OF_PASS,
+          refundSplit: NO_SPLIT,
+        })
+        expect((await preview(centre, 'passes', noValue.id).expect(200)).body.refundableMinor).toBe(0)
+
+        await sendVoid(centre, 'passes', pass.id).expect(204)
+        const state = await passOf(centre)
+        expect(state.pass.voidedAt).not.toBeNull()
+        expect(state.remaining).toEqual([0])
+        expect(state.heldMinor).toBe(0)
+        expect(state.entries.at(-1)?.transaction).toEqual({ kind: 'order_adjustment', actorKind: 'staff' })
+        expect(await equityOf(centre)).toBe(equity - VALUE_OF_PASS)
+        expect(await auditOf(centre, 'Pass', pass.id)).toEqual([
+          {
+            actorKind: 'staff',
+            newValues: expect.objectContaining({ action: 'voided', amountMinor: VALUE_OF_PASS, reason: 'other' }),
+          },
+        ])
+
+        // No account at all: it ends, and nothing posts.
+        await sendVoid(centre, 'passes', noValue.id).expect(204)
+        const none = await passOf(centre, 'PN')
+        expect(none.remaining).toEqual([0])
+        expect(none.entries).toEqual([])
+        const nothing = await sendVoid(centre, 'passes', usedUp.id)
+        expect([nothing.status, nothing.body.code]).toEqual([409, 'HOLDING_NOT_REFUNDABLE'])
+
+        const allowance = state.pass.allowances[0]?.id ?? ''
+        const drawn = await drawAtDesk(centre, allowance, pass.id)
+        expect([drawn.status, drawn.body.code]).toEqual([409, 'HOLDING_VOID'])
+
+        jest.useRealTimers()
+        expect(differing((await harness.verify(batchId)).lines)).toEqual([])
+
+        await preliveAgain(centre)
+        const repeat = await load(files, centre)
+        expect(writesOf(repeat.result)).toBe(0)
+        const kept = await passOf(centre)
+        expect(kept.pass.voidedAt).not.toBeNull()
+        expect(kept.remaining).toEqual([0])
+        expect(kept.heldMinor).toBe(0)
+        const changed = await checked(centre, {
+          passes: passes('PS,P-PASS,K,SQ,2029-10-01,2031-09-30,10,9,60,225.00', NO_VALUE, USED_UP),
+        })
+        expect(changed.codesOf('passes', 'PS')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
+      }, 600_000)
+
+      it('a pass with a use on a booking still to come refuses as a sold one, until that use is back', async () => {
+        const { centre } = await load({
+          passes: passes(SQUASH_PASS),
+          bookings: bookingsCsv({
+            id: 'B1',
+            customer_id: 'K',
+            resource_id: 'K4',
+            activity_id: 'SQ',
+            starts_at: '2030-03-26T10:00',
+            ends_at: '2030-03-26T11:00',
+            status: 'upcoming',
+            amount: '300.00',
+            paid_amount: '0.00',
+            created_at: '2029-12-01T09:00',
+          }),
+        })
+        await open(centre)
+        const { pass } = await passOf(centre)
+        const booking = await bookingOf(db, centre.id, 'B1')
+        const applied = centreUrl(centre.slug, `/${RECEPTION_PATH}/${BOOKINGS_PATH}/${booking.id}/${PASS_PATH}`)
+        await request(server()).post(applied).set(staff()).send({ passId: pass.id, expectedUses: 1 }).expect(200)
+
+        const read = await preview(centre, 'passes', pass.id)
+        expect([read.status, read.body.code, read.body.details]).toEqual([409, 'PASS_HAS_UPCOMING_USES', [booking.id]])
+        const refused = await sendVoid(centre, 'passes', pass.id)
+        expect([refused.status, refused.body.code, refused.body.details]).toEqual([
+          409,
+          'PASS_HAS_UPCOMING_USES',
+          [booking.id],
+        ])
+        expect((await passOf(centre)).pass.voidedAt).toBeNull()
+
+        await request(server()).delete(applied).set(staff()).expect(200)
+        await sendVoid(centre, 'passes', pass.id).expect(204)
+        expect((await passOf(centre)).heldMinor).toBe(0)
+      }, 300_000)
+
+      it('a membership: its group row goes with it and no amount is asked; a repeat load does not revive it', async () => {
+        const memberships = csv(MEMBERSHIP_HEADER, 'M1,P-CLEN,K,2029-09-01,2031-08-31')
+        const { centre, batchId } = await load({ memberships })
+        await open(centre)
+        const id = await targetOf(centre, 'membership', 'M1')
+        const rows = () =>
+          onCentre(centre, (tx) =>
+            tx.customerGroupMembership.findMany({ where: { centreId: centre.id, membershipId: id } }),
+          )
+        const equity = await equityOf(centre)
+        expect((await holdingsOf(centre, 'K')).memberships).toEqual([
+          expect.objectContaining({ importedVoidable: true }),
+        ])
+        expect((await preview(centre, 'memberships', id).expect(200)).body).toEqual({
+          refundableMinor: 0,
+          refundSplit: NO_SPLIT,
+        })
+
+        await sendVoid(centre, 'memberships', id).expect(204)
+
+        const membership = await onCentre(centre, (tx) => tx.membership.findUniqueOrThrow({ where: { id } }))
+        expect(membership.voidedAt).not.toBeNull()
+        expect((await rows())[0]?.revokedAt).not.toBeNull()
+        expect(await equityOf(centre)).toBe(equity)
+        expect(await auditOf(centre, 'Membership', id)).toEqual([
+          { actorKind: 'staff', newValues: expect.objectContaining({ amountMinor: 0, reason: 'other' }) },
+        ])
+        jest.useRealTimers()
+        expect(differing((await harness.verify(batchId)).lines)).toEqual([])
+
+        await preliveAgain(centre)
+        await load({ memberships }, centre)
+        const kept = await onCentre(centre, (tx) => tx.membership.findUniqueOrThrow({ where: { id } }))
+        expect(kept.voidedAt).not.toBeNull()
+        expect((await rows())[0]?.revokedAt).not.toBeNull()
+        // Another end says the old system still has it: a person hears, and it doesn't quietly move a dead row.
+        const later = await checked(centre, {
+          memberships: csv(MEMBERSHIP_HEADER, 'M1,P-CLEN,K,2029-09-01,2031-12-31'),
+        })
+        expect(later.codesOf('memberships', 'M1')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
+      }, 600_000)
+
+      it('a membership’s group row is that membership’s: not revocable alone, not recomputed, shown so on the card', async () => {
+        const { centre } = await load({ memberships: csv(MEMBERSHIP_HEADER, 'M1,P-CLEN,K,2029-09-01,2031-08-31') })
+        await open(centre)
+        const { id: profileId } = await profileOf(db, centre.id, 'K')
+        const row = await onCentre(centre, (tx) =>
+          tx.customerGroupMembership.findFirstOrThrow({ where: { centreId: centre.id, customerProfileId: profileId } }),
+        )
+        expect([row.source, row.membershipId]).toEqual(['imported', expect.any(String)])
+
+        const revoke = await request(server())
+          .post(centreUrl(centre.slug, `/customers/${profileId}/group-memberships/${String(row.id)}/revoke`))
+          .set(staff())
+        expect([revoke.status, revoke.body.code]).toEqual([409, 'GROUP_MEMBERSHIP_MANAGED'])
+        expect(
+          (
+            await onCentre(centre, (tx) =>
+              tx.customerGroupMembership.findUniqueOrThrow({ where: { id: row.id }, select: { revokedAt: true } }),
+            )
+          ).revokedAt,
+        ).toBeNull()
+
+        const card = await request(server())
+          .get(centreUrl(centre.slug, `/customers/${profileId}/card`))
+          .set(staff())
+          .expect(200)
+        expect(card.body.groups).toEqual([
+          expect.objectContaining({ id: row.id, source: 'imported', revocable: false }),
+        ])
+
+        // A membership's group states no validity of its own, so this rule would give every row no end at all.
+        await request(server())
+          .patch(centreUrl(centre.slug, `/pricing/customer-groups/${row.groupId}`))
+          .set(staff())
+          .send({
+            validity: { kind: 'permanent', untilDate: null, untilMmdd: null, months: null },
+            applyToExisting: true,
+          })
+          .expect(200)
+        const after = await onCentre(centre, (tx) =>
+          tx.customerGroupMembership.findUniqueOrThrow({ where: { id: row.id }, select: { validUntil: true } }),
+        )
+        expect(after.validUntil).toEqual(row.validUntil)
+      }, 300_000)
+    })
   })
 
   describe('erasure and merge', () => {

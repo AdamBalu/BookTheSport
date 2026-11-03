@@ -5,7 +5,14 @@ import { LocalDate, localPartsOf, subtractMonths, toLocalDate } from '../../cata
 import { ProductKindEnum } from '../catalogue/products.enum'
 import { periodMonthsOf } from '../memberships/membership-dates'
 import { SoldProduct } from '../sales/sold-product'
-import { HoldingMembershipDto, HoldingPassDto, HoldingsDto, HoldingVoucherDto, ShopProductDto } from './holdings.dto'
+import {
+  HoldingMembershipDto,
+  HoldingPassDto,
+  HoldingsDto,
+  HoldingVoucherDto,
+  ImportedVoucherDto,
+  ShopProductDto,
+} from './holdings.dto'
 import { HoldingMembershipStateEnum, HoldingPassStateEnum, HoldingVoucherStateEnum } from './holdings.enum'
 
 /** What a card shows of a pass: the name as sold is its line's label; a free-time pass has no line. */
@@ -114,6 +121,16 @@ export class HoldingsMapper {
     return this.placeVoucher(voucher, clock).dto
   }
 
+  mapImportedVoucherToDto(voucher: HeldVoucher, remainingMinor: number): ImportedVoucherDto {
+    return {
+      id: voucher.id,
+      name: nameOf(voucher),
+      last4: voucher.codeLast4,
+      remainingMinor,
+      validUntil: dateOrNull(voucher.validUntil),
+    }
+  }
+
   mapShopProductToDto(
     product: SoldProduct,
     extra: {
@@ -185,6 +202,11 @@ export class HoldingsMapper {
           pass.membershipId === null &&
           pass.orderLineId !== null &&
           (passBalances.get(pass.id) ?? 0) > 0,
+        importedVoidable:
+          pass.voidedAt === null &&
+          pass.membershipId === null &&
+          pass.orderLineId === null &&
+          ((passBalances.get(pass.id) ?? 0) > 0 || !usedUp),
         allowances,
       },
       live: state === HoldingPassStateEnum.USABLE || state === HoldingPassStateEnum.UPCOMING,
@@ -223,6 +245,7 @@ export class HoldingsMapper {
         freeMinutes: membership.freeMinutesPerPeriod,
         renewProductId:
           state !== HoldingMembershipStateEnum.VOID && renewable(membership.productId) ? membership.productId : null,
+        importedVoidable: membership.voidedAt === null && membership.orderLineId === null,
       },
       live,
       end: membership.voidedAt ? localPartsOf(membership.voidedAt, tz).date : endsOn,

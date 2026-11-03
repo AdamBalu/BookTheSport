@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-02 — centre-modules
+Last updated: 2026-11-03 — holding-voids
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -356,7 +356,7 @@ erDiagram
     uuid groupId FK
     uuid customerProfileId FK
     uuid grantedByStaffId FK "nullable; staff who granted or verified at the desk"
-    uuid membershipId FK "nullable; the sold membership that grants this row"
+    uuid membershipId FK "nullable; the membership that manages this row, sold or imported"
     GroupMembershipSource source
     date validFrom
     date validUntil "nullable = permanent; no overlap per profile and group"

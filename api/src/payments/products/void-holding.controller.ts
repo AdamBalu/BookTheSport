@@ -3,6 +3,7 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
@@ -19,11 +20,18 @@ import {
   PASS_VOID_PATH,
   PAYMENTS_TAG,
   RECEPTION_PATH,
+  VOID_IMPORTED_PATH,
   VOID_PREVIEW_PATH,
   VOUCHER_VOID_PATH,
 } from '../config'
 import { RefundDto } from '../refunds/refunds.dto'
-import { VoidHoldingDto, VoidMembershipDto, VoidPreviewDto, VoidPreviewQuery } from './void-holding.dto'
+import {
+  VoidHoldingDto,
+  VoidImportedDto,
+  VoidMembershipDto,
+  VoidPreviewDto,
+  VoidPreviewQuery,
+} from './void-holding.dto'
 import { VoidHoldingService } from './void-holding.service'
 
 /** "Vrátit a zrušit" on the customer card (passes design §7, §8.4): reception plus the Refund permission (`assertMayRefund`). */
@@ -62,6 +70,31 @@ export class VoidHoldingController {
     @Body() body: VoidMembershipDto,
   ): Promise<RefundDto[]> {
     return this.voids.voidMembership(id, body)
+  }
+
+  @Post(`${PASS_VOID_PATH}/${VOID_IMPORTED_PATH}`)
+  @ApiNoContentResponse()
+  @HttpCode(204)
+  voidImportedPass(@Param('passId', ParseUUIDPipe) id: string, @Body() body: VoidImportedDto): Promise<void> {
+    return this.voids.voidImported({ kind: 'pass', id }, body)
+  }
+
+  @Needs.all(CentreModuleEnum.VOUCHERS)
+  @Post(`${VOUCHER_VOID_PATH}/${VOID_IMPORTED_PATH}`)
+  @ApiNoContentResponse()
+  @HttpCode(204)
+  voidImportedVoucher(@Param('voucherId', ParseUUIDPipe) id: string, @Body() body: VoidImportedDto): Promise<void> {
+    return this.voids.voidImported({ kind: 'voucher', id }, body)
+  }
+
+  @Post(`${MEMBERSHIP_VOID_PATH}/${VOID_IMPORTED_PATH}`)
+  @ApiNoContentResponse()
+  @HttpCode(204)
+  voidImportedMembership(
+    @Param('membershipId', ParseUUIDPipe) id: string,
+    @Body() body: VoidImportedDto,
+  ): Promise<void> {
+    return this.voids.voidImported({ kind: 'membership', id }, body)
   }
 
   @Get(`${PASS_VOID_PATH}/${VOID_PREVIEW_PATH}`)

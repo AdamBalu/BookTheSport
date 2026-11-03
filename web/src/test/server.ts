@@ -13,6 +13,7 @@ import { noActivities } from './mocks/booking.mock'
 import { rulesWithCheckInOn } from './mocks/bookingRules.mock'
 import { noArrivals } from './mocks/checkIn.mock'
 import { noUnresolved } from './mocks/checkInCards.mock'
+import { noImportedVouchers } from './mocks/holdings.mock'
 import { walletHandler } from './mocks/payments.mock'
 import { noOpeningHours } from './mocks/publicOpeningHours.mock'
 
@@ -25,6 +26,7 @@ export const server = setupServer(
   rulesWithCheckInOn,
   noArrivals,
   noUnresolved,
+  noImportedVouchers,
   walletHandler(false),
   ...getOpeningHoursMock(),
   ...getPlatformMock(),

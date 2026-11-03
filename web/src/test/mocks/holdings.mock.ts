@@ -16,6 +16,7 @@ import type {
   RecordProductSaleDto,
   ShopProductDto,
   VoidHoldingDto,
+  VoidImportedDto,
   VoidMembershipDto,
   VoidPreviewDto,
 } from 'src/api/model'
@@ -42,6 +43,7 @@ export const mix8: HoldingPassDto = {
   state: 'usable',
   fromMembership: false,
   refundable: true,
+  importedVoidable: false,
   allowances: [
     squashUses,
     {
@@ -74,6 +76,7 @@ export const yearly: HoldingMembershipDto = {
   horizonDays: 21,
   freeMinutes: null,
   renewProductId: null,
+  importedVoidable: false,
 }
 
 export const voucher1000: HoldingVoucherDto = {
@@ -153,11 +156,20 @@ type Seen = {
   draws: DrawPassReqDto[]
   adjusts: AdjustPassReqDto[]
   voids: (VoidHoldingDto | VoidMembershipDto)[]
+  importedVoids: VoidImportedDto[]
   voidPaths: string[]
   previews: string[]
 }
 
-export const seenHoldings = (): Seen => ({ sales: [], draws: [], adjusts: [], voids: [], voidPaths: [], previews: [] })
+export const seenHoldings = (): Seen => ({
+  sales: [],
+  draws: [],
+  adjusts: [],
+  voids: [],
+  importedVoids: [],
+  voidPaths: [],
+  previews: [],
+})
 
 type HoldingsScenario = {
   holdings?: () => HoldingsDto
@@ -174,6 +186,11 @@ export const voidPreviewOf = (refundableMinor: number, cashMinor = refundableMin
   refundableMinor,
   refundSplit: { gatewayMinor: 0, cashMinor, terminalMinor: 0, creditMinor: 0 },
 })
+
+// The customers list asks whether the old system left vouchers; most scenarios have none.
+export const noImportedVouchers = http.get(`${API}/vouchers/imported`, () =>
+  HttpResponse.json({ data: [], pageSize: 20, pageNumber: 0, pageCount: 0, total: 0 }),
+)
 
 export const holdingsHandlers = ({
   holdings = () => noHoldings,
@@ -211,6 +228,13 @@ export const holdingsHandlers = ({
     seen?.previews.push(new URL(request.url).pathname + new URL(request.url).search)
     const answer = voidPreview()
     return isRefusal(answer) ? failure(answer.status, answer.code, answer.details) : HttpResponse.json(answer)
+  }),
+  http.post(`${API}/:kind/:id/void/imported`, async ({ request }) => {
+    if (!isAuthorized(request)) return unauthorized()
+    seen?.voidPaths.push(new URL(request.url).pathname)
+    seen?.importedVoids.push((await request.json()) as VoidImportedDto)
+    const refused = voidWrite()
+    return refused ? failure(refused.status, refused.code, refused.details) : new HttpResponse(null, { status: 204 })
   }),
   http.post(`${API}/:kind/:id/void`, async ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()

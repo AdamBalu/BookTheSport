@@ -28,9 +28,10 @@ import { useVoidHolding, type VoidRefusal } from './useVoidHolding'
 
 import type { VoidTarget } from './holdingDialog'
 
+// A voucher from the old system is nobody's: no customer, and no name in the title.
 type VoidHoldingDialogProps = {
-  customerId: string
-  customerName: string
+  customerId: string | null
+  customerName?: string
   target: VoidTarget | null
   onClose: () => void
 }
@@ -54,7 +55,13 @@ const Body = ({ open, customerId, customerName, target, onClose }: BodyProps) =>
   const refresh = useHoldingsRefresh(customerId)
   const beat = useConfirmBeat()
   const holding = useVoidHolding({ target, open, allowed })
-  const choice = useRefundChoice({ target: 'original_method', creditAllowed: true, closure: false })
+  const imported = target.imported === true
+  const choice = useRefundChoice({
+    target: 'original_method',
+    creditAllowed: !imported,
+    closure: false,
+    reasonOnly: imported,
+  })
   const refusal = allowed ? holding.refusal : ({ why: 'denied' } as const)
   const membership = target.kind === 'membership'
   const finished = refusal !== null
@@ -72,6 +79,13 @@ const Body = ({ open, customerId, customerName, target, onClose }: BodyProps) =>
       )
     if (holding.reading.isError)
       return <WarnNote>{t(errorMessageKey(holding.reading.error, 'holdings.void.loadFailed'))}</WarnNote>
+    if (imported)
+      return (
+        <>
+          <Typography variant="body1">{t('holdings.void.importedSentence')}</Typography>
+          <RefundFields amountMinor={0} split={null} creditAllowed={false} choice={choice} noTotal reasonOnly />
+        </>
+      )
     return (
       <>
         <Typography variant="body1" className="tnum">
@@ -98,15 +112,18 @@ const Body = ({ open, customerId, customerName, target, onClose }: BodyProps) =>
       </>
     )
   }
+  const title = t(imported ? 'holdings.void.importedTitle' : 'holdings.void.title')
   return (
     <AppDialog
       open={open}
       onClose={onClose}
-      title={t('holdings.void.title')}
+      title={title}
       titleNote={
-        <Typography variant="caption" component="span">
-          {customerName}
-        </Typography>
+        customerName === undefined ? undefined : (
+          <Typography variant="caption" component="span">
+            {customerName}
+          </Typography>
+        )
       }
       onSubmit={(event) => {
         event.preventDefault()
@@ -125,8 +142,8 @@ const Body = ({ open, customerId, customerName, target, onClose }: BodyProps) =>
           })
         })
       }}
-      submitLabel={t('holdings.void.title')}
-      doneLabel={t('holdings.void.done')}
+      submitLabel={title}
+      doneLabel={t(imported ? 'holdings.void.importedDone' : 'holdings.void.done')}
       done={beat.done}
       submitting={holding.saving}
       submitDisabled={!holding.canSubmit}

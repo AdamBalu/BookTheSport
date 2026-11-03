@@ -422,7 +422,7 @@ export class CustomerGroupsService {
   }
 
   /**
-   * The memberships of the group valid today that no pass grants (pricing design §5), each with its recomputed
+   * The memberships of the group valid today that no membership manages, sold or imported (pricing design §5), each with its recomputed
    * `validUntil` = `defaultValidUntil(rule, validFrom)`; for `document` the current one (it cannot be recomputed).
    */
   private async recomputeSelection(groupId: string, rule: GroupValidityRule): Promise<Recomputed[]> {
@@ -430,6 +430,7 @@ export class CustomerGroupsService {
       where: {
         groupId,
         source: { not: GroupMembershipSource.membership },
+        membershipId: null,
         ...validOn(this.scope.today(), new Date()),
       },
       select: { id: true, customerProfileId: true, validFrom: true, validUntil: true, revokedAt: true },

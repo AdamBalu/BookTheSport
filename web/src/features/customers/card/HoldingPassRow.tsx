@@ -76,8 +76,9 @@ export const HoldingPassRow = ({ card, pass, onDialog }: HoldingPassRowProps) =>
       {moduleOn && (
         <HoldingMenu
           name={pass.name}
+          imported={pass.importedVoidable}
           onVoid={
-            pass.refundable && !pass.fromMembership
+            (pass.refundable || pass.importedVoidable) && !pass.fromMembership
               ? () => {
                   onDialog({
                     kind: 'void',
@@ -85,6 +86,7 @@ export const HoldingPassRow = ({ card, pass, onDialog }: HoldingPassRowProps) =>
                       kind: 'pass',
                       id: pass.id,
                       line: t('holdings.void.passLine', { name: pass.name, remaining, granted }),
+                      imported: pass.importedVoidable,
                     },
                   })
                 }

@@ -98,7 +98,7 @@ const membership = (
   validUntil: string | null,
   group = STUDENTI,
   id = MEMBERSHIP_ID,
-): DocumentMembership => ({ id, ...group, source, validFrom, validUntil })
+): DocumentMembership => ({ id, ...group, source, membershipId: null, validFrom, validUntil })
 
 /** Check-in design §2.2, §2.3, §2.6: pure, no database. */
 describe('check-in rules (check-in T2)', () => {
@@ -306,10 +306,20 @@ describe('check-in rules (check-in T2)', () => {
         membership('customer_claimed', '2026-09-01', '2027-06-30', STUDENTI, 10),
       ]
       const managed = membership('membership', '2025-01-01', '2026-06-30', STUDENTI, 11)
-      const findings = await probe<{ reasons: CheckInReason[] }>('document', [[older, latest], claims, [managed]])
+      const importedMember = {
+        ...membership('imported', '2025-01-01', '2026-06-30', STUDENTI, 12),
+        membershipId: 'ab000000-0000-4000-8000-000000000001',
+      }
+      const findings = await probe<{ reasons: CheckInReason[] }>('document', [
+        [older, latest],
+        claims,
+        [managed],
+        [importedMember],
+      ])
       expect(findings.map(({ reasons }) => reasons.map(({ kind, membershipId }) => ({ kind, membershipId })))).toEqual([
         [{ kind: 'document_expired', membershipId: 8 }],
         [{ kind: 'document_unverified', membershipId: 10 }],
+        [{ kind: 'document_expired', membershipId: null }],
         [{ kind: 'document_expired', membershipId: null }],
       ])
     })

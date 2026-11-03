@@ -39,10 +39,16 @@ export const HoldingMembershipRow = ({ membership, onDialog }: HoldingMembership
       {moduleOn && (
         <HoldingMenu
           name={membership.name}
+          imported={membership.importedVoidable}
           onVoid={() => {
             onDialog({
               kind: 'void',
-              target: { kind: 'membership', id: membership.id, line: `${membership.name} · ${until}` },
+              target: {
+                kind: 'membership',
+                id: membership.id,
+                line: `${membership.name} · ${until}`,
+                imported: membership.importedVoidable,
+              },
             })
           }}
         />

@@ -2981,6 +2981,11 @@
     }
   },
   "customersList": {
+    "importedVouchers": {
+      "title": "Vouchers from the previous system ({{count, number}})",
+      "last4": "Last 4 characters of the code",
+      "none": "No voucher with these characters."
+    },
     "total_one": "{{count, number}} customer",
     "total_other": "{{count, number}} customers",
     "group": {
@@ -4848,6 +4853,9 @@
     },
     "void": {
       "title": "Refund and void",
+      "importedTitle": "End with no refund",
+      "importedDone": "Ended",
+      "importedSentence": "This ends the item and returns no money. Any money settlement is handled outside this system.",
       "done": "Refunded",
       "passLine": "{{name}} · {{remaining}} of {{granted}} uses",
       "passSentence": "{{amount}} goes back and the remaining uses lapse.",

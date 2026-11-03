@@ -222,6 +222,73 @@ describe('the holdings on the customer card (G-V9)', () => {
     )
   })
 
+  describe('the void of something from the old system (G-V15)', () => {
+    const imported = { ...squash10, refundable: false, importedVoidable: true }
+
+    it('a pass: says no money comes back, asks only why, and writes nothing about money', async () => {
+      const { seen, user } = open({
+        canRefund: true,
+        holdings: () => ({ ...noHoldings, passes: [imported] }),
+        voidPreview: () => voidPreviewOf(0, 0),
+      })
+      await openMenu(user, 'Squash 10×')
+      await user.click(await screen.findByRole('menuitem', { name: 'End with no refund' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'End with no refund' }))
+
+      expect(
+        await inside.findByText(
+          'This ends the item and returns no money. Any money settlement is handled outside this system.',
+        ),
+      ).toBeInTheDocument()
+      expect(inside.queryByRole('group', { name: 'Refund to' })).not.toBeInTheDocument()
+      expect(inside.queryByText(/goes back/)).not.toBeInTheDocument()
+
+      await user.click(inside.getByRole('button', { name: 'End with no refund' }))
+      expect(await inside.findByText('Choose a reason for the refund.')).toBeInTheDocument()
+      await user.click(inside.getByRole('button', { name: /^Reason/ }))
+      await user.click(await screen.findByRole('option', { name: 'Other reason' }))
+      expect(inside.queryByRole('textbox', { name: /Note/ })).not.toBeInTheDocument()
+      await user.click(inside.getByRole('button', { name: 'End with no refund' }))
+      await waitFor(() => {
+        expect(seen.importedVoids).toEqual([{ reason: 'other' }])
+      })
+      expect(seen.voidPaths[0]).toBe(`/api/reception/passes/${squash10.id}/void/imported`)
+      expect(seen.voids).toEqual([])
+    })
+
+    it('a membership: no amount to type', async () => {
+      const { seen, user } = open({
+        canRefund: true,
+        holdings: () => ({ ...noHoldings, memberships: [{ ...yearly, importedVoidable: true }] }),
+        voidPreview: () => voidPreviewOf(0, 0),
+      })
+      await openMenu(user, yearly.name)
+      await user.click(await screen.findByRole('menuitem', { name: 'End with no refund' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'End with no refund' }))
+      await inside.findByText(/returns no money/)
+      expect(inside.queryByRole('textbox', { name: 'Refund' })).not.toBeInTheDocument()
+      await user.click(inside.getByRole('button', { name: /^Reason/ }))
+      await user.click(await screen.findByRole('option', { name: 'Customer request' }))
+      await user.click(inside.getByRole('button', { name: 'End with no refund' }))
+      await waitFor(() => {
+        expect(seen.voidPaths[0]).toBe(`/api/reception/memberships/${yearly.id}/void/imported`)
+      })
+    })
+
+    it('a pass with a use still to come reads as a sold one does', async () => {
+      const { user } = open({
+        canRefund: true,
+        holdings: () => ({ ...noHoldings, passes: [imported] }),
+        voidPreview: () => ({ status: 409, code: 'PASS_HAS_UPCOMING_USES', details: [BOOKING_ID] }),
+      })
+      await openMenu(user, 'Squash 10×')
+      await user.click(await screen.findByRole('menuitem', { name: 'End with no refund' }))
+      const inside = within(await screen.findByRole('dialog', { name: 'End with no refund' }))
+      expect(await inside.findByText(/uses on bookings not yet played/)).toBeInTheDocument()
+      expect(inside.queryByRole('button', { name: 'End with no refund' })).not.toBeInTheDocument()
+    })
+  })
+
   describe('the void (G-V9)', () => {
     it('without the permission refuses as refunds do: no preview read, no way to confirm', async () => {
       const { seen, user } = open({ holdings: () => ({ ...noHoldings, passes: [squash10] }) })

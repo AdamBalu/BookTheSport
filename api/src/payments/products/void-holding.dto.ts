@@ -1,8 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { IsInt, IsUUID, Min } from 'class-validator'
+import { IsIn, IsInt, IsUUID, Min } from 'class-validator'
 
-import { RefundChoiceDto } from '../../common/dto/refund-choice.dto'
+import { RefundChoiceDto, STAFF_REFUND_REASONS } from '../../common/dto/refund-choice.dto'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 
 /** `POST /reception/passes/:id/void`, `/vouchers/:id/void` (passes design §7): the amount is what the holding still has. */
@@ -18,6 +18,16 @@ export class VoidMembershipDto extends VoidHoldingDto {
   @IsInt()
   @Min(1)
   amountMinor: number
+}
+
+/**
+ * `POST /reception/.../:id/void/imported` (passes design §8.4): no money moves, so there is nowhere to send it, and no
+ * `Refund` to hold a note: the reason is a code, which the audit line keeps.
+ */
+export class VoidImportedDto {
+  @ApiProperty({ enum: STAFF_REFUND_REASONS, enumName: 'StaffRefundReason' })
+  @IsIn(STAFF_REFUND_REASONS)
+  reason: (typeof STAFF_REFUND_REASONS)[number]
 }
 
 /** A membership's preview takes the amount entered; without one it reads the whole of what can go back. */
