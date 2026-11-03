@@ -16,6 +16,7 @@ type FieldSaveStatusProps = {
   status: FieldSaveState
   onAction?: () => void
   place?: FieldSavePlace
+  insideButton?: boolean
 }
 
 // screen-component-field-save: the status of a control that saves on its own, placed around a positioned parent
@@ -23,7 +24,9 @@ type FieldSaveStatusProps = {
 // tooltip; the live region reads the state to screen readers. Without an
 // error it is an inert, hidden button, so it never keeps focus: not when the X goes away under it (a retry), and not
 // when a Tab out of the corrected field lands on it, because that blur has already taken the error away.
-export const FieldSaveStatus = ({ status, onAction, place = 'beside' }: FieldSaveStatusProps) => {
+// insideButton: the status of a row that is itself the button (no X of its own), so the mark is a span, as HTML
+// allows no button inside a button.
+export const FieldSaveStatus = ({ status, onAction, place = 'beside', insideButton = false }: FieldSaveStatusProps) => {
   const { t } = useTranslation()
   const error = status.state === 'error' ? status.error : null
   const hit = useRef<HTMLButtonElement>(null)
@@ -64,6 +67,7 @@ export const FieldSaveStatus = ({ status, onAction, place = 'beside' }: FieldSav
       >
         <Hit
           ref={hit}
+          {...(insideButton && { component: 'span', nativeButton: false, role: 'presentation' })}
           aria-label={error ? t(`components.fieldSave.action.${error.action}`) : undefined}
           aria-hidden={error ? undefined : true}
           tabIndex={error ? 0 : -1}

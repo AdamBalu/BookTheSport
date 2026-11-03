@@ -53,7 +53,7 @@ export const MyDataSection = () => {
           <DownloadIcon />
           <Grow>{t('account.data.download')}</Grow>
           <RowStatus>
-            <FieldSaveStatus status={downloading ? SAVING : IDLE} />
+            <FieldSaveStatus status={downloading ? SAVING : IDLE} insideButton />
           </RowStatus>
         </ListRowButton>
         <ListRowButton onClick={() => void signOut()}>

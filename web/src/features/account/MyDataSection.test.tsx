@@ -107,6 +107,8 @@ describe('MyDataSection', () => {
 
     await user.click(row)
     expect(row).toHaveAttribute('aria-busy', 'true')
+    expect(within(row).getByRole('status')).toHaveTextContent('Saving…')
+    expect(within(row).queryByRole('button', { hidden: true })).not.toBeInTheDocument()
     open()
 
     await waitFor(() => {
