@@ -444,11 +444,12 @@ export const spotCheckIds = async (tx: TenantTx, { batchId }: { batchId: string 
     AND c.normalized->>'anonymised_at' IS NULL AND c.normalized->>'_duplicate_of' IS NULL`
   const holding = (file: string, where: string): Promise<{ id: string }[]> =>
     tx.$queryRawUnsafe(
+      // G1: IN, not a correlated EXISTS, so the holders are read once and hashed: the EXISTS read the whole file per customer, over
+      // 30 min for 20 000 customers and 500 000 bookings.
       `SELECT c.external_id AS id FROM ${STAGING} c
-       WHERE ${person} AND EXISTS (
-         SELECT 1 FROM ${STAGING} r
-         WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan IN ('create', 'adopt', 'update', 'unchanged')
-           AND r.normalized->>'customer_id' = c.external_id AND ${where})
+       WHERE ${person} AND c.external_id IN (
+         SELECT r.normalized->>'customer_id' FROM ${STAGING} r
+         WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan IN ('create', 'adopt', 'update', 'unchanged') AND ${where})
        ORDER BY random() LIMIT ${String(SPOT_CHECK_PER_KIND)}`,
       batchId,
     )
