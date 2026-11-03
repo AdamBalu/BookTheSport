@@ -10,7 +10,7 @@ import {
   useCustomerDuplicatesGetAll,
 } from 'src/api/endpoints/customer-desk/customer-desk'
 import { Button } from 'src/components/Button'
-import { UsersIcon } from 'src/components/icons/icons'
+import { MergeIcon } from 'src/components/icons/icons'
 import { PaperButton } from 'src/components/PaperButton'
 import { errorMessageKey } from 'src/utils/apiError'
 import { formatPhone } from 'src/utils/phone'
@@ -60,7 +60,7 @@ export const DuplicatesBanner = ({ onMerge }: { onMerge: (pair: DuplicatePairDto
 
   return (
     <Banner tone="warning" role="region" aria-label={t('customersList.duplicates.label')}>
-      <UsersIcon />
+      <MergeIcon />
       <BannerText>
         <Typography variant="subtitle1">
           {t('customersList.duplicates.title', { count: duplicates.data.total })}

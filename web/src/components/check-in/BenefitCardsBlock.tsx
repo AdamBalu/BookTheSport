@@ -5,7 +5,7 @@ import { Typography } from '@mui/material'
 import { useMoney } from 'src/centre/useMoney'
 import { MoneyLine, Rule } from 'src/components/booking-fees/FeeDialogParts.styles'
 import { FieldFrame } from 'src/components/form/FieldFrame'
-import { TicketIcon } from 'src/components/icons/icons'
+import { BenefitCardIcon } from 'src/components/icons/icons'
 import { NumberGlide } from 'src/components/motion/NumberGlide'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { Stepper } from 'src/components/Stepper'
@@ -65,7 +65,7 @@ const GroupHead = ({ group }: { group: CardGroup }) => {
   const { t } = useTranslation()
   return (
     <RowHead>
-      <TicketIcon />
+      <BenefitCardIcon />
       <div className="grow">
         <Typography variant="subtitle1" className="tnum">
           {group.declared > 0
@@ -89,7 +89,7 @@ const ProviderPick = ({ picking, cards }: { picking: NonNullable<CardGroup['pick
         sheetTitle={t('checkIn.benefit.provider')}
         placeholder={t('checkIn.benefit.pick')}
         field
-        icon={<TicketIcon />}
+        icon={<BenefitCardIcon />}
         value={picking.providerId}
         options={picking.entry.offers.map((offer) => ({
           value: offer.providerId,

@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 
 import { useCentre } from 'src/centre/useCentre'
 import { DangerTextButton } from 'src/components/DangerTextButton'
-import { BenefitCardIcon, EditIcon } from 'src/components/icons/icons'
+import { CardIcon, EditIcon } from 'src/components/icons/icons'
 import { PaperButton } from 'src/components/PaperButton'
 import { ReadRow } from 'src/components/ReadRow'
 import { StackCard } from 'src/components/StackCard'
@@ -40,7 +40,7 @@ export const GatewayCard = ({ gateway, companyComplete }: GatewayCardProps) => {
   return (
     <StackCard component="section" aria-label={t('company.gateway.title')}>
       <GatewayHead>
-        <BenefitCardIcon />
+        <CardIcon />
         <Typography variant="h2">{t('company.gateway.title')}</Typography>
         {account === null ? (
           <StatusBadge tone="neutral">{t('company.gateway.disconnected')}</StatusBadge>

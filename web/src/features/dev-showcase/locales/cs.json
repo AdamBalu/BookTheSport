@@ -49,8 +49,21 @@
       "outdoor": "Venkovní kurt"
     },
     "icons": {
-      "title": "Ikony sportů a povrchů",
-      "generic": "Vlastní sport"
+      "title": "Ikony",
+      "generic": "Vlastní sport",
+      "own": {
+        "rules": "Pravidla rezervací",
+        "refund": "Vrácení peněz",
+        "bookings": "Moje rezervace",
+        "group": "Skupina zákazníků",
+        "membership": "Členství",
+        "modules": "Moduly",
+        "note": "Poznámka",
+        "merge": "Sloučení",
+        "settings": "Nastavení",
+        "wallet": "Kredit",
+        "benefitCard": "Benefitní karta"
+      }
     }
   }
 }

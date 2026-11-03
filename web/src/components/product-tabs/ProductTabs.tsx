@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router'
 
 import { ADMIN_CREDIT_ROUTE } from 'src/app/routes'
 import { useCentreModules } from 'src/centre/useCentre'
-import { GiftIcon, TagIcon, TicketIcon, UsersIcon, WalletIcon } from 'src/components/icons/icons'
+import { GiftIcon, MembershipIcon, TagIcon, TicketIcon, WalletIcon } from 'src/components/icons/icons'
 import { Track } from 'src/components/SegmentedControl.styles'
 
 import { type ProductTab, productTabPath, productTabsOf } from './productTab'
@@ -11,7 +11,7 @@ import { TabLink, TabsNav } from './ProductTabs.styles'
 
 const ICONS: Record<ProductTab, typeof TicketIcon> = {
   passes: TicketIcon,
-  memberships: UsersIcon,
+  memberships: MembershipIcon,
   vouchers: GiftIcon,
   codes: TagIcon,
 }

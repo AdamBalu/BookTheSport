@@ -4,7 +4,7 @@ import { Typography } from '@mui/material'
 import { useCustomerMembershipsRevoke } from 'src/api/endpoints/customer-desk/customer-desk'
 import { mockupTokens } from 'src/app/tokens'
 import { useCentreModules } from 'src/centre/useCentre'
-import { ShieldIcon, StudentIcon, UsersIcon } from 'src/components/icons/icons'
+import { GroupIcon, MembershipIcon, StudentIcon } from 'src/components/icons/icons'
 
 import { ConfirmDialog } from './ConfirmDialog'
 import { isReadOnlyCard } from './customerCard.readOnly'
@@ -49,7 +49,7 @@ export const GroupRow = ({ card, membership, documentGroup, onVerify }: GroupRow
     origin,
     byStaff && copy.staff(membership.grantedByName),
   )
-  const Icon = membership.source === 'membership' ? ShieldIcon : documentGroup ? StudentIcon : UsersIcon
+  const Icon = membership.source === 'membership' ? MembershipIcon : documentGroup ? StudentIcon : GroupIcon
   const confirmRevoke = () => {
     revoke.mutate(
       { customerId: card.id, membershipId: membership.id },

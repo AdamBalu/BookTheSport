@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmLabel } from 'src/components/ConfirmLabel'
-import { DownloadIcon, UsersIcon } from 'src/components/icons/icons'
+import { DownloadIcon, UserIcon } from 'src/components/icons/icons'
 import { PaperButton } from 'src/components/PaperButton'
 import { AppSelect } from 'src/components/select/AppSelect'
 
@@ -29,7 +29,7 @@ export const DailyTools = ({ date, staffMemberId, options, empty, onStaff }: Dai
       <AppSelect
         label={label}
         sheetTitle={label}
-        icon={<UsersIcon />}
+        icon={<UserIcon />}
         value={staffMemberId ?? ALL}
         options={[
           { value: ALL, label: t('dailyPayments.allStaff') },

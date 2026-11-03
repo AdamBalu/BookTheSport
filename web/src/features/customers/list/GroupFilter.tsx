@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { UsersIcon } from 'src/components/icons/icons'
+import { GroupIcon } from 'src/components/icons/icons'
 import { AppSelect } from 'src/components/select/AppSelect'
 
 import type { FilterGroup } from './useFilterGroups'
@@ -20,7 +20,7 @@ export const GroupFilter = ({ groups, value, onChange }: GroupFilterProps) => {
     <AppSelect
       label={t('customersList.group.label')}
       sheetTitle={t('customersList.group.label')}
-      icon={<UsersIcon />}
+      icon={<GroupIcon />}
       value={value ?? ALL_GROUPS}
       options={[
         { value: ALL_GROUPS, label: t('customersList.group.all') },

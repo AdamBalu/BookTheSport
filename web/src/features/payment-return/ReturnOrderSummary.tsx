@@ -5,7 +5,7 @@ import { useMyOrdersGet } from 'src/api/endpoints/my-bookings/my-bookings'
 import { mockupTokens } from 'src/app/tokens'
 import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
-import { BenefitCardIcon, CalendarIcon, CourtIcon } from 'src/components/icons/icons'
+import { CalendarIcon, CardIcon, CourtIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
@@ -76,7 +76,7 @@ export const ReturnOrderSummary = ({ payment, stacked = false, hideAmount = fals
       </ListRow>
       {!hideAmount && (
         <ListRow>
-          <BenefitCardIcon />
+          <CardIcon />
           <DetailText>{t('paymentReturn.online')}</DetailText>
           <ReturnAmount>{amount}</ReturnAmount>
         </ListRow>

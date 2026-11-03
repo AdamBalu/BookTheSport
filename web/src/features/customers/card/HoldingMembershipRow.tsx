@@ -1,7 +1,7 @@
 import { Typography } from '@mui/material'
 
 import { useCentreModules } from 'src/centre/useCentre'
-import { ShieldIcon } from 'src/components/icons/icons'
+import { MembershipIcon } from 'src/components/icons/icons'
 import { useProductCopy } from 'src/components/product-sale/useProductCopy'
 
 import { HoldingMenu } from './HoldingMenu'
@@ -22,7 +22,7 @@ export const HoldingMembershipRow = ({ membership, onDialog }: HoldingMembership
   const perksLine = perks(membership.horizonDays, membership.freeMinutes)
   return (
     <HoldingItem>
-      <ShieldIcon />
+      <MembershipIcon />
       <HoldingText>
         <div>
           <Typography variant="subtitle1">{membership.name}</Typography>

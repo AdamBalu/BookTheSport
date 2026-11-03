@@ -8,7 +8,7 @@ import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
-import { UsersIcon } from 'src/components/icons/icons'
+import { GroupIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { SectionCard } from 'src/components/SectionCard'
 import { StatusBadge } from 'src/components/StatusBadge'
@@ -96,7 +96,7 @@ export const CourtLimitCard = ({ form, groupOptions }: CourtLimitCardProps) => {
       </RuleRow>
       <ListSurface>
         <PayLaterRow>
-          <UsersIcon />
+          <GroupIcon />
           <GrowText component="div">
             <Typography variant="subtitle1">{t('bookingRules.courtLimit.groups')}</Typography>
             {named.length > 0 ? (

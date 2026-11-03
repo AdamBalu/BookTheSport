@@ -6,7 +6,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import { useCentreModules } from 'src/centre/useCentre'
-import { DownloadIcon, LockIcon, ShieldIcon, UserIcon, UsersIcon } from 'src/components/icons/icons'
+import { DownloadIcon, LockIcon, MergeIcon, ShieldIcon, UserIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
@@ -60,7 +60,7 @@ export const CardMenu = ({ card, onBlock, onMerge, onAnonymise }: CardMenuProps)
               onMerge()
             }}
           >
-            <UsersIcon />
+            <MergeIcon />
             {t('customerCard.menu.merge')}
           </MenuItem>
         )}

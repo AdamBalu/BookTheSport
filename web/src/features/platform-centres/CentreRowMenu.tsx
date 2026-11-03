@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { MenuItem, Typography } from '@mui/material'
 
 import { mockupTokens } from 'src/app/tokens'
-import { DownloadIcon, HistoryIcon, LockIcon, MailIcon, SettingsIcon, ShieldIcon } from 'src/components/icons/icons'
+import { DownloadIcon, HistoryIcon, LockIcon, MailIcon, ModulesIcon, ShieldIcon } from 'src/components/icons/icons'
 import { ListMenu } from 'src/components/ListMenu.styles'
 import { RowMenuButton } from 'src/components/RowMenuButton'
 
@@ -62,7 +62,7 @@ export const CentreRowMenu = ({
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
         <MenuItem onClick={pick(onModules)}>
-          <SettingsIcon />
+          <ModulesIcon />
           {t('platform.centres.menu.modules')}
         </MenuItem>
         <MenuItem disabled={!onExport} onClick={onExport && pick(onExport)}>

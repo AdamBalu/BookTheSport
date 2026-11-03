@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { CashIcon, CheckIcon, InfoIcon, PlusIcon, StudentIcon, TicketIcon } from 'src/components/icons/icons'
+import { BenefitCardIcon, CashIcon, CheckIcon, InfoIcon, PlusIcon, StudentIcon } from 'src/components/icons/icons'
 import { Notice } from 'src/components/Notice'
 import { StatusBadge } from 'src/components/StatusBadge'
 
@@ -43,7 +43,7 @@ const ConfirmedCards = ({ entry, named }: { entry: CheckInBenefitCardsDto; named
     </WarningRow>
   ) : (
     <FlatRow>
-      <TicketIcon />
+      <BenefitCardIcon />
       {text}
     </FlatRow>
   )

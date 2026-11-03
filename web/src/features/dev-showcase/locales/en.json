@@ -49,8 +49,21 @@
       "outdoor": "Outdoor court"
     },
     "icons": {
-      "title": "Sport and surface icons",
-      "generic": "Custom sport"
+      "title": "Icons",
+      "generic": "Custom sport",
+      "own": {
+        "rules": "Booking rules",
+        "refund": "Refund",
+        "bookings": "My bookings",
+        "group": "Customer group",
+        "membership": "Membership",
+        "modules": "Modules",
+        "note": "Note",
+        "merge": "Merge",
+        "settings": "Settings",
+        "wallet": "Credit",
+        "benefitCard": "Benefit card"
+      }
     }
   }
 }

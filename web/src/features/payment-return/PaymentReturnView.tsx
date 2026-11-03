@@ -7,7 +7,7 @@ import { useCentreModules } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { ErrorView } from 'src/components/ErrorView'
-import { ClockIcon, HistoryIcon } from 'src/components/icons/icons'
+import { ClockIcon, RefundIcon } from 'src/components/icons/icons'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { CardPaperButton } from 'src/components/PaperButton'
 import { isWholeSurplus } from 'src/components/payment/isWholeSurplus'
@@ -53,7 +53,7 @@ export const PaymentReturnView = () => {
     return (
       <ReturnLayout
         tone="warning"
-        icon={<HistoryIcon />}
+        icon={<RefundIcon />}
         title={t('paymentReturn.returned.title')}
         message={t(
           surplus

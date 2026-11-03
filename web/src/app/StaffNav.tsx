@@ -11,12 +11,13 @@ import {
   CashIcon,
   ClockIcon,
   CourtIcon,
+  GroupIcon,
   HistoryIcon,
-  ListIcon,
   PaletteIcon,
+  RefundIcon,
+  RulesIcon,
   ScanIcon,
   ShieldIcon,
-  StudentIcon,
   TagIcon,
   TicketIcon,
   UserIcon,
@@ -56,8 +57,8 @@ const adminLinks = ({ reservations, passes, vouchers, credit, benefitCards }: Ce
   { to: ADMIN_RESOURCES_ROUTE, Icon: CourtIcon, label: reservations ? 'nav.resources' : 'nav.activities' },
   { to: ADMIN_OPENING_HOURS_ROUTE, Icon: ClockIcon, label: 'nav.openingHours' },
   ...(reservations ? [{ to: ADMIN_PRICE_LISTS_ROUTE, Icon: TagIcon, label: 'nav.priceLists' }] : []),
-  { to: ADMIN_CUSTOMER_GROUPS_ROUTE, Icon: StudentIcon, label: 'nav.customerGroups' },
-  ...(reservations ? [{ to: ADMIN_BOOKING_RULES_ROUTE, Icon: ListIcon, label: 'nav.bookingRules' }] : []),
+  { to: ADMIN_CUSTOMER_GROUPS_ROUTE, Icon: GroupIcon, label: 'nav.customerGroups' },
+  ...(reservations ? [{ to: ADMIN_BOOKING_RULES_ROUTE, Icon: RulesIcon, label: 'nav.bookingRules' }] : []),
   ...(passes || vouchers || credit
     ? [
         {
@@ -114,9 +115,7 @@ export const StaffNav = ({ onNavigate, rail = false }: { onNavigate?: () => void
           />
         )}
         <StaffNavLink to={RECEPTION_PAYMENTS_ROUTE} Icon={CashIcon} label={t('nav.dailyPayments')} {...shared} />
-        {mayRefund(staff) && (
-          <StaffNavLink to={REFUNDS_ROUTE} Icon={HistoryIcon} label={t('nav.refunds')} {...shared} />
-        )}
+        {mayRefund(staff) && <StaffNavLink to={REFUNDS_ROUTE} Icon={RefundIcon} label={t('nav.refunds')} {...shared} />}
       </SideNav>
       {staff && hasStaffRole(staff.role, 'centre_admin') && (
         <SideNav aria-label={t('nav.label')}>

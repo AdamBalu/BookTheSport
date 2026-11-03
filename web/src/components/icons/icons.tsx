@@ -17,14 +17,16 @@ export const SearchIcon = createOutlineIcon(
 export const BenefitCardIcon = createOutlineIcon(
   <>
     <rect x="3" y="5" width="18" height="14" rx="3" />
-    <path d="M3 10h18M7 15h4" />
+    <path d="M12 15.5s-3.2-1.9-3.2-4a1.6 1.6 0 0 1 3.2-.5 1.6 1.6 0 0 1 3.2.5c0 2.1-3.2 4-3.2 4z" />
   </>,
   'BenefitCardIcon',
 )
 export const WalletIcon = createOutlineIcon(
   <>
+    <path d="M17 6V5a2 2 0 0 0-2.5-1.9L5 6" />
     <rect x="3" y="6" width="18" height="14" rx="3" />
-    <path d="M3 10h18M16 15h2" />
+    <path d="M21 10.5h-3.5a2.5 2.5 0 0 0 0 5H21" />
+    <circle cx="17.5" cy="13" r=".6" />
   </>,
   'WalletIcon',
 )
@@ -94,8 +96,8 @@ export const UsersIcon = createOutlineIcon(
 )
 export const SettingsIcon = createOutlineIcon(
   <>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
+    <circle cx="12" cy="12" r="2.8" />
+    <path d="M18.6 10.4l2.3.3v2.6l-2.3.3-.8 1.9 1.4 1.9-1.8 1.8-1.9-1.4-1.9.8-.3 2.3h-2.6l-.3-2.3-1.9-.8-1.9 1.4-1.8-1.8 1.4-1.9-.8-1.9-2.3-.3v-2.6l2.3-.3.8-1.9-1.4-1.9 1.8-1.8 1.9 1.4 1.9-.8.3-2.3h2.6l.3 2.3 1.9.8 1.9-1.4 1.8 1.8-1.4 1.9z" />
   </>,
   'SettingsIcon',
 )
@@ -330,3 +332,61 @@ export const ScanIcon = createOutlineIcon(
   <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" />,
   'ScanIcon',
 )
+export const RulesIcon = createOutlineIcon(
+  <>
+    <path d="M9 4.5H7.5a2.5 2.5 0 0 0-2.5 2.5v11.5a2.5 2.5 0 0 0 2.5 2.5h9a2.5 2.5 0 0 0 2.5-2.5V7a2.5 2.5 0 0 0-2.5-2.5H15" />
+    <rect x="9" y="3" width="6" height="3" rx="1.5" />
+    <circle cx="12" cy="14" r="4" />
+    <path d="M12 12v2l1.5 1" />
+  </>,
+  'RulesIcon',
+)
+export const RefundIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="10" width="18" height="10" rx="2.5" />
+    <circle cx="12" cy="15" r="2" />
+    <path d="M5.5 5.5h11M8.5 2.5l-3 3 3 3" />
+  </>,
+  'RefundIcon',
+)
+export const BookingsIcon = createOutlineIcon(
+  <>
+    <rect x="4" y="5" width="16" height="16" rx="3" />
+    <path d="M8 3v4M16 3v4M4 10h16M9 15.5l2 2 4-4" />
+  </>,
+  'BookingsIcon',
+)
+export const GroupIcon = createOutlineIcon(
+  <>
+    <rect x="2.5" y="4" width="19" height="16" rx="3" />
+    <circle cx="9" cy="10" r="2" />
+    <circle cx="15" cy="10" r="2" />
+    <path d="M5.5 17c.6-1.7 1.9-2.6 3.5-2.6s2.9.9 3.5 2.6M14.6 14.4h.4c1.6 0 2.9.9 3.5 2.6" />
+  </>,
+  'GroupIcon',
+)
+export const MembershipIcon = createOutlineIcon(
+  <>
+    <circle cx="12" cy="9.5" r="5.5" />
+    <circle cx="12" cy="9.5" r="2" />
+    <path d="M8.5 13.8L7.5 21l4.5-2.5 4.5 2.5-1-7.2" />
+  </>,
+  'MembershipIcon',
+)
+export const ModulesIcon = createOutlineIcon(
+  <>
+    <rect x="3" y="4.5" width="18" height="6" rx="3" />
+    <circle cx="18" cy="7.5" r="1.5" />
+    <rect x="3" y="13.5" width="18" height="6" rx="3" />
+    <circle cx="6" cy="16.5" r="1.5" />
+  </>,
+  'ModulesIcon',
+)
+export const NoteIcon = createOutlineIcon(
+  <>
+    <path d="M14 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8z" />
+    <path d="M20 14h-4a2 2 0 0 0-2 2v4M8 8.5h8M8 12h4" />
+  </>,
+  'NoteIcon',
+)
+export const MergeIcon = createOutlineIcon(<path d="M3 6h4l5 6h8M3 18h4l5-6M17 9l3 3-3 3" />, 'MergeIcon')

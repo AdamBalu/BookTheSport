@@ -1,6 +1,6 @@
 import { Typography } from '@mui/material'
 
-import { UsersIcon } from 'src/components/icons/icons'
+import { MergeIcon } from 'src/components/icons/icons'
 import { PaperButton } from 'src/components/PaperButton'
 import { formatPhone } from 'src/utils/phone'
 
@@ -39,7 +39,7 @@ export const DuplicateNotice = ({ duplicates, onMerge }: DuplicateNoticeProps) =
   if (duplicates.length === 1) {
     return (
       <FlatCard>
-        <UsersIcon />
+        <MergeIcon />
         <Grow>
           <Typography variant="subtitle1">{t('customerCard.duplicates.one')}</Typography>
           <Typography variant="caption" component="p">
@@ -53,7 +53,7 @@ export const DuplicateNotice = ({ duplicates, onMerge }: DuplicateNoticeProps) =
   return (
     <FlatStack>
       <IconRow>
-        <UsersIcon />
+        <MergeIcon />
         <Typography variant="subtitle1" className="grow">
           {t('customerCard.duplicates.several', { count: duplicates.length })}
         </Typography>

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { IconButton, Typography } from '@mui/material'
 
 import { TableFrame } from 'src/components/DataTable.styles'
-import { EditIcon, ShieldIcon, TicketIcon, UserIcon } from 'src/components/icons/icons'
+import { EditIcon, MembershipIcon, ShieldIcon, UserIcon } from 'src/components/icons/icons'
 import { StatusBadge } from 'src/components/StatusBadge'
 
 import { groupValidityText } from './customerGroups.format'
@@ -12,7 +12,7 @@ import type { CustomerGroupDto } from 'src/api/model'
 
 const JOIN_BADGE = {
   desk_verified: { tone: 'accent', Icon: ShieldIcon },
-  membership: { tone: 'accent', Icon: TicketIcon },
+  membership: { tone: 'accent', Icon: MembershipIcon },
   manual: { tone: 'neutral', Icon: UserIcon },
 } as const
 

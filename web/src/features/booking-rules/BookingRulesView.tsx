@@ -5,7 +5,7 @@ import { useActivitiesGetAll } from 'src/api/endpoints/catalogue/catalogue'
 import { useCustomerGroupsGetAll } from 'src/api/endpoints/customer-groups/customer-groups'
 import { Button } from 'src/components/Button'
 import { activityOption } from 'src/components/icons/activityOption'
-import { AlertIcon, UsersIcon } from 'src/components/icons/icons'
+import { AlertIcon, GroupIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StateView } from 'src/components/StateView'
 
@@ -50,7 +50,7 @@ export const BookingRulesView = () => {
     .map(activityOption)
   const groupOptions = (groups.data?.data ?? [])
     .filter((group) => group.archivedAt === null && !group.isDefault)
-    .map((group) => ({ value: group.id, label: group.name, icon: <UsersIcon /> }))
+    .map((group) => ({ value: group.id, label: group.name, icon: <GroupIcon /> }))
   return (
     <LoadSwap loading={!ready} skeleton={<BookingRulesSkeleton />}>
       {rules.data && (

@@ -6,7 +6,7 @@ import { styled } from '@mui/material/styles'
 import { useCheckInGetUnresolvedCards } from 'src/api/endpoints/check-in/check-in'
 import { mockupTokens } from 'src/app/tokens'
 import { Frame, Header, Surface } from 'src/components/AppDialog.styles'
-import { ChevronRightIcon, CloseIcon, TicketIcon } from 'src/components/icons/icons'
+import { BenefitCardIcon, ChevronRightIcon, CloseIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { formatBookingDay } from 'src/utils/bookingFormat'
 import { formatMinute } from 'src/utils/localTime'
@@ -104,7 +104,7 @@ export const UnresolvedCards = ({ wide, onOpen }: UnresolvedCardsProps) => {
             setOpen(true)
           }}
         >
-          <TicketIcon />
+          <BenefitCardIcon />
           <Grow>
             <Typography variant="subtitle1" component="p">
               {title}

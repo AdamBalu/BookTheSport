@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { styled } from '@mui/material/styles'
 
 import { useMoney } from 'src/centre/useMoney'
-import { BenefitCardIcon, CalendarIcon, WalletIcon } from 'src/components/icons/icons'
+import { CalendarIcon, CardIcon, WalletIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { DetailText } from 'src/components/order-confirmation/OrderConfirmation.styles'
 import { PRODUCT_KIND_ICON } from 'src/components/payment/productKindIcon'
@@ -67,7 +67,7 @@ export const ProductPaidSummary = ({ payment }: { payment: MyPaymentDto }) => {
         </MutedIconRow>
       )}
       <MutedIconRow>
-        {byCredit ? <WalletIcon /> : <BenefitCardIcon />}
+        {byCredit ? <WalletIcon /> : <CardIcon />}
         <DetailText>{t(byCredit ? 'paymentReturn.product.fromCredit' : 'paymentReturn.online')}</DetailText>
         <StatusBadge tone="accent">{t('paymentReturn.product.paid', { amount: money(amountMinor) })}</StatusBadge>
       </MutedIconRow>

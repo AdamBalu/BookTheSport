@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { useMe } from 'src/auth/useMe'
 import { useCentreModules } from 'src/centre/useCentre'
-import { CalendarIcon, SettingsIcon, TicketIcon, UserIcon, WalletIcon } from 'src/components/icons/icons'
+import { BookingsIcon, CalendarIcon, SettingsIcon, TicketIcon, UserIcon, WalletIcon } from 'src/components/icons/icons'
 
 import { BOOK_ROUTE, MY_BOOKINGS_ROUTE, PASSES_ROUTE, PROFILE_ROUTE, STAFF_HOME_ROUTE, WALLET_ROUTE } from './routes'
 
@@ -25,7 +25,14 @@ export const useCustomerNavItems = () => {
     ...(!isStaff || profile
       ? [
           ...(reservations
-            ? [{ to: MY_BOOKINGS_ROUTE, icon: <TicketIcon />, label: t('nav.myBookings'), tab: t('nav.myBookingsTab') }]
+            ? [
+                {
+                  to: MY_BOOKINGS_ROUTE,
+                  icon: <BookingsIcon />,
+                  label: t('nav.myBookings'),
+                  tab: t('nav.myBookingsTab'),
+                },
+              ]
             : []),
           ...(showsWallet ? [{ to: WALLET_ROUTE, icon: <WalletIcon />, label: t('nav.wallet') }] : []),
           ...(!credit && (passes || vouchers)

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-import { BenefitCardIcon, CashIcon, PhoneIcon } from 'src/components/icons/icons'
+import { CardIcon, CashIcon, PhoneIcon } from 'src/components/icons/icons'
 
 import type { CheckoutMethodState } from './useCheckoutMethod'
 import type { ChoiceOption } from 'src/components/form/ChoiceGroup'
@@ -14,7 +14,7 @@ export const useMethodOptions = ({ channels, atDesk, attemptsUsed }: CheckoutMet
       value: channel,
       title: t(`checkout.channel.${channel}`),
       caption: t('checkout.onGateway'),
-      icon: channel === 'all' ? <BenefitCardIcon /> : <PhoneIcon />,
+      icon: channel === 'all' ? <CardIcon /> : <PhoneIcon />,
       disabled: attemptsUsed,
     })),
     ...(atDesk ? [{ value: 'pay_later', title: t('checkout.payAtDesk'), caption: null, icon: <CashIcon /> }] : []),

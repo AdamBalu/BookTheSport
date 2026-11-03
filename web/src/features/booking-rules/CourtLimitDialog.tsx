@@ -6,7 +6,7 @@ import { bookingRulesSaveBodyCourtLimitGroupsItemLimitMax } from 'src/api/zod/bo
 import { mockupTokens } from 'src/app/tokens'
 import { AppDialog } from 'src/components/AppDialog'
 import { FieldFrame } from 'src/components/form/FieldFrame'
-import { AlertIcon, CloseIcon, UsersIcon } from 'src/components/icons/icons'
+import { AlertIcon, CloseIcon, GroupIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { AppSelect } from 'src/components/select/AppSelect'
 import { Stepper } from 'src/components/Stepper'
@@ -66,7 +66,7 @@ export const CourtLimitDialog = ({ open, centre, groups, options, onApply, onClo
             const name = nameOf(row.groupId)
             return (
               <WrapRow key={row.groupId}>
-                <UsersIcon />
+                <GroupIcon />
                 <GrowText variant="subtitle1">{name}</GrowText>
                 <Stepper
                   value={row.limit}

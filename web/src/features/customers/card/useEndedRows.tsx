@@ -1,6 +1,6 @@
 import { Typography } from '@mui/material'
 
-import { GiftIcon, ShieldIcon, TicketIcon } from 'src/components/icons/icons'
+import { GiftIcon, MembershipIcon, TicketIcon } from 'src/components/icons/icons'
 
 import { HoldingItem, HoldingText } from './Holdings.styles'
 import { useCardCopy } from './useCardCopy'
@@ -47,7 +47,7 @@ export const useEndedRows = () => {
       .map((membership) =>
         row(
           membership.id,
-          <ShieldIcon />,
+          <MembershipIcon />,
           membership.name,
           membership.state === 'void'
             ? t('holdings.endedVoid')

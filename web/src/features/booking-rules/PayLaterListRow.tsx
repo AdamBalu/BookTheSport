@@ -8,7 +8,7 @@ import { runFieldSaveAction } from 'src/components/fieldSave/fieldSave'
 import { FieldSaveStatus } from 'src/components/fieldSave/FieldSaveStatus'
 import { FieldSaveAnchor } from 'src/components/fieldSave/FieldSaveStatus.styles'
 import { useFieldAutosave } from 'src/components/fieldSave/useFieldAutosave'
-import { UsersIcon } from 'src/components/icons/icons'
+import { GroupIcon } from 'src/components/icons/icons'
 import { SportIcon } from 'src/components/icons/SportIcon'
 import { StatusBadge } from 'src/components/StatusBadge'
 
@@ -21,7 +21,7 @@ import type { AppSelectOption } from 'src/components/select/selectOption'
 type PayLaterKind = 'activities' | 'groups'
 
 const FIELD = { activities: 'activityIds', groups: 'groupIds' } as const
-const ICON = { activities: <SportIcon preset={null} />, groups: <UsersIcon /> }
+const ICON = { activities: <SportIcon preset={null} />, groups: <GroupIcon /> }
 
 type PayLaterListRowProps = { form: RulesForm; kind: PayLaterKind; options: readonly AppSelectOption[] }
 
