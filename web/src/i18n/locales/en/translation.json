@@ -120,6 +120,15 @@
       "withFee": "{{name}} + debt",
       "returnedNote": "The payment arrived after the booking had expired",
       "returnedProductNote": "The payment arrived, but the product could no longer be issued",
+      "imported": {
+        "source": "from the previous system",
+        "noPdf": "{{number}} · no PDF",
+        "kind": {
+          "receipt": "Payment receipt",
+          "invoice": "Invoice",
+          "credit_note": "Credit note"
+        }
+      },
       "status": {
         "pending": "Awaiting confirmation",
         "paid": "Paid",

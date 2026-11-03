@@ -70,6 +70,10 @@ export const REFUND_RESOLVE_PATH = 'resolve'
 export const BILLING_DOCUMENTS_PATH = 'billing-documents'
 export const RECEPTION_BILLING_DOCUMENTS_PATH = 'reception/billing-documents'
 export const BILLING_DOCUMENT_PDF_PATH = 'pdf'
+/** The documents the old system issued (data migration design §3.3 stage F): the customer's, under `ME_PATH`. */
+export const MY_IMPORTED_DOCUMENTS_PATH = `${BILLING_DOCUMENTS_PATH}/imported`
+/** The same list on the card, under `CUSTOMERS_TAG`. */
+export const CUSTOMER_IMPORTED_DOCUMENTS_PATH = `:${CREDIT_CUSTOMER_PARAM}/${MY_IMPORTED_DOCUMENTS_PATH}`
 
 // The daily summary (payments design §2.14), under `RECEPTION_PAYMENTS_PATH`.
 export const DAILY_PATH = 'daily'

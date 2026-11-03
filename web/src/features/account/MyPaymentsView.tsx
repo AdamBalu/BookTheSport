@@ -14,19 +14,24 @@ import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { Narrow } from 'src/components/order-confirmation/OrderConfirmation.styles'
 import { PageStack } from 'src/components/PageStack'
 import { OnCardButton } from 'src/components/PaperButton'
+import { importedAfterPayments } from 'src/components/payment/importedAfterPayments'
+import { ImportedDocumentRow } from 'src/components/payment/ImportedDocumentRow'
 import { MyDocumentLink } from 'src/components/payment/MyDocumentLink'
 import { PaymentRow } from 'src/components/payment/PaymentRow'
 import { PhoneAppBar } from 'src/components/PhoneAppBar'
 
 import { MyInvoiceDialog } from './MyInvoiceDialog'
-import { useMyPaymentPages } from './myPayments.queries'
+import { useMyImportedDocumentPages, useMyPaymentPages } from './myPayments.queries'
 import { MyPaymentsSkeleton } from './MyPaymentsSkeleton'
 import { DesktopTitle } from './MyPaymentsView.styles'
 
-// screen-account-payments (G-P6), a row in Profil: money that came in or is on its way, with documents.
+// screen-account-payments (G-P6), a row in Profil: money that came in or is on its way, with documents, then the
+// documents the old system issued.
 export const MyPaymentsView = () => {
   const { t } = useTranslation()
   const pages = useMyPaymentPages()
+  const importedPages = useMyImportedDocumentPages()
+  const more = importedAfterPayments(pages, importedPages)
   const { reservations } = useCentreModules()
   const [invoicing, setInvoicing] = useState<{ id: string; open: boolean } | null>(null)
   const payments = [
@@ -40,9 +45,9 @@ export const MyPaymentsView = () => {
   )
 
   const list = () => {
-    if (pages.isError) return <ErrorView inline title={t('account.payments.loadError')} />
-    if (!pages.data) return null
-    if (payments.length === 0)
+    if (pages.isError || importedPages.isError) return <ErrorView inline title={t('account.payments.loadError')} />
+    if (!pages.data || !importedPages.data) return null
+    if (payments.length === 0 && more.documents.length === 0)
       return (
         <Card>
           <EmptyBlock>
@@ -68,13 +73,20 @@ export const MyPaymentsView = () => {
               }}
             />
           ))}
+          {more.documents.map((document) => (
+            <ImportedDocumentRow
+              key={document.id}
+              document={document}
+              documentLink={(own) => <MyDocumentLink document={own} />}
+            />
+          ))}
         </ListSurface>
-        {pages.hasNextPage && (
+        {more.hasNextPage && (
           <Button
             variant="text"
-            loading={pages.isFetchingNextPage}
+            loading={more.isFetchingNextPage}
             onClick={() => {
-              void pages.fetchNextPage()
+              void more.fetchNextPage()
             }}
           >
             {t('myBookings.loadMore')}
@@ -97,7 +109,7 @@ export const MyPaymentsView = () => {
           {back}
           <Typography variant="h1">{t('account.payments.title')}</Typography>
         </DesktopTitle>
-        <LoadSwap loading={pages.isPending} skeleton={<MyPaymentsSkeleton />}>
+        <LoadSwap loading={pages.isPending || importedPages.isPending} skeleton={<MyPaymentsSkeleton />}>
           {list()}
         </LoadSwap>
       </Narrow>

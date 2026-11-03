@@ -47,6 +47,7 @@ import { PaymentMapper } from './payment.mapper'
 import { PaymentConfirmer } from './payment-confirmer'
 import {
   CustomerPaymentsController,
+  MyImportedDocumentsController,
   MyPaymentsController,
   OrderPaymentsController,
   PayLaterController,
@@ -93,6 +94,7 @@ import { RefundsController, RefundsQueueController } from './refunds/refunds.con
     DuePartsController,
     MeCreditSpendController,
     MyBillingDocumentsController,
+    MyImportedDocumentsController,
     MyPaymentsController,
     MyProductOrdersController,
     OrderPaymentsController,

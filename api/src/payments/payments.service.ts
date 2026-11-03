@@ -21,7 +21,7 @@ import {
   TenderReservation,
 } from '../booking/bookings/booking-payment.service'
 import { CompanyService } from '../centre/company/company.service'
-import { BillingDocumentDto } from '../common/dto/billing-document.dto'
+import { BillingDocumentDto, billingDocumentToDto } from '../common/dto/billing-document.dto'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { PaginatedQuery } from '../common/dto/paginator.dto'
 import { AppException } from '../common/exceptions/app.exception'
@@ -287,6 +287,28 @@ export class PaymentsService {
    * anonymised profile's money stays (§7.4), its PDFs until the retention sweep. No way to the gateway at the desk.
    */
   async getOfCustomer(customerId: string, query: PaginatedQuery): Promise<{ data: MyPaymentDto[]; total: number }> {
+    const page = await this.pageOf(await this.customerProfileIds(customerId), query)
+    for (const payment of page.data) payment.redirectUrl = null
+    return page
+  }
+
+  /** `GET /me/billing-documents/imported`: the documents the old system issued to the caller, under "Moje platby". */
+  @Transactional()
+  async getImportedDocuments(query: PaginatedQuery): Promise<{ data: BillingDocumentDto[]; total: number }> {
+    return this.importedPageOf(await this.ownProfileIds(this.txHost.tx), query)
+  }
+
+  /** `GET /customers/:customerId/billing-documents/imported`: the same list on the card, a merged duplicate's on the survivor. */
+  @Transactional()
+  async getImportedDocumentsOfCustomer(
+    customerId: string,
+    query: PaginatedQuery,
+  ): Promise<{ data: BillingDocumentDto[]; total: number }> {
+    return this.importedPageOf(await this.customerProfileIds(customerId), query)
+  }
+
+  /** The card's customer and the duplicates merged into it; a merged duplicate's own card answers 409 with its survivor. */
+  private async customerProfileIds(customerId: string): Promise<string[]> {
     const tx = this.txHost.tx
     const { mergedIntoId } = await tx.customerProfile.findUniqueOrThrow({
       where: { id: customerId },
@@ -299,9 +321,38 @@ export class PaymentsService {
         'This customer was merged into another profile.',
         [mergedIntoId],
       )
-    const page = await this.pageOf([customerId, ...(await mergedProfileIds(tx, customerId))], query)
-    for (const payment of page.data) payment.redirectUrl = null
-    return page
+    return [customerId, ...(await mergedProfileIds(tx, customerId))]
+  }
+
+  /**
+   * Data migration design §3.3 stage F: a document the import brought has neither payment nor refund, which every native
+   * one has, so it is found by its subject. Newest first; the id makes the order total. Its buyer is never read: past its
+   * retention the number stays and the PDF goes (`ready` false), as on a native one.
+   */
+  private async importedPageOf(
+    profileIds: string[],
+    query: PaginatedQuery,
+  ): Promise<{ data: BillingDocumentDto[]; total: number }> {
+    const tx = this.txHost.tx
+    const where = { subjectProfileId: { in: profileIds }, paymentId: null, refundId: null }
+    const rows = await tx.billingDocument.findMany({
+      where,
+      select: {
+        id: true,
+        number: true,
+        kind: true,
+        issuedAt: true,
+        totalMinor: true,
+        currency: true,
+        testMode: true,
+        renderedAt: true,
+        documentId: true,
+      },
+      orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
+      take: query.pageSize,
+      skip: query.pageNumber * query.pageSize,
+    })
+    return { data: rows.map(billingDocumentToDto), total: await tx.billingDocument.count({ where }) }
   }
 
   private async pageOf(profileIds: string[], query: PaginatedQuery): Promise<{ data: MyPaymentDto[]; total: number }> {

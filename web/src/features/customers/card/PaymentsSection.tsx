@@ -8,11 +8,13 @@ import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { DeskInvoiceDialog } from 'src/components/payment/DeskInvoiceDialog'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
+import { importedAfterPayments } from 'src/components/payment/importedAfterPayments'
+import { ImportedDocumentRow } from 'src/components/payment/ImportedDocumentRow'
 import { PaymentRow } from 'src/components/payment/PaymentRow'
 import { distinctPaged } from 'src/utils/paging'
 
 import { Block, SkeletonLines, StartTextButton } from './CustomerCardView.styles'
-import { useCustomerPayments } from './customerPayments.queries'
+import { useCustomerImportedDocuments, useCustomerPayments } from './customerPayments.queries'
 import { useCardCopy } from './useCardCopy'
 
 import type { CustomerCardDto } from 'src/api/model'
@@ -20,11 +22,14 @@ import type { CustomerCardDto } from 'src/api/model'
 type PaymentsSectionProps = { card: CustomerCardDto; readOnly?: boolean }
 
 // "Platby": this customer's payments, newest first, whatever day they were paid, each with its documents and "Vystavit
-// fakturu". The row is the customer's own from "Moje platby", on the desk's routes. Platform support sees no money (§4).
+// fakturu", then the documents the old system issued. The rows are the customer's own from "Moje platby", on the desk's
+// routes. Platform support sees no money (§4).
 export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps) => {
   const { t } = useCardCopy()
   const queryClient = useQueryClient()
   const pages = useCustomerPayments(card.id, !card.viewer.support)
+  const importedPages = useCustomerImportedDocuments(card.id, !card.viewer.support)
+  const more = importedAfterPayments(pages, importedPages)
   const [invoicing, setInvoicing] = useState<{ id: string; open: boolean; opens: number }>({
     id: '',
     open: false,
@@ -34,12 +39,13 @@ export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps
   const payments = distinctPaged(pages.data?.pages.map((page) => page.data) ?? [], (payment) => payment.id)
   const invoiced = payments.find(({ id }) => id === invoicing.id)
   const body = () => {
-    if (pages.isPending) return null
-    if (pages.isError || payments.length === 0)
+    if (pages.isPending || importedPages.isPending) return null
+    const failed = pages.isError || importedPages.isError
+    if (failed || (payments.length === 0 && more.documents.length === 0))
       return (
         <Card>
           <Typography variant="caption" component="p">
-            {t(pages.isError ? 'customerCard.payments.loadError' : 'customerCard.payments.none')}
+            {t(failed ? 'customerCard.payments.loadError' : 'customerCard.payments.none')}
           </Typography>
         </Card>
       )
@@ -59,6 +65,13 @@ export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps
             }
           />
         ))}
+        {more.documents.map((document) => (
+          <ImportedDocumentRow
+            key={document.id}
+            document={document}
+            documentLink={(desk) => <DocumentDownload document={desk} />}
+          />
+        ))}
       </ListSurface>
     )
   }
@@ -68,7 +81,7 @@ export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps
         {t('customerCard.payments.title')}
       </Typography>
       <LoadSwap
-        loading={pages.isPending}
+        loading={pages.isPending || importedPages.isPending}
         skeleton={
           <SkeletonLines aria-hidden>
             <Skeleton variant="rounded" height={mockupTokens.space.listItemHeight} />
@@ -78,13 +91,13 @@ export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps
       >
         {body()}
       </LoadSwap>
-      {pages.hasNextPage && (
+      {more.hasNextPage && (
         <StartTextButton
           variant="text"
           size="small"
-          loading={pages.isFetchingNextPage}
+          loading={more.isFetchingNextPage}
           onClick={() => {
-            void pages.fetchNextPage()
+            void more.fetchNextPage()
           }}
         >
           {t('common.loadMore')}

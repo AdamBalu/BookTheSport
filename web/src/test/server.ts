@@ -14,7 +14,7 @@ import { rulesWithCheckInOn } from './mocks/bookingRules.mock'
 import { noArrivals } from './mocks/checkIn.mock'
 import { noUnresolved } from './mocks/checkInCards.mock'
 import { noImportedVouchers } from './mocks/holdings.mock'
-import { walletHandler } from './mocks/payments.mock'
+import { importedDocumentsHandlers, walletHandler } from './mocks/payments.mock'
 import { noOpeningHours } from './mocks/publicOpeningHours.mock'
 
 // Scenario handlers first: MSW answers with the first matching handler, so the generated ones are the fallback.
@@ -28,6 +28,7 @@ export const server = setupServer(
   noUnresolved,
   noImportedVouchers,
   walletHandler(false),
+  ...importedDocumentsHandlers(),
   ...getOpeningHoursMock(),
   ...getPlatformMock(),
   ...getSiteMock(),

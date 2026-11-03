@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { EVA_ID, evaCard } from 'src/test/mocks/customerCard.mock'
+import { importedDocument, importedDocumentsHandlers } from 'src/test/mocks/payments.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -140,6 +141,58 @@ describe('PaymentsSection', () => {
     await waitFor(() => {
       expect(reads).toBe(1)
     })
+  })
+
+  it('the old system’s documents follow the payments, marked, with the PDF where one came and the number where none', async () => {
+    const downloads: string[] = []
+    server.use(
+      listed((pageNumber) => (pageNumber === 0 ? pageOf([payment()], 2) : pageOf([payment({ id: 'c3-2' })], 2, 1))),
+      ...importedDocumentsHandlers([
+        importedDocument(),
+        importedDocument({
+          id: 'e0000000-0000-4000-8000-0000000000a2',
+          number: 'U201000004',
+          kind: 'receipt',
+          ready: false,
+        }),
+      ]),
+      http.get(`${API}/reception/billing-documents/:id/pdf`, ({ params }) => {
+        downloads.push(String(params.id))
+        return new HttpResponse(new Blob(['%PDF']), { headers: { 'Content-Type': 'application/pdf' } })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<PaymentsSection card={evaCard()} />)
+
+    await screen.findByRole('button', { name: 'JIH-2026-000127' })
+    expect(screen.queryByText('Invoice')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+
+    const label = await screen.findByText('Invoice')
+    const item = label.parentElement?.parentElement
+    if (!item) throw new Error('No row for the invoice')
+    const invoice = within(item)
+    expect(invoice.getByText(/· from the previous system$/)).toBeInTheDocument()
+    expect(invoice.getByText(/CZK\s1,250/)).toBeInTheDocument()
+    expect(screen.getByText('Payment receipt')).toBeInTheDocument()
+    expect(screen.getByText('U201000004 · no PDF')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'U201000004' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'F20290003' }))
+    await waitFor(() => {
+      expect(downloads).toEqual(['e0000000-0000-4000-8000-0000000000a1'])
+    })
+  })
+
+  it('only the old system’s documents: no "no payments" line', async () => {
+    server.use(
+      listed(() => pageOf([])),
+      ...importedDocumentsHandlers([importedDocument()]),
+    )
+    renderWithProviders(<PaymentsSection card={evaCard()} />)
+
+    expect(await screen.findByRole('button', { name: 'F20290003' })).toBeInTheDocument()
+    expect(screen.queryByText('No payments here yet.')).not.toBeInTheDocument()
   })
 
   it('a download that fails says to try again', async () => {

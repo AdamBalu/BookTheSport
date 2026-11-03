@@ -3,7 +3,14 @@ import { http, HttpResponse } from 'msw'
 import { ORDER_ID, quoteOf } from './checkout.mock'
 import { isAuthorized, unauthorized } from './respond'
 
-import type { BookingPriceDto, BookingPriceRequestDto, MyPaymentDto, PayOrderDto, RemainderMethod } from 'src/api/model'
+import type {
+  BillingDocumentDto,
+  BookingPriceDto,
+  BookingPriceRequestDto,
+  MyPaymentDto,
+  PayOrderDto,
+  RemainderMethod,
+} from 'src/api/model'
 
 const API = 'http://localhost/api'
 export const PAYMENT_ID = 'd0000000-0000-4000-8000-000000000001'
@@ -53,6 +60,28 @@ export const myPaymentsHandler = (payments: MyPaymentDto[] | (() => MyPaymentDto
     const data = typeof payments === 'function' ? payments() : payments
     return HttpResponse.json({ data, pageSize: 20, pageNumber: 0, pageCount: 1, total: data.length })
   })
+
+/** A document the old system issued (data migration, after close): no payment, its number kept. */
+export const importedDocument = (change: Partial<BillingDocumentDto> = {}): BillingDocumentDto => ({
+  id: 'e0000000-0000-4000-8000-0000000000a1',
+  number: 'F20290003',
+  kind: 'invoice',
+  issuedAt: '2029-12-02T08:30:00.000Z',
+  totalMinor: 125000,
+  currency: 'CZK',
+  testMode: false,
+  ready: true,
+  ...change,
+})
+
+/** GET /me/billing-documents/imported and the card's, one page of `documents` each (none by default). */
+export const importedDocumentsHandlers = (documents: BillingDocumentDto[] = []) =>
+  ['/me/billing-documents/imported', '/customers/:customerId/billing-documents/imported'].map((path) =>
+    http.get(`${API}${path}`, ({ request }) => {
+      if (!isAuthorized(request)) return unauthorized()
+      return HttpResponse.json({ data: documents, pageSize: 10, pageNumber: 0, pageCount: 1, total: documents.length })
+    }),
+  )
 
 /** GET /me/wallet: all the customer pages read of it is whether the centre takes money online. */
 export const walletHandler = (online: boolean) =>

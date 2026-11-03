@@ -5,7 +5,13 @@ import { userEvent } from '@testing-library/user-event'
 
 import { MY_PAYMENTS_ROUTE } from 'src/app/routes'
 import { stenaCentre } from 'src/test/fixtures/centre-context'
-import { myPayment, myPaymentsHandler, receipt } from 'src/test/mocks/payments.mock'
+import {
+  importedDocument,
+  importedDocumentsHandlers,
+  myPayment,
+  myPaymentsHandler,
+  receipt,
+} from 'src/test/mocks/payments.mock'
 import { isAuthorized, unauthorized } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -179,6 +185,49 @@ describe('MyPaymentsView', () => {
 
     expect(await screen.findByText('There are no payments here yet.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Book' })).toBeInTheDocument()
+  })
+
+  it('lists the old system’s documents under the payments, marked, on the customer’s own route', async () => {
+    const downloads: string[] = []
+    server.use(
+      ...importedDocumentsHandlers([
+        importedDocument(),
+        importedDocument({
+          id: 'e0000000-0000-4000-8000-0000000000a3',
+          number: 'O20290001',
+          kind: 'credit_note',
+          totalMinor: -12050,
+          ready: false,
+        }),
+      ]),
+      http.get(`${API}/me/billing-documents/:id/pdf`, ({ params, request }) => {
+        if (!isAuthorized(request)) return unauthorized()
+        downloads.push(String(params.id))
+        return new HttpResponse(new Blob(['%PDF']), { headers: { 'Content-Type': 'application/pdf' } })
+      }),
+    )
+    const user = renderList([paid()])
+
+    const invoice = row(await screen.findByText('Invoice').then((label) => label.textContent))
+    expect(invoice.getByText(/· from the previous system$/)).toBeInTheDocument()
+    expect(invoice.queryByText('Paid')).not.toBeInTheDocument()
+    const creditNote = row('Credit note')
+    expect(creditNote.getByText('O20290001 · no PDF')).toBeInTheDocument()
+    expect(creditNote.getByText(/^[-−]\s?CZK\s120\.50$/)).toBeInTheDocument()
+    const order = screen.getAllByText(/^(JIH-2026-000119|Invoice|Credit note)$/).map(({ textContent }) => textContent)
+    expect(order).toEqual(['JIH-2026-000119', 'Invoice', 'Credit note'])
+    await user.click(screen.getByRole('button', { name: 'F20290003' }))
+    await waitFor(() => {
+      expect(downloads).toEqual(['e0000000-0000-4000-8000-0000000000a1'])
+    })
+  })
+
+  it('only the old system’s documents: they show, not the empty state', async () => {
+    server.use(...importedDocumentsHandlers([importedDocument()]))
+    renderList([])
+
+    expect(await screen.findByRole('button', { name: 'F20290003' })).toBeInTheDocument()
+    expect(screen.queryByText('There are no payments here yet.')).not.toBeInTheDocument()
   })
 
   describe('InvoiceDialog', () => {

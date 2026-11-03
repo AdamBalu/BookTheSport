@@ -121,6 +121,15 @@
       "withFee": "{{name}} + dluh",
       "returnedNote": "Platba dorazila po vypršení rezervace",
       "returnedProductNote": "Platba dorazila, ale produkt už nešlo vydat",
+      "imported": {
+        "source": "z předchozího systému",
+        "noPdf": "{{number}} · bez PDF",
+        "kind": {
+          "receipt": "Doklad o platbě",
+          "invoice": "Faktura",
+          "credit_note": "Opravný doklad"
+        }
+      },
       "status": {
         "pending": "Čeká na potvrzení",
         "paid": "Zaplaceno",

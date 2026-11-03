@@ -23,9 +23,11 @@ import { Needs } from '../tenancy/needs.decorator'
 import { createPaginatedDto } from '../utils/paginator.utils'
 import {
   CREDIT_CUSTOMER_PARAM,
+  CUSTOMER_IMPORTED_DOCUMENTS_PATH,
   CUSTOMER_PAYMENTS_PATH,
   ME_PATH,
   MY_DEBT_PAYMENTS_PATH,
+  MY_IMPORTED_DOCUMENTS_PATH,
   MY_ORDER_PAYMENTS_PATH,
   MY_PAYMENTS_PATH,
   ORDER_PAY_PATH,
@@ -156,6 +158,23 @@ export class MyPaymentsController {
   }
 }
 
+/** The documents the old system issued to the caller (data migration design §3.3 stage F), listed under "Moje platby". */
+@Access.signedIn()
+@ApiTags(PAYMENTS_TAG)
+@UseInterceptors(NoStoreInterceptor)
+@Needs.core()
+@Controller(ME_PATH)
+export class MyImportedDocumentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Get(MY_IMPORTED_DOCUMENTS_PATH)
+  @ApiOkResponse({ type: GetPaginatedDto(BillingDocumentDto) })
+  async getAll(@Query() query: PaginatedQuery): Promise<Paginator<BillingDocumentDto>> {
+    const { data, total } = await this.payments.getImportedDocuments(query)
+    return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
+  }
+}
+
 /** The same list as the reception reads it on the customer card. Support sees no money route in v1 (credit design §4). */
 @Access.staff(StaffRoleEnum.RECEPTION)
 @ApiTags(PAYMENTS_TAG)
@@ -174,6 +193,18 @@ export class CustomerPaymentsController {
     @Query() query: PaginatedQuery,
   ): Promise<Paginator<MyPaymentDto>> {
     const { data, total } = await this.payments.getOfCustomer(customerId, query)
+    return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
+  }
+
+  @Get(CUSTOMER_IMPORTED_DOCUMENTS_PATH)
+  @ApiOkResponse({ type: GetPaginatedDto(BillingDocumentDto) })
+  @ApiNotFoundResponse({ type: ErrorDto })
+  @ApiConflictResponse({ type: ErrorDto })
+  async getImportedDocuments(
+    @Param(CREDIT_CUSTOMER_PARAM, ParseUUIDPipe) customerId: string,
+    @Query() query: PaginatedQuery,
+  ): Promise<Paginator<BillingDocumentDto>> {
+    const { data, total } = await this.payments.getImportedDocumentsOfCustomer(customerId, query)
     return createPaginatedDto(data, query.pageSize, query.pageNumber, total)
   }
 }

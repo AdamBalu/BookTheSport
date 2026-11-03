@@ -196,6 +196,47 @@ describe('the customer’s cancel, with a pass or a voucher (G-V11)', () => {
     expect(
       await screen.findByText(`${plain(148000)} was paid in the old system, so it goes back to credit.`),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/to your credit/)).not.toBeInTheDocument()
+  })
+
+  it('paid partly by card, partly in the old system: the card part, the credit part and why, every part', async () => {
+    await openSheet(
+      myBooking({
+        status: 'confirmed_paid',
+        payment: paid,
+        cancellation: preview({
+          refundMinor: 30000,
+          refundTarget: 'original_method',
+          refundSplit: { ...noSplit, gatewayMinor: 20000, creditMinor: 10000, importedMinor: 10000 },
+        }),
+      }),
+    )
+
+    expect(await screen.findByText(`${plain(20000)} to the card through Comgate`)).toBeInTheDocument()
+    expect(screen.getByText(`${plain(10000)} to your credit`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`${plain(10000)} was paid in the old system, so it goes back to credit.`),
+    ).toBeInTheDocument()
+  })
+
+  it('the same where the centre refunds to credit: the card part goes to credit too, in one line', async () => {
+    await openSheet(
+      myBooking({
+        status: 'confirmed_paid',
+        payment: paid,
+        cancellation: preview({
+          refundMinor: 30000,
+          refundTarget: 'credit',
+          refundSplit: { ...noSplit, gatewayMinor: 20000, creditMinor: 10000, importedMinor: 10000 },
+        }),
+      }),
+    )
+
+    expect(await screen.findByText(`${plain(30000)} to your credit`)).toBeInTheDocument()
+    expect(screen.queryByText(/through Comgate/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText(`${plain(10000)} was paid in the old system, so it goes back to credit.`),
+    ).toBeInTheDocument()
   })
 
   it('credit that did not come from the old system has no such line', async () => {
