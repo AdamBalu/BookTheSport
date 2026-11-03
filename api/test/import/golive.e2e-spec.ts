@@ -175,6 +175,8 @@ describe('Import: golive', () => {
       it('names the module and its figures; settled, the gate passes with the module still off', async () => {
         const { centre } = await ready(5, (dir) => {
           rmSync(join(dir, 'credit_balances.csv'))
+          // Money paid in the old system goes back to credit whatever the policy says, so only unpaid bookings let it settle.
+          changeRows(dir, 'bookings', (row) => (row.status === 'upcoming' ? { ...row, paid_amount: '0' } : row))
         })
         await setFlags(centre, { moduleCredit: false })
         await refusedFor(centre, 'MODULE_OFF_LIVE')
