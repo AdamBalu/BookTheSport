@@ -44,6 +44,7 @@ import { rethrowBookingOverlap, slotTaken } from './booking-overlap'
 import { effectiveStatus, INACTIVE_STATUSES } from './booking-status'
 import { ConfirmOrderDto, CreateHoldDto, HeldOrderDto, PendingPaymentDto } from './bookings.dto'
 import { BOOKING_WHEN_SELECT, BookingsMapper, BookingWhenRow } from './bookings.mapper'
+import { shareCatalogueRows } from './catalogue-row-locks'
 import { BookingCheckoutService, CheckoutOptions, forAmount, settles, withTenders } from './checkout.service'
 import { CheckoutCourt, CheckoutSnapshot, pricedFromSnapshot, tenderShares } from './checkout-snapshot'
 import { CheckoutTenders, CheckoutTendersService, TenderQuote } from './checkout-tenders.service'
@@ -1019,6 +1020,11 @@ export class BookingsService {
     now: Date,
   ): Promise<HoldWindow[]> {
     const tx = this.txHost.tx
+    await shareCatalogueRows(
+      tx,
+      activityId,
+      requested.map((court) => court.resourceId),
+    )
     const activity = await tx.activity.findUniqueOrThrow({
       where: { id: activityId },
       select: { id: true, slotMinutes: true, offeredMinutes: true, archivedAt: true },

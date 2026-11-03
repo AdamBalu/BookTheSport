@@ -98,8 +98,14 @@ export class CatalogueScope {
     where: { activityId: string } | { resourceId: string },
     message: string,
   ): Promise<void> {
+    // The row first (`FOR UPDATE`): a booking being written holds it `FOR SHARE` (booking/catalogue-row-locks), so the
+    // count below sees it, and one started after waits here and then reads the row archived.
+    const tx = this.txHost.tx
+    if ('activityId' in where)
+      await tx.$queryRaw`SELECT id FROM catalogue_activity WHERE id = ${where.activityId}::uuid FOR UPDATE`
+    else await tx.$queryRaw`SELECT id FROM catalogue_resource WHERE id = ${where.resourceId}::uuid FOR UPDATE`
     const now = new Date()
-    const count = await this.txHost.tx.booking.count({
+    const count = await tx.booking.count({
       where: {
         ...where,
         origin: { not: BookingOrigin.imported_history },

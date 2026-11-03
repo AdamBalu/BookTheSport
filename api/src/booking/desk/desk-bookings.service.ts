@@ -32,6 +32,7 @@ import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context
 import { CourtAddOnsReqDto } from '../availability/booking-availability.dto'
 import { rethrowBookingOverlap, slotTaken } from '../bookings/booking-overlap'
 import { INACTIVE_STATUSES } from '../bookings/booking-status'
+import { shareCatalogueRows } from '../bookings/catalogue-row-locks'
 import { HoldExpiryService } from '../bookings/hold-expiry.service'
 import { payLaterReason, PayLaterReasonEnum, validMembershipsOn } from '../bookings/pay-later'
 import { CreateDeskBookingDto, DeskPayLaterDto, DeskPayLaterQuery } from './desk-bookings.dto'
@@ -276,6 +277,7 @@ export class DeskBookingsService {
     now: Date,
   ): Promise<LocalDate> {
     const tx = this.txHost.tx
+    await shareCatalogueRows(tx, body.activityId, [body.resourceId])
     const activity = await tx.activity.findUniqueOrThrow({
       where: { id: body.activityId },
       select: { id: true, slotMinutes: true, minMinutes: true, maxMinutes: true, archivedAt: true },
