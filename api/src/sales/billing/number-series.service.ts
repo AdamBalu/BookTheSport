@@ -47,6 +47,11 @@ export class NumberSeriesService {
    * new centre-local year restarts the series. The restart's guard is rechecked after a concurrent one's lock is
    * released, so only one transaction restarts and parallel takes stay distinct. A document issued just before the turn
    * but numbered after another's restart prints the series' year: a number is never issued twice, and years only go up.
+   *
+   * A number a document of the centre already holds is skipped (review 2, finding 1): an imported stray keeps its number
+   * without moving the series, and a later year's restart at 1 can reach one nobody could have raised past in advance. The
+   * check is one lookup on the unique `(centre_id, number)` index per take, under the series' row lock taken by the first
+   * increment, so parallel takes still queue on that row; it loops only on a hit.
    */
   async next(
     tx: TenantTx,
@@ -59,14 +64,21 @@ export class NumberSeriesService {
       where: { kind, year: { lt: year }, pattern: { contains: YEAR_TOKEN } },
       data: { year, nextNumber: FIRST_NUMBER },
     })
-    const [taken] = await tx.numberSeries.updateManyAndReturn({
-      where: { kind },
-      data: { nextNumber: { increment: 1 } },
-      select: { id: true, pattern: true, year: true, nextNumber: true },
-    })
-    // `CompanyService.isComplete` gates every path that issues a numbered document.
-    if (!taken) throw new Error(`The centre has no ${kind} number series.`)
-    return { seriesId: taken.id, number: formatNumber(taken.pattern, taken.year, taken.nextNumber - 1) }
+    for (;;) {
+      const [taken] = await tx.numberSeries.updateManyAndReturn({
+        where: { kind },
+        data: { nextNumber: { increment: 1 } },
+        select: { id: true, centreId: true, pattern: true, year: true, nextNumber: true },
+      })
+      // `CompanyService.isComplete` gates every path that issues a numbered document.
+      if (!taken) throw new Error(`The centre has no ${kind} number series.`)
+      const number = formatNumber(taken.pattern, taken.year, taken.nextNumber - 1)
+      const holder = await tx.billingDocument.findUnique({
+        where: { centreId_number: { centreId: taken.centreId, number } },
+        select: { id: true },
+      })
+      if (!holder) return { seriesId: taken.id, number }
+    }
   }
 
   /** Autosave of one cell. A series can continue an old system's last number (XC-27), but never goes down. */

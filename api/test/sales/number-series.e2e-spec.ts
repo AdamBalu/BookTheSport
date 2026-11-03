@@ -263,6 +263,84 @@ describe('Number series', () => {
       expect(await row()).toMatchObject({ year: 2027, nextNumber: 9 })
     })
 
+    describe('a number a document already holds, as an imported stray does (review 2, finding 1)', () => {
+      /** What the import writes for a source's document: its own number, no series. */
+      const held = (...numbers: string[]) =>
+        inCentre(db, JIH, (tx) =>
+          tx.billingDocument.createMany({
+            data: numbers.map((number) => ({
+              centreId: JIH,
+              number,
+              kind: 'receipt' as const,
+              totalMinor: 100,
+              currency: 'CZK' as const,
+              vatBreakdown: [],
+              language: 'cs' as const,
+              issuedAt: new Date('2026-05-01T10:00:00Z'),
+            })),
+          }),
+        )
+
+      afterEach(async () => {
+        await inCentre(db, JIH, (tx) => tx.billingDocument.deleteMany({ where: { centreId: JIH } }))
+      })
+
+      it('skips it: F-1000 after F-999 on F-{NNN}, the series raised to 1000', async () => {
+        await set({ pattern: 'F-{NNN}', nextNumber: 1000 })
+        await held('F-999', 'F-1000')
+        expect(await taken('2026-06-01T10:00:00.000Z')).toBe('F-1001')
+        expect((await row()).nextNumber).toBe(1002)
+      })
+
+      it('skips a run of them, and the numbers around them stay', async () => {
+        await held('D2026-00002', 'D2026-00003', 'D2026-00005')
+        const numbers = []
+        for (let i = 0; i < 3; i++) numbers.push(await taken('2026-06-01T10:00:00.000Z'))
+        expect(numbers).toEqual(['D2026-00001', 'D2026-00004', 'D2026-00006'])
+        expect((await row()).nextNumber).toBe(7)
+      })
+
+      it('skips a later year’s stray once the year turns and the series restarts at 1', async () => {
+        await held('D2027-00001', 'D2027-00002')
+        expect(await taken('2026-12-01T10:00:00.000Z')).toBe('D2026-00001')
+        expect(await taken('2027-01-05T10:00:00.000Z')).toBe('D2027-00003')
+        expect(await row()).toMatchObject({ year: 2027, nextNumber: 4 })
+      })
+
+      it('reads only its own centre’s documents: another centre’s number is no hit', async () => {
+        await inCentre(db, CENTRE_IDS.sever, (tx) =>
+          tx.billingDocument.create({
+            data: {
+              centreId: CENTRE_IDS.sever,
+              number: 'D2026-00001',
+              kind: 'receipt',
+              totalMinor: 100,
+              currency: 'CZK',
+              vatBreakdown: [],
+              language: 'cs',
+              issuedAt: new Date('2026-05-01T10:00:00Z'),
+            },
+          }),
+        )
+        try {
+          expect(await taken('2026-06-01T10:00:00.000Z')).toBe('D2026-00001')
+        } finally {
+          await inCentre(db, CENTRE_IDS.sever, (tx) =>
+            tx.billingDocument.deleteMany({ where: { centreId: CENTRE_IDS.sever } }),
+          )
+        }
+      })
+
+      onPg('parallel takes stay distinct and skip every held number', async () => {
+        await held('D2026-00002', 'D2026-00005', 'D2026-00006')
+        const numbers = await Promise.all(Array.from({ length: 8 }, () => taken('2026-06-01T10:00:00.000Z')))
+        expect([...numbers].sort()).toEqual(
+          ['00001', '00003', '00004', '00007', '00008', '00009', '00010', '00011'].map((n) => `D2026-${n}`),
+        )
+        expect((await row()).nextNumber).toBe(12)
+      })
+    })
+
     onPg('a lower number raced by a document still answers 409, not the trigger’s error', async () => {
       await set({ nextNumber: 10 })
       const results = await Promise.all([

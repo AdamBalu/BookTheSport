@@ -278,8 +278,8 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     en: 'This booking changed in the old system and here. Our version stays.',
   },
   DOCUMENT_NUMBER_STRAY: {
-    cs: 'Číslo dokladu nesedí na vzor řady, na rok svého vystavení nebo je z roku po přechodu. Doklad se přenese se svým číslem, ale řadu neposune. Je-li to skutečné číslo řady, zvyšte po přenosu její další číslo v nastavení.',
-    en: 'The document number does not fit the pattern of the series or the year it was issued, or its year is after the cutover. The document moves with its number but does not move the series. If it really is a number of the series, raise its next number in the settings after the load.',
+    cs: 'Číslo dokladu nesedí na vzor řady, na rok svého vystavení nebo je z roku po přechodu. Doklad se přenese se svým číslem, ale řadu neposune. Nový doklad toto číslo přeskočí, takže se nevystaví dvakrát.',
+    en: 'The document number does not fit the pattern of the series or the year it was issued, or its year is after the cutover. The document moves with its number but does not move the series. A new document skips this number, so it is never issued twice.',
   },
   BOOKING_PARTY_CHANGED: {
     cs: 'U rezervace, kterou už tady máme, se změnil zákazník nebo aktivita. To nejde přenést: objednávka i zaplacené peníze patří tomu původnímu. V souboru dejte původnímu řádku stav cancelled a paid_amount 0 a rezervaci uveďte jako nový řádek s novým ID.',
