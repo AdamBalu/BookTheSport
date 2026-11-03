@@ -34,6 +34,8 @@ export interface RowContext {
   cutoverAt: Date
   /** What `stage` stored, by its name there. Only ever looked up by a whole name, never joined into a path. */
   files: ReadonlyMap<string, StoredImportFile>
+  /** `VOUCHER_CODE_PEPPER`: a code `stage` left in the clear is hashed with it here. */
+  voucherPepper: Buffer
 }
 
 export interface RowResult {
@@ -246,7 +248,7 @@ const validatableRaw = (raw: Readonly<Record<string, string>>): Record<string, s
  * need the centre's clock, the desk's own normalisers or a second column. It reads no other row and no database.
  */
 export const checkRow = (file: FormatFile, staged: Readonly<Record<string, string>>, ctx: RowContext): RowResult => {
-  const raw = file.file === 'gift_vouchers' ? scrubVoucherCode(file, staged) : staged
+  const raw = file.file === 'gift_vouchers' ? scrubVoucherCode(file, staged, ctx.voucherPepper) : staged
   const validated = validateRow(file, validatableRaw(raw), { currency: ctx.currency })
   const status = typeof validated.normalized.status === 'string' ? validated.normalized.status : raw.status?.trim()
   const row: RowResult = {

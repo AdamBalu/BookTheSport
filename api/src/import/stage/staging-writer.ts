@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
+import { AppConfigService } from '../../config/app-config.service'
 import { ImportDb } from '../db/import-db.service'
 import { FormatFile } from '../format/format.types'
 import { ImportRefusal } from '../refusal'
@@ -106,7 +107,10 @@ export interface StagingScope {
  */
 @Injectable()
 export class StagingWriter {
-  constructor(private readonly db: ImportDb) {}
+  constructor(
+    private readonly db: ImportDb,
+    private readonly config: AppConfigService,
+  ) {}
 
   /** Answers the rows written. The caller has already validated the header. */
   async load(scope: StagingScope, file: FormatFile, name: string, path: string): Promise<number> {
@@ -120,7 +124,10 @@ export class StagingWriter {
       }
       rowNo += 1
       const cellsByColumn = rawOf(header, cells)
-      const raw = file.file === 'gift_vouchers' ? scrubVoucherCode(file, cellsByColumn) : cellsByColumn
+      const raw =
+        file.file === 'gift_vouchers'
+          ? scrubVoucherCode(file, cellsByColumn, this.config.voucherCodePepper)
+          : cellsByColumn
       chunk.push({
         batch_id: scope.batchId,
         centre_id: scope.centreId,

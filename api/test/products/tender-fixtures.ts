@@ -8,11 +8,11 @@ import { CATALOGUE_IDS } from '../../prisma/seed/catalogue.seed'
 import { TestUsername } from '../../prisma/seed/identities.seed'
 import { BOOKING_PATH, BOOKINGS_PATH, CONFIRM_PATH, ORDERS_PATH, PRICE_PATH } from '../../src/booking/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { PaymentPostingService } from '../../src/sales/payments/payment-posting.service'
 import { getAuthHeader } from '../utils/auth.utils'
 import { inCentre, OwnerTx } from '../utils/centre.utils'
 import { court, JIH } from '../utils/my-bookings.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 import { AT_10, jih } from './code-fixtures'
 import { saleFixtures } from './sale-fixtures'
 
@@ -109,7 +109,7 @@ export function tenderFixtures(app: INestApplication, db: ExtendedPrismaClient) 
       })
       await tx.giftVoucher.update({
         where: { id: voucher.id },
-        data: { codeHash: voucherCodeHash(code), codeLast4: code.slice(-4) },
+        data: { codeHash: testVoucherCodeHash(code), codeLast4: code.slice(-4) },
       })
       return voucher.id
     })

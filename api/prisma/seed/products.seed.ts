@@ -27,6 +27,7 @@ import {
   subtractMonths,
   todayIn,
 } from '../../src/catalogue/availability/local-time'
+import { DEV_VOUCHER_CODE_PEPPER } from '../../src/config/schema'
 import { GroupMembershipsService } from '../../src/pricing/customer-groups/group-memberships.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { periodEnd } from '../../src/products/memberships/membership-dates'
@@ -54,6 +55,9 @@ const I = PRODUCT_IDS
 const P = PEOPLE_IDS
 const ACT = CATALOGUE_IDS.activities
 const H = (hour: number): number => hour * 60
+/** The pepper the api reads (`VOUCHER_CODE_PEPPER`, its dev default when unset), so the seeded code passes the gate. */
+const seedVoucherPepper = (): Buffer =>
+  Buffer.from(process.env.VOUCHER_CODE_PEPPER ?? DEV_VOUCHER_CODE_PEPPER, 'base64')
 const VAT_RATE_BP = 2100
 const SEVER_VAT_RATE_BP = 2300
 /** 20 % and 10 %, in basis points. */
@@ -651,7 +655,7 @@ async function seedTestCustomer(ctx: Context): Promise<void> {
   const { id: voucherId } = await tx.giftVoucher.update({
     where: { centreId_orderLineId: { centreId, orderLineId: voucherLine } },
     data: {
-      codeHash: voucherCodeHash(SEEDED_CODES.voucher),
+      codeHash: voucherCodeHash(SEEDED_CODES.voucher, seedVoucherPepper()),
       codeLast4: voucherCodeLast4(SEEDED_CODES.voucher),
     },
     select: { id: true },

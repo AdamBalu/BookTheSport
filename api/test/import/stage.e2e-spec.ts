@@ -17,13 +17,14 @@ import { BatchCounts } from '../../src/import/stage/batch-counts'
 import { StageService } from '../../src/import/stage/stage.service'
 import { StagingWriter } from '../../src/import/stage/staging-writer'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
+import { plainVoucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { createTestTaskContext } from '../create-app'
 import { accountIdOf } from '../utils/auth.utils'
 import { ownerBooking } from '../utils/booking.utils'
 import { inCentre } from '../utils/centre.utils'
 import { CANONICAL_DIR, fixtureCopy, liveTableCounts, removeFolder } from '../utils/import.utils'
 import { createSupportGrant, deleteSupportGrants, SupportGrantShape } from '../utils/support.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 
 const JIH = CENTRE_IDS.jih
 const SEVER = CENTRE_IDS.sever
@@ -608,7 +609,7 @@ describe('The import stage', () => {
           id: 'V1',
           product_id: 'P',
           code: '*',
-          code_hash: voucherCodeHash('Tajny-Kod-0001-ABCD'),
+          code_hash: testVoucherCodeHash('Tajny-Kod-0001-ABCD'),
           code_last4: 'ABCD',
           face_value: '100.00',
           remaining_value: '50.00',
@@ -617,7 +618,7 @@ describe('The import stage', () => {
           id: 'V2',
           product_id: 'P',
           code: '*',
-          code_hash: voucherCodeHash('TAJNY12'),
+          code_hash: testVoucherCodeHash('TAJNY12'),
           code_problem: 'VOUCHER_CODE_WEAK',
           face_value: '100.00',
           remaining_value: '50.00',
@@ -625,7 +626,7 @@ describe('The import stage', () => {
         {
           product_id: 'P',
           code: '*',
-          code_hash: voucherCodeHash('Tajny-Bez-Id-0001-AB'),
+          code_hash: testVoucherCodeHash('Tajny-Bez-Id-0001-AB'),
           code_last4: '01AB',
           face_value: '100.00',
           remaining_value: '50.00',
@@ -642,13 +643,16 @@ describe('The import stage', () => {
           id: 'V5',
           product_id: 'P',
           code: '*',
-          code_hash: voucherCodeHash('TAJNY-1234'),
+          code_hash: testVoucherCodeHash('TAJNY-1234'),
           code_last4: '1234',
           code_problem: 'VOUCHER_CODE_WEAK',
           face_value: '100.00',
           remaining_value: '50.00',
         },
       ])
+      // Review 2, finding 3: what staging keeps is keyed; the plain hash a short code could be read back from is nowhere.
+      for (const code of ['Tajny-Kod-0001-ABCD', 'TAJNY12', 'Tajny-Bez-Id-0001-AB', 'TAJNY-1234'])
+        expect(JSON.stringify(rows)).not.toContain(plainVoucherCodeHash(code))
     })
 
     it('an empty cell is absent, and a BOM is tolerated', async () => {

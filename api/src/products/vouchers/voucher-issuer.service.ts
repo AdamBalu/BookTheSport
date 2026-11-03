@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 
 import { DocumentKind, DocumentSensitivity } from '../../../generated/prisma'
 import { toLocalDate } from '../../catalogue/availability/local-time'
+import { AppConfigService } from '../../config/app-config.service'
 import { centreLogoPng } from '../../documents/centre-logo'
 import { DocumentService } from '../../documents/document.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
@@ -27,6 +28,7 @@ export class VoucherIssuer {
     private readonly documents: DocumentService,
     private readonly bytes: DocumentBytes,
     private readonly logger: CustomLogger,
+    private readonly config: AppConfigService,
   ) {}
 
   /** Answers whether this call prepared it: a voucher already prepared or voided, or a lost race, is not an error. */
@@ -56,7 +58,11 @@ export class VoucherIssuer {
         async (tx) => {
           const set = await tx.giftVoucher.updateMany({
             where: { id: voucherId, codeHash: null, voidedAt: null },
-            data: { codeHash: voucherCodeHash(code), codeLast4: voucherCodeLast4(code), documentId },
+            data: {
+              codeHash: voucherCodeHash(code, this.config.voucherCodePepper),
+              codeLast4: voucherCodeLast4(code),
+              documentId,
+            },
           })
           if (set.count === 0) throw new LostToAnotherRun()
         },

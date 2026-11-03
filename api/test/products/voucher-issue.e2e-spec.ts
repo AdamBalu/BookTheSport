@@ -19,8 +19,8 @@ import { ProductsCronModule } from '../../src/products/cron/products-cron.module
 import { ProductsWorkTask } from '../../src/products/cron/products-work.task'
 import {
   generateVoucherCode,
+  plainVoucherCodeHash,
   printedVoucherCode,
-  voucherCodeHash,
   voucherCodeLast4,
 } from '../../src/products/vouchers/voucher-code'
 import { VoucherIssuer } from '../../src/products/vouchers/voucher-issuer.service'
@@ -32,6 +32,7 @@ import { centreUrl, inCentre } from '../utils/centre.utils'
 import { bookingSpecApp } from '../utils/my-bookings.utils'
 import { pdfPages, pdfText } from '../utils/pdf-text'
 import { expectSignedIn, expectStaffProtected } from '../utils/security.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 import { JIH, saleFixtures } from './sale-fixtures'
 
 const SEVER = CENTRE_IDS.sever
@@ -83,7 +84,7 @@ describe('The voucher code', () => {
     for (const code of codes) expect(code).toMatch(CODE_SHAPE)
     expect(printedVoucherCode('7KQ4M2XP9T3HW8RD')).toBe('7KQ4 M2XP 9T3H W8RD')
     expect(voucherCodeLast4('7KQ4M2XP9T3HW8RD')).toBe('W8RD')
-    expect(voucherCodeHash('7kq4-m2xp 9t3h w8rd')).toBe(voucherCodeHash('7KQ4M2XP9T3HW8RD'))
+    expect(testVoucherCodeHash('7kq4-m2xp 9t3h w8rd')).toBe(testVoucherCodeHash('7KQ4M2XP9T3HW8RD'))
   })
 })
 
@@ -267,6 +268,24 @@ describe('Issuing a voucher', () => {
   })
 
   describe('prepare', () => {
+    it('a code issued before the pepper, stored as the plain hash, still passes the gate (review 2, finding 3)', async () => {
+      const id = await sold()
+      expect(await issuer.prepare(JIH, id)).toBe(true)
+      const code = codeIn(await download(id))
+      // As a code issued before the pepper was stored; past the guard that keeps a code from changing.
+      await fixtures.onJih(async (tx) => {
+        await tx.$executeRaw`SET LOCAL session_replication_role = replica`
+        await tx.giftVoucher.update({ where: { id }, data: { codeHash: plainVoucherCodeHash(code) } })
+      })
+      const checked = await api()
+        .post(centreUrl('jih', `/reception/${CODES_PATH}/${CHECK_PATH}`))
+        .set(getAuthHeader('test-reception'))
+        .send({ code })
+      expect(checked.body).toEqual(
+        expect.objectContaining({ kind: 'voucher', last4: code.slice(-4), remainingMinor: 100_000 }),
+      )
+    })
+
     it('stores the PDF, keeps only the hash and last 4, and the printed code passes the gate', async () => {
       const id = await sold()
       expect(await issuer.prepare(JIH, id)).toBe(true)
@@ -277,7 +296,7 @@ describe('Issuing a voucher', () => {
       expect(text).toContain('Dárkový poukaz')
       expect(text).toContain('1 000 Kč')
       expect(await row(id)).toEqual({
-        codeHash: voucherCodeHash(code),
+        codeHash: testVoucherCodeHash(code),
         codeLast4: code.slice(-4),
         documentId: expect.any(String),
         purchaserProfileId: JANA,
@@ -358,7 +377,7 @@ describe('Issuing a voucher', () => {
       expect(await issuer.prepare(JIH, id)).toBe(false)
       expect(await Promise.all(second)).toEqual([true])
       const code = codeIn(await download(id))
-      expect((await row(id)).codeHash).toBe(voucherCodeHash(code))
+      expect((await row(id)).codeHash).toBe(testVoucherCodeHash(code))
       expect((await check(code)).body).toEqual(expect.objectContaining({ kind: 'voucher' }))
       // The loser's row rolled back with it, and its file went.
       const dir = app.get(AppConfigService, { strict: false }).documentStore.dir
@@ -519,7 +538,7 @@ describe('Issuing a voucher', () => {
             productId: product.id,
             faceValueMinor: 50_000,
             currency: 'CZK',
-            codeHash: voucherCodeHash('IMPORTED-CODE'),
+            codeHash: testVoucherCodeHash('IMPORTED-CODE'),
             codeLast4: 'CODE',
           },
           select: { id: true },
@@ -576,9 +595,9 @@ describe('Issuing a voucher', () => {
         expect({ where, code: text.includes(code) }).toEqual({ where, code: false })
         expect({ where, printed: text.includes(printed) }).toEqual({ where, printed: false })
       }
-      expect(serialise(stored.vouchers)).toContain(voucherCodeHash(code))
+      expect(serialise(stored.vouchers)).toContain(testVoucherCodeHash(code))
       // The hash is the row's alone: it reaches no log, answer, audit value or outbox row either.
-      const hash = voucherCodeHash(code)
+      const hash = testVoucherCodeHash(code)
       for (const text of [haystacks.logged, haystacks.answered, serialise(stored.audit), serialise(stored.outbox)])
         expect(text.includes(hash)).toBe(false)
     })

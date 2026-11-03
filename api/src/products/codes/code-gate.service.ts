@@ -4,6 +4,7 @@ import { Prisma } from '../../../generated/prisma'
 import { LocalDate, todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
+import { AppConfigService } from '../../config/app-config.service'
 import { mergedProfileIds } from '../../customer/merged-profiles'
 import { LedgerService } from '../../sales/ledger/ledger.service'
 import { protectingPaymentWhere } from '../../sales/orders/orders.service'
@@ -14,7 +15,7 @@ import { requireModule } from '../../tenancy/require-module'
 import { DiscountRuleFacts } from '../discounts/discount-inputs'
 import { discountRefusalOf } from '../discounts/discount-limits'
 import { holdingVoid } from '../passes/pass-uses.service'
-import { voucherCodeHash } from '../vouchers/voucher-code'
+import { voucherCodeLookupHashes } from '../vouchers/voucher-code'
 import { CodeActor } from './code-attempts'
 import { CodeAttemptsService } from './code-attempts.service'
 import { CodeReasonEnum } from './codes.enum'
@@ -93,6 +94,7 @@ export class CodeGate {
     private readonly centres: CentreContextStore,
     private readonly attempts: CodeAttemptsService,
     private readonly ledger: LedgerService,
+    private readonly config: AppConfigService,
   ) {}
 
   /** What this code is. 429 CODE_ATTEMPTS_BLOCKED during a block, whatever the code. */
@@ -109,10 +111,7 @@ export class CodeGate {
       select: DISCOUNT_SELECT,
     })
     if (discount) return { kind: 'discount', code: discount }
-    const voucher = await tx.giftVoucher.findFirst({
-      where: { centreId: centre.id, codeHash: voucherCodeHash(code) },
-      select: { id: true, codeLast4: true, validUntil: true, voidedAt: true },
-    })
+    const voucher = await this.voucherOf(tx, centre.id, code)
     if (!voucher) return { kind: 'refused', reason: CodeReasonEnum.NOT_VALID, of: null }
     // `CodeCheckDto` has no reason for this, so the check reads `empty`; what would spend it reads `HOLDING_VOID`.
     if (voucher.voidedAt !== null) return { kind: 'refused', reason: CodeReasonEnum.EMPTY, of: 'voucher', voided: true }
@@ -124,6 +123,18 @@ export class CodeGate {
     const remainingMinor = await this.ledger.voucherAvailable(tx, voucher.id, now)
     if (remainingMinor <= 0) return { kind: 'refused', reason: CodeReasonEnum.EMPTY, of: 'voucher' }
     return { kind: 'voucher', voucher: { id: voucher.id, last4: voucher.codeLast4, remainingMinor, validUntil } }
+  }
+
+  /** The keyed hash first, then the plain one a native code issued before the pepper still has (review 2, finding 3). */
+  private async voucherOf(tx: TenantTx, centreId: string, code: string) {
+    for (const codeHash of voucherCodeLookupHashes(code, this.config.voucherCodePepper)) {
+      const voucher = await tx.giftVoucher.findFirst({
+        where: { centreId, codeHash },
+        select: { id: true, codeLast4: true, validUntil: true, voidedAt: true },
+      })
+      if (voucher) return voucher
+    }
+    return null
   }
 
   /**

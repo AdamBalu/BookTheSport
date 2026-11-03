@@ -15,7 +15,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CHECK_PATH, CODES_PATH, DRAW_PATH, RECEPTION_PASSES_PATH } from '../../src/products/config'
 import { ProductsPersonalData } from '../../src/products/data/products-personal-data'
 import { ProductsProfileMerge } from '../../src/products/merge/products-profile-merge'
-import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
+import { plainVoucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { postLedger } from '../../src/sales/ledger/posting'
 import { createTestApp } from '../create-app'
 import { completeCompany } from '../payments/product-desk-fixtures'
@@ -36,6 +36,7 @@ import {
   writesOf,
 } from '../utils/import-commit.utils'
 import { eraseProfile, mergeProfiles } from '../utils/import-erasure.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 
 const ACTIVITIES = csv(
   'id,name,sort_order,slot_minutes,min_minutes,max_minutes,offered_minutes,horizon_days,pay_later_allowed',
@@ -690,8 +691,8 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
           expect(row(id)?.normalized).not.toHaveProperty('code_hash')
           expect(row(id)?.normalized).not.toHaveProperty('code_last4')
         }
-        expect(row('V3')?.normalized?.code_hash).toBe(voucherCodeHash('ABC-123'))
-        expect(row('V4')?.normalized?.code_hash).toBe(voucherCodeHash('ABC1234'))
+        expect(row('V3')?.normalized?.code_hash).toBe(testVoucherCodeHash('ABC-123'))
+        expect(row('V4')?.normalized?.code_hash).toBe(testVoucherCodeHash('ABC1234'))
         expect(row('V3')?.normalized).not.toHaveProperty('code_last4')
         expect(row('V4')?.normalized).not.toHaveProperty('code_last4')
         expect(row('V5')?.normalized?.code_last4).toBe('1234')
@@ -705,10 +706,10 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
         })
         expect(report.warningCount).toBeGreaterThanOrEqual(2)
         const blank = await voucherOf(centre, 'V1')
-        expect(blank.voucher).toMatchObject({ codeLast4: null, codeHash: voucherCodeHash('abc 1234') })
+        expect(blank.voucher).toMatchObject({ codeLast4: null, codeHash: testVoucherCodeHash('abc 1234') })
         expect(blank.heldMinor).toBe(VALUE_OF_VOUCHER)
         const kept = await voucherOf(centre, 'V2')
-        expect(kept.voucher).toMatchObject({ codeLast4: '1234', codeHash: voucherCodeHash('POUKAZ1234') })
+        expect(kept.voucher).toMatchObject({ codeLast4: '1234', codeHash: testVoucherCodeHash('POUKAZ1234') })
         expect(kept.heldMinor).toBe(30_000)
         expect(differing((await harness.verify(batchId)).lines)).toEqual([])
       }, 180_000)
@@ -1002,6 +1003,26 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
         expect(
           await tx.payment.count({ where: { centreId: centre.id, giftVoucherId: voucher.id, tender: 'voucher' } }),
         ).toBe(1)
+      })
+    }, 180_000)
+
+    it('a weak code (review 2, finding 3): stored keyed, never plain, and it redeems at the desk', async () => {
+      const { centre } = await load({ gift_vouchers: vouchers('V1,P-V,ABC-1234,1000.00,600.00,') })
+      await open(centre)
+      const { voucher } = await voucherOf(centre)
+      expect(voucher.codeHash).toBe(testVoucherCodeHash('ABC1234'))
+      expect(voucher.codeHash).not.toBe(plainVoucherCodeHash('ABC1234'))
+      const found = await request(server())
+        .post(centreUrl(centre.slug, `/${RECEPTION_PATH}/${CODES_PATH}/${CHECK_PATH}`))
+        .set(staff())
+        .send({ code: 'abc 1234' })
+        .expect(200)
+      expect(found.body).toEqual({
+        kind: 'voucher',
+        reason: null,
+        last4: null,
+        remainingMinor: VALUE_OF_VOUCHER,
+        validUntil: null,
       })
     }, 180_000)
 

@@ -9,7 +9,6 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CHECK_PATH, CODES_PATH } from '../../src/products/config'
-import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { LedgerService } from '../../src/sales/ledger/ledger.service'
 import { saleEntries } from '../../src/sales/ledger/product-postings'
 import { OrdersService } from '../../src/sales/orders/orders.service'
@@ -18,6 +17,7 @@ import { asApp, centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { bookingSpecApp, freeTheCourts, JIH } from '../utils/my-bookings.utils'
 import { expectStaffProtected } from '../utils/security.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 import { checkoutOf, createCode, jih, NOW, WRONG_CODE } from './code-fixtures'
 
 const CHECK = jih(`/${CODES_PATH}/${CHECK_PATH}`)
@@ -166,7 +166,7 @@ describe('Code attempts', () => {
               productId,
               currency: 'CZK',
               faceValueMinor: 50_000,
-              codeHash: voucherCodeHash(code ?? VOUCHER_CODE),
+              codeHash: testVoucherCodeHash(code ?? VOUCHER_CODE),
               codeLast4: 'PQRS',
               ...rest,
             },
@@ -250,7 +250,7 @@ describe('Code attempts', () => {
               productId: product.id,
               currency: 'CZK',
               faceValueMinor: 100,
-              codeHash: voucherCodeHash('SEVE-RSEV-ERSE-0001'),
+              codeHash: testVoucherCodeHash('SEVE-RSEV-ERSE-0001'),
               codeLast4: '0001',
             },
           })

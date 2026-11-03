@@ -22,7 +22,6 @@ import {
   WALLET_TOP_UPS_PATH,
 } from '../../src/payments/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { creditBalance } from '../../src/sales/ledger/balances'
 import { LedgerService } from '../../src/sales/ledger/ledger.service'
 import { RefundsService } from '../../src/sales/refunds/refunds.service'
@@ -39,6 +38,7 @@ import { neverWentLive } from '../utils/gateway.utils'
 import { clearCentreLedger } from '../utils/ledger.utils'
 import { bookingSpecApp, bookViaApi, freeTheCourts, JIH, squashAt } from '../utils/my-bookings.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 
 /** After every booking of D: what was booked for D is played. */
 const AFTER_D = '2026-11-13T09:00:00.000Z'
@@ -133,7 +133,7 @@ describe('Holdings bought with test money at the switch to live', () => {
       const { id } = await tx.giftVoucher.findFirstOrThrow({ where: { orderLine: { orderId: sale.orderId } } })
       await tx.giftVoucher.update({
         where: { id },
-        data: { codeHash: voucherCodeHash(code), codeLast4: code.slice(-4) },
+        data: { codeHash: testVoucherCodeHash(code), codeLast4: code.slice(-4) },
       })
       return id
     })

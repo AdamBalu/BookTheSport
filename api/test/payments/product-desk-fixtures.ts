@@ -8,13 +8,13 @@ import { TestUsername } from '../../prisma/seed/identities.seed'
 import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { RECEPTION_PAYMENTS_PATH, RECEPTION_PRODUCT_SALES_PATH } from '../../src/payments/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { VoucherIssuer } from '../../src/products/vouchers/voucher-issuer.service'
 import { TestAppOptions } from '../create-app'
 import { saleFixtures } from '../products/sale-fixtures'
 import { lineOf, OrderFixtures, orderFixtures } from '../sales/order-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl, inCentre } from '../utils/centre.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 
 export const JIH = CENTRE_IDS.jih
 export const SEVER = CENTRE_IDS.sever
@@ -76,7 +76,7 @@ export async function productDeskFixtures(options: TestAppOptions = {}) {
     await onJih((tx) =>
       tx.giftVoucher.update({
         where: { id: voucherId },
-        data: { codeHash: voucherCodeHash(code), codeLast4: code.slice(-4) },
+        data: { codeHash: testVoucherCodeHash(code), codeLast4: code.slice(-4) },
       }),
     )
     return voucherId

@@ -69,6 +69,11 @@ const DEV_IMPORT_TOMBSTONE_KEY = 'REVWLU9OTFktVE9NQlNUT05FLUtFWS1OT1RTRUNSRVQ='
 /** test/config/.env.test's throwaway key (base64 of `test-only-tombstone-key-throwawa`): never in stage or production. */
 const TEST_IMPORT_TOMBSTONE_KEY = 'dGVzdC1vbmx5LXRvbWJzdG9uZS1rZXktdGhyb3dhd2E='
 
+/** .example.env's placeholder pepper (base64 of `DEV-ONLY-VOUCHER-PEPPER-NOTSECRE`): never in stage or production. */
+export const DEV_VOUCHER_CODE_PEPPER = 'REVWLU9OTFktVk9VQ0hFUi1QRVBQRVItTk9UU0VDUkU='
+/** test/config/.env.test's throwaway pepper (base64 of `test-only-voucher-pepper-throwaw`): never in stage or production. */
+const TEST_VOUCHER_CODE_PEPPER = 'dGVzdC1vbmx5LXZvdWNoZXItcGVwcGVyLXRocm93YXc='
+
 /** `keyRef:base64`, comma separated, each key 32 bytes, each keyRef once. */
 const isPaymentKeyList = (list: string): boolean => {
   const entries = paymentKeyEntries(list)
@@ -284,5 +289,14 @@ export const ConfigSchema = Joi.object({
       is: Joi.valid('stage', 'production'),
       then: Joi.required().invalid(DEV_IMPORT_TOMBSTONE_KEY, TEST_IMPORT_TOMBSTONE_KEY),
       otherwise: Joi.optional().default(DEV_IMPORT_TOMBSTONE_KEY),
+    }),
+  // Review 2, finding 3: the HMAC key of every voucher code hash (base64 of 32 bytes), one per deployment, from the secret
+  // store. Changing it makes every code hashed with it miss, so it is set once. Dev values never leave dev.
+  VOUCHER_CODE_PEPPER: Joi.string()
+    .pattern(BASE64_KEY_32_BYTES, 'base64 of 32 bytes')
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.required().invalid(DEV_VOUCHER_CODE_PEPPER, TEST_VOUCHER_CODE_PEPPER),
+      otherwise: Joi.optional().default(DEV_VOUCHER_CODE_PEPPER),
     }),
 })

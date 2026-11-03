@@ -267,6 +267,11 @@ export class AppConfigService {
     return Buffer.from(this.configService.getOrThrow<string>('IMPORT_TOMBSTONE_KEY'), 'base64')
   }
 
+  /** The HMAC key of every voucher code hash written (review 2, finding 3), 32 bytes. One per deployment. */
+  get voucherCodePepper(): Buffer {
+    return Buffer.from(this.configService.getOrThrow<string>('VOUCHER_CODE_PEPPER'), 'base64')
+  }
+
   get mapTiles(): MapTilesConfigData {
     return {
       urlTemplate: this.configService.getOrThrow<string>('MAP_TILE_URL_TEMPLATE'),

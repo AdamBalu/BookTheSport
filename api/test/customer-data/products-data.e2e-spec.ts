@@ -10,12 +10,13 @@ import { ANONYMISE_PATH, ERASURE_PREVIEW_PATH, ME_DATA_EXPORT_PATH } from '../..
 import { ProfileErasureService } from '../../src/customer-data/erasure/profile-erasure.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CHECK_PATH, CODES_PATH } from '../../src/products/config'
-import { generateVoucherCode, voucherCodeHash } from '../../src/products/vouchers/voucher-code'
+import { generateVoucherCode } from '../../src/products/vouchers/voucher-code'
 import { customerUrl } from '../customer-desk/desk-fixtures'
 import { tenderFixtures } from '../products/tender-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
 import { centreUrl } from '../utils/centre.utils'
 import { bookingSpecApp } from '../utils/my-bookings.utils'
+import { testVoucherCodeHash } from '../utils/voucher.utils'
 import { inTenant, JIH } from './erasure-fixtures'
 
 const NOW = new Date()
@@ -177,7 +178,7 @@ describe('Products in erasure and copy', () => {
       }))
       expect(after).toEqual({
         pass: { holderProfileId: profileId },
-        voucher: { purchaserProfileId: null, codeHash: voucherCodeHash(code), voidedAt: null },
+        voucher: { purchaserProfileId: null, codeHash: testVoucherCodeHash(code), voidedAt: null },
         attempt: 0,
       })
 
@@ -227,7 +228,7 @@ describe('Products in erasure and copy', () => {
       expect(file.memberships).toEqual(expect.any(Array))
       expect(file.discountCodesUsed).toEqual(expect.any(Array))
       expect(res.text).not.toContain(code)
-      expect(res.text).not.toContain(voucherCodeHash(code))
+      expect(res.text).not.toContain(testVoucherCodeHash(code))
     })
   })
 })
