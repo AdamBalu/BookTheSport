@@ -2,7 +2,7 @@
 
 **Slug:** `data-migration`
 **Release:** R1 (P3)
-**Status:** Implementation
+**Status:** Done
 **Owner agents:** software-architect, api-dev, web-dev
 **Fidelity:** inherit
 **LOCKED plan:** [2026-10-31-data-migration.md](../../docs/superpowers/plans/2026-10-31-data-migration.md)
@@ -65,7 +65,7 @@
 
 ## Notes
 
-- Status 2026-11-03: built. Performance gate G1 closed (every design §11 budget met at 500 000 bookings; the measured table is in §11, times per step in the runbook). QE2 green, through the CLI on a test stack. Left: R1, the rehearsal, which needs a test environment.
+- Status 2026-11-03: Done (owner). Built, performance gate G1 closed (every design §11 budget met at 500 000 bookings; the measured table is in §11, times per step in the runbook), QE2 green through the CLI on a test stack. The R1 rehearsal moves to the go-live checklist: it needs a test environment and runs before the first real import.
 - Review L3 is closed by ADR-0161: an erasure keeps the staged number.
 - Operator's guide: `docs/import/runbook.md`.
 - `FormatFile.file` has no extension; `IMPORT_COVERAGE` rows gain `alsoFiles` for files that only add to a table (plan notes, I2).

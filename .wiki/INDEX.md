@@ -28,7 +28,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 | [Payments](features/payments.md) | R1 (P2) | Done | §4.9, PAY-1–PAY-6, XC-9, XC-11, XC-13, XC-23 | software-architect, api-dev, web-dev |
 | [Credit and deposits](features/credit.md) | R1 (P2) | Done | §4.10, CRD-1–CRD-6 (excl. CRD-4) | software-architect, api-dev, web-dev |
 | [Passes, memberships and vouchers](features/passes-memberships-vouchers.md) | R1 (P3) | Done | §4.11, PAS-1–PAS-3, MEM-1–MEM-2, VOU-1–VOU-3 | software-architect, api-dev, web-dev |
-| [Data migration](features/data-migration.md) | R1 (P3) | Implementation | XC-27, XC-6, XC-20, GDPR-1–GDPR-4 | software-architect, api-dev, web-dev |
+| [Data migration](features/data-migration.md) | R1 (P3) | Done | XC-27, XC-6, XC-20, GDPR-1–GDPR-4 | software-architect, api-dev, web-dev |
 | [Centre modules](features/centre-modules.md) | After P3 | Done | §4.18, MOD-1–MOD-5, CHK-5 | software-architect, api-dev, web-dev |
 | [Sport and surface presets](features/sport-presets.md) | After P3 | Done | RES-9, RES-10 | software-architect, api-dev, web-dev |
 
