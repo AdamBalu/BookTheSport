@@ -80,6 +80,7 @@ Deleting is final until `cd api && npm run seed` puts the seeded people back. A 
 - [ ] **Sporty a kurty:**
   - sports with their courts, surfaces and booking lengths;
   - add a sport or court, archive it, restore it;
+  - archive Squash or one of its courts: it stays, and the toast says how many bookings are still to come. Once none are, it archives, and the reception calendar still lists the sport, marked "(archivováno)", for its past days;
   - add-ons, e.g. "Zapůjčení rakety".
 - [ ] **Otevírací doba:**
   - weekly hours, seasons, public holidays;
