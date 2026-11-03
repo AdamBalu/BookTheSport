@@ -124,12 +124,23 @@ describe('Booking constraints (customer-booking)', () => {
       data: { centreId: JIH, tokenHash, createdByStaffId: await jihStaffId(tx) },
       select: { id: true },
     })
-  /** An attendance row of the test customer's self person, a desk check-in on 9 January 2041 unless overridden. */
+  /** The next free hour on 9 January 2041, so each attendance's own booking keeps clear of the others. */
+  let attendanceHour = 6
+  /**
+   * An attendance row of the test customer's self person, a desk check-in on 9 January 2041 unless overridden. It is
+   * about a booking of its own unless `bookingId` is given: `checkin_attendance_entry` refuses a row with no booking,
+   * no entry and no import.
+   */
   const attendance = async (tx: OwnerTx, overrides: Partial<Prisma.AttendanceUncheckedCreateInput> = {}) => {
     const person = await tx.person.findFirstOrThrow({
       where: { centreId: JIH, customerProfileId: CUSTOMER, relation: 'self' },
       select: { id: true },
     })
+    const hour = attendanceHour++
+    const bookingId =
+      overrides.bookingId !== undefined
+        ? overrides.bookingId
+        : (await booking(tx, { startsAt: at(9, hour), endsAt: at(9, hour + 1) })).id
     return tx.attendance.create({
       data: {
         centreId: JIH,
@@ -138,6 +149,7 @@ describe('Booking constraints (customer-booking)', () => {
         method: 'desk_manual',
         checkedInAt: at(9, 10),
         ...overrides,
+        bookingId,
       },
       select: { id: true },
     })
@@ -458,10 +470,10 @@ describe('Booking constraints (customer-booking)', () => {
       // The soft-delete extension filters reads: only the live row is visible.
       const live = await inJih((tx) => tx.attendance.findMany({ where: { centreId: JIH, bookingId } }))
       expect(live.map((row) => row.id)).toEqual([second.id])
-      // A camp session has no booking yet (XC-25): the index does not apply.
+      // A row with no booking (here two imported ones) is outside the index.
       await inJih(async (tx) => {
-        await attendance(tx, { day: at(5, 0) })
-        await attendance(tx, { day: at(5, 0) })
+        await attendance(tx, { bookingId: null, method: 'imported', day: at(5, 0) })
+        await attendance(tx, { bookingId: null, method: 'imported', day: at(5, 0) })
       })
     })
 
@@ -852,6 +864,7 @@ describe('Booking constraints (customer-booking)', () => {
           data: {
             centreId: SEVER,
             personId: person.id,
+            bookingId: severBooking.id,
             day: at(14, 0),
             method: 'desk_manual',
             checkedInAt: at(14, 10),

@@ -181,12 +181,12 @@ describe('PersonalDataAccessService', () => {
       const support = { grantId: 'g', granteeAccountId: accounts.platform, validUntil: new Date(later(60_000)) }
       await expect(
         asRequest('test-platform-admin', { platformAdmin: true }, (tx) => service().recordView(tx, EVA, 'hover_view')),
-      ).rejects.toThrow('A calendar view needs a staff actor.')
+      ).rejects.toThrow('A desk view needs a staff actor.')
       await expect(
         asRequest('test-platform-admin', { platformAdmin: true, support }, (tx) =>
           service().recordView(tx, EVA, 'booking_view'),
         ),
-      ).rejects.toThrow('A calendar view needs a staff actor.')
+      ).rejects.toThrow('A desk view needs a staff actor.')
       expect(await rows()).toEqual([])
     })
   })

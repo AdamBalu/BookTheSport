@@ -290,9 +290,11 @@ const PINNED_BY_MODULE: Record<string, string[]> = {
     'GET /reception/memberships/:membershipId/void/preview',
     'GET /reception/passes/:passId/void/preview',
     'POST /reception/memberships/:membershipId/void',
+    'POST /reception/memberships/:membershipId/void/imported',
     'POST /reception/passes/:passId/adjust',
     'POST /reception/passes/:passId/draw',
     'POST /reception/passes/:passId/void',
+    'POST /reception/passes/:passId/void/imported',
   ],
   'all:reservations': [
     'DELETE /booking/watches/:watchId',
@@ -380,12 +382,14 @@ const PINNED_BY_MODULE: Record<string, string[]> = {
     'GET /me/vouchers/:voucherId/pdf',
     'GET /reception/vouchers/:voucherId/pdf',
     'GET /reception/vouchers/:voucherId/void/preview',
+    'GET /reception/vouchers/imported',
     'PATCH /discount-codes/:discountCodeId',
     'POST /codes/check',
     'POST /discount-codes',
     'POST /discount-codes/:discountCodeId/archive',
     'POST /reception/codes/check',
     'POST /reception/vouchers/:voucherId/void',
+    'POST /reception/vouchers/:voucherId/void/imported',
   ],
   'any:passes+vouchers': [
     'GET /me/holdings',
@@ -598,7 +602,14 @@ describe('The import tool has no route (data migration design §2.1, §17.3)', (
     try {
       const names = inventory(app).map(({ route }) => route)
       expect(names.length).toBeGreaterThan(0)
-      expect(names.filter((route) => /import|prelive/i.test(route))).toEqual([])
+      // A segment starting with "import" is the tool's; "imported" names an imported holding the desk ends (staff, audited).
+      expect(names.filter((route) => /\/import(?!ed(\/|$))|prelive/i.test(route))).toEqual([])
+      expect(names.filter((route) => /\/imported(\/|$)/.test(route))).toEqual([
+        'GET /reception/vouchers/imported',
+        'POST /reception/memberships/:membershipId/void/imported',
+        'POST /reception/passes/:passId/void/imported',
+        'POST /reception/vouchers/:voucherId/void/imported',
+      ])
     } finally {
       await app.close()
     }

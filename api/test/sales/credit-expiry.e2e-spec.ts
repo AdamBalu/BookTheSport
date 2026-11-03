@@ -314,7 +314,8 @@ describe('CreditExpiryTask', () => {
             centreId: JIH,
             personId: person.id,
             day: new Date(`${day(-10)}T00:00:00.000Z`),
-            method: 'desk_manual',
+            // Not about a booking (that case is above): an attendance with none is an entry or, as here, an import.
+            method: 'imported',
             checkedInAt: jihAt(day(-10), '10:00'),
           },
         })

@@ -713,6 +713,8 @@ describe('BookingsController', () => {
             totalMinor: 37000,
             payment,
             fee: null,
+            // Pay later is due at the end: nothing is past due yet.
+            owedMinor: 0,
             benefit: null,
             qrToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
             // T5: jih's default policy here (no tiers, no-show 0 %): cancelling is free.

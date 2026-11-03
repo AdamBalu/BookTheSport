@@ -109,6 +109,10 @@ const AUDITED_WRITES: Record<string, LogDecision> = {
   'POST /reception/passes/:passId/void': 'audit',
   'POST /reception/vouchers/:voucherId/void': 'audit',
   'POST /reception/memberships/:membershipId/void': 'audit',
+  // An imported holding ends with no refund, so its audit line carries the reason (holding-voids.service.ts).
+  'POST /reception/passes/:passId/void/imported': 'audit',
+  'POST /reception/vouchers/:voucherId/void/imported': 'audit',
+  'POST /reception/memberships/:membershipId/void/imported': 'audit',
   'POST /reception/payments/:paymentId/invoice': 'audit',
   'POST /reception/payments/daily/export':
     'none: no customer names, not a personal-data export (payments design §2.14)',
