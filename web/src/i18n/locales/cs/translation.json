@@ -4357,6 +4357,7 @@
       "code": "Kód poukazu",
       "check": "Ověřit",
       "applied": "Poukaz ••••{{last4}}",
+      "appliedPlain": "Poukaz",
       "left": "zbývá {{amount}} · do {{date}}",
       "leftNoDate": "zbývá {{amount}}",
       "remove": "Odebrat",

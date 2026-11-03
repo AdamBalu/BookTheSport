@@ -24,7 +24,7 @@ const RECORD_REFUSALS: Partial<Record<ErrorCode, string>> = {
   HOLDING_VOID: 'takePayment.voucher.refusal.empty',
 }
 
-type CheckedVoucher = { code: string; last4: string; availableMinor: number; validUntil: string | null }
+type CheckedVoucher = { code: string; last4: string | null; availableMinor: number; validUntil: string | null }
 
 // One code field in the dialog (G-V10): the code stays in this state only, until the recording sends it. The sum it can
 // draw is the server's, less what a live payment holds.
@@ -65,7 +65,7 @@ export const useVoucherTender = () => {
           onSuccess: (answer) => {
             const refused = reasonKey(answer)
             setRefusal(refused)
-            if (refused !== null || answer.last4 === null || answer.remainingMinor === null) return
+            if (refused !== null || answer.remainingMinor === null) return
             setCode('')
             setChecked({
               code: typed,

@@ -236,6 +236,32 @@ describe('the voucher tile (G-V10)', () => {
     })
   })
 
+  it('a voucher with no stored last four applies under a plain line and pays with its code', async () => {
+    const { seen, user } = open({
+      check: () => ({ ...checked, last4: null }),
+      record: () => [
+        recordedPayment({ tender: 'voucher', amountMinor: 37000, tenderedMinor: null, changeMinor: null }),
+      ],
+    })
+    const inside = await pickVoucher(user)
+    await checkCode(user, inside, 'AB12CD3')
+
+    expect(await inside.findByText(/CZK\s800 left · until/u)).toBeInTheDocument()
+    expect(inside.getAllByText('Voucher')).toHaveLength(2)
+    expect(inside.queryByText(/••••|null/u)).not.toBeInTheDocument()
+    expect(inside.getByLabelText('From the voucher')).toHaveValue('370')
+
+    const take = await inside.findByRole('button', { name: /Take CZK\s370/u })
+    await waitFor(() => {
+      expect(take).toBeEnabled()
+    })
+    await user.click(take)
+
+    await waitFor(() => {
+      expect(seen.records[0]?.tenders).toEqual([{ tender: 'voucher', amountMinor: 37000, code: 'AB12CD3' }])
+    })
+  })
+
   it('more than it holds is caught before sending', async () => {
     const { user } = open({ check: () => ({ ...checked, remainingMinor: 20000 }) })
     const inside = await pickVoucher(user)

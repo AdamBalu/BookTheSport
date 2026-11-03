@@ -4200,6 +4200,7 @@
       "code": "Voucher code",
       "check": "Check",
       "applied": "Voucher ••••{{last4}}",
+      "appliedPlain": "Voucher",
       "left": "{{amount}} left · until {{date}}",
       "leftNoDate": "{{amount}} left",
       "remove": "Remove",

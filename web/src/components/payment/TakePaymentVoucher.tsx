@@ -69,7 +69,9 @@ export const VoucherTender = ({ pay }: { pay: TakePayment }) => {
         <AppliedRow>
           <div className="grow">
             <Typography variant="subtitle1" component="span" className="tnum">
-              {t('takePayment.voucher.applied', { last4: checked.last4 })}
+              {checked.last4 === null
+                ? t('takePayment.voucher.appliedPlain')
+                : t('takePayment.voucher.applied', { last4: checked.last4 })}
             </Typography>
             <Typography variant="caption" component="span" className="tnum">
               {checked.validUntil === null
