@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { findMapProblems, globToRegExp, selectSpecs } from './e2e-affected.mjs'
 import { flattenReport, planShards, summaryText } from './e2e-parallel.mjs'
-import { addressesOf, stackDatabase } from './test-stack.mjs'
+import { addressesOf, linkedWorkspaces, stackDatabase } from './test-stack.mjs'
 
 const MAP = {
   smoke: ['smoke.spec.ts'],
@@ -162,4 +165,16 @@ test('stack names stay away from the live copy and the dev database', () => {
   for (let n = 1; n <= 199; n += 1) assert.ok(![4173, 8113, 8114, 8115].includes(addressesOf(n).apiPort))
   assert.throws(() => addressesOf(0))
   assert.throws(() => addressesOf(200))
+})
+
+test('a worktree links mobile/node_modules only when the checkout has a mobile workspace', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bts-linked-'))
+  try {
+    assert.deepEqual(linkedWorkspaces(root), ['api', 'web', 'e2e'])
+    mkdirSync(join(root, 'mobile'))
+    writeFileSync(join(root, 'mobile', 'package.json'), '{}')
+    assert.deepEqual(linkedWorkspaces(root), ['api', 'web', 'e2e', 'mobile'])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

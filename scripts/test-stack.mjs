@@ -173,12 +173,18 @@ const mainCheckout = () => {
   return dirname(commonDir)
 }
 
-const WORKSPACES = ['api', 'web', 'e2e']
+// mobile/ joins when the checkout has it, so a worktree's mobile verify finds its node_modules too.
+export const linkedWorkspaces = (root = ROOT) => [
+  'api',
+  'web',
+  'e2e',
+  ...(existsSync(join(root, 'mobile', 'package.json')) ? ['mobile'] : []),
+]
 
 // A worktree shares the main checkout's node_modules through a junction (a symlink off Windows).
 const ensureNodeModules = () => {
   const main = mainCheckout()
-  for (const workspace of WORKSPACES) {
+  for (const workspace of linkedWorkspaces()) {
     const link = join(ROOT, workspace, 'node_modules')
     if (existsSync(link)) continue
     const target = join(main, workspace, 'node_modules')
@@ -195,7 +201,7 @@ const ensureNodeModules = () => {
 const unlinkNodeModules = () => {
   if (resolve(mainCheckout()) === resolve(ROOT))
     throw new Error('This is the main checkout: its node_modules are real.')
-  for (const workspace of WORKSPACES) {
+  for (const workspace of linkedWorkspaces()) {
     const link = join(ROOT, workspace, 'node_modules')
     if (existsSync(link) && lstatSync(link).isSymbolicLink()) {
       rmdirSync(link)
