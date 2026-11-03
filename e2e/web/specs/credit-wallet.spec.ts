@@ -131,6 +131,37 @@ test.describe('the wallet', () => {
     await expect(page.getByRole('button', { name: /^Dobít přes|^Dobít 750/ })).toBeVisible()
   })
 
+  // A fresh seed holds fewer than 10 rows, so there the button never shows; after the money specs it pages.
+  test('the history reads 10 rows a page: "Načíst další" asks the next 10 and goes once the last page is in', async ({
+    page,
+    request,
+  }) => {
+    const client = await centreClient(request, 'test-customer', 'jih', customer)
+    const first = await client.json<{ pageCount: number; data: unknown[] }>(
+      'GET',
+      '/me/wallet/entries?pageSize=10&pageNumber=0',
+      200,
+    )
+    expect(first.data.length).toBe(first.pageCount > 1 ? 10 : first.data.length)
+    expect(first.data.length).toBeLessThanOrEqual(10)
+    const asked: string[] = []
+    page.on('request', (req) => {
+      const url = new URL(req.url())
+      if (url.pathname.endsWith('/me/wallet/entries')) asked.push(url.search)
+    })
+    await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))
+    const more = page.getByRole('button', { name: 'Načíst další' })
+    await expect(page.getByRole('heading', { name: 'Kredit', exact: true })).toBeVisible()
+    await expect.poll(() => asked).toEqual(['?pageSize=10&pageNumber=0'])
+    await expect(more).toHaveCount(first.pageCount > 1 ? 1 : 0)
+    for (let next = 1; next < first.pageCount; next += 1) {
+      await more.click()
+      await expect.poll(() => asked.at(-1)).toBe(`?pageSize=10&pageNumber=${String(next)}`)
+    }
+    await expect(more).toHaveCount(0)
+    expect(asked).toHaveLength(Math.max(first.pageCount, 1))
+  })
+
   test('the phone: the row steps away down the entries and comes back, and nothing moves', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 420 })
     await signInCustomerAt(page, 'test-customer', centreUrl('jih', WALLET))

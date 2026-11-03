@@ -370,6 +370,8 @@
       "e2e/web/support/reception.ts"
     ],
     "reception-fees.spec.ts": ["web/src/features/reception-calendar/**", "api/src/sales/**", "e2e/web/support/reception.ts"],
+    "fee-write-off.spec.ts": ["web/src/features/my-bookings/**", "api/src/booking/me/**", "api/src/sales/**", "e2e/web/support/reception.ts"],
+    "centre-modules.spec.ts": ["web/src/features/platform-centres/**", "web/src/app/RequireModule.tsx", "web/src/app/StaffNav*", "web/src/app/useCustomerNavItems.tsx", "web/src/centre/**", "api/src/platform/centres/**", "api/src/tenancy/**"],
     "reception-move.spec.ts": ["web/src/features/reception-calendar/**", "api/src/booking/**", "e2e/web/support/reception.ts"],
     "reception-new-booking.spec.ts": [
       "web/src/features/reception-calendar/**",

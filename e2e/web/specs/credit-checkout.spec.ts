@@ -14,6 +14,7 @@ import {
 } from '../support/booking.ts'
 import { type CentreClient, centreClient } from '../support/catalogue.ts'
 import { usesToken } from '../support/css-token.ts'
+import { psql } from '../support/db.ts'
 import { centreUrl } from '../support/stack.ts'
 
 // Credit at checkout, on bookings and on a debt (credit design §11, G-KC3), on the seeded figures. Money moves on the
@@ -44,6 +45,21 @@ const client = (request: APIRequestContext, user: string) => centreClient(reques
 const walletOf = (api: CentreClient) => api.json<Wallet>('GET', '/me/wallet', 200)
 
 const orderIdOf = (page: Page) => page.url().split('/').pop() ?? ''
+
+// Squash books 14 days ahead, and a later day in the URL lands on the last one. Two courts of 120 min from 19:00 need the
+// centre open to 21:00, which a seeded holiday is not (17. 11. closes at 20:00): step back to the nearest day that is.
+const SQUASH_HORIZON_DAYS = 14
+const EVENING_END_MINUTE = 21 * 60
+const eveningDay = (days: number) => {
+  for (let back = 0; back < 7; back += 1) {
+    const date = day(Math.min(days, SQUASH_HORIZON_DAYS) - back)
+    const short = psql(`SELECT count(*) FROM catalogue_opening_exception e JOIN centre c ON c.id = e.centre_id
+      WHERE c.slug = 'jih' AND e.resource_id IS NULL AND e.deleted_at IS NULL AND '${date}' BETWEEN e.date_from AND e.date_to
+      AND (e.closes_minute IS NULL OR e.closes_minute < ${String(EVENING_END_MINUTE)})`)
+    if (short === '0') return date
+  }
+  throw new Error('No evening open to 21:00 in the last week of the horizon.')
+}
 
 // Opens the checkout of these courts from the picker's own URL, through the sign-in on the first visit.
 const openCheckout = async (
@@ -129,7 +145,7 @@ test.describe('credit at checkout', () => {
     const api = await client(request, 'test-customer')
     const before = await walletOf(api)
     test.skip(before.availableMinor >= FOUR_COURTS_MINOR, 'the balance covers the four courts: reseed the stack')
-    await openCheckout(page, 'test-customer', day(14), [1, 2, 3, 4], 120)
+    await openCheckout(page, 'test-customer', eveningDay(14), [1, 2, 3, 4], 120)
     const orderId = orderIdOf(page)
     const held = await api.json<Held & { price: Quote }>('GET', `/bookings/orders/${orderId}`, 200)
     const draw = held.price.checkout.credit?.drawMinor ?? 0
@@ -332,7 +348,7 @@ test.describe('the payment tiles', () => {
     request,
   }) => {
     const api = await client(request, 'test-customer')
-    await openCheckout(page, 'test-customer', day(15), [1, 2, 3, 4], 120)
+    await openCheckout(page, 'test-customer', eveningDay(15), [1, 2, 3, 4], 120)
     const orderId = orderIdOf(page)
     try {
       await expect(tile(page)).toBeVisible()
