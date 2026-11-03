@@ -15,6 +15,7 @@ import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createCustomerTestApp } from '../customer/customer-app'
+import { freeSlot } from '../utils/booking.utils'
 import { inCentre, OwnerTx } from '../utils/centre.utils'
 import { postFixtureLedger } from '../utils/ledger.utils'
 
@@ -71,14 +72,22 @@ export interface CardBookingInput {
 
 /**
  * A Squash booking on Kurt 4 as the booking code leaves it: its order, the court-time line, the charge due at the end,
- * the `created` event, `confirmed_paid` when paid, a fee with its line, due part and strike event, and its postings.
+ * the `created` event, `confirmed_paid` when paid, a fee with its line, due part and strike event, and its postings. It
+ * takes the asked time when Kurt 4 is free then, else the next free one (`freeSlot`).
  */
 export async function cardBooking(
   tx: OwnerTx,
   input: CardBookingInput,
 ): Promise<{ bookingId: string; orderId: string }> {
   const priceMinor = input.priceMinor ?? PRICE_MINOR
-  const { startsAt, endsAt } = await freeKurt4Slot(tx, input)
+  const { startsAt, endsAt } = await freeSlot(tx, {
+    centreId: JIH,
+    resourceIds: [KURT_4],
+    startsAt: input.startsAt,
+    endsAt: new Date(input.startsAt.getTime() + (input.minutes ?? 60) * 60_000),
+    status: input.status,
+    ...(input.origin === undefined ? {} : { origin: input.origin }),
+  })
   const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } })
   const order = await tx.order.create({
     data: { centreId: JIH, customerProfileId: input.profileId, currency: Currency.CZK },
@@ -151,39 +160,6 @@ export async function cardBooking(
   }
   await postFixtureLedger(tx, [booking.id])
   return { bookingId: booking.id, orderId: order.id }
-}
-
-/** The statuses `booking_no_overlap` ignores: a booking in one of them holds no court time. */
-const FREE_STATUSES: BookingStatus[] = [BookingStatus.cancelled, BookingStatus.expired]
-
-/**
- * The asked slot when Kurt 4 is free then, else the first free one after it. A booking that holds court time (any
- * status but cancelled/expired, not imported history) must not overlap another one (`booking_no_overlap`), and callers
- * pick random or fixed times that a seed row or an earlier fixture can already occupy. A slot that holds no court time
- * is never moved.
- */
-async function freeKurt4Slot(tx: OwnerTx, input: CardBookingInput): Promise<{ startsAt: Date; endsAt: Date }> {
-  const length = (input.minutes ?? 60) * 60_000
-  let startsAt = input.startsAt
-  const holdsCourt = !FREE_STATUSES.includes(input.status) && input.origin !== BookingOrigin.imported_history
-  if (!holdsCourt) return { startsAt, endsAt: new Date(startsAt.getTime() + length) }
-  for (;;) {
-    const endsAt = new Date(startsAt.getTime() + length)
-    const clash = await tx.booking.findFirst({
-      where: {
-        centreId: JIH,
-        resourceId: KURT_4,
-        status: { notIn: FREE_STATUSES },
-        origin: { not: BookingOrigin.imported_history },
-        startsAt: { lt: endsAt },
-        endsAt: { gt: startsAt },
-      },
-      orderBy: { endsAt: 'desc' },
-      select: { endsAt: true },
-    })
-    if (!clash) return { startsAt, endsAt }
-    startsAt = clash.endsAt
-  }
 }
 
 /** A desk profile at jih with its self person. */

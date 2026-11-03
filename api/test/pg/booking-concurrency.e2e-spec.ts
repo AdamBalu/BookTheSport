@@ -328,14 +328,22 @@ describe('Booking concurrency on real PostgreSQL (XC-7)', () => {
     const inserted = new Promise<void>((done) => (markInserted = done))
     const commit = new Promise<void>((done) => (allowCommit = done))
     // A inserts and waits uncommitted; B's overlapping insert blocks on A's row until A commits, then fails.
+    let taken!: { startsAt: Date; endsAt: Date }
     const first = inCentre(db, JIH, async (tx) => {
       const created = await ownerBooking(tx, window(profileIds[0] ?? ''))
+      taken = await tx.booking.findUniqueOrThrow({
+        where: { id: created.bookingId },
+        select: { startsAt: true, endsAt: true },
+      })
       markInserted()
       await commit
       return created
     })
     await inserted
-    const second = inCentre(db, JIH, (tx) => ownerBooking(tx, window(profileIds[1] ?? ''))).then(
+    // The overlap is the point: B asks for A's time and must not move off it.
+    const second = inCentre(db, JIH, (tx) =>
+      ownerBooking(tx, { ...window(profileIds[1] ?? ''), ...taken, exactSlot: true }),
+    ).then(
       () => null,
       (err: unknown) => exclusionViolation(err),
     )

@@ -650,8 +650,14 @@ describe('BookingsController', () => {
         endsAt: jihAt(D, '11:00'),
         status: 'confirmed_unpaid' as const,
       }
-      await onJih((tx) => ownerBooking(tx, window))
-      const violation = await onJih((tx) => ownerBooking(tx, window)).catch((err: unknown) => err)
+      const { bookingId } = await onJih((tx) => ownerBooking(tx, window))
+      const taken = await onJih((tx) =>
+        tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { startsAt: true, endsAt: true } }),
+      )
+      // The overlap is the point: the second insert asks for the first one's time and must not move off it.
+      const violation = await onJih((tx) => ownerBooking(tx, { ...window, ...taken, exactSlot: true })).catch(
+        (err: unknown) => err,
+      )
       expect(() => rethrowBookingOverlap(violation)).toThrow(
         expect.objectContaining({ code: 'SLOT_TAKEN', message: 'Someone else has just booked this time.' }),
       )
@@ -1242,6 +1248,8 @@ describe('BookingsController', () => {
           startsAt: jihAt(D, '19:00'),
           endsAt: jihAt(D, '20:00'),
           status: 'confirmed_unpaid',
+          // The hold's own insert must hit this row, so it keeps the hold's time.
+          exactSlot: true,
         })
         return OrdersService.prototype.createDraft.call(orders, tx, input)
       })

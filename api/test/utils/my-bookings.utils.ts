@@ -13,7 +13,7 @@ import { LocalDate } from '../../src/catalogue/availability/local-time'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
 import { getAuthHeader } from './auth.utils'
-import { jihAt } from './booking.utils'
+import { freeSlot, jihAt } from './booking.utils'
 import { centreUrl, inCentre, OwnerTx, seedTestCentres } from './centre.utils'
 
 export const JIH = CENTRE_IDS.jih
@@ -124,12 +124,20 @@ export async function expectNotFound(calls: readonly (() => request.Test)[], mes
 
 /**
  * A multi-court order (design §18.5) written as the owner, as T3b's `POST /bookings { resourceIds }` writes it: one
- * order, one confirmed booking per court for the same window, each with its own court-time line, one charge part.
+ * order, one confirmed booking per court for the same window, each with its own court-time line, one charge part. The
+ * window is the asked one when every court is free then, else the first one after it that is (`freeSlot`).
  */
 export async function ownerOrder(
   tx: OwnerTx,
   input: { profileId: string; courts: readonly number[]; startsAt: Date; endsAt: Date; lineMinor: number },
 ): Promise<{ orderId: string; bookingIds: string[] }> {
+  const { startsAt, endsAt } = await freeSlot(tx, {
+    centreId: JIH,
+    resourceIds: input.courts.map(court),
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    status: 'confirmed_unpaid',
+  })
   const policy = await tx.cancellationPolicy.findFirstOrThrow({ where: { centreId: JIH, archivedAt: null } })
   const order = await tx.order.create({
     data: {
@@ -137,9 +145,7 @@ export async function ownerOrder(
       customerProfileId: input.profileId,
       currency: 'CZK',
       dueParts: {
-        create: [
-          { seq: 1, purpose: 'charge', amountMinor: input.lineMinor * input.courts.length, dueAt: input.endsAt },
-        ],
+        create: [{ seq: 1, purpose: 'charge', amountMinor: input.lineMinor * input.courts.length, dueAt: endsAt }],
       },
     },
     select: { id: true },
@@ -156,8 +162,8 @@ export async function ownerOrder(
         cancellationPolicyId: policy.id,
         status: 'confirmed_unpaid',
         source: 'online',
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
+        startsAt,
+        endsAt,
         payLater: true,
         qrToken: randomBytes(32).toString('base64url'),
         orderLines: {

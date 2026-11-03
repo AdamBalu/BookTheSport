@@ -25,7 +25,7 @@ import { participate } from '../booking/check-in-fixtures'
 import { cardBooking } from '../customer-desk/card-fixtures'
 import { customerUrl, deskUrl, jihStaffId } from '../customer-desk/desk-fixtures'
 import { accountIdOf, getAuthHeader } from '../utils/auth.utils'
-import { jihAt, ownerBooking } from '../utils/booking.utils'
+import { freeSlot, jihAt, ownerBooking } from '../utils/booking.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { court, JIH } from '../utils/my-bookings.utils'
@@ -187,11 +187,31 @@ const expectStatus = (res: request.Response, status: number): request.Response =
   return res
 }
 
-/** Holds and confirms one order through the api as test-customer; with `cards`, one benefit card on it. */
-async function bookAsCustomer(app: INestApplication, resources: readonly number[], at: string, providerId?: string) {
+/**
+ * Holds and confirms one order through the api as test-customer; with `cards`, one benefit card on it. A taken hour
+ * moves to the next whole hour its courts are free (`freeSlot`), so the hold never answers SLOT_TAKEN.
+ */
+async function bookAsCustomer(
+  app: INestApplication,
+  db: ExtendedPrismaClient,
+  resources: readonly number[],
+  at: string,
+  providerId?: string,
+) {
   const server = app.getHttpServer()
   const customer = getAuthHeader('test-customer')
-  const startsAt = jihAt(D, at).toISOString()
+  const asked = jihAt(D, at)
+  const slot = await inCentre(db, JIH, (tx) =>
+    freeSlot(tx, {
+      centreId: JIH,
+      resourceIds: resources.map(court),
+      startsAt: asked,
+      endsAt: new Date(asked.getTime() + 3_600_000),
+      status: 'held',
+      stepMinutes: 60,
+    }),
+  )
+  const startsAt = slot.startsAt.toISOString()
   const held = expectStatus(
     await request(server)
       .post(centreUrl('jih', `/${BOOKINGS_PATH}`))
@@ -494,8 +514,8 @@ export async function richProfile(app: INestApplication, db: ExtendedPrismaClien
     })
     return provider.id
   })
-  const benefit = await bookAsCustomer(app, [1], '10:00', providerId)
-  const multi = await bookAsCustomer(app, [2, 3], '12:00')
+  const benefit = await bookAsCustomer(app, db, [1], '10:00', providerId)
+  const multi = await bookAsCustomer(app, db, [2, 3], '12:00')
   const benefitBookingId = benefit.bookingIds[0] ?? ''
   const fee = await inCentre(db, JIH, async (tx) => {
     const booking = await cardBooking(tx, {

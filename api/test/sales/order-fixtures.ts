@@ -9,6 +9,7 @@ import { PEOPLE_IDS } from '../../prisma/seed/people.ids'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { OrderLineDraft, OrdersService } from '../../src/sales/orders/orders.service'
 import { createTestApp, TestAppOptions } from '../create-app'
+import { freeSlot } from '../utils/booking.utils'
 import { inCentre, OwnerTx, seedTestCentres } from '../utils/centre.utils'
 import { postFixtureLedger } from '../utils/ledger.utils'
 
@@ -49,6 +50,7 @@ export interface OrderFixtures {
    * A booking created confirmed, as the desk writes it (reception-calendar design §8.2): `createDraft` with one charge
    * part due at the end, the Squash Kurt 4 booking on March `day` from `hour` for an hour, then `writeConfirmed` with
    * its revision-0 lines, and the charge posted. `paid` adds the `confirmed_paid` event and a real payment (as the seed).
+   * A taken hour moves to the next free time on Kurt 4 (`freeSlot`).
    */
   confirmedBooking: (
     day: number,
@@ -73,7 +75,13 @@ export async function orderFixtures(options: TestAppOptions = {}): Promise<Order
   const confirmedBooking: OrderFixtures['confirmedBooking'] = (day, hour, lines, options = {}) =>
     inJih(async (tx) => {
       const status = options.status ?? BookingStatus.confirmed_unpaid
-      const endsAt = at(day, hour + 1)
+      const { startsAt, endsAt } = await freeSlot(tx, {
+        centreId: JIH,
+        resourceIds: [KURT_4],
+        startsAt: at(day, hour),
+        endsAt: at(day, hour + 1),
+        status,
+      })
       const order = await orders.createDraft(tx, {
         centreId: JIH,
         payerProfileId: CUSTOMER,
@@ -91,9 +99,9 @@ export async function orderFixtures(options: TestAppOptions = {}): Promise<Order
           bookerProfileId: CUSTOMER,
           cancellationPolicyId: policy.id,
           status,
-          holdExpiresAt: status === BookingStatus.held ? at(day, hour) : null,
+          holdExpiresAt: status === BookingStatus.held ? startsAt : null,
           source: 'desk',
-          startsAt: at(day, hour),
+          startsAt,
           endsAt,
           payLater: true,
           qrToken: randomBytes(32).toString('base64url'),

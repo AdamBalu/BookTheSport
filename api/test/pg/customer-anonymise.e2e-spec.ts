@@ -133,9 +133,11 @@ describe('CustomerAnonymiseTask on real PostgreSQL', () => {
       await tx.$executeRaw`
         INSERT INTO customer_person (id, centre_id, customer_profile_id, first_name, last_name, updated_at)
         SELECT person, ${jih}::uuid, id, 'Jméno' || n, 'Příjmení' || n, now() FROM vol`
+      // Imported visits: one with no booking, pass use or membership must be (checkin_attendance_entry), and the count
+      // reads a visit whatever its method.
       await tx.$executeRaw`
         INSERT INTO checkin_attendance (id, centre_id, person_id, day, method, checked_in_at, updated_at)
-        SELECT gen_random_uuid(), ${jih}::uuid, person, (now() - n * interval '1 hour')::date, 'desk_manual',
+        SELECT gen_random_uuid(), ${jih}::uuid, person, (now() - n * interval '1 hour')::date, 'imported',
                now() - n * interval '1 hour', now()
         FROM vol WHERE n % 2 = 0`
     }, BULK_TX)

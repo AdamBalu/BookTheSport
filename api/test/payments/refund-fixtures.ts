@@ -11,6 +11,7 @@ import { creditBalance } from '../../src/sales/ledger/balances'
 import { adjustmentEntries, paymentEntries, postLedger } from '../../src/sales/ledger/posting'
 import { lineOf, OrderFixtures, orderFixtures } from '../sales/order-fixtures'
 import { getAuthHeader } from '../utils/auth.utils'
+import { freeSlot } from '../utils/booking.utils'
 import { centreUrl, inCentre, OwnerTx } from '../utils/centre.utils'
 
 export const JIH = CENTRE_IDS.jih
@@ -58,12 +59,19 @@ export async function refundFixtures() {
     })
   }
 
-  /** A second court on the same order, its charge on the same part. */
+  /** A second booking on the same order, its charge on the same part, in the next free hour of the first's court. */
   const sibling = async (first: RefundFixture, totalMinor: number): Promise<RefundFixture> => {
     hour += 1
     return onJih(async (tx) => {
       const row = await tx.booking.findUniqueOrThrow({ where: { id: first.bookingId } })
-      const startsAt = new Date(row.startsAt.getTime() + 3_600_000 * (1 + hour))
+      const asked = new Date(row.startsAt.getTime() + 3_600_000 * (1 + hour))
+      const { startsAt, endsAt } = await freeSlot(tx, {
+        centreId: JIH,
+        resourceIds: [row.resourceId],
+        startsAt: asked,
+        endsAt: new Date(asked.getTime() + 3_600_000),
+        status: 'confirmed_unpaid',
+      })
       const { id: bookingId } = await tx.booking.create({
         data: {
           centreId: JIH,
@@ -75,7 +83,7 @@ export async function refundFixtures() {
           status: 'confirmed_unpaid',
           source: 'desk',
           startsAt,
-          endsAt: new Date(startsAt.getTime() + 3_600_000),
+          endsAt,
           payLater: true,
           qrToken: randomUUID(),
         },
