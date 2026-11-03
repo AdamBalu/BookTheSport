@@ -71,12 +71,14 @@ export const fullWalletHandler = (wallet: WalletDto | (() => WalletDto | Respons
     return answer instanceof Response ? answer : HttpResponse.json(answer)
   })
 
-/** GET /me/wallet/entries: pages of `pageSize`. */
-export const walletEntriesHandler = (entries: CreditEntryDto[] | (() => CreditEntryDto[]), pageSize = 20) =>
+/** GET /me/wallet/entries: pages of the size the client asks for. */
+export const walletEntriesHandler = (entries: CreditEntryDto[] | (() => CreditEntryDto[])) =>
   http.get(`${API}/me/wallet/entries`, ({ request }) => {
     if (!isAuthorized(request)) return unauthorized()
     const all = typeof entries === 'function' ? entries() : entries
-    const pageNumber = Number(new URL(request.url).searchParams.get('pageNumber') ?? 0)
+    const { searchParams } = new URL(request.url)
+    const pageNumber = Number(searchParams.get('pageNumber') ?? 0)
+    const pageSize = Number(searchParams.get('pageSize'))
     return HttpResponse.json({
       data: all.slice(pageNumber * pageSize, (pageNumber + 1) * pageSize),
       pageSize,

@@ -58,7 +58,7 @@ describe('WalletView with Kredit off', () => {
       debtBookingsHandler([debtBooking()]),
       http.get(`${API}/me/wallet/entries`, () => {
         entriesAsked = true
-        return HttpResponse.json({ data: [], total: 0, pageNumber: 0, pageSize: 20, pageCount: 0 })
+        return HttpResponse.json({ data: [], total: 0, pageNumber: 0, pageSize: 10, pageCount: 0 })
       }),
     )
     renderWithProviders(<WalletView />, { centre: kreditOff })
@@ -398,7 +398,11 @@ describe('WalletView', () => {
     const user = userEvent.setup()
     renderWallet(walletOf(), many)
     await screen.findAllByText('Expired credit')
-    expect(screen.getAllByText('Expired credit')).toHaveLength(20)
+    expect(screen.getAllByText('Expired credit')).toHaveLength(10)
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    await waitFor(() => {
+      expect(screen.getAllByText('Expired credit')).toHaveLength(20)
+    })
     await user.click(screen.getByRole('button', { name: 'Load more' }))
     await waitFor(() => {
       expect(screen.getAllByText('Expired credit')).toHaveLength(21)

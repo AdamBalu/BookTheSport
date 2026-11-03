@@ -5,7 +5,7 @@ import { useMyBookingsGetAll } from 'src/api/endpoints/my-bookings/my-bookings'
 
 import type { MyBookingSummaryDto } from 'src/api/model'
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 10
 const DEBT_READ = 100
 
 // "Načíst další" (G-KC1) under the generated list key, so invalidating `getWalletGetEntriesQueryKey()` refreshes all.

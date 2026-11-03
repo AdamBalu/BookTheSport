@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { signInCustomerAt } from '../support/booking.ts'
 import { centreClient } from '../support/catalogue.ts'
@@ -29,6 +29,15 @@ const walletOf = async (request: Parameters<typeof centreClient>[0], user: strin
   }
 }
 
+// The list is paged, newest first, and other specs on this database add rows above the older ones.
+const moreUntilShown = (page: Page, row: Locator) =>
+  expect(async () => {
+    if (await row.isVisible()) return
+    const more = page.getByRole('button', { name: 'Načíst další' })
+    if (await more.isVisible()) await more.click()
+    throw new Error('the row is not on the pages read so far')
+  }).toPass({ timeout: 30_000 })
+
 test.describe('the wallet', () => {
   test('shows the balance, the amounts and the rows, in the drawn layout', async ({ page, request }) => {
     const { balanceMinor } = await walletOf(request, 'test-customer')
@@ -43,7 +52,7 @@ test.describe('the wallet', () => {
       'Kredit lze použít jen na služby centra.',
     )
     await expect(page.getByText('na zabezpečené stránce platební brány')).toBeVisible()
-    await expect(page.getByText('Dobití · Google Pay').first()).toBeVisible()
+    await moreUntilShown(page, page.getByText('Dobití · Google Pay').first())
     await expect(
       page.getByRole('navigation', { name: 'Hlavní navigace' }).last().getByRole('link', { name: 'Kredit' }),
     ).toBeVisible()

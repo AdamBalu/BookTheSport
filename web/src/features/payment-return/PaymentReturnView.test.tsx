@@ -404,7 +404,7 @@ describe('PaymentReturnView for a top-up', () => {
   ) => {
     server.use(
       fullWalletHandler(walletOf({ balanceMinor: 199000, availableMinor: 199000 })),
-      walletEntriesHandler(newest, 1),
+      walletEntriesHandler(newest),
     )
     return renderReturn(answers)
   }
