@@ -1,15 +1,7 @@
 import { deltaPosting, postOpening } from '../../sales/ledger/opening-postings'
 import { DEBT_SEQ_FROM, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { TenantTx } from '../db/import-db.service'
-import {
-  AMOUNT,
-  ENDED_STATUSES,
-  ENDS_AT,
-  followsSource,
-  PAY_LATER,
-  STARTS_AT,
-  STORED_STATUS,
-} from './booking-mapping'
+import { AMOUNT, ENDED_STATUSES, ENDS_AT, followsSource, PAY_LATER, STARTS_AT, STORED_STATUS } from './booking-mapping'
 import { StepContext, StepCounts } from './step.types'
 import { addCounts, cell, inChunk, intCell, resolvedTarget, STAGING } from './step-sql'
 
