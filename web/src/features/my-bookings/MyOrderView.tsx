@@ -28,6 +28,7 @@ import {
   TitleText,
   Value,
 } from './BookingDetailView.styles'
+import { CancelledOrderCard } from './CancelledOrderCard'
 import { payableOnline, paymentBadge } from './myBookings.badges'
 import { orderCalendarPath } from './myBookings.queries'
 import { orderStateBadges, paymentBeyondNoShows, sharedWhen } from './myOrder.badges'
@@ -75,6 +76,7 @@ const MyOrderContent = ({ order }: { order: UseQueryResult<MyOrderDto, unknown> 
   const { sameDay, sameTime } = sharedWhen(courts)
   const activity = [...new Set(courts.map((court) => court.activity.name))].join(', ')
   const upcoming = courts.some((court) => court.qrToken)
+  const allCancelled = courts.every((court) => court.status === 'cancelled')
   const back = (
     <IconButton component={Link} to={MY_BOOKINGS_ROUTE} aria-label={t('myBookings.detail.back')}>
       <ChevronLeftIcon />
@@ -119,6 +121,7 @@ const MyOrderContent = ({ order }: { order: UseQueryResult<MyOrderDto, unknown> 
               )}
             </ListSurface>
           )}
+          {allCancelled && <CancelledOrderCard courts={courts} />}
         </DetailsColumn>
         {upcoming && (
           <SideCard>
@@ -148,16 +151,17 @@ const MyOrderContent = ({ order }: { order: UseQueryResult<MyOrderDto, unknown> 
           </SideCard>
         )}
       </Columns>
-      {courts.map((court) => (
-        <OrderCourtSection
-          key={court.id}
-          booking={court}
-          online={online}
-          readAt={order.dataUpdatedAt}
-          refreshing={order.isFetching}
-          onCancelOpen={() => void order.refetch()}
-        />
-      ))}
+      {!allCancelled &&
+        courts.map((court) => (
+          <OrderCourtSection
+            key={court.id}
+            booking={court}
+            online={online}
+            readAt={order.dataUpdatedAt}
+            refreshing={order.isFetching}
+            onCancelOpen={() => void order.refetch()}
+          />
+        ))}
     </PageStack>
   )
 }

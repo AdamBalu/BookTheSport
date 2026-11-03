@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import { useSnackbar } from 'notistack'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -11,6 +12,7 @@ import {
   useMyBookingsCancel,
 } from 'src/api/endpoints/my-bookings/my-bookings'
 import { motion } from 'src/app/motion'
+import { MY_BOOKINGS_ROUTE } from 'src/app/routes'
 import { invalidateAvailability } from 'src/common/invalidateAvailability'
 import { apiErrorCode, errorMessageKey } from 'src/utils/apiError'
 
@@ -21,11 +23,13 @@ const DONE_MS = motion.enter * 2
 
 // The cancel sheet's submit (§9, G26): the shown fee is the expected fee; FEE_CHANGED re-reads the booking and keeps
 // the sheet open with the new amount. Success updates the booking, both lists, its order (the confirmed page drops
-// the court's code), the order's other courts and every picker read (the court is free again).
+// the court's code), the order's other courts and every picker read (the court is free again). With no court of the
+// order left to take place, the customer goes back to the list (owner, 2026-11-03); the answer's `siblings` says so.
 export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => {
   const { t } = useTranslation()
   const { enqueueSnackbar } = useSnackbar()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const cancel = useMyBookingsCancel()
   const [feeChanged, setFeeChanged] = useState(false)
   const [done, setDone] = useState(false)
@@ -42,6 +46,7 @@ export const useCancelBooking = (booking: MyBookingDto, onClose: () => void) => 
       void queryClient.invalidateQueries({ queryKey: getMyBookingsGetQueryKey(sibling.id) })
     invalidateAvailability(queryClient)
     enqueueSnackbar(t('myBookings.cancel.done'), { variant: 'success' })
+    if (cancelled.siblings.length === 0) void navigate(MY_BOOKINGS_ROUTE, { replace: true })
   }
 
   const submit = (expectedFeeMinor: number) => {

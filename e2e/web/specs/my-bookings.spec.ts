@@ -74,6 +74,49 @@ test('a two-court order is one card, opens every court, and one court cancels al
   }
 })
 
+test('cancelling the last court returns to the list, and the order then reads as one card', async ({
+  page,
+  request,
+}) => {
+  const customer = await centreClient(request, CUSTOMER, 'jih', { staff: false })
+  const date = day(14)
+  const held = await holdOrder(customer, SQUASH, [
+    { resourceId: squashKurt(2), date, minute: H(10), minutes: 60 },
+    { resourceId: squashKurt(3), date, minute: H(10), minutes: 60 },
+  ])
+  const order = await confirmOrder(customer, held)
+  const [kurt2] = order.bookings
+  if (!kurt2) throw new Error('the order has its courts')
+  await customer.json<Booking>('POST', `/me/bookings/${kurt2.id}/cancel`, 200, { expectedFeeMinor: 0 })
+  const path = `/bookings/order/${order.orderId}`
+  try {
+    await page.goto(centreUrl('jih', path))
+    await signInThroughKeycloak(page, CUSTOMER)
+    await page.getByRole('region', { name: 'Kurt 3' }).getByRole('button', { name: 'Zrušit rezervaci' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Zrušit rezervaci?' })
+    await sheet.getByRole('button', { name: 'Zrušit rezervaci' }).click()
+
+    await page.waitForURL(/\/bookings$/)
+    await expect(page.getByRole('heading', { name: 'Moje rezervace' })).toBeVisible()
+    await expect(page.getByText('Rezervace je zrušená.')).toBeVisible()
+
+    await page.getByRole('radio', { name: 'Proběhlé' }).click()
+    await page.locator(`a[href$="${path}"]`).click()
+    await expect(page.getByRole('heading', { name: 'Squash · Kurt 2 a Kurt 3' })).toBeVisible()
+    await expect(page.getByText('Zrušeno', { exact: true })).toHaveCount(1)
+    await expect(page.getByRole('region')).toHaveCount(0)
+    await expect(page.getByRole('img', { name: 'Kód pro recepci' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Zrušit rezervaci' })).toHaveCount(0)
+    await expect(page.getByText('Hráč', { exact: true })).toHaveCount(1)
+    await expect(page.getByText('Storno poplatek')).toHaveCount(0)
+  } finally {
+    await cancelBookings(
+      customer,
+      order.bookings.map((booking) => booking.id),
+    )
+  }
+})
+
 test.describe('paying a two-court order', () => {
   test.afterAll(() => {
     reseed()

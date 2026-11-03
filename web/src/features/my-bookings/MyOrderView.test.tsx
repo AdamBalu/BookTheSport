@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
-import { MY_ORDER_ROUTE } from 'src/app/routes'
+import { MY_BOOKINGS_ROUTE, MY_ORDER_ROUTE } from 'src/app/routes'
 import { freezeDate } from 'src/test/clock'
 import {
   cancelHandler,
@@ -14,6 +14,7 @@ import {
   SQUASH_K2_ID,
   SQUASH_K3_ID,
 } from 'src/test/mocks/myBookings.mock'
+import { failure } from 'src/test/mocks/respond'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
 
@@ -41,13 +42,28 @@ const orderOf = (bookings: MyBookingDto[], totalMinor: number): MyOrderDto => ({
   benefit: null,
   emailQueued: true,
 })
-const cancelledK2 = k2({ status: 'cancelled', qrToken: null, cancellation: null, siblings: [] })
+const ENDED = { status: 'cancelled' as const, qrToken: null, cancellation: null, siblings: [] }
+const cancelledK2 = k2({ ...ENDED, siblings: [{ id: SQUASH_K3_ID, resourceName: 'Kurt 3' }] })
+const fee = (amountMinor: number, outstandingMinor = 0, waivedMinor = 0) => ({
+  amountMinor,
+  outstandingMinor,
+  waivedMinor,
+})
+const THE_LIST = 'The list'
+
+const expectOneCard = () => {
+  expect(screen.getAllByText('Cancelled')).toHaveLength(1)
+  expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'Code for the reception' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+}
 
 const renderOrder = (answers: MyOrderDto[]) => {
   server.use(myOrderHandler(answers))
   renderWithProviders(
     <Routes>
       <Route path={MY_ORDER_ROUTE} element={<MyOrderView />} />
+      <Route path={MY_BOOKINGS_ROUTE} element={<h1>{THE_LIST}</h1>} />
     </Routes>,
     { route: myOrderPath(myBooking().orderId) },
   )
@@ -164,6 +180,137 @@ describe('MyOrderView', () => {
 
     expect(await screen.findByText('1 of 2 cancelled')).toBeInTheDocument()
     expect(bodies).toEqual([{ expectedFeeMinor: 0 }])
+    expect(screen.getByText('The booking is cancelled.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: THE_LIST })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Kurt 3' })).toBeInTheDocument()
+  })
+
+  describe('cancelling the last live court', () => {
+    const lastCourt = () => [orderOf([cancelledK2, k3({ siblings: [] })], 37000)]
+    const confirm = async (user: ReturnType<typeof userEvent.setup>) => {
+      const court = await screen.findByRole('region', { name: 'Kurt 3' })
+      await user.click(within(court).getByRole('button', { name: 'Cancel booking' }))
+      const sheet = await screen.findByRole('dialog')
+      await waitFor(() => {
+        expect(within(sheet).getByRole('button', { name: 'Cancel booking' })).toBeEnabled()
+      })
+      await user.click(within(sheet).getByRole('button', { name: 'Cancel booking' }))
+    }
+
+    it('returns to the list with the confirmation', async () => {
+      const bodies: unknown[] = []
+      const user = renderOrder(lastCourt())
+      server.use(cancelHandler(bodies, k3(ENDED)))
+
+      await confirm(user)
+
+      expect(await screen.findByRole('heading', { name: THE_LIST })).toBeInTheDocument()
+      expect(screen.getByText('The booking is cancelled.')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(bodies).toEqual([{ expectedFeeMinor: 0 }])
+    })
+
+    it('stays on the order when the cancel fails', async () => {
+      const user = renderOrder(lastCourt())
+      server.use(cancelHandler([], failure(409, 'CANCELLATION_NOT_ALLOWED')))
+
+      await confirm(user)
+
+      expect(await screen.findByText('This booking can no longer be cancelled online.')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: THE_LIST })).not.toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Kurt 3' })).toBeInTheDocument()
+    })
+  })
+
+  describe('with every court cancelled: one card', () => {
+    const k3Ended = (change: Partial<MyBookingDto> = {}) => k3({ ...ENDED, ...change })
+    const k2Ended = (change: Partial<MyBookingDto> = {}) => k2({ ...ENDED, ...change })
+
+    it('the same fees: the courts and the time once, the fee as one total, the player once', async () => {
+      renderOrder([orderOf([k2Ended({ fee: fee(11000) }), k3Ended({ fee: fee(11000) })], 0)])
+
+      expect(await screen.findByRole('heading', { name: 'Squash · Kurt 2 and Kurt 3' })).toBeInTheDocument()
+      expectOneCard()
+      expect(screen.getAllByText('Today · Fri 30/10 · 18:00–19:00')).toHaveLength(1)
+      expect(screen.getAllByText('Cancellation fee')).toHaveLength(1)
+      expect(screen.getByText(/^Paid · CZK\s220$/u)).toBeInTheDocument()
+      expect(screen.queryByText(/^Paid · CZK\s110$/u)).not.toBeInTheDocument()
+      expect(screen.getAllByText('Jana Nováková')).toHaveLength(1)
+      expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+    })
+
+    it('fees that differ: each status with its own sum, and the note on the debt once', async () => {
+      const third = k3Ended({ id: 'b00c0000-0000-4000-8000-000000000003', fee: fee(5000, 5000) })
+      renderOrder([orderOf([k2Ended({ fee: fee(11000) }), k3Ended({ fee: fee(11000, 11000) }), third], 0)])
+
+      await screen.findByText('Cancellation fee')
+      expectOneCard()
+      expect(screen.getByText(/^Paid · CZK\s110$/u)).toBeInTheDocument()
+      expect(screen.getByText(/^Owed CZK\s160$/u)).toBeInTheDocument()
+      expect(screen.getAllByText('Pay the fee at the reception. Until then you cannot book online.')).toHaveLength(1)
+    })
+
+    it('a written-off fee is no payment', async () => {
+      renderOrder([orderOf([k2Ended({ fee: fee(11000, 0, 11000) }), k3Ended({ fee: fee(11000) })], 0)])
+
+      await screen.findByText('Cancellation fee')
+      expect(screen.getByText(/^Waived · CZK\s110$/u)).toBeInTheDocument()
+      expect(screen.getByText(/^Paid · CZK\s110$/u)).toBeInTheDocument()
+      expect(screen.queryByText(/^Paid · CZK\s220$/u)).not.toBeInTheDocument()
+      expect(screen.queryByText('Pay the fee at the reception. Until then you cannot book online.')).toBeNull()
+    })
+
+    it('no fee: no fee row', async () => {
+      renderOrder([orderOf([k2Ended(), k3Ended({ fee: fee(0) })], 0)])
+
+      await screen.findByText('Player')
+      expectOneCard()
+      expect(screen.queryByText('Cancellation fee')).not.toBeInTheDocument()
+    })
+
+    it('a single court reads the same', async () => {
+      renderOrder([orderOf([k2Ended({ fee: fee(11000, 11000) })], 0)])
+
+      expect(await screen.findByRole('heading', { name: 'Squash · Kurt 2' })).toBeInTheDocument()
+      expectOneCard()
+      expect(screen.getByText(/^Owed CZK\s110$/u)).toBeInTheDocument()
+    })
+
+    it('different players and times: each player once, each court with its time', async () => {
+      const eva = [{ firstName: 'Eva', lastName: 'Svobodová' }]
+      const later = { startMinute: 1140, endMinute: 1200 }
+      renderOrder([orderOf([k2Ended(), k3Ended({ participants: eva, ...later })], 0)])
+
+      await screen.findByText('Player')
+      expectOneCard()
+      expect(screen.getByText('Jana Nováková, Eva Svobodová')).toBeInTheDocument()
+      expect(screen.getByText('Kurt 2')).toBeInTheDocument()
+      expect(screen.getByText('18:00–19:00')).toBeInTheDocument()
+      expect(screen.getByText('19:00–20:00')).toBeInTheDocument()
+    })
+
+    it('keeps what a pass and a voucher still hold, summed', async () => {
+      const pass = (uses: number) => ({ passName: 'Mix 8', uses, coveredMinor: 0 })
+      renderOrder([
+        orderOf(
+          [k2Ended({ passUse: pass(1), voucherMinor: 10000 }), k3Ended({ passUse: pass(2), voucherMinor: 5000 })],
+          0,
+        ),
+      ])
+
+      expect(await screen.findByText('3 uses')).toBeInTheDocument()
+      expect(screen.getByText(/^CZK\s150$/u)).toBeInTheDocument()
+    })
+  })
+
+  it('an order with one court cancelled keeps a section per court', async () => {
+    renderOrder([orderOf([k2({ ...ENDED, fee: fee(11000) }), k3({ siblings: [] })], 37000)])
+
+    const court = await screen.findByRole('region', { name: 'Kurt 2' })
+    expect(within(court).getByText('Cancellation fee')).toBeInTheDocument()
+    expect(within(court).getByText(/^Paid · CZK\s110$/u)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Kurt 3' })).toBeInTheDocument()
+    expect(screen.getAllByText('Jana Nováková')).toHaveLength(2)
   })
 
   it('offers one online payment for the whole order', async () => {

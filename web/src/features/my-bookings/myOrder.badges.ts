@@ -54,6 +54,22 @@ const sumFees = (
   part: 'amountMinor' | 'outstandingMinor' | 'waivedMinor',
 ) => courts.reduce((total, { fee }) => total + (fee?.[part] ?? 0), 0)
 
+// "Storno poplatek" of an order with every court cancelled: one sum per status, as no single status may speak for fees
+// that differ. What is neither owed nor written off was paid.
+export const cancelledFeeParts = (courts: readonly Pick<MyBookingSummaryDto, 'fee'>[]) => {
+  const owedMinor = sumFees(courts, 'outstandingMinor')
+  const waivedMinor = sumFees(courts, 'waivedMinor')
+  return [
+    {
+      tone: 'accent' as const,
+      key: 'myBookings.detail.paid',
+      minor: sumFees(courts, 'amountMinor') - owedMinor - waivedMinor,
+    },
+    { tone: 'neutral' as const, key: 'myBookings.detail.waived', minor: waivedMinor },
+    { tone: 'pending' as const, key: 'myBookings.badge.debt', minor: owedMinor },
+  ].filter(({ minor }) => minor > 0)
+}
+
 // A no-show court's ledger figure is its fee, which the debt badge names: as on its own card, it adds no payment. What
 // the order owes beyond its fees; `feeOnly` when that is nothing and no court is still ahead to say it is paid. A fee
 // written off with nothing ever paid is the same: nothing is due, and nothing was paid to claim.

@@ -1,5 +1,5 @@
 import { Typography } from '@mui/material'
-import { styled } from '@mui/material/styles'
+import { styled, type Theme } from '@mui/material/styles'
 
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
@@ -11,6 +11,10 @@ const { checkout } = mockupTokens
 
 // Phone: the code card, the details, the note, then the actions at the bottom (in a PageStack). Desktop (mockup
 // .cols): the details on the left, the code and the actions in one card on the right.
+
+// A desktop heading spans the left column only (owner, 2026-11-03): its status ends where the card it describes ends,
+// not across an empty side column (mockup .cols, whose G25 frame drew it at the page's far end).
+const leftColumnWidth = (theme: Theme) => `calc(100% - ${px(checkout.sideColumn)} - ${theme.spacing(layout.section)})`
 
 // Phone: the booking under the app bar, its status badge below; desktop: Zpět, the booking as the page title, the
 // badge at the end (G25).
@@ -26,6 +30,7 @@ export const TitleRow = styled('div')(({ theme }) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing(layout.gap),
+    width: leftColumnWidth(theme),
     '& > a': { display: 'inline-flex' },
     '& h1': { ...theme.typography.h1 },
   },
@@ -71,6 +76,7 @@ export const CourtHeading = styled('header')(({ theme }) => ({
   justifyContent: 'space-between',
   gap: theme.spacing(2, layout.gap),
   '& .tnum': { fontVariantNumeric: 'tabular-nums' },
+  [theme.breakpoints.up('md')]: { width: leftColumnWidth(theme) },
 }))
 
 // Mockup .card.stack-s on the desktop; on the phone its parts join the page.
