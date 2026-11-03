@@ -14,8 +14,8 @@ interface Series {
 /**
  * Design §7.6: every series continues above the highest number the old system printed in its pattern, or a later document would
  * fail on the unique number or, worse, print one twice. By pattern and not by kind, since the number is unique across kinds.
- * Every row of the file counts, a skipped one too, and one of a person erased before this check (`scrubErased`): the number exists
- * whether or not its document moved. A person erased since `stage` took their rows along, with the number (see the runbook).
+ * Every row of the file counts, a skipped one too, and one of a person erased before this check (`scrubErased`) or at any time since
+ * `stage`, a resumed commit's too (`app_import_keep_erased_numbers`): the number exists whether or not its document moved.
  * Within one year of a `{YYYY}` pattern only: a series never goes back to a year it left, and it goes on to a later year it finds,
  * up to the cutover's. What isn't sure of the pattern moves nothing (`numberFits`), and `check` said so by row.
  */

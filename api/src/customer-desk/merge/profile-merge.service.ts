@@ -27,12 +27,18 @@ const PARTY_SELECT = {
   blockReason: true,
   blockedByStaffId: true,
   anonymisedAt: true,
+  importedLastVisitAt: true,
 } satisfies Prisma.CustomerProfileSelect
 
 type Party = Prisma.CustomerProfileGetPayload<{ select: typeof PARTY_SELECT }>
 
 const conflict = (code: ErrorCodeEnum, message: string, details?: string[]) =>
   new AppException(HttpStatus.CONFLICT, code, message, details)
+
+/** The duplicate's imported last visit is the later one: greatest(survivor, duplicate) takes it. */
+const laterVisit = (survivor: Party, duplicate: Party): boolean =>
+  duplicate.importedLastVisitAt !== null &&
+  (survivor.importedLastVisitAt === null || duplicate.importedLastVisitAt > survivor.importedLastVisitAt)
 
 /** Adds each step's counts into `into` (two steps may report the same name). */
 const addCounts = (into: Record<string, number>, counts: Record<string, number>): void => {
@@ -114,9 +120,11 @@ export class ProfileMergeService {
       data: { mergedIntoId: survivorId, updatedBy },
     })
 
-    // 4. The survivor keeps its own settings; it only takes the contacts it lacks and a block it does not have.
+    // 4. The survivor keeps its own settings; it only takes the contacts it lacks, a block it does not have, and the later
+    // of the two last visits the import brought (review of a4d6416a M2).
     const { survivor, duplicate } = pair
     const survivorData: Prisma.CustomerProfileUncheckedUpdateInput = {
+      ...(laterVisit(survivor, duplicate) ? { importedLastVisitAt: duplicate.importedLastVisitAt } : {}),
       ...(fills.includes(MergeFillEnum.PHONE) ? { phoneE164: duplicate.phoneE164, phoneRaw: duplicate.phoneRaw } : {}),
       ...(fills.includes(MergeFillEnum.EMAIL) ? { emailNormalized: duplicate.emailNormalized } : {}),
       ...(blockCarried

@@ -284,6 +284,7 @@ describe('Commit: people', () => {
             email: 'skutecne@example.com',
             phone: '+420700000444',
             customer_number: '321',
+            last_visit_at: '2029-05-01T10:00',
             anonymised_at: '2029-05-05T10:00',
           }),
         }),
@@ -296,12 +297,40 @@ describe('Commit: people', () => {
           phoneRaw: null,
           customerNumber: `anon-${profile.id}`,
           userAccountId: null,
+          // When they were last seen is theirs too (review of a4d6416a M1).
+          lastActivityAt: null,
+          importedLastVisitAt: null,
           anonymisedAt: new Date('2029-05-05T08:00:00.000Z'),
           deletedAt: new Date('2029-05-05T08:00:00.000Z'),
         }),
       )
       expect(profile.people[0]).toEqual(expect.objectContaining({ ...ANONYMISED_NAME.cs, dateOfBirth: null }))
     }, 90_000)
+
+    it('a row the source anonymised since the last load takes its last visit away, too', async () => {
+      const centre = await freshCentre(db)
+      const row = { id: 'POZDEJI', first_name: 'Skutečné', last_name: 'Jméno', last_visit_at: '2029-05-01T10:00' }
+      await harness.commitFolder(centre, harness.folder({ customers: customersCsv(row) }))
+      expect(await profileOf(db, centre.id, 'POZDEJI')).toEqual(
+        expect.objectContaining({
+          lastActivityAt: new Date('2029-05-01T08:00:00.000Z'),
+          importedLastVisitAt: new Date('2029-05-01T08:00:00.000Z'),
+        }),
+      )
+
+      await harness.commitFolder(
+        centre,
+        harness.folder({ customers: customersCsv({ ...row, anonymised_at: '2029-05-05T10:00' }) }),
+      )
+
+      expect(await profileOf(db, centre.id, 'POZDEJI')).toEqual(
+        expect.objectContaining({
+          lastActivityAt: null,
+          importedLastVisitAt: null,
+          anonymisedAt: new Date('2029-05-05T08:00:00.000Z'),
+        }),
+      )
+    }, 120_000)
 
     it('a block needs the acting staff member, keeps its source date, and a long reason fits the CHECK', async () => {
       const centre = await freshCentre(db)

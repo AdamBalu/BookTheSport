@@ -45,8 +45,9 @@ export const PERSONAL_DATA_MAP: readonly PersonalDataTable[] = [
   { table: 'payment_part', inCopy: false, erasure: 'kept' },
   { table: 'payment_refund', inCopy: true, erasure: 'anonymised' },
   { table: 'payment_gateway_event', inCopy: false, erasure: 'kept' },
-  // The row stays with its number and amounts; the PDF goes unless retained (design §2.13).
-  { table: 'billing_document', inCopy: true, erasure: 'deleted_unless_retained' },
+  // A tax document stays as issued, with its number and amounts, and an erasure never deletes it; its PDF is a `document`
+  // row, which goes unless retained (design §2.13, review of a4d6416a L5).
+  { table: 'billing_document', inCopy: true, erasure: 'kept' },
   { table: 'ledger_account', inCopy: true, erasure: 'kept' },
   { table: 'ledger_entry', inCopy: true, erasure: 'kept' },
   { table: 'ledger_transaction', inCopy: false, erasure: 'kept' },

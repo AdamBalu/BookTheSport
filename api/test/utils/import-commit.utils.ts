@@ -159,11 +159,17 @@ export const commitHarness = (context: INestApplicationContext, db: ExtendedPris
   const folders: string[] = []
   const commit = (input: CommitInput): Promise<CommitResult> => base.inCls(() => context.get(CommitService).run(input))
 
-  /** Stage and check one folder: `check` writes a real report for `commit` to name. */
-  const prepare = async (centre: FreshCentre, dir: string, sourceLabel = 'fake') => {
+  /** Stage one folder, with no check yet: what happens between the two is a test's. */
+  const stageFolder = async (centre: FreshCentre, dir: string, sourceLabel = 'fake') => {
     changeManifest(dir, { actingStaffMemberId: centre.staffId, cutoverAt: CUTOVER })
     const grantId = await createSupportGrant(db, 'active', { centreId: centre.id })
     const { batchId } = await base.stage({ centreSlug: centre.slug, grantId, dir, sourceLabel })
+    return { batchId, grantId }
+  }
+
+  /** Stage and check one folder: `check` writes a real report for `commit` to name. */
+  const prepare = async (centre: FreshCentre, dir: string, sourceLabel = 'fake') => {
+    const { batchId, grantId } = await stageFolder(centre, dir, sourceLabel)
     const report = await base.check({ batchId, outDir })
     return { batchId, grantId, report }
   }
@@ -196,6 +202,7 @@ export const commitHarness = (context: INestApplicationContext, db: ExtendedPris
     revert: (input: RevertInput) => base.inCls(() => context.get(RevertService).run(input)),
     golive: (input: GoliveInput) => base.inCls(() => context.get(GoliveService).run(input)),
     prelive: (centreSlug: string) => base.inCls(() => context.get(PreliveService).run({ centreSlug })),
+    stageFolder,
     prepare,
     commitFolder,
     folder,

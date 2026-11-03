@@ -26,6 +26,8 @@ const IS_BLOCKED = `(${cell('blocked_at')} IS NOT NULL OR ${cell('block_reason')
 const BLOCKED_AT = `CASE WHEN ${IS_BLOCKED} THEN coalesce(${instantCell('blocked_at')}, $5::timestamptz) END`
 const BLOCK_REASON = `CASE WHEN ${IS_BLOCKED} THEN left(coalesce(${cell('block_reason')}, '${BLOCK_REASON_FALLBACK}'), ${String(BLOCK_REASON_MAX)}) END`
 const BLOCKED_BY = `CASE WHEN ${IS_BLOCKED} THEN $6::uuid END`
+/** Design §10.3: when someone was last seen is theirs, so an anonymised row of the source brings none (review of a4d6416a M1). */
+const LAST_VISIT = `CASE WHEN ${ANONYMISED} THEN NULL ELSE ${instantCell('last_visit_at')} END`
 /** A live holder of this e-mail other than this profile: `customer_profile_email_live` allows one (design §10.1). */
 const EMAIL_FREE = `NOT EXISTS (SELECT 1 FROM customer_profile o
                                 WHERE o.centre_id = r.centre_id AND o.email_normalized = ${cell('email')}
@@ -56,8 +58,7 @@ const insertProfiles = (tx: TenantTx, ctx: StepContext, from: number, to: number
             CASE WHEN ${ANONYMISED} THEN 'anon-' || r.target_id::text
                  ELSE coalesce(${cell('customer_number')}, nextval('customer_number_seq')::text) END,
             ${cell('email')}, ${cell('phone')}, ${cell('phone_raw')}, coalesce(${cell('language')}, $4)::language,
-            ${BLOCKED_AT}, ${BLOCK_REASON}, ${BLOCKED_BY}, ${instantCell('last_visit_at')},
-            CASE WHEN ${ANONYMISED} THEN NULL ELSE ${instantCell('last_visit_at')} END, ${instantCell('anonymised_at')},
+            ${BLOCKED_AT}, ${BLOCK_REASON}, ${BLOCKED_BY}, ${LAST_VISIT}, ${LAST_VISIT}, ${instantCell('anonymised_at')},
             ${instantCell('anonymised_at')}, coalesce(${instantCell('created_at')}, $5::timestamptz), now()
      FROM ${STAGING} r
      WHERE ${inChunk(FILE, ['create'])}`,
@@ -97,9 +98,8 @@ const updateProfiles = (tx: TenantTx, ctx: StepContext, from: number, to: number
          phone_e164 = ${cell('phone')}, phone_raw = ${cell('phone_raw')},
          language = coalesce(${cell('language')}, p.language::text, $4)::language,
          blocked_at = ${BLOCKED_AT}, block_reason = ${BLOCK_REASON}, blocked_by_staff_id = ${BLOCKED_BY},
-         last_activity_at = coalesce(${instantCell('last_visit_at')}, p.last_activity_at),
-         imported_last_visit_at = CASE WHEN ${ANONYMISED} THEN NULL
-                                       ELSE coalesce(${instantCell('last_visit_at')}, p.imported_last_visit_at) END,
+         last_activity_at = CASE WHEN ${ANONYMISED} THEN NULL ELSE coalesce(${LAST_VISIT}, p.last_activity_at) END,
+         imported_last_visit_at = CASE WHEN ${ANONYMISED} THEN NULL ELSE coalesce(${LAST_VISIT}, p.imported_last_visit_at) END,
          anonymised_at = ${instantCell('anonymised_at')}, deleted_at = ${instantCell('anonymised_at')},
          updated_at = now()
      FROM ${STAGING} r

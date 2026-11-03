@@ -31,9 +31,13 @@ const OWNED_ROWS = [
  * Design §10.3: the staged customer rows of these people, by the target a plan gave them or by a ref's id under its own
  * source, and every row that names them. Columns bts_app may read only (plan P4): never `raw`. Separate statements on
  * purpose: one with an OR, or over a union, read all of staging (measured at 600 000 rows, 168 ms per person, which the
- * nightly job's 200 per transaction can't afford). So a document's number goes with its row: `bts_app` can't read or change `raw`
- * to keep it as `scrubErased` does, and the runbook tells the operator what to look at (review L3).
+ * nightly job's 200 per transaction can't afford).
+ *
+ * A document's row stays, first, with only its number and date, through the owner's `app_import_keep_erased_numbers`, since
+ * `bts_app` can't read or change `raw`: the closing stage raises its series past that number whatever erasure came between
+ * stage and commit (design §7.6, review of a4d6416a H1). It names nobody then, so the delete leaves it.
  */
+const KEEP_NUMBERS = `SELECT app_import_keep_erased_numbers($1::uuid[], $2::text[]) AS kept`
 const STAGED_BY_TARGET = `
   SELECT r.batch_id, r.external_id FROM import_staging."row" r
   WHERE r.entity_type = '${PROFILE_REFS}' AND r.target_id = ANY($1::uuid[]) AND r.external_id IS NOT NULL`
@@ -205,7 +209,8 @@ export class ImportPersonalData implements PersonalDataStep {
     if (people.length === 0) return 0
     const batches = people.map((person) => person.batch_id)
     const ids = people.map((person) => person.external_id)
+    const [{ kept } = { kept: 0 }] = await tx.$queryRawUnsafe<{ kept: number }[]>(KEEP_NUMBERS, batches, ids)
     const naming = await tx.$executeRawUnsafe(DELETE_WHAT_NAMES_THEM, batches, ids)
-    return naming + (await tx.$executeRawUnsafe(DELETE_THEM, batches, ids))
+    return kept + naming + (await tx.$executeRawUnsafe(DELETE_THEM, batches, ids))
   }
 }

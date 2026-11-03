@@ -784,6 +784,29 @@ describe('MergeController', () => {
       )
     })
 
+    it('keeps the later of the two imported last visits on the survivor (review of a4d6416a M2)', async () => {
+      const visits = async (survivorVisit: Date | null, duplicateVisit: Date | null) => {
+        const { survivor, duplicate } = await deskPair()
+        await onJih(async (tx) => {
+          await tx.customerProfile.update({ where: { id: survivor }, data: { importedLastVisitAt: survivorVisit } })
+          await tx.customerProfile.update({ where: { id: duplicate }, data: { importedLastVisitAt: duplicateVisit } })
+        })
+        await merge(survivor, duplicate).expect(200)
+        const row = await onJih((tx) =>
+          tx.customerProfile.findUniqueOrThrow({ where: { id: survivor }, select: { importedLastVisitAt: true } }),
+        )
+        return row.importedLastVisitAt
+      }
+      const earlier = new Date('2026-03-01T09:00:00.000Z')
+      const later = new Date('2026-09-01T09:00:00.000Z')
+
+      expect(await visits(null, later)).toEqual(later)
+      expect(await visits(earlier, later)).toEqual(later)
+      expect(await visits(later, earlier)).toEqual(later)
+      expect(await visits(earlier, null)).toEqual(earlier)
+      expect(await visits(null, null)).toBeNull()
+    })
+
     it("frees the duplicate's e-mail when the survivor has its own: a new walk-in may take it", async () => {
       const { survivor, duplicate } = await deskPair()
       await onJih(async (tx) => {

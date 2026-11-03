@@ -11,8 +11,11 @@ import { DocumentBytes } from '../../src/documents/document-bytes.service'
 import { PDF_BYTES_MAX } from '../../src/import/check/row-pass'
 import { ImportCliModule } from '../../src/import/cli/import-cli.module'
 import { IMPORT_STATUS_SETTLE_MS } from '../../src/import/revert/revert.service'
+import { IMPORT_STEPS } from '../../src/import/steps/import-steps'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { formatNumber, numberMatcher } from '../../src/sales/billing/number-pattern'
+import { NumberSeriesService } from '../../src/sales/billing/number-series.service'
+import { TenantDb } from '../../src/tenancy/tenant-db.service'
 import { createTestTaskContext } from '../create-app'
 import { inCentre } from '../utils/centre.utils'
 import { stagedRows } from '../utils/import.utils'
@@ -438,6 +441,97 @@ describe('Commit: billing documents and the closing stage', () => {
         issued_at: '2030-01-11T11:00:00.000Z',
       })
     }, 60_000)
+
+    describe('review of a4d6416a H1: an erasure after stage never loses a number, so a new document never reprints it', () => {
+      /** K1 is a customer here, and the next export's highest receipt is K1's. */
+      const erasedHolds = async () => {
+        const centre = await freshCentre(db)
+        await harness.commitFolder(centre, harness.folder({ customers: CUSTOMERS }))
+        const profileId = (await profileOf(db, centre.id, 'K1')).id
+        const dir = folderWith([
+          'D1,U203000040,receipt,,,1.00,CZK,2030-01-11T12:00,',
+          'D2,U203000041,receipt,K1,,1.00,CZK,2030-01-12T12:00,',
+        ])
+        return { centre, dir, erase: () => eraseProfile(context, harness, centre.id, profileId) }
+      }
+
+      /**
+       * What a sale at the desk takes next, in the centre's own tenant transaction (its RLS picks the series): `next` reads
+       * nothing but the transaction it is given.
+       */
+      const firstNewNumber = (centreId: string) =>
+        harness.inCls(() =>
+          context.get(TenantDb, { strict: false }).run(centreId, async (tx) => {
+            const series = new NumberSeriesService(undefined as never, undefined as never, undefined as never)
+            return (await series.next(tx, 'receipt', new Date('2030-03-24T10:00:00.000Z'), 'Europe/Prague')).number
+          }),
+        )
+
+      const expectKept = async (centre: FreshCentre, batchId: string) => {
+        expect((await documentsOf(centre.id)).map((document) => document.number)).toEqual(['U203000040'])
+        expect(await nextOf(centre.id)).toMatchObject({ year: 2030, nextNumber: 42 })
+        const kept = (await stagedRows(db, centre.id, batchId)).find(({ external_id: id }) => id === 'D2')
+        // Nothing of K1 stays: no id, no amount, no kind; the number and its date name nobody.
+        expect(kept).toMatchObject({
+          plan: 'tombstoned',
+          raw: { number: 'U203000041', issued_at: '2030-01-12T12:00', _erased: 'true' },
+          normalized: { number: 'U203000041', issued_at: '2030-01-12T11:00:00.000Z' },
+        })
+        expect(Object.keys(kept?.raw ?? {}).sort()).toEqual(['_erased', 'issued_at', 'number'])
+        expect(await firstNewNumber(centre.id)).toBe('U203000042')
+      }
+
+      it('erased before the first check', async () => {
+        const { centre, dir, erase } = await erasedHolds()
+        const { batchId } = await harness.stageFolder(centre, dir)
+        await erase()
+
+        const first = await harness.check({ batchId, outDir: harness.outDir })
+        // A second check reads the row the first one left: still out, still holding its number.
+        const report = await harness.check({ batchId, outDir: harness.outDir })
+
+        expect([first.blockerCount, report.blockerCount, report.skipCount]).toEqual([0, 0, first.skipCount])
+        expect(await problemsOf(centre, batchId)).toEqual([
+          { id: 'D1', plan: 'create', codes: [] },
+          { id: 'D2', plan: 'tombstoned', codes: [] },
+        ])
+        await harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount })
+        await expectKept(centre, batchId)
+      }, 120_000)
+
+      it('erased after the check: commit asks for a new one, which keeps the number', async () => {
+        const { centre, dir, erase } = await erasedHolds()
+        const { batchId, report } = await harness.prepare(centre, dir)
+        await erase()
+        await expect(
+          harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount }),
+        ).rejects.toMatchObject({ code: 'REPORT_STALE' })
+
+        const again = await harness.check({ batchId, outDir: harness.outDir })
+        await harness.commit({ batchId, reportSha8: again.reportSha8, acceptSkips: again.skipCount })
+
+        await expectKept(centre, batchId)
+      }, 120_000)
+
+      it('erased while a commit was half done, before its resume', async () => {
+        const { centre, dir, erase } = await erasedHolds()
+        const { batchId, report } = await harness.prepare(centre, dir)
+        const input = { batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount }
+        const documents = IMPORT_STEPS.find((step) => step.file === 'billing_documents')
+        if (!documents) throw new Error('No billing documents step')
+        jest.spyOn(documents, 'commit').mockRejectedValueOnce(new Error('injected'))
+        await harness.commit(input).catch(() => undefined)
+        // As a killed process leaves it, which resumes on its plans without a new check.
+        await inCentre(db, centre.id, (tx) =>
+          tx.importBatch.update({ where: { id: batchId }, data: { status: 'committing', failureCode: null } }),
+        )
+        await erase()
+
+        await harness.commit(input)
+
+        await expectKept(centre, batchId)
+      }, 120_000)
+    })
 
     it('a number too long for the series is no number of it', async () => {
       const centre = await freshCentre(db)

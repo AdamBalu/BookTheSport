@@ -180,6 +180,11 @@ export const findRepeatedIds = async (tx: TenantTx, batchId: string, file: Forma
 export const ERASED_EMAIL_MARK = '_erased_email'
 export const ERASED_EMAIL_NEW_ROW = 'new'
 export const ERASED_EMAIL_LIVE_REF = 'live_ref'
+/**
+ * On a document's raw row, as an erasure since `stage` left it (`app_import_keep_erased_numbers`): its number and date, of nobody
+ * any more. A check keeps the row out and the number in, which the closing stage still reads (design §7.6).
+ */
+export const ERASED_DOCUMENT_MARK = '_erased'
 /** On a row's normalized values, for the length of one check: the row pass found this, and `settleErasedEmails` decides. */
 export const ERASED_EMAIL_PENDING = '_erased_email'
 
@@ -250,14 +255,16 @@ export const followTombstones = (tx: TenantTx, batchId: string): Promise<number>
  * Design §10.3: what `stage` wrote of someone erased here doesn't wait for the purge. Left of a row naming them: the link, so the
  * next check finds it again, a balance, the one figure the report states (`credit_of_erased`), a debt's amount, or `verify`
  * couldn't reconcile the old system's own total, and a document's number with its date, which name nobody, and which the closing
- * stage needs so as not to issue that number again (design §7.6). The customer's own row is emptied in the row pass.
+ * stage needs so as not to issue that number again (design §7.6). The customer's own row is emptied in the row pass. The mark of
+ * a document an erasure kept since `stage` stays too, or the next check would read that row as one to load.
  */
 export const scrubErased = (tx: TenantTx, batchId: string): Promise<number> =>
   tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r
      SET raw = jsonb_strip_nulls(jsonb_build_object('customer_id', r.raw->'customer_id', 'balance', r.raw->'balance', 'number', r.raw->'number',
                                                   'amount', CASE WHEN r.file = 'debts' THEN r.raw->'amount' END,
-                                                  'issued_at', CASE WHEN r.file = 'billing_documents' THEN r.raw->'issued_at' END)),
+                                                  'issued_at', CASE WHEN r.file = 'billing_documents' THEN r.raw->'issued_at' END,
+                                                  '${ERASED_DOCUMENT_MARK}', r.raw->'${ERASED_DOCUMENT_MARK}')),
          normalized = jsonb_strip_nulls(jsonb_build_object('balance', r.normalized->'balance', 'number', r.normalized->'number',
                                                            'amount', CASE WHEN r.file = 'debts' THEN r.normalized->'amount' END,
                                                            'issued_at', CASE WHEN r.file = 'billing_documents' THEN r.normalized->'issued_at' END)),

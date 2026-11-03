@@ -29,6 +29,7 @@ import { BatchProblem, CheckProblem, LocatedProblem } from './codes'
 import {
   analyzeStaging,
   BatchScope,
+  ERASED_DOCUMENT_MARK,
   ERASED_EMAIL_LIVE_REF,
   ERASED_EMAIL_MARK,
   ERASED_EMAIL_NEW_ROW,
@@ -361,6 +362,17 @@ export class CheckService {
         return { seq, normalized: pending, problems: null, checksum: null, plan: 'tombstoned', raw: null }
       }
       if (erased.liveRefs.has(seq)) return this.withoutErasedEmail(seq, raw, result)
+      if (raw[ERASED_DOCUMENT_MARK]) {
+        const { number, issued_at: issuedAt } = result.normalized
+        return {
+          seq,
+          normalized: { number, issued_at: issuedAt },
+          problems: null,
+          checksum: null,
+          plan: 'tombstoned',
+          raw: null,
+        }
+      }
       return {
         seq,
         normalized: result.normalized,

@@ -251,6 +251,32 @@ describe('CustomerSearchController', () => {
       expect([gita.matchedBy, gita.exact, dana.matchedBy, dana.exact]).toEqual(['customer_number', true, 'name', false])
     })
 
+    it('ranks an imported last visit in the window as a visit, the later of it and the bookings first (review of a4d6416a L2)', async () => {
+      const visited = async (firstName: string, importedLastVisitAt: Date | null) => {
+        const profileId = await deskProfile(db, JIH, { firstName, lastName: 'Návratová' })
+        await inCentre(db, JIH, (tx) =>
+          tx.customerProfile.update({ where: { id: profileId }, data: { importedLastVisitAt } }),
+        )
+        return profileId
+      }
+      await visited('Ivo', new Date('2026-10-25T09:00:00.000Z'))
+      const booked = await visited('Jan', null)
+      await jihSquashBooking(db, JIH, booked, jihAt('2026-10-13', '09:00'), 'completed')
+      const both = await visited('Lada', new Date('2026-11-01T09:00:00.000Z'))
+      await jihSquashBooking(db, JIH, both, jihAt('2026-09-29', '09:00'), 'completed')
+      // Outside the 90 days: a name hit like any other.
+      await visited('Mira', new Date('2026-01-05T09:00:00.000Z'))
+      await visited('Ota', null)
+
+      expect(await names('návratová')).toEqual([
+        'Lada Návratová',
+        'Ivo Návratová',
+        'Jan Návratová',
+        'Mira Návratová',
+        'Ota Návratová',
+      ])
+    })
+
     it("shows a hit's next booking until the end of tomorrow and a staff block as its standing", async () => {
       const dana = await search('dana tierová').expect(200)
       expect(dana.body.items[0]).toEqual(
