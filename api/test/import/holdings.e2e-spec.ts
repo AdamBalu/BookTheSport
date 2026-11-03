@@ -12,7 +12,14 @@ import { RECEPTION_PAYMENTS_PATH } from '../../src/payments/config'
 import { CENTRES_PATH, MODULES_PATH } from '../../src/platform/centres/config'
 import { PLATFORM_TAG } from '../../src/platform/config'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { CHECK_PATH, CODES_PATH, DRAW_PATH, RECEPTION_PASSES_PATH } from '../../src/products/config'
+import {
+  CHECK_PATH,
+  CODES_PATH,
+  CUSTOMER_PARAM,
+  DRAW_PATH,
+  RECEPTION_CUSTOMER_HOLDINGS_PATH,
+  RECEPTION_PASSES_PATH,
+} from '../../src/products/config'
 import { ProductsPersonalData } from '../../src/products/data/products-personal-data'
 import { ProductsProfileMerge } from '../../src/products/merge/products-profile-merge'
 import { plainVoucherCodeHash } from '../../src/products/vouchers/voucher-code'
@@ -897,6 +904,37 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
   })
 
   describe('really usable afterwards', () => {
+    it('on its archived product and activity, a pass with uses left reads usable, as a sold one; past its end it ends', async () => {
+      const { centre } = await load({ passes: passes(SQUASH_PASS) })
+      freezeDate(AT_THE_DESK)
+      const { pass } = await passOf(centre)
+      const archived = await onCentre(centre, (tx) =>
+        tx.pass.findUniqueOrThrow({
+          where: { id: pass.id },
+          select: {
+            product: { select: { status: true } },
+            allowances: { select: { activity: { select: { archivedAt: true } } } },
+          },
+        }),
+      )
+      expect(archived.product.status).toBe('archived')
+      expect(archived.allowances.map(({ activity }) => activity.archivedAt)).toEqual([expect.any(Date)])
+      const profile = await profileOf(db, centre.id, 'K')
+      const holdingsUrl = centreUrl(
+        centre.slug,
+        `/${RECEPTION_PATH}/${RECEPTION_CUSTOMER_HOLDINGS_PATH.replace(`:${CUSTOMER_PARAM}`, profile.id)}`,
+      )
+      const read = async () => {
+        const res = await request(server()).get(holdingsUrl).set(staff()).expect(200)
+        return (res.body as { passes: { id: string; state: string }[] }).passes.map(({ id, state }) => ({ id, state }))
+      }
+      expect(await read()).toEqual([{ id: pass.id, state: 'usable' }])
+      await onCentre(centre, (tx) =>
+        tx.pass.update({ where: { id: pass.id }, data: { validUntil: new Date('2030-03-01T00:00:00.000Z') } }),
+      )
+      expect(await read()).toEqual([{ id: pass.id, state: 'expired' }])
+    }, 180_000)
+
     it('a pass at the desk: the draw takes a use and its value, as a sold one; the last use takes what is left', async () => {
       const { centre } = await load({ passes: passes('PS,P-PASS,K,SQ,2029-10-01,2031-09-30,10,2,60,100.50') })
       await open(centre)

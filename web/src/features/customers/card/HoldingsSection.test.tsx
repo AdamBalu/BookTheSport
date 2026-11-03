@@ -97,6 +97,23 @@ describe('the holdings on the customer card (G-V9)', () => {
     expect(screen.getByText('Refunded')).toBeInTheDocument()
   })
 
+  it('an imported pass with uses left reads as a sold one does; not behind "Skončené"', async () => {
+    // Its product and service land archived (data migration design §3.4): that changes nothing on the card.
+    const imported = {
+      ...squash10,
+      id: 'ab000000-0000-4000-8000-000000000091',
+      name: 'Stará permanentka',
+      refundable: false,
+      importedVoidable: true,
+    }
+    open({ holdings: () => ({ ...noHoldings, passes: [squash10, imported] }) })
+    const live = within(await screen.findByRole('region', { name: 'Passes and memberships' }))
+    const rowOf = (name: string) => live.getByText(name).closest('div')?.parentElement?.parentElement
+    expect(rowOf('Stará permanentka')?.className).toBe(rowOf('Squash 10×')?.className)
+    expect(live.getAllByText('7 of 10 uses')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /^Ended/ })).not.toBeInTheDocument()
+  })
+
   it('a voucher with no PDF, as one from an old system, has no print button', async () => {
     open({ holdings: () => ({ ...noHoldings, vouchers: [{ ...voucher1000, hasPdf: false }] }) })
     await screen.findByText(/CZK\s800 left/u)
