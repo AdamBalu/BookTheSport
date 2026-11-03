@@ -2,7 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { Prisma } from '../../../generated/prisma'
+import { BookingOrigin, BookingStatus, Prisma } from '../../../generated/prisma'
 import { BenefitCardUsesService } from '../../benefit-cards/uses/benefit-card-uses.service'
 import { AvailabilityService } from '../../catalogue/availability/availability.service'
 import { AvailabilityAudienceEnum, ResourceDayAvailability } from '../../catalogue/availability/availability.types'
@@ -68,16 +68,29 @@ const ACTIVITY_SELECT = {
 } satisfies Prisma.ActivitySelect
 
 /**
- * The calendar's activities: the live ones with a live court, then the archived ones that have bookings, so their days
- * stay readable (breaker S1). An archive is refused while bookings are still to come, so those days are history.
+ * The calendar's activities: the live ones with a live court, then the archived ones with a booking the day view shows
+ * (not cancelled, not expired, not a stale hold), so their days stay readable (breaker S1). Imported history alone does
+ * not bring an archived activity back. An archive is refused while bookings are still to come, so those days are
+ * history.
  */
-const CALENDAR_ACTIVITIES_WHERE = {
-  bookable: true,
-  OR: [
-    { archivedAt: null, resources: { some: { resource: { archivedAt: null } } } },
-    { archivedAt: { not: null }, bookings: { some: { deletedAt: null } } },
-  ],
-} satisfies Prisma.ActivityWhereInput
+const calendarActivitiesWhere = (now: Date) =>
+  ({
+    bookable: true,
+    OR: [
+      { archivedAt: null, resources: { some: { resource: { archivedAt: null } } } },
+      {
+        archivedAt: { not: null },
+        bookings: {
+          some: {
+            deletedAt: null,
+            origin: { not: BookingOrigin.imported_history },
+            status: { notIn: [...INACTIVE_STATUSES] },
+            NOT: { status: BookingStatus.held, holdExpiresAt: { lte: now } },
+          },
+        },
+      },
+    ],
+  }) satisfies Prisma.ActivityWhereInput
 
 type ActivityRow = Prisma.ActivityGetPayload<{ select: typeof ACTIVITY_SELECT }>
 type CourtRow = Prisma.ResourceGetPayload<{ select: typeof COURT_SELECT }>
@@ -152,7 +165,7 @@ export class CalendarService {
   /** `GET /reception/calendar/activities`: by sort order, the live ones first, then the archived ones with bookings. */
   async getActivities(): Promise<ReceptionActivityDto[]> {
     const rows = await this.txHost.tx.activity.findMany({
-      where: CALENDAR_ACTIVITIES_WHERE,
+      where: calendarActivitiesWhere(new Date()),
       select: ACTIVITY_SELECT,
       orderBy: [{ archivedAt: { sort: 'asc', nulls: 'first' } }, { sortOrder: 'asc' }, { id: 'asc' }],
       take: ACTIVITIES_MAX,

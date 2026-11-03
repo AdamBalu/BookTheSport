@@ -729,6 +729,31 @@ describe('CalendarController', () => {
       expect(list.slice(firstArchived).every((a) => a.archived)).toBe(true)
     })
 
+    it('leaves out an archived activity whose bookings the day view would not show', async () => {
+      const hidden = await onJih(async (tx) => {
+        const { activityId, courtIds } = await ownSport(tx, 'Sport bez historie', ['Hala D'])
+        const ours = { activityId, resourceId: courtIds[0] ?? '', date: PAST }
+        await book(tx, { ...ours, from: '08:00', to: '09:00', status: BookingStatus.cancelled })
+        await book(tx, { ...ours, from: '09:00', to: '10:00', status: BookingStatus.expired })
+        await book(tx, {
+          ...ours,
+          from: '10:00',
+          to: '11:00',
+          status: BookingStatus.held,
+          holdExpiresAt: new Date(new Date(NOW).getTime() - MINUTE_MS),
+        })
+        await book(tx, { ...ours, from: '11:00', to: '12:00', origin: BookingOrigin.imported_history })
+        await tx.activity.update({ where: { id: activityId }, data: { archivedAt: new Date(NOW) } })
+        return activityId
+      })
+      const res = await get(ACTIVITIES, {}).expect(200)
+      const ids = (res.body as { id: string }[]).map((a) => a.id)
+      expect({ hidden: ids.includes(hidden), shown: ids.includes(own.activity ?? '') }).toEqual({
+        hidden: false,
+        shown: true,
+      })
+    })
+
     it("shows the archived activity's day, the archived court with a booking that day included", async () => {
       const res = await get(DAY, { activityId: own.activity ?? '', date: PAST }).expect(200)
       const closed = { open: [], closures: [], bookable: [] }
