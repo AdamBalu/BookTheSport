@@ -108,6 +108,19 @@ export const resolvedTarget = (entityType: string, column: string, sourceParam: 
         AND x.external_id = r.normalized->>'${column}'))`
 
 /**
+ * G1: a row's target as a one-row relation with a column `<alias>.id`, to join a live table on. Under RLS a condition holding a
+ * subquery isn't leakproof, so `b.id = ${resolvedTarget(...)}` read the centre's whole table once per row: 36 ms a row at
+ * 500 000 bookings. `OFFSET 0` keeps the subquery from being folded back into that condition. Always exactly one row, so it
+ * neither adds nor drops one.
+ */
+export const resolvedFrom = (alias: string, entityType: string, column: string, sourceParam: string): string =>
+  `(SELECT ${resolvedTarget(entityType, column, sourceParam)} AS id OFFSET 0) ${alias}`
+
+/** `resolvedFrom` beside the staged row `r` in a FROM list. */
+export const resolvedJoin = (alias: string, entityType: string, column: string, sourceParam: string): string =>
+  `LEFT JOIN LATERAL ${resolvedFrom(alias, entityType, column, sourceParam)} ON true`
+
+/**
  * A file whose id may span rows (a court with two activities): every row of an id means one target, and one checksum, since
  * one ref holds one (design §5.3). A change in any row of the id then reads as a change of the id, in file order.
  */

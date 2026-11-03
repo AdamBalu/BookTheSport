@@ -33,7 +33,9 @@ import {
   instantCell,
   intCell,
   refreshRefs,
+  resolvedJoin,
   resolvedTarget,
+  selfPersonJoin,
   STAGING,
   verifyByRefs,
 } from './step-sql'
@@ -145,9 +147,10 @@ const insertLines = (tx: TenantTx, ctx: StepContext, from: number, to: number): 
 const insertParticipants = (tx: TenantTx, ctx: StepContext, from: number, to: number): Promise<number> =>
   tx.$executeRawUnsafe(
     `INSERT INTO booking_participant (centre_id, booking_id, person_id, updated_at)
-     SELECT r.centre_id, r.target_id,
-            (SELECT s.id FROM customer_person s WHERE s.customer_profile_id = ${PROFILE} AND s.relation = 'self'), now()
+     SELECT r.centre_id, r.target_id, person.id, now()
      FROM ${STAGING} r
+     ${resolvedJoin('profile', 'customer_profile', 'customer_id', '$4')}
+     ${selfPersonJoin('person', 'profile')}
      WHERE ${CREATED}`,
     ctx.batchId,
     from,

@@ -1,16 +1,16 @@
-import { resolvedTarget, STAGING } from '../check/cross-row.sql'
+import { resolvedJoin, resolvedTarget, STAGING } from '../check/cross-row.sql'
 import { TenantTx } from '../db/import-db.service'
 import { ImportStep, ReconciliationLine, StepContext, StepCounts } from './step.types'
 
-export { resolvedTarget, STAGING }
+export { resolvedJoin, resolvedTarget, STAGING }
 
 /**
- * G1: a row's target as a column `<alias>.id`, to join a live table on. Under RLS a condition holding a subquery isn't
- * leakproof, so `b.id = ${resolvedTarget(...)}` read the centre's whole table once per row: 36 ms a row at 500 000 bookings.
- * `OFFSET 0` keeps the subquery from being folded back into that condition.
+ * G1: the self person of a profile joined by `resolvedJoin`, as `<alias>.id`. `s.customer_profile_id = ${resolvedTarget(...)}`
+ * read every person of the centre once per row, for the same reason. `customer_person_one_self` keeps it to one row.
  */
-export const resolvedJoin = (alias: string, entityType: string, column: string, sourceParam: string): string =>
-  `LEFT JOIN LATERAL (SELECT ${resolvedTarget(entityType, column, sourceParam)} AS id OFFSET 0) ${alias} ON true`
+export const selfPersonJoin = (alias: string, profile: string): string =>
+  `LEFT JOIN customer_person ${alias} ON ${alias}.centre_id = r.centre_id AND ${alias}.customer_profile_id = ${profile}.id
+     AND ${alias}.relation = 'self'`
 
 /** `$1` the batch, `$2`, `$3` the chunk's first and last `seq`. Every statement of a step starts its parameters here. */
 export const inChunk = (file: string, plans: readonly string[]): string =>

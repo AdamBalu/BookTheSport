@@ -1,5 +1,5 @@
 import { ImportStep } from './step.types'
-import { addCounts, cell, inChunk, instantCell, resolvedTarget, STAGING, verifyByCount } from './step-sql'
+import { addCounts, cell, inChunk, instantCell, resolvedJoin, resolvedTarget, STAGING, verifyByCount } from './step-sql'
 
 const FILE = 'consents'
 
@@ -35,9 +35,10 @@ export const consentsStep: ImportStep = {
   verify: verifyByCount(
     FILE,
     `SELECT count(*)::int AS found FROM ${STAGING} r
+     ${resolvedJoin('profile', 'customer_profile', 'customer_id', '$2')}
      WHERE r.batch_id = $1::uuid AND r.file = '${FILE}' AND r.plan IN ('create', 'unchanged') AND EXISTS (
        SELECT 1 FROM customer_consent o
-       WHERE o.customer_profile_id = ${resolvedTarget('customer_profile', 'customer_id', '$2')}
+       WHERE o.customer_profile_id = profile.id
          AND o.kind::text = ${cell('kind')} AND o.given_at = ${instantCell('given_at')} AND o.source = 'imported')`,
     (ctx) => [ctx.sourceId],
   ),

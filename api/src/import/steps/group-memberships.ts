@@ -1,5 +1,5 @@
 import { ImportStep } from './step.types'
-import { addCounts, dateCell, inChunk, resolvedTarget, STAGING, verifyByRefs } from './step-sql'
+import { addCounts, dateCell, inChunk, resolvedJoin, resolvedTarget, STAGING, verifyByRefs } from './step-sql'
 
 const FILE = 'group_memberships'
 const ENTITY = 'group_membership'
@@ -43,7 +43,9 @@ export const groupMembershipsStep: ImportStep = {
       `INSERT INTO import_external_ref (centre_id, source_id, last_batch_id, entity_type, external_id, entity_id, checksum, updated_at)
        SELECT r.centre_id, $4::uuid, r.batch_id, '${ENTITY}'::import_entity_type, r.external_id, m.id::text, r.checksum, now()
        FROM ${STAGING} r
-       JOIN pricing_group_membership m ON m.customer_profile_id = ${PROFILE} AND m.group_id = ${GROUP}
+       ${resolvedJoin('profile', 'customer_profile', 'customer_id', '$4')}
+       ${resolvedJoin('named_group', 'customer_group', 'group_id', '$4')}
+       JOIN pricing_group_membership m ON m.customer_profile_id = profile.id AND m.group_id = named_group.id
          AND m.valid_from = ${dateCell('valid_from')} AND m.revoked_at IS NULL
        WHERE ${inChunk(FILE, ['create', 'adopt'])}
        ON CONFLICT (source_id, entity_type, external_id) DO NOTHING`,

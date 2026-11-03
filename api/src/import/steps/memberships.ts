@@ -6,6 +6,7 @@ import {
   inChunk,
   insertRefs,
   refreshRefs,
+  resolvedJoin,
   resolvedTarget,
   STAGING,
   verifyByRefs,
@@ -35,7 +36,8 @@ const writeCreated = async (tx: TenantTx, ctx: StepContext, from: number, to: nu
      SELECT r.target_id, r.centre_id, p.id, ${resolvedTarget('customer_profile', 'customer_id', '$4')},
             ${dateCell('valid_from')}, ${dateCell('valid_until')}, p.horizon_days, p.free_minutes_per_period, now()
      FROM ${STAGING} r
-     JOIN product p ON p.id = ${resolvedTarget('product', 'product_id', '$4')}
+     ${resolvedJoin('named_product', 'product', 'product_id', '$4')}
+     JOIN product p ON p.id = named_product.id
      WHERE ${inChunk(FILE, ['create'])}`,
     ctx.batchId,
     from,

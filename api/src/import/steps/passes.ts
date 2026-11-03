@@ -9,6 +9,7 @@ import {
   insertRefs,
   intCell,
   refreshRefs,
+  resolvedJoin,
   resolvedTarget,
   STAGING,
   verifyByRefs,
@@ -18,7 +19,9 @@ const FILE = 'passes'
 const ENTITY = 'pass'
 const FIRST_SEQ = 0
 const LAST_SEQ = 2_147_483_647
-const ACTIVITY = resolvedTarget('activity', 'activity_id', '$4')
+/** G1: joined, never matched on its subquery, which under RLS read the whole table once per row (`resolvedJoin`). */
+const ACTIVITY_JOIN = resolvedJoin('named_activity', 'activity', 'activity_id', '$4')
+const ACTIVITY = 'named_activity.id'
 const REMAINING = intCell('uses_remaining')
 const VALUE = `coalesce(${intCell('value_per_use')}, 0)`
 const MINUTES = `coalesce(${intCell('minutes_per_use')}, (SELECT a.min_minutes FROM catalogue_activity a WHERE a.id = ${ACTIVITY}))`
@@ -57,6 +60,7 @@ const writeCreated = async (tx: TenantTx, ctx: StepContext, from: number, to: nu
        SELECT r.target_id AS pass_id, r.centre_id, ${ACTIVITY} AS activity_id, coalesce(${intCell('uses_total')}, ${REMAINING}) AS granted,
               ${REMAINING} AS remaining, ${MINUTES} AS minutes, ${VALUE} AS value
        FROM ${STAGING} r
+       ${ACTIVITY_JOIN}
        WHERE ${inChunk(FILE, ['create'])}),
      made AS (
        INSERT INTO product_pass_allowance (id, centre_id, pass_id, activity_id, uses_granted, minutes_per_use, value_per_use_minor, updated_at)
@@ -105,6 +109,7 @@ const CHANGED_ALLOWANCES = `
                     JOIN ledger_account a ON a.id = e.account_id
                     WHERE a.kind = 'pass' AND a.pass_id = l.pass_id AND t.kind <> 'opening_balance') AS moved
   FROM ${STAGING} r
+  ${ACTIVITY_JOIN}
   JOIN product_pass p ON p.id = r.target_id
   JOIN product_pass_allowance l ON l.pass_id = p.id AND l.activity_id = ${ACTIVITY}
   WHERE ${inChunk(FILE, ['update'])}
@@ -155,6 +160,7 @@ const postDeltas = async (tx: TenantTx, ctx: StepContext): Promise<{ inserted: n
   const terms = await tx.$executeRawUnsafe(
     `UPDATE product_pass_allowance l SET minutes_per_use = ${MINUTES}, value_per_use_minor = ${VALUE}, updated_at = now()
      FROM ${STAGING} r
+     ${ACTIVITY_JOIN}
      WHERE ${inChunk(FILE, ['update'])} AND l.pass_id = r.target_id AND l.activity_id = ${ACTIVITY}
        AND (l.minutes_per_use <> ${MINUTES} OR l.value_per_use_minor <> ${VALUE})`,
     ...params,

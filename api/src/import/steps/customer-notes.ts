@@ -1,5 +1,5 @@
 import { ImportStep } from './step.types'
-import { addCounts, cell, inChunk, instantCell, resolvedTarget, STAGING, verifyByCount } from './step-sql'
+import { addCounts, cell, inChunk, instantCell, resolvedJoin, resolvedTarget, STAGING, verifyByCount } from './step-sql'
 
 const FILE = 'customer_notes'
 /** Design §3.4: imported notes say so, and the `customer_note_text` CHECK holds a note to 500 characters. */
@@ -44,9 +44,10 @@ export const customerNotesStep: ImportStep = {
   verify: verifyByCount(
     FILE,
     `SELECT count(*)::int AS found FROM ${STAGING} r
+     ${resolvedJoin('profile', 'customer_profile', 'customer_id', '$2')}
      WHERE r.batch_id = $1::uuid AND r.file = '${FILE}' AND r.plan IN ('create', 'unchanged') AND EXISTS (
        SELECT 1 FROM customer_note o
-       WHERE o.customer_profile_id = ${resolvedTarget('customer_profile', 'customer_id', '$2')}
+       WHERE o.customer_profile_id = profile.id
          AND o.created_at = coalesce(${instantCell('created_at')}, $3::timestamptz)
          AND o.text = '${NOTE_PREFIX}' || substr(${cell('text')}, 1, ${String(NOTE_PART_MAX)}))`,
     (ctx) => [ctx.sourceId, ctx.cutoverAt],

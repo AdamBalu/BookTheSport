@@ -2,7 +2,15 @@ import { TenantTx } from '../db/import-db.service'
 import { followsSource } from '../steps/booking-mapping'
 import { NOTE_PART_MAX, NOTE_PREFIX } from '../steps/customer-notes'
 import { BatchProblem, CheckProblem } from './codes'
-import { addProblems, BatchScope, notSavedByStaff, resolvedTarget, STAGING } from './cross-row.sql'
+import {
+  addProblems,
+  BatchScope,
+  notSavedByStaff,
+  resolvedFrom,
+  resolvedJoin,
+  resolvedTarget,
+  STAGING,
+} from './cross-row.sql'
 import {
   blockMoney,
   findHoldingProblems,
@@ -369,16 +377,17 @@ const settleSettings = async (tx: TenantTx, batchId: string): Promise<void> => {
   )
 }
 
-const PROFILE = resolvedTarget('customer_profile', 'customer_id', '$2')
-const GROUP = resolvedTarget('customer_group', 'group_id', '$2')
+/** G1: the profile and the group as `profile.id`, `named_group.id`, never matched on their subqueries (`resolvedFrom`). */
+const PROFILE = resolvedFrom('profile', 'customer_profile', 'customer_id', '$2')
+const PROFILE_AND_GROUP = `${PROFILE} CROSS JOIN ${resolvedFrom('named_group', 'customer_group', 'group_id', '$2')}`
 
 /** Rows with no ref of their own (design §3.3, append-only) that are already here: the report says so, and nothing writes. */
 const settleAppendOnly = async (tx: TenantTx, { batchId, sourceId }: BatchScope, cutoverAt: Date): Promise<void> => {
   await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET plan = 'unchanged'
      WHERE r.batch_id = $1::uuid AND r.file = 'consents' AND r.plan = 'create' AND EXISTS (
-       SELECT 1 FROM customer_consent o
-       WHERE o.customer_profile_id = ${PROFILE} AND o.kind::text = r.normalized->>'kind'
+       SELECT 1 FROM ${PROFILE} JOIN customer_consent o ON o.customer_profile_id = profile.id
+       WHERE o.kind::text = r.normalized->>'kind'
          AND o.given_at = (r.normalized->>'given_at')::timestamptz AND o.source = 'imported')`,
     batchId,
     sourceId,
@@ -386,9 +395,8 @@ const settleAppendOnly = async (tx: TenantTx, { batchId, sourceId }: BatchScope,
   await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET plan = 'unchanged'
      WHERE r.batch_id = $1::uuid AND r.file = 'customer_notes' AND r.plan = 'create' AND EXISTS (
-       SELECT 1 FROM customer_note o
-       WHERE o.customer_profile_id = ${PROFILE}
-         AND o.created_at = coalesce((r.normalized->>'created_at')::timestamptz, $3::timestamptz)
+       SELECT 1 FROM ${PROFILE} JOIN customer_note o ON o.customer_profile_id = profile.id
+       WHERE o.created_at = coalesce((r.normalized->>'created_at')::timestamptz, $3::timestamptz)
          AND o.text = '${NOTE_PREFIX}' || substr(r.normalized->>'text', 1, ${String(NOTE_PART_MAX)}))`,
     batchId,
     sourceId,
@@ -405,18 +413,18 @@ const settleMemberships = async (tx: TenantTx, { batchId, sourceId }: BatchScope
   await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET plan = 'adopt'
      WHERE r.batch_id = $1::uuid AND r.file = 'group_memberships' AND r.plan = 'create' AND EXISTS (
-       SELECT 1 FROM pricing_group_membership m
-       WHERE m.customer_profile_id = ${PROFILE} AND m.group_id = ${GROUP} AND m.revoked_at IS NULL
-         AND m.valid_from = (r.normalized->>'valid_from')::date)`,
+       SELECT 1 FROM ${PROFILE_AND_GROUP}
+       JOIN pricing_group_membership m ON m.customer_profile_id = profile.id AND m.group_id = named_group.id
+       WHERE m.revoked_at IS NULL AND m.valid_from = (r.normalized->>'valid_from')::date)`,
     batchId,
     sourceId,
   )
   const rows = await tx.$queryRawUnsafe<{ seq: number; row_no: number }[]>(
     `SELECT r.seq, r.row_no FROM ${STAGING} r
      WHERE r.batch_id = $1::uuid AND r.file = 'group_memberships' AND r.plan = 'create' AND EXISTS (
-       SELECT 1 FROM pricing_group_membership m
-       WHERE m.customer_profile_id = ${PROFILE} AND m.group_id = ${GROUP} AND m.revoked_at IS NULL
-         AND daterange(m.valid_from, m.valid_until, '[]') && ${during})`,
+       SELECT 1 FROM ${PROFILE_AND_GROUP}
+       JOIN pricing_group_membership m ON m.customer_profile_id = profile.id AND m.group_id = named_group.id
+       WHERE m.revoked_at IS NULL AND daterange(m.valid_from, m.valid_until, '[]') && ${during})`,
     batchId,
     sourceId,
   )
@@ -646,8 +654,6 @@ const findPartyChanged = async (tx: TenantTx, { batchId, sourceId }: BatchScope)
   )
 }
 
-const COURT = resolvedTarget('resource', 'resource_id', '$3')
-
 /**
  * Design §8.1: against the state this load leaves, through the court the row resolves to. Only a row that writes a place can
  * collide: a row kept or unchanged writes nothing. A live booking this load changes or cancels leaves its place, so it doesn't
@@ -674,7 +680,8 @@ const findLiveOverlaps = async (
        WHERE m.batch_id = $1::uuid AND m.file = 'bookings' AND m.plan = 'update'
        ${deleted})
      SELECT DISTINCT r.seq FROM ${STAGING} r
-     JOIN booking b ON b.centre_id = $2::uuid AND b.resource_id = ${COURT} AND b.id <> r.target_id
+     ${resolvedJoin('court', 'resource', 'resource_id', '$3')}
+     JOIN booking b ON b.centre_id = $2::uuid AND b.resource_id = court.id AND b.id <> r.target_id
        AND b.status NOT IN ('cancelled', 'expired') AND b.origin <> 'imported_history' AND b.deleted_at IS NULL
        AND tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange(
              (r.normalized->>'starts_at')::timestamptz, (r.normalized->>'ends_at')::timestamptz, '[)')
@@ -742,7 +749,8 @@ const findDebtBookings = async (tx: TenantTx, { batchId, sourceId }: BatchScope)
     `SELECT r.seq FROM ${STAGING} r
      LEFT JOIN ${STAGING} s ON s.batch_id = r.batch_id AND s.entity_type = 'booking'
        AND s.external_id = r.normalized->>'booking_id'
-     LEFT JOIN booking b ON b.id = ${DEBT_BOOKING}
+     ${resolvedJoin('debt_booking', 'booking', 'booking_id', '$2')}
+     LEFT JOIN booking b ON b.id = debt_booking.id
      LEFT JOIN sales_order lo ON lo.id = b.order_id
      LEFT JOIN import_external_ref x ON x.source_id = $2::uuid AND x.entity_type = 'order'::import_entity_type
        AND x.external_id = s.normalized->>'order_id'

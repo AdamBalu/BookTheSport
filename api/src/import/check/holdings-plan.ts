@@ -1,6 +1,6 @@
 import { TenantTx } from '../db/import-db.service'
 import { CheckProblem } from './codes'
-import { addProblems, BatchScope, resolvedTarget, STAGING } from './cross-row.sql'
+import { addProblems, BatchScope, resolvedJoin, resolvedTarget, STAGING } from './cross-row.sql'
 
 /** Any entry on what `entries` selects that the import didn't open: the money moved here. */
 export const HOLDS_OTHER_ENTRIES = (entries: string): string => `EXISTS (SELECT 1 FROM ledger_entry e
@@ -29,7 +29,6 @@ export const blockMoney = async (
 
 const PRODUCT = resolvedTarget('product', 'product_id', '$2')
 const HOLDER = resolvedTarget('customer_profile', 'customer_id', '$2')
-const ACTIVITY = resolvedTarget('activity', 'activity_id', '$2')
 const REMAINING = `(r.normalized->>'uses_remaining')::bigint`
 const VALUE = `coalesce((r.normalized->>'value_per_use')::bigint, 0)`
 
@@ -84,8 +83,9 @@ export const settlePassesChanged = async (tx: TenantTx, { batchId, sourceId }: B
               bool_or(p.voided_at IS NOT NULL) AS voided,
               array_agg(l.id) AS named
        FROM ${STAGING} r
+       ${resolvedJoin('named_activity', 'activity', 'activity_id', '$2')}
        JOIN product_pass p ON p.id = r.target_id
-       LEFT JOIN product_pass_allowance l ON l.pass_id = p.id AND l.activity_id = ${ACTIVITY}
+       LEFT JOIN product_pass_allowance l ON l.pass_id = p.id AND l.activity_id = named_activity.id
        WHERE r.batch_id = $1::uuid AND r.entity_type = 'pass' AND r.plan = 'update'
        GROUP BY 1),
      standing AS (
@@ -168,13 +168,14 @@ const findWrongProductKinds = async (tx: TenantTx, { batchId, sourceId }: BatchS
   for (const { file, entityType, kind } of HOLDING_KINDS) {
     const rows = await tx.$queryRawUnsafe<{ seq: number }[]>(
       `SELECT r.seq FROM ${STAGING} r
+       ${resolvedJoin('named_product', 'product', 'product_id', '$2')}
        WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.normalized->>'product_id' IS NOT NULL
          AND r.plan IS DISTINCT FROM 'tombstoned'
          AND coalesce(
                (SELECT s.normalized->>'kind' FROM ${STAGING} s
                 WHERE s.batch_id = r.batch_id AND s.entity_type = 'product' AND s.external_id = r.normalized->>'product_id'
                 LIMIT 1),
-               (SELECT l.kind::text FROM product l WHERE l.id = ${PRODUCT})) IS DISTINCT FROM '${kind}'`,
+               (SELECT l.kind::text FROM product l WHERE l.id = named_product.id)) IS DISTINCT FROM '${kind}'`,
       batchId,
       sourceId,
     )
@@ -280,7 +281,8 @@ const findHeldGroups = async (tx: TenantTx, { batchId, sourceId }: BatchScope): 
        SELECT r.seq, r.target_id, ${HOLDER} AS profile, coalesce(l.grants_group_id, g.group_id) AS group_id,
               daterange((r.normalized->>'valid_from')::date, (r.normalized->>'valid_until')::date, '[]') AS during
        FROM ${STAGING} r
-       LEFT JOIN product l ON l.id = ${PRODUCT}
+       ${resolvedJoin('named_product', 'product', 'product_id', '$2')}
+       LEFT JOIN product l ON l.id = named_product.id
        LEFT JOIN product_group g ON g.external_id = r.normalized->>'product_id'
        WHERE r.batch_id = $1::uuid AND r.entity_type = 'membership' AND r.plan IN ('create', 'update')
          AND (r.normalized->>'valid_from')::date <= (r.normalized->>'valid_until')::date),
