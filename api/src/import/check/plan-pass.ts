@@ -445,7 +445,8 @@ interface PlaceRule {
   code?: BatchProblem['code']
   /** The row's place, over `r`, and the same over the other row `o` of the file. */
   key: (row: string) => string
-  overlaps: (a: string, b: string) => string
+  /** Null: one key, one row, whatever else the rows say. Files of any size. */
+  overlaps: ((a: string, b: string) => string) | null
   live: string
 }
 
@@ -466,8 +467,8 @@ const PLACE_RULES: readonly PlaceRule[] = [
     entityType: 'discount_code',
     column: 'code',
     key: (row) => `lower(${row}.normalized->>'code')`,
-    overlaps: () => 'true',
     // Adoption has already taken a code that is live here.
+    overlaps: null,
     live: 'false',
   },
   {
@@ -476,8 +477,8 @@ const PLACE_RULES: readonly PlaceRule[] = [
     column: 'number',
     code: 'DOCUMENT_NUMBER_REPEATED',
     key: (row) => `${row}.normalized->>'number'`,
-    overlaps: () => 'true',
     // Adoption has already taken a number that is live here.
+    overlaps: null,
     live: 'false',
   },
   {
@@ -512,16 +513,30 @@ const PLACE_RULES: readonly PlaceRule[] = [
   },
 ]
 
+/**
+ * G1: every row but the first of one key. 50 000 documents compared row against row kept check busy for over half an hour, and
+ * the planner's guess at a file's rows is too low for it to choose a hash by itself.
+ */
+const repeatedKeySql = (file: string, key: (row: string) => string): string =>
+  `SELECT seq, external_id FROM (
+     SELECT r.seq, r.external_id, row_number() OVER (PARTITION BY ${key('r')} ORDER BY r.seq) AS nth
+     FROM ${STAGING} r
+     WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan = 'create' AND $2::uuid IS NOT NULL
+       AND ${key('r')} IS NOT NULL
+   ) ranked WHERE nth > 1`
+
 /** Class S files whose constraints would otherwise refuse a whole chunk at commit (design §8.2): a skip, by row, here. */
 const findTakenPlaces = async (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<void> => {
   for (const { file, entityType, column, code = 'CONFIG_INVALID', key, overlaps, live } of PLACE_RULES) {
     const rows = await tx.$queryRawUnsafe<{ seq: number; external_id: string | null }[]>(
-      `SELECT r.seq, r.external_id FROM ${STAGING} r
-       WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan = 'create' AND $2::uuid IS NOT NULL
-         AND (${live} OR EXISTS (
-           SELECT 1 FROM ${STAGING} o
-           WHERE o.batch_id = r.batch_id AND o.file = r.file AND o.seq < r.seq AND o.plan = 'create'
-             AND ${key('o')} = ${key('r')} AND ${overlaps('o', 'r')}))`,
+      overlaps === null
+        ? repeatedKeySql(file, key)
+        : `SELECT r.seq, r.external_id FROM ${STAGING} r
+           WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan = 'create' AND $2::uuid IS NOT NULL
+             AND (${live} OR EXISTS (
+               SELECT 1 FROM ${STAGING} o
+               WHERE o.batch_id = r.batch_id AND o.file = r.file AND o.seq < r.seq AND o.plan = 'create'
+                 AND ${key('o')} = ${key('r')} AND ${overlaps('o', 'r')}))`,
       batchId,
       sourceId,
     )

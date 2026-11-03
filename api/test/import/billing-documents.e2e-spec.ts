@@ -230,6 +230,27 @@ describe('Commit: billing documents and the closing stage', () => {
     expect(await documentsOf(centre.id)).toHaveLength(1)
   }, 60_000)
 
+  it('a number three times, and another twice: only the first of each moves', async () => {
+    const centre = await freshCentre(db)
+    const { batchId } = await harness.prepare(
+      centre,
+      folderWith([
+        'D1,U202900001,receipt,,,1.00,CZK,2029-11-11T12:00,',
+        'D2,U202900002,receipt,,,1.00,CZK,2029-11-11T12:00,',
+        'D3,U202900001,receipt,,,1.00,CZK,2029-11-11T12:00,',
+        'D4,U202900002,receipt,,,1.00,CZK,2029-11-11T12:00,',
+        'D5,U202900001,receipt,,,1.00,CZK,2029-11-11T12:00,',
+      ]),
+    )
+    expect(await problemsOf(centre, batchId)).toEqual([
+      { id: 'D1', plan: 'create', codes: [] },
+      { id: 'D2', plan: 'create', codes: [] },
+      { id: 'D3', plan: 'skip', codes: ['DOCUMENT_NUMBER_REPEATED'] },
+      { id: 'D4', plan: 'skip', codes: ['DOCUMENT_NUMBER_REPEATED'] },
+      { id: 'D5', plan: 'skip', codes: ['DOCUMENT_NUMBER_REPEATED'] },
+    ])
+  }, 60_000)
+
   describe('series next above the imported', () => {
     it('a pattern without a year, past its width', async () => {
       const centre = await freshCentre(db)
