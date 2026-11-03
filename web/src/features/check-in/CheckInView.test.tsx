@@ -484,7 +484,7 @@ describe('the check-in screen', () => {
     expect(await screen.findByText('Nobody is expected in the next hour')).toBeVisible()
   })
 
-  it('stops the camera when leaving, and on a hidden tab until it is back', async () => {
+  it('reads light-on-dark codes too, and stops the camera when leaving and on a hidden tab until it is back', async () => {
     server.use(noArrivals)
     const { unmount } = renderScreen()
     await waitFor(() => {
@@ -494,6 +494,7 @@ describe('the check-in screen', () => {
     await waitFor(() => {
       expect(scanner.start).toHaveBeenCalledTimes(1)
     })
+    expect(scanner.setInversionMode).toHaveBeenCalledWith('both')
 
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
     document.dispatchEvent(new Event('visibilitychange'))

@@ -26,7 +26,7 @@ type CourtsCardProps = {
 // Mockup "Kurty pro <sport>": the sport's courts with their attributes (RES-8), the season badge (RES-3) and, for a
 // multi-purpose court, the sports it serves (RES-1); archived courts behind "Archivované (N)" (G5).
 export const CourtsCard = ({ activity, activities, resources, onOpen }: CourtsCardProps) => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const withArchived = useResourcesGetAll({
     activityId: activity.id,
     includeArchived: true,
@@ -74,7 +74,7 @@ export const CourtsCard = ({ activity, activities, resources, onOpen }: CourtsCa
 
   return (
     <SectionCard
-      title={t('catalogue.courts.title', { activity: activity.name.toLocaleLowerCase(i18n.language) })}
+      title={t('catalogue.courts.title', { activity: activity.name })}
       aside={
         editable && (
           <Button

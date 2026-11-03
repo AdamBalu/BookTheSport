@@ -102,8 +102,7 @@ const SITES: readonly SiteSeed[] = [
     photos: SITE_DOCUMENT_IDS.jihPhotos.map((id, index) => ({ id, asset: `jih-photo-${String(index + 1)}.svg` })),
     details: {
       tagline: 'Squash, badminton, padel a tenis v Brně-Jihu',
-      description:
-        'Squash, badminton, padel, tenis, stolní tenis a pickleball pod jednou střechou. Rezervujte si čas online.',
+      description: 'Squash, badminton, padel, tenis, beach volejbal a nohejbal. Rezervujte si čas online.',
       addressStreet: 'Jižní 1234/5',
       addressPostalCode: '639 00',
       addressCity: 'Brno',

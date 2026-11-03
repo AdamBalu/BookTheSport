@@ -59,7 +59,7 @@ describe('ResourcesView', () => {
     expect(sport('Beach volejbal')).toHaveAccessibleName('Beach volejbal 2 courts · season 1. 5.–30. 9.')
     expect(screen.getByRole('heading', { name: 'Squash', level: 2 })).toBeInTheDocument()
     expect(
-      within(card('Courts for squash')).getAllByRole('button', { name: /^Kurt \d Indoor · wood · all year/ }),
+      within(card('Courts for Squash')).getAllByRole('button', { name: /^Kurt \d Indoor · wood · all year/ }),
     ).toHaveLength(6)
     const lengths = within(card('Booking length and horizon'))
     expect(lengths.getByRole('button', { name: 'Slot length: 30 min' })).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe('ResourcesView', () => {
 
     await user.click(sport('Tenis'))
 
-    const tenis = within(card('Courts for tenis'))
+    const tenis = within(card('Courts for Tenis'))
     expect(tenis.getAllByRole('button')).toHaveLength(6)
     expect(tenis.getByRole('button', { name: /^Kurt 1 Outdoor · clay · floodlights · all year/ })).toBeInTheDocument()
     expect(tenis.getByRole('button', { name: /^Kurt 3 Indoor · carpet · all year/ })).toBeInTheDocument()
@@ -102,12 +102,12 @@ describe('ResourcesView', () => {
     })
 
     await user.click(sport('Tenis'))
-    expect(within(card('Courts for tenis')).getByText('Nohejbal')).toHaveStyle({
+    expect(within(card('Courts for Tenis')).getByText('Nohejbal')).toHaveStyle({
       backgroundColor: 'var(--mui-palette-accentTint)',
       color: 'var(--mui-palette-accentStrong)',
     })
     await user.click(sport('Beach volejbal'))
-    expect(within(card('Courts for beach volejbal')).getAllByText('Seasonal')[0]).toHaveStyle({
+    expect(within(card('Courts for Beach volejbal')).getAllByText('Seasonal')[0]).toHaveStyle({
       backgroundColor: 'var(--mui-palette-background-default)',
       color: 'var(--mui-palette-text-secondary)',
     })

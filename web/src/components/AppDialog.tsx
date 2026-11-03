@@ -22,6 +22,7 @@ import { CloseIcon } from './icons/icons'
 import { Grabber, Sheet } from './surface/ResponsiveSurface.styles'
 import { useSheetLayout } from './surface/useSheetLayout'
 import { useSurfaceDurations } from './surface/useSurfaceDurations'
+import { toastFloor } from './toastFloor'
 
 import type { ReactNode, SubmitEventHandler } from 'react'
 
@@ -61,7 +62,7 @@ type AppDialogProps = {
 // `extraAction` sits alone at the footer's start (an edit dialog's Smazat); `danger` is a confirm that removes
 // something (mockup .dialog .btn.danger). `doneLabel` is the confirm interaction (design language 5.2/2): once `done`,
 // the action calms into the success tint with a check and that label, at the width it reserved from the start.
-// `sheetOnPhone` opens it as the bottom sheet the mockup draws there.
+// `sheetOnPhone` opens it as the bottom sheet the mockup draws there. On a phone a toast rises above the actions.
 export const AppDialog = ({
   open,
   onClose,
@@ -120,7 +121,7 @@ export const AppDialog = ({
       </Header>
       {children}
       {(!noSubmit || !noCancel || extraAction) && (
-        <Actions stacked={sheet}>
+        <Actions stacked={sheet} ref={phone ? toastFloor : undefined}>
           {extraAction && <ExtraAction>{extraAction}</ExtraAction>}
           {!noCancel && (
             <SecondaryButton size="small" fullWidth={sheet} onClick={onClose} disabled={closeDisabled}>

@@ -10,7 +10,8 @@ const ignoreDecodeError = () => undefined
 
 // The camera behind the video element (G-K1). The scanner library loads as its own chunk with the first camera; a
 // hidden tab or a left screen releases the camera, coming back resumes it. The library reports a refused and a missing
-// camera alike, so a failed start asks whether a camera exists at all.
+// camera alike, so a failed start asks whether a camera exists at all. It reads light-on-dark codes too: a code shown on
+// a phone in dark mode, or printed inverted, still checks in.
 export const useCameraState = (video: RefObject<HTMLVideoElement | null>, onDecoded: (data: string) => void) => {
   const secure = window.isSecureContext
   const [state, setState] = useState<CameraState>(secure ? 'asking' : 'insecure')
@@ -38,6 +39,7 @@ export const useCameraState = (video: RefObject<HTMLVideoElement | null>, onDeco
           onDecodeError: ignoreDecodeError,
         },
       )
+      scanner.setInversionMode('both')
       try {
         await scanner.start()
         if (!gone()) setState('scanning')

@@ -67,6 +67,20 @@ test('the camera reads a real code: the result, "Odbavit", attendance, and no co
   }
 })
 
+test('the camera reads a code shown light on dark, as a phone in dark mode may show it', async ({ request }) => {
+  const client = await receptionClient(request)
+  await arrange(client, [K.k1])
+  const browser = await browserWithCode(qrOf(K.k1), { inverted: true })
+  try {
+    const page = await cameraPage(browser)
+    await page.goto(centreUrl('jih', '/check-in'))
+    await signInDesk(page, 'test-reception')
+    await expect(resultFor(page, 'Jana Nováková')).toBeAttached({ timeout: 20_000 })
+  } finally {
+    await browser.close()
+  }
+})
+
 test('a wedge burst with Enter opens the code wherever the focus is, and its Enter presses nothing', async ({
   page,
   request,

@@ -293,7 +293,7 @@ export const watchRequests = (page: Page) => {
 }
 
 // A browser whose camera shows one QR code, in Chromium's fake device: the real scanner reads real frames.
-export const browserWithCode = (qr: string): Promise<Browser> => {
+export const browserWithCode = (qr: string, { inverted = false } = {}): Promise<Browser> => {
   const rules = process.env.E2E_HOST_RESOLVER_RULES
   const channel = process.env.E2E_BROWSER_CHANNEL
   return chromium.launch({
@@ -302,7 +302,7 @@ export const browserWithCode = (qr: string): Promise<Browser> => {
       ...(rules ? [`--host-resolver-rules=${rules}`] : []),
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
-      `--use-file-for-fake-video-capture=${qrClip(qr)}`,
+      `--use-file-for-fake-video-capture=${qrClip(qr, inverted)}`,
     ],
   })
 }

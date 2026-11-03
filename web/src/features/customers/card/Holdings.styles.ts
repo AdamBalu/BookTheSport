@@ -29,7 +29,8 @@ export const HoldingFigure = styled('span')(({ theme }) => ({
   whiteSpace: 'nowrap',
 }))
 
-// Mockup .pv-al: one service of a pass; with "Odečíst vstup" a thumb high.
+// Mockup .pv-al: one service of a pass; with "Odečíst vstup" a thumb high. A name too long for the line wraps whole
+// words, and "Odečíst vstup" goes down with its count, never apart from it.
 export const AllowanceLine = styled('div', { shouldForwardProp: (prop) => prop !== 'action' })<{ action: boolean }>(
   ({ theme, action }) => ({
     display: 'flex',
@@ -40,6 +41,14 @@ export const AllowanceLine = styled('div', { shouldForwardProp: (prop) => prop !
     overflowWrap: 'normal',
     minHeight: action ? px(tokens.space.minTarget) : undefined,
     '& > .grow': { flex: '1 1 auto', minWidth: 0 },
+    '& > .end': {
+      display: 'flex',
+      alignItems: 'center',
+      gap: theme.spacing(4),
+      flex: 'none',
+      marginLeft: 'auto',
+      '& > button': { marginRight: theme.spacing(-2), paddingInline: theme.spacing(5) },
+    },
   }),
 )
 

@@ -65,7 +65,7 @@ export const EntryCodeCard = () => {
           setEnlarged(true)
         }}
       >
-        <QrCode value={code.data.token} scanLight />
+        <QrCode value={code.data.token} />
       </EnlargeButton>
       <Caption />
       <AppDialog
@@ -84,7 +84,7 @@ export const EntryCodeCard = () => {
         sheetOnPhone
       >
         <EnlargedCode>
-          <QrCode value={code.data.token} size={mockupTokens.checkout.qrLarge} scanLight />
+          <QrCode value={code.data.token} size={mockupTokens.checkout.qrLarge} />
           <Caption />
         </EnlargedCode>
       </AppDialog>

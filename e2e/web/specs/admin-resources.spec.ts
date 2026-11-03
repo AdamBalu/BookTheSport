@@ -124,7 +124,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
     ])
 
     await selectSport(page, 'Tenis')
-    const courts = main.getByRole('region', { name: 'Kurty pro tenis' })
+    const courts = main.getByRole('region', { name: 'Kurty pro Tenis' })
     await expectNames(courts.getByRole('button', { name: /^Kurt/ }), [
       'Kurt 1 Venkovní · antuka · osvětlení · celoročně',
       'Kurt 2 Venkovní · antuka · osvětlení · celoročně',
@@ -143,7 +143,7 @@ test.describe('Sporty a kurty as the centre admin', () => {
 
     // RES-3: a seasonal sport shows its season, its courts the "Sezónní" badge (neutral).
     await selectSport(page, 'Beach volejbal')
-    const beach = main.getByRole('region', { name: 'Kurty pro beach volejbal' })
+    const beach = main.getByRole('region', { name: 'Kurty pro Beach volejbal' })
     await expectNames(beach.getByRole('button', { name: /^Kurt/ }), [
       'Kurt 1 Venkovní · písek · sezóna 1. 5.–30. 9. Sezónní',
       'Kurt 2 Venkovní · písek · sezóna 1. 5.–30. 9. Sezónní',
@@ -251,12 +251,12 @@ test.describe('Sporty a kurty as the centre admin', () => {
     await expect(page.getByText(`Kurt ${name} je přidaný.`)).toBeVisible()
 
     const row = page
-      .getByRole('region', { name: 'Kurty pro tenis' })
+      .getByRole('region', { name: 'Kurty pro Tenis' })
       .getByRole('button', { name: `${name} Víceúčelový · sezóna 1. 4.–31. 10. Sezónní Tenis Nohejbal` })
     await expect(row).toBeVisible()
     await expect(page.getByText('7 sportů · 20 kurtů', { exact: true })).toBeVisible()
     await selectSport(page, 'Nohejbal')
-    await expect(page.getByRole('region', { name: 'Kurty pro nohejbal' }).getByRole('button', { name })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Kurty pro Nohejbal' }).getByRole('button', { name })).toBeVisible()
 
     const api = await centreClient(request, ADMIN)
     const created = (await api.json<Page200<Resource>>('GET', '/catalogue/resources?pageSize=200', 200)).data.find(

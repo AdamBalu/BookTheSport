@@ -41,8 +41,9 @@ const TriggerRoot = styled(ButtonBase, {
   // Mockup .input.gd-err: a value that cannot stand.
   '&[aria-invalid="true"]': { boxShadow: `inset 0 0 0 ${px(space.ring)} ${theme.vars.palette.error.main}` },
   // Mockup .ad-sel: a full-width input-sized field, the value left (after its icon, mockup .select-btn) and the
-  // chevron at the end.
+  // chevron at the end; its icon is muted like every field's (mockup .input-wrap .ti).
   ...(field && {
+    '& .lead': { display: 'inline-flex', flexShrink: 0, color: theme.vars.palette.text.secondary },
     width: '100%',
     height: tokens.space.buttonHeight,
     padding: theme.spacing(0, 8),

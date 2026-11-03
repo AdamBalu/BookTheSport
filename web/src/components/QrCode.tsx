@@ -4,18 +4,15 @@ import { styled } from '@mui/material/styles'
 
 import { mockupTokens, tokens } from 'src/app/tokens'
 
-const Frame = styled('div', { shouldForwardProp: (prop) => prop !== 'size' && prop !== 'scanLight' })<{
-  size: number
-  scanLight: boolean
-}>(({ theme, size, scanLight }) => ({
+const Frame = styled('div', { shouldForwardProp: (prop) => prop !== 'size' })<{ size: number }>(({ theme, size }) => ({
   width: size,
   maxWidth: '100%',
   aspectRatio: '1',
   flexShrink: 0,
   padding: theme.spacing(6),
   borderRadius: tokens.space.radius,
-  backgroundColor: scanLight ? tokens.color.light.surface : theme.vars.palette.background.paper,
-  color: scanLight ? tokens.color.light.text : theme.vars.palette.text.primary,
+  backgroundColor: tokens.color.light.surface,
+  color: tokens.color.light.text,
   '& > svg': { display: 'block', width: '100%', height: '100%' },
 }))
 
@@ -28,15 +25,15 @@ const modulePath = (text: string) => {
   return { size: modules.size, path: cells.join('') }
 }
 
-type QrCodeProps = { value: string; size?: number; scanLight?: boolean }
+type QrCodeProps = { value: string; size?: number }
 
-// Mockup .qr: the booking's check-in token (CHK-1) as an SVG QR code in the text colour; the frame's padding is the
-// quiet zone. `scanLight` keeps it dark on white in both themes (G-CM7): the desk's scanner reads only dark on light.
-export const QrCode = ({ value, size = mockupTokens.checkout.qr, scanLight = false }: QrCodeProps) => {
+// Mockup .qr: a check-in token (CHK-1) as an SVG QR code; the frame's padding is the quiet zone. It stays dark on a
+// light surface in both themes (G-CM7): phone cameras and plenty of scanners read only dark on light.
+export const QrCode = ({ value, size = mockupTokens.checkout.qr }: QrCodeProps) => {
   const { t } = useTranslation()
   const { size: cells, path } = modulePath(value)
   return (
-    <Frame size={size} scanLight={scanLight}>
+    <Frame size={size}>
       <svg
         role="img"
         aria-label={t('components.qrCode.label')}

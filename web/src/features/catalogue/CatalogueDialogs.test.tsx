@@ -46,7 +46,7 @@ describe('the court dialog', () => {
   const openAddCourt = async () => {
     const { user, store } = await renderResources()
     await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
-    await user.click(card('Courts for tenis').getByRole('button', { name: 'Add court' }))
+    await user.click(card('Courts for Tenis').getByRole('button', { name: 'Add court' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Add court' }))
     fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Kurt 6' } })
     return { user, store, dialog }
@@ -91,7 +91,7 @@ describe('the court dialog', () => {
     const openKurt5 = async (store = catalogueStore()) => {
       const { user } = await renderResources(store)
       await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
-      await user.click(card('Courts for tenis').getByRole('button', { name: /^Kurt 5/ }))
+      await user.click(card('Courts for Tenis').getByRole('button', { name: /^Kurt 5/ }))
       return { user, store, dialog: within(screen.getByRole('dialog', { name: KURT_5 })) }
     }
     const pickSurface = async (user: ReturnType<typeof userEvent.setup>, from: string, to: string) => {
@@ -137,7 +137,7 @@ describe('the court dialog', () => {
       expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([
         expect.objectContaining({ surface: 'other', surfaceName: 'Tartan' }),
       ])
-      expect(card('Courts for tenis').getByRole('button', { name: /^Kurt 5.*Tartan/ })).toBeInTheDocument()
+      expect(card('Courts for Tenis').getByRole('button', { name: /^Kurt 5.*Tartan/ })).toBeInTheDocument()
     })
 
     it('sends null for a blank name', async () => {
@@ -191,7 +191,7 @@ describe('the court dialog', () => {
       expect(store.writes('PATCH', KURT_5_WRITES)).toEqual([
         expect.objectContaining({ surface: 'other', surfaceName: null }),
       ])
-      expect(card('Courts for tenis').getByRole('button', { name: /^Kurt 5.*· other ·/ })).toBeInTheDocument()
+      expect(card('Courts for Tenis').getByRole('button', { name: /^Kurt 5.*· other ·/ })).toBeInTheDocument()
     })
 
     it('puts the api refusing the name on the field', async () => {
@@ -220,7 +220,7 @@ describe('the court dialog', () => {
     const { user, store } = await renderResources()
     await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
 
-    await user.click(card('Courts for tenis').getByRole('button', { name: /^Kurt 5/ }))
+    await user.click(card('Courts for Tenis').getByRole('button', { name: /^Kurt 5/ }))
     const dialog = within(screen.getByRole('dialog', { name: 'Edit court · Kurt 5' }))
     expect(dialog.getByLabelText('Name')).toHaveValue('Kurt 5')
     expect(dialog.getByRole('button', { name: 'Sports: Tenis, Nohejbal' })).toBeInTheDocument()
@@ -244,7 +244,7 @@ describe('the court dialog', () => {
   it('maps the api’s name and season rules to their fields', async () => {
     const { user, store } = await renderResources()
 
-    await user.click(card('Courts for squash').getByRole('button', { name: /^Kurt 1/ }))
+    await user.click(card('Courts for Squash').getByRole('button', { name: /^Kurt 1/ }))
     const dialog = within(screen.getByRole('dialog', { name: 'Edit court · Kurt 1' }))
     store.fail.next = { status: 409, code: 'RESOURCE_NAME_TAKEN' }
     await user.click(dialog.getByRole('button', { name: 'Save' }))
@@ -264,15 +264,15 @@ describe('the court dialog', () => {
     const { user, store } = await renderResources()
     const kurt1 = uuidOf(2, 1)
 
-    await user.click(card('Courts for squash').getByRole('button', { name: /^Kurt 1/ }))
+    await user.click(card('Courts for Squash').getByRole('button', { name: /^Kurt 1/ }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive' }))
 
     expect(await screen.findByText('Squash · Kurt 1 is archived.')).toBeInTheDocument()
     await dialogClosed()
     expect(store.writes('POST', `/api/catalogue/resources/${kurt1}/archive`)).toHaveLength(1)
-    await user.click(await card('Courts for squash').findByRole('button', { name: 'Archived (1)' }))
+    await user.click(await card('Courts for Squash').findByRole('button', { name: 'Archived (1)' }))
     expect(screen.getByText('6 sports · 18 courts')).toBeInTheDocument()
-    await user.click(card('Courts for squash').getByRole('button', { name: /^Kurt 1 .*Archived/ }))
+    await user.click(card('Courts for Squash').getByRole('button', { name: /^Kurt 1 .*Archived/ }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Restore' }))
 
     expect(await screen.findByText('Squash · Kurt 1 is restored.')).toBeInTheDocument()
@@ -625,7 +625,7 @@ describe('the sport dialog', () => {
   it('offers the sports of a court with their own icons in the court dialog', async () => {
     const { user } = await renderResources()
     await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
-    await user.click(card('Courts for tenis').getByRole('button', { name: 'Add court' }))
+    await user.click(card('Courts for Tenis').getByRole('button', { name: 'Add court' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Add court' }))
     await user.click(dialog.getByRole('button', { name: 'Sports: Tenis' }))
 

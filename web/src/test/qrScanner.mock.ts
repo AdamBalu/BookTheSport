@@ -7,6 +7,7 @@ type FakeScanner = {
   start: ReturnType<typeof vi.fn>
   stop: ReturnType<typeof vi.fn>
   destroy: ReturnType<typeof vi.fn>
+  setInversionMode: ReturnType<typeof vi.fn>
 }
 
 // The qr-scanner boundary of the scanner's specs: every instance the component creates, and whether a camera exists.
@@ -32,6 +33,7 @@ export class QrScannerFake {
   start = vi.fn(() => (qrScanner.startFails ? Promise.reject(new Error('Camera not found.')) : Promise.resolve()))
   stop = vi.fn()
   destroy = vi.fn()
+  setInversionMode = vi.fn()
 
   constructor(_video: HTMLVideoElement, onDecode: (result: DetailedResult) => void) {
     this.decode = (data) => {

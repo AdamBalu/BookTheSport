@@ -50,20 +50,22 @@ export const HoldingPassRow = ({ card, pass, onDialog }: HoldingPassRowProps) =>
             return (
               <AllowanceLine key={allowance.id} action={drawable}>
                 <span className="grow">{allowance.activityName}</span>
-                {drawable && (
-                  <Button
-                    variant="text"
-                    size="small"
-                    onClick={() => {
-                      onDialog({ kind: 'draw', pass, allowance })
-                    }}
-                  >
-                    {t('holdings.draw.title')}
-                  </Button>
-                )}
-                <HoldingFigure>
-                  {t('holdings.remainingOf', { remaining: allowance.remaining, granted: allowance.usesGranted })}
-                </HoldingFigure>
+                <span className="end">
+                  {drawable && (
+                    <Button
+                      variant="text"
+                      size="small"
+                      onClick={() => {
+                        onDialog({ kind: 'draw', pass, allowance })
+                      }}
+                    >
+                      {t('holdings.draw.title')}
+                    </Button>
+                  )}
+                  <HoldingFigure>
+                    {t('holdings.remainingOf', { remaining: allowance.remaining, granted: allowance.usesGranted })}
+                  </HoldingFigure>
+                </span>
               </AllowanceLine>
             )
           })}
