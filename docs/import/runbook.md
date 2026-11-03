@@ -14,7 +14,8 @@ The two are independent, in either order. Rehearse with test accounts, on a test
 Where the CLI runs it needs the api's env, with `PLATFORM_DATABASE_URL`, `SNAPSHOT_ENCRYPTION_KEY`, `IMPORT_STORE_DIR`, `IMPORT_TOMBSTONE_KEY` and `VOUCHER_CODE_PEPPER` (the api's own value, or no imported voucher code works), and the `bts_import` role must exist on the cluster (`docker/postgres/init/01-roles.sql`).
 
 - **In the image:** `node dist/import/cli/import.js <command>`. `npm run import --` needs `ts-node`, which the image doesn't have.
-- **Limits for a final load:** raise `DATA_JOB_STEP_TIMEOUT_MS` and `DATA_JOB_STATEMENT_TIMEOUT`. At 3 million rows an export took 61 s and a restore 13 min 26 s, and the defaults (15 and 10 min) leave little margin. A restore that times out rolls back whole.
+- **Limits for a final load:** raise `DATA_JOB_STEP_TIMEOUT_MS` and `DATA_JOB_STATEMENT_TIMEOUT` where the CLI runs, for example `DATA_JOB_STEP_TIMEOUT_MS=7200000 DATA_JOB_STATEMENT_TIMEOUT=2h`. At 3 million rows an export took 61 s and a restore 13 min 26 s, and the defaults (15 and 10 min) leave little margin. A restore that times out rolls back whole. The performance gate ran every step with 2 h.
+- **Statistics:** `check` runs `ANALYZE` on staging itself, through `app_import_analyze_staging()` (the import role has no other maintenance right on the shared table). After `commit`, the database owner runs `ANALYZE` on the changed tables, or on the whole database: 2 s at the size below.
 - **Freeze deploys during a commit and a revert.** A new api boot marks a running job `INTERRUPTED`, and a changed schema stops a restore.
 - **The daily purge** is `node dist/cron/import-purge.js`. It has to be scheduled by hosting.
 - **The processing contract** covering migration is signed (spec §11 item 10). Tombstones and dated consents have been past the lawyer (§16).
@@ -97,7 +98,20 @@ The erased person's e-mail comes back on nobody. Only rows found by id count as 
 
 ## Cutover day (§8.7)
 
-Times are examples for a centre closing at 22:00 and opening at 07:00. Numbers from the performance gate (G1) replace them.
+Times are examples for a centre closing at 22:00 and opening at 07:00.
+
+**How long each step takes,** measured by the performance gate (G1, design §11) for 20 000 customers, 500 000 bookings (5 000 future), 420 000 visits, 95 000 past payments, 50 000 documents with 500 PDFs, on a dev machine with PostgreSQL in Docker. Plan on twice these on unknown hardware, and measure the rehearsal.
+
+| Step | First load | Final load, 2 % changed |
+|---|---|---|
+| `stage` | 1 min | 1 min |
+| `check` | 8 min | 11 min |
+| `commit`, with its snapshot | 10 min | 3 min |
+| `verify` | 1.5 min | 1.5 min |
+| `ANALYZE` by the owner | seconds | seconds |
+| `revert`, if needed | 5 min | 11 min, with the 65 s wait |
+
+So the final load, from a fresh export to `verify`'s last line, is about 17 minutes plus `adapt`, which G1 didn't measure (it starts from canonical CSVs). The CLI's resident memory peaked at 838 MB: give it a machine with 2 GB free. The database grows by about 4 GB for the first load and 1 GB more for the final one while its staging is held: about 3 GB of it is staging, which the purge frees for reuse after 30 days.
 
 | When | Who | Step |
 |---|---|---|

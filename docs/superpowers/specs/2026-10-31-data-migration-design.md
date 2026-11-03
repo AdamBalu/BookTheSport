@@ -526,18 +526,38 @@ Against live profiles at this centre: a matching e-mail on a live profile, **wit
 
 **Reference centre:** 20 000 customers, 500 000 bookings, of which about 5 000 are future.
 
-| | Rows (estimate) |
+**Measured by G1 (2026-11-03)** on the dev compose PostgreSQL (Docker on a Windows dev machine), a throwaway database, generated data from `api/scripts/generate-import-fixture.mjs --bookings 500000 --passes 6000 --pdfs 500` (20 000 customers, 5 000 future bookings, 420 762 visits, 94 732 past payments, 50 000 documents of which 500 carry a 50 KB PDF, 6 000 passes), the CLI from `dist` with `DATA_JOB_*` timeouts at 2 h, at `5d5c433a`:
+
+| | Rows, measured |
 |---|---|
-| Staging | 600 000 |
-| Profile, person, consent, refs | 100 000 |
-| Booking, order, line, participant, event, refs | 3 000 000 |
-| Attendance if the source has visits | 400 000 |
-| Ledger: transactions, entries for credit, debts, future | under 100 000 |
-| Database growth, with indexes | about 3–5 GB |
+| Staging, one batch | 1 150 544 |
+| Profile, person, consent, notes | 82 000, refs 20 000 |
+| Booking, order, line, participant, event, benefit use | 2 480 251, refs 524 750 |
+| Attendance | 420 762 |
+| Ledger: transactions, entries | 20 467, 40 934 |
+| All refs of the centre | 1 127 286 |
+| Database growth, with indexes | 19 MB to 4.0 GB after the first load; 5.1 GB after the final load with a second batch staged. Staging is 3.2 GB of it with two batches, and goes with the purge 30 days after `committedAt`. |
 
-**These are estimates, not measurements.** T11 replaces them.
+| Step | Budget | Measured | Peak RSS |
+|---|---|---|---|
+| `stage`, full | | 67 s | 823 MB |
+| `check`, first load | | 468 s (before `15f6bf97`: 820 s); again after a revert, two batches staged, 688 s | 753 MB |
+| `stage` + `check`, final load | 30 min | 67 s + 644 s = 11.8 min | 806 MB |
+| `commit` first load, incl. snapshot | 60 min | **9.7 min** (580 s). On `11f691fb`: 35.8 min; before G1's fixes: 51.8 min | 620 MB |
+| `commit` final load, 2 % changed, incl. snapshot of the full state | 45 min | **3.1 min** (186 s, about 60 s of it the snapshot) | 838 MB |
+| `verify` | 10 min | **95 s**, 0 differences (before `5d5c433a`: the spot check alone ran past 15 min and was stopped) | 384 MB |
+| `revert` from the full state | 30 min | **10.8 min** (651 s, with the 65 s wait and the pre-restore export); the first load's revert after it 4.6 min | 815 MB |
+| CLI resident memory | under 1 GB | 838 MB at most | |
+| NFR-1 search, after `ANALYZE` | 300 ms p95 | 200 ms p95 (60 requests) | |
+| NFR-2 day and stamp, imported centre, after `ANALYZE` | 1 s | day 37 ms p95, stamp 13 ms p95 | |
+| Another centre's calendar during `commit` | NFR-2 | day 30 ms p95, stamp 12 ms p95 (702 polls through the first load) | |
+| Audit log, 500 000 imported `booking_event` rows | usable | 15 to 19 ms a page, any filter | |
 
-**Why it should hold:**
+Per file, first load with the fixes: bookings 315 s, visits 71 s, passes 54 s, past payments 21 s, billing documents with the PDFs 17 s, every other file under 35 s. `ANALYZE` of the whole database after the load: 2 s. The audit log lists staff events only (`actor_kind = 'staff'`), so imported events cost it nothing and never show; its deep pages at scale are the pg suite's `audit-log-performance`.
+
+**What G1 found, all fixed:** under RLS a condition holding a subquery is never leakproof, so `x.id = <resolvedTarget>` never reached an index and read the centre's whole table once per row (2.1 ms a row against 20 000 persons, 36 ms against 500 000 bookings). Every such site now joins `resolvedJoin`/`resolvedFrom`, which answer one row (`f753e3ea`, `655ed7dc`). `check` analyzes staging, or a new batch plans nested loops over the whole table (`282b5063`, through an owner function since `4b476789`). A CTE used once is folded back into its EXISTS: `MATERIALIZED` (`15f6bf97`). Refs need `(source_id, external_id)`, as the enum in the unique key is only a filter (`dc9ffda8`). The spot check reads its holders once (`5d5c433a`).
+
+**Why it holds:**
 - Set-based `INSERT … SELECT` keeps rows out of Node. Node streams files, holding one 2 000-row chunk, and never loads a file.
 - Past bookings sit outside the gist exclusion (the partial index skips them) and outside the hold and completion indexes' interesting ranges. The cost is composite FK checks and btree and trigram maintenance. At an assumed 5–15 k rows/s, 3 M rows takes 4–10 min of pure write; budget allows for much worse.
 - The `customer_person_search_keys` trigger runs per row: 20 000 is nothing.
