@@ -175,9 +175,14 @@ describe('The bts_import role', () => {
                  has_schema_privilege('bts_platform', 'import_staging', 'USAGE') AS platform,
                  has_schema_privilege('bts_import', 'import_staging', 'CREATE') AS import_create`,
       ).toEqual([{ app: true, import: true, platform: true, import_create: false }])
-      expect(await db.$queryRaw`SELECT has_table_privilege('bts_import', ${STAGING}, 'MAINTAIN') AS maintain`).toEqual([
-        { maintain: true },
-      ])
+      // G1 review: no MAINTAIN, which would allow VACUUM FULL of the shared table; ANALYZE only through the owner's function.
+      expect(
+        await db.$queryRaw`
+          SELECT has_table_privilege('bts_import', ${STAGING}, 'MAINTAIN') AS maintain,
+                 has_function_privilege('bts_import', 'app_import_analyze_staging()', 'EXECUTE') AS import_analyze,
+                 has_function_privilege('bts_app', 'app_import_analyze_staging()', 'EXECUTE') AS app_analyze,
+                 has_function_privilege('bts_platform', 'app_import_analyze_staging()', 'EXECUTE') AS platform_analyze`,
+      ).toEqual([{ maintain: false, import_analyze: true, app_analyze: false, platform_analyze: false }])
     })
   })
 

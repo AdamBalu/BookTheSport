@@ -1,10 +1,11 @@
 import { INestApplication } from '@nestjs/common'
+import { Client } from 'pg'
 
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { PLATFORM_PRISMA_CLIENT } from '../../src/platform/db/platform-prisma.client'
 import { ExtendedPrismaClient, PRISMA_CLIENT } from '../../src/prisma/prisma.client'
 import { createTestApp } from '../create-app'
-import { readPgSmokeRun } from '../pg-db'
+import { readPgSmokeRun, withDatabase } from '../pg-db'
 import { inCentre, seedTestCentres } from '../utils/centre.utils'
 
 const { jih, sever } = CENTRE_IDS
@@ -17,7 +18,8 @@ const NOT_MEMBER = /permission denied to set role/
  * the login itself nothing, and the runtime login may not become it at all. Runs only under `npm run test:e2e:pg`.
  */
 describe('bts_import on real logins', () => {
-  if (!readPgSmokeRun()) throw new Error('test/pg/ runs only under `npm run test:e2e:pg`.')
+  const run = readPgSmokeRun()
+  if (!run) throw new Error('test/pg/ runs only under `npm run test:e2e:pg`.')
 
   let app: INestApplication
   let platform: ExtendedPrismaClient
@@ -68,6 +70,41 @@ describe('bts_import on real logins', () => {
   it('the login itself still cannot update a document or delete an audit entry', async () => {
     await expect(platform.$executeRaw`UPDATE document SET updated_at = now()`).rejects.toThrow(/permission denied/)
     await expect(platform.$executeRaw`DELETE FROM audit_log_entry`).rejects.toThrow(/permission denied/)
+  })
+
+  // G1 review: MAINTAIN would let it VACUUM FULL, CLUSTER or REINDEX the table every centre shares, an ACCESS EXCLUSIVE lock.
+  it('bts_import analyzes staging through the function only: last_analyze moves, VACUUM FULL and REINDEX do nothing', async () => {
+    const [{ name } = { name: '' }] = await platform.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`
+    const client = new Client({ connectionString: withDatabase(run.platformUrl, name) })
+    const warnings: string[] = []
+    client.on('notice', (notice) => warnings.push(notice.message ?? ''))
+    await client.connect()
+    try {
+      await client.query('SET ROLE bts_import')
+      const filenode = async (): Promise<unknown> =>
+        (await client.query(`SELECT pg_relation_filenode('import_staging.row') AS node`)).rows[0]
+      const lastAnalyze = async (): Promise<Date | null> => {
+        const { rows } = await client.query<{ at: Date | null }>(
+          `SELECT pg_stat_get_last_analyze_time('import_staging.row'::regclass) AS at`,
+        )
+        return rows[0]?.at ?? null
+      }
+      const before = new Date()
+      await client.query('SELECT app_import_analyze_staging()')
+      await client.query('SELECT pg_stat_clear_snapshot()')
+      expect((await lastAnalyze())?.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1_000)
+
+      const node = await filenode()
+      await client.query('VACUUM FULL import_staging.row')
+      expect(await filenode()).toEqual(node)
+      expect(warnings).toEqual([expect.stringMatching(/permission denied to vacuum/)])
+      await expect(client.query('REINDEX TABLE import_staging.row')).rejects.toThrow(/permission denied|must be owner/)
+      await expect(client.query('CLUSTER import_staging.row USING row_pkey')).rejects.toThrow(
+        /permission denied|must be owner/,
+      )
+    } finally {
+      await client.end()
+    }
   })
 
   it('a bts_app login cannot become bts_import', async () => {

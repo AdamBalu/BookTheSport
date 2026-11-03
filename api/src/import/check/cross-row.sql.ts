@@ -230,9 +230,11 @@ export const settleErasedEmails = async (tx: TenantTx, batchId: string): Promise
 
 /**
  * G1: a new batch's id, and the plans it just got, aren't in the statistics, and the cross-row statements then plan nested loops
- * over the whole table. Its own transaction, short: it holds a lock another centre's ANALYZE waits on.
+ * over the whole table. Its own transaction, short: it holds a lock another centre's ANALYZE waits on. Through the owner's
+ * function, since `bts_import` has no MAINTAIN: that would also let it VACUUM FULL the table every centre shares.
  */
-export const analyzeStaging = (tx: TenantTx): Promise<number> => tx.$executeRawUnsafe(`ANALYZE ${STAGING}`)
+export const analyzeStaging = (tx: TenantTx): Promise<number> =>
+  tx.$executeRawUnsafe(`SELECT app_import_analyze_staging()`)
 
 /** Design §10.3: everything of a person erased here stays out, without a line of its own. Their customer row says how many. */
 export const followTombstones = (tx: TenantTx, batchId: string): Promise<number> =>
