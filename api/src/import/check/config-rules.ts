@@ -157,6 +157,73 @@ const settingsColumn = (row: Row): string | null => {
   return first ? (columns[first] ?? first) : null
 }
 
+const VALIDITY_MONTHS = [1, 3, 6, 12]
+const PERIOD_MONTHS_MAX = 36
+const PRODUCT_PRICE_MAX = 10_000_000
+/** What one holding's opening may come to: `sales_order_line_amounts`' figure. */
+const HOLDING_VALUE_MAX = 100_000_000
+const MEMBERSHIP_ONLY = ['period_months', 'group_id', 'horizon_days', 'free_activity_id', 'free_minutes_per_period']
+const PASS_ONLY = ['activity_id', 'uses', 'minutes_per_use']
+
+const firstGiven = (row: Row, columns: readonly string[]): string | null =>
+  columns.find((column) => row[column] !== undefined) ?? null
+
+const membershipProductColumn = (row: Row): string | null => {
+  if (!isInt(row.period_months) || row.period_months > PERIOD_MONTHS_MAX) return 'period_months'
+  if (row.group_id === undefined) return 'group_id'
+  if ((row.free_activity_id === undefined) !== (row.free_minutes_per_period === undefined)) {
+    return 'free_minutes_per_period'
+  }
+  return isInt(row.horizon_days) && row.horizon_days > HORIZON_MAX ? 'horizon_days' : null
+}
+
+/** `product_kind_columns`, `product_price`, `product_validity_months`, `product_one_validity`, `product-rules.ts`: each kind takes only its own columns. */
+const productColumn = (row: Row): string | null => {
+  const { kind } = row
+  if (!isInt(row.price) || row.price <= 0 || row.price > PRODUCT_PRICE_MAX) return 'price'
+  if (isInt(row.validity_months) && !VALIDITY_MONTHS.includes(row.validity_months)) return 'validity_months'
+  if (row.validity_months !== undefined && row.valid_until_date !== undefined) return 'valid_until_date'
+  if (kind === 'membership') {
+    return firstGiven(row, ['validity_months', 'valid_until_date', ...PASS_ONLY]) ?? membershipProductColumn(row)
+  }
+  const foreign = firstGiven(row, MEMBERSHIP_ONLY)
+  if (foreign) return foreign
+  if (kind === 'gift_voucher') {
+    if (isInt(row.vat_bp) && row.vat_bp > 0) return 'vat_bp'
+    return firstGiven(row, PASS_ONLY)
+  }
+  // A pass with no service would sell nothing once the admin restores it (`assertItemCount`).
+  if (row.activity_id === undefined) return 'activity_id'
+  return row.uses === undefined ? 'uses' : null
+}
+
+const discountCodeColumn = (row: Row): string | null => {
+  const { percent_bp: percent, amount } = row
+  if ((percent === undefined) === (amount === undefined)) return 'percent_bp'
+  if (percent === 0) return 'percent_bp'
+  if (amount === 0) return 'amount'
+  return typeof row.valid_from === 'string' && typeof row.valid_to === 'string' && row.valid_from > row.valid_to
+    ? 'valid_to'
+    : null
+}
+
+const windowColumn = (row: Row): string | null =>
+  typeof row.valid_from === 'string' && typeof row.valid_until === 'string' && row.valid_from > row.valid_until
+    ? 'valid_until'
+    : null
+
+const passColumn = (row: Row): string | null => {
+  const { uses_remaining: remaining, value_per_use: value } = row
+  if (isInt(remaining) && isInt(value) && remaining * value > HOLDING_VALUE_MAX) return 'value_per_use'
+  return windowColumn(row)
+}
+
+const voucherColumn = (row: Row): string | null => {
+  const { face_value: face, remaining_value: remaining } = row
+  if (isInt(face) && isInt(remaining) && remaining > face) return 'remaining_value'
+  return isInt(remaining) && remaining > HOLDING_VALUE_MAX ? 'remaining_value' : null
+}
+
 /**
  * What would fail a CHECK at commit, or what the admin's own screen refuses, for files whose rows stand alone (plan M18,
  * design §3.4, §20 case 4's reasoning): such a row must fail here, by row and column, and never as a failed chunk at
@@ -176,8 +243,10 @@ export const CONFIG_RULES: Readonly<Record<string, (row: Row) => string | null>>
     if (typeof row.mark === 'string' && row.mark.length > MARK_MAX) return 'mark'
     return isInt(row.minutes_per_card) && row.minutes_per_card > CARD_MINUTES_MAX ? 'minutes_per_card' : null
   },
-  group_memberships: (row) =>
-    typeof row.valid_from === 'string' && typeof row.valid_until === 'string' && row.valid_from > row.valid_until
-      ? 'valid_until'
-      : null,
+  group_memberships: windowColumn,
+  products: productColumn,
+  discount_codes: discountCodeColumn,
+  passes: passColumn,
+  memberships: windowColumn,
+  gift_vouchers: voucherColumn,
 }

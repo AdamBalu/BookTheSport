@@ -153,7 +153,7 @@ describe('The import report', () => {
       expect(fix).toContain('bookings\t3016\tB-KURT-NENI\tresource_id\tKurt ')
       expect(flat(sheet(sheets, 'Co se nepřenese'))).toContain('HOLD_NOT_MOVED\tRezervace čeká na platbu.')
       expect(flat(sheet(sheets, 'Upozornění'))).toContain('PHONE_INVALID\tTelefon nejde přečíst.')
-      expect(flat(sheet(sheets, 'Upozornění'))).toContain('FILE_NOT_LOADABLE_YET')
+      expect(flat(sheet(sheets, 'Upozornění'))).toContain('DISCOUNT_CODE_SHORT')
     }, 120_000)
 
     it('in English when that is the centre’s language', async () => {
@@ -184,14 +184,14 @@ describe('The import report', () => {
       expect(sheet(sheets, 'Co opravit')).toEqual([['Nic.']])
     })
 
-    it('money: source totals beside the old system’s figures, a pending file not loaded', async () => {
+    it('money: source totals beside the old system’s figures', async () => {
       const { sheets } = await stageAndCheck(fixtureCopy())
       const money = sheet(sheets, 'Peníze')
       const credit = money.find((row) => row[0] === 'Kredit')
       expect(credit?.[2]).toMatch(/^\d+\.\d{2}$/)
       expect(credit?.[3]).toBe('22135.50')
       const vouchers = money.find((row) => row[0] === 'Zbývající hodnota poukazů')
-      expect(vouchers?.[2]).toBe('tato verze zatím nenahraje')
+      expect(vouchers?.[2]).toMatch(/^\d+\.\d{2}$/)
       expect(['sedí', 'nesedí']).toContain(credit?.[4])
       const paid = money.find((row) => row[0] === 'Zaplaceno za budoucí rezervace')
       expect(paid?.[1]).toMatch(/^\d+\.\d{2}$/)

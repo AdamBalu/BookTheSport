@@ -90,19 +90,17 @@ describe('Import: verify', () => {
         'ledger_unbalanced',
         'no_participant',
         'no_self_person',
-        'not_loaded',
         'outbox_created',
+        'passes_per_row',
+        'passes_uses',
+        'passes_value',
         'past_bookings',
         'past_payments',
         'past_payments_amount',
+        'vouchers_amount',
+        'vouchers_per_row',
       ])
       expect(lines.find(({ check }) => check === 'equity_identity')?.found).toBeGreaterThan(0)
-      expect(
-        lines
-          .filter(({ check }) => check === 'not_loaded')
-          .map(({ file }) => file)
-          .sort(),
-      ).toEqual(['gift_vouchers', 'passes'])
       expect(new Set(spotCheckIds).size).toBe(20)
       const batch = await onCentre(centre, (tx) => tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }))
       expect(batch.verifiedAt).toEqual(expect.any(Date))
@@ -111,7 +109,6 @@ describe('Import: verify', () => {
       expect(batch.reportSha256?.slice(0, 8)).toBe(report.reportSha8)
       const sheet = await sheetRows(reportPath, 'Kontrola po importu')
       expect(sheet[0]).toEqual(['Všechno sedí.'])
-      expect(sheet.some((row) => row[0] === 'Peníze a vstupy' && row[4] === 'tato verze zatím nenahraje')).toBe(true)
       // T10: a first load's warnings hold the sport and surface codes, and the sheet check wrote is still there to read them.
       const warnings = await sheetRows(reportPath, 'Upozornění')
       const headings = warnings.filter((row) => row.length === 3)

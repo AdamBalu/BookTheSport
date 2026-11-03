@@ -11,11 +11,16 @@ import { customerGroupsStep } from './customer-groups'
 import { customerNotesStep } from './customer-notes'
 import { customersStep } from './customers'
 import { debtsStep } from './debts'
+import { discountCodesStep } from './discount-codes'
+import { giftVouchersStep } from './gift-vouchers'
 import { groupMembershipsStep } from './group-memberships'
+import { membershipsStep } from './memberships'
 import { numberSeriesStep } from './number-series'
 import { closuresStep, openingExceptionsStep, openingHoursStep } from './opening-hours'
+import { passesStep } from './passes'
 import { pastPaymentsStep } from './past-payments'
 import { priceListsStep } from './price-lists'
+import { productsStep } from './products'
 import { resourcesStep } from './resources'
 import { ImportStep } from './step.types'
 import { visitsStep } from './visits'
@@ -37,10 +42,15 @@ export const IMPORT_STEPS: readonly ImportStep[] = [
   customerGroupsStep,
   priceListsStep,
   benefitProvidersStep,
+  productsStep,
+  discountCodesStep,
   customersStep,
   consentsStep,
   customerNotesStep,
   groupMembershipsStep,
+  passesStep,
+  membershipsStep,
+  giftVouchersStep,
   bookingsStep,
   visitsStep,
   debtsStep,

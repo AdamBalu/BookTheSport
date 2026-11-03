@@ -2,6 +2,15 @@ import { TenantTx } from '../db/import-db.service'
 import { NOTE_PART_MAX, NOTE_PREFIX } from '../steps/customer-notes'
 import { BatchProblem, CheckProblem } from './codes'
 import { addProblems, BatchScope, notSavedByStaff, resolvedTarget, STAGING } from './cross-row.sql'
+import {
+  blockMoney,
+  findHoldingProblems,
+  HOLDS_OTHER_ENTRIES,
+  settleAdoptedVouchers,
+  settleMembershipsChanged,
+  settlePassesChanged,
+  settleVouchersChanged,
+} from './holdings-plan'
 
 const HAS_BLOCKER = `r.problems @> '[{"severity":"blocker"}]'`
 const UUID = `'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'`
@@ -24,8 +33,6 @@ const CONFIG_ENTITIES = [
   'product',
   'discount_code',
 ]
-/** No delta rule yet: any change blocks. I16 replaces this for its files, as `settleCreditChanged` and `settleDebtsChanged` do. */
-const HOLDINGS_WITHOUT_DELTA = ['gift_voucher', 'pass']
 
 /** Rows that exist here with this source's id: their target is ours, followed through a merge (design §5.3). */
 const followRefs = (tx: TenantTx, { batchId, sourceId }: BatchScope): Promise<number> =>
@@ -79,29 +86,6 @@ const settleChanged = async (
     rule.entityType,
     rule.plan,
     rows.map(({ seq }) => seq),
-  )
-}
-
-const HOLDS_OTHER_ENTRIES = (entries: string): string => `EXISTS (SELECT 1 FROM ledger_entry e
-  JOIN ledger_transaction t ON t.id = e.transaction_id WHERE ${entries} AND t.kind <> 'opening_balance')`
-
-const blockMoney = async (
-  tx: TenantTx,
-  batchId: string,
-  entityType: string,
-  seqs: readonly number[],
-): Promise<void> => {
-  await addProblems(
-    tx,
-    batchId,
-    entityType,
-    seqs.map((seq) => ({ seq, problem: { code: 'MONEY_CHANGED_AFTER_LOAD', column: null, severity: 'blocker' } })),
-  )
-  await tx.$executeRawUnsafe(
-    `UPDATE ${STAGING} r SET plan = NULL WHERE r.batch_id = $1::uuid AND r.entity_type = $2 AND r.seq = ANY($3::int[])`,
-    batchId,
-    entityType,
-    seqs,
   )
 }
 
@@ -230,15 +214,9 @@ const settleOwners = async (tx: TenantTx, scope: BatchScope): Promise<void> => {
   }
   await settleCreditChanged(tx, scope)
   await settleDebtsChanged(tx, scope)
-  for (const entityType of HOLDINGS_WITHOUT_DELTA) {
-    await settleChanged(tx, batchId, {
-      entityType,
-      where: 'true',
-      code: 'MONEY_CHANGED_AFTER_LOAD',
-      severity: 'blocker',
-      plan: null,
-    })
-  }
+  await settleVouchersChanged(tx, scope)
+  await settlePassesChanged(tx, scope)
+  await settleMembershipsChanged(tx, scope)
 }
 
 interface AdoptionRule {
@@ -294,6 +272,16 @@ const ADOPTIONS: readonly AdoptionRule[] = [
   { file: 'customer_groups', table: 'pricing_customer_group', on: liveByName('pricing_customer_group') },
   { file: 'price_lists', table: 'pricing_price_list', on: `l.name = r.normalized->>'name'` },
   { file: 'benefit_providers', table: 'benefit_provider', on: `l.name = r.normalized->>'name'` },
+  {
+    file: 'products',
+    table: 'product',
+    on: `l.id = (SELECT o.id FROM product o
+                 WHERE o.centre_id = l.centre_id AND o.kind::text = r.normalized->>'kind' AND o.name = r.normalized->>'name'
+                   AND o.deleted_at IS NULL
+                 ORDER BY CASE o.status WHEN 'active' THEN 0 ELSE 1 END, o.id LIMIT 1)`,
+  },
+  { file: 'discount_codes', table: 'product_discount_code', on: `l.code = (r.normalized->>'code')::citext` },
+  { file: 'gift_vouchers', table: 'product_gift_voucher', on: `l.code_hash = r.normalized->>'code_hash'` },
   { file: 'billing_documents', table: 'billing_document', on: `l.number = r.normalized->>'number'` },
 ]
 
@@ -473,6 +461,15 @@ const timesOf = (row: string): string =>
   `tstzrange((${row}.normalized->>'starts_at')::timestamptz, (${row}.normalized->>'ends_at')::timestamptz, '[)')`
 
 const PLACE_RULES: readonly PlaceRule[] = [
+  {
+    file: 'discount_codes',
+    entityType: 'discount_code',
+    column: 'code',
+    key: (row) => `lower(${row}.normalized->>'code')`,
+    overlaps: () => 'true',
+    // Adoption has already taken a code that is live here.
+    live: 'false',
+  },
   {
     file: 'billing_documents',
     entityType: 'billing_document',
@@ -768,6 +765,8 @@ const DELETIONS: readonly (Pick<BatchProblem, 'code' | 'severity'> & { entityTyp
   { entityType: 'credit_balance', file: 'credit_balances', code: 'DELETED_MONEY_ROW', severity: 'blocker' },
   { entityType: 'debt', file: 'debts', code: 'DELETED_MONEY_ROW', severity: 'blocker' },
   { entityType: 'gift_voucher', file: 'gift_vouchers', code: 'DELETED_MONEY_ROW', severity: 'blocker' },
+  { entityType: 'pass', file: 'passes', code: 'DELETED_MONEY_ROW', severity: 'blocker' },
+  { entityType: 'membership', file: 'memberships', code: 'DELETED_MEMBERSHIP_KEPT', severity: 'warning' },
 ]
 
 /**
@@ -815,6 +814,7 @@ export const planPass = async (
   await followMerges(tx, batchId)
   await settleOwners(tx, scope)
   await adoptConfig(tx, scope)
+  await settleAdoptedVouchers(tx, batchId)
   await settleSettings(tx, batchId)
   await adoptProfiles(tx, scope)
   await tx.$executeRawUnsafe(`UPDATE ${STAGING} r SET plan = 'create' WHERE r.batch_id = $1::uuid AND ${OPEN}`, batchId)
@@ -829,6 +829,7 @@ export const planPass = async (
   await findLiveOverlaps(tx, scope, options.fullExport)
   await findOrdersOfTwoCustomers(tx, scope)
   await findDebtBookings(tx, scope)
+  await findHoldingProblems(tx, scope)
   await tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r SET plan = NULL WHERE r.batch_id = $1::uuid AND ${HAS_BLOCKER}`,
     batchId,

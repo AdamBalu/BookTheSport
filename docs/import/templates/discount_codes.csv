@@ -1,1 +1,1 @@
-id,code,percent_bp,amount,currency,valid_from,valid_to,uses_remaining
+id,code,percent_bp,amount,currency,activity_id,valid_from,valid_to,uses_remaining,uses_per_customer

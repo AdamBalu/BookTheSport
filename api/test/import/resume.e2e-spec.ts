@@ -87,6 +87,19 @@ describe('Commit: failure and resume', () => {
             ],
           ),
         ),
+        products: sorted(
+          (await tx.product.findMany({ where, include: { items: true } })).map((row) => [row.name, row.items.length]),
+        ),
+        discountCodes: sorted((await tx.discountCode.findMany({ where })).map((row) => [row.code, row.maxUses])),
+        passes: sorted(
+          (await tx.passAllowance.findMany({ where, include: { uses: true } })).map((row) => [
+            row.usesGranted,
+            row.valuePerUseMinor,
+            row.uses.map((use) => [use.kind, use.delta]),
+          ]),
+        ),
+        productMemberships: sorted((await tx.membership.findMany({ where })).map((row) => [row.startsOn, row.endsOn])),
+        vouchers: sorted((await tx.giftVoucher.findMany({ where })).map((row) => [row.codeHash, row.faceValueMinor])),
         orders: await tx.order.count({ where }),
         orderStatuses: sorted((await tx.order.findMany({ where })).map((row) => row.status)),
         dueParts: sorted(

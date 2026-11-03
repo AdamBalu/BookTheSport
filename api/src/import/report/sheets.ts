@@ -67,12 +67,18 @@ export type ReconciliationCheck =
   | 'debts_amount'
   | 'debts_per_row'
   | 'debts_control'
+  | 'vouchers_amount'
+  | 'vouchers_per_row'
+  | 'vouchers_control'
+  | 'passes_uses'
+  | 'passes_value'
+  | 'passes_per_row'
+  | 'passes_control'
   | 'equity_identity'
   | 'no_participant'
   | 'no_self_person'
   | 'outbox_created'
   | 'accounts_created'
-  | 'not_loaded'
 
 /** One line of `ImportBatch.reconciliation`: `file` says what it is about, a file, or a court and a day. */
 export interface VerifyLine extends ReconciliationLine {
@@ -203,7 +209,6 @@ interface ReconciliationCopy {
   agrees: string
   differs: (differences: number) => string
   header: string[]
-  notLoaded: string
   checks: Record<ReconciliationCheck, string>
 }
 
@@ -213,7 +218,6 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
     agrees: 'Všechno sedí.',
     differs: (differences) => `Nesedí: ${String(differences)}. Centrum teď nejde spustit.`,
     header: ['Kontrola', 'Čeho se týká', 'Ve zdrojových datech', 'Nepřeneseno', 'Očekáváno', 'Nalezeno', 'Rozdíl'],
-    notLoaded: 'tato verze zatím nenahraje',
     checks: {
       counts: 'Počet řádků',
       customers_control: 'Zákazníci podle starého systému',
@@ -231,12 +235,18 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
       debts_amount: 'Dluhy, částka',
       debts_per_row: 'Dluhy s jinou částkou',
       debts_control: 'Dluhy podle starého systému',
+      vouchers_amount: 'Poukazy, zbývající hodnota',
+      vouchers_per_row: 'Poukazy s jinou hodnotou',
+      vouchers_control: 'Poukazy podle starého systému',
+      passes_uses: 'Permanentky, zbývající vstupy podle aktivity',
+      passes_value: 'Permanentky, zbývající hodnota',
+      passes_per_row: 'Permanentky s jinými vstupy nebo hodnotou',
+      passes_control: 'Permanentky podle starého systému',
       equity_identity: 'Peníze ze starého systému, účet migrace',
       no_participant: 'Rezervace bez účastníka',
       no_self_person: 'Profily bez vlastní osoby',
       outbox_created: 'Zprávy vzniklé importem',
       accounts_created: 'Účty vzniklé importem',
-      not_loaded: 'Peníze a vstupy',
     },
   },
   en: {
@@ -244,7 +254,6 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
     agrees: 'Everything agrees.',
     differs: (differences) => `Differences: ${String(differences)}. The centre cannot open yet.`,
     header: ['Check', 'About', 'In the source data', 'Not moved', 'Expected', 'Found', 'Difference'],
-    notLoaded: 'not loaded in this release',
     checks: {
       counts: 'Rows',
       customers_control: 'Customers by the old system',
@@ -262,12 +271,18 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
       debts_amount: 'Debts, sum',
       debts_per_row: 'Debts holding another sum',
       debts_control: 'Debts by the old system',
+      vouchers_amount: 'Vouchers, remaining value',
+      vouchers_per_row: 'Vouchers holding another value',
+      vouchers_control: 'Vouchers by the old system',
+      passes_uses: 'Passes, remaining uses per activity',
+      passes_value: 'Passes, remaining value',
+      passes_per_row: 'Passes holding other uses or value',
+      passes_control: 'Passes by the old system',
       equity_identity: 'Money from the old system, migration account',
       no_participant: 'Bookings with no participant',
       no_self_person: 'Profiles with no person of their own',
       outbox_created: 'Messages the import created',
       accounts_created: 'Accounts the import created',
-      not_loaded: 'Money and entries',
     },
   },
 }
@@ -353,15 +368,11 @@ export const reconciliationSheet = (lines: readonly VerifyLine[], language: Repo
       [differences === 0 ? copy.agrees : copy.differs(differences)],
       [],
       copy.header,
-      ...lines.map((line) =>
-        line.check === 'not_loaded'
-          ? [copy.checks.not_loaded, line.file, String(line.source), '', copy.notLoaded, '', '']
-          : [
-              copy.checks[line.check],
-              safeCell(line.file),
-              ...[line.source, line.skipped, line.expected, line.found, line.difference].map(String),
-            ],
-      ),
+      ...lines.map((line) => [
+        copy.checks[line.check],
+        safeCell(line.file),
+        ...[line.source, line.skipped, line.expected, line.found, line.difference].map(String),
+      ]),
     ],
   }
 }

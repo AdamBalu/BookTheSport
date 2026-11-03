@@ -131,6 +131,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Zbývá víc vstupů, než permanentka měla.',
     en: 'More entries remain than the pass ever had.',
   },
+  DISCOUNT_CODE_SHORT: {
+    cs: 'Tento slevový kód je krátký, takže se dá snáz uhodnout. Přenese se, jak je. Pokud ho už nepotřebujete, po spuštění ho archivujte.',
+    en: 'This discount code is short, so it is easier to guess. It moves as it is. If you no longer need it, archive it after opening.',
+  },
   PAYMENT_WITHOUT_TARGET: {
     cs: 'Platba nemíří na objednávku ani na rezervaci, proto se nepřenese. Doplňte jedno z toho.',
     en: 'The payment points at no order and no booking, so it does not move. Fill in one of them.',
@@ -202,6 +206,18 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Dvě členství stejného zákazníka ve stejné skupině se překrývají. Přenese se to delší.',
     en: 'Two memberships of one customer in one group overlap. The longer one moves.',
     detail: { cs: 'Přenese se řádek {row}.', en: 'Row {row} moves.' },
+  },
+  MEMBERSHIP_GROUP_HELD: {
+    cs: 'Zákazník už v těchto dnech skupinu tohoto členství má. Členství se přenese, druhý záznam ve skupině nevznikne.',
+    en: "The customer already holds this membership's group on these days. The membership moves, with no second row in the group.",
+  },
+  HOLDING_PRODUCT_KIND: {
+    cs: 'Tento řádek odkazuje na produkt jiného druhu. Opravte product_id, nebo druh produktu.',
+    en: 'This row names a product of another kind. Correct product_id, or the kind of the product.',
+  },
+  VOUCHER_CODE_REPEATED: {
+    cs: 'Stejný kód poukazu je tu dvakrát. Velikost písmen, mezery a pomlčky se nepočítají. Jeden z nich musí pryč.',
+    en: 'One voucher code is here twice. Case, spaces and dashes do not count. One of them must go.',
   },
   BOOKING_OVERLAP: {
     cs: 'Dvě budoucí rezervace stejného kurtu se překrývají. Jedna z nich musí pryč, jinak by platila obě.',
@@ -284,6 +300,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
   DELETED_CUSTOMER_KEPT: {
     cs: 'Tento zákazník v exportu už není. Zůstane tady, jak je.',
     en: 'This customer is no longer in the export. They stay here as they are.',
+  },
+  DELETED_MEMBERSHIP_KEPT: {
+    cs: 'Toto členství v exportu už není. Zůstane tady, jak je, do svého konce.',
+    en: 'This membership is no longer in the export. It stays here as it is, until it ends.',
   },
   DELETED_MONEY_ROW: {
     cs: 'Tato částka v exportu už není, ale tady je otevřená. Vyřešte ji ručně.',

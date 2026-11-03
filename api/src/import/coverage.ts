@@ -21,7 +21,7 @@ interface ImportCoverageRow {
   until: string | null
 }
 
-const LEDGER_ALSO = ['debts', 'gift_vouchers', 'bookings']
+const LEDGER_ALSO = ['debts', 'gift_vouchers', 'passes', 'bookings']
 
 const importable = (
   table: string,

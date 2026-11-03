@@ -212,21 +212,30 @@ Column | Type | Required | Description
 
 ## products.csv
 
-Passes, memberships and gift vouchers on offer. Optional file. A bad row stops the import. This version cannot load it yet.
+Passes, memberships and gift vouchers on offer. A pass for several activities has several rows with one id. Optional file. A bad row stops the import. One id may span several rows.
 
 Column | Type | Required | Description
 --- | --- | --- | ---
 `id` | text up to 200 characters | yes | The row's id in your system.
 `kind` | one of `pass`, `membership`, `gift_voucher` | yes | Kind.
 `name` | text up to 100 characters | yes | Name.
-`price` | amount with a dot, such as `1234.50` | no | Price.
+`price` | amount with a dot, such as `1234.50` | yes | Price.
 `currency` | currency code | no | Currency. When filled in, it must be the centre's.
-`vat_bp` | whole number 0 to 10000 | no | VAT in hundredths of a percent, 21% is 2100.
-`validity_days` | whole number 1 to 2147483647 | no | Validity in days.
+`vat_bp` | whole number 0 to 10000 | no | VAT in hundredths of a percent, 21% is 2100. A voucher has 0.
+`validity_months` | whole number 1 to 2147483647 | no | Validity in months: 1, 3, 6 or 12. Not for a membership.
+`valid_until_date` | date `YYYY-MM-DD` | no | Or valid until this day.
+`period_months` | whole number 1 to 2147483647 | no | Length of a membership in months.
+`group_id` | id from `customer_groups` | no | The group a membership grants.
+`horizon_days` | whole number 1 to 2147483647 | no | How many days ahead a member can book.
+`free_activity_id` | id from `activities` | no | The activity of a membership's free hours.
+`free_minutes_per_period` | whole number 1 to 2147483647 | no | Free minutes per membership period.
+`activity_id` | id from `activities` | no | The activity of a pass.
+`uses` | whole number 1 to 2147483647 | no | How many uses for that activity.
+`minutes_per_use` | whole number 1 to 2147483647 | no | Minutes per use. Empty: the activity's shortest length.
 
 ## discount_codes.csv
 
-Discount codes with their remaining uses. Optional file. A bad row may be skipped once you confirm it. This version cannot load it yet.
+Discount codes with their remaining uses. Optional file. A bad row may be skipped once you confirm it.
 
 Column | Type | Required | Description
 --- | --- | --- | ---
@@ -235,9 +244,11 @@ Column | Type | Required | Description
 `percent_bp` | whole number 0 to 10000 | no | Discount in hundredths of a percent.
 `amount` | amount with a dot, such as `1234.50` | no | Discount in money.
 `currency` | currency code | no | Currency. When filled in, it must be the centre's.
+`activity_id` | id from `activities` | no | For this activity only.
 `valid_from` | date `YYYY-MM-DD` | no | Valid from.
 `valid_to` | date `YYYY-MM-DD` | no | Valid to.
 `uses_remaining` | whole number 0 to 2147483647 | no | Uses remaining.
+`uses_per_customer` | whole number 1 to 2147483647 | no | How many times per customer.
 
 ## customers.csv
 
@@ -306,7 +317,7 @@ Column | Type | Required | Description
 
 ## passes.csv
 
-Customers' passes. A pass for several activities has several rows with one id. Optional file. A bad row stops the import. One id may span several rows. This version cannot load it yet.
+Customers' passes. A pass for several activities has several rows with one id. Optional file. A bad row stops the import. One id may span several rows.
 
 Column | Type | Required | Description
 --- | --- | --- | ---
@@ -324,7 +335,7 @@ Column | Type | Required | Description
 
 ## memberships.csv
 
-Customers' memberships. Optional file. A bad row stops the import. This version cannot load it yet.
+Customers' memberships. Optional file. A bad row stops the import.
 
 Column | Type | Required | Description
 --- | --- | --- | ---
@@ -332,11 +343,11 @@ Column | Type | Required | Description
 `product_id` | id from `products` | yes | Product id from products.
 `customer_id` | id from `customers` | yes | Customer id from customers.
 `valid_from` | date `YYYY-MM-DD` | yes | Valid from.
-`valid_until` | date `YYYY-MM-DD` | no | Valid until.
+`valid_until` | date `YYYY-MM-DD` | yes | Valid until.
 
 ## gift_vouchers.csv
 
-Gift vouchers. The code is secret: after the check only its hash and last four characters remain. Optional file. A bad row stops the import. This version cannot load it yet.
+Gift vouchers. The code is secret: after the check only its hash and last four characters remain. Optional file. A bad row stops the import.
 
 Column | Type | Required | Description
 --- | --- | --- | ---

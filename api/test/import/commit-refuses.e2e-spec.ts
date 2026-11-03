@@ -61,11 +61,11 @@ describe('Commit: what it refuses', () => {
     const centre = await freshCentre(db)
     const input = await prepared(centre, {
       customers: ONE,
-      products: csv('id,kind,name,price,currency,vat_bp,validity_days', 'P,pass,Permanentka,100.00,,2100,30'),
+      persons: csv('id,customer_id,first_name,last_name', 'O,K,Malý,Modelový'),
     })
     await expect(harness.commit(input)).rejects.toMatchObject({
       code: 'FILE_NOT_LOADABLE_YET',
-      message: 'This export has products, and this release cannot load it yet.',
+      message: 'This export has persons, and this release cannot load it yet.',
     })
     await expectNothingWritten(centre.id)
   }, 60_000)

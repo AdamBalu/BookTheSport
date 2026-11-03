@@ -270,10 +270,10 @@ describe('The import check', () => {
     it('voucher codes absent from staging after check', async () => {
       const { rows } = await run(remember(fixtureCopy()))
       const vouchers = rows.filter((candidate) => candidate.file === 'gift_vouchers')
-      expect(vouchers.length).toBe(10)
+      expect(vouchers.length).toBe(12)
       expect(JSON.stringify(vouchers)).not.toContain('FAKE-POUKAZ')
-      expect(vouchers[0]?.normalized?.code_hash).toMatch(/^[0-9a-f]{64}$/)
-      expect(vouchers[0]?.normalized?.code_last4).toBe('4601')
+      expect(row(rows, 'gift_vouchers', 'V-1').normalized?.code_hash).toMatch(/^[0-9a-f]{64}$/)
+      expect(row(rows, 'gift_vouchers', 'V-1').normalized?.code_last4).toBe('4601')
     }, 120_000)
 
     it('a second check still knows the code by its hash', async () => {
@@ -785,26 +785,6 @@ describe('The import check', () => {
         )
         expect(row(second.rows, 'activities', 'S')).toMatchObject({ plan: 'unchanged' })
         expect(codesOf(row(second.rows, 'activities', 'S'))).toEqual(['CONFIG_OURS_WINS'])
-      })
-
-      // Credit and debts have their delta rule (money.e2e-spec). I16 replaces this for vouchers and passes.
-      it('a changed voucher with a ref blocks until its card allows a delta', async () => {
-        const money = () =>
-          small({
-            customers: customers({ id: 'K1', last_name: 'A' }),
-            products: 'id,kind,name,price,vat_bp\nP1,gift_voucher,Poukaz,100.00,2100\n',
-            gift_vouchers: 'id,product_id,code,face_value,remaining_value\nV1,P1,KOD-1,100.00,50.00\n',
-          })
-        const first = await run(money())
-        const sourceId = await sourceIdOf(first.batchId)
-        await plantRef(sourceId, first.batchId, {
-          entityType: 'gift_voucher',
-          externalId: 'V1',
-          entityId: PEOPLE_IDS.jihCustomer,
-          checksum: 'old',
-        })
-        const second = await run(money())
-        expect(codesOf(row(second.rows, 'gift_vouchers', 'V1'))).toContain('MONEY_CHANGED_AFTER_LOAD')
       })
 
       it('a ref missing from a full export is reported; a partial export infers nothing', async () => {

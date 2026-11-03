@@ -1,6 +1,6 @@
 import { ActorKind, LedgerTransactionKind } from '../../../generated/prisma'
 import type { TenantTx } from '../settlement/settlement.port'
-import { adjustmentEntries, chargeEntries, EntryDraft, LedgerPosting, postLedger } from './posting'
+import { AccountRef, adjustmentEntries, chargeEntries, EntryDraft, LedgerPosting, postLedger } from './posting'
 
 /*
  * Data migration design §7.2, plan P7: what is open at the cutover enters the ledger, and nothing earlier. Pure builders of
@@ -109,6 +109,25 @@ export const openingDebtPosting = (
       ...(debt.bookingId === null ? {} : { bookingId: debt.bookingId }),
     },
     { account: { kind: 'system', system: 'migration_equity' }, amountMinor: 0 - amountMinor },
+  ],
+})
+
+/**
+ * Design §7.2, passes design §9.5: what a voucher or a pass with value still holds at the cutover, Dr `migration_equity`, Cr the
+ * holding's own account, so a later use behaves exactly as a sold one's. Negative is a delta down, and it reaches only an account
+ * holding nothing but opening entries (§5.3), so the "never past zero" guard can't fire.
+ */
+export const openingHoldingPosting = (
+  holding: Extract<AccountRef, { kind: 'pass' | 'gift_voucher' }>,
+  amountMinor: number,
+  occurredAt: Date,
+): LedgerPosting => ({
+  kind: LedgerTransactionKind.opening_balance,
+  actor: IMPORT_ACTOR,
+  occurredAt,
+  entries: [
+    { account: { kind: 'system', system: 'migration_equity' }, amountMinor },
+    { account: holding, amountMinor: 0 - amountMinor },
   ],
 })
 

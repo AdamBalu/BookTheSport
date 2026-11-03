@@ -566,6 +566,7 @@ As `test-customer`, Squash on any day a week or more ahead, up to the booking wi
 - [ ] **As the centre's staff with the app code:** the normal staff app, with "Centrum ještě není spuštěné…" above every page but Check-in. The logo leads to the page above, whose link now reads "Zpět do aplikace".
 - [ ] **Platform console:** the centre reads "Před spuštěním", the filter of the same name finds it, and its only status action is "Pozastavit".
 - [ ] **Imported data at the desk:** a profile reads "Importovaný profil · od …" under its contact line. A past imported booking's panel has "Zaplaceno ve starém systému za objednávku", the whole order's sum on each of its bookings.
+- [ ] **Imported passes and vouchers at the desk:** a customer card lists an imported pass with its uses left, and a draw or a booking by it works. A voucher from the old system works by its code, in any case. A void of either says the old system took the money. Imported products wait archived until the admin restores them.
 - [ ] **Audit log, as `test-centre-admin`:** the import's steps read in words ("Krok: Ověření zapsaných dat"), never as a raw token.
 
 ### Centrum bez rezervací ("Boulder Stěna", on `http://stena.localhost:4173`)

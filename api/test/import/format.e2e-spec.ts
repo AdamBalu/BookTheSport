@@ -107,18 +107,7 @@ describe('import format', () => {
         FORMAT_FILES.filter((file) => file.status === 'pending')
           .map((file) => file.file)
           .sort(),
-      ).toEqual(
-        [
-          'products',
-          'discount_codes',
-          'passes',
-          'memberships',
-          'gift_vouchers',
-          'persons',
-          'booking_participants',
-          'due_parts',
-        ].sort(),
-      )
+      ).toEqual(['persons', 'booking_participants', 'due_parts'].sort())
       expect(FORMAT_FILES.filter((file) => (file.status === 'pending') !== (file.waitsFor !== null))).toEqual([])
     })
 

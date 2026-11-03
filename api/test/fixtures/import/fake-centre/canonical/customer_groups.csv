@@ -1,5 +1,6 @@
 id,name,sort_order,join_rule,validity_kind,valid_until_date,valid_until_month_day
 G-CLEN,Členové klubu,1,manual,permanent,,
+G-ROCNI,Roční členové,4,membership,permanent,,
 G-STUDENT,Studenti,2,desk_verified,yearly,,930
 G-SENIOR,Senioři,3,desk_verified,permanent,,
 G-ARCHIV,Oddíl 2019 (ukončeno),4,manual,until_date,2019-12-31,

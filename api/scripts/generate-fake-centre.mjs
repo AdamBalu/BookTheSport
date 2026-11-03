@@ -230,7 +230,12 @@ const SPEC = [
       c('id', 'Kód'),
       c('name', 'Skupina'),
       num('sort_order', 'Pořadí'),
-      mapped('join_rule', 'Přijetí', { Sama: 'automatic', Ručně: 'manual', 'Na recepci': 'desk_verified' }),
+      mapped('join_rule', 'Přijetí', {
+        Sama: 'automatic',
+        Ručně: 'manual',
+        'Na recepci': 'desk_verified',
+        Členství: 'membership',
+      }),
       mapped('validity_kind', 'Platnost', { Trvale: 'permanent', Ročně: 'yearly', 'Do data': 'until_date' }),
       date('valid_until_date', 'Platí do'),
       num('valid_until_month_day', 'Den v roce'),
@@ -279,7 +284,12 @@ const SPEC = [
       money('price', 'Cena'),
       fixed('currency', 'CZK'),
       num('vat_bp', 'DPH (setiny %)'),
-      num('validity_days', 'Platnost (dny)'),
+      num('validity_months', 'Platnost (měsíce)'),
+      num('period_months', 'Délka členství (měsíce)'),
+      c('group_id', 'Skupina'),
+      c('activity_id', 'Sport'),
+      num('uses', 'Vstupů'),
+      num('minutes_per_use', 'Minut na vstup'),
     ],
   },
   {
@@ -356,6 +366,7 @@ const SPEC = [
       c('uses_total', 'Vstupů'),
       c('uses_remaining', 'Zbývá'),
       c('minutes_per_use', 'Minut na vstup'),
+      money('value_per_use', 'Hodnota vstupu'),
     ],
   },
   {
@@ -681,6 +692,7 @@ const config = () => {
   )
   model.customer_groups.push(
     { id: 'G-CLEN', name: 'Členové klubu', sort_order: '1', join_rule: 'manual', validity_kind: 'permanent' },
+    { id: 'G-ROCNI', name: 'Roční členové', sort_order: '4', join_rule: 'membership', validity_kind: 'permanent' },
     {
       id: 'G-STUDENT',
       name: 'Studenti',
@@ -737,28 +749,46 @@ const config = () => {
       minutes_per_card: '60',
     })
   }
+  const pass10 = {
+    id: 'PR-10',
+    kind: 'pass',
+    name: 'Permanentka 10 vstupů',
+    price: '2600.00',
+    vat_bp: '2100',
+    validity_months: '12',
+    uses: '10',
+    minutes_per_use: '60',
+  }
   model.products.push(
+    { ...pass10, activity_id: 'TENIS' },
+    { ...pass10, activity_id: 'SQUASH' },
     {
-      id: 'PR-10',
-      kind: 'pass',
-      name: 'Permanentka 10 vstupů',
-      price: '2600.00',
+      id: 'PR-CLEN',
+      kind: 'membership',
+      name: 'Členství na rok',
+      price: '1500.00',
       vat_bp: '2100',
-      validity_days: '365',
+      period_months: '12',
+      group_id: 'G-ROCNI',
     },
-    { id: 'PR-CLEN', kind: 'membership', name: 'Členství na rok', price: '1500.00', vat_bp: '2100' },
     { id: 'PR-POUKAZ', kind: 'gift_voucher', name: 'Dárkový poukaz', price: '1000.00', vat_bp: '0' },
   )
-  model.discount_codes.push(
-    {
-      id: 'DC-1',
-      code: 'FAKE-JARO-2030',
-      percent_bp: '1000',
-      valid_from: '2030-03-01',
-      valid_to: '2030-05-31',
-      uses_remaining: '40',
-    },
+  model.discount_codes.push({
+    id: 'DC-1',
+    code: 'FAKE-JARO-2030',
+    percent_bp: '1000',
+    valid_from: '2030-03-01',
+    valid_to: '2030-05-31',
+    uses_remaining: '40',
+  })
+  addDefect(
+    'discount_codes',
     { id: 'DC-2', code: 'FAKE-KLUB', percent_bp: '500', uses_remaining: '12' },
+    'DISCOUNT_CODE_SHORT',
+    'warning',
+    'check',
+    'code',
+    'Shorter than what we generate: it loads as it is.',
   )
 }
 
@@ -1110,11 +1140,12 @@ const holdings = () => {
       minutes_per_use: '60',
       ...extra,
     })
+  // Half of them with a value, as a pass the old system put a price per entry on: the other half posts nothing (passes design §9.5).
   for (let i = 1; i <= 25; i += 1) {
-    pass(`PS-${i}`, clean[i * 3].id, 'TENIS')
+    pass(`PS-${i}`, clean[i * 3].id, 'TENIS', i % 2 === 0 ? { value_per_use: '260.00' } : {})
   }
-  pass('PS-DVA-SPORTY', clean[90].id, 'TENIS', { uses_remaining: '4' })
-  pass('PS-DVA-SPORTY', clean[90].id, 'SQUASH', { uses_remaining: '4' })
+  pass('PS-DVA-SPORTY', clean[90].id, 'TENIS', { uses_remaining: '4', value_per_use: '130.00' })
+  pass('PS-DVA-SPORTY', clean[90].id, 'SQUASH', { uses_remaining: '4', value_per_use: '130.00' })
   addCase('A pass over two activities', 'passes', { id: 'PS-DVA-SPORTY' }, 'One id on two rows.')
   pass('PS-VSE', 'K-VSE', 'TENIS', { uses_remaining: '6' })
   addDefect(
@@ -1167,6 +1198,22 @@ const holdings = () => {
     'uses_total',
     'A pass of no entries.',
   )
+  addDefect(
+    'passes',
+    {
+      id: 'PS-JINY-PRODUKT',
+      product_id: 'PR-CLEN',
+      customer_id: clean[94].id,
+      activity_id: 'TENIS',
+      valid_from: '2029-10-01',
+      uses_remaining: '3',
+    },
+    'HOLDING_PRODUCT_KIND',
+    'blocker',
+    'check',
+    'product_id',
+    'A pass on a membership product.',
+  )
   for (let i = 1; i <= 15; i += 1) {
     model.memberships.push({
       id: `M-${i}`,
@@ -1183,6 +1230,35 @@ const holdings = () => {
     valid_from: '2029-09-01',
     valid_until: '2030-08-31',
   })
+  addDefect(
+    'memberships',
+    {
+      id: 'M-PREKRYV',
+      product_id: 'PR-CLEN',
+      customer_id: clean[5].id,
+      valid_from: '2030-01-01',
+      valid_until: '2030-12-31',
+    },
+    'MEMBERSHIP_GROUP_HELD',
+    'warning',
+    'check',
+    'valid_from',
+    'M-1 holds the group on these days: the membership loads, with no second group row.',
+  )
+  for (const [id, code] of [
+    ['V-DVOJ-1', 'FAKE-DVOJ-0001'],
+    ['V-DVOJ-2', 'fake dvoj 0001'],
+  ]) {
+    addDefect(
+      'gift_vouchers',
+      { id, product_id: 'PR-POUKAZ', code, face_value: '500.00', remaining_value: '500.00' },
+      'VOUCHER_CODE_REPEATED',
+      'blocker',
+      'check',
+      'code',
+      'One code, as the gate hashes it, on two vouchers.',
+    )
+  }
   for (let i = 1; i <= 10; i += 1) {
     const face = pick(['500.00', '1000.00', '2000.00'])
     model.gift_vouchers.push({

@@ -23,6 +23,8 @@ const LINE_AMOUNT_MAX = 100_000_000
 export const PDF_BYTES_MAX = 20 * 1024 * 1024
 /** Where `stage` keeps a PDF: `StoredImportFile.name`, for a plain file name of the `pdf_file` column. */
 const PDF_STORE_PREFIX = 'billing_pdfs/'
+/** VOU-3: what we generate has 12 random characters. A source's shorter code loads as it is, and the report says so (passes design §9.5). */
+const DISCOUNT_CODE_SHORT_BELOW = 12
 /** What an anonymised row of the source may not bring along (design §10.3). */
 const PERSONAL_COLUMNS = ['first_name', 'last_name', 'email', 'phone', 'date_of_birth', 'blocked_at', 'block_reason']
 
@@ -211,6 +213,12 @@ const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx
   },
   billing_documents: (_file, row, ctx) => {
     billingDocumentRules(row, ctx)
+  },
+  discount_codes: (_file, row) => {
+    const { code } = row.normalized
+    if (typeof code === 'string' && code.replace(/[\s-]/g, '').length < DISCOUNT_CODE_SHORT_BELOW) {
+      row.problems.push({ code: 'DISCOUNT_CODE_SHORT', column: 'code', severity: 'warning' })
+    }
   },
   past_payments: (_file, row) => {
     if (row.normalized.order_id === undefined && row.normalized.booking_id === undefined) {

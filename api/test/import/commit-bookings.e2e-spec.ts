@@ -473,8 +473,8 @@ describe('Commit: bookings, visits and past payments', () => {
       })
       const { unbalanced, equity } = (await ledgerOf(centre)) ?? { unbalanced: -1, equity: -1 }
       expect(unbalanced).toBe(0)
-      // What the fixture's credit and debts add: 22 135,50 Kč of credit less 5 950 Kč of debts (design §7.2).
-      expect(equity).toBe(settled + 2_213_550 - 595_000)
+      // What the fixture's credit, debts and holdings add: credit less debts (design §7.2), its vouchers and its passes' value (passes design §9.5).
+      expect(equity).toBe(settled + 2_213_550 - 595_000 + 625_000 + 1_326_000)
       expect(equity).toBeGreaterThan(0)
     }, 300_000)
   })

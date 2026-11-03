@@ -1,1 +1,1 @@
-id,kind,name,price,currency,vat_bp,validity_days
+id,kind,name,price,currency,vat_bp,validity_months,valid_until_date,period_months,group_id,horizon_days,free_activity_id,free_minutes_per_period,activity_id,uses,minutes_per_use

@@ -57,10 +57,10 @@ const EVERY_FILE = {
     booking('B-CANCELLED', '2029-03-03', 'cancelled', '100.00', '0.00'),
   ),
   products: csv(
-    'id,kind,name,price,currency,vat_bp,validity_days',
-    'PR-PASS,pass,Deset vstupů,2600.00,CZK,2100,365',
-    'PR-MEMBER,membership,Členství,1000.00,CZK,2100,365',
-    'PR-VOUCHER,gift_voucher,Poukaz,1000.00,CZK,2100,365',
+    'id,kind,name,price,currency,vat_bp,validity_months,period_months,group_id,activity_id,uses',
+    'PR-PASS,pass,Deset vstupů,2600.00,CZK,2100,12,,,A,10',
+    'PR-MEMBER,membership,Členství,1000.00,CZK,2100,,12,G-MEMBER,,',
+    'PR-VOUCHER,gift_voucher,Poukaz,1000.00,CZK,0,12,,,,',
   ),
   passes: csv(
     'id,product_id,customer_id,activity_id,valid_from,valid_until,uses_total,uses_remaining,minutes_per_use',
@@ -72,7 +72,7 @@ const EVERY_FILE = {
   memberships: csv(
     'id,product_id,customer_id,valid_from,valid_until',
     'M-LIVE,PR-MEMBER,K1,2029-09-01,2030-08-31',
-    'M-OPEN,PR-MEMBER,K2,2029-09-01,',
+    'M-OPEN,PR-MEMBER,K2,2029-09-01,2031-08-31',
     'M-ENDED,PR-MEMBER,K3,2029-09-01,2029-12-31',
   ),
   gift_vouchers: csv(
@@ -107,6 +107,7 @@ const EVERY_FILE = {
     'id,name,sort_order,join_rule,validity_kind,valid_until_date,valid_until_month_day',
     'G-DOC,Studenti,1,desk_verified,document,,',
     'G-OTHER,Klub,2,manual,permanent,,',
+    'G-MEMBER,Členové,3,membership,permanent,,',
   ),
   group_memberships: csv(
     'customer_id,group_id,valid_from,valid_until',

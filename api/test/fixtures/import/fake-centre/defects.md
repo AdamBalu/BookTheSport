@@ -23,6 +23,7 @@ Removing every row with severity `blocker` or `skip` in layers `format` and `che
 | TIME_INVALID | skip | format | opening_hours | 9 | OH-BAD-1 | opens_at | An hour the clock does not have. |
 | TIME_INVALID | skip | format | opening_hours | 9 | OH-BAD-1 | closes_at | The same row: both times are unreadable. |
 | INT_OUT_OF_RANGE | skip | format | opening_hours | 10 | OH-BAD-2 | weekday | A week has seven days. |
+| DISCOUNT_CODE_SHORT | warning | check | discount_codes | 2 | DC-2 | code | Shorter than what we generate: it loads as it is. |
 | EMAIL_SHARED_DIFFERENT_NAMES | warning | check | customers | 301 | K-RODINA-1 | email | A family mailbox. The first row has the latest visit and keeps it. |
 | EMAIL_SHARED_DIFFERENT_NAMES | warning | check | customers | 302 | K-RODINA-2 | email | A family mailbox. The first row has the latest visit and keeps it. |
 | ROW_ERASED_HERE | none | live | customers | 307 | K-SMAZANA |  | Erased here between two runs: erase the profile, re-run, and it stays erased. |
@@ -47,6 +48,10 @@ Removing every row with severity `blocker` or `skip` in layers `format` and `che
 | PASS_REMAINING_ABOVE_TOTAL | blocker | check | passes | 29 | PS-MOC | uses_remaining | More left than it ever held. |
 | INT_INVALID | blocker | format | passes | 30 | PS-SLOVY | uses_remaining | A word, not a number. |
 | INT_OUT_OF_RANGE | blocker | format | passes | 31 | PS-NULA | uses_total | A pass of no entries. |
+| HOLDING_PRODUCT_KIND | blocker | check | passes | 32 | PS-JINY-PRODUKT | product_id | A pass on a membership product. |
+| MEMBERSHIP_GROUP_HELD | warning | check | memberships | 17 | M-PREKRYV | valid_from | M-1 holds the group on these days: the membership loads, with no second group row. |
+| VOUCHER_CODE_REPEATED | blocker | check | gift_vouchers | 1 | V-DVOJ-1 | code | One code, as the gate hashes it, on two vouchers. |
+| VOUCHER_CODE_REPEATED | blocker | check | gift_vouchers | 2 | V-DVOJ-2 | code | One code, as the gate hashes it, on two vouchers. |
 | LOCAL_TIME_MISSING | blocker | check | bookings | 3012 | B-LETNI-CAS | starts_at | Design §3.1: 02:30 does not exist that night. |
 | LOCAL_TIME_AMBIGUOUS | warning | check | bookings | 3013 | B-ZIMNI-CAS | starts_at | Design §3.1: 02:30 happens twice that night; the first is taken. |
 | BOOKING_OVERLAP | blocker | check | bookings | 3014 | B-PREKRYV-1 | starts_at | Overlaps B-PREKRYV-2. |

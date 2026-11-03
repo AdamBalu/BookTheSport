@@ -85,7 +85,7 @@ describe('Commit: configuration', () => {
         expect(addOns).toHaveLength(3)
         expect(addOns.every((row) => row.archivedAt !== null)).toBe(true)
         const groups = await tx.customerGroup.findMany({ where: { ...where, joinRule: { not: 'automatic' } } })
-        expect(groups).toHaveLength(4)
+        expect(groups).toHaveLength(5)
         expect(groups.every((row) => row.archivedAt !== null)).toBe(true)
         const lists = await tx.priceList.findMany({
           where,

@@ -36,4 +36,4 @@ export function generateVoucherCode(): string {
 export const printedVoucherCode = (code: string): string => code.replace(/(.{4})(?=.)/g, '$1 ')
 
 /** The column `GiftVoucher.codeLast4`. */
-export const voucherCodeLast4 = (code: string): string => code.slice(-LAST_LENGTH)
+export const voucherCodeLast4 = (code: string): string => normalised(code).slice(-LAST_LENGTH)

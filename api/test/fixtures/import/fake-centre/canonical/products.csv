@@ -1,4 +1,5 @@
-id,kind,name,price,currency,vat_bp,validity_days
-PR-10,pass,Permanentka 10 vstupů,2600.00,CZK,2100,365
-PR-CLEN,membership,Členství na rok,1500.00,CZK,2100,
-PR-POUKAZ,gift_voucher,Dárkový poukaz,1000.00,CZK,0,
+id,kind,name,price,currency,vat_bp,validity_months,period_months,group_id,activity_id,uses,minutes_per_use
+PR-10,pass,Permanentka 10 vstupů,2600.00,CZK,2100,12,,,TENIS,10,60
+PR-10,pass,Permanentka 10 vstupů,2600.00,CZK,2100,12,,,SQUASH,10,60
+PR-CLEN,membership,Členství na rok,1500.00,CZK,2100,,12,G-ROCNI,,,
+PR-POUKAZ,gift_voucher,Dárkový poukaz,1000.00,CZK,0,,,,,,

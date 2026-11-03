@@ -16,6 +16,7 @@ export type CheckCode =
   | 'CONSENT_WITHOUT_DATE'
   | 'PASS_REMAINING_ABOVE_TOTAL'
   | 'PAYMENT_WITHOUT_TARGET'
+  | 'DISCOUNT_CODE_SHORT'
   | 'PDF_NOT_FOUND'
   | 'PDF_TOO_LARGE'
   | 'PDF_INVALID'
@@ -46,6 +47,9 @@ export type CheckCode =
   | 'BOOKING_OVERLAP'
   | 'ORDER_OF_TWO_CUSTOMERS'
   | 'DEBT_BOOKING_INVALID'
+  | 'HOLDING_PRODUCT_KIND'
+  | 'VOUCHER_CODE_REPEATED'
+  | 'MEMBERSHIP_GROUP_HELD'
   // Against what is live (plan M8, design §5.3, §5.4, §8.1).
   | 'CUSTOMER_NUMBER_TAKEN'
   | 'BOOKING_OVERLAP_LIVE'
@@ -58,6 +62,7 @@ export type CheckCode =
   | 'MONEY_CHANGED_AFTER_LOAD'
   | 'DELETED_BOOKING_CANCELLED'
   | 'DELETED_CUSTOMER_KEPT'
+  | 'DELETED_MEMBERSHIP_KEPT'
   | 'DELETED_MONEY_ROW'
   // An e-mail someone erased here held, on a row that isn't known to be them (design §10.3).
   | 'ERASED_EMAIL_DROPPED'

@@ -358,7 +358,8 @@
           "map": {
             "Sama": "automatic",
             "Ručně": "manual",
-            "Na recepci": "desk_verified"
+            "Na recepci": "desk_verified",
+            "Členství": "membership"
           }
         },
         "validity_kind": {
@@ -500,8 +501,23 @@
         "vat_bp": {
           "from": "DPH (setiny %)"
         },
-        "validity_days": {
-          "from": "Platnost (dny)"
+        "validity_months": {
+          "from": "Platnost (měsíce)"
+        },
+        "period_months": {
+          "from": "Délka členství (měsíce)"
+        },
+        "group_id": {
+          "from": "Skupina"
+        },
+        "activity_id": {
+          "from": "Sport"
+        },
+        "uses": {
+          "from": "Vstupů"
+        },
+        "minutes_per_use": {
+          "from": "Minut na vstup"
         }
       }
     },
@@ -696,6 +712,9 @@
         },
         "minutes_per_use": {
           "from": "Minut na vstup"
+        },
+        "value_per_use": {
+          "from": "Hodnota vstupu"
         }
       }
     },

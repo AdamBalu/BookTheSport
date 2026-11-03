@@ -212,21 +212,30 @@ Sloupec | Typ | Povinný | Popis
 
 ## products.csv
 
-Permanentky, členství a dárkové poukazy v nabídce. Nepovinný soubor. Vadný řádek zastaví import. Tato verze ho zatím nedokáže nahrát.
+Permanentky, členství a dárkové poukazy v nabídce. Permanentka na víc aktivit má víc řádků se stejným ID. Nepovinný soubor. Vadný řádek zastaví import. Jedno ID může mít víc řádků.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---
 `id` | text do 200 znaků | ano | Vaše vlastní ID řádku.
 `kind` | jedna z hodnot `pass`, `membership`, `gift_voucher` | ano | Druh.
 `name` | text do 100 znaků | ano | Název.
-`price` | částka s tečkou, například `1234.50` | ne | Cena.
+`price` | částka s tečkou, například `1234.50` | ano | Cena.
 `currency` | kód měny | ne | Měna. Pokud je vyplněná, musí to být měna centra.
-`vat_bp` | celé číslo 0 až 10000 | ne | DPH v setinách procenta, 21 % je 2100.
-`validity_days` | celé číslo 1 až 2147483647 | ne | Platnost ve dnech.
+`vat_bp` | celé číslo 0 až 10000 | ne | DPH v setinách procenta, 21 % je 2100. Poukaz má 0.
+`validity_months` | celé číslo 1 až 2147483647 | ne | Platnost v měsících: 1, 3, 6 nebo 12. Ne u členství.
+`valid_until_date` | datum `YYYY-MM-DD` | ne | Nebo platí do tohoto dne.
+`period_months` | celé číslo 1 až 2147483647 | ne | Délka členství v měsících.
+`group_id` | ID ze souboru `customer_groups` | ne | Skupina, kterou členství dává.
+`horizon_days` | celé číslo 1 až 2147483647 | ne | O kolik dní dopředu člen rezervuje.
+`free_activity_id` | ID ze souboru `activities` | ne | Aktivita volných hodin členství.
+`free_minutes_per_period` | celé číslo 1 až 2147483647 | ne | Volné minuty za období členství.
+`activity_id` | ID ze souboru `activities` | ne | Aktivita permanentky.
+`uses` | celé číslo 1 až 2147483647 | ne | Kolik vstupů na tu aktivitu.
+`minutes_per_use` | celé číslo 1 až 2147483647 | ne | Minut na jeden vstup. Prázdné: nejkratší délka aktivity.
 
 ## discount_codes.csv
 
-Slevové kódy se zbývajícím počtem použití. Nepovinný soubor. Vadný řádek se může přeskočit, když to potvrdíte. Tato verze ho zatím nedokáže nahrát.
+Slevové kódy se zbývajícím počtem použití. Nepovinný soubor. Vadný řádek se může přeskočit, když to potvrdíte.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---
@@ -235,9 +244,11 @@ Sloupec | Typ | Povinný | Popis
 `percent_bp` | celé číslo 0 až 10000 | ne | Sleva v setinách procenta.
 `amount` | částka s tečkou, například `1234.50` | ne | Sleva v penězích.
 `currency` | kód měny | ne | Měna. Pokud je vyplněná, musí to být měna centra.
+`activity_id` | ID ze souboru `activities` | ne | Jen na tuto aktivitu.
 `valid_from` | datum `YYYY-MM-DD` | ne | Platí od.
 `valid_to` | datum `YYYY-MM-DD` | ne | Platí do.
 `uses_remaining` | celé číslo 0 až 2147483647 | ne | Kolik použití zbývá.
+`uses_per_customer` | celé číslo 1 až 2147483647 | ne | Kolikrát na zákazníka.
 
 ## customers.csv
 
@@ -306,7 +317,7 @@ Sloupec | Typ | Povinný | Popis
 
 ## passes.csv
 
-Permanentky zákazníků. Permanentka na víc aktivit má víc řádků se stejným ID. Nepovinný soubor. Vadný řádek zastaví import. Jedno ID může mít víc řádků. Tato verze ho zatím nedokáže nahrát.
+Permanentky zákazníků. Permanentka na víc aktivit má víc řádků se stejným ID. Nepovinný soubor. Vadný řádek zastaví import. Jedno ID může mít víc řádků.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---
@@ -324,7 +335,7 @@ Sloupec | Typ | Povinný | Popis
 
 ## memberships.csv
 
-Členství zákazníků. Nepovinný soubor. Vadný řádek zastaví import. Tato verze ho zatím nedokáže nahrát.
+Členství zákazníků. Nepovinný soubor. Vadný řádek zastaví import.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---
@@ -332,11 +343,11 @@ Sloupec | Typ | Povinný | Popis
 `product_id` | ID ze souboru `products` | ano | ID produktu ze souboru products.
 `customer_id` | ID ze souboru `customers` | ano | ID zákazníka ze souboru customers.
 `valid_from` | datum `YYYY-MM-DD` | ano | Platí od.
-`valid_until` | datum `YYYY-MM-DD` | ne | Platí do.
+`valid_until` | datum `YYYY-MM-DD` | ano | Platí do.
 
 ## gift_vouchers.csv
 
-Dárkové poukazy. Kód je tajný, po kontrole zůstane jen jeho otisk a poslední čtyři znaky. Nepovinný soubor. Vadný řádek zastaví import. Tato verze ho zatím nedokáže nahrát.
+Dárkové poukazy. Kód je tajný, po kontrole zůstane jen jeho otisk a poslední čtyři znaky. Nepovinný soubor. Vadný řádek zastaví import.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---

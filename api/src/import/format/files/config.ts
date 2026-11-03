@@ -84,8 +84,6 @@ const configFile = (
   columns,
 })
 
-const PENDING_ON_PASSES = { status: 'pending', waitsFor: 'passes' } as const
-
 /** Stage A of design §3.3: what the rest refers to. A row with no ref adopts the live row of the same natural key. */
 export const CONFIG_FILES: readonly FormatFile[] = [
   configFile(
@@ -437,53 +435,83 @@ export const CONFIG_FILES: readonly FormatFile[] = [
       required('minutes_per_card', POSITIVE, 'Kolik minut pokryje jedna karta.', 'Minutes one card covers.'),
     ],
   ),
-  {
-    ...configFile(
-      'products',
-      'product',
-      'M',
-      ['kind', 'name'],
-      false,
-      {
-        cs: 'Permanentky, členství a dárkové poukazy v nabídce.',
-        en: 'Passes, memberships and gift vouchers on offer.',
-      },
-      [
-        idColumn(),
-        required('kind', oneOf('pass', 'membership', 'gift_voucher'), 'Druh.', 'Kind.'),
-        nameColumn(),
-        optional('price', MONEY, 'Cena.', 'Price.'),
-        currencyColumn(),
-        optional(
-          'vat_bp',
-          BASIS_POINTS,
-          'DPH v setinách procenta, 21 % je 2100.',
-          'VAT in hundredths of a percent, 21% is 2100.',
-        ),
-        optional('validity_days', POSITIVE, 'Platnost ve dnech.', 'Validity in days.'),
-      ],
-    ),
-    ...PENDING_ON_PASSES,
-  },
-  {
-    ...configFile(
-      'discount_codes',
-      'discount_code',
-      'S',
-      ['code'],
-      false,
-      { cs: 'Slevové kódy se zbývajícím počtem použití.', en: 'Discount codes with their remaining uses.' },
-      [
-        idColumn(),
-        required('code', ID, 'Kód.', 'The code.'),
-        optional('percent_bp', BASIS_POINTS, 'Sleva v setinách procenta.', 'Discount in hundredths of a percent.'),
-        optional('amount', MONEY, 'Sleva v penězích.', 'Discount in money.'),
-        currencyColumn(),
-        optional('valid_from', DATE, 'Platí od.', 'Valid from.'),
-        optional('valid_to', DATE, 'Platí do.', 'Valid to.'),
-        optional('uses_remaining', WHOLE, 'Kolik použití zbývá.', 'Uses remaining.'),
-      ],
-    ),
-    ...PENDING_ON_PASSES,
-  },
+  configFile(
+    'products',
+    'product',
+    'M',
+    ['kind', 'name'],
+    true,
+    {
+      cs: 'Permanentky, členství a dárkové poukazy v nabídce. Permanentka na víc aktivit má víc řádků se stejným ID.',
+      en: 'Passes, memberships and gift vouchers on offer. A pass for several activities has several rows with one id.',
+    },
+    [
+      idColumn(),
+      required('kind', oneOf('pass', 'membership', 'gift_voucher'), 'Druh.', 'Kind.'),
+      nameColumn(),
+      required('price', MONEY, 'Cena.', 'Price.'),
+      currencyColumn(),
+      optional(
+        'vat_bp',
+        BASIS_POINTS,
+        'DPH v setinách procenta, 21 % je 2100. Poukaz má 0.',
+        'VAT in hundredths of a percent, 21% is 2100. A voucher has 0.',
+      ),
+      optional(
+        'validity_months',
+        POSITIVE,
+        'Platnost v měsících: 1, 3, 6 nebo 12. Ne u členství.',
+        'Validity in months: 1, 3, 6 or 12. Not for a membership.',
+      ),
+      optional('valid_until_date', DATE, 'Nebo platí do tohoto dne.', 'Or valid until this day.'),
+      optional('period_months', POSITIVE, 'Délka členství v měsících.', 'Length of a membership in months.'),
+      optional('group_id', ref('customer_groups'), 'Skupina, kterou členství dává.', 'The group a membership grants.'),
+      optional(
+        'horizon_days',
+        POSITIVE,
+        'O kolik dní dopředu člen rezervuje.',
+        'How many days ahead a member can book.',
+      ),
+      optional(
+        'free_activity_id',
+        ref('activities'),
+        'Aktivita volných hodin členství.',
+        "The activity of a membership's free hours.",
+      ),
+      optional(
+        'free_minutes_per_period',
+        POSITIVE,
+        'Volné minuty za období členství.',
+        'Free minutes per membership period.',
+      ),
+      optional('activity_id', ref('activities'), 'Aktivita permanentky.', 'The activity of a pass.'),
+      optional('uses', POSITIVE, 'Kolik vstupů na tu aktivitu.', 'How many uses for that activity.'),
+      optional(
+        'minutes_per_use',
+        POSITIVE,
+        'Minut na jeden vstup. Prázdné: nejkratší délka aktivity.',
+        "Minutes per use. Empty: the activity's shortest length.",
+      ),
+    ],
+  ),
+  configFile(
+    'discount_codes',
+    'discount_code',
+    'S',
+    ['code'],
+    false,
+    { cs: 'Slevové kódy se zbývajícím počtem použití.', en: 'Discount codes with their remaining uses.' },
+    [
+      idColumn(),
+      required('code', ID, 'Kód.', 'The code.'),
+      optional('percent_bp', BASIS_POINTS, 'Sleva v setinách procenta.', 'Discount in hundredths of a percent.'),
+      optional('amount', MONEY, 'Sleva v penězích.', 'Discount in money.'),
+      currencyColumn(),
+      optional('activity_id', ref('activities'), 'Jen na tuto aktivitu.', 'For this activity only.'),
+      optional('valid_from', DATE, 'Platí od.', 'Valid from.'),
+      optional('valid_to', DATE, 'Platí do.', 'Valid to.'),
+      optional('uses_remaining', WHOLE, 'Kolik použití zbývá.', 'Uses remaining.'),
+      optional('uses_per_customer', POSITIVE, 'Kolikrát na zákazníka.', 'How many times per customer.'),
+    ],
+  ),
 ]

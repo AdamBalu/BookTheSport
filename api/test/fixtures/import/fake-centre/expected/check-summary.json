@@ -1,7 +1,7 @@
 {
-  "blockers": 25,
+  "blockers": 28,
   "skips": 13,
-  "warnings": 14,
+  "warnings": 11,
   "erased": 1,
   "entities": [
     {
@@ -96,10 +96,10 @@
     },
     {
       "file": "customer_groups",
-      "rows": 4,
+      "rows": 5,
       "adopted": 0,
       "blocked": 0,
-      "created": 4,
+      "created": 5,
       "skipped": 0,
       "updated": 0,
       "unchanged": 0
@@ -126,10 +126,10 @@
     },
     {
       "file": "products",
-      "rows": 3,
+      "rows": 4,
       "adopted": 0,
       "blocked": 0,
-      "created": 3,
+      "created": 4,
       "skipped": 0,
       "updated": 0,
       "unchanged": 0
@@ -186,9 +186,9 @@
     },
     {
       "file": "passes",
-      "rows": 31,
+      "rows": 32,
       "adopted": 0,
-      "blocked": 3,
+      "blocked": 4,
       "created": 28,
       "skipped": 0,
       "updated": 0,
@@ -196,19 +196,19 @@
     },
     {
       "file": "memberships",
-      "rows": 16,
+      "rows": 17,
       "adopted": 0,
       "blocked": 0,
-      "created": 16,
+      "created": 17,
       "skipped": 0,
       "updated": 0,
       "unchanged": 0
     },
     {
       "file": "gift_vouchers",
-      "rows": 10,
+      "rows": 12,
       "adopted": 0,
-      "blocked": 0,
+      "blocked": 2,
       "created": 10,
       "skipped": 0,
       "updated": 0,

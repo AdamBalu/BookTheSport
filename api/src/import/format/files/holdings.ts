@@ -18,14 +18,14 @@ const HOLDING_BASE = {
   stage: 'C',
   importClass: 'M',
   requiredFile: false,
-  status: 'pending',
-  waitsFor: 'passes',
+  status: 'ready',
+  waitsFor: null,
 } as const
 
 const productColumn = (): FormatFile['columns'][number] =>
   required('product_id', ref('products'), 'ID produktu ze souboru products.', 'Product id from products.')
 
-/** Stage C of design §3.3, all of it loaded by the passes card (§7.7). */
+/** Stage C of design §3.3 (§7.7, passes design §9.5). */
 export const HOLDING_FILES: readonly FormatFile[] = [
   {
     ...HOLDING_BASE,
@@ -63,7 +63,7 @@ export const HOLDING_FILES: readonly FormatFile[] = [
       productColumn(),
       customerColumn(),
       required('valid_from', DATE, 'Platí od.', 'Valid from.'),
-      optional('valid_until', DATE, 'Platí do.', 'Valid until.'),
+      required('valid_until', DATE, 'Platí do.', 'Valid until.'),
     ],
   },
   {

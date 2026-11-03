@@ -33,7 +33,7 @@ const verifyTable = (lines: readonly VerifyLine[]): string[] => {
   const differing: string[] = []
   for (const line of lines) {
     const { check, file, ...numbers } = line
-    const key = check === 'counts' || check === 'not_loaded' ? `${check} ${file}` : check
+    const key = check === 'counts' ? `${check} ${file}` : check
     const sum = totals.get(key)
     totals.set(key, {
       source: (sum?.source ?? 0) + numbers.source,

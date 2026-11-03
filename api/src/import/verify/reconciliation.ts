@@ -1,6 +1,6 @@
 import { STAGING } from '../check/cross-row.sql'
 import { TenantTx } from '../db/import-db.service'
-import { CURRENCY_DECIMALS, FORMAT_FILES } from '../format/format'
+import { CURRENCY_DECIMALS } from '../format/format'
 import { Manifest } from '../format/manifest'
 import { parseMoney } from '../format/parse-money'
 import { ReconciliationCheck, VerifyLine } from '../report/sheets'
@@ -8,6 +8,7 @@ import { AMOUNT, ENDS_AT, STARTS_AT, STORED_STATUS } from '../steps/booking-mapp
 import { IMPORT_STEPS } from '../steps/import-steps'
 import { StepContext } from '../steps/step.types'
 import { cell, resolvedTarget } from '../steps/step-sql'
+import { OpeningTotals, passLines, passTotals, voucherTotals } from './holdings-lines'
 
 const LOADS = `r.plan IN ('create', 'adopt', 'update', 'unchanged')`
 const IS_KEPT = `coalesce(r.problems @> '[{"code":"BOOKING_CHANGED_KEPT"}]' OR r.problems @> '[{"code":"HISTORY_CHANGED_KEPT"}]', false)`
@@ -26,8 +27,6 @@ const IS_PAST_ROW = `${cell('status')} <> 'upcoming'`
 /** Spot check: at most this many of one kind, and this many in all. */
 const SPOT_CHECK_ALL = 20
 const SPOT_CHECK_PER_KIND = 7
-/** Design §8.4, §7.7: what `verify` says of a money file that isn't loaded yet. */
-const MONEY_FILES = ['gift_vouchers', 'passes']
 
 export interface ReconciliationInput {
   ctx: StepContext
@@ -197,21 +196,6 @@ const pastPayments = async (tx: TenantTx, { ctx }: ReconciliationInput): Promise
   return rows.flatMap((row) => [lineOf('past_payments', row.scope, row), amountLine('past_payments_amount', row)])
 }
 
-/** One money file against the opening entries it should have written, all in minor units. */
-interface OpeningTotals {
-  /** Σ the file, an erased person's rows included: what the old system said. */
-  source: bigint
-  erased: bigint
-  /** Σ the rows that load, less any this batch can't compare. */
-  expected: bigint
-  /** Σ the opening entries of those rows. */
-  found: bigint
-  /** How many accounts or due parts hold another sum than their rows. */
-  wrong: number
-  /** Σ the opening entries of the whole centre, whichever batch wrote them. */
-  allOpened: bigint
-}
-
 /**
  * Design §7.2, §8.4: credit per account, since several source ids of one person share one. Opening entries only: a spend or a merge
  * since moves the balance and never these, so they say what was loaded. An account with a ref this file doesn't name can't be
@@ -312,6 +296,7 @@ const openingMoney = async (tx: TenantTx, input: ReconciliationInput): Promise<V
   const { ctx, manifest } = input
   const credit = await creditTotals(tx, input)
   const debts = await debtTotals(tx, input)
+  const vouchers = await voucherTotals(tx, ctx)
   const erased = Number(credit.erased)
   return [
     ...openingLines(
@@ -329,21 +314,30 @@ const openingMoney = async (tx: TenantTx, input: ReconciliationInput): Promise<V
       manifest.controlTotals.totalDebts,
       ctx.currency,
     ),
+    ...openingLines(
+      { amount: 'vouchers_amount', rows: 'vouchers_per_row', control: 'vouchers_control' },
+      'gift_vouchers',
+      vouchers,
+      manifest.controlTotals.remainingVoucherValue,
+      ctx.currency,
+    ),
+    ...(await passLines(tx, ctx, manifest.controlTotals.activePasses)),
   ]
 }
 
 /**
- * Design §7.2: Σ `migration_equity` = Σ credit + Σ vouchers + Σ future settled − Σ debts, debit positive. Vouchers wait for I16.
- * The whole centre, since the account is one: a booking this batch names should hold what the file says it paid; one it doesn't
- * name, or one we kept, holds what is settled, because a later load left it so (I11). Credit and debts the same way: what the file
+ * Design §7.2, passes design §9.5: Σ `migration_equity` = Σ credit + Σ vouchers + Σ pass value + Σ future settled − Σ debts, debit
+ * positive. The whole centre, since the account is one: a booking this batch names should hold what the file says it paid; one it doesn't
+ * name, or one we kept, holds what is settled, because a later load left it so (I11). Credit, debts and holdings the same way: what the file
  * says of the rows it can compare, and the entries as they stand of everything else.
  */
 const equityIdentity = async (tx: TenantTx, input: ReconciliationInput): Promise<VerifyLine[]> => {
   const { ctx } = input
   const credit = await creditTotals(tx, input)
   const debts = await debtTotals(tx, input)
+  const opened = ({ allOpened, found, expected }: OpeningTotals): number => Number(allOpened - found + expected)
   const openedExpected =
-    Number(credit.allOpened - credit.found + credit.expected) - Number(debts.allOpened - debts.found + debts.expected)
+    opened(credit) - opened(debts) + opened(await voucherTotals(tx, ctx)) + opened(await passTotals(tx, ctx))
   const [row] = await tx.$queryRawUnsafe<{ expected: bigint; found: bigint }[]>(
     `WITH settled AS (
        SELECT e.booking_id, 0 - sum(e.amount_minor) AS minor FROM ledger_entry e
@@ -410,12 +404,6 @@ const zeroChecks = async (tx: TenantTx, { ctx, commitWindow }: ReconciliationInp
   ]
 }
 
-/** Plan I13: money this release can't load. `commit` refused any row of such a file, so its source is 0. */
-const notLoaded = (stageRows: Readonly<Record<string, number>>): VerifyLine[] =>
-  FORMAT_FILES.filter(({ file, status }) => status === 'pending' && MONEY_FILES.includes(file)).map(({ file }) =>
-    lineOf('not_loaded', file, { source: stageRows[file] ?? 0, skipped: 0, expected: 0, found: 0 }),
-  )
-
 /** Data migration design §8.4: what `verify` compares, reading live tables under RLS. Every difference must be 0. */
 export const reconcile = async (tx: TenantTx, input: ReconciliationInput): Promise<VerifyLine[]> => [
   ...(await stepLines(tx, input)),
@@ -424,7 +412,6 @@ export const reconcile = async (tx: TenantTx, input: ReconciliationInput): Promi
   ...(await futureNotInFile(tx, input)),
   ...(await pastBookings(tx, input)),
   ...(await pastPayments(tx, input)),
-  ...notLoaded(input.stageRows),
   ...(await openingMoney(tx, input)),
   ...(await equityIdentity(tx, input)),
   ...(await zeroChecks(tx, input)),
