@@ -958,6 +958,50 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
       expect(none.status).toBe(409)
     }, 180_000)
 
+    it('a pass whose court service stays archived, bookable as imported, is drawn at the desk all the same', async () => {
+      const { centre } = await load({ passes: passes(SQUASH_PASS) })
+      await open(centre)
+      const { pass } = await passOf(centre)
+      const allowanceId = pass.allowances[0]?.id ?? ''
+      // A centre that never restores what the import archived (data migration design §3.4).
+      await onCentre(centre, (tx) =>
+        tx.activity.update({ where: { id: pass.allowances[0]?.activityId }, data: { archivedAt: new Date() } }),
+      )
+      const profile = await profileOf(db, centre.id, 'K')
+      const holdings = await request(server())
+        .get(
+          centreUrl(
+            centre.slug,
+            `/${RECEPTION_PATH}/${RECEPTION_CUSTOMER_HOLDINGS_PATH.replace(`:${CUSTOMER_PARAM}`, profile.id)}`,
+          ),
+        )
+        .set(staff())
+        .expect(200)
+      expect(holdings.body.passes).toEqual([
+        expect.objectContaining({
+          id: pass.id,
+          state: 'usable',
+          allowances: [expect.objectContaining({ id: allowanceId, bookable: false, remaining: 8 })],
+        }),
+      ])
+      const drawn = await request(server())
+        .post(centreUrl(centre.slug, `/${RECEPTION_PASSES_PATH}/${pass.id}/${DRAW_PATH}`))
+        .set(staff())
+        .send({ allowanceId, uses: 1, clientRequestId: randomUUID() })
+        .expect(200)
+      expect(drawn.body.allowances).toEqual([expect.objectContaining({ id: allowanceId, remaining: 7 })])
+      const state = await passOf(centre)
+      expect(state.remaining).toEqual([7])
+      expect(state.heldMinor).toBe(VALUE_OF_PASS - 22_500)
+      await onCentre(centre, async (tx) => {
+        const activity = await tx.activity.findUniqueOrThrow({
+          where: { id: state.pass.allowances[0]?.activityId },
+          select: { bookable: true, archivedAt: true },
+        })
+        expect(activity).toEqual({ bookable: true, archivedAt: expect.any(Date) })
+      })
+    }, 180_000)
+
     it('a pass on an imported future booking: settled in full, earns the use’s value, E2', async () => {
       const { centre } = await load({
         passes: passes(SQUASH_PASS),

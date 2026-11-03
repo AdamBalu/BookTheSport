@@ -23,6 +23,7 @@ import {
   passNotApplicable,
   PassUsesService,
   remainingOf,
+  usedThroughBooking,
   validOn,
 } from '../passes/pass-uses.service'
 import { AdjustPassReqDto, DrawPassReqDto, HoldingPassDto } from './holdings.dto'
@@ -53,7 +54,7 @@ export class PassDeskService {
     if (replayed !== null) return this.holdings.getPass(replayed)
     const { pass, allowance } = await this.begin(tx, passId, body.allowanceId)
     // With Rezervace off, nothing books a court, so a customer's pass is used at the desk (centre modules design §2, 16).
-    if (allowance.activity.bookable && this.centre().modules.reservations)
+    if (usedThroughBooking(allowance.activity, this.centre().modules.reservations))
       throw new AppException(
         HttpStatus.CONFLICT,
         ErrorCodeEnum.PASS_USE_NEEDS_BOOKING,

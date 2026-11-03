@@ -4,6 +4,7 @@ import { Prisma, Product, ProductKind } from '../../../generated/prisma'
 import { LocalDate, localPartsOf, subtractMonths, toLocalDate } from '../../catalogue/availability/local-time'
 import { ProductKindEnum } from '../catalogue/products.enum'
 import { periodMonthsOf } from '../memberships/membership-dates'
+import { usedThroughBooking } from '../passes/pass-uses.service'
 import { SoldProduct } from '../sales/sold-product'
 import {
   HoldingMembershipDto,
@@ -22,7 +23,7 @@ export const HELD_PASS = {
   allowances: {
     orderBy: [{ activity: { sortOrder: 'asc' } }, { activityId: 'asc' }],
     include: {
-      activity: { select: { name: true, bookable: true } },
+      activity: { select: { name: true, bookable: true, archivedAt: true } },
       uses: { select: { delta: true, createdAt: true } },
     },
   },
@@ -57,7 +58,10 @@ export interface HoldingsClock {
   tz: string
 }
 
-/** How a pass reads now. `reservationsOn`: with Rezervace off no allowance reads bookable, and the column stays (§2, 16). */
+/**
+ * How a pass reads now. `reservationsOn`: with Rezervace off no allowance reads bookable, and the column stays (§2, 16);
+ * an archived service never does either (`usedThroughBooking`).
+ */
 interface PassExtra extends HoldingsClock {
   passBalances: Map<string, number>
   reservationsOn: boolean
@@ -169,7 +173,7 @@ export class HoldingsMapper {
       id: allowance.id,
       activityId: allowance.activityId,
       activityName: allowance.activity.name,
-      bookable: allowance.activity.bookable && reservationsOn,
+      bookable: usedThroughBooking(allowance.activity, reservationsOn),
       usesGranted: allowance.usesGranted,
       remaining: allowance.uses.reduce((sum, use) => sum + use.delta, allowance.usesGranted),
       minutesPerUse: allowance.minutesPerUse,

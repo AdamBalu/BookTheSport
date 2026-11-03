@@ -8,7 +8,13 @@ import { StaffRoleEnum } from '../../src/auth/authorization/staff-role.enum'
 import { BOOKINGS_PATH, PASS_OPTIONS_PATH, PASS_PATH, RECEPTION_PATH } from '../../src/booking/config'
 import { todayIn } from '../../src/catalogue/availability/local-time'
 import { PAYMENT_PREVIEW_PATH } from '../../src/payments/config'
-import { ADJUST_PATH, DRAW_PATH, RECEPTION_PASSES_PATH } from '../../src/products/config'
+import {
+  ADJUST_PATH,
+  CUSTOMER_PARAM,
+  DRAW_PATH,
+  RECEPTION_CUSTOMER_HOLDINGS_PATH,
+  RECEPTION_PASSES_PATH,
+} from '../../src/products/config'
 import { plantCredit } from '../sales/credit-fixtures'
 import { anonymiseProfile } from '../utils/anonymised.utils'
 import { getAuthHeader } from '../utils/auth.utils'
@@ -20,6 +26,8 @@ const ACT = CATALOGUE_IDS.activities
 const NIL = '00000000-0000-4000-8000-000000000000'
 const bookingUrl = (id: string, path: string) => centreUrl('jih', `/${RECEPTION_PATH}/${BOOKINGS_PATH}/${id}/${path}`)
 const passUrl = (id: string, path: string) => centreUrl('jih', `/${RECEPTION_PASSES_PATH}/${id}/${path}`)
+const holdingsUrl = (profileId: string) =>
+  centreUrl('jih', `/${RECEPTION_PATH}/${RECEPTION_CUSTOMER_HOLDINGS_PATH.replace(`:${CUSTOMER_PARAM}`, profileId)}`)
 
 /** Passes design §4.2, plan V7: a voucher in the payment dialog, a pass on a booking, a visit and a correction. */
 describe('Desk tenders', () => {
@@ -70,8 +78,8 @@ describe('Desk tenders', () => {
         })
         .then((row) => row.id),
     )
-  /** A pass on a service that is not booked. */
-  const saunaPass = async (data: { priceMinor?: number; uses?: number } = {}) => {
+  /** A pass on a service that is not booked, or with `bookable`, on one of its own that is. */
+  const saunaPass = async (data: { priceMinor?: number; uses?: number; bookable?: boolean } = {}) => {
     const activityId = await f.onJih(async (tx) => {
       const row = await tx.activity.create({
         data: {
@@ -83,7 +91,7 @@ describe('Desk tenders', () => {
           maxMinutes: 60,
           offeredMinutes: [30],
           horizonDays: 14,
-          bookable: false,
+          bookable: data.bookable ?? false,
         },
         select: { id: true },
       })
@@ -108,7 +116,7 @@ describe('Desk tenders', () => {
     const pass = res.body.pass as { id: string; allowances: { id: string }[] }
     const [allowance] = pass.allowances
     if (!allowance) throw new Error('A sold pass has its allowance.')
-    return { passId: pass.id, allowanceId: allowance.id }
+    return { passId: pass.id, allowanceId: allowance.id, activityId, productId: product.id }
   }
   const remaining = (body: { allowances: { remaining: number }[] }) => body.allowances[0]?.remaining
 
@@ -775,6 +783,33 @@ describe('Desk tenders', () => {
         .set(staff())
         .send({ allowanceId, uses: 1, clientRequestId: randomUUID() })
         .expect(404)
+    })
+
+    it('archiving stops new bookings, never the use of what was sold: an archived court service is drawn at the desk', async () => {
+      const { passId, allowanceId, activityId, productId } = await saunaPass({ bookable: true })
+      const draw = () =>
+        request(server())
+          .post(passUrl(passId, DRAW_PATH))
+          .set(staff())
+          .send({ allowanceId, uses: 1, clientRequestId: randomUUID() })
+      expect((await draw().expect(409)).body.code).toBe('PASS_USE_NEEDS_BOOKING')
+      const holdingsOf = async () => {
+        const res = await request(server()).get(holdingsUrl(CUSTOMER)).set(staff()).expect(200)
+        const passes = res.body.passes as { id: string; allowances: { bookable: boolean }[] }[]
+        return passes.find((row) => row.id === passId)?.allowances.map((row) => row.bookable)
+      }
+      expect(await holdingsOf()).toEqual([true])
+
+      await f.onJih(async (tx) => {
+        await tx.activity.update({ where: { id: activityId }, data: { archivedAt: new Date() } })
+        await tx.product.update({ where: { id: productId }, data: { status: 'archived' } })
+      })
+      expect(await holdingsOf()).toEqual([false])
+      const drawn = await draw().expect(200)
+      expect(drawn.body.allowances).toEqual([
+        expect.objectContaining({ id: allowanceId, bookable: false, remaining: 2 }),
+      ])
+      expect(await f.balanceOf({ passId })).toBe(-20_000)
     })
 
     it('adjust: admin only, a reason required, down draws value and up gives it back', async () => {

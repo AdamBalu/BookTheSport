@@ -17,7 +17,16 @@ import type { HoldingAllowanceDto, HoldingMembershipDto, HoldingPassDto, ShopPro
 const ENDING_SOON_DAYS = 30
 const WHOLE = 100
 
-const Allowance = ({ allowance, label }: { allowance: HoldingAllowanceDto; label: string }) => {
+// A service that is not booked online (none bookable, archived, or Rezervace off) says where its uses go: the desk.
+const Allowance = ({
+  allowance,
+  label,
+  atDesk,
+}: {
+  allowance: HoldingAllowanceDto
+  label: string
+  atDesk: boolean
+}) => {
   const { t } = useTranslation()
   const { remaining, usesGranted } = allowance
   return (
@@ -37,6 +46,11 @@ const Allowance = ({ allowance, label }: { allowance: HoldingAllowanceDto; label
       >
         <ProgressFill style={{ width: `${String((remaining / usesGranted) * WHOLE)}%` }} />
       </Progress>
+      {atDesk && remaining > 0 && (
+        <Typography variant="caption" component="p">
+          {t('passes.atDesk')}
+        </Typography>
+      )}
     </>
   )
 }
@@ -61,7 +75,12 @@ export const PassCard = ({ pass }: { pass: HoldingPassDto }) => {
         </Typography>
       </BetweenRow>
       {pass.allowances.map((allowance) => (
-        <Allowance key={allowance.id} allowance={allowance} label={named ? allowance.activityName : t('passes.left')} />
+        <Allowance
+          key={allowance.id}
+          allowance={allowance}
+          label={named ? allowance.activityName : t('passes.left')}
+          atDesk={!allowance.bookable && !pass.fromMembership}
+        />
       ))}
     </StackCard>
   )

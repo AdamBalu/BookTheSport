@@ -11,6 +11,7 @@ import {
   noHoldings,
   seenHoldings,
   squash10,
+  squashUses,
   voidPreviewOf,
   voucher1000,
   yearly,
@@ -98,7 +99,7 @@ describe('the holdings on the customer card (G-V9)', () => {
   })
 
   it('an imported pass with uses left reads as a sold one does; not behind "Skončené"', async () => {
-    // Its product and service land archived (data migration design §3.4): that changes nothing on the card.
+    // Its product lands archived (data migration design §3.4): that changes nothing on the card. Its service, below.
     const imported = {
       ...squash10,
       id: 'ab000000-0000-4000-8000-000000000091',
@@ -186,6 +187,34 @@ describe('the holdings on the customer card (G-V9)', () => {
     await user.click(inside.getByRole('button', { name: 'Draw 1 use' }))
     await waitFor(() => {
       expect(seen.draws[0]).toMatchObject({ allowanceId: mix8.allowances[1]?.id, uses: 1 })
+    })
+  })
+
+  it('a usable pass on an archived court service is drawn at the desk, imported or sold alike', async () => {
+    // The api reads an archived service as not bookable: it takes no new bookings, and what was sold is still used.
+    const archived = { ...squashUses, usesGranted: 10, remaining: 7, bookable: false }
+    const imported = {
+      ...squash10,
+      id: 'ab000000-0000-4000-8000-000000000092',
+      name: 'Stará permanentka',
+      refundable: false,
+      importedVoidable: true,
+      allowances: [{ ...archived, id: 'ab100000-0000-4000-8000-000000000092' }],
+    }
+    const { seen, user } = open({
+      holdings: () => ({ ...noHoldings, passes: [{ ...squash10, allowances: [archived] }, imported] }),
+    })
+    const [sold, old, ...more] = await screen.findAllByRole('button', { name: 'Draw a use' })
+    expect([sold, old, more]).toEqual([expect.any(HTMLElement), expect.any(HTMLElement), []])
+    expect(screen.getAllByText('7 of 10')).toHaveLength(2)
+
+    if (!old) throw new Error('The imported pass has its draw.')
+    await user.click(old)
+    const inside = within(await screen.findByRole('dialog', { name: 'Draw a use' }))
+    expect(inside.getByText('Stará permanentka · Squash · 7 of 10 left')).toBeInTheDocument()
+    await user.click(inside.getByRole('button', { name: 'Draw 1 use' }))
+    await waitFor(() => {
+      expect(seen.draws[0]).toMatchObject({ allowanceId: 'ab100000-0000-4000-8000-000000000092', uses: 1 })
     })
   })
 

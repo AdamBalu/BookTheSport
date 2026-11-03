@@ -4676,6 +4676,7 @@
     "noLimit": "no time limit",
     "left": "Left",
     "usesOf": "{{left}} of {{all}}",
+    "atDesk": "Use it at reception.",
     "renew": "Renew {{period}} · {{price}}",
     "period": {
       "month": "Monthly",

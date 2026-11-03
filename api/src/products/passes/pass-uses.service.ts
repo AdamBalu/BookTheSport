@@ -27,7 +27,7 @@ const LOCKED_PASS = {
       minutesPerUse: true,
       valuePerUseMinor: true,
       version: true,
-      activity: { select: { bookable: true, paymentMethods: true } },
+      activity: { select: { bookable: true, archivedAt: true, paymentMethods: true } },
       uses: { select: { delta: true } },
     },
   },
@@ -35,6 +35,15 @@ const LOCKED_PASS = {
 
 export type LockedPass = Prisma.PassGetPayload<{ select: typeof LOCKED_PASS }>
 export type LockedAllowance = LockedPass['allowances'][number]
+
+/**
+ * Whether a service's uses go through a booking rather than the desk: a bookable one, while Rezervace is on (centre modules
+ * design §2, 16), that is not archived. Archiving stops new sales and bookings, never the use of what was already sold.
+ */
+export const usedThroughBooking = (
+  activity: { bookable: boolean; archivedAt: Date | null },
+  reservationsOn: boolean,
+): boolean => activity.bookable && activity.archivedAt === null && reservationsOn
 
 export const remainingOf = (allowance: { usesGranted: number; uses: readonly { delta: number }[] }): number =>
   allowance.uses.reduce((sum, use) => sum + use.delta, allowance.usesGranted)

@@ -25,7 +25,7 @@ const API = 'http://localhost/api/reception'
 
 type Refusal = { status: number; code: ErrorCode; details?: string[] }
 
-const squashUses: HoldingAllowanceDto = {
+export const squashUses: HoldingAllowanceDto = {
   id: 'ac000000-0000-4000-8000-000000000001',
   activityId: 'ad000000-0000-4000-8000-000000000001',
   activityName: 'Squash',

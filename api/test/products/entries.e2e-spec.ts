@@ -1129,6 +1129,19 @@ describe('EntriesController', () => {
       expect(await usesOf(squash.allowanceId)).toEqual([])
       expect(pass.passId).toEqual(expect.any(String))
     })
+
+    it('takes a pass on an archived court service: archiving stops bookings, never the use of what was sold', async () => {
+      const activityId = await nonBookable(`Kurt ${randomUUID().slice(0, 6)}`)
+      const who = await customer()
+      const court = await passOf(who.id, { name: 'Archivovaný kurt', activityId })
+      await f.onJih((tx) =>
+        tx.activity.update({ where: { id: activityId }, data: { bookable: true, archivedAt: new Date() } }),
+      )
+      const res = await arrive({ qr: who.code }).expect(200)
+      expect(res.body.outcome).toBe('entered')
+      expect(res.body.entry.remaining).toBe(9)
+      expect(await usesOf(court.allowanceId)).toHaveLength(1)
+    })
   })
 
   describe('with Rezervace off', () => {

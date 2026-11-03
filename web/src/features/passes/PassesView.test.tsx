@@ -231,6 +231,23 @@ describe('PassesView', () => {
     expect(screen.getByRole('progressbar', { name: 'Squash' })).toBeInTheDocument()
   })
 
+  it('says a service not booked online is used at reception, under that service alone', async () => {
+    const [squash, tennis] = passOf().allowances
+    if (!squash || !tennis) throw new Error('The fixture pass has two services.')
+    renderPasses({
+      passes: [
+        passOf({ allowances: [squash, { ...tennis, bookable: false }] }),
+        passOf({ id: 'free', name: 'Free time', fromMembership: true, allowances: [{ ...squash, bookable: false }] }),
+      ],
+    })
+
+    await screen.findByRole('progressbar', { name: 'Tenis' })
+    expect(screen.getAllByText('Use it at reception.')).toHaveLength(1)
+    expect(screen.getByRole('progressbar', { name: 'Tenis' }).nextElementSibling).toHaveTextContent(
+      'Use it at reception.',
+    )
+  })
+
   it('offers the PDF only for a voucher that has one, and says when one is being prepared', async () => {
     renderPasses({
       vouchers: [

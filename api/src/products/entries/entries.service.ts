@@ -31,6 +31,7 @@ import {
   passNotApplicable,
   PassUsesService,
   remainingOf,
+  usedThroughBooking,
 } from '../passes/pass-uses.service'
 import { EntryArriveDto, EntryNoteDto, EntryTakeDto, EntryViewDto, TodayEntriesDto } from './entries.dto'
 import { EntryNoteKindEnum, EntryOutcomeEnum, EntryUndoRefusalEnum, EntryViaEnum } from './entries.enum'
@@ -255,7 +256,7 @@ export class EntriesService {
     const { pass, allowance } = await this.lockedAllowance(tx, passId, allowanceId)
     if (!subject.profileIds.includes(pass.holderProfileId)) throw notFound('This customer has no such pass.')
     // Decision 16: while Rezervace is on, a bookable service goes through a booking. A membership's free hours never do this.
-    if (pass.membershipId !== null || (allowance.activity.bookable && this.centres.modules().reservations))
+    if (pass.membershipId !== null || usedThroughBooking(allowance.activity, this.centres.modules().reservations))
       throw passNotApplicable('This pass has no service that can be entered without a booking.')
     const passUseId = await this.passDesk.drawCore(tx, pass, allowance, 1, request.clientRequestId, request.now)
     return this.writeEntry(tx, subject, { activityId: allowance.activityId, passUseId }, request)
@@ -372,7 +373,7 @@ export class EntriesService {
           select: {
             id: true,
             usesGranted: true,
-            activity: { select: { name: true, bookable: true } },
+            activity: { select: { name: true, bookable: true, archivedAt: true } },
             uses: { select: { delta: true } },
           },
         },
@@ -400,7 +401,7 @@ export class EntriesService {
         allowances: pass.allowances.map((allowance) => ({
           id: allowance.id,
           activityName: allowance.activity.name,
-          bookable: allowance.activity.bookable,
+          bookable: usedThroughBooking(allowance.activity, this.centres.modules().reservations),
           available: Math.max(0, remainingOf(allowance) - (reserved.get(allowance.id) ?? 0)),
           granted: allowance.usesGranted,
         })),
