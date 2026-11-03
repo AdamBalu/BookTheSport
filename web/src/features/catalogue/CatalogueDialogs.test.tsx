@@ -45,7 +45,7 @@ describe('the court dialog', () => {
 
   const openAddCourt = async () => {
     const { user, store } = await renderResources()
-    await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
+    await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
     await user.click(card('Courts for tenis').getByRole('button', { name: 'Add court' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Add court' }))
     fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Kurt 6' } })
@@ -90,7 +90,7 @@ describe('the court dialog', () => {
     }
     const openKurt5 = async (store = catalogueStore()) => {
       const { user } = await renderResources(store)
-      await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
+      await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
       await user.click(card('Courts for tenis').getByRole('button', { name: /^Kurt 5/ }))
       return { user, store, dialog: within(screen.getByRole('dialog', { name: KURT_5 })) }
     }
@@ -218,7 +218,7 @@ describe('the court dialog', () => {
 
   it('edits the multi-purpose court and checks its season before saving', async () => {
     const { user, store } = await renderResources()
-    await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
+    await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
 
     await user.click(card('Courts for tenis').getByRole('button', { name: /^Kurt 5/ }))
     const dialog = within(screen.getByRole('dialog', { name: 'Edit court · Kurt 5' }))
@@ -463,7 +463,7 @@ describe('the sport dialog', () => {
     const store = catalogueStore()
     setUp?.(store)
     const { user } = await renderResources(store)
-    await user.click(screen.getByRole('radio', { name: new RegExp(`^${sport}`) }))
+    await user.click(await screen.findByRole('radio', { name: new RegExp(`^${sport}`) }))
     await user.click(screen.getByRole('button', { name: `More actions: ${sport}` }))
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Edit sport' }))
@@ -624,7 +624,7 @@ describe('the sport dialog', () => {
 
   it('offers the sports of a court with their own icons in the court dialog', async () => {
     const { user } = await renderResources()
-    await user.click(screen.getByRole('radio', { name: /^Tenis/ }))
+    await user.click(await screen.findByRole('radio', { name: /^Tenis/ }))
     await user.click(card('Courts for tenis').getByRole('button', { name: 'Add court' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Add court' }))
     await user.click(dialog.getByRole('button', { name: 'Sports: Tenis' }))

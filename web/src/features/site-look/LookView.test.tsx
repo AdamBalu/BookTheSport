@@ -50,7 +50,7 @@ describe('LookView', () => {
     renderLook()
 
     expect(await screen.findByRole('heading', { name: 'Look', level: 1 })).toBeInTheDocument()
-    expect(screen.getByText('#0F7C6E · dark mode #35B3A1')).toBeInTheDocument()
+    expect(await screen.findByText('#0F7C6E · dark mode #35B3A1')).toBeInTheDocument()
     expect(screen.getByText('Contrast OK 5.2 : 1')).toBeInTheDocument()
     expect(screen.getByText('#F2C14E · dark text on it')).toBeInTheDocument()
     expect(screen.getByText('Contrast OK 10.7 : 1')).toBeInTheDocument()
@@ -74,7 +74,7 @@ describe('LookView', () => {
     ).toBeInTheDocument()
     expect(screen.getByText('Cannot be used')).toBeInTheDocument()
     expect(screen.getByText('Nearest readable shade: #DD5652, contrast 4.5 : 1')).toBeInTheDocument()
-    expect(screen.getByText('#0F7C6E · dark mode #35B3A1')).toBeInTheDocument()
+    expect(await screen.findByText('#0F7C6E · dark mode #35B3A1')).toBeInTheDocument()
     expect(publishButton()).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Use #DD5652' }))

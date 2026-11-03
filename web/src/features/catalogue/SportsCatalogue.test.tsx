@@ -23,7 +23,9 @@ describe('ResourcesView with Rezervace off (§9.5, G-CM14)', () => {
     const { asked } = renderSports()
 
     expect(await screen.findByRole('heading', { name: 'Sports', level: 1 })).toBeInTheDocument()
-    expect(screen.getByText('No courts or bookings. An entry is taken from a pass at reception.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No courts or bookings. An entry is taken from a pass at reception.'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New sport' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^More actions/ })).toBeInTheDocument()
 
