@@ -4,6 +4,14 @@ import { ImportStep, ReconciliationLine, StepContext, StepCounts } from './step.
 
 export { resolvedTarget, STAGING }
 
+/**
+ * G1: a row's target as a column `<alias>.id`, to join a live table on. Under RLS a condition holding a subquery isn't
+ * leakproof, so `b.id = ${resolvedTarget(...)}` read the centre's whole table once per row: 36 ms a row at 500 000 bookings.
+ * `OFFSET 0` keeps the subquery from being folded back into that condition.
+ */
+export const resolvedJoin = (alias: string, entityType: string, column: string, sourceParam: string): string =>
+  `LEFT JOIN LATERAL (SELECT ${resolvedTarget(entityType, column, sourceParam)} AS id OFFSET 0) ${alias} ON true`
+
 /** `$1` the batch, `$2`, `$3` the chunk's first and last `seq`. Every statement of a step starts its parameters here. */
 export const inChunk = (file: string, plans: readonly string[]): string =>
   `r.batch_id = $1::uuid AND r.file = '${file}' AND r.seq BETWEEN $2 AND $3

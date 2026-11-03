@@ -11,6 +11,7 @@ import {
   instantCell,
   intCell,
   refreshRefs,
+  resolvedJoin,
   resolvedTarget,
   STAGING,
   verifyByCount,
@@ -21,7 +22,6 @@ const ENTITY = 'debt'
 const AMOUNT = intCell('amount')
 const LOADS = `r.plan IN ('create', 'adopt', 'update', 'unchanged')`
 const PROFILE = resolvedTarget('customer_profile', 'customer_id', '$4')
-const BOOKING = resolvedTarget('booking', 'booking_id', '$4')
 
 interface DebtValues {
   amountMinor: number
@@ -121,7 +121,8 @@ const writeCreated = async (tx: TenantTx, ctx: StepContext, from: number, to: nu
     `SELECT r.target_id::text AS "partId", ${PROFILE}::text AS "profileId", b.id::text AS "bookingId",
             b.order_id::text AS "orderId", ${VALUES}
      FROM ${STAGING} r
-     LEFT JOIN booking b ON b.id = ${BOOKING}
+     ${resolvedJoin('named', 'booking', 'booking_id', '$4')}
+     LEFT JOIN booking b ON b.id = named.id
      WHERE ${inChunk(FILE, ['create'])} AND ${AMOUNT} > 0
      ORDER BY r.seq`,
     ctx.batchId,

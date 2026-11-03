@@ -1,7 +1,7 @@
 import { openingCreditPosting, postOpening } from '../../sales/ledger/opening-postings'
 import { TenantTx } from '../db/import-db.service'
 import { ImportStep, StepContext } from './step.types'
-import { addCounts, cell, inChunk, refreshRefs, resolvedTarget, STAGING, verifyByCount } from './step-sql'
+import { addCounts, cell, inChunk, refreshRefs, resolvedJoin, resolvedTarget, STAGING, verifyByCount } from './step-sql'
 
 const FILE = 'credit_balances'
 const ENTITY = 'credit_balance'
@@ -105,8 +105,8 @@ const insertCreditRefs = (tx: TenantTx, ctx: StepContext, from: number, to: numb
     `INSERT INTO import_external_ref (centre_id, source_id, last_batch_id, entity_type, external_id, entity_id, checksum, updated_at)
      SELECT r.centre_id, $4::uuid, r.batch_id, '${ENTITY}'::import_entity_type, r.external_id, a.id::text, r.checksum, now()
      FROM ${STAGING} r
-     JOIN ledger_account a ON a.kind = 'customer_credit'
-       AND a.customer_profile_id = ${resolvedTarget('customer_profile', 'customer_id', '$4')}
+     ${resolvedJoin('named', 'customer_profile', 'customer_id', '$4')}
+     JOIN ledger_account a ON a.kind = 'customer_credit' AND a.customer_profile_id = named.id
      WHERE ${inChunk(FILE, ['create'])} AND ${BALANCE} > 0
      ON CONFLICT (source_id, entity_type, external_id) DO NOTHING`,
     ctx.batchId,
