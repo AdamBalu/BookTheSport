@@ -26,6 +26,10 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   use: {
+    // A stalled step fails at that step, not at the end of a long test's budget (up to 420 s). In the recent runs' traces
+    // the slowest passing navigation took about 1.5 s and the slowest passing click about 1.2 s.
+    navigationTimeout: 45_000,
+    actionTimeout: 30_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'cs-CZ',
