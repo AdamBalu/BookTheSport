@@ -26,6 +26,7 @@ import { tombstoneHash } from '../tombstones/tombstone-hash'
 import { checkSummary } from './check-summary.sql'
 import { BatchProblem, CheckProblem, LocatedProblem } from './codes'
 import {
+  analyzeStaging,
   BatchScope,
   ERASED_EMAIL_LIVE_REF,
   ERASED_EMAIL_MARK,
@@ -133,6 +134,7 @@ export class CheckService {
 
     await this.db.step(centreId, (tx) => this.reset(tx, batch.id))
     const tombstoned = await this.rowPass(batch, stagedFiles)
+    await this.db.step(centreId, analyzeStaging)
     await this.db.step(centreId, async (tx) => {
       await settleErasedEmails(tx, batch.id)
       await followTombstones(tx, batch.id)
@@ -173,6 +175,8 @@ export class CheckService {
     await this.db.step(centreId, (tx) =>
       applyModuleRules(tx, batch.id, modulesOff, todayIn(batch.centre.timezone, batch.cutoverAt)),
     )
+    // `commit` reads these plans too.
+    await this.db.step(centreId, analyzeStaging)
     const batchProblems = [
       ...deleted,
       ...(await this.db.step(centreId, (tx) => this.batchProblems(tx, batch, stage, stagedFiles))),

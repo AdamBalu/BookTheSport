@@ -58,6 +58,10 @@ describe('Import stage and check on real logins', () => {
     const batch = await inCentre(db, jih, (tx) => tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }))
     expect(batch.status).toBe('dry_run_reported')
     expect((batch.counts as unknown as BatchCounts).check?.skipCount).toBe(first.skipCount)
+    // G1: without the right ANALYZE only warns, and the next batch's statements plan nested loops over the whole table.
+    const [analyzed] = await db.$queryRaw<{ last_analyze: Date | null }[]>`
+      SELECT last_analyze FROM pg_stat_all_tables WHERE schemaname = 'import_staging' AND relname = 'row'`
+    expect(analyzed?.last_analyze).toBeInstanceOf(Date)
 
     const stagedIn = (centreId: string) =>
       harness.inCls(() =>

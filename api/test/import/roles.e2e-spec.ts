@@ -175,6 +175,9 @@ describe('The bts_import role', () => {
                  has_schema_privilege('bts_platform', 'import_staging', 'USAGE') AS platform,
                  has_schema_privilege('bts_import', 'import_staging', 'CREATE') AS import_create`,
       ).toEqual([{ app: true, import: true, platform: true, import_create: false }])
+      expect(await db.$queryRaw`SELECT has_table_privilege('bts_import', ${STAGING}, 'MAINTAIN') AS maintain`).toEqual([
+        { maintain: true },
+      ])
     })
   })
 
