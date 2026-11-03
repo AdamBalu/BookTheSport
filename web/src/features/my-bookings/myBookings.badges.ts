@@ -56,8 +56,10 @@ type OwedBooking = Pick<MyBookingSummaryDto, 'status' | 'owedMinor' | 'fee' | 'e
 
 // What reads as a debt on a booking: what the ledger says it owes past due, on the card, the detail, the order and the
 // wallet alike. A booking still ahead has its payment badge to say what is due, so only a fee is a debt of its own there.
+// Ended is read from `endsAt` whatever the status, as the wallet reads it: a confirmed booking past its end (imported
+// history, before completion, check-in mode `everyone`) owes what the ledger says.
 export const debtOf = ({ status, owedMinor, fee, endsAt }: OwedBooking, now = Date.now()) => {
-  const running = status === 'checked_in' ? Date.parse(endsAt) > now : isActive(status)
+  const running = isActive(status) && Date.parse(endsAt) > now
   return running ? (fee?.outstandingMinor ?? 0) : owedMinor
 }
 

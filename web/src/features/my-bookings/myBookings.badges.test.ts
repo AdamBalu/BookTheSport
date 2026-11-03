@@ -173,4 +173,22 @@ describe('what the ledger says is owed on a booking', () => {
     expect(debtOf(running, Date.parse(ENDS_AT) - 1)).toBe(0)
     expect(cardBadges(running, LATER)).toEqual([{ tone: 'done', key: 'myBookings.badge.checkedIn' }, debt])
   })
+
+  // Review 2, finding 4: ended is read from endsAt for every status, as the wallet does: a history row stored
+  // confirmed_unpaid, a native one between its end and completion, and check-in mode everyone.
+  it.each(['confirmed_unpaid', 'confirmed_paid'] as const)(
+    '%s that has ended reads "Dluh" like the wallet',
+    (status) => {
+      const ended = { ...owing, status }
+      expect(debtOf(ended, LATER)).toBe(5000)
+      expect(cardBadges(ended, LATER)).toContainEqual(debt)
+    },
+  )
+
+  it('a confirmed booking still running owes only its fee', () => {
+    const fee = { amountMinor: 2000, outstandingMinor: 2000, waivedMinor: 0 }
+    const running = { ...owing, status: 'confirmed_unpaid', fee, owedMinor: 7000 } as const
+    expect(debtOf(running, Date.parse(ENDS_AT) - 1)).toBe(2000)
+    expect(debtOf(running, Date.parse(ENDS_AT))).toBe(7000)
+  })
 })
