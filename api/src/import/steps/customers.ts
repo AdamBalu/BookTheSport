@@ -50,13 +50,14 @@ export const advanceCustomerNumbers = async (tx: TenantTx, batchId: string): Pro
 const insertProfiles = (tx: TenantTx, ctx: StepContext, from: number, to: number): Promise<number> =>
   tx.$executeRawUnsafe(
     `INSERT INTO customer_profile (id, centre_id, customer_number, email_normalized, phone_e164, phone_raw, language,
-                                   blocked_at, block_reason, blocked_by_staff_id, last_activity_at, anonymised_at, deleted_at,
-                                   created_at, updated_at)
+                                   blocked_at, block_reason, blocked_by_staff_id, last_activity_at, imported_last_visit_at,
+                                   anonymised_at, deleted_at, created_at, updated_at)
      SELECT r.target_id, r.centre_id,
             CASE WHEN ${ANONYMISED} THEN 'anon-' || r.target_id::text
                  ELSE coalesce(${cell('customer_number')}, nextval('customer_number_seq')::text) END,
             ${cell('email')}, ${cell('phone')}, ${cell('phone_raw')}, coalesce(${cell('language')}, $4)::language,
-            ${BLOCKED_AT}, ${BLOCK_REASON}, ${BLOCKED_BY}, ${instantCell('last_visit_at')}, ${instantCell('anonymised_at')},
+            ${BLOCKED_AT}, ${BLOCK_REASON}, ${BLOCKED_BY}, ${instantCell('last_visit_at')},
+            CASE WHEN ${ANONYMISED} THEN NULL ELSE ${instantCell('last_visit_at')} END, ${instantCell('anonymised_at')},
             ${instantCell('anonymised_at')}, coalesce(${instantCell('created_at')}, $5::timestamptz), now()
      FROM ${STAGING} r
      WHERE ${inChunk(FILE, ['create'])}`,
@@ -97,6 +98,8 @@ const updateProfiles = (tx: TenantTx, ctx: StepContext, from: number, to: number
          language = coalesce(${cell('language')}, p.language::text, $4)::language,
          blocked_at = ${BLOCKED_AT}, block_reason = ${BLOCK_REASON}, blocked_by_staff_id = ${BLOCKED_BY},
          last_activity_at = coalesce(${instantCell('last_visit_at')}, p.last_activity_at),
+         imported_last_visit_at = CASE WHEN ${ANONYMISED} THEN NULL
+                                       ELSE coalesce(${instantCell('last_visit_at')}, p.imported_last_visit_at) END,
          anonymised_at = ${instantCell('anonymised_at')}, deleted_at = ${instantCell('anonymised_at')},
          updated_at = now()
      FROM ${STAGING} r
@@ -132,13 +135,15 @@ const fillProfileGaps = (tx: TenantTx, ctx: StepContext, from: number, to: numbe
          phone_raw = CASE WHEN p.phone_e164 IS NULL THEN ${cell('phone_raw')} ELSE p.phone_raw END,
          phone_e164 = coalesce(p.phone_e164, ${cell('phone')}),
          last_activity_at = coalesce(p.last_activity_at, ${instantCell('last_visit_at')}),
+         imported_last_visit_at = greatest(p.imported_last_visit_at, ${instantCell('last_visit_at')}),
          updated_at = now()
      FROM ${STAGING} r
      WHERE ${inChunk(FILE, ['adopt', 'update'])} AND NOT ${IS_DUPLICATE} AND ${OURS} AND p.id = r.target_id
        AND p.anonymised_at IS NULL AND p.merged_into_id IS NULL AND NOT (${ANONYMISED})
        AND ((p.email_normalized IS NULL AND ${cell('email')} IS NOT NULL AND ${EMAIL_FREE})
             OR (p.phone_e164 IS NULL AND ${cell('phone')} IS NOT NULL)
-            OR (p.last_activity_at IS NULL AND ${cell('last_visit_at')} IS NOT NULL))`,
+            OR (p.last_activity_at IS NULL AND ${cell('last_visit_at')} IS NOT NULL)
+            OR ${instantCell('last_visit_at')} > coalesce(p.imported_last_visit_at, '-infinity'::timestamptz))`,
     ctx.batchId,
     from,
     to,

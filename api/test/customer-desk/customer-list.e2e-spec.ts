@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common'
 import request from 'supertest'
 
+import { BookingStatus } from '../../generated/prisma'
 import { seedCatalogue } from '../../prisma/seed/catalogue.seed'
 import { CENTRE_IDS } from '../../prisma/seed/centres.seed'
 import { seedPricing } from '../../prisma/seed/pricing.seed'
@@ -14,7 +15,7 @@ import { centreUrl, inCentre } from '../utils/centre.utils'
 import { freezeDate } from '../utils/clock.utils'
 import { defaultGroupIdOf } from '../utils/pricing.utils'
 import { expectForeignCentre404, expectStaffProtected } from '../utils/security.utils'
-import { deskProfile } from './customer-fixtures'
+import { deskProfile, jihSquashBooking } from './customer-fixtures'
 
 const JIH = CENTRE_IDS.jih
 const SEVER = CENTRE_IDS.sever
@@ -196,6 +197,40 @@ describe('CustomerListController', () => {
       expect(all.body.total).toBe(await liveAtJih())
       const unknown = await list({ groupId: UNKNOWN_ID })
       expect({ status: unknown.status, code: unknown.body.code }).toEqual({ status: 404, code: 'NOT_FOUND' })
+    })
+
+    it("shows the later of the source's last visit and the bookings' last visit; a sign-in is no visit", async () => {
+      const profile = async (firstName: string, data: { importedLastVisitAt?: Date; lastActivityAt?: Date }) => {
+        const profileId = await deskProfile(db, JIH, { firstName, lastName: 'Návštěvní' })
+        await inCentre(db, JIH, (tx) => tx.customerProfile.update({ where: { id: profileId }, data }))
+        return profileId
+      }
+      const played = async (profileId: string, startsAt: Date) => {
+        await jihSquashBooking(db, JIH, profileId, startsAt, BookingStatus.completed)
+        const booking = await inCentre(db, JIH, (tx) =>
+          tx.booking.findFirstOrThrow({ where: { bookerProfileId: profileId }, select: { startsAt: true } }),
+        )
+        return booking.startsAt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' })
+      }
+      // 23:30 UTC is the next day in Prague: the date is the centre's.
+      const onlyImported = await profile('Ivana', { importedLastVisitAt: new Date('2026-10-19T23:30:00.000Z') })
+      const bookedLater = await profile('Bára', { importedLastVisitAt: new Date('2026-01-05T10:00:00.000Z') })
+      const bookedDate = await played(bookedLater, new Date('2026-11-02T09:00:00.000Z'))
+      const importedLater = await profile('Ilja', { importedLastVisitAt: new Date('2026-11-03T17:00:00.000Z') })
+      await played(importedLater, new Date('2026-09-10T09:00:00.000Z'))
+      const signedIn = await profile('Saša', { lastActivityAt: new Date('2026-11-03T08:00:00.000Z') })
+
+      const res = await list({ q: 'Návštěvní' }).expect(200)
+      const visits = new Map(
+        (res.body.data as (Row & { lastVisitDate: string | null })[]).map((row) => [row.id, row.lastVisitDate]),
+      )
+      expect(Object.fromEntries(visits)).toEqual({
+        [onlyImported]: '2026-10-20',
+        [bookedLater]: bookedDate,
+        [importedLater]: '2026-11-03',
+        [signedIn]: null,
+      })
+      expect(bookedDate > '2026-01-05').toBe(true)
     })
 
     it('answers 400 INVALID_SEARCH_QUERY for a query of 1 or 101 characters, and an empty page for dropped words', async () => {

@@ -145,6 +145,7 @@ describe('Commit: people', () => {
             customer_number: '777',
             date_of_birth: '1980-01-02',
             language: 'en',
+            last_visit_at: '2029-05-01T10:00',
           }),
         }),
       )
@@ -157,6 +158,8 @@ describe('Commit: people', () => {
           customerNumber: '555',
           language: 'cs',
           phoneE164: '+420700000222',
+          // Its staff list shows the source's last visit, kept apart from the sign-ins.
+          importedLastVisitAt: new Date('2029-05-01T08:00:00.000Z'),
         }),
       )
       expect(adopted.people).toEqual([
@@ -336,6 +339,7 @@ describe('Commit: people', () => {
       const profile = await profileOf(db, centre.id, 'V')
       expect(profile.createdAt).toEqual(new Date('2027-10-11T06:14:00.000Z'))
       expect(profile.lastActivityAt).toEqual(new Date('2030-01-13T19:00:00.000Z'))
+      expect(profile.importedLastVisitAt).toEqual(new Date('2030-01-13T19:00:00.000Z'))
     }, 90_000)
 
     it('notes carry the acting staff member and "Import: ", and a long one splits into parts in order', async () => {

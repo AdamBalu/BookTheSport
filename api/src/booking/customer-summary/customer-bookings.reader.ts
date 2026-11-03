@@ -46,6 +46,8 @@ const TAKING_PLACE: readonly BookingStatus[] = [
 const NEVER_CONFIRMED: readonly BookingStatus[] = [BookingStatus.held, BookingStatus.expired]
 const FEE_LINE_KINDS: readonly OrderLineKind[] = [OrderLineKind.cancellation_fee, OrderLineKind.no_show_fee]
 
+const latestOf = (a: Date | null, b: Date | null): Date | null => (a === null || (b !== null && b > a) ? b : a)
+
 const upcomingWhere = (now: Date): Prisma.BookingWhereInput => ({
   status: { in: [...TAKING_PLACE] },
   origin: { not: BookingOrigin.imported_history },
@@ -218,15 +220,21 @@ export class CustomerBookingsReader {
       _max: { startsAt: true },
       orderBy: { bookerProfileId: 'asc' },
     })
+    // The source's last visit (data migration): a profile it brought in shows the later of that and its bookings'.
+    const imported = await tx.customerProfile.findMany({
+      where: { id: { in: ids }, importedLastVisitAt: { not: null } },
+      select: { id: true, importedLastVisitAt: true },
+    })
     const counts = await this.historyCounts(tx, ids)
     const limited = await this.limitedOf(tx, ids, centre, now)
     const owed = await this.settlement.owedPastDueOf(tx, ids, now)
     const credit = await this.settlement.creditBalancesOf(tx, ids)
     const lastVisit = new Map(visits.map((visit) => [visit.bookerProfileId, visit._max.startsAt]))
+    const importedVisit = new Map(imported.map((profile) => [profile.id, profile.importedLastVisitAt]))
     for (const id of ids) {
       const first = next.find((booking) => booking.bookerProfileId === id)
       const start = first === undefined ? null : localPartsOf(first.startsAt, centre.timezone)
-      const visitedAt = lastVisit.get(id) ?? null
+      const visitedAt = latestOf(lastVisit.get(id) ?? null, importedVisit.get(id) ?? null)
       summaries.set(id, {
         nextBooking:
           first === undefined || start === null

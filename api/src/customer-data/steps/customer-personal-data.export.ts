@@ -46,6 +46,7 @@ export async function exportCustomerData(tx: TenantTx, input: PersonalDataInput)
       blockedAt: true,
       blockReason: true,
       lastActivityAt: true,
+      importedLastVisitAt: true,
       createdAt: true,
     },
   })

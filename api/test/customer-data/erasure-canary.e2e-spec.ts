@@ -151,6 +151,7 @@ describe('Erasure canary scan', () => {
         preferredPickMode: null,
         bookingLimitLiftedAt: null,
         lastActivityAt: null,
+        importedLastVisitAt: null,
         blockedAt: null,
         blockReason: null,
         blockedByStaffId: null,

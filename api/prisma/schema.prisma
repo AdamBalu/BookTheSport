@@ -522,6 +522,9 @@ model CustomerProfile {
   blockedByStaffId        String?                      @map("blocked_by_staff_id") @db.Uuid
   /// GDPR-2 (customer-data-gdpr design §2.6): the last sign-in here, or the source's last visit; bookings are not mirrored.
   lastActivityAt          DateTime?                    @map("last_activity_at") @db.Timestamptz(3)
+  /// The source's last visit (data migration, XC-27): the staff list's last visit is the later of this and the bookings'.
+  /// Kept apart from lastActivityAt, which a sign-in overwrites and which is no visit.
+  importedLastVisitAt     DateTime?                    @map("imported_last_visit_at") @db.Timestamptz(3)
   /// Centre modules design §6: the code a customer shows at the desk. Created on first open; null after erasure.
   entryToken              String?                      @map("entry_token")
   /// GDPR-1: set with deletedAt, contacts and links null. Hand-SQL CHECK customer_profile_anonymised.

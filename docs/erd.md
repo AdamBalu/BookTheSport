@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-03 — data-migration (G1: an index on import_external_ref, no entity change)
+Last updated: 2026-11-03 — data-migration (CustomerProfile.importedLastVisitAt, Choice 131)
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -173,6 +173,7 @@ erDiagram
     timestamptz blockedAt "manual block, nullable"
     string blockReason "staff-internal"
     timestamptz lastActivityAt "last sign-in here or the source's last visit; bookings are not mirrored"
+    timestamptz importedLastVisitAt "the source's last visit; nullable, null after erasure"
     timestamptz anonymisedAt "set with deletedAt; contacts null"
   }
   Person {
@@ -1001,7 +1002,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | SupportGrant | `centre_support_grant` | A platform admin's request for access to one centre's customer data, approved by the centre admin for at most 72 h, declinable and revocable; states are derived from the timestamps. | XC-20 |
 | UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted 24 h after its Keycloak user is gone; a deactivated staff membership keeps it as a nameless anchor (Choice 83). Profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
 | StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Invitation, activation (first 2FA sign-in) and last sign-in for the staff screen (Choice 23). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
-| CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre among unmerged profiles; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). GDPR deletion anonymises the profile in place: an anonymised profile keeps its row and id, with a fixed label as the person's name and every contact and link null. A merge points the duplicate at a live survivor and moves its bookings, orders, memberships and notes; consents, documents and access logs stay on the duplicate. E-mail is unique among unmerged profiles. Search folds names, phone and e-mail through tenant-scoped trigram indexes. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-7, BKG-14, CUS-1, CUS-4, CUS-7, GDPR-1–4, PLT-4 |
+| CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre among unmerged profiles; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import), and importedLastVisitAt (the source's last visit, kept for the staff list's last visit). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). GDPR deletion anonymises the profile in place: an anonymised profile keeps its row and id, with a fixed label as the person's name and every contact and link null. A merge points the duplicate at a live survivor and moves its bookings, orders, memberships and notes; consents, documents and access logs stay on the duplicate. E-mail is unique among unmerged profiles. Search folds names, phone and e-mail through tenant-scoped trigram indexes. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-7, BKG-14, CUS-1, CUS-4, CUS-7, GDPR-1–4, PLT-4 |
 | Person | `customer_person` | A human attendee owned by a profile. It holds the name and the optional date of birth. Version 1 has exactly one `self` person per profile (partial unique). P4 family members are more rows. | XC-25, AUTH-3 (readiness), AUTH-2 |
 | CustomerNote | `customer_note` | Staff notes on the customer card: plain text, author, date. Soft-deleted. | CUS-2 |
 | PersonalDataAccess | `audit_personal_data_access` | Append-only log of staff and support views of a customer's personal data: card opens (once per actor and profile per 5 minutes), every support read with its grant; hover cards and booking panels of the reception calendar (hover_view, booking_view, coalesced like card opens); later exports and document downloads. | XC-16, CUS-5, CAL-2, XC-20, XC-25 |
@@ -1263,6 +1264,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 128. **An entry with no booking is an `Attendance`.** Alternative: a new table. Why: XC-25 kept `bookingId` nullable for it, and the copy and erasure already cover the table.
 129. **The entry token is per customer, not per pass.** Alternative: one per pass. Why: reception picks what to take, and a membership has nothing to draw.
 130. **An entry references `PassUse.uid`, not `PassUse.id`.** Alternative: a foreign key on the bigint `id`, as the centre modules design first drew it. Why: a restore re-keys sequence keys, so nothing may reference one (snapshot invariant 2, as `OrderLine.uid`).
+131. **The source's last visit is stored apart, as `CustomerProfile.importedLastVisitAt`.** Alternative: read the staff list's last visit from `lastActivityAt`. Why: a sign-in overwrites `lastActivityAt` and is no visit, so the imported visit would vanish or a sign-in would show as one; the list shows the later of this and the bookings' last visit, and Choice 57 stands for everything after the import.
 
 ## Notes for implementation
 

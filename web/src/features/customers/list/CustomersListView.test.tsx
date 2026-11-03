@@ -367,6 +367,25 @@ describe('CustomersListView', () => {
     expect(await screen.findByText(`Card ${evaRow.id}`)).toBeInTheDocument()
   })
 
+  it("shows an imported customer's last visit with no booking here", async () => {
+    const imported = row('302', {
+      firstName: 'Iva',
+      lastName: 'Importovaná',
+      lastVisitDate: '2026-10-20',
+      bookingCount: 0,
+    })
+    server.use(
+      listHandler(() => page([imported])),
+      duplicatesHandler(() => pairs(0)),
+    )
+    renderList()
+    const cells = within(within(await table()).getByRole('row', { name: /Iva Importovaná/u })).getAllByRole('cell')
+    const column = within(await table())
+      .getAllByRole('columnheader')
+      .findIndex((header) => header.textContent === 'Last visit')
+    expect(cells[column]).toHaveTextContent('20/10')
+  })
+
   it('has the "Credit" column with each balance (G-KC6)', async () => {
     server.use(
       listHandler(() => page([filip])),

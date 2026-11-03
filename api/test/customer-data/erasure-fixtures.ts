@@ -487,6 +487,7 @@ export async function richProfile(app: INestApplication, db: ExtendedPrismaClien
         preferredPickMode: 'calendar',
         trustedPayLater: true,
         lastActivityAt: new Date(BOOKING_NOW),
+        importedLastVisitAt: new Date(BOOKING_NOW),
       },
     })
     await tx.person.updateMany({
