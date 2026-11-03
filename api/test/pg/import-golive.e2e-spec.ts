@@ -1,4 +1,6 @@
 import { INestApplicationContext } from '@nestjs/common'
+import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { Client } from 'pg'
 
 import { seedCentres } from '../../prisma/seed/centres.seed'
@@ -10,7 +12,7 @@ import { createTestTaskContext } from '../create-app'
 import { readPgSmokeRun, withDatabase } from '../pg-db'
 import { inCentre } from '../utils/centre.utils'
 import { changeManifest } from '../utils/import.utils'
-import { commitHarness, freshCentre, miniFixture, reviewedByAdmin } from '../utils/import-commit.utils'
+import { changeRows, commitHarness, freshCentre, miniFixture, reviewedByAdmin } from '../utils/import-commit.utils'
 
 /**
  * Data migration plan P3, P4, P6, on real logins, which PGlite's superuser can't prove: `verify` reads every live table it names
@@ -39,16 +41,21 @@ describe('Import verify, revert and golive on real logins', () => {
     await context.close()
   })
 
-  const committed = async () => {
+  const committed = async (change: (dir: string) => void = () => undefined) => {
     const centre = await freshCentre(db)
     const dir = harness.remember(miniFixture(10))
+    change(dir)
     changeManifest(dir, { controlTotals: {} })
     const { batchId } = await harness.commitFolder(centre, dir)
     return { centre, batchId }
   }
 
   it('centre modules: a module off with something live holds the gate, read in its own tenant step beside the platform one', async () => {
-    const { centre, batchId } = await committed()
+    const { centre, batchId } = await committed((dir) => {
+      rmSync(join(dir, 'credit_balances.csv'))
+      // Money paid in the old system goes back to credit whatever the policy says, so only unpaid bookings name the policy alone.
+      changeRows(dir, 'bookings', (row) => (row.status === 'upcoming' ? { ...row, paid_amount: '0' } : row))
+    })
     await reviewedByAdmin(db, centre.id)
     await expect(harness.verify(batchId)).resolves.toMatchObject({ differences: 0 })
     await db.centre.update({ where: { id: centre.id }, data: { moduleCredit: false } })

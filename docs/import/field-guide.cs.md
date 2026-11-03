@@ -347,7 +347,7 @@ Sloupec | Typ | Povinný | Popis
 
 ## gift_vouchers.csv
 
-Dárkové poukazy. Kód je tajný, u nás zůstane jen jeho otisk a poslední čtyři znaky. Bez mezer a pomlček musí mít aspoň 16 znaků. Nepovinný soubor. Vadný řádek zastaví import.
+Dárkové poukazy. Kód je tajný, u nás zůstane jen jeho otisk a poslední čtyři znaky. Bez mezer a pomlček musí mít aspoň 6 znaků; kratší než 16 se přenese s upozorněním. Nepovinný soubor. Vadný řádek zastaví import.
 
 Sloupec | Typ | Povinný | Popis
 --- | --- | --- | ---

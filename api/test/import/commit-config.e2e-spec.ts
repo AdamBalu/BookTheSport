@@ -575,6 +575,35 @@ describe('Commit: configuration', () => {
     const SERIES = (start: number) =>
       csv('kind,pattern,year,start_number', `invoice,F{YYYY}{NNNNN},2030,${String(start)}`)
 
+    it('a series naming a year past the cutover blocks by row; the cutover year itself does not', async () => {
+      const centre = await freshCentre(db)
+      const { batchId, report } = await harness.prepare(
+        centre,
+        harness.folder({
+          customers: ONE_CUSTOMER,
+          number_series: csv(
+            'kind,pattern,year,start_number',
+            'receipt,U{YYYY}{NNNNN},2031,1',
+            'invoice,F{YYYY}-{NNNN},2030,1',
+            'credit_note,O{NNNN},2099,1',
+          ),
+        }),
+      )
+      expect(report.blockerCount).toBe(2)
+      const rows = (await stagedRows(db, centre.id, batchId)).filter(({ file }) => file === 'number_series')
+      expect(rows.map(({ external_id: id, problems }) => [id, problems])).toEqual([
+        [
+          'receipt',
+          [expect.objectContaining({ code: 'SERIES_YEAR_PAST_CUTOVER', column: 'year', severity: 'blocker' })],
+        ],
+        ['invoice', null],
+        [
+          'credit_note',
+          [expect.objectContaining({ code: 'SERIES_YEAR_PAST_CUTOVER', column: 'year', severity: 'blocker' })],
+        ],
+      ])
+    }, 60_000)
+
     it('company and number_series load: an untouched series takes the source numbering', async () => {
       const centre = await freshCentre(db)
       await harness.commitFolder(

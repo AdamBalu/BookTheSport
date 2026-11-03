@@ -191,6 +191,22 @@ describe('Desk tenders', () => {
         .expect(200)
     })
 
+    it('a voucher with no last four, an old short code: the gate reads it and it pays', async () => {
+      const code = newCode()
+      const voucherId = await f.usableVoucher(code)
+      await f.onJih((tx) => tx.giftVoucher.update({ where: { id: voucherId }, data: { codeLast4: null } }))
+      const fixture = await f.booking(37000)
+
+      const checked = await request(server())
+        .post(centreUrl('jih', '/reception/codes/check'))
+        .set(staff())
+        .send({ code })
+        .expect(200)
+      expect(checked.body).toMatchObject({ kind: 'voucher', last4: null, remainingMinor: 100_000 })
+      await pay([item(fixture, 37000)], [voucherTender(code, 37000)]).expect(201)
+      expect(await voucherLeft(voucherId)).toBe(63_000)
+    })
+
     it('is capped at what it has available, less a live reservation, and nothing is half taken', async () => {
       const code = newCode()
       const voucherId = await f.usableVoucher(code)

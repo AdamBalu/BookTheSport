@@ -4,10 +4,11 @@ import { createHash } from 'node:crypto'
 import { hasPlainLocalPart } from '../../common/validation/is-plain-email.decorator'
 import { phoneRegionFor } from '../../customer/phone'
 import { normalizeEmail } from '../../identity/user-account.service'
+import { localYearOf } from '../../sales/billing/default-number-series'
 import { StoredImportFile } from '../files/import-file.store'
 import { FormatFile, ImportCurrency, NormalizedValue, ProblemCode } from '../format/format.types'
 import { severityOf, validateRow } from '../format/validate-row'
-import { scrubVoucherCode, SHORT_CODE } from '../stage/voucher-secret'
+import { scrubVoucherCode, SHORT_CODE, WEAK_CODE } from '../stage/voucher-secret'
 import { CheckCode, CheckProblem } from './codes'
 import { CONFIG_RULES } from './config-rules'
 import { readInstant } from './instants'
@@ -158,6 +159,8 @@ const voucherRules = (file: FormatFile, row: RowResult, raw: Readonly<Record<str
   delete normalized.code
   if (raw.code_problem === SHORT_CODE) {
     row.problems.push({ code: SHORT_CODE, column: 'code', severity: 'blocker' })
+  } else if (raw.code_problem === WEAK_CODE) {
+    row.problems.push({ code: WEAK_CODE, column: 'code', severity: 'warning' })
   } else if (raw.code_problem) {
     const code = raw.code_problem as ProblemCode
     row.problems.push({ code, column: 'code', severity: severityOf(file, code, undefined) })
@@ -209,6 +212,13 @@ const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx
   },
   billing_documents: (_file, row, ctx) => {
     billingDocumentRules(row, ctx)
+  },
+  // A series only moves up, so one set past the cutover's year would never come back (review of 34a357b3).
+  number_series: (_file, row, ctx) => {
+    const { year } = row.normalized
+    if (typeof year === 'number' && year > localYearOf(ctx.cutoverAt, ctx.timezone)) {
+      row.problems.push({ code: 'SERIES_YEAR_PAST_CUTOVER', column: 'year', severity: 'blocker' })
+    }
   },
   discount_codes: (_file, row) => {
     const { code } = row.normalized

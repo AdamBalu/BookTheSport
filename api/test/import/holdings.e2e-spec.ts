@@ -13,6 +13,7 @@ import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CHECK_PATH, CODES_PATH, DRAW_PATH, RECEPTION_PASSES_PATH } from '../../src/products/config'
 import { ProductsPersonalData } from '../../src/products/data/products-personal-data'
 import { ProductsProfileMerge } from '../../src/products/merge/products-profile-merge'
+import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { postLedger } from '../../src/sales/ledger/posting'
 import { createTestApp } from '../create-app'
 import { completeCompany } from '../payments/product-desk-fixtures'
@@ -647,32 +648,69 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
       expect(codesOf('gift_vouchers', 'V3')).toEqual(['HOLDING_PRODUCT_KIND'])
     }, 120_000)
 
-    it('a code shorter than we generate blocks by row, and leaves nothing to reverse, on a second check too', async () => {
-      const centre = await freshCentre(db)
-      const { batchId, report, codesOf } = await checked(centre, {
-        gift_vouchers: vouchers(
-          'V1,P-V,AB12,100.00,50.00,',
-          'V2,P-V,FAKE-KOD-0001-AB,100.00,50.00,',
-          'V3,P-V,Fake kod 0001-ABCDE,100.00,50.00,',
-          `V4,P-V,${'X'.repeat(300)},100.00,50.00,`,
-        ),
-      })
-      const expected = [['VOUCHER_CODE_SHORT'], ['VOUCHER_CODE_SHORT'], [], ['TEXT_TOO_LONG']]
-      expect(['V1', 'V2', 'V3', 'V4'].map((id) => codesOf('gift_vouchers', id))).toEqual(expected)
-      expect(report.blockerCount).toBe(3)
+    describe('how short a code may be', () => {
+      const ROWS = [
+        'V1,P-V,AB12,100.00,50.00,',
+        'V2,P-V,ABCDE,100.00,50.00,',
+        'V3,P-V,ABC-123,100.00,50.00,',
+        'V4,P-V,ABC1234,100.00,50.00,',
+        'V5,P-V,ABCD1234,100.00,50.00,',
+        'V6,P-V,FAKE-KOD-0001-AB,100.00,50.00,',
+        'V7,P-V,Fake kod 0001-ABCDE,100.00,50.00,',
+        `V8,P-V,${'X'.repeat(300)},100.00,50.00,`,
+      ]
+      const IDS = ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8']
+      const EXPECTED = [
+        ['VOUCHER_CODE_SHORT'],
+        ['VOUCHER_CODE_SHORT'],
+        ['VOUCHER_CODE_WEAK'],
+        ['VOUCHER_CODE_WEAK'],
+        ['VOUCHER_CODE_WEAK'],
+        ['VOUCHER_CODE_WEAK'],
+        [],
+        ['TEXT_TOO_LONG'],
+      ]
 
-      const again = await harness.check({ batchId, outDir: harness.outDir })
-      expect(again.blockerCount).toBe(3)
-      const rows = (await stagedRows(db, centre.id, batchId)).filter(({ file }) => file === 'gift_vouchers')
-      const row = (id: string) => rows.find(({ external_id: rowId }) => rowId === id)
-      expect(['V1', 'V2', 'V3', 'V4'].map((id) => row(id)?.problems?.map(({ code }) => code) ?? [])).toEqual(expected)
-      expect(JSON.stringify(rows)).not.toMatch(/AB12|FAKE-KOD|Fake kod|XXX/)
-      for (const id of ['V1', 'V2', 'V4']) {
-        expect(row(id)?.normalized).not.toHaveProperty('code_hash')
-        expect(row(id)?.normalized).not.toHaveProperty('code_last4')
-      }
-      expect(row('V3')?.normalized?.code_last4).toBe('BCDE')
-    }, 180_000)
+      it('under 6 blocks and keeps nothing; 6 to 15 warns, with no last four under 8; on a second check too', async () => {
+        const centre = await freshCentre(db)
+        const { batchId, report, codesOf } = await checked(centre, { gift_vouchers: vouchers(...ROWS) })
+        expect(IDS.map((id) => codesOf('gift_vouchers', id))).toEqual(EXPECTED)
+        expect(report.blockerCount).toBe(3)
+
+        const again = await harness.check({ batchId, outDir: harness.outDir })
+        expect(again.blockerCount).toBe(3)
+        const rows = (await stagedRows(db, centre.id, batchId)).filter(({ file }) => file === 'gift_vouchers')
+        const row = (id: string) => rows.find(({ external_id: rowId }) => rowId === id)
+        expect(IDS.map((id) => row(id)?.problems?.map(({ code }) => code) ?? [])).toEqual(EXPECTED)
+        expect(row('V3')?.problems?.[0]?.severity).toBe('warning')
+        expect(JSON.stringify(rows)).not.toMatch(/AB12|ABCDE|ABC-?123|ABCD1234|FAKE-KOD|Fake kod|XXX/)
+        for (const id of ['V1', 'V2', 'V8']) {
+          expect(row(id)?.normalized).not.toHaveProperty('code_hash')
+          expect(row(id)?.normalized).not.toHaveProperty('code_last4')
+        }
+        expect(row('V3')?.normalized?.code_hash).toBe(voucherCodeHash('ABC-123'))
+        expect(row('V4')?.normalized?.code_hash).toBe(voucherCodeHash('ABC1234'))
+        expect(row('V3')?.normalized).not.toHaveProperty('code_last4')
+        expect(row('V4')?.normalized).not.toHaveProperty('code_last4')
+        expect(row('V5')?.normalized?.code_last4).toBe('1234')
+        expect(row('V6')?.normalized?.code_last4).toBe('01AB')
+        expect(row('V7')?.normalized?.code_last4).toBe('BCDE')
+      }, 180_000)
+
+      it('a warned code loads and honours its printed value; under 8 with a blank last four', async () => {
+        const { centre, batchId, report } = await load({
+          gift_vouchers: vouchers('V1,P-V,ABC-1234,1000.00,600.00,', 'V2,P-V,POUKAZ-1234,1000.00,300.00,'),
+        })
+        expect(report.warningCount).toBeGreaterThanOrEqual(2)
+        const blank = await voucherOf(centre, 'V1')
+        expect(blank.voucher).toMatchObject({ codeLast4: null, codeHash: voucherCodeHash('abc 1234') })
+        expect(blank.heldMinor).toBe(VALUE_OF_VOUCHER)
+        const kept = await voucherOf(centre, 'V2')
+        expect(kept.voucher).toMatchObject({ codeLast4: '1234', codeHash: voucherCodeHash('POUKAZ1234') })
+        expect(kept.heldMinor).toBe(30_000)
+        expect(differing((await harness.verify(batchId)).lines)).toEqual([])
+      }, 180_000)
+    })
 
     it('a delta while only opening entries; another date with the same figure posts nothing; the same again writes nothing', async () => {
       const { centre } = await load({ gift_vouchers: vouchers(VOUCHER) })

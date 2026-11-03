@@ -595,12 +595,14 @@ describe('The import stage', () => {
           'V1,P,Tajny-Kod-0001-ABCD,100.00,50.00,',
           'V2,P,TAJNY12,100.00,50.00,',
           ',P,Tajny-Bez-Id-0001-AB,100.00,50.00,',
+          'V4,P,TAJN1,100.00,50.00,',
+          'V5,P,TAJNY-1234,100.00,50.00,',
           '',
         ].join('\n'),
       )
       const { batchId } = await stage(await liveGrant(), dir)
       const rows = (await staged(SEVER, batchId)).filter((row) => row.file === 'gift_vouchers')
-      expect(JSON.stringify(rows)).not.toMatch(/tajny/i)
+      expect(JSON.stringify(rows)).not.toMatch(/tajn/i)
       expect(rows.map((row) => row.raw)).toEqual([
         {
           id: 'V1',
@@ -615,7 +617,8 @@ describe('The import stage', () => {
           id: 'V2',
           product_id: 'P',
           code: '*',
-          code_problem: 'VOUCHER_CODE_SHORT',
+          code_hash: voucherCodeHash('TAJNY12'),
+          code_problem: 'VOUCHER_CODE_WEAK',
           face_value: '100.00',
           remaining_value: '50.00',
         },
@@ -624,6 +627,24 @@ describe('The import stage', () => {
           code: '*',
           code_hash: voucherCodeHash('Tajny-Bez-Id-0001-AB'),
           code_last4: '01AB',
+          face_value: '100.00',
+          remaining_value: '50.00',
+        },
+        {
+          id: 'V4',
+          product_id: 'P',
+          code: '*',
+          code_problem: 'VOUCHER_CODE_SHORT',
+          face_value: '100.00',
+          remaining_value: '50.00',
+        },
+        {
+          id: 'V5',
+          product_id: 'P',
+          code: '*',
+          code_hash: voucherCodeHash('TAJNY-1234'),
+          code_last4: '1234',
+          code_problem: 'VOUCHER_CODE_WEAK',
           face_value: '100.00',
           remaining_value: '50.00',
         },

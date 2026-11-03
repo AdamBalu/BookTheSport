@@ -136,8 +136,16 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     en: 'This discount code is short, so it is easier to guess. It moves as it is. If you no longer need it, archive it after opening.',
   },
   VOUCHER_CODE_SHORT: {
-    cs: 'Kód poukazu má bez mezer a pomlček méně než 16 znaků, takže se dá uhodnout, a takhle přenést nejde. Držitel musí dostat nový poukaz s delším kódem a ten uveďte v souboru.',
-    en: 'Without spaces and dashes the voucher code has fewer than 16 characters, so it can be guessed, and it cannot move like this. The holder needs a new voucher with a longer code: put that one in the file.',
+    cs: 'Kód poukazu má bez mezer a pomlček méně než 6 znaků, takže se dá uhodnout, a takhle přenést nejde. Držitel musí dostat nový poukaz s delším kódem a ten uveďte v souboru.',
+    en: 'Without spaces and dashes the voucher code has fewer than 6 characters, so it can be guessed, and it cannot move like this. The holder needs a new voucher with a longer code: put that one in the file.',
+  },
+  VOUCHER_CODE_WEAK: {
+    cs: 'Kód poukazu je kratší než kódy, které vydáváme. Poukaz se přenese a platí na vytištěný kód. Kratší kód se dá snáz uhodnout, proto ho po spuštění nevydávejte znovu.',
+    en: 'The voucher code is shorter than the codes we issue. The voucher moves and works by its printed code. A shorter code is easier to guess, so do not hand it out again after opening.',
+  },
+  SERIES_YEAR_PAST_CUTOVER: {
+    cs: 'Rok číselné řady je až po přechodu. Řada se posouvá jen dopředu, takže by se k dnešnímu roku už nevrátila. Uveďte rok, ve kterém řada teď je.',
+    en: 'The year of the number series is after the cutover. A series only moves forward, so it would never come back to this year. Give the year the series is in now.',
   },
   PAYMENT_WITHOUT_TARGET: {
     cs: 'Platba nemíří na objednávku ani na rezervaci, proto se nepřenese. Doplňte jedno z toho.',
