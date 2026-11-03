@@ -1015,6 +1015,15 @@ test.describe('The nightly job (GDPR-2, XC-17)', () => {
   }) => {
     const admin = await centreClient(request, ADMIN)
     await admin.json('PUT', '/customer-data/retention', 200, { anonymiseAfterMonths: 36 })
+    // Other rows on the stack (an import, another spec) may be old too: the counts here are of what this test ages, and
+    // the runs are held to the count the screen gave just before them.
+    const counted = async () =>
+      (await admin.json<{ nextRunCount: number }>('GET', '/customer-data/retention', 200)).nextRunCount
+    const anonymisedAtJih = () =>
+      Number(
+        psqlOwner(`SELECT count(*) FROM customer_profile WHERE centre_id = '${JIH_ID}' AND anonymised_at IS NOT NULL`),
+      )
+    const before = await counted()
 
     // A login with only jih, old: the job takes it and its Keycloak user. One with Sever too loses only jih's profile.
     const alone = await newLogin(request)
@@ -1024,19 +1033,21 @@ test.describe('The nightly job (GDPR-2, XC-17)', () => {
         `UPDATE customer_profile SET created_at = now() - interval '5 years', last_activity_at = NULL WHERE id = '${login.profiles.jih ?? ''}'`,
       )
     }
-    const { nextRunCount } = await admin.json<{ nextRunCount: number }>('GET', '/customer-data/retention', 200)
-    expect(nextRunCount).toBe(3)
+    const nextRunCount = await counted()
+    expect(nextRunCount).toBe(before + 2)
 
-    // Nobody seeded with a login may be old enough, or the run below would delete a test-* Keycloak user.
+    // No test-* login may be old enough, or the run below would delete a test-* Keycloak user.
     expect(
       psqlOwner(
         `SELECT count(*) FROM customer_profile p JOIN identity_user_account a ON a.id = p.user_account_id
-         WHERE p.created_at < now() - interval '11 months' AND a.email NOT LIKE 'qe-gdpr-%'`,
+         WHERE p.created_at < now() - interval '11 months' AND a.email LIKE 'test-%'`,
       ),
     ).toBe('0')
 
+    const anonymisedBefore = anonymisedAtJih()
     const run = await runTask('customer-anonymise')
     expect(run.code, run.output).toBe(0)
+    expect(anonymisedAtJih() - anonymisedBefore, 'the run takes exactly the counted profiles').toBe(nextRunCount)
     for (const marker of ['Karel', 'Starý', alone.email, alone.lastName]) {
       expect(run.output.includes(marker), `the job logged ${marker}`).toBe(false)
     }
@@ -1051,19 +1062,20 @@ test.describe('The nightly job (GDPR-2, XC-17)', () => {
     const entry = auditEntries('CustomerErasure').find((row) => row.includes(DESK.karel)) ?? ''
     expect(entry).toContain('inactivity')
     expect(entry).not.toMatch(/Karel|Starý/)
-    expect((await admin.json<{ nextRunCount: number }>('GET', '/customer-data/retention', 200)).nextRunCount).toBe(0)
+    expect(await counted()).toBe(0)
 
     // A second run takes nobody.
     const anonymised = psqlOwner(`SELECT count(*) FROM customer_profile WHERE anonymised_at IS NOT NULL`)
     expect((await runTask('customer-anonymise')).code).toBe(0)
     expect(psqlOwner(`SELECT count(*) FROM customer_profile WHERE anonymised_at IS NOT NULL`)).toBe(anonymised)
 
-    // The shortest period takes Marie as well; Pavel's sign-in a month ago keeps him.
+    // The shortest period takes Marie as well, and exactly what its impact said; Pavel's sign-in a month ago keeps him.
     await admin.json('PUT', '/customer-data/retention', 200, { anonymiseAfterMonths: 12 })
-    expect(
-      (await admin.json<{ affected: number }>('GET', '/customer-data/retention/impact?months=12', 200)).affected,
-    ).toBe(1)
+    const { affected } = await admin.json<{ affected: number }>('GET', '/customer-data/retention/impact?months=12', 200)
+    expect(affected).toBeGreaterThanOrEqual(1)
+    const anonymisedAt36 = anonymisedAtJih()
     expect((await runTask('customer-anonymise')).code).toBe(0)
+    expect(anonymisedAtJih() - anonymisedAt36, 'the run takes exactly the impact count').toBe(affected)
     expect(isAnonymised(DESK.marie)).toBe(true)
     expect(isAnonymised(DESK.pavel)).toBe(false)
     await admin.json('PUT', '/customer-data/retention', 200, { anonymiseAfterMonths: 36 })

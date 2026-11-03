@@ -608,11 +608,30 @@ test.describe('Every existing centre keeps its data', () => {
   })
 })
 
+type TodayState = 'free' | 'sold_out' | 'closed'
+
+// The public activity list as the api answers it, with today's state of the named sports set by the test.
+const pinTodayStates = (page: Page, states: Record<string, TodayState>) =>
+  page.route('**/api/booking/activities', async (route) => {
+    // Node does not resolve the centre host, so the call goes to the stack's address with the centre's Host.
+    const { url, headers } = hostApi(new URL(route.request().url()).hostname, '/booking/activities')
+    const response = await route.fetch({ url, headers: { ...route.request().headers(), ...headers } })
+    const activities = (await response.json()) as { name: string; today: { state: string; freeCount: number } }[]
+    const json = activities.map((a) => {
+      const state = states[a.name]
+      return state ? { ...a, today: { state, freeCount: state === 'free' ? Math.max(a.today.freeCount, 1) : 0 } } : a
+    })
+    await route.fulfill({ response, json })
+  })
+
 test.describe('Fidelity at phone and desktop, both themes', () => {
   for (const scheme of ['light', 'dark'] as const)
     test(`the pickers and icons run on tokens with 44 px targets (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme })
       await openResources(page)
+      // Whether a sport is free today follows the clock and other bookings, so the test pins today's state on the real
+      // public list for the tiles below: Squash free, Beach volejbal closed.
+      await pinTodayStates(page, { Squash: 'free', 'Beach volejbal': 'closed' })
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 800 })
         await page.goto(centreUrl('jih', '/admin/resources'))
@@ -662,6 +681,8 @@ test.describe('Fidelity at phone and desktop, both themes', () => {
         const squash = page.getByRole('link', { name: 'Rezervovat Squash' })
         const beach = page.getByRole('link', { name: 'Rezervovat Beach volejbal' })
         await pageSettled(page)
+        await expect(squash).toHaveAccessibleDescription(/Dnes \d+ voln/)
+        await expect(beach).toHaveAccessibleDescription(/Dnes zavřeno/)
         await expectSportIcon(squash.locator('svg').first(), 'squash')
         await expectSportIcon(beach.locator('svg').first(), 'beach_volleyball')
         await expectThemeColour(squash.locator('svg').first(), 'color', 'palette-accentStrong')
