@@ -4,7 +4,14 @@ import { CURRENCY_DECIMALS } from '../format/format'
 import { Manifest } from '../format/manifest'
 import { parseMoney } from '../format/parse-money'
 import { ReconciliationCheck, VerifyLine } from '../report/sheets'
-import { AMOUNT, ENDS_AT, STARTS_AT, STORED_STATUS } from '../steps/booking-mapping'
+import {
+  AMOUNT,
+  ENDS_AT,
+  followsSource,
+  HOLDS_MONEY_FROM_HERE,
+  STARTS_AT,
+  STORED_STATUS,
+} from '../steps/booking-mapping'
 import { IMPORT_STEPS } from '../steps/import-steps'
 import { StepContext } from '../steps/step.types'
 import { cell, resolvedTarget } from '../steps/step-sql'
@@ -13,10 +20,10 @@ import { OpeningTotals, passLines, passTotals, voucherTotals } from './holdings-
 const LOADS = `r.plan IN ('create', 'adopt', 'update', 'unchanged')`
 const IS_KEPT = `coalesce(r.problems @> '[{"code":"BOOKING_CHANGED_KEPT"}]' OR r.problems @> '[{"code":"HISTORY_CHANGED_KEPT"}]', false)`
 /**
- * Design §5.3: a row we kept, or a booking staff touched here since, says what the old system holds and no longer what is live.
+ * Design §5.3: a row we kept, or a booking staff touched or took money on here since, says what the old system holds and no longer what is live.
  * Such a row is not moved by this batch: it is counted as skipped, and the amount and the status are not compared.
  */
-const COMPARED = `(${LOADS} AND NOT ${IS_KEPT} AND coalesce(b.version, 0) = 0)`
+const COMPARED = `(${LOADS} AND NOT ${IS_KEPT} AND coalesce(b.version, 0) = 0 AND NOT ${HOLDS_MONEY_FROM_HERE('b')})`
 const BOOKING_ROWS = `${STAGING} r
   LEFT JOIN import_external_ref x ON x.source_id = $2::uuid AND x.entity_type = 'booking'::import_entity_type
     AND x.external_id = r.external_id
@@ -141,8 +148,8 @@ const futureNotInFile = async (tx: TenantTx, { ctx, manifest }: ReconciliationIn
     `SELECT count(*)::int AS found
      FROM import_external_ref x
      JOIN booking b ON b.id = x.entity_id::uuid
-     WHERE x.source_id = $2::uuid AND x.entity_type = 'booking'::import_entity_type AND b.origin = 'imported'
-       AND b.version = 0 AND b.status IN ('confirmed_paid', 'confirmed_unpaid')
+     WHERE x.source_id = $2::uuid AND x.entity_type = 'booking'::import_entity_type AND ${followsSource('b')}
+       AND b.status IN ('confirmed_paid', 'confirmed_unpaid')
        AND NOT EXISTS (SELECT 1 FROM ${STAGING} r WHERE ${IN_BATCH_BOOKINGS} AND r.external_id = x.external_id)`,
     ctx.batchId,
     ctx.sourceId,
@@ -371,12 +378,18 @@ const equityIdentity = async (tx: TenantTx, input: ReconciliationInput): Promise
 
 const zeroChecks = async (tx: TenantTx, { ctx, commitWindow }: ReconciliationInput): Promise<VerifyLine[]> => {
   const [row] = await tx.$queryRawUnsafe<
-    { unbalanced: number; no_participant: number; no_self: number; accounts: number }[]
+    { unbalanced: number; overpaid: number; no_participant: number; no_self: number; accounts: number }[]
   >(
     `SELECT
        (SELECT count(*)::int FROM (
           SELECT e.transaction_id FROM ledger_entry e JOIN ledger_transaction t ON t.id = e.transaction_id
           WHERE t.actor_kind = 'import' GROUP BY 1 HAVING sum(e.amount_minor) <> 0) u) AS unbalanced,
+       -- Review H1: the identity reads only what the import posted, so money stranded on a booking by anything else passes it.
+       (SELECT count(*)::int FROM (
+          SELECT e.booking_id FROM ledger_entry e
+          JOIN ledger_account a ON a.id = e.account_id AND a.kind = 'order'
+          JOIN booking b ON b.id = e.booking_id AND b.origin = 'imported'
+          GROUP BY 1 HAVING sum(e.amount_minor) < 0) o) AS overpaid,
        (SELECT count(*)::int FROM booking b
         WHERE b.origin IN ('imported', 'imported_history')
           AND NOT EXISTS (SELECT 1 FROM booking_participant p WHERE p.booking_id = b.id)) AS no_participant,
@@ -397,6 +410,7 @@ const zeroChecks = async (tx: TenantTx, { ctx, commitWindow }: ReconciliationInp
   })
   return [
     mustBeZero('ledger_unbalanced', 'ledger', row?.unbalanced ?? 0),
+    mustBeZero('bookings_overpaid', 'bookings', row?.overpaid ?? 0),
     mustBeZero('no_participant', 'bookings', row?.no_participant ?? 0),
     mustBeZero('no_self_person', 'customers', row?.no_self ?? 0),
     mustBeZero('outbox_created', 'notification_outbox', outbox),

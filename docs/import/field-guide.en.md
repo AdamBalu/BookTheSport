@@ -347,7 +347,7 @@ Column | Type | Required | Description
 
 ## gift_vouchers.csv
 
-Gift vouchers. The code is secret: after the check only its hash and last four characters remain. Optional file. A bad row stops the import.
+Gift vouchers. The code is secret: we keep only its hash and last four characters. Without spaces and dashes it needs at least 16 characters. Optional file. A bad row stops the import.
 
 Column | Type | Required | Description
 --- | --- | --- | ---

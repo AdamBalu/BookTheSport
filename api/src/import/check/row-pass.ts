@@ -4,10 +4,10 @@ import { createHash } from 'node:crypto'
 import { hasPlainLocalPart } from '../../common/validation/is-plain-email.decorator'
 import { phoneRegionFor } from '../../customer/phone'
 import { normalizeEmail } from '../../identity/user-account.service'
-import { voucherCodeHash, voucherCodeLast4 } from '../../products/vouchers/voucher-code'
 import { StoredImportFile } from '../files/import-file.store'
-import { FormatFile, ImportCurrency, NormalizedValue } from '../format/format.types'
+import { FormatFile, ImportCurrency, NormalizedValue, ProblemCode } from '../format/format.types'
 import { severityOf, validateRow } from '../format/validate-row'
+import { scrubVoucherCode, SHORT_CODE } from '../stage/voucher-secret'
 import { CheckCode, CheckProblem } from './codes'
 import { CONFIG_RULES } from './config-rules'
 import { readInstant } from './instants'
@@ -16,7 +16,6 @@ import { activityPresetRules, resourcePresetRules } from './preset-rules'
 
 /** A key only `check` writes: not of the source, so not in the checksum. */
 const INTERNAL_PREFIX = '_'
-const SECRET_STAND_IN = '*'
 /** `sales_order_line_amounts`. */
 const LINE_AMOUNT_MAX = 100_000_000
 /** A document's PDF is read whole into memory, once, at commit. */
@@ -42,7 +41,7 @@ export interface RowResult {
   checksum: string
   /** The row does not load, though nothing is wrong enough to count as a skip: a warning says why. */
   dropped: boolean
-  /** Replaces the stored raw row: a voucher's code leaves staging here. */
+  /** Replaces the stored raw row: a voucher's code a batch staged by an older release still holds leaves staging here. */
   raw: Record<string, string> | null
 }
 
@@ -151,21 +150,18 @@ const bookingRules = (file: FormatFile, row: RowResult, status: string | undefin
   }
 }
 
-/** Design §3.3, §20 case 14: the only secret of a file. Its row keeps the hash and the last four, from this pass on. */
-const voucherRules = (row: RowResult, raw: Readonly<Record<string, string>>): void => {
+/** Design §3.3, §20 case 14: `stage` left the hash and the last four, or why this code can't load (`scrubVoucherCode`). */
+const voucherRules = (file: FormatFile, row: RowResult, raw: Readonly<Record<string, string>>): void => {
   const { normalized } = row
-  const code = raw.code?.trim()
-  if (code && code !== SECRET_STAND_IN) {
-    const hash = voucherCodeHash(code)
-    const last4 = voucherCodeLast4(code)
-    row.raw = { ...raw, code: SECRET_STAND_IN, code_hash: hash, code_last4: last4 }
-    normalized.code_hash = hash
-    normalized.code_last4 = last4
-  } else {
-    if (raw.code_hash) normalized.code_hash = raw.code_hash
-    if (raw.code_last4) normalized.code_last4 = raw.code_last4
-  }
+  if (raw.code_hash) normalized.code_hash = raw.code_hash
+  if (raw.code_last4) normalized.code_last4 = raw.code_last4
   delete normalized.code
+  if (raw.code_problem === SHORT_CODE) {
+    row.problems.push({ code: SHORT_CODE, column: 'code', severity: 'blocker' })
+  } else if (raw.code_problem) {
+    const code = raw.code_problem as ProblemCode
+    row.problems.push({ code, column: 'code', severity: severityOf(file, code, undefined) })
+  }
 }
 
 /**
@@ -231,7 +227,7 @@ const FILE_RULES: Readonly<Record<string, (file: FormatFile, row: RowResult, ctx
 const validatableRaw = (raw: Readonly<Record<string, string>>): Record<string, string> =>
   Object.fromEntries(
     Object.entries(raw).filter(
-      ([key]) => !key.startsWith(INTERNAL_PREFIX) && key !== 'code_hash' && key !== 'code_last4',
+      ([key]) => !key.startsWith(INTERNAL_PREFIX) && !['code_hash', 'code_last4', 'code_problem'].includes(key),
     ),
   )
 
@@ -239,7 +235,8 @@ const validatableRaw = (raw: Readonly<Record<string, string>>): Record<string, s
  * Data migration design §5.2: the row pass. One row against its own file, in TypeScript: `validateRow`, then the rules that
  * need the centre's clock, the desk's own normalisers or a second column. It reads no other row and no database.
  */
-export const checkRow = (file: FormatFile, raw: Readonly<Record<string, string>>, ctx: RowContext): RowResult => {
+export const checkRow = (file: FormatFile, staged: Readonly<Record<string, string>>, ctx: RowContext): RowResult => {
+  const raw = file.file === 'gift_vouchers' ? scrubVoucherCode(file, staged) : staged
   const validated = validateRow(file, validatableRaw(raw), { currency: ctx.currency })
   const status = typeof validated.normalized.status === 'string' ? validated.normalized.status : raw.status?.trim()
   const row: RowResult = {
@@ -247,11 +244,11 @@ export const checkRow = (file: FormatFile, raw: Readonly<Record<string, string>>
     problems: [...validated.problems],
     checksum: '',
     dropped: false,
-    raw: null,
+    raw: raw.code === staged.code ? null : raw,
   }
   readInstants(file, row, status, ctx)
   if (file.file === 'bookings') bookingRules(file, row, status, ctx)
-  if (file.file === 'gift_vouchers') voucherRules(row, raw)
+  if (file.file === 'gift_vouchers') voucherRules(file, row, raw)
   FILE_RULES[file.file]?.(file, row, ctx)
   const invalidColumn = CONFIG_RULES[file.file]?.(row.normalized)
   if (invalidColumn) {

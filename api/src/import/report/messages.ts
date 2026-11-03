@@ -135,6 +135,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
     cs: 'Tento slevový kód je krátký, takže se dá snáz uhodnout. Přenese se, jak je. Pokud ho už nepotřebujete, po spuštění ho archivujte.',
     en: 'This discount code is short, so it is easier to guess. It moves as it is. If you no longer need it, archive it after opening.',
   },
+  VOUCHER_CODE_SHORT: {
+    cs: 'Kód poukazu má bez mezer a pomlček méně než 16 znaků, takže se dá uhodnout, a takhle přenést nejde. Držitel musí dostat nový poukaz s delším kódem a ten uveďte v souboru.',
+    en: 'Without spaces and dashes the voucher code has fewer than 16 characters, so it can be guessed, and it cannot move like this. The holder needs a new voucher with a longer code: put that one in the file.',
+  },
   PAYMENT_WITHOUT_TARGET: {
     cs: 'Platba nemíří na objednávku ani na rezervaci, proto se nepřenese. Doplňte jedno z toho.',
     en: 'The payment points at no order and no booking, so it does not move. Fill in one of them.',
@@ -264,6 +268,10 @@ export const MESSAGES: Readonly<Record<CheckCode, Message>> = {
   BOOKING_CHANGED_KEPT: {
     cs: 'Tato rezervace se změnila ve starém systému i tady. Zůstane naše verze.',
     en: 'This booking changed in the old system and here. Our version stays.',
+  },
+  DOCUMENT_NUMBER_STRAY: {
+    cs: 'Číslo dokladu nesedí na vzor řady, na rok svého vystavení nebo je z roku po přechodu. Doklad se přenese se svým číslem, ale řadu neposune. Je-li to skutečné číslo řady, zvyšte po přenosu její další číslo v nastavení.',
+    en: 'The document number does not fit the pattern of the series or the year it was issued, or its year is after the cutover. The document moves with its number but does not move the series. If it really is a number of the series, raise its next number in the settings after the load.',
   },
   BOOKING_PARTY_CHANGED: {
     cs: 'U rezervace, kterou už tady máme, se změnil zákazník nebo aktivita. To nejde přenést: objednávka i zaplacené peníze patří tomu původnímu. V souboru dejte původnímu řádku stav cancelled a paid_amount 0 a rezervaci uveďte jako nový řádek s novým ID.',

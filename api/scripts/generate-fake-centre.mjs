@@ -1246,8 +1246,8 @@ const holdings = () => {
     'M-1 holds the group on these days: the membership loads, with no second group row.',
   )
   for (const [id, code] of [
-    ['V-DVOJ-1', 'FAKE-DVOJ-0001'],
-    ['V-DVOJ-2', 'fake dvoj 0001'],
+    ['V-DVOJ-1', 'FAKE-DVOJ-0001-ABCD'],
+    ['V-DVOJ-2', 'fake dvoj 0001 abcd'],
   ]) {
     addDefect(
       'gift_vouchers',

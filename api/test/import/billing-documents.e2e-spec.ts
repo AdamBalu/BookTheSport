@@ -1,4 +1,5 @@
 import { INestApplicationContext } from '@nestjs/common'
+import { Workbook } from 'exceljs'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -252,17 +253,17 @@ describe('Commit: billing documents and the closing stage', () => {
   }, 60_000)
 
   describe('series next above the imported', () => {
-    it('a pattern without a year, past its width', async () => {
+    it('a pattern without a year, at its width', async () => {
       const centre = await freshCentre(db)
       await harness.commitFolder(
         centre,
         folderWith(
-          ['D1,R-0099,receipt,,,1.00,CZK,2029-11-11T12:00,', 'D2,R-12345,receipt,,,1.00,CZK,2029-11-11T12:00,'],
+          ['D1,R-0099,receipt,,,1.00,CZK,2029-11-11T12:00,', 'D2,R-0045,receipt,,,1.00,CZK,2029-11-11T12:00,'],
           {},
           SERIES('R-{NNNN}'),
         ),
       )
-      expect((await nextOf(centre.id)).nextNumber).toBe(12346)
+      expect((await nextOf(centre.id)).nextNumber).toBe(100)
     }, 60_000)
 
     it('a number issued in the year of the series, and only that pattern moves', async () => {
@@ -279,14 +280,123 @@ describe('Commit: billing documents and the closing stage', () => {
       expect((await nextOf(centre.id, 'invoice')).nextNumber).toBe(1)
     }, 60_000)
 
-    it('a later year than the series says moves it on to that year', async () => {
+    it('a later year than the series says, up to the cutover, moves it on to that year', async () => {
       const centre = await freshCentre(db)
-      await harness.commitFolder(
-        centre,
-        folderWith(['D1,U203100005,receipt,,,1.00,CZK,2031-01-11T12:00,'], {}, SERIES('U{YYYY}{NNNNN}')),
-      )
-      expect(await nextOf(centre.id)).toMatchObject({ year: 2031, nextNumber: 6 })
+      const series = SERIES('U{YYYY}{NNNNN}').replace('receipt,U{YYYY}{NNNNN},2030', 'receipt,U{YYYY}{NNNNN},2029')
+      await harness.commitFolder(centre, folderWith(['D1,U203000005,receipt,,,1.00,CZK,2030-01-11T12:00,'], {}, series))
+      expect(await nextOf(centre.id)).toMatchObject({ year: 2030, nextNumber: 6 })
     }, 60_000)
+
+    it('the year of a number is the centre’s own: the first minutes of a year in Prague count as that year', async () => {
+      const centre = await freshCentre(db)
+      const { batchId } = await harness.commitFolder(
+        centre,
+        folderWith(['D1,U203000007,receipt,,,1.00,CZK,2030-01-01T00:30,']),
+      )
+      expect(await nextOf(centre.id)).toMatchObject({ year: 2030, nextNumber: 8 })
+      expect(await problemsOf(centre, batchId)).toEqual([{ id: 'D1', plan: 'create', codes: [] }])
+    }, 60_000)
+
+    describe('a stray number loads, moves no series, and the report names its row', () => {
+      const warningRows = async (path: string): Promise<string[]> => {
+        const workbook = new Workbook()
+        await workbook.xlsx.readFile(path)
+        const rows: string[] = []
+        workbook.getWorksheet('Upozornění')?.eachRow((row) => {
+          rows.push((row.values as unknown[]).map(String).join('|'))
+        })
+        return rows
+      }
+
+      it.each([
+        ['a year past the cutover, as its own date says', 'U209900001', '2099-01-11T12:00', 'U{YYYY}{NNNNN}'],
+        ['a year its own date does not say', 'U209900001', '2030-01-11T12:00', 'U{YYYY}{NNNNN}'],
+        ['the cutover’s year on a document of the year before', 'U203000050', '2029-11-11T12:00', 'U{YYYY}{NNNNN}'],
+        ['undelimited, read as year 7000', 'U70001234', '2030-01-11T12:00', 'U{YYYY}{NNNNN}'],
+        ['undelimited, read as a digit short', 'U20301234', '2030-01-11T12:00', 'U{YYYY}{NNNNN}'],
+        ['a digit too many', 'U2030000009', '2030-01-11T12:00', 'U{YYYY}{NNNNN}'],
+        ['no year in the pattern, too few digits', 'R-123', '2029-11-11T12:00', 'R-{NNNN}'],
+        ['no year in the pattern, past its width', 'R-12345', '2029-11-11T12:00', 'R-{NNNN}'],
+      ])(
+        '%s',
+        async (_name, number, issuedAt, pattern) => {
+          const centre = await freshCentre(db)
+          const dir = folderWith([`D1,${number},receipt,,,1.00,CZK,${issuedAt},`], {}, SERIES(pattern))
+          const { batchId, report } = await harness.prepare(centre, dir)
+
+          expect(report.blockerCount).toBe(0)
+          expect(await problemsOf(centre, batchId)).toEqual([
+            { id: 'D1', plan: 'create', codes: ['DOCUMENT_NUMBER_STRAY'] },
+          ])
+          const warnings = await warningRows(report.reportPath)
+          expect(warnings.some((row) => row.includes('DOCUMENT_NUMBER_STRAY'))).toBe(true)
+          expect(warnings.find((row) => row.includes('D1'))).toContain('billing_documents')
+
+          await harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount })
+          expect(await nextOf(centre.id)).toMatchObject({ year: 2030, nextNumber: 1 })
+          expect((await documentsOf(centre.id)).map((document) => document.number)).toEqual([number])
+        },
+        60_000,
+      )
+
+      it('a pattern the file brings is the one read, and a good number beside a stray still raises', async () => {
+        const centre = await freshCentre(db)
+        const { batchId } = await harness.commitFolder(
+          centre,
+          folderWith(
+            [
+              'D1,X-2099-001,receipt,,,1.00,CZK,2030-01-11T12:00,',
+              'D2,X-2030-041,receipt,,,1.00,CZK,2030-01-11T12:00,',
+            ],
+            {},
+            SERIES('X-{YYYY}-{NNN}'),
+          ),
+        )
+        expect(await problemsOf(centre, batchId)).toEqual([
+          { id: 'D1', plan: 'create', codes: ['DOCUMENT_NUMBER_STRAY'] },
+          { id: 'D2', plan: 'create', codes: [] },
+        ])
+        expect(await nextOf(centre.id)).toMatchObject({ year: 2030, nextNumber: 42 })
+      }, 60_000)
+
+      it('an old year the series has left is no stray: it could not move it', async () => {
+        const centre = await freshCentre(db)
+        const { batchId } = await harness.commitFolder(
+          centre,
+          folderWith(['D1,U202800001,receipt,,,1.00,CZK,2029-01-11T12:00,']),
+        )
+        expect(await problemsOf(centre, batchId)).toEqual([{ id: 'D1', plan: 'create', codes: [] }])
+      }, 60_000)
+
+      it('a skipped row’s stray is named too; an erased person’s moves nothing and has no line', async () => {
+        const centre = await freshCentre(db)
+        const { batchId } = await harness.prepare(
+          centre,
+          folderWith([
+            'D1,U209900001,receipt,,,1.00,CZK,2030-01-11T12:00,../x.pdf',
+            'D2,U209900002,receipt,K1,,1.00,CZK,2030-01-11T12:00,',
+          ]),
+        )
+        await inCentre(db, centre.id, async (tx) => {
+          const { sourceId } = await tx.importBatch.findUniqueOrThrow({ where: { id: batchId } })
+          await tx.importTombstone.create({
+            data: {
+              centreId: centre.id,
+              sourceId,
+              kind: 'external_id',
+              hash: harness.tombstone(centre.id, sourceId, 'K1'),
+            },
+          })
+        })
+        const report = await harness.check({ batchId, outDir: harness.outDir })
+        expect(await problemsOf(centre, batchId)).toEqual([
+          { id: 'D1', plan: 'skip', codes: ['FILE_NAME_INVALID', 'DOCUMENT_NUMBER_STRAY'] },
+          { id: 'D2', plan: 'tombstoned', codes: [] },
+        ])
+        await harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount })
+        expect(await nextOf(centre.id)).toMatchObject({ year: 2030, nextNumber: 1 })
+      }, 60_000)
+    })
 
     it('by the pattern, not the kind: a receipt printed in the invoice pattern moves the invoices', async () => {
       const centre = await freshCentre(db)
@@ -323,7 +433,10 @@ describe('Commit: billing documents and the closing stage', () => {
       expect(await documentsOf(centre.id)).toEqual([])
       expect((await nextOf(centre.id)).nextNumber).toBe(901)
       const rows = await stagedRows(db, centre.id, batchId)
-      expect(rows.find(({ external_id: id }) => id === 'D2')?.normalized).toEqual({ number: 'U203000010' })
+      expect(rows.find(({ external_id: id }) => id === 'D2')?.normalized).toEqual({
+        number: 'U203000010',
+        issued_at: '2030-01-11T11:00:00.000Z',
+      })
     }, 60_000)
 
     it('a number too long for the series is no number of it', async () => {

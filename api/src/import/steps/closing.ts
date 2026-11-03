@@ -1,11 +1,8 @@
-import { numberMatcher } from '../../sales/billing/number-pattern'
-import { STAGING } from '../check/cross-row.sql'
+import { localYearOf } from '../../sales/billing/default-number-series'
+import { highestNumber } from '../check/document-numbers'
 import { TenantTx } from '../db/import-db.service'
 import { advanceCustomerNumbers } from './customers'
 import { StepContext } from './step.types'
-
-/** A number past this can't be held by `billing_number_series.next_number`, an `int4`, so the series never reaches it. */
-const NEXT_NUMBER_MAX = 2_147_483_646
 
 interface Series {
   id: string
@@ -17,25 +14,19 @@ interface Series {
 /**
  * Design §7.6: every series continues above the highest number the old system printed in its pattern, or a later document would
  * fail on the unique number or, worse, print one twice. By pattern and not by kind, since the number is unique across kinds.
- * Every row of the file counts, a skipped or an erased person's too: the number exists whether or not its document moved.
- * Within one year of a `{YYYY}` pattern only: a series never goes back to a year it left, and it goes on to a later year it finds.
+ * Every row of the file counts, a skipped one too, and one of a person erased before this check (`scrubErased`): the number exists
+ * whether or not its document moved. A person erased since `stage` took their rows along, with the number (see the runbook).
+ * Within one year of a `{YYYY}` pattern only: a series never goes back to a year it left, and it goes on to a later year it finds,
+ * up to the cutover's. What isn't sure of the pattern moves nothing (`numberFits`), and `check` said so by row.
  */
-const raiseSeries = async (tx: TenantTx, { batchId }: StepContext): Promise<number> => {
+const raiseSeries = async (tx: TenantTx, { batchId, cutoverAt }: StepContext): Promise<number> => {
+  const [centre] = await tx.$queryRawUnsafe<{ timezone: string }[]>(`SELECT timezone FROM centre`)
+  if (!centre) throw new Error('A batch names a centre that is not there.')
+  const clock = { timezone: centre.timezone, cutoverYear: localYearOf(cutoverAt, centre.timezone) }
   const series = await tx.$queryRawUnsafe<Series[]>(`SELECT id, pattern, year, next_number FROM billing_number_series`)
   let raised = 0
   for (const { id, pattern, year, next_number: nextNumber } of series) {
-    const { regex, yearGroup, numberGroup } = numberMatcher(pattern)
-    const yearOf = yearGroup === null ? '$3::int' : `(m[${String(yearGroup)}])::int`
-    const [highest] = await tx.$queryRawUnsafe<{ year: number; number: string }[]>(
-      `SELECT ${yearOf} AS year, max((m[${String(numberGroup)}])::bigint)::text AS number
-       FROM (SELECT regexp_match(r.normalized->>'number', $2) AS m FROM ${STAGING} r
-             WHERE r.batch_id = $1::uuid AND r.file = 'billing_documents') found
-       WHERE m IS NOT NULL AND (m[${String(numberGroup)}])::bigint <= ${String(NEXT_NUMBER_MAX)} AND ${yearOf} >= $3::int
-       GROUP BY 1 ORDER BY 1 DESC LIMIT 1`,
-      batchId,
-      regex,
-      year,
-    )
+    const highest = await highestNumber(tx, batchId, { pattern, year }, clock)
     if (!highest) continue
     const above = Number(highest.number) + 1
     raised += await tx.$executeRawUnsafe(

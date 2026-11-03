@@ -34,6 +34,17 @@ export const ORDER_TARGET = `(${cell('_order_target')})::uuid`
 /** The stored statuses after which a booking owes nothing more of its charge, as the native write-down (payments §2.3). */
 export const ENDED_STATUSES: readonly string[] = ['cancelled', 'no_show']
 
+/**
+ * Review H1: anything posted on this booking by anyone but the import, a settlement or a refund above all. `syncPaid` moves
+ * `version` only when the status changes, so a part payment at the desk leaves it at 0, and only the ledger says so.
+ */
+export const HOLDS_MONEY_FROM_HERE = (booking: string): string => `EXISTS (SELECT 1 FROM ledger_entry e
+  JOIN ledger_transaction t ON t.id = e.transaction_id WHERE e.booking_id = ${booking}.id AND t.actor_kind <> 'import')`
+
+/** Design §5.3: only an `imported` booking nobody touched follows the source: `check` says so, and `commit` writes by the same words. */
+export const followsSource = (booking: string): string =>
+  `(${booking}.origin = 'imported' AND ${booking}.version = 0 AND NOT ${HOLDS_MONEY_FROM_HERE(booking)})`
+
 /** Design §8.1: one archived, tier-less version per centre, so no history row depends on a real rule. Its id is its name. */
 export const HISTORY_POLICY_ID = `md5('import-history-policy:' || r.centre_id::text)::uuid`
 

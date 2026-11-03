@@ -17,6 +17,7 @@ import { BatchCounts } from '../../src/import/stage/batch-counts'
 import { StageService } from '../../src/import/stage/stage.service'
 import { StagingWriter } from '../../src/import/stage/staging-writer'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { voucherCodeHash } from '../../src/products/vouchers/voucher-code'
 import { createTestTaskContext } from '../create-app'
 import { accountIdOf } from '../utils/auth.utils'
 import { ownerBooking } from '../utils/booking.utils'
@@ -583,6 +584,50 @@ describe('The import stage', () => {
       const dir = smallFolder(`${CUSTOMERS_HEADER}\nK1,Ne\0vada\nK2,Tester\n`)
       const { batchId } = await stage(await liveGrant(), dir)
       expect((await staged(SEVER, batchId)).map((row) => row.raw.last_name)).toEqual(['Ne\u0001vada', 'Tester'])
+    })
+
+    it('a voucher code never reaches staging, in no column, and the row keeps what check needs', async () => {
+      const dir = smallFolder(`${CUSTOMERS_HEADER}\nK1,Tester\n`)
+      writeFileSync(
+        join(dir, 'gift_vouchers.csv'),
+        [
+          'id,product_id,code,face_value,remaining_value,valid_until',
+          'V1,P,Tajny-Kod-0001-ABCD,100.00,50.00,',
+          'V2,P,TAJNY12,100.00,50.00,',
+          ',P,Tajny-Bez-Id-0001-AB,100.00,50.00,',
+          '',
+        ].join('\n'),
+      )
+      const { batchId } = await stage(await liveGrant(), dir)
+      const rows = (await staged(SEVER, batchId)).filter((row) => row.file === 'gift_vouchers')
+      expect(JSON.stringify(rows)).not.toMatch(/tajny/i)
+      expect(rows.map((row) => row.raw)).toEqual([
+        {
+          id: 'V1',
+          product_id: 'P',
+          code: '*',
+          code_hash: voucherCodeHash('Tajny-Kod-0001-ABCD'),
+          code_last4: 'ABCD',
+          face_value: '100.00',
+          remaining_value: '50.00',
+        },
+        {
+          id: 'V2',
+          product_id: 'P',
+          code: '*',
+          code_problem: 'VOUCHER_CODE_SHORT',
+          face_value: '100.00',
+          remaining_value: '50.00',
+        },
+        {
+          product_id: 'P',
+          code: '*',
+          code_hash: voucherCodeHash('Tajny-Bez-Id-0001-AB'),
+          code_last4: '01AB',
+          face_value: '100.00',
+          remaining_value: '50.00',
+        },
+      ])
     })
 
     it('an empty cell is absent, and a BOM is tolerated', async () => {

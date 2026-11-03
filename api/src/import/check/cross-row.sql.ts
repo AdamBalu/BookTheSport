@@ -234,16 +234,18 @@ export const followTombstones = (tx: TenantTx, batchId: string): Promise<number>
 /**
  * Design §10.3: what `stage` wrote of someone erased here doesn't wait for the purge. Left of a row naming them: the link, so the
  * next check finds it again, a balance, the one figure the report states (`credit_of_erased`), a debt's amount, or `verify`
- * couldn't reconcile the old system's own total, and a document's number, which names nobody and which the closing stage must not
- * issue again (design §7.6). The customer's own row is emptied in the row pass.
+ * couldn't reconcile the old system's own total, and a document's number with its date, which name nobody, and which the closing
+ * stage needs so as not to issue that number again (design §7.6). The customer's own row is emptied in the row pass.
  */
 export const scrubErased = (tx: TenantTx, batchId: string): Promise<number> =>
   tx.$executeRawUnsafe(
     `UPDATE ${STAGING} r
      SET raw = jsonb_strip_nulls(jsonb_build_object('customer_id', r.raw->'customer_id', 'balance', r.raw->'balance', 'number', r.raw->'number',
-                                                  'amount', CASE WHEN r.file = 'debts' THEN r.raw->'amount' END)),
+                                                  'amount', CASE WHEN r.file = 'debts' THEN r.raw->'amount' END,
+                                                  'issued_at', CASE WHEN r.file = 'billing_documents' THEN r.raw->'issued_at' END)),
          normalized = jsonb_strip_nulls(jsonb_build_object('balance', r.normalized->'balance', 'number', r.normalized->'number',
-                                                           'amount', CASE WHEN r.file = 'debts' THEN r.normalized->'amount' END)),
+                                                           'amount', CASE WHEN r.file = 'debts' THEN r.normalized->'amount' END,
+                                                           'issued_at', CASE WHEN r.file = 'billing_documents' THEN r.normalized->'issued_at' END)),
          checksum = NULL
      WHERE r.batch_id = $1::uuid AND r.file <> 'customers' AND r.plan = 'tombstoned'`,
     batchId,

@@ -77,9 +77,9 @@ const EVERY_FILE = {
   ),
   gift_vouchers: csv(
     'id,product_id,code,face_value,remaining_value,valid_until',
-    'V-LIVE,PR-VOUCHER,KOD-0001,1000.00,250.00,2030-12-31',
-    'V-USED,PR-VOUCHER,KOD-0002,1000.00,0.00,2030-12-31',
-    'V-ENDED,PR-VOUCHER,KOD-0003,1000.00,250.00,2029-12-31',
+    'V-LIVE,PR-VOUCHER,KOD-POUKAZ-0001-ABC,1000.00,250.00,2030-12-31',
+    'V-USED,PR-VOUCHER,KOD-POUKAZ-0002-ABC,1000.00,0.00,2030-12-31',
+    'V-ENDED,PR-VOUCHER,KOD-POUKAZ-0003-ABC,1000.00,250.00,2029-12-31',
   ),
   credit_balances: csv('customer_id,balance,as_of', 'K1,350.00,2030-03-23', 'K2,0.00,2030-03-23'),
   debts: csv(

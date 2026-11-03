@@ -75,6 +75,7 @@ export type ReconciliationCheck =
   | 'passes_per_row'
   | 'passes_control'
   | 'equity_identity'
+  | 'bookings_overpaid'
   | 'no_participant'
   | 'no_self_person'
   | 'outbox_created'
@@ -243,6 +244,7 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
       passes_per_row: 'Permanentky s jinými vstupy nebo hodnotou',
       passes_control: 'Permanentky podle starého systému',
       equity_identity: 'Peníze ze starého systému, účet migrace',
+      bookings_overpaid: 'Rezervace, na kterých je víc peněz, než stojí',
       no_participant: 'Rezervace bez účastníka',
       no_self_person: 'Profily bez vlastní osoby',
       outbox_created: 'Zprávy vzniklé importem',
@@ -279,6 +281,7 @@ const RECONCILIATION_COPY: Readonly<Record<ReportLanguage, ReconciliationCopy>> 
       passes_per_row: 'Passes holding other uses or value',
       passes_control: 'Passes by the old system',
       equity_identity: 'Money from the old system, migration account',
+      bookings_overpaid: 'Bookings holding more money than they cost',
       no_participant: 'Bookings with no participant',
       no_self_person: 'Profiles with no person of their own',
       outbox_created: 'Messages the import created',

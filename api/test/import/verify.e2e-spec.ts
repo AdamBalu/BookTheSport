@@ -3,12 +3,14 @@ import { Workbook } from 'exceljs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ActorKind, LedgerTransactionKind, Tender } from '../../generated/prisma'
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { ImportCliModule } from '../../src/import/cli/import-cli.module'
 import { VerifyLine } from '../../src/import/report/sheets'
 import { IMPORT_STATUS_SETTLE_MS } from '../../src/import/revert/revert.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { paymentEntries, postLedger } from '../../src/sales/ledger/posting'
 import { createTestTaskContext } from '../create-app'
 import { accountIdOf } from '../utils/auth.utils'
 import { inCentre, OwnerTx } from '../utils/centre.utils'
@@ -76,6 +78,7 @@ describe('Import: verify', () => {
       expect(differences).toBe(0)
       expect([...new Set(lines.map(({ check }) => check))].sort()).toEqual([
         'accounts_created',
+        'bookings_overpaid',
         'counts',
         'credit_amount',
         'credit_of_erased',
@@ -230,6 +233,26 @@ describe('Import: verify', () => {
                                              AND e.amount_minor > 0 LIMIT 1)`
         },
         'equity_identity',
+      ],
+      [
+        // The identity holds: it reads only what the import posted. Only this line sees the money stranded on the order.
+        'a booking holding more than it costs',
+        async (tx, centreId) => {
+          const booking = await tx.booking.findFirstOrThrow({ where: { centreId, origin: 'imported' } })
+          const part = await tx.orderDuePart.findFirstOrThrow({
+            where: { orderId: booking.orderId, purpose: 'charge' },
+          })
+          const amountMinor = 10_000_000
+          await postLedger(tx, {
+            kind: LedgerTransactionKind.payment,
+            actor: { kind: ActorKind.system, staffId: null },
+            occurredAt: new Date('2030-03-23T12:00:00.000Z'),
+            entries: paymentEntries({ tender: Tender.card_terminal, amountMinor, roundingMinor: 0 }, [
+              { orderId: booking.orderId, orderDuePartId: part.id, bookingId: booking.id, amountMinor },
+            ]),
+          })
+        },
+        'bookings_overpaid',
       ],
       [
         'a booking with no participant',

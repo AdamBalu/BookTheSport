@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import { ImportDb } from '../db/import-db.service'
 import { FormatFile } from '../format/format.types'
 import { ImportRefusal } from '../refusal'
+import { scrubVoucherCode } from './voucher-secret'
 
 /** Design §5.2: rows per statement. */
 const CHUNK_ROWS = 2_000
@@ -101,7 +102,7 @@ export interface StagingScope {
 /**
  * Data migration design §5.2, plan P4: staging is loaded by the platform client, tagged with centre and batch, in chunks of
  * one `jsonb_populate_recordset` statement and one short transaction each, with no COPY so PGlite and PostgreSQL work alike.
- * A raw cell is stored as it came: `check` is what reads it.
+ * A raw cell is stored as it came, for `check` to read, but for a voucher's code, which never comes here (review M4).
  */
 @Injectable()
 export class StagingWriter {
@@ -118,7 +119,8 @@ export class StagingWriter {
         continue
       }
       rowNo += 1
-      const raw = rawOf(header, cells)
+      const cellsByColumn = rawOf(header, cells)
+      const raw = file.file === 'gift_vouchers' ? scrubVoucherCode(file, cellsByColumn) : cellsByColumn
       chunk.push({
         batch_id: scope.batchId,
         centre_id: scope.centreId,

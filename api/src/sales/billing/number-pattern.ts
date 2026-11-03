@@ -25,9 +25,12 @@ export interface NumberMatcher {
   regex: string
   yearGroup: number | null
   numberGroup: number
+  /** How many digits `{N…}` pads to. The regular expression doesn't count them: a printed number can outgrow it. */
+  numberWidth: number
 }
 
 const REGEX_SPECIAL = /[.\-/]/g
+const TOKEN_BRACES = 2
 /** More digits than a series can ever print, read as no number of it. */
 const NUMBER_DIGITS_MAX = 10
 
@@ -36,6 +39,7 @@ export function numberMatcher(pattern: string): NumberMatcher {
   const parts = pattern.split(/(\{N+\}|\{YYYY\})/)
   const tokens = parts.filter((part) => part.startsWith('{'))
   const yearAt = tokens.indexOf(YEAR_TOKEN)
+  const numberAt = tokens.findIndex((token) => token !== YEAR_TOKEN)
   const regex = parts
     .map((part) => {
       if (part === YEAR_TOKEN) return '(\\d{4})'
@@ -45,7 +49,8 @@ export function numberMatcher(pattern: string): NumberMatcher {
   return {
     regex: `^${regex}$`,
     yearGroup: yearAt < 0 ? null : yearAt + 1,
-    numberGroup: tokens.findIndex((token) => token !== YEAR_TOKEN) + 1,
+    numberGroup: numberAt + 1,
+    numberWidth: (tokens[numberAt]?.length ?? 0) - TOKEN_BRACES,
   }
 }
 

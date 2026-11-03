@@ -73,8 +73,8 @@ export const HOLDING_FILES: readonly FormatFile[] = [
     naturalKey: ['code'],
     idRepeats: false,
     guide: {
-      cs: 'Dárkové poukazy. Kód je tajný, po kontrole zůstane jen jeho otisk a poslední čtyři znaky.',
-      en: 'Gift vouchers. The code is secret: after the check only its hash and last four characters remain.',
+      cs: 'Dárkové poukazy. Kód je tajný, u nás zůstane jen jeho otisk a poslední čtyři znaky. Bez mezer a pomlček musí mít aspoň 16 znaků.',
+      en: 'Gift vouchers. The code is secret: we keep only its hash and last four characters. Without spaces and dashes it needs at least 16 characters.',
     },
     columns: [
       idColumn(),

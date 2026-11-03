@@ -31,7 +31,8 @@ const OWNED_ROWS = [
  * Design §10.3: the staged customer rows of these people, by the target a plan gave them or by a ref's id under its own
  * source, and every row that names them. Columns bts_app may read only (plan P4): never `raw`. Separate statements on
  * purpose: one with an OR, or over a union, read all of staging (measured at 600 000 rows, 168 ms per person, which the
- * nightly job's 200 per transaction can't afford).
+ * nightly job's 200 per transaction can't afford). So a document's number goes with its row: `bts_app` can't read or change `raw`
+ * to keep it as `scrubErased` does, and the runbook tells the operator what to look at (review L3).
  */
 const STAGED_BY_TARGET = `
   SELECT r.batch_id, r.external_id FROM import_staging."row" r

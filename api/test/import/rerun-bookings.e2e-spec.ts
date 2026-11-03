@@ -1,10 +1,12 @@
 import { INestApplicationContext } from '@nestjs/common'
 import { Workbook } from 'exceljs'
 
+import { ActorKind, LedgerTransactionKind, Tender } from '../../generated/prisma'
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { ImportCliModule } from '../../src/import/cli/import-cli.module'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
+import { paymentEntries, postLedger } from '../../src/sales/ledger/posting'
 import { SETTLEMENT, Settlement } from '../../src/sales/settlement/settlement.port'
 import { createTestTaskContext } from '../create-app'
 import { ownerBooking } from '../utils/booking.utils'
@@ -229,6 +231,123 @@ describe('Commit: re-runs of bookings', () => {
       expect.objectContaining({ code: 'BOOKING_CHANGED_KEPT', severity: 'warning' }),
     ])
   }, 120_000)
+
+  describe('money taken here since the load', () => {
+    /** A card at the desk: what `syncPaid` leaves at version 0 while the booking stays part paid. */
+    const paidAtTheDesk = async (centre: FreshCentre, externalId: string, amountMinor: number) => {
+      const { id: bookingId, orderId } = await bookingOf(db, centre.id, externalId)
+      await onCentre(centre, async (tx) => {
+        const part = await tx.orderDuePart.findFirstOrThrow({ where: { orderId, purpose: 'charge' } })
+        await postLedger(tx, {
+          kind: LedgerTransactionKind.payment,
+          actor: { kind: ActorKind.staff, staffId: centre.staffId },
+          occurredAt: new Date('2030-03-23T12:00:00.000Z'),
+          entries: paymentEntries({ tender: Tender.card_terminal, amountMinor, roundingMinor: 0 }, [
+            { orderId, orderDuePartId: part.id, bookingId, amountMinor },
+          ]),
+        })
+      })
+      return bookingId
+    }
+
+    const balanceOf = (centre: FreshCentre, bookingId: string) =>
+      onCentre(centre, async (tx) => {
+        const rows = await tx.ledgerEntry.findMany({ where: { bookingId, account: { kind: 'order' } } })
+        return rows.reduce((sum, row) => sum + Number(row.amountMinor), 0)
+      })
+
+    const kept = async (centre: FreshCentre, batchId: string, externalId: string) => {
+      const rows = await stagedRows(db, centre.id, batchId)
+      const row = rows.find(({ external_id: id }) => id === externalId)
+      expect(row?.plan).toBe('unchanged')
+      expect(row?.problems).toEqual([expect.objectContaining({ code: 'BOOKING_CHANGED_KEPT', severity: 'warning' })])
+    }
+
+    const agrees = async (batchId: string) => {
+      const { lines, differences } = await harness.verify(batchId)
+      expect(lines.filter(({ difference }) => difference !== 0)).toEqual([])
+      expect(differences).toBe(0)
+      return lines
+    }
+
+    it('a final load that says cancelled leaves it as it stands, and the card money with it', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+      const bookingId = await paidAtTheDesk(centre, 'F', 10_000)
+      const before = await money(centre, bookingId)
+
+      const { batchId, report } = await load(centre, [{ ...FUTURE, status: 'cancelled', paid_amount: '100.00' }])
+
+      expect(report.blockerCount).toBe(0)
+      await kept(centre, batchId, 'F')
+      expect(await bookingOf(db, centre.id, 'F')).toMatchObject({ status: 'confirmed_unpaid', version: 0 })
+      expect(await money(centre, bookingId)).toEqual(before)
+      expect(await balanceOf(centre, bookingId)).toBe(10_000)
+      await agrees(batchId)
+    }, 120_000)
+
+    it('a final load that says paid in full leaves it at what was really settled', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+      const bookingId = await paidAtTheDesk(centre, 'F', 10_000)
+
+      const { batchId, report } = await load(centre, [{ ...FUTURE, paid_amount: '300.00' }])
+
+      expect(report.blockerCount).toBe(0)
+      await kept(centre, batchId, 'F')
+      expect(await bookingOf(db, centre.id, 'F')).toMatchObject({ status: 'confirmed_unpaid', version: 0 })
+      expect(await balanceOf(centre, bookingId)).toBe(10_000)
+      await agrees(batchId)
+    }, 120_000)
+
+    it('a booking gone from a full export stays, and is no deletion', async () => {
+      const centre = await freshCentre(db)
+      const other = { ...FUTURE, id: 'O', resource_id: 'K5' }
+      await load(centre, [FUTURE, other])
+      const bookingId = await paidAtTheDesk(centre, 'F', 10_000)
+      const before = await money(centre, bookingId)
+
+      const { batchId, report } = await load(centre, [other], true)
+
+      expect(report.blockerCount).toBe(0)
+      expect(await bookingOf(db, centre.id, 'F')).toMatchObject({ status: 'confirmed_unpaid', version: 0 })
+      expect(await money(centre, bookingId)).toEqual(before)
+      expect((await agrees(batchId)).find(({ check }) => check === 'future_not_in_file')?.found).toBe(0)
+    }, 120_000)
+
+    it('money that came in after the check holds it too, and verify takes it as kept', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+      const dir = harness.remember(
+        folderOf(
+          { ...CONFIG, bookings: bookingsCsv({ ...FUTURE, paid_amount: '200.00' }) },
+          { cutoverAt: CUTOVER, fullExport: false, controlTotals: {} },
+        ),
+      )
+      const { batchId, report } = await harness.prepare(centre, dir)
+      expect((await stagedRows(db, centre.id, batchId)).find(({ external_id: id }) => id === 'F')?.plan).toBe('update')
+      const bookingId = await paidAtTheDesk(centre, 'F', 5_000)
+
+      await harness.commit({ batchId, reportSha8: report.reportSha8, acceptSkips: report.skipCount })
+
+      expect(await balanceOf(centre, bookingId)).toBe(15_000)
+      await agrees(batchId)
+    }, 120_000)
+
+    it('with only imported money it still follows the source', async () => {
+      const centre = await freshCentre(db)
+      await load(centre, [FUTURE])
+
+      const { batchId } = await load(centre, [{ ...FUTURE, paid_amount: '300.00' }])
+
+      const after = await bookingOf(db, centre.id, 'F')
+      expect(after.status).toBe('confirmed_paid')
+      expect(await balanceOf(centre, after.id)).toBe(0)
+      const rows = await stagedRows(db, centre.id, batchId)
+      expect(rows.find(({ external_id: id }) => id === 'F')).toMatchObject({ plan: 'update', problems: null })
+      await agrees(batchId)
+    }, 120_000)
+  })
 
   it('history changed in the source stays as imported', async () => {
     const centre = await freshCentre(db)

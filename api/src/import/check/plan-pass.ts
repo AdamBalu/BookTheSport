@@ -1,4 +1,5 @@
 import { TenantTx } from '../db/import-db.service'
+import { followsSource } from '../steps/booking-mapping'
 import { NOTE_PART_MAX, NOTE_PREFIX } from '../steps/customer-notes'
 import { BatchProblem, CheckProblem } from './codes'
 import { addProblems, BatchScope, notSavedByStaff, resolvedTarget, STAGING } from './cross-row.sql'
@@ -179,7 +180,7 @@ const settleOwners = async (tx: TenantTx, scope: BatchScope): Promise<void> => {
   })
   await settleChanged(tx, batchId, {
     entityType: 'booking',
-    where: `EXISTS (SELECT 1 FROM booking b WHERE b.id = r.target_id AND (b.origin <> 'imported' OR b.version > 0))`,
+    where: `EXISTS (SELECT 1 FROM booking b WHERE b.id = r.target_id AND NOT ${followsSource('b')})`,
     code: 'BOOKING_CHANGED_KEPT',
     severity: 'warning',
     plan: 'unchanged',
@@ -663,7 +664,7 @@ const findLiveOverlaps = async (
        SELECT d.id FROM import_external_ref x
        JOIN booking d ON d.id::text = x.entity_id
        WHERE x.source_id = $3::uuid AND x.entity_type = 'booking'::import_entity_type
-         AND d.origin = 'imported' AND d.version = 0 AND d.status NOT IN ('cancelled', 'expired', 'completed', 'no_show')
+         AND ${followsSource('d')} AND d.status NOT IN ('cancelled', 'expired', 'completed', 'no_show')
          AND NOT EXISTS (SELECT 1 FROM ${STAGING} g
                          WHERE g.batch_id = $1::uuid AND g.entity_type = 'booking' AND g.external_id = x.external_id)`
     : ''
@@ -798,7 +799,7 @@ const findDeletions = async (
     if (!stagedFiles.includes(file)) continue
     const live =
       entityType === 'booking'
-        ? `AND EXISTS (SELECT 1 FROM booking b WHERE b.id::text = x.entity_id AND b.origin = 'imported' AND b.version = 0
+        ? `AND EXISTS (SELECT 1 FROM booking b WHERE b.id::text = x.entity_id AND ${followsSource('b')}
                      AND b.status NOT IN ('cancelled', 'expired', 'completed', 'no_show'))`
         : ''
     const rows = await tx.$queryRawUnsafe<{ external_id: string }[]>(

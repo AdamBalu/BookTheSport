@@ -8,6 +8,7 @@ const BYTE_BITS = 8
 /** 10 random bytes are exactly 16 symbols: no bit is dropped, so the code has its full 80. */
 const RANDOM_BYTES = 10
 const LAST_LENGTH = 4
+const GENERATED_LENGTH = (RANDOM_BYTES * BYTE_BITS) / SYMBOL_BITS
 
 /** What a voucher's code is hashed from (passes design §2.4): upper case, spaces and dashes removed. */
 const normalised = (code: string): string => code.toUpperCase().replace(/[\s-]/g, '')
@@ -31,6 +32,9 @@ export function generateVoucherCode(): string {
   }
   return code
 }
+
+/** Review M3: fewer characters than we generate. Its unsalted hash can be worked back, and its last four may be most of it. */
+export const voucherCodeIsShort = (code: string): boolean => normalised(code).length < GENERATED_LENGTH
 
 /** As a voucher prints it, in groups of 4. */
 export const printedVoucherCode = (code: string): string => code.replace(/(.{4})(?=.)/g, '$1 ')

@@ -1,7 +1,16 @@
 import { deltaPosting, postOpening } from '../../sales/ledger/opening-postings'
 import { TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
 import { TenantTx } from '../db/import-db.service'
-import { AMOUNT, DEBT_SEQ_FROM, ENDED_STATUSES, ENDS_AT, PAY_LATER, STARTS_AT, STORED_STATUS } from './booking-mapping'
+import {
+  AMOUNT,
+  DEBT_SEQ_FROM,
+  ENDED_STATUSES,
+  ENDS_AT,
+  followsSource,
+  PAY_LATER,
+  STARTS_AT,
+  STORED_STATUS,
+} from './booking-mapping'
 import { StepContext, StepCounts } from './step.types'
 import { addCounts, cell, inChunk, intCell, resolvedTarget, STAGING } from './step-sql'
 
@@ -10,8 +19,7 @@ const CHANGED = inChunk(FILE, ['update'])
 /** `inChunk`'s range, over the whole file: `applyPlaces` is one transaction ahead of every chunk. */
 const FIRST_SEQ = 0
 const LAST_SEQ = 2_147_483_647
-/** Design §5.3: only an `imported` booking nobody touched follows the source. `check` said so too; this is what writes. */
-const FOLLOWS_SOURCE = `b.origin = 'imported' AND b.version = 0`
+const FOLLOWS_SOURCE = followsSource('b')
 const RESOURCE = resolvedTarget('resource', 'resource_id', '$4')
 /** A booking the source no longer has: only under `fullExport`, and only one that can still take place (design §5.4). */
 const STILL_OPEN = `b.status NOT IN ('cancelled', 'expired', 'completed', 'no_show')`

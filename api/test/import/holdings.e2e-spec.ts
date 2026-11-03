@@ -624,12 +624,12 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
     }, 180_000)
 
     it('a used-up voucher opens nothing and is still there; one with more left than its face blocks', async () => {
-      const { centre } = await load({ gift_vouchers: vouchers('V1,P-V,KOD-PRAZDNY-0001,1000.00,0.00,') })
+      const { centre } = await load({ gift_vouchers: vouchers('V1,P-V,KOD-PRAZDNY-0001-AB,1000.00,0.00,') })
       const { voucher, heldMinor } = await voucherOf(centre)
       expect(heldMinor).toBe(0)
       expect(voucher.validUntil).toBeNull()
       const { codesOf } = await checked(await freshCentre(db), {
-        gift_vouchers: vouchers('V2,P-V,KOD-MOC-0001,100.00,200.00,'),
+        gift_vouchers: vouchers('V2,P-V,KOD-MOC-0001-ABCDEF,100.00,200.00,'),
       })
       expect(codesOf('gift_vouchers', 'V2')).toEqual(['CONFIG_INVALID'])
     }, 180_000)
@@ -637,15 +637,42 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
     it('one code, as the gate hashes it, on two rows blocks both; on the wrong product blocks', async () => {
       const { codesOf } = await checked(await freshCentre(db), {
         gift_vouchers: vouchers(
-          'V1,P-V,Kod-Dvakrat-1,100.00,50.00,',
-          'V2,P-V,kod dvakrat 1,100.00,50.00,',
-          'V3,P-PASS,KOD-JINY-0001,100.00,50.00,',
+          'V1,P-V,Kod-Dvakrat-1-ABCDE,100.00,50.00,',
+          'V2,P-V,kod dvakrat 1 abcde,100.00,50.00,',
+          'V3,P-PASS,KOD-JINY-0001-ABCDE,100.00,50.00,',
         ),
       })
       expect(codesOf('gift_vouchers', 'V1')).toEqual(['VOUCHER_CODE_REPEATED'])
       expect(codesOf('gift_vouchers', 'V2')).toEqual(['VOUCHER_CODE_REPEATED'])
       expect(codesOf('gift_vouchers', 'V3')).toEqual(['HOLDING_PRODUCT_KIND'])
     }, 120_000)
+
+    it('a code shorter than we generate blocks by row, and leaves nothing to reverse, on a second check too', async () => {
+      const centre = await freshCentre(db)
+      const { batchId, report, codesOf } = await checked(centre, {
+        gift_vouchers: vouchers(
+          'V1,P-V,AB12,100.00,50.00,',
+          'V2,P-V,FAKE-KOD-0001-AB,100.00,50.00,',
+          'V3,P-V,Fake kod 0001-ABCDE,100.00,50.00,',
+          `V4,P-V,${'X'.repeat(300)},100.00,50.00,`,
+        ),
+      })
+      const expected = [['VOUCHER_CODE_SHORT'], ['VOUCHER_CODE_SHORT'], [], ['TEXT_TOO_LONG']]
+      expect(['V1', 'V2', 'V3', 'V4'].map((id) => codesOf('gift_vouchers', id))).toEqual(expected)
+      expect(report.blockerCount).toBe(3)
+
+      const again = await harness.check({ batchId, outDir: harness.outDir })
+      expect(again.blockerCount).toBe(3)
+      const rows = (await stagedRows(db, centre.id, batchId)).filter(({ file }) => file === 'gift_vouchers')
+      const row = (id: string) => rows.find(({ external_id: rowId }) => rowId === id)
+      expect(['V1', 'V2', 'V3', 'V4'].map((id) => row(id)?.problems?.map(({ code }) => code) ?? [])).toEqual(expected)
+      expect(JSON.stringify(rows)).not.toMatch(/AB12|FAKE-KOD|Fake kod|XXX/)
+      for (const id of ['V1', 'V2', 'V4']) {
+        expect(row(id)?.normalized).not.toHaveProperty('code_hash')
+        expect(row(id)?.normalized).not.toHaveProperty('code_last4')
+      }
+      expect(row('V3')?.normalized?.code_last4).toBe('BCDE')
+    }, 180_000)
 
     it('a delta while only opening entries; another date with the same figure posts nothing; the same again writes nothing', async () => {
       const { centre } = await load({ gift_vouchers: vouchers(VOUCHER) })
@@ -693,7 +720,9 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
         gift_vouchers: vouchers('V1,P-V,Fake-Stary-kod-1234,1000.00,500.00,2031-12-31'),
       })
       expect(spent.codesOf('gift_vouchers', 'V1')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
-      const code = await checked(centre, { gift_vouchers: vouchers('V1,P-V,JINY-KOD-0001,1000.00,600.00,2031-12-31') })
+      const code = await checked(centre, {
+        gift_vouchers: vouchers('V1,P-V,JINY-KOD-0001-ABCDE,1000.00,600.00,2031-12-31'),
+      })
       expect(code.codesOf('gift_vouchers', 'V1')).toEqual(['MONEY_CHANGED_AFTER_LOAD'])
       const dated = await checked(centre, {
         gift_vouchers: vouchers('V1,P-V,Fake-Stary-kod-1234,1000.00,600.00,2032-01-31'),
@@ -733,7 +762,7 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
       )
       const dir = folder({
         passes: passes('JINA,P-PASS,K,SQ,2029-10-01,2031-09-30,10,8,60,'),
-        gift_vouchers: vouchers('V2,P-V,KOD-DRUHY-0002,1000.00,600.00,'),
+        gift_vouchers: vouchers('V2,P-V,KOD-DRUHY-0002-ABCD,1000.00,600.00,'),
         memberships: csv(MEMBERSHIP_HEADER, 'M2,P-CLEN,L,2029-09-01,2030-08-31'),
       })
       changeManifest(dir, { fullExport: true })
@@ -1035,7 +1064,7 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
     it('Σ vouchers and Σ pass value in the identity, to the crown, whatever was spent since; each line agrees', async () => {
       const { centre, batchId } = await load({
         passes: passes(SQUASH_PASS, 'PL,P-PASS,L,SA,2029-10-01,,,3,60,33.33'),
-        gift_vouchers: vouchers(VOUCHER, 'V2,P-V,KOD-DRUHY-0002,500.00,499.99,'),
+        gift_vouchers: vouchers(VOUCHER, 'V2,P-V,KOD-DRUHY-0002-ABCD,500.00,499.99,'),
         credit_balances: csv('customer_id,balance,as_of', 'K,100.01,2030-03-23'),
         debts: csv(
           'id,customer_id,booking_id,amount,currency,due_at,kind,label',
@@ -1138,7 +1167,7 @@ describe('Commit: products, discount codes, passes, memberships, vouchers', () =
       expect(refused.codesOf('gift_vouchers', 'V1')).toEqual(['MODULE_OFF_LIVE'])
       const { batchId } = await load(
         {
-          gift_vouchers: vouchers('V1,P-V,KOD-PRAZDNY-0001,1000.00,0.00,'),
+          gift_vouchers: vouchers('V1,P-V,KOD-PRAZDNY-0001-AB,1000.00,0.00,'),
           discount_codes: csv('id,code,percent_bp', 'D1,STARY-KOD-JARO-2030,1000'),
         },
         centre,

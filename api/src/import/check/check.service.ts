@@ -5,6 +5,7 @@ import { ImportBatchStatus, ImportEntityType, Prisma } from '../../../generated/
 import { todayIn } from '../../catalogue/availability/local-time'
 import { AppConfigService } from '../../config/app-config.service'
 import { readCatalog } from '../../platform/snapshots/catalog'
+import { localYearOf } from '../../sales/billing/default-number-series'
 import {
   CentreModuleColumns,
   CentreModuleEnum,
@@ -46,6 +47,7 @@ import {
   STAGING,
   unifyRepeatedIds,
 } from './cross-row.sql'
+import { findStrayNumbers } from './document-numbers'
 import { applyModuleRules } from './module-rules'
 import { planPass } from './plan-pass'
 import { findInvalidPriceLists } from './price-list-rules'
@@ -171,6 +173,10 @@ export class CheckService {
         stagedFiles: stagedFiles.map((file) => file.file),
         cutoverAt: batch.cutoverAt,
       }),
+    )
+    const { timezone } = batch.centre
+    await this.db.step(centreId, (tx) =>
+      findStrayNumbers(tx, batch.id, { timezone, cutoverYear: localYearOf(batch.cutoverAt, timezone) }),
     )
     await this.db.step(centreId, (tx) =>
       applyModuleRules(tx, batch.id, modulesOff, todayIn(batch.centre.timezone, batch.cutoverAt)),
