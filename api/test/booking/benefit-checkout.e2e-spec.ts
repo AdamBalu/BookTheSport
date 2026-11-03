@@ -809,7 +809,7 @@ describe('Benefit cards at checkout', () => {
         .set(as('test-customer-trusted'))
         .send({ expectedFeeMinor: 11000 })
         .expect(200)
-      expect(res.body.fee).toEqual({ amountMinor: 11000, outstandingMinor: 11000 })
+      expect(res.body.fee).toEqual({ amountMinor: 11000, outstandingMinor: 11000, waivedMinor: 0 })
       expect(res.body.lines).toEqual([
         expect.objectContaining({ kind: 'court_time', amountMinor: 22000 }),
         expect.objectContaining({ kind: 'cancellation_fee', amountMinor: 11000 }),

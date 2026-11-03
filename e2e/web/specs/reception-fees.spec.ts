@@ -30,6 +30,7 @@ import {
   REFUND_RECEPTION,
   setStatus,
   shiftBooking,
+  soonSlot,
   squash,
 } from '../support/reception.ts'
 
@@ -41,29 +42,8 @@ import {
 test.beforeAll(reseed)
 test.afterAll(reseed)
 
-const SOON_MS = 3_600_000
-
 const actionRow = (scope: Locator, name: string) => scope.getByRole('button', { name: new RegExp(`^${name}`) })
 const lockedRow = (scope: Locator, name: string) => scope.locator('[aria-disabled]').filter({ hasText: name })
-
-// The first free court at the first half hour at least an hour from now (today or tomorrow): inside every tier below
-// 24 h at any hour of the run, and free however full the evening is.
-const soonSlot = async (client: CentreClient) => {
-  for (const date of [centreToday(), addDays(centreToday(), 1)]) {
-    const day = await dayOf(client, date)
-    for (const row of day.grid) {
-      if (new Date(row.startsAt).getTime() < Date.now() + SOON_MS) continue
-      const end = row.minute + 60
-      const court = day.resources.find(
-        (resource) =>
-          resource.bookable.some((range) => range.startMinute <= row.minute && end <= range.endMinute) &&
-          !day.bookings.some((b) => b.resourceId === resource.id && b.startMinute < end && row.minute < b.endMinute),
-      )
-      if (court) return { day, minute: row.minute, courts: [court.id] }
-    }
-  }
-  throw new Error('No free court today or tomorrow')
-}
 
 const openPanel = async (page: Page, user: string, day: Day, booking: Panel) => {
   await openCalendar(page, user, { activity: SEED.squash, date: day.date, booking: booking.id })

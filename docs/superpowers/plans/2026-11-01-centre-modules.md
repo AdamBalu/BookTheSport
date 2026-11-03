@@ -661,6 +661,7 @@ New frames G-CM1–G-CM14 (§14), drawn in T10 as a scoped manual edit of `docs/
 - Review after close: Permanentky, Poukazy and Kredit answer `live_payments` too, for a gateway payment `protectingPaymentWhere` still protects whose order sells that kind (pass or membership; gift voucher; top-up). T5's delivery at `PAID` is kept. No new kind and no new copy: "rozpracovaná online platba" reads right under all four modules.
 - Review after close: §5's 60 s window now covers only what it says, a booking landing after the read. A customer on the gateway page is no longer something the window has to excuse.
 - Review after close, decision 14: `POST /reception/entries` no longer writes a second entry by accident. `EntryTakeDto.allowSecond` states the desk knows of today's entry; without it, an entry today answers 409 `CONFLICT` with `details` [lastEntryAt], which the desk already answers by reading the panel again. `clientRequestId` replays first, so a retry still gets its entry. The 409 rolls back, so that call logs no `entry_view`; it shows no personal data, and the read that follows logs its own.
+- After close, a written-off fee: `fee.outstandingMinor` and the new `fee.waivedMinor` read the booking's `fee` due parts on the ledger, so a payment and a write-off each take their own share. Its row reads "Prominuto", a card's "storno" names only what stands, and an order written off with nothing paid claims no "Zaplaceno". The wallet's debt row names what is left, not the whole fee. Staff screens don't read this DTO and stay as they were.
 
 ### Deviations
 

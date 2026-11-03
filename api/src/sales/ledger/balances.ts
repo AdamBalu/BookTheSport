@@ -1,5 +1,5 @@
 import { LedgerTransactionKind, Prisma } from '../../../generated/prisma'
-import type { OutstandingRow, PaidBy, TenantTx } from '../settlement/settlement.port'
+import type { FeeBalance, OutstandingRow, PaidBy, TenantTx } from '../settlement/settlement.port'
 import { AccountColumns, accountRefOf, EntryDraft, keyOf } from './posting'
 
 /*
@@ -162,6 +162,31 @@ export async function chargeWrittenOffByBooking(
       AND t.kind = 'fee_waiver' AND p.purpose = 'charge'
     GROUP BY e.booking_id`
   return keyedMap(bookingIds, rows, negate)
+}
+
+/**
+ * The booking's fee parts as they stand: what is still owed of them, and what `fee_waiver` took off them, so a payment and
+ * a write-off each take their own share. Every id is a key, 0 and 0 without a fee part.
+ */
+export async function feeBalanceByBooking(
+  tx: TenantTx,
+  bookingIds: readonly string[],
+): Promise<Map<string, FeeBalance>> {
+  const balances = new Map<string, FeeBalance>(bookingIds.map((id) => [id, { outstandingMinor: 0, waivedMinor: 0 }]))
+  if (bookingIds.length === 0) return balances
+  const rows = await tx.$queryRaw<{ id: string; sum: bigint | null; waived: bigint | null }[]>`
+    SELECT e.booking_id AS id, SUM(e.amount_minor)::bigint AS sum,
+      (SUM(e.amount_minor) FILTER (WHERE t.kind = 'fee_waiver'))::bigint AS waived
+    FROM ${ORDER_ENTRIES} ${WITH_TRANSACTION}
+      JOIN sales_order_due_part p ON p.centre_id = e.centre_id AND p.id = e.order_due_part_id
+    WHERE ${OF_THE_CENTRE} AND e.booking_id = ANY(${[...bookingIds]}::uuid[]) AND p.purpose = 'fee'
+    GROUP BY e.booking_id`
+  for (const row of rows)
+    balances.set(row.id, {
+      outstandingMinor: Math.max(0, minorOf(row.sum)),
+      waivedMinor: negate(minorOf(row.waived)),
+    })
+  return balances
 }
 
 /** What is outstanding per (order, due part, booking), due or not. */

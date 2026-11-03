@@ -49,21 +49,27 @@ export const orderStateBadges = (courts: readonly Court[], now = Date.now()): Ba
     return count === courts.length ? [{ tone, key }] : [{ tone, key: someKey, values: { count, total: courts.length } }]
   })
 
-const sumFees = (courts: readonly Pick<MyBookingSummaryDto, 'fee'>[], part: 'amountMinor' | 'outstandingMinor') =>
-  courts.reduce((total, { fee }) => total + (fee?.[part] ?? 0), 0)
+const sumFees = (
+  courts: readonly Pick<MyBookingSummaryDto, 'fee'>[],
+  part: 'amountMinor' | 'outstandingMinor' | 'waivedMinor',
+) => courts.reduce((total, { fee }) => total + (fee?.[part] ?? 0), 0)
 
 // A no-show court's ledger figure is its fee, which the debt badge names: as on its own card, it adds no payment. What
-// the order owes beyond its fees; `feeOnly` when that is nothing and no court is still ahead to say it is paid.
+// the order owes beyond its fees; `feeOnly` when that is nothing and no court is still ahead to say it is paid. A fee
+// written off with nothing ever paid is the same: nothing is due, and nothing was paid to claim.
+const isNoShow = ({ status }: Pick<MyBookingSummaryDto, 'status'>) => status === 'no_show'
+
 export const paymentBeyondNoShows = (
   { bookings, payment }: Pick<MyOrderSummaryDto, 'bookings' | 'payment'>,
   now = Date.now(),
 ) => {
   const noShowMinor = bookings.reduce(
-    (total, booking) => total + (booking.status === 'no_show' ? booking.payment.outstandingMinor : 0),
+    (total, booking) => total + (isNoShow(booking) ? booking.payment.outstandingMinor : 0),
     0,
   )
   const outstandingMinor = payment.outstandingMinor - noShowMinor
-  const clear = noShowMinor > 0 && outstandingMinor === 0
+  const waived = payment.settledMinor === 0 && sumFees(bookings.filter(isNoShow), 'waivedMinor') > 0
+  const clear = (noShowMinor > 0 || waived) && outstandingMinor === 0
   const ahead = bookings.some((booking) => courtState(booking, now) === null)
   return {
     ahead,
@@ -96,7 +102,7 @@ const moneyBadges = (order: MyOrderSummaryDto, now: number): Badge[] => {
 // The card of a multi-court order: the counted states, the order's one payment state, then what the fees left due.
 export const orderBadges = (order: MyOrderSummaryDto, now = Date.now()): Badge[] => {
   const courts = order.bookings
-  const charged = sumFees(courts, 'amountMinor')
+  const charged = sumFees(courts, 'amountMinor') - sumFees(courts, 'waivedMinor')
   const debt = sumFees(courts, 'outstandingMinor')
   const allCancelled = courts.every(({ status }) => status === 'cancelled')
   const states: Badge[] =

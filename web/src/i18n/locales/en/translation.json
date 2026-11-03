@@ -2449,6 +2449,7 @@
       "payAtDesk": "At the reception · {{price}}",
       "paidCredit": "Paid with credit · {{price}}",
       "paidOnline": "Paid online · {{price}}",
+      "waived": "Waived · {{price}}",
       "cancellationFee": "Cancellation fee",
       "noShowFee": "No-show fee",
       "together": "Booked together with <b>{{resource}}</b>",

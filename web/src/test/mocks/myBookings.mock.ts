@@ -163,8 +163,16 @@ const past = (id: number, change: Partial<MyBookingDto>) =>
 
 export const pastBookings: MyBookingSummaryDto[] = [
   past(1, { date: '2026-10-28', status: 'completed', payment: { ...myBooking().payment, state: 'paid' } }),
-  past(2, { date: '2026-10-27', status: 'cancelled', fee: { amountMinor: 15000, outstandingMinor: 15000 } }),
-  past(3, { date: '2026-10-26', status: 'no_show', fee: { amountMinor: 15000, outstandingMinor: 15000 } }),
+  past(2, {
+    date: '2026-10-27',
+    status: 'cancelled',
+    fee: { amountMinor: 15000, outstandingMinor: 15000, waivedMinor: 0 },
+  }),
+  past(3, {
+    date: '2026-10-26',
+    status: 'no_show',
+    fee: { amountMinor: 15000, outstandingMinor: 15000, waivedMinor: 0 },
+  }),
   past(4, {
     date: '2026-10-25',
     status: 'cancelled',

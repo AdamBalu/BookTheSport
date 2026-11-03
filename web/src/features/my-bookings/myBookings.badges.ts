@@ -99,10 +99,11 @@ export const cardBadges = (
   const cards = benefitBadges(booking)
   if (cards) return cards
   const { status, fee } = booking
-  const charged = fee !== null && fee.amountMinor > 0
+  // What was written off is no longer charged: all of it leaves a booking that is plainly cancelled.
+  const chargedMinor = fee === null ? 0 : fee.amountMinor - fee.waivedMinor
   const main =
-    status === 'cancelled' && charged
-      ? { tone: 'neutral' as const, key: 'myBookings.badge.cancelledFee', minor: fee.amountMinor }
+    status === 'cancelled' && chargedMinor > 0
+      ? { tone: 'neutral' as const, key: 'myBookings.badge.cancelledFee', minor: chargedMinor }
       : (statusBadge(status) ?? paymentBadge(booking))
   const debt =
     fee !== null && fee.outstandingMinor > 0

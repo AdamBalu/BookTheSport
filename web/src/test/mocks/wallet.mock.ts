@@ -57,7 +57,7 @@ export const debtBooking = (change: Partial<MyBookingSummaryDto> = {}): MyBookin
   siblings: [],
   totalMinor: 37000,
   payment: { state: 'unpaid', payLater: true, settledMinor: 0, outstandingMinor: 18500 },
-  fee: { amountMinor: 18500, outstandingMinor: 18500 },
+  fee: { amountMinor: 18500, outstandingMinor: 18500, waivedMinor: 0 },
   benefit: null,
   passUse: null,
   ...change,

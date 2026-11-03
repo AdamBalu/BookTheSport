@@ -230,7 +230,7 @@ describe('MyBookingsController — cancellation', () => {
     const at = before(10)
     freezeDate(at)
     const res = await cancel('test-customer', id, { expectedFeeMinor: 16000 }).expect(200)
-    expect(res.body.fee).toEqual({ amountMinor: 16000, outstandingMinor: 16000 })
+    expect(res.body.fee).toEqual({ amountMinor: 16000, outstandingMinor: 16000, waivedMinor: 0 })
     expect(res.body.lines).toEqual([
       expect.objectContaining({ kind: 'court_time', amountMinor: 32000 }),
       {
@@ -578,7 +578,10 @@ describe('MyBookingsController — cancellation', () => {
     }) // Each card owes its own fee, never the order's two fee parts (review of 2c02407, HIGH).
     for (const id of bookingIds) {
       const card = await detail('test-customer', id).expect(200)
-      expect({ id, fee: card.body.fee }).toEqual({ id, fee: { amountMinor: 16000, outstandingMinor: 16000 } })
+      expect({ id, fee: card.body.fee }).toEqual({
+        id,
+        fee: { amountMinor: 16000, outstandingMinor: 16000, waivedMinor: 0 },
+      })
     }
     const page = await request(app.getHttpServer())
       .get(url(`/${MY_BOOKINGS_PATH}?scope=past`))
@@ -586,8 +589,8 @@ describe('MyBookingsController — cancellation', () => {
       .expect(200)
     const items = (page.body.data as { id: string; fee: unknown }[]).filter((item) => bookingIds.includes(item.id))
     expect(items.map((item) => item.fee)).toEqual([
-      { amountMinor: 16000, outstandingMinor: 16000 },
-      { amountMinor: 16000, outstandingMinor: 16000 },
+      { amountMinor: 16000, outstandingMinor: 16000, waivedMinor: 0 },
+      { amountMinor: 16000, outstandingMinor: 16000, waivedMinor: 0 },
     ])
   })
 

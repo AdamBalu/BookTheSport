@@ -11,11 +11,24 @@ import { isActive } from './myBookings.badges'
 import { myBookingPath } from './myBookings.queries'
 import { useBookingCopy } from './useBookingCopy'
 
-import type { MyBookingDto } from 'src/api/model'
+import type { BookingFeeDto, MyBookingDto } from 'src/api/model'
 
 const FEE_LABEL: Partial<Record<MyBookingDto['status'], string>> = {
   cancelled: 'myBookings.detail.cancellationFee',
   no_show: 'myBookings.detail.noShowFee',
+}
+
+// What stands of a fee: what is owed; else what was written off, which was never paid; else that it is paid.
+const FeeBadge = ({ fee }: { fee: BookingFeeDto }) => {
+  const { t } = useTranslation()
+  const { money } = useBookingCopy()
+  if (fee.outstandingMinor > 0)
+    return (
+      <StatusBadge tone="pending">{t('myBookings.badge.debt', { price: money(fee.outstandingMinor) })}</StatusBadge>
+    )
+  if (fee.waivedMinor > 0)
+    return <StatusBadge tone="neutral">{t('myBookings.detail.waived', { price: money(fee.waivedMinor) })}</StatusBadge>
+  return <StatusBadge tone="accent">{t('myBookings.detail.paid', { price: money(fee.amountMinor) })}</StatusBadge>
 }
 
 // Mockup .list: Hráč, Doplňky and Platba of an active booking; the player, the payment and the fee of a past one
@@ -76,13 +89,7 @@ export const BookingDetailList = ({ booking, online, together = true }: BookingD
       {feeLabel && fee && fee.amountMinor > 0 && (
         <DetailRow>
           <Label>{t(feeLabel)}</Label>
-          {fee.outstandingMinor > 0 ? (
-            <StatusBadge tone="pending">
-              {t('myBookings.badge.debt', { price: money(fee.outstandingMinor) })}
-            </StatusBadge>
-          ) : (
-            <StatusBadge tone="accent">{t('myBookings.detail.paid', { price: money(fee.amountMinor) })}</StatusBadge>
-          )}
+          <FeeBadge fee={fee} />
         </DetailRow>
       )}
       {(active && together ? booking.siblings : []).map((sibling) => (

@@ -18549,11 +18549,15 @@
           },
           "outstandingMinor": {
             "type": "integer"
+          },
+          "waivedMinor": {
+            "type": "integer"
           }
         },
         "required": [
           "amountMinor",
-          "outstandingMinor"
+          "outstandingMinor",
+          "waivedMinor"
         ]
       },
       "BookingBenefitDto": {

@@ -5,7 +5,7 @@ import { BenefitUse } from '../../benefit-cards/uses/benefit-card-uses.service'
 import type { PricingTraceV1 } from '../../pricing/engine/pricing.types'
 import type { HeldPassUse } from '../../products/tenders/products-tenders.service'
 import { currentPriceLines, PRICE_LINE_KINDS, TOTAL_LINE_KINDS } from '../../sales/orders/orders.service'
-import type { PaidBy } from '../../sales/settlement/settlement.port'
+import type { FeeBalance, PaidBy } from '../../sales/settlement/settlement.port'
 import { BookingLineDto } from '../availability/booking-availability.dto'
 import { BookingLineKindEnum } from '../availability/booking-availability.enum'
 import { BenefitUseMapper } from '../bookings/benefit-use.mapper'
@@ -91,6 +91,8 @@ export interface MyBookingSummaryExtra {
   settledMinor: number
   /** `SETTLEMENT.outstandingByBooking` of an ended booking; null while it is active (payments design §2.2). */
   endedOutstandingMinor: number | null
+  /** `SETTLEMENT.feeBalanceByBooking`: what its fee parts still owe and what was written off them. */
+  feeBalance: FeeBalance
   /** The booking's benefit card use, if any. */
   use: BenefitUse | null
   /** What a pass drew for it, if anything. */
@@ -205,7 +207,7 @@ export class MyBookingsMapper {
       ...this.bookings.mapBookingWhen(row, extra.timezone),
       status: STATUSES[effectiveStatus(row, extra.now)],
       ...this.orderOf(row, extra.now),
-      ...this.moneyOf(row, extra.settledMinor, extra.endedOutstandingMinor),
+      ...this.moneyOf(row, extra),
       benefit: this.benefitOf(row, extra),
       passUse: extra.passUse,
       orderPayableMinor: extra.orderPayableMinor,
@@ -216,10 +218,11 @@ export class MyBookingsMapper {
     rows: readonly MyBookingSummaryRow[],
     extra: Omit<
       MyBookingSummaryExtra,
-      'settledMinor' | 'endedOutstandingMinor' | 'use' | 'passUse' | 'orderPayableMinor'
+      'settledMinor' | 'endedOutstandingMinor' | 'feeBalance' | 'use' | 'passUse' | 'orderPayableMinor'
     > & {
       settledByBooking: ReadonlyMap<string, number>
       endedOutstanding: ReadonlyMap<string, number>
+      feeBalances: ReadonlyMap<string, FeeBalance>
       uses: ReadonlyMap<string, BenefitUse>
       passUses: ReadonlyMap<string, HeldPassUse>
       payableByOrder: ReadonlyMap<string, number>
@@ -230,6 +233,7 @@ export class MyBookingsMapper {
         ...extra,
         settledMinor: extra.settledByBooking.get(row.id) ?? 0,
         endedOutstandingMinor: extra.endedOutstanding.get(row.id) ?? null,
+        feeBalance: extra.feeBalances.get(row.id) ?? { outstandingMinor: 0, waivedMinor: 0 },
         use: extra.uses.get(row.id) ?? null,
         passUse: extra.passUses.get(row.id) ?? null,
         orderPayableMinor: extra.payableByOrder.get(row.orderId) ?? 0,
@@ -251,7 +255,7 @@ export class MyBookingsMapper {
       participants: row.participants.map(({ person }) => ({ firstName: person.firstName, lastName: person.lastName })),
       lines: this.mapLines(row),
       ...this.orderOf(row, extra.now),
-      ...this.moneyOf(row, extra.settledMinor, extra.endedOutstandingMinor),
+      ...this.moneyOf(row, extra),
       benefit: this.benefitOf(row, extra),
       qrToken: QR_STATUSES.includes(status) && row.endsAt > extra.now ? row.qrToken : null,
       cancellation: extra.preview === null ? null : this.mapPreviewToDto(extra.preview),
@@ -267,22 +271,19 @@ export class MyBookingsMapper {
   }
 
   /**
-   * The booking's own money (`settledByBooking`): what was settled of its price, and of its fees what the settlement
-   * does not cover (a fee taken from a payment is not owed).
+   * The booking's own money (`settledByBooking`): what was settled of its price, and its fees as the ledger has them. A
+   * fee taken from a payment left no fee part, so nothing owed; a written-off one is owed no more, though never settled.
    */
-  private moneyOf(row: MyBookingSummaryRow, settled: number, endedOutstandingMinor: number | null): Money {
+  private moneyOf(row: MyBookingSummaryRow, extra: MyBookingSummaryExtra): Money {
     // Σ every revision's price lines and their reversals = the current revision's (reception-calendar design §7.2).
     const totalMinor = sum(row.orderLines.filter((line) => TOTAL_LINE_KINDS.includes(line.kind)))
     const fees = row.orderLines.filter((line) => FEE_LINE_KINDS.includes(line.kind))
     const payableMinor = payableMinorOf(row, totalMinor)
-    const settledMinor = Math.min(settled, payableMinor)
-    // The booking's own fees less what it settled, as `addFee` writes the fee part (review of 2c02407, HIGH): never
-    // the order's fee parts, which a multi-court order shares between its courts.
-    const feeOutstandingMinor = Math.max(0, sum(fees) - settled)
+    const settledMinor = Math.min(extra.settledMinor, payableMinor)
     return {
       totalMinor,
-      payment: paymentOf(payableMinor, settledMinor, row.payLater, endedOutstandingMinor),
-      fee: fees.length === 0 ? null : { amountMinor: sum(fees), outstandingMinor: feeOutstandingMinor },
+      payment: paymentOf(payableMinor, settledMinor, row.payLater, extra.endedOutstandingMinor),
+      fee: fees.length === 0 ? null : { amountMinor: sum(fees), ...extra.feeBalance },
     }
   }
 

@@ -377,6 +377,7 @@ Every background job runs by itself on this copy, except the anonymisation of in
 - [ ] **Export CSV** downloads the day as the filter shows it, with no customer names.
 - [ ] **A row** opens its panel: when, how, who, the documents, "Vystavit fakturu" and, with the Refund permission (`test-reception-refund`, `test-centre-admin`), "Vrátit". A document is a link from the first moment.
 - [ ] **"Nezaplaceno":** what is still due, oldest first, an anonymised person as "Anonymizovaný profil". "Přijmout" opens the payment for that order. As `test-centre-admin` also "Odepsat", with a reason and no note; the item leaves the list.
+- [ ] **Odepsaný poplatek:** po "Odepsat" u poplatku za nedostavení nebo storna vidí `test-customer` na rezervaci "Prominuto · částka", žádný "Dluh" ani "Poplatek zaplatíte na recepci". Na kartě zmizí "Dluh".
 
 ### Vrácení (`/reception/refunds`, as `test-reception-refund` with the app code)
 

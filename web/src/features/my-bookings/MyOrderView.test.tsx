@@ -65,7 +65,7 @@ describe('MyOrderView', () => {
       ...OVER,
       status: 'no_show',
       totalMinor: 22000,
-      fee: { amountMinor: 22000, outstandingMinor: 22000 },
+      fee: { amountMinor: 22000, outstandingMinor: 22000, waivedMinor: 0 },
       payment: unpaid(22000),
     })
     const orderWith = (first: MyBookingDto, payment: MyOrderDto['payment']) => ({
@@ -85,6 +85,26 @@ describe('MyOrderView', () => {
       expect(screen.getAllByText('Payment')).toHaveLength(1)
       expect(within(screen.getByRole('region', { name: 'Kurt 2' })).getByText('Payment')).toBeInTheDocument()
       expect(screen.getAllByText(/^Owed/u)).toHaveLength(1)
+    })
+
+    it('written off with nothing ever paid: each court reads waived, and the order claims no payment', async () => {
+      const clear = { state: 'paid', payLater: true, settledMinor: 0, outstandingMinor: 0 } as const
+      const waived = (court: typeof k2) =>
+        court({
+          ...OVER,
+          status: 'no_show',
+          totalMinor: 22000,
+          fee: { amountMinor: 22000, outstandingMinor: 0, waivedMinor: 22000 },
+          payment: clear,
+        })
+      renderOrder([{ ...orderOf([waived(k2), waived(k3)], 44000), payment: clear }])
+
+      const court = await screen.findByRole('region', { name: 'Kurt 3' })
+      expect(within(court).getByText(/^Waived · CZK\s220$/u)).toBeInTheDocument()
+      expect(screen.queryByText(/^Paid/u)).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Owed/u)).not.toBeInTheDocument()
+      expect(screen.queryByText('Payment')).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Pay the fee at the reception/u)).not.toBeInTheDocument()
     })
 
     it('the other court unpaid: "Payment" reads what that court owes, not the fee too', async () => {

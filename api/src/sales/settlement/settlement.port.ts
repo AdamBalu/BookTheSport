@@ -62,6 +62,12 @@ export interface RefundSplit {
   importedMinor: number
 }
 
+/** A booking's fee parts on the ledger: a fee taken from what was paid has none, and owes nothing. */
+export interface FeeBalance {
+  outstandingMinor: number
+  waivedMinor: number
+}
+
 /** What credit and the gateway settled on a booking, each net of what its refunds took back. */
 export interface PaidBy {
   creditMinor: number
@@ -93,6 +99,8 @@ export interface Settlement {
    * booking written off stops needing the desk. Every requested id is a key.
    */
   chargeWrittenOffByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, number>>
+  /** What each booking's fee parts still owe and what was written off them (payments design §2.11). Every id is a key. */
+  feeBalanceByBooking(tx: TenantTx, bookingIds: readonly string[]): Promise<Map<string, FeeBalance>>
   /** Σ what is owed of due parts past their due time, charges and fees, of the profile's orders (BKG-13 debt). */
   owedPastDue(tx: TenantTx, profileId: string, now: Date): Promise<number>
   /** `owedPastDue` for many profiles in a fixed number of reads (search hits, list rows); every id is a key. */

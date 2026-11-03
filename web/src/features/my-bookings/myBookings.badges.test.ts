@@ -72,8 +72,43 @@ describe('cardBadges with benefit cards (G-B8)', () => {
   })
 
   it('leaves a no-show to its status and fee', () => {
-    const noShow = { ...booking, status: 'no_show', fee: { amountMinor: 30000, outstandingMinor: 30000 } } as const
+    const noShow = {
+      ...booking,
+      status: 'no_show',
+      fee: { amountMinor: 30000, outstandingMinor: 30000, waivedMinor: 0 },
+    } as const
 
     expect(keys(cardBadges(noShow))).toEqual(['myBookings.badge.noShow', 'myBookings.badge.debt'])
+  })
+
+  describe('a written-off fee', () => {
+    const fee = (outstandingMinor: number, waivedMinor: number) => ({
+      amountMinor: 30000,
+      outstandingMinor,
+      waivedMinor,
+    })
+
+    it('owes nothing on a no-show once it is waived whole', () => {
+      const noShow = { ...booking, status: 'no_show', fee: fee(0, 30000) } as const
+      expect(keys(cardBadges(noShow))).toEqual(['myBookings.badge.noShow'])
+    })
+
+    it('owes the remainder only when part of it is waived', () => {
+      const noShow = { ...booking, status: 'no_show', fee: fee(20000, 10000) } as const
+      expect(cardBadges(noShow)).toContainEqual({ tone: 'pending', key: 'myBookings.badge.debt', minor: 20000 })
+    })
+
+    it('leaves a cancelled booking plainly cancelled once it is waived whole', () => {
+      const cancelled = { ...booking, status: 'cancelled', fee: fee(0, 30000) } as const
+      expect(keys(cardBadges(cancelled))).toEqual(['myBookings.badge.cancelled'])
+    })
+
+    it('names only what stands of a cancellation fee when part of it is waived', () => {
+      const cancelled = { ...booking, status: 'cancelled', fee: fee(20000, 10000) } as const
+      expect(cardBadges(cancelled)).toEqual([
+        { tone: 'neutral', key: 'myBookings.badge.cancelledFee', minor: 20000 },
+        { tone: 'pending', key: 'myBookings.badge.debt', minor: 20000 },
+      ])
+    })
   })
 })

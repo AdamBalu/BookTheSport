@@ -461,6 +461,13 @@ describe('WalletView', () => {
       expect(screen.getByText(/Squash · .* · cancellation fee CZK\s185/)).toBeInTheDocument()
     })
 
+    it('names what is left of a fee partly written off, not the whole of it', async () => {
+      renderDebt({ debtMinor: 10000 }, [
+        debtBooking({ fee: { amountMinor: 18500, outstandingMinor: 10000, waivedMinor: 8500 } }),
+      ])
+      expect(await screen.findByText(/Squash · .* · cancellation fee CZK\s100/)).toBeInTheDocument()
+    })
+
     it('draws part of it and says what stays owed', async () => {
       renderDebt({ debtMinor: 40000, balanceMinor: 10000, availableMinor: 10000 })
       expect(await screen.findByRole('button', { name: /^Pay from credit CZK\s100$/ })).toBeInTheDocument()

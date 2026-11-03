@@ -161,6 +161,7 @@ export class MyBookingsService {
       timezone: this.callers.centre().timezone,
       settledByBooking,
       endedOutstanding,
+      feeBalances: await this.settlement.feeBalanceByBooking(tx, ids),
       uses,
       passUses: await this.products.passUsesOf(tx, ids),
       payableByOrder: await this.settlement.payableByOrder(tx, [...new Set(rows.map((row) => row.orderId))]),
@@ -274,6 +275,10 @@ export class MyBookingsService {
       endedOutstandingMinor: isEnded(row, now)
         ? ((await this.settlement.outstandingByBooking(tx, [row.id])).get(row.id) ?? 0)
         : null,
+      feeBalance: (await this.settlement.feeBalanceByBooking(tx, [row.id])).get(row.id) ?? {
+        outstandingMinor: 0,
+        waivedMinor: 0,
+      },
       use,
       passUse: (await this.products.passUsesOf(tx, [row.id])).get(row.id) ?? null,
       voucherMinor: await this.products.voucherMinorOf(tx, row.id),

@@ -45,6 +45,10 @@ export class BookingFeeDto {
 
   @ApiProperty({ type: 'integer' })
   outstandingMinor: number
+
+  /** What staff wrote off: owed no more, though never paid. */
+  @ApiProperty({ type: 'integer' })
+  waivedMinor: number
 }
 
 /** A fee tier of the booking's own policy version, its threshold in minutes before the start. */

@@ -2542,6 +2542,7 @@
       "payAtDesk": "Na recepci · {{price}}",
       "paidCredit": "Zaplaceno kreditem · {{price}}",
       "paidOnline": "Zaplaceno online · {{price}}",
+      "waived": "Prominuto · {{price}}",
       "cancellationFee": "Storno poplatek",
       "noShowFee": "Poplatek za nedostavení",
       "together": "Rezervováno spolu s <b>{{resource}}</b>",

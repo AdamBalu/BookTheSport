@@ -215,6 +215,27 @@ export const pastHour = async (client: CentreClient, hour: number) => {
   throw new Error('No empty past day within 40 days')
 }
 
+const SOON_MS = 3_600_000
+
+// The first free court at the first half hour at least an hour from now (today or tomorrow): inside every tier below
+// 24 h at any hour of the run, and free however full the evening is.
+export const soonSlot = async (client: CentreClient) => {
+  for (const date of [centreToday(), addDays(centreToday(), 1)]) {
+    const day = await dayOf(client, date)
+    for (const row of day.grid) {
+      if (new Date(row.startsAt).getTime() < Date.now() + SOON_MS) continue
+      const end = row.minute + 60
+      const court = day.resources.find(
+        (resource) =>
+          resource.bookable.some((range) => range.startMinute <= row.minute && end <= range.endMinute) &&
+          !day.bookings.some((b) => b.resourceId === resource.id && b.startMinute < end && row.minute < b.endMinute),
+      )
+      if (court) return { day, minute: row.minute, courts: [court.id] }
+    }
+  }
+  throw new Error('No free court today or tomorrow')
+}
+
 export const setStatus = (id: string, status: string) => {
   psql(`UPDATE booking SET status = '${status}', updated_at = now() WHERE id = '${id}'`)
 }
