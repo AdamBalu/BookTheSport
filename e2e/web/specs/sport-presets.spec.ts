@@ -639,7 +639,7 @@ test.describe('Fidelity at phone and desktop, both themes', () => {
             .locator('svg')
             .first(),
           'color',
-          'palette-primary-main',
+          'palette-text-secondary',
         )
         await dialog.getByRole('button', { name: 'Zrušit' }).click()
 
