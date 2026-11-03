@@ -439,20 +439,27 @@ export const reconcile = async (tx: TenantTx, input: ReconciliationInput): Promi
  * Design §8.4: source ids for a person at the centre to open beside the old system, drawn across customers with credit,
  * passes and future bookings, and topped up from everybody. An id only (design §6).
  */
-export const spotCheckIds = async (tx: TenantTx, { batchId }: { batchId: string }): Promise<string[]> => {
-  const person = `c.batch_id = $1::uuid AND c.file = 'customers' AND c.plan IN ('create', 'adopt', 'update', 'unchanged')
+const SPOT_CHECK_PERSON = `c.batch_id = $1::uuid AND c.file = 'customers' AND c.plan IN ('create', 'adopt', 'update', 'unchanged')
     AND c.normalized->>'anonymised_at' IS NULL AND c.normalized->>'_duplicate_of' IS NULL`
+
+/**
+ * G1: the holders of a file once, then each one's customer row by the staging index. A correlated EXISTS, and an IN the planner
+ * turned back into a nested loop on its estimate of the jsonb filters, read the whole file once per customer: over 14 min a kind
+ * at 20 000 customers and 500 000 bookings.
+ */
+export const spotCheckHoldersSql = (file: string, where: string): string =>
+  `WITH holders AS MATERIALIZED (
+     SELECT DISTINCT r.normalized->>'customer_id' AS id FROM ${STAGING} r
+     WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan IN ('create', 'adopt', 'update', 'unchanged') AND ${where})
+   SELECT c.external_id AS id FROM holders h
+   JOIN ${STAGING} c ON c.batch_id = $1::uuid AND c.entity_type = 'customer_profile' AND c.external_id = h.id
+   WHERE ${SPOT_CHECK_PERSON}
+   ORDER BY random() LIMIT ${String(SPOT_CHECK_PER_KIND)}`
+
+export const spotCheckIds = async (tx: TenantTx, { batchId }: { batchId: string }): Promise<string[]> => {
+  const person = SPOT_CHECK_PERSON
   const holding = (file: string, where: string): Promise<{ id: string }[]> =>
-    tx.$queryRawUnsafe(
-      // G1: IN, not a correlated EXISTS, so the holders are read once and hashed: the EXISTS read the whole file per customer, over
-      // 30 min for 20 000 customers and 500 000 bookings.
-      `SELECT c.external_id AS id FROM ${STAGING} c
-       WHERE ${person} AND c.external_id IN (
-         SELECT r.normalized->>'customer_id' FROM ${STAGING} r
-         WHERE r.batch_id = $1::uuid AND r.file = '${file}' AND r.plan IN ('create', 'adopt', 'update', 'unchanged') AND ${where})
-       ORDER BY random() LIMIT ${String(SPOT_CHECK_PER_KIND)}`,
-      batchId,
-    )
+    tx.$queryRawUnsafe(spotCheckHoldersSql(file, where), batchId)
   const drawn = [
     ...(await holding('bookings', IS_FUTURE_ROW)),
     ...(await holding('credit_balances', 'true')),

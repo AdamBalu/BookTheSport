@@ -6,9 +6,12 @@ import { join } from 'node:path'
 import { ActorKind, LedgerTransactionKind, Tender } from '../../generated/prisma'
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
+import { STAGING } from '../../src/import/check/cross-row.sql'
 import { ImportCliModule } from '../../src/import/cli/import-cli.module'
+import { ImportDb } from '../../src/import/db/import-db.service'
 import { VerifyLine } from '../../src/import/report/sheets'
 import { IMPORT_STATUS_SETTLE_MS } from '../../src/import/revert/revert.service'
+import { spotCheckHoldersSql } from '../../src/import/verify/reconciliation'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { paymentEntries, postLedger } from '../../src/sales/ledger/posting'
 import { createTestTaskContext } from '../create-app'
@@ -140,6 +143,44 @@ describe('Import: verify', () => {
       expect(checksOf(lines)).toEqual(expect.arrayContaining(['counts', 'customers_control']))
       const batch = await onCentre(centre, (tx) => tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }))
       expect(batch.verifiedAt).toBeNull()
+    }, 120_000)
+  })
+
+  // G1: the holders are read once and each one's customer row by index. The draw is the same set the IN of holders gave.
+  describe('the spot check', () => {
+    const PER_KIND = 7
+    const KINDS = [
+      ['bookings', `r.normalized->>'status' = 'upcoming'`],
+      ['credit_balances', 'true'],
+      ['passes', 'true'],
+    ] as const
+
+    it('each kind draws only holders of its file who are a person the load keeps, as many as it may', async () => {
+      const centre = await freshCentre(db)
+      const { batchId } = await harness.commitFolder(centre, harness.remember(loadableFixture()))
+      for (const [file, where] of KINDS) {
+        const drawn = await harness.inCls(() =>
+          context
+            .get(ImportDb)
+            .step(centre.id, (tx) => tx.$queryRawUnsafe<{ id: string }[]>(spotCheckHoldersSql(file, where), batchId)),
+        )
+        const candidates = await onCentre(centre, (tx) =>
+          tx.$queryRawUnsafe<{ id: string }[]>(
+            `SELECT c.external_id AS id FROM ${STAGING} c
+             WHERE c.batch_id = $1::uuid AND c.file = 'customers' AND c.plan IN ('create', 'adopt', 'update', 'unchanged')
+               AND c.normalized->>'anonymised_at' IS NULL AND c.normalized->>'_duplicate_of' IS NULL
+               AND c.external_id IN (SELECT r.normalized->>'customer_id' FROM ${STAGING} r
+                                     WHERE r.batch_id = $1::uuid AND r.file = '${file}'
+                                       AND r.plan IN ('create', 'adopt', 'update', 'unchanged') AND ${where})`,
+            batchId,
+          ),
+        )
+        const allowed = new Set(candidates.map(({ id }) => id))
+        expect(allowed.size).toBeGreaterThan(0)
+        expect(drawn).toHaveLength(Math.min(PER_KIND, allowed.size))
+        expect(new Set(drawn.map(({ id }) => id)).size).toBe(drawn.length)
+        expect(drawn.filter(({ id }) => !allowed.has(id))).toEqual([])
+      }
     }, 120_000)
   })
 
