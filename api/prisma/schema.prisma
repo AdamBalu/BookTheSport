@@ -3048,6 +3048,8 @@ model ExternalRef {
   @@index([centreId, entityId])
   @@index([centreId, lastBatchId])
   @@index([centreId, sourceId])
+  /// G1: the same for a lookup by source id. Without it every `resolvedTarget` read all of a source's refs, 36 ms a row at a million.
+  @@index([sourceId, externalId])
   @@map("import_external_ref")
 }
 

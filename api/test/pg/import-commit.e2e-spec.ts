@@ -4,6 +4,7 @@ import { Client } from 'pg'
 import { seedCentres } from '../../prisma/seed/centres.seed'
 import { seedIdentities } from '../../prisma/seed/identities.seed'
 import { ImportCliModule } from '../../src/import/cli/import-cli.module'
+import { ImportDb } from '../../src/import/db/import-db.service'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { createTestTaskContext } from '../create-app'
 import { readPgSmokeRun, withDatabase } from '../pg-db'
@@ -49,6 +50,27 @@ describe('Import commit on real logins', () => {
       expect(batch.status).toBe('committed')
     })
   }, 300_000)
+
+  // G1: the type in the unique key is a filter under RLS, so without this index a lookup read all of a source's refs.
+  it('a ref looked up by its source id reaches an index on that id under bts_import', async () => {
+    const centre = await freshCentre(db)
+    const { batchId } = await harness.commitFolder(centre, harness.folder({ customers: 'id,last_name\nK,Modelová\n' }))
+    const { sourceId } = await inCentre(db, centre.id, (tx) =>
+      tx.importBatch.findUniqueOrThrow({ where: { id: batchId } }),
+    )
+    const plan = await harness.inCls(() =>
+      context.get(ImportDb).step(centre.id, async (tx) => {
+        await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off')
+        const rows = await tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(
+          `EXPLAIN SELECT x.entity_id FROM import_external_ref x
+           WHERE x.source_id = $1::uuid AND x.entity_type = 'customer_profile'::import_entity_type AND x.external_id = 'K'`,
+          sourceId,
+        )
+        return rows.map((row) => row['QUERY PLAN']).join('\n')
+      }),
+    )
+    expect(plan).toMatch(/Index Cond: \(\(source_id = .*\) AND \(external_id = 'K'::text\)\)/)
+  }, 120_000)
 
   it('another data job of the centre refuses while its session lock is held: the snapshot comes first', async () => {
     const centre = await freshCentre(db)
