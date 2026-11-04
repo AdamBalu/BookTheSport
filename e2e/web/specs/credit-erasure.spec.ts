@@ -13,6 +13,9 @@ const ROMAN = 'c2000000-0000-4000-8000-000000001001'
 const BOHUMIL = 'c2000000-0000-4000-8000-000000001004'
 const CUSTOMER = { email: 'test-customer', password: 'test-customer' }
 
+// "1 240 Kč" as the page writes it, any space between the groups and before the currency.
+const koruny = (minor: number) => `${new Intl.NumberFormat('cs-CZ').format(minor / 100).replace(/\s/g, '\\s')}\\sKč`
+
 const setPayout = async (page: Page, payoutAllowed: boolean) => {
   const admin = await centreClient(page.request, ADMIN)
   await admin.json('PATCH', '/credit-settings', 200, { payoutAllowed })
@@ -39,11 +42,16 @@ test.beforeEach(needsThrowawayDatabase)
 test.afterAll(reseed)
 
 test('self-service: the balance blocks, and the sentence follows the payout setting', async ({ page }) => {
+  // The balance as it stands: other specs of the stack top it up and spend it.
+  const wallet = await centreClient(page.request, CUSTOMER.email, 'jih', { staff: false })
+  const { balanceMinor } = await wallet.json<{ balanceMinor: number }>('GET', '/me/wallet', 200)
+  expect(balanceMinor, 'test-customer still holds credit').toBeGreaterThan(0)
+  const credit = `Máte kredit ${koruny(balanceMinor)}\\.`
   await signInLogin(page, 'jih', CUSTOMER)
 
   const off = await openDelete(page, 'centre')
   await expect(
-    off.getByText(/Máte kredit 1\s240\sKč\. Nejdřív ho vyčerpejte, nebo se domluvte s recepcí\./u),
+    off.getByText(new RegExp(`${credit} Nejdřív ho vyčerpejte, nebo se domluvte s recepcí\\.`, 'u')),
   ).toBeVisible()
   await expect(off.getByRole('button', { name: 'Smazat', exact: true })).toBeDisabled()
   await off.getByRole('button', { name: 'Zrušit' }).click()
@@ -54,7 +62,7 @@ test('self-service: the balance blocks, and the sentence follows the payout sett
     await page.reload()
     const on = await openDelete(page, 'centre')
     await expect(
-      on.getByText(/Máte kredit 1\s240\sKč\. Nejdřív ho vyčerpejte, nebo si ho nechte vyplatit na recepci\./u),
+      on.getByText(new RegExp(`${credit} Nejdřív ho vyčerpejte, nebo si ho nechte vyplatit na recepci\\.`, 'u')),
     ).toBeVisible()
     await expect(on.getByRole('button', { name: 'Smazat', exact: true })).toBeDisabled()
   } finally {

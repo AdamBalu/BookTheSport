@@ -515,19 +515,22 @@ test.describe('The loader (design §8)', () => {
     expect(await loaderAt(page, 'platform', '/')).toBe('dots')
   })
 
-  test('rally turns to dots on the next load when the last racket sport is archived, and back when restored', async ({
+  // Sever's Tennis is its only racket sport. Archiving it is refused while bookings are still to come, and other specs
+  // book at sever, so the spec turns it into a sport without a racket and back: the same rule (design §8), its own row.
+  test('rally turns to dots on the next load when the last racket sport stops being one, and back again', async ({
     page,
     request,
   }) => {
     const admin = await centreClient(request, SEVER_ADMIN, 'sever')
+    const tennis = `${CATALOGUE}/${SEED.severTennis}`
     try {
       expect((await offersOf(request, 'sever')).racketSport).toBe(true)
       expect(await loaderAt(page, 'sever')).toBe('rally')
-      await admin.json('POST', `${CATALOGUE}/${SEED.severTennis}/archive`, 200)
+      await admin.json('PATCH', tennis, 200, { sportPreset: 'volleyball' })
       expect((await offersOf(request, 'sever')).racketSport).toBe(false)
       expect(await loaderAt(page, 'sever')).toBe('dots')
     } finally {
-      await admin.json('POST', `${CATALOGUE}/${SEED.severTennis}/restore`, 200)
+      await admin.json('PATCH', tennis, 200, { sportPreset: 'tennis' })
     }
     expect((await offersOf(request, 'sever')).racketSport).toBe(true)
     expect(await loaderAt(page, 'sever')).toBe('rally')

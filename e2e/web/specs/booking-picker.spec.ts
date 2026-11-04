@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test'
 
 import { restoringSquash, setEnabled } from '../support/benefit.ts'
 import {
@@ -16,11 +16,16 @@ import {
 } from '../support/booking.ts'
 import { centreClient, centreInstant, expectApiError, SEED } from '../support/catalogue.ts'
 import { expectMinTarget, expectNoHorizontalScroll } from '../support/page.ts'
+import { quietWeekday } from '../support/reception.ts'
 
 // The booking picker (spec §4.5 BKG-1, BKG-5, BKG-7, BKG-13–BKG-15; design §9, §18.7 and the owner's calendar
 // redesign: one free block per court, each with its own time, one order, one day) on the real stack, real Keycloak
 // sign-in, seeded jih. Every amount asserted is the api's own quote for the same caller (XC-8). Windows: D+8 and D+9
 // (free in the seed); D+2 is the seed's sold-out Squash day, read only.
+
+// A weekday with no squash booking yet (the shared pick): other specs and earlier tests take fixed courts and times.
+const quietDay = async (request: APIRequestContext, from: number) =>
+  quietWeekday(await centreClient(request, 'test-reception'), from)
 
 const CUSTOMER = 'test-customer' // Studenti + Členové: group prices, pay later, court limit 4
 const NO_GROUP = 'test-customer-watch' // no group: list price, no pay later on Squash, court limit 2 (jih default)
@@ -325,12 +330,13 @@ test.describe('Day columns in the time slots', () => {
     for (const width of FLOATING_WIDTHS) await clear(width)
   })
 
-  test('one court is one band: the figure beside the button, no zones (both modes)', async ({ page }) => {
+  test('one court is one band: the figure beside the button, no zones (both modes)', async ({ page, request }) => {
     await page.setViewportSize({ width: 1920, height: 1000 })
+    const { date } = await quietDay(request, 11)
     const blocks = blocksParam([[squashKurt(2), H(18), 60]])
-    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, day(11), 'calendar', blocks))
+    await signInCustomerAt(page, CUSTOMER, bookUrl(SQUASH, date, 'calendar', blocks))
     for (const mode of ['calendar', 'time_slots'] as const) {
-      await page.goto(bookUrl(SQUASH, day(11), mode, blocks))
+      await page.goto(bookUrl(SQUASH, date, mode, blocks))
       const summary = page.getByRole('region', { name: 'Vaše rezervace' })
       const proceed = summary.getByRole('button', { name: 'Pokračovat' })
       const figure = summary.getByText(/^\d[\d\s]*Kč$/)
@@ -701,8 +707,10 @@ test.describe('Free blocks on several courts', () => {
 
   test('at the limit of 2 the other courts are disabled and the summary says why (§18.2, jih default 2)', async ({
     page,
+    request,
   }) => {
-    await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, day(9), 'time_slots', '&minutes=60'))
+    const { date } = await quietDay(request, 9)
+    await signInCustomerAt(page, NO_GROUP, bookUrl(SQUASH, date, 'time_slots', '&minutes=60'))
     await page.setViewportSize({ width: 1600, height: 1000 })
     await revealCourts(page, '14:00')
     await kurtAt(page, 1, '14:00').click()
