@@ -119,7 +119,7 @@ export class BookingActivityDto {
   @ApiProperty({ type: 'integer' })
   horizonDays: number
 
-  /** The live courts serving the activity. */
+  /** The live courts serving the activity that are in season today; all of them while none is. */
   @ApiProperty({ type: 'integer' })
   resourceCount: number
 

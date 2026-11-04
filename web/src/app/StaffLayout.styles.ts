@@ -2,7 +2,7 @@ import { ButtonBase } from '@mui/material'
 import { styled } from '@mui/material/styles'
 
 import { CentreHomeLink } from 'src/components/CentreHomeLink'
-import { Shell, Sidebar, SideLinks } from 'src/components/SidebarShell.styles'
+import { Shell, Sidebar, sidebarColumnFill, SideLinks } from 'src/components/SidebarShell.styles'
 
 import { motion, ms, reducedMotionQuery } from './motion'
 import { navItem } from './navItem'
@@ -29,7 +29,10 @@ export const StaffShell = styled(
 )<Rail>(({ theme, rail = false }) => ({
   [theme.breakpoints.up('md')]: {
     gridTemplateColumns: `${px(rail ? space.sidebarRailWidth : space.sidebarWidth)} minmax(0, 1fr)`,
-    transition: `grid-template-columns ${ms(motion.state)} ${motion.ease}`,
+    ...sidebarColumnFill(theme, rail ? space.sidebarRailWidth : space.sidebarWidth),
+    transition: ['grid-template-columns', 'background-size']
+      .map((property) => `${property} ${ms(motion.state)} ${motion.ease}`)
+      .join(', '),
     [reducedMotion]: { transition: 'none' },
   },
 }))
@@ -64,7 +67,8 @@ export const SidebarLogo = styled(
     '& .logo-name': { opacity: rail ? 0 : 1, ...railFade },
     ...(rail && {
       '& > span': { gap: 0 },
-      '& .logo-name': { width: 0, opacity: 0 },
+      // Folded to no width, a name that wraps would stand as a column of words.
+      '& .logo-name': { width: 0, opacity: 0, whiteSpace: 'nowrap' },
       '& img': { maxWidth: space.logoMark },
     }),
   },

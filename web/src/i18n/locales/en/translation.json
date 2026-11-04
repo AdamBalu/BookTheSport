@@ -777,7 +777,14 @@
       "validity_other": "valid for {{count}} months",
       "membership_one": "Membership for {{count}} month",
       "membership_other": "Membership for {{count}} months",
-      "atDesk": "Buy at reception"
+      "atDesk": "Buy at reception",
+      "showAll": "Show all ({{count}})",
+      "showFewer": "Show fewer",
+      "kinds": {
+        "pass": "Entries and passes",
+        "membership": "Memberships",
+        "gift_voucher": "Gift vouchers"
+      }
     },
     "student": "Student status is verified at reception."
   },

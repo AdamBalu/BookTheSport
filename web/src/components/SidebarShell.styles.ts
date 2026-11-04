@@ -1,14 +1,26 @@
 import { NavLink } from 'react-router'
 import { ButtonBase } from '@mui/material'
-import { styled } from '@mui/material/styles'
+import { styled, type Theme } from '@mui/material/styles'
 
 import { navItem } from 'src/app/navItem'
-import { focusRing, layout } from 'src/app/theme'
+import { focusRing, layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 import { visuallyHidden } from './visuallyHidden'
 
 const { space } = mockupTokens
+
+// The sidebar's paper and its hairline drawn down the whole column: the sidebar itself is one window tall and sticky,
+// so on a page longer than the window the column below it would show the page's background (a full-page capture).
+export const sidebarColumnFill = (theme: Theme, width: number) => {
+  const { divider, background } = theme.vars.palette
+  const edge = px(space.hairline)
+  return {
+    backgroundImage: `linear-gradient(to left, ${divider} ${edge}, ${background.paper} ${edge})`,
+    backgroundSize: `${px(width)} 100%`,
+    backgroundRepeat: 'no-repeat',
+  }
+}
 
 // The desktop shells with a sidebar (staff, platform console): the sidebar column, then the page.
 export const Shell = styled('div')(({ theme }) => ({
@@ -19,6 +31,7 @@ export const Shell = styled('div')(({ theme }) => ({
   [theme.breakpoints.up('md')]: {
     display: 'grid',
     gridTemplateColumns: `${String(space.sidebarWidth)}px minmax(0, 1fr)`,
+    ...sidebarColumnFill(theme, space.sidebarWidth),
   },
 }))
 

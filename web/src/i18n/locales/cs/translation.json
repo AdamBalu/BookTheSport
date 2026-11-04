@@ -792,7 +792,14 @@
       "membership_few": "Členství na {{count}} měsíce",
       "membership_many": "Členství na {{count}} měsíců",
       "membership_other": "Členství na {{count}} měsíců",
-      "atDesk": "Koupíte na recepci"
+      "atDesk": "Koupíte na recepci",
+      "showAll": "Zobrazit všechny ({{count}})",
+      "showFewer": "Zobrazit méně",
+      "kinds": {
+        "pass": "Vstupy a permanentky",
+        "membership": "Členství",
+        "gift_voucher": "Dárkové poukazy"
+      }
     },
     "student": "Studentský status ověříte na recepci."
   },

@@ -13,6 +13,7 @@ import {
   daysBetween,
   fromLocalDate,
   instantAt,
+  isInSeason,
   LocalDate,
   localPartsOf,
   todayIn,
@@ -92,6 +93,8 @@ const ACTIVITY_SELECT = {
           surfaceName: true,
           indoor: true,
           floodlights: true,
+          seasonStartMmdd: true,
+          seasonEndMmdd: true,
         },
       },
     },
@@ -118,6 +121,12 @@ function activityOf({
 const shortestOf = (activity: BookingActivity): number => Math.min(...activity.offeredMinutes)
 const defaultOf = (activity: BookingActivity): number =>
   activity.offeredMinutes.includes(DEFAULT_MINUTES) ? DEFAULT_MINUTES : shortestOf(activity)
+
+/** The tile's court count: the courts in season on `date`; all of them while the whole activity is out of season. */
+const courtCountOn = (activity: BookingActivity, date: LocalDate): number => {
+  const inSeason = activity.resources.filter((r) => isInSeason(date, r.seasonStartMmdd, r.seasonEndMmdd)).length
+  return inSeason > 0 ? inSeason : activity.resources.length
+}
 
 interface Calendar {
   now: Date
@@ -165,6 +174,7 @@ export class BookingAvailabilityService {
           defaultMinutes: defaultOf(activity),
           horizonDays: daysBetween(calendar.today, this.lastDateOf(activity, calendar)),
           today: this.countOf(day, activity, calendar),
+          resourceCount: courtCountOn(activity, calendar.today),
         }),
       )
     }

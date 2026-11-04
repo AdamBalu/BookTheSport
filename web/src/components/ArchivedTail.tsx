@@ -1,25 +1,14 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { styled } from '@mui/material/styles'
 
-import { focusRing } from 'src/app/theme'
-import { tokens } from 'src/app/tokens'
 import { ChevronDownIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 
-import { Button } from './Button'
+import { DisclosureButton } from './DisclosureButton'
 
 import type { ReactNode } from 'react'
 
 type ArchivedTailProps = { count: number; holdsSelection?: boolean; label?: string; children: ReactNode }
-
-// Mockup .btn.text.sm "Archivované (N)": left-aligned, its chevron turning while the tail is open.
-const ArchivedButton = styled(Button)(({ theme }) => ({
-  alignSelf: 'flex-start',
-  '& svg': { transition: `transform ${String(tokens.motion.state)}ms ${tokens.motion.ease}` },
-  '&[aria-expanded="true"] svg': { transform: 'rotate(180deg)' },
-  ...focusRing(theme),
-}))
 
 // Archived items stay behind "Archivované (N)" (collapsed at first); they are never deleted. A tail holding the
 // selected item stays open, so the selection never hides.
@@ -31,7 +20,7 @@ export const ArchivedTail = ({ count, holdsSelection = false, label, children }:
   if (count === 0) return null
   return (
     <>
-      <ArchivedButton
+      <DisclosureButton
         variant="text"
         size="small"
         aria-expanded={shown}
@@ -43,7 +32,7 @@ export const ArchivedTail = ({ count, holdsSelection = false, label, children }:
         }}
       >
         {label ?? t('common.archived', { count })}
-      </ArchivedButton>
+      </DisclosureButton>
       {shown && <ListSurface id={listId}>{children}</ListSurface>}
     </>
   )

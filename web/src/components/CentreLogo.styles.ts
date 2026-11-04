@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { styled } from '@mui/material/styles'
 
-import { focusRing } from 'src/app/theme'
+import { focusRing, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 
 export const Logo = styled('span')(({ theme }) => ({
@@ -14,13 +14,30 @@ export const Logo = styled('span')(({ theme }) => ({
   minWidth: 0,
 }))
 
-// A long name shortens with an ellipsis instead of pushing the app bar's action off a phone screen (XC-24).
-export const Name = styled('span')({
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-})
+const { logoNameLong, logoNameLongPhone } = mockupTokens.type
+
+// A name wraps instead of pushing the app bar's action off a phone screen: a long one at the label size, and on a
+// phone smaller over up to three lines, so it stays whole at 375 px; only past that does it end in an ellipsis (XC-24).
+export const Name = styled('span', { shouldForwardProp: (prop) => prop !== 'long' })<{ long?: boolean }>(
+  ({ theme, long = false }) => ({
+    minWidth: 0,
+    overflow: 'hidden',
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: 2,
+    whiteSpace: 'normal',
+    ...(long && {
+      fontSize: px(logoNameLong.size),
+      fontWeight: logoNameLong.weight,
+      lineHeight: logoNameLong.lineHeight,
+      [theme.breakpoints.down('md')]: {
+        WebkitLineClamp: 3,
+        fontSize: px(logoNameLongPhone.size),
+        lineHeight: logoNameLongPhone.lineHeight,
+      },
+    }),
+  }),
+)
 
 export const Mark = styled('span')(({ theme }) => ({
   flexShrink: 0,

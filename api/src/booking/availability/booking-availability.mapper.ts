@@ -96,6 +96,8 @@ export interface BookingResource {
   surfaceName: string | null
   indoor: boolean
   floodlights: boolean
+  seasonStartMmdd: number | null
+  seasonEndMmdd: number | null
 }
 
 /** A live activity with its live courts (display order). */
@@ -154,7 +156,7 @@ export type SlotsExtra = Omit<DayExtra, 'nowMinute' | 'prices'> & { minutes: num
 export class BookingAvailabilityMapper {
   mapActivityToDto(
     activity: BookingActivity,
-    extra: { defaultMinutes: number; horizonDays: number; today: DayCount },
+    extra: { defaultMinutes: number; horizonDays: number; today: DayCount; resourceCount: number },
   ): BookingActivityDto {
     const surfaces = [...new Set(activity.resources.flatMap((r) => (r.surface === null ? [] : [r.surface])))]
     return {
@@ -168,7 +170,7 @@ export class BookingAvailabilityMapper {
       calendarModeEnabled: activity.calendarModeEnabled,
       timeSlotsModeEnabled: activity.timeSlotsModeEnabled,
       horizonDays: extra.horizonDays,
-      resourceCount: activity.resources.length,
+      resourceCount: extra.resourceCount,
       surfaces: surfaces.map((surface) => SURFACES[surface]),
       today: { state: DAY_STATES[extra.today.state], freeCount: extra.today.freeCount },
     }

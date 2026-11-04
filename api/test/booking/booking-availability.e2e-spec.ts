@@ -292,6 +292,39 @@ describe('BookingAvailabilityController', () => {
       expect(body[3]).toMatchObject({ name: 'Tenis', resourceCount: 5, surfaces: ['clay', 'carpet', 'concrete'] })
       expect(body[1]).toMatchObject({ name: 'Badminton', defaultMinutes: 60, surfaces: [] })
     })
+
+    it('counts the courts in season today; an activity wholly out of season keeps its full count', async () => {
+      // Its own summer court for Tenis (season May–September, today is in November), removed again afterwards.
+      const summer = 'ca7a0000-0000-4000-8000-0000000299a1'
+      await onJih(async (tx) => {
+        await tx.resource.create({
+          data: {
+            id: summer,
+            centreId: JIH,
+            name: 'Letní kurt',
+            sortOrder: 99,
+            surface: 'clay',
+            indoor: false,
+            floodlights: false,
+            seasonStartMmdd: 501,
+            seasonEndMmdd: 930,
+          },
+        })
+        await tx.resourceActivity.create({ data: { centreId: JIH, resourceId: summer, activityId: ACT.tenis } })
+      })
+      try {
+        const res = await get(ACTIVITIES, {}).expect(200)
+        const body = res.body as { id: string; resourceCount: number }[]
+        expect(body.find((a) => a.id === ACT.tenis)).toMatchObject({ resourceCount: 5 })
+        // Both sand courts are out of season: the tile still says how many there are.
+        expect(body.find((a) => a.id === ACT.beach)).toMatchObject({ resourceCount: 2 })
+      } finally {
+        await onJih(async (tx) => {
+          await tx.resourceActivity.deleteMany({ where: { resourceId: summer } })
+          await tx.resource.delete({ where: { id: summer } })
+        })
+      }
+    })
   })
 
   describe(`[GET] ${DAYS}`, () => {

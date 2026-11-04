@@ -130,6 +130,10 @@ export const mockupTokens = {
     segment: { size: 14, weight: 600, lineHeight: 1.4 },
     tabLabel: { size: 11, weight: 600, lineHeight: 1.3 },
     heroLogo: { size: 20, weight: 700, lineHeight: 1 },
+    // A long centre name beside the logo: the label size, and on a phone three lines of the caption size inside the
+    // 48 px app bar.
+    logoNameLong: { size: 15, weight: 600, lineHeight: 1.2 },
+    logoNameLongPhone: { size: 13, weight: 600, lineHeight: 1.2 },
     chipDay: { size: 17, weight: 700, lineHeight: 1.2 },
   },
   space: {

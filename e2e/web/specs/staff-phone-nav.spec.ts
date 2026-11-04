@@ -281,3 +281,38 @@ test('768 px: the wrapping bar stays, no menu button', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Recepce' }).getByRole('link')).toHaveCount(DESK_LINKS.length)
   await expect(page.locator(PROFILE)).toBeVisible()
 })
+
+// A page longer than the window: the sticky sidebar is one window tall, so the column under it is painted by the shell.
+for (const scheme of ['light', 'dark'] as const)
+  test(`1366 px, ${scheme}: the sidebar's paper runs down the whole column, expanded and on the rail`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.setViewportSize({ width: 1366, height: 500 })
+    await openAs(page, ADMIN, '/admin/look')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await pageSettled(page)
+    const sidebar = page.locator('aside').first()
+    const column = await page.evaluate(() => {
+      const shell = document.querySelector('aside')?.parentElement
+      return {
+        shell: shell?.getBoundingClientRect().height ?? 0,
+        page: document.documentElement.scrollHeight,
+        window: window.innerHeight,
+      }
+    })
+    expect(column.page).toBeGreaterThan(column.window)
+    expect(Math.round(column.shell)).toBe(column.page)
+    const paper = await sidebar.evaluate((aside) => getComputedStyle(aside).backgroundColor)
+    const fill = () =>
+      sidebar.evaluate((aside) => {
+        const style = aside.parentElement ? getComputedStyle(aside.parentElement) : null
+        return { size: style?.backgroundSize, image: style?.backgroundImage }
+      })
+    expect(await fill()).toEqual({ size: `${String(EXPANDED_SIDEBAR)}px 100%`, image: expect.stringContaining(paper) })
+
+    await page.getByRole('button', { name: 'Sbalit menu' }).click()
+    await expect.poll(async () => (await fill()).size).toBe(`${String(RAIL)}px 100%`)
+    await page.getByRole('button', { name: 'Rozbalit menu' }).click()
+    await expect.poll(async () => (await fill()).size).toBe(`${String(EXPANDED_SIDEBAR)}px 100%`)
+  })

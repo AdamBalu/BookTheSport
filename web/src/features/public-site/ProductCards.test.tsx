@@ -1,7 +1,7 @@
 import { getI18n } from 'react-i18next'
 import { Route, Routes } from 'react-router'
 import { delay, http, HttpResponse } from 'msw'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
 import { PRODUCT_CHECKOUT_ROUTE } from 'src/app/routes'
@@ -77,6 +77,39 @@ describe('ProductCards', () => {
     expect(screen.getByText('Buy at reception')).toBeInTheDocument()
     expect(screen.getByText(/CZK\s220/u)).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('groups the products by kind, each with its first four and the rest behind "Show all"', async () => {
+    const pass = (n: number) =>
+      publicProductOf({ id: `ab100000-0000-4000-8000-00000000010${String(n)}`, name: `Pass ${String(n)}` })
+    const membership = publicProductOf({ ...MEMBERSHIP, id: 'ab100000-0000-4000-8000-000000000201' })
+    renderCards(pass(1), membership, ...[2, 3, 4, 5, 6].map(pass))
+    const user = userEvent.setup()
+
+    const entries = await screen.findByRole('region', { name: 'Entries and passes' })
+    const memberships = screen.getByRole('region', { name: 'Memberships' })
+    const named = (region: HTMLElement) =>
+      within(region)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('aria-label'))
+    expect(named(entries)).toEqual(['Buy Pass 1', 'Buy Pass 2', 'Buy Pass 3', 'Buy Pass 4'])
+    expect(named(memberships)).toEqual(['Buy Měsíční členství'])
+    expect(within(memberships).queryByRole('button')).not.toBeInTheDocument()
+
+    const showAll = within(entries).getByRole('button', { name: 'Show all (6)' })
+    expect(showAll).toHaveAttribute('aria-expanded', 'false')
+    await user.click(showAll)
+
+    expect(named(entries)).toEqual(['Buy Pass 1', 'Buy Pass 2', 'Buy Pass 3', 'Buy Pass 4', 'Buy Pass 5', 'Buy Pass 6'])
+    await user.click(within(entries).getByRole('button', { name: 'Show fewer' }))
+    expect(named(entries)).toHaveLength(4)
+  })
+
+  it('has no kind headings when everything is one kind', async () => {
+    renderCards(publicProductOf())
+
+    await screen.findByRole('link', { name: 'Buy 10 vstupů' })
+    expect(screen.queryByRole('heading', { name: 'Entries and passes' })).not.toBeInTheDocument()
   })
 
   it('shows a name with markup as text', async () => {

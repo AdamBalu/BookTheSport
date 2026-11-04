@@ -35,12 +35,44 @@ describe('CentreLogo', () => {
     expect(screen.getByText('Sportcentrum Jih')).toBeInTheDocument()
   })
 
-  it('shortens a long name with an ellipsis on one line and keeps the full name for every reader (XC-24)', () => {
-    const name = 'Sportcentrum <script>alert(1)</script> s opravdu velmi dlouhým názvem'
+  it('wraps a long name to two lines at the label size and keeps the full name for every reader (XC-24)', () => {
+    const name = 'Tenisová a badmintonová hala <script>alert(1)</script> Sprint'
     renderWithProviders(<CentreLogo />, { centre: { ...severCentre, name } })
 
     const label = screen.getByText(name)
     expect(label).toHaveAttribute('title', name)
-    expect(label).toHaveStyle({ minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
+    expect(label).toHaveStyle({ minWidth: '0', overflow: 'hidden', whiteSpace: 'normal', fontSize: '15px' })
+    expect(label.style.whiteSpace).not.toBe('nowrap')
+  })
+
+  it('keeps a short name at the bar size', () => {
+    renderWithProviders(<CentreLogo />, { centre: severCentre })
+
+    expect(screen.getByText('Sportcentrum Sever')).not.toHaveStyle({ fontSize: '15px' })
+  })
+
+  const wordmark = (width: number, height: number) => ({
+    ...jihCentre,
+    look: jihCentre.look && { ...jihCentre.look, logo: { url: '/logo.png', width, height } },
+  })
+
+  it('lets a wordmark logo stand alone, naming the centre as its text', () => {
+    renderWithProviders(<CentreLogo />, { centre: wordmark(1024, 228) })
+
+    expect(screen.getByRole('img', { name: 'Sportcentrum Jih' })).toHaveAttribute('src', '/logo.png')
+    expect(screen.queryByText('Sportcentrum Jih')).not.toBeInTheDocument()
+  })
+
+  it('keeps the name beside a logo that is not a wordmark', () => {
+    renderWithProviders(<CentreLogo />, { centre: wordmark(1024, 518) })
+
+    expect(screen.getByRole('presentation')).toHaveAttribute('src', '/logo.png')
+    expect(screen.getByText('Sportcentrum Jih')).toBeInTheDocument()
+  })
+
+  it('leaves a wordmark decorative where the name is not wanted', () => {
+    renderWithProviders(<CentreLogo withName={false} />, { centre: wordmark(1024, 228) })
+
+    expect(screen.getByRole('presentation')).toBeInTheDocument()
   })
 })

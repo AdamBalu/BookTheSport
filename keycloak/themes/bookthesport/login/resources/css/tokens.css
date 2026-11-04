@@ -228,6 +228,12 @@
   --bts-hero-logo-size: 20px;
   --bts-hero-logo-weight: 700;
   --bts-hero-logo-line-height: 1;
+  --bts-logo-name-long-size: 15px;
+  --bts-logo-name-long-weight: 600;
+  --bts-logo-name-long-line-height: 1.2;
+  --bts-logo-name-long-phone-size: 13px;
+  --bts-logo-name-long-phone-weight: 600;
+  --bts-logo-name-long-phone-line-height: 1.2;
   --bts-chip-day-size: 17px;
   --bts-chip-day-weight: 700;
   --bts-chip-day-line-height: 1.2;
