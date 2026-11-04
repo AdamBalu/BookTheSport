@@ -72,21 +72,14 @@
 
           <div class="stage">
             <div class="court" aria-hidden="true">
-              <svg viewBox="0 0 1200 600" fill="none" stroke="currentColor" stroke-width="2.5">
-                <defs>
-                  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-                    <feGaussianBlur stdDeviation="5" />
-                  </filter>
-                </defs>
-                <rect x="40" y="40" width="1120" height="520" rx="2" />
-                <path d="M40 100H1160M40 500H1160M340 100V500M860 100V500M340 300H860" />
-                <path d="M600 22V578" stroke-width="4" />
-                <g class="court-light">
-                  <circle r="12" filter="url(#glow)" />
-                  <circle r="3.5" />
-                  <animateMotion dur="26s" repeatCount="indefinite" path="M40 40H1160V560H40Z" />
-                </g>
-              </svg>
+              <div class="court-floor">
+                <svg viewBox="0 0 600 1300" fill="none" stroke="currentColor" stroke-width="2.4" preserveAspectRatio="none">
+                  <rect x="20" y="20" width="560" height="1260" />
+                  <path d="M90 20V1280M510 20V1280M90 310H510M90 990H510M300 310V990M300 20V34M300 1266V1280" />
+                </svg>
+                <div class="court-net"></div>
+                <div class="court-run"><span class="court-light"></span></div>
+              </div>
             </div>
             <img
               class="only-light shot shot-desktop"
@@ -128,65 +121,93 @@
             <h2 id="hraci-title">Pro ty, kdo u&nbsp;vás hrají</h2>
             <p>Volný kurt najdou, zaplatí a&nbsp;mají potvrzený, bez telefonování na recepci.</p>
           </div>
+          <div class="journey" data-journey data-count-from="1240" data-count-to="3240" data-locale="cs-CZ" data-currency="CZK" role="group" aria-label="Cesta jedné rezervace">
+            <div class="j-stage">
+              <div class="j-phone">
+                <div class="j-screen">
+                <img class="only-light j-shot is-on" data-step="0" src="img/cs/pick-times.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Výběr podle času: squash ve čtvrtek, délka hry, mapa kurtů a dole souhrn 8:00 až 9:00 na kurtu 2 s tlačítkem Pokračovat." />
+                <img class="only-dark j-shot is-on" data-step="0" src="img/cs/pick-times-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Výběr podle času: squash ve čtvrtek, délka hry, mapa kurtů a dole souhrn 8:00 až 9:00 na kurtu 2 s tlačítkem Pokračovat." />
+                <span class="j-mark j-tap" data-step="0" style="--x: 75%; --y: 84%" aria-hidden="true"></span>
+                <img class="only-light j-shot" data-step="1" aria-hidden="true" src="img/cs/checkout.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Shrnutí a platba: kurt držený ještě 15 minut, doplňky, platba permanentkou, kreditem nebo kartou MultiSport." />
+                <img class="only-dark j-shot" data-step="1" aria-hidden="true" src="img/cs/checkout-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Shrnutí a platba: kurt držený ještě 15 minut, doplňky, platba permanentkou, kreditem nebo kartou MultiSport." />
+                <span class="j-mark j-tap" data-step="1" style="--x: 50%; --y: 69.5%" aria-hidden="true"></span>
+                <img class="only-light j-shot" data-step="2" aria-hidden="true" src="img/cs/booking-qr.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Detail rezervace squashe s QR kódem pro recepci, stavem Zaplaceno a tlačítky Přidat do kalendáře a Zrušit rezervaci." />
+                <img class="only-dark j-shot" data-step="2" aria-hidden="true" src="img/cs/booking-qr-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Detail rezervace squashe s QR kódem pro recepci, stavem Zaplaceno a tlačítky Přidat do kalendáře a Zrušit rezervaci." />
+                <span class="j-mark j-pulse" data-step="2" style="--x: 50%; --y: 28%" aria-hidden="true"></span>
+                <img class="only-light j-shot" data-step="3" aria-hidden="true" src="img/cs/credit.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Kredit v centru: zůstatek 1 240 Kč, volba částky k dobití a platba přes Google Pay." />
+                <img class="only-dark j-shot" data-step="3" aria-hidden="true" src="img/cs/credit-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Kredit v centru: zůstatek 1 240 Kč, volba částky k dobití a platba přes Google Pay." />
+                <span class="j-mark j-tap" data-step="3" style="--x: 78%; --y: 85%" aria-hidden="true"></span>
+                </div>
+              </div>
+              <div class="j-dots" role="group" aria-label="Kroky"><button class="j-dot" type="button" data-go="0" aria-label="Krok 1: Vybrat čas" aria-current="step"><span></span></button><button class="j-dot" type="button" data-go="1" aria-label="Krok 2: Zaplatit"><span></span></button><button class="j-dot" type="button" data-go="2" aria-label="Krok 3: Ukázat QR kód na recepci"><span></span></button><button class="j-dot" type="button" data-go="3" aria-label="Krok 4: Dobít kredit"><span></span></button></div>
+            </div>
+            <div class="j-rail">
+              <div class="j-progress" aria-hidden="true"><span></span></div>
+              <ol class="j-steps" id="cesta">
+              <li class="j-step is-on" data-step="0">
+                <button class="j-step-button" type="button" data-go="0" aria-current="step">
+                  <span class="j-num" aria-hidden="true">1</span>
+                  <span class="j-copy"><strong>Vybrat čas</strong><span>Volné časy a&nbsp;kurty na jedné obrazovce, jeden kurt nebo víc najednou.</span></span>
+                </button>
+              </li>
+              <li class="j-step" data-step="1">
+                <button class="j-step-button" type="button" data-go="1">
+                  <span class="j-num" aria-hidden="true">2</span>
+                  <span class="j-copy"><strong>Zaplatit</strong><span>Kartou, Google Pay, Apple Pay, kreditem nebo permanentkou. Kurt mezitím drží systém.</span></span>
+                </button>
+              </li>
+              <li class="j-step" data-step="2">
+                <button class="j-step-button" type="button" data-go="2">
+                  <span class="j-num" aria-hidden="true">3</span>
+                  <span class="j-copy"><strong>Ukázat QR kód na recepci</strong><span>Kód je v&nbsp;účtu i&nbsp;v&nbsp;e-mailu. Zrušit jde podle pravidel centra.</span></span>
+                </button>
+              </li>
+              <li class="j-step" data-step="3">
+                <button class="j-step-button" type="button" data-go="3">
+                  <span class="j-num" aria-hidden="true">4</span>
+                  <span class="j-copy"><strong>Dobít kredit</strong><span>Příště už jedním klepnutím. Zůstatek po dobití: <strong class="j-count">3&nbsp;240&nbsp;Kč</strong></span></span>
+                </button>
+              </li>
+              </ol>
+            </div>
+          </div>
           <div class="split">
+            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="hraci-facts" data-more="Více podrobností" data-less="Méně podrobností">
+              <span class="more-labels"><span class="label-more">Více podrobností</span><span class="label-less" aria-hidden="true">Méně podrobností</span></span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
             <ul class="facts" id="hraci-facts">
               <li>
                 <strong>Jeden kurt i&nbsp;několik najednou</strong>
                 <span>Podle kalendáře, nebo jen podle času.</span>
-                <span class="more">Při výběru podle času přidělí volný kurt systém.</span>
+                <span class="more"><span>Při výběru podle času přidělí volný kurt systém.</span></span>
               </li>
               <li>
                 <strong>Karta, Google Pay, Apple Pay nebo kredit</strong>
                 <span>Peníze jdou přímo na účet centra.</span>
-                <span class="more">Přes platební bránu centra. Platit jde i&nbsp;permanentkou, poukazem nebo kartou MultiSport.</span>
+                <span class="more"><span>Přes platební bránu centra. Platit jde i&nbsp;permanentkou, poukazem nebo kartou MultiSport.</span></span>
               </li>
               <li>
                 <strong>Permanentky a&nbsp;dárkové poukazy</strong>
                 <span>Koupí se online.</span>
-                <span class="more">Při rezervaci se z&nbsp;nich rovnou čerpá.</span>
+                <span class="more"><span>Při rezervaci se z&nbsp;nich rovnou čerpá.</span></span>
               </li>
               <li>
                 <strong>Zrušení podle pravidel centra</strong>
                 <span>Online, bez telefonování.</span>
-                <span class="more">Případný storno poplatek je vidět předem.</span>
+                <span class="more"><span>Případný storno poplatek je vidět předem.</span></span>
               </li>
               <li>
                 <strong>QR kód pro check-in</strong>
                 <span>V&nbsp;účtu i&nbsp;v&nbsp;potvrzovacím e-mailu.</span>
-                <span class="more">Termín se jedním klepnutím přidá do kalendáře.</span>
+                <span class="more"><span>Termín se jedním klepnutím přidá do kalendáře.</span></span>
               </li>
               <li>
                 <strong>Hlídání uvolněného času</strong>
                 <span>E-mail, když se uvolní místo.</span>
-                <span class="more">Když je plno, dá se hlídat večer nebo celý den.</span>
+                <span class="more"><span>Když je plno, dá se hlídat večer nebo celý den.</span></span>
               </li>
             </ul>
-            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="hraci-facts" data-more="Více podrobností" data-less="Méně podrobností">
-              <span>Více podrobností</span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-            </button>
-          </div>
-          <div class="strip" role="list" aria-label="Snímky z telefonu">
-            <figure role="listitem">
-              <img class="only-light shot shot-phone" src="img/cs/pick-times.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Výběr podle času: squash ve čtvrtek, délka hry, mapa kurtů s povrchem a dole souhrn 8:00 až 9:00 na kurtu 2 s tlačítkem Pokračovat." />
-<img class="only-dark shot shot-phone" src="img/cs/pick-times-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Výběr podle času: squash ve čtvrtek, délka hry, mapa kurtů s povrchem a dole souhrn 8:00 až 9:00 na kurtu 2 s tlačítkem Pokračovat." />
-              <figcaption>Výběr podle času a&nbsp;mapa kurtů.</figcaption>
-            </figure>
-            <figure role="listitem">
-              <img class="only-light shot shot-phone" src="img/cs/checkout.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Shrnutí a platba squashe: doplňky jako zapůjčení rakety, platba permanentkou, kreditem nebo kartou MultiSport, pole pro slevový kód a tlačítko Zaplatit kreditem." />
-<img class="only-dark shot shot-phone" src="img/cs/checkout-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Shrnutí a platba squashe: doplňky jako zapůjčení rakety, platba permanentkou, kreditem nebo kartou MultiSport, pole pro slevový kód a tlačítko Zaplatit kreditem." />
-              <figcaption>Doplňky a&nbsp;platba permanentkou, kreditem nebo kartou MultiSport.</figcaption>
-            </figure>
-            <figure role="listitem">
-              <img class="only-light shot shot-phone" src="img/cs/booking-qr.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Detail rezervace squashe s QR kódem pro recepci, stavem platby Zaplaceno a tlačítky Přidat do kalendáře a Zrušit rezervaci." />
-<img class="only-dark shot shot-phone" src="img/cs/booking-qr-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Detail rezervace squashe s QR kódem pro recepci, stavem platby Zaplaceno a tlačítky Přidat do kalendáře a Zrušit rezervaci." />
-              <figcaption>Rezervace s&nbsp;QR kódem pro recepci.</figcaption>
-            </figure>
-            <figure role="listitem">
-              <img class="only-light shot shot-phone" src="img/cs/credit.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Kredit v centru: zůstatek 1 240 Kč, volba částky k dobití a platba přes Google Pay." />
-<img class="only-dark shot shot-phone" src="img/cs/credit-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Kredit v centru: zůstatek 1 240 Kč, volba částky k dobití a platba přes Google Pay." />
-              <figcaption>Kredit a&nbsp;dobití přes Google Pay.</figcaption>
-            </figure>
           </div>
         </div>
       </section>
@@ -217,42 +238,42 @@
             <p class="viewer-caption" aria-live="polite" data-caption-target>Denní kalendář. Barva jen tam, kde má recepce jednat: nezaplaceno, karty k&nbsp;ověření, nedostavení.</p>
           </div>
           <div class="split">
+            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="recepce-facts" data-more="Více podrobností" data-less="Méně podrobností">
+              <span class="more-labels"><span class="label-more">Více podrobností</span><span class="label-less" aria-hidden="true">Méně podrobností</span></span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
             <ul class="facts" id="recepce-facts">
               <li>
                 <strong>Celý den na jedné obrazovce</strong>
                 <span>Všechny kurty vedle sebe.</span>
-                <span class="more">Po najetí myší je vidět telefon, skupiny, co je zaplaceno a&nbsp;poznámky.</span>
+                <span class="more"><span>Po najetí myší je vidět telefon, skupiny, co je zaplaceno a&nbsp;poznámky.</span></span>
               </li>
               <li>
                 <strong>Karta zákazníka</strong>
                 <span>Hledání podle jména, telefonu nebo QR kódu.</span>
-                <span class="more">Kredit, permanentky, studentský status, rezervace a&nbsp;dluhy na jednom místě.</span>
+                <span class="more"><span>Kredit, permanentky, studentský status, rezervace a&nbsp;dluhy na jednom místě.</span></span>
               </li>
               <li>
                 <strong>Platby na recepci</strong>
                 <span>Hotovost a&nbsp;platební terminál.</span>
-                <span class="more">Dobití kreditu, prodej permanentky nebo poukazu.</span>
+                <span class="more"><span>Dobití kreditu, prodej permanentky nebo poukazu.</span></span>
               </li>
               <li>
                 <strong>Check-in přes QR kód</strong>
                 <span>Kamerou tabletu nebo telefonu.</span>
-                <span class="more">Přímo v&nbsp;prohlížeči. Hned je vidět, jestli je zaplaceno nebo co ověřit.</span>
+                <span class="more"><span>Přímo v&nbsp;prohlížeči. Hned je vidět, jestli je zaplaceno nebo co ověřit.</span></span>
               </li>
               <li>
                 <strong>Permanentky a&nbsp;vstupy</strong>
                 <span>Vstup se odečte po načtení kódu.</span>
-                <span class="more">Nebo se zapíše návštěva na členství.</span>
+                <span class="more"><span>Nebo se zapíše návštěva na členství.</span></span>
               </li>
               <li>
                 <strong>Platby dne</strong>
                 <span>Pro kontrolu pokladny.</span>
-                <span class="more">Přehled podle způsobu platby a&nbsp;podle personálu, s&nbsp;exportem do CSV.</span>
+                <span class="more"><span>Přehled podle způsobu platby a&nbsp;podle personálu, s&nbsp;exportem do CSV.</span></span>
               </li>
             </ul>
-            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="recepce-facts" data-more="Více podrobností" data-less="Méně podrobností">
-              <span>Více podrobností</span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-            </button>
           </div>
         </div>
       </section>
@@ -264,57 +285,57 @@
             <p>Ceny, pravidla a&nbsp;peníze nastavíte jednou. Systém je pak drží sám.</p>
           </div>
           <div class="split">
+            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="vedeni-facts" data-more="Více podrobností" data-less="Méně podrobností">
+              <span class="more-labels"><span class="label-more">Více podrobností</span><span class="label-less" aria-hidden="true">Méně podrobností</span></span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
             <ul class="facts" id="vedeni-facts">
               <li>
                 <strong>Váš vzhled a&nbsp;vaše doména</strong>
                 <span>Logo, barvy a&nbsp;písmo centra.</span>
-                <span class="more">Stránky můžou běžet na doméně centra.</span>
+                <span class="more"><span>Stránky můžou běžet na doméně centra.</span></span>
               </li>
               <li>
                 <strong>Ceníky se sezónami a&nbsp;pásmy</strong>
                 <span>Víkendy, svátky, skupiny zákazníků.</span>
-                <span class="more">Libovolná časová pásma, studentské a&nbsp;členské ceny, příplatky třeba za osvětlení.</span>
+                <span class="more"><span>Libovolná časová pásma, studentské a&nbsp;členské ceny, příplatky třeba za osvětlení.</span></span>
               </li>
               <li>
                 <strong>MultiSport a&nbsp;studenti</strong>
                 <span>Pokrytí karty u&nbsp;každého sportu.</span>
-                <span class="more">Studentský status recepce ověří jednou, platí do konce platnosti karty.</span>
+                <span class="more"><span>Studentský status recepce ověří jednou, platí do konce platnosti karty.</span></span>
               </li>
               <li>
                 <strong>Kredit a&nbsp;zálohy</strong>
                 <span>Dobití online i&nbsp;na recepci.</span>
-                <span class="more">Kdo opakovaně ruší pozdě nebo nepřijde, rezervuje jen se zálohou na kreditu.</span>
+                <span class="more"><span>Kdo opakovaně ruší pozdě nebo nepřijde, rezervuje jen se zálohou na kreditu.</span></span>
               </li>
               <li>
                 <strong>Storno poplatky a&nbsp;vratky</strong>
                 <span>Podle toho, jak pozdě se ruší.</span>
-                <span class="more">Vrácení na kredit nebo na kartu, u&nbsp;každé vratky je vidět kdo, kdy a&nbsp;proč.</span>
+                <span class="more"><span>Vrácení na kredit nebo na kartu, u&nbsp;každé vratky je vidět kdo, kdy a&nbsp;proč.</span></span>
               </li>
               <li>
                 <strong>Účtenky a&nbsp;faktury</strong>
                 <span>Vlastní číselné řady.</span>
-                <span class="more">Účtenka ke každé platbě, faktura na firmu s&nbsp;IČO a&nbsp;DIČ.</span>
+                <span class="more"><span>Účtenka ke každé platbě, faktura na firmu s&nbsp;IČO a&nbsp;DIČ.</span></span>
               </li>
               <li>
                 <strong>GDPR vyřešené</strong>
                 <span>Kopie dat a&nbsp;smazání v&nbsp;účtu zákazníka.</span>
-                <span class="more">Anonymizace neaktivních zákazníků a&nbsp;záznam každého nahlédnutí do osobních údajů.</span>
+                <span class="more"><span>Anonymizace neaktivních zákazníků a&nbsp;záznam každého nahlédnutí do osobních údajů.</span></span>
               </li>
               <li>
                 <strong>Data z&nbsp;dosavadního systému</strong>
                 <span>Zákazníci, kredit, permanentky i&nbsp;rezervace.</span>
-                <span class="more">I&nbsp;členství. Import se nejdřív spustí nanečisto a&nbsp;ukáže, co sedí a&nbsp;co ne.</span>
+                <span class="more"><span>I&nbsp;členství. Import se nejdřív spustí nanečisto a&nbsp;ukáže, co sedí a&nbsp;co ne.</span></span>
               </li>
               <li>
                 <strong>Moduly podle provozu</strong>
                 <span>I&nbsp;pro centra bez rezervací.</span>
-                <span class="more">Třeba lezecká stěna má jen vstupy, permanentky a&nbsp;členství. Co je vypnuté, se nikde neukazuje.</span>
+                <span class="more"><span>Třeba lezecká stěna má jen vstupy, permanentky a&nbsp;členství. Co je vypnuté, se nikde neukazuje.</span></span>
               </li>
             </ul>
-            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="vedeni-facts" data-more="Více podrobností" data-less="Méně podrobností">
-              <span>Více podrobností</span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-            </button>
           </div>
 
           <div class="looks" data-switch>

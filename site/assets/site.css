@@ -30,14 +30,18 @@
   --accent: #0f7c6e;
   --on-accent: #ffffff;
   --accent-tint: #eef7f5;
-  --court-line: rgba(15, 124, 110, 0.3);
+  --court-line: rgba(15, 124, 110, 0.16);
   --shot-edge: rgba(20, 32, 43, 0.1);
   --shadow-raised: 0 18px 40px -18px rgba(20, 32, 43, 0.45);
   --ink: #14202b;
+  --device: #121b24;
   --on-ink: #e8eef3;
   --on-ink-muted: #93a2b0;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --state: 300ms;
+  --enter: 470ms;
+  --press: 140ms;
+  --rise: 8px;
   --radius: 16px;
   --radius-container: 24px;
   --gutter: 16px;
@@ -56,7 +60,7 @@
     --accent: #35b3a1;
     --on-accent: #06201c;
     --accent-tint: #13302d;
-    --court-line: rgba(53, 179, 161, 0.32);
+    --court-line: rgba(53, 179, 161, 0.18);
     --shot-edge: rgba(255, 255, 255, 0.1);
     --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
     --ink: #17202a;
@@ -75,7 +79,7 @@
   --accent: #35b3a1;
   --on-accent: #06201c;
   --accent-tint: #13302d;
-  --court-line: rgba(53, 179, 161, 0.32);
+  --court-line: rgba(53, 179, 161, 0.18);
   --shot-edge: rgba(255, 255, 255, 0.1);
   --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
   --ink: #17202a;
@@ -206,7 +210,9 @@ a {
   text-decoration: none;
   font-weight: 600;
   font-size: 0.9375rem;
-  transition: background-color var(--state) var(--ease);
+  transition:
+    background-color var(--state) var(--ease),
+    transform var(--press) var(--ease);
 }
 .nav a:hover,
 .lang:hover {
@@ -222,10 +228,38 @@ a {
   background: transparent;
   color: var(--text);
   cursor: pointer;
-  transition: background-color var(--state) var(--ease);
+  transition:
+    background-color var(--state) var(--ease),
+    transform var(--press) var(--ease);
 }
 .icon-button:hover {
   background: var(--accent-tint);
+}
+.icon-button:active,
+.nav a:active,
+.lang:active,
+.look-option:active {
+  transform: scale(0.985);
+}
+.nav a,
+.lang,
+.icon-button,
+.look-option,
+.button {
+  -webkit-tap-highlight-color: transparent;
+}
+.brand {
+  transition: opacity var(--state) var(--ease);
+}
+.brand:hover {
+  opacity: 0.8;
+}
+.foot a {
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  transition: text-decoration-color var(--state) var(--ease);
+}
+.foot a:hover {
+  text-decoration-color: var(--accent);
 }
 .theme-dark-icon {
   display: none;
@@ -267,7 +301,8 @@ a {
   cursor: pointer;
   transition:
     background-color var(--state) var(--ease),
-    transform 140ms var(--ease);
+    box-shadow var(--state) var(--ease),
+    transform var(--press) var(--ease);
 }
 .button:active {
   transform: scale(0.985);
@@ -329,26 +364,98 @@ a {
 .stage {
   position: relative;
   margin-top: 44px;
-  padding-top: 9%;
-  padding-bottom: 7%;
+  padding-bottom: 12%;
+}
+/* The court behind the shots, in perspective: the floor tilts away from a camera behind the near baseline, so lines
+   thin with distance; the net stands up from the floor, and one light runs the outer lines with a glow on the floor.
+   Transforms only, on the compositor. */
+.stage {
+  container-type: inline-size;
 }
 .court {
   position: absolute;
   z-index: 0;
-  left: -2%;
-  right: -2%;
-  top: 0;
+  left: -14%;
+  right: -14%;
+  top: -6%;
+  bottom: -2%;
   color: var(--court-line);
   pointer-events: none;
+  perspective: 55cqw;
+  perspective-origin: 50% 0%;
 }
-.court svg {
+.court-floor {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  bottom: 0;
+  aspect-ratio: 600 / 1300;
+  transform-origin: 50% 100%;
+  transform: rotateX(77deg);
+  transform-style: preserve-3d;
+}
+.court-floor svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
   overflow: visible;
 }
+.court-net {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: 50%;
+  height: 3.6%;
+  transform-origin: 50% 0%;
+  transform: rotateX(-90deg);
+  border-top: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  background:
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 14px);
+  opacity: 0.7;
+}
+.court-run {
+  position: absolute;
+  inset: 0;
+  animation: court-run 30s linear infinite;
+}
 .court-light {
-  fill: var(--accent);
-  opacity: 0.85;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26cqw;
+  height: 26cqw;
+  margin: -13cqw 0 0 -13cqw;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--accent) 0 2.4%,
+    color-mix(in srgb, var(--accent) 55%, transparent) 4%,
+    color-mix(in srgb, var(--accent) 16%, transparent) 14%,
+    color-mix(in srgb, var(--accent) 6%, transparent) 34%,
+    transparent 68%
+  );
+  opacity: 0.7;
+}
+@keyframes court-run {
+  0% {
+    transform: translate(3.33%, 1.54%);
+  }
+  15.4% {
+    transform: translate(96.67%, 1.54%);
+  }
+  50% {
+    transform: translate(96.67%, 98.46%);
+  }
+  65.4% {
+    transform: translate(3.33%, 98.46%);
+  }
+  100% {
+    transform: translate(3.33%, 1.54%);
+  }
 }
 .shot {
   margin: 0;
@@ -361,9 +468,7 @@ a {
 .shot-desktop {
   position: relative;
   z-index: 1;
-  width: 72%;
-  margin-left: auto;
-  margin-right: 3%;
+  width: 88%;
   border-radius: 14px;
 }
 .shot-phone {
@@ -372,9 +477,9 @@ a {
 .stage .shot-phone {
   position: absolute;
   z-index: 2;
-  left: 5%;
+  right: 0;
   bottom: 0;
-  width: 27%;
+  width: 34%;
   max-width: 300px;
 }
 
@@ -438,27 +543,50 @@ a {
   line-height: 1.5;
 }
 .facts .more {
-  margin-top: 6px;
+  display: grid;
+  grid-template-rows: 1fr;
+  margin: 0;
+  color: var(--muted);
+}
+.facts .more > span {
+  margin: 0;
+  padding-top: 6px;
+  transition: padding-top var(--enter) var(--ease);
+  min-height: 0;
   max-width: 52ch;
+  overflow: hidden;
 }
 .js .facts .more {
-  display: none;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--enter) var(--ease);
+}
+.js .facts .more > span {
+  padding-top: 0;
+  opacity: 0;
+  transform: translateY(var(--rise));
+  transition:
+    padding-top var(--enter) var(--ease),
+    opacity var(--state) var(--ease),
+    transform var(--enter) var(--ease);
 }
 .js .facts.is-open .more {
-  display: block;
-  animation: more-in var(--state) var(--ease);
+  grid-template-rows: 1fr;
 }
-@keyframes more-in {
-  from {
-    opacity: 0;
-  }
+.js .facts.is-open .more > span {
+  padding-top: 6px;
+  opacity: 1;
+  transform: none;
+  transition:
+    padding-top var(--enter) var(--ease),
+    opacity var(--enter) var(--ease) 60ms,
+    transform var(--enter) var(--ease) 60ms;
 }
 .more-toggle {
   display: none;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  margin-left: -12px;
+  margin: 0 0 8px -12px;
   padding: 0 12px;
   border: 0;
   border-radius: 12px;
@@ -468,7 +596,10 @@ a {
   font-weight: 700;
   font-size: 0.9375rem;
   cursor: pointer;
-  transition: background-color var(--state) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--state) var(--ease),
+    transform var(--press) var(--ease);
 }
 .js .more-toggle {
   display: inline-flex;
@@ -476,11 +607,84 @@ a {
 .more-toggle:hover {
   background: var(--accent-tint);
 }
+.more-toggle:active {
+  transform: scale(0.985);
+}
+.more-labels {
+  display: grid;
+}
+.more-labels > span {
+  grid-area: 1 / 1;
+  transition: opacity var(--state) var(--ease);
+}
+.more-toggle .label-less,
+.more-toggle[aria-expanded='true'] .label-more {
+  opacity: 0;
+  visibility: hidden;
+}
+.more-toggle[aria-expanded='true'] .label-less {
+  opacity: 1;
+  visibility: visible;
+}
 .more-toggle svg {
-  transition: transform var(--state) var(--ease);
+  transition: transform var(--enter) var(--ease);
 }
 .more-toggle[aria-expanded='true'] svg {
   transform: rotate(180deg);
+}
+
+/* Motion: the app's values (docs/design-language.md 5.1). Entrances rise 8 px and settle; nothing waits on them. */
+
+.js .hero-text > *,
+.js .stage {
+  animation: rise var(--enter) var(--ease) both;
+}
+.js .hero-side {
+  animation-delay: 90ms;
+}
+.js .stage {
+  animation-delay: 180ms;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+.reveal {
+  opacity: 0;
+  transform: translateY(var(--rise));
+  transition:
+    opacity var(--enter) var(--ease),
+    transform var(--enter) var(--ease);
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Theme switch: colours ease across for one moment, then transitions go back to normal */
+
+.theme-anim,
+.theme-anim *,
+.theme-anim *::before,
+.theme-anim *::after {
+  transition:
+    background-color var(--state) var(--ease),
+    color var(--state) var(--ease),
+    border-color var(--state) var(--ease),
+    box-shadow var(--state) var(--ease),
+    fill var(--state) var(--ease),
+    stroke var(--state) var(--ease) !important;
+}
+.theme-anim img.shot,
+.theme-anim .icon-button svg {
+  animation: theme-fade var(--state) var(--ease);
+}
+@keyframes theme-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 /* A screenshot comes in a light and a dark take; the page shows the one of its theme */
@@ -503,29 +707,313 @@ a {
   }
 }
 
-/* Phone strip: scrolls sideways inside itself on narrow screens */
-
-.strip {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(220px, 62%);
-  gap: 16px;
-  margin: 44px calc(var(--gutter) * -1) 0;
-  padding: 8px var(--gutter) 24px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding: 0 var(--gutter);
-  overscroll-behavior-x: contain;
-}
-.strip figure {
-  margin: 0;
-  scroll-snap-align: start;
-}
 figcaption {
   margin-top: 12px;
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.45;
+}
+
+/* One booking as a story: a phone whose screen follows the step in view. Desktop pins the phone beside the steps;
+   a phone swipes through the steps under it. */
+
+.journey {
+  display: grid;
+  gap: 20px;
+  margin-top: 40px;
+}
+.j-stage {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.j-phone {
+  width: min(240px, 64vw);
+  padding: 9px;
+  border-radius: 44px;
+  background: var(--device);
+  box-shadow:
+    0 0 0 1px var(--shot-edge),
+    var(--shadow-raised);
+  touch-action: pan-y;
+}
+.j-screen {
+  position: relative;
+  aspect-ratio: 600 / 1298;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 35px;
+  background: var(--canvas);
+  --dx: 28px;
+}
+.j-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transform: translateX(var(--dx));
+}
+.j-shot.is-on {
+  z-index: 2;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--state) var(--ease),
+    transform var(--enter) var(--ease);
+}
+.j-shot.was-on {
+  z-index: 1;
+  opacity: 0;
+  transform: translateX(calc(var(--dx) * -0.4));
+  transition:
+    opacity var(--state) var(--ease),
+    transform var(--enter) var(--ease);
+}
+.j-mark {
+  position: absolute;
+  z-index: 3;
+  left: var(--x);
+  top: var(--y);
+  pointer-events: none;
+  opacity: 0;
+}
+.j-tap {
+  width: 22%;
+  aspect-ratio: 1;
+  margin: -11% 0 0 -11%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 55%, transparent) 0 30%, transparent 70%);
+}
+.j-tap.is-on {
+  animation: j-tap 2.8s var(--ease) 520ms infinite;
+}
+@keyframes j-tap {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  8% {
+    opacity: 0.9;
+  }
+  34%,
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.j-pulse {
+  width: 44%;
+  aspect-ratio: 1;
+  margin: -22% 0 0 -22%;
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.j-pulse.is-on {
+  animation: j-pulse 2.4s ease-in-out 520ms infinite;
+}
+@keyframes j-pulse {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  45% {
+    opacity: 0.55;
+    transform: scale(1.03);
+  }
+}
+.j-dots {
+  display: flex;
+  gap: 2px;
+}
+.j-dot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.j-dot span {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--edge);
+  opacity: 0.6;
+  transition:
+    width var(--state) var(--ease),
+    background-color var(--state) var(--ease),
+    opacity var(--state) var(--ease);
+}
+.j-dot[aria-current='step'] span {
+  width: 22px;
+  background: var(--accent);
+  opacity: 1;
+}
+.j-rail {
+  position: relative;
+  min-width: 0;
+}
+.j-progress {
+  display: none;
+}
+.j-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.j-steps::-webkit-scrollbar {
+  display: none;
+}
+.j-step {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+}
+.j-step-button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--state) var(--ease);
+}
+.j-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--state) var(--ease),
+    color var(--state) var(--ease),
+    box-shadow var(--state) var(--ease);
+}
+.j-step.is-on .j-num {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+.j-copy strong {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.j-copy > span {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  max-width: 40ch;
+}
+.j-count {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (min-width: 960px) {
+  .journey {
+    grid-template-columns: minmax(0, 500px) auto;
+    justify-content: center;
+    gap: 120px;
+    margin-top: 56px;
+    align-items: start;
+  }
+  .j-stage {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: calc(50vh - 300px);
+  }
+  .j-phone {
+    width: 268px;
+  }
+  .j-dots {
+    display: none;
+  }
+  .j-rail {
+    grid-column: 1;
+    grid-row: 1;
+    padding-left: 22px;
+  }
+  .j-progress {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 30vh;
+    bottom: 30vh;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .j-progress span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: 50% 0;
+    transform: scaleY(var(--progress, 0.25));
+    transition: transform var(--enter) var(--ease);
+  }
+  .j-steps {
+    display: block;
+    overflow: visible;
+  }
+  .j-step {
+    display: flex;
+    align-items: center;
+    min-height: 60vh;
+  }
+  .j-step:first-child {
+    min-height: 40vh;
+    align-items: flex-start;
+    padding-top: 12vh;
+  }
+  .j-step:last-child {
+    min-height: 50vh;
+  }
+  .j-step-button {
+    padding: 16px 18px;
+    opacity: 0.5;
+    transition:
+      background-color var(--state) var(--ease),
+      opacity var(--state) var(--ease);
+  }
+  .j-step-button:hover {
+    background: var(--accent-tint);
+    opacity: 0.8;
+  }
+  .j-step.is-on .j-step-button {
+    opacity: 1;
+  }
+  .j-copy strong {
+    font-size: clamp(1.375rem, 1rem + 1vw, 1.875rem);
+  }
 }
 
 /* Reception: one large screen, switched by the buttons above it */
@@ -549,10 +1037,12 @@ figcaption {
   height: 100%;
   border-radius: 14px;
   opacity: 0;
-  transition: opacity var(--state) var(--ease);
+  transition: opacity 0s linear var(--state);
 }
 .viewer-frame .shot.is-on {
+  z-index: 1;
   opacity: 1;
+  transition: opacity var(--state) var(--ease);
 }
 .viewer-caption {
   margin: 14px 0 0;
@@ -609,7 +1099,8 @@ figcaption {
   box-shadow: inset 0 0 0 1px var(--border);
   transition:
     background-color var(--state) var(--ease),
-    box-shadow var(--state) var(--ease);
+    box-shadow var(--state) var(--ease),
+    transform var(--press) var(--ease);
 }
 .look-option:hover {
   background: var(--accent-tint);
@@ -635,10 +1126,12 @@ figcaption {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity var(--state) var(--ease);
+  transition: opacity 0s linear var(--state);
 }
 .look-view .shot-phone.is-on {
+  z-index: 1;
   opacity: 1;
+  transition: opacity var(--state) var(--ease);
 }
 .looks-note {
   margin-top: 18px;
@@ -775,9 +1268,6 @@ figcaption {
   :root {
     --gutter: 28px;
   }
-  .strip {
-    grid-auto-columns: minmax(220px, 40%);
-  }
   .band-list {
     grid-template-columns: repeat(2, 1fr);
     column-gap: 40px;
@@ -823,13 +1313,6 @@ figcaption {
   .facts {
     grid-template-columns: repeat(2, 1fr);
   }
-  .strip {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(4, 1fr);
-    overflow: visible;
-    margin: 56px 0 0;
-    padding: 0;
-  }
   .looks {
     grid-template-columns: 1.2fr 1fr;
     padding: 48px;
@@ -847,22 +1330,25 @@ figcaption {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .js .facts.is-open .more {
-    animation: none;
-  }
-  .viewer-frame .shot {
-    transition-duration: 150ms;
-  }
   html {
     scroll-behavior: auto;
   }
-  .court-light {
+  .court-run {
     display: none;
   }
-  .button:active {
-    transform: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
-  .look-view .shot-phone {
-    transition-duration: 150ms;
+  .button:active,
+  .icon-button:active,
+  .nav a:active,
+  .lang:active,
+  .look-option:active,
+  .more-toggle:active {
+    transform: none;
   }
 }
