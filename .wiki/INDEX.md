@@ -31,6 +31,7 @@ Cards live in `features/<slug>.md`; rows are seeded by `/bootstrap-features-from
 | [Data migration](features/data-migration.md) | R1 (P3) | Done | XC-27, XC-6, XC-20, GDPR-1–GDPR-4 | software-architect, api-dev, web-dev |
 | [Centre modules](features/centre-modules.md) | After P3 | Done | §4.18, MOD-1–MOD-5, CHK-5 | software-architect, api-dev, web-dev |
 | [Sport and surface presets](features/sport-presets.md) | After P3 | Done | RES-9, RES-10 | software-architect, api-dev, web-dev |
+| [Installable web app (PWA)](features/installable-app.md) | P7 | Discovery | §1.2 P7 (requested) | software-architect, web-dev, api-dev |
 
 ## Pages
 
