@@ -23,7 +23,7 @@ type DayGridProps = {
   move: GridMove
   onOpen: (bookingId: string) => void
   onClose: () => void
-  onNew: (target: NewBookingTarget) => void
+  onNew?: (target: NewBookingTarget) => void
 }
 
 // screen-reception-calendar: the day of one activity, its courts as columns over the opening day (CAL-1, BKG-17), the
@@ -95,14 +95,17 @@ export const DayGrid = ({
       slotMinutes={day.slotMinutes}
       move={move}
       flagOf={(column, booking) => flagOf(column.source, booking)}
-      onSlot={(column, slot) => {
-        onNew({
-          activityId: day.activityId,
-          date: day.date,
-          resourceId: column.source.resourceId,
-          startsAt: slot.startsAt,
+      onSlot={
+        onNew &&
+        ((column, slot) => {
+          onNew({
+            activityId: day.activityId,
+            date: day.date,
+            resourceId: column.source.resourceId,
+            startsAt: slot.startsAt,
+          })
         })
-      }}
+      }
       onOpen={onOpen}
       onEscape={onClose}
     />

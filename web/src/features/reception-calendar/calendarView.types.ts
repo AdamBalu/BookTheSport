@@ -21,5 +21,6 @@ export type CalendarViewProps = {
   onChange: (change: CalendarChange) => void
   onOpen: (bookingId: string) => void
   onClose: () => void
-  onNew: (target: NewBookingTarget) => void
+  // Absent for an archived activity: it takes no new booking (breaker S1).
+  onNew?: (target: NewBookingTarget) => void
 }

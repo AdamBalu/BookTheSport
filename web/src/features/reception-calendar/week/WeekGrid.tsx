@@ -21,7 +21,7 @@ type WeekGridProps = {
   move: GridMove
   onOpen: (bookingId: string) => void
   onClose: () => void
-  onNew: (target: NewBookingTarget) => void
+  onNew?: (target: NewBookingTarget) => void
 }
 
 // screen-reception-week (CAL-5): one court's seven days as columns, today tinted with the now line, a closed day one
@@ -88,14 +88,17 @@ export const WeekGrid = ({
       slotMinutes={week.slotMinutes}
       move={move}
       flagOf={(column, booking) => flagOf(column.source, booking)}
-      onSlot={(column, slot) => {
-        onNew({
-          activityId: week.activityId,
-          date: column.source.date,
-          resourceId: week.resource.id,
-          startsAt: slot.startsAt,
+      onSlot={
+        onNew &&
+        ((column, slot) => {
+          onNew({
+            activityId: week.activityId,
+            date: column.source.date,
+            resourceId: week.resource.id,
+            startsAt: slot.startsAt,
+          })
         })
-      }}
+      }
       onOpen={onOpen}
       onEscape={onClose}
     />

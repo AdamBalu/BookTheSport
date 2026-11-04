@@ -81,6 +81,8 @@ describe('the day grid', () => {
     await blockNamed('Tomáš Dvořák')
     expect(screen.getByRole('button', { name: /Squash \(archived\)/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New booking' })).not.toBeInTheDocument()
+    // Nor from an empty slot: the grid offers no "+" on it.
+    expect(screen.queryAllByRole('button', { name: /^Free / })).toEqual([])
   })
 
   it("marks an unpaid booking and the legend with the centre's currency", async () => {

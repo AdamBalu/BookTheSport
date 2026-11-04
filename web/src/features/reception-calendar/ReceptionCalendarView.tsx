@@ -137,7 +137,7 @@ export const ReceptionCalendarView = () => {
           if (move.grid.moving) move.end()
           else closePanel()
         }}
-        onNew={openNew}
+        onNew={activity.archived ? undefined : openNew}
       />
     )
   }

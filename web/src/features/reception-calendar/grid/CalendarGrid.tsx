@@ -47,7 +47,8 @@ type CalendarGridProps = {
   slotMinutes: number
   move: GridMove
   flagOf: (column: GridColumn, booking: CalendarBookingDto) => string | null
-  onSlot: (column: GridColumn, slot: GridSlot) => void
+  // Without it the free slots offer nothing (an archived activity takes no new booking), except as a move's target.
+  onSlot?: (column: GridColumn, slot: GridSlot) => void
   onOpen: (bookingId: string) => void
   onEscape: () => void
 }
@@ -66,7 +67,7 @@ export const CalendarGrid = ({
   label,
   headers,
   rows,
-  columns,
+  columns: laidOut,
   places,
   now,
   arrived,
@@ -82,6 +83,7 @@ export const CalendarGrid = ({
   onEscape,
 }: CalendarGridProps) => {
   const { t } = useTranslation()
+  const columns = onSlot || move.moving ? laidOut : laidOut.map((column) => ({ ...column, slots: [] }))
   const root = useRef<HTMLDivElement>(null)
   const { boxed, ref } = useBoxedGrid(cal.timeColumn + columns.length * cal.columnMin, panelMounted)
   const kept = useKeptScroll(boxed, root, openId)
@@ -195,7 +197,7 @@ export const CalendarGrid = ({
                 })}
                 onClick={() => {
                   if (!move.moving) {
-                    onSlot(column, slot)
+                    onSlot?.(column, slot)
                     return
                   }
                   move.pick({
