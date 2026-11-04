@@ -65,6 +65,7 @@ export class DeskPaymentsController {
   @Post(PAYMENT_PREVIEW_PATH)
   @ApiOkResponse({ type: DeskPaymentPreviewDto })
   @ApiBadRequestResponse({ type: ErrorDto })
+  @ApiNotFoundResponse({ type: ErrorDto })
   @ApiConflictResponse({ type: ErrorDto })
   @HttpCode(200)
   preview(@Body() body: DeskPaymentPreviewReqDto): Promise<DeskPaymentPreviewDto> {

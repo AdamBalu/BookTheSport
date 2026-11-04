@@ -192,7 +192,8 @@ export class DeskPaymentsService {
   /**
    * The rounded figures and the change: the server's arithmetic, so the client computes nothing that counts (XC-8). An
    * item naming a due part asks no more than is outstanding, as the recording refuses it (409 `NOTHING_DUE`, breaker S3);
-   * a sale previews before its due part exists, so its stand-in id names none and only its sum counts.
+   * a sale previews before its due part exists, so the product's id stands in and only its sum counts. An id that is
+   * neither a due part nor a product → 404, as the recording answers it.
    */
   async preview(body: DeskPaymentPreviewReqDto): Promise<DeskPaymentPreviewDto> {
     const tx = this.txHost.tx
@@ -201,8 +202,14 @@ export class DeskPaymentsService {
       where: { id: { in: ids }, deletedAt: null },
       select: { id: true, orderId: true },
     })
+    const known = new Set(parts.map((part) => part.id))
+    const standIns = ids.filter((id) => !known.has(id))
+    if (
+      standIns.length > 0 &&
+      (await tx.product.count({ where: { id: { in: standIns }, deletedAt: null } })) !== standIns.length
+    )
+      throw new AppException(HttpStatus.NOT_FOUND, ErrorCodeEnum.NOT_FOUND, 'A due part was not found.')
     if (parts.length > 0) {
-      const known = new Set(parts.map((part) => part.id))
       const items = body.items.filter((item) => known.has(item.duePartId))
       const orderIds = [...new Set(parts.map((part) => part.orderId))]
       if (!allocateItems(items, await this.sharesInDisplayOrder(tx, orderIds))) throw nothingDue()

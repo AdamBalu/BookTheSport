@@ -267,12 +267,39 @@ describe('DeskPaymentsController', () => {
       const above = await preview(90000)
       expect({ status: above.status, body: above.body }).toEqual({ status: 409, body: NOTHING_DUE })
       await preview(30000).expect(200)
-      // A sale previews before its due part exists: its stand-in id names none, and only the sum counts.
-      const sale = await request(app.getHttpServer())
+      // A sale previews before its due part exists: the product's id stands in, and only the sum counts.
+      const product = await onJih((tx) =>
+        tx.product.create({
+          data: {
+            centreId: JIH,
+            updatedBy: 'seed',
+            kind: 'gift_voucher',
+            name: 'Poukaz náhledu',
+            priceMinor: 50000,
+            vatRateBp: 0,
+            voucherValueMinor: 50000,
+          },
+          select: { id: true },
+        }),
+      )
+      const salePreview = (duePartId: string) =>
+        request(app.getHttpServer())
+          .post(PREVIEW)
+          .set(getAuthHeader('test-reception'))
+          .send({ items: [{ duePartId, bookingId: null, amountMinor: 50000 }], tenders: [terminal(50000)] })
+      const sale = await salePreview(product.id)
+      expect({ status: sale.status, total: sale.body.totalMinor }).toEqual({ status: 200, total: 50000 })
+    })
+
+    it('refuses an id that is neither a due part nor a product with 404, as the payment would', async () => {
+      const res = await request(app.getHttpServer())
         .post(PREVIEW)
         .set(getAuthHeader('test-reception'))
         .send({ items: [{ duePartId: randomUUID(), bookingId: null, amountMinor: 50000 }], tenders: [terminal(50000)] })
-      expect({ status: sale.status, total: sale.body.totalMinor }).toEqual({ status: 200, total: 50000 })
+      expect({ status: res.status, body: res.body }).toEqual({
+        status: 404,
+        body: { statusCode: 404, code: 'NOT_FOUND', message: 'A due part was not found.' },
+      })
     })
   })
 
