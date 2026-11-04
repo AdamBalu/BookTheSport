@@ -30,7 +30,7 @@
   --accent: #0f7c6e;
   --on-accent: #ffffff;
   --accent-tint: #eef7f5;
-  --court-line: rgba(15, 124, 110, 0.16);
+  --court-line: rgba(15, 124, 110, 0.3);
   --shot-edge: rgba(20, 32, 43, 0.1);
   --shadow-raised: 0 18px 40px -18px rgba(20, 32, 43, 0.45);
   --ink: #14202b;
@@ -60,7 +60,7 @@
     --accent: #35b3a1;
     --on-accent: #06201c;
     --accent-tint: #13302d;
-    --court-line: rgba(53, 179, 161, 0.18);
+    --court-line: rgba(53, 179, 161, 0.32);
     --shot-edge: rgba(255, 255, 255, 0.1);
     --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
     --ink: #17202a;
@@ -79,7 +79,7 @@
   --accent: #35b3a1;
   --on-accent: #06201c;
   --accent-tint: #13302d;
-  --court-line: rgba(53, 179, 161, 0.18);
+  --court-line: rgba(53, 179, 161, 0.32);
   --shot-edge: rgba(255, 255, 255, 0.1);
   --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
   --ink: #17202a;
@@ -364,45 +364,34 @@ a {
 .stage {
   position: relative;
   margin-top: 44px;
-  padding-bottom: 12%;
+  padding-bottom: 34%;
 }
-/* The court behind the shots, in perspective: the floor tilts away from a camera behind the near baseline, so lines
-   thin with distance; the net stands up from the floor, and one light runs the outer lines with a glow on the floor.
-   Transforms only, on the compositor. */
+/* One tennis court on the floor in front of the shots, seen from behind its near baseline: the shots stand on its
+   far end, so none of its slanted lines is cut by a screenshot. Lines thin with distance, the net stands up from the
+   floor with its posts and band, and one light runs the outer lines with a glow on the floor. Transforms only. */
 .stage {
   container-type: inline-size;
 }
 .court {
   position: absolute;
   z-index: 0;
-  left: -14%;
-  right: -14%;
-  top: 30%;
-  bottom: -8%;
+  left: 4%;
+  width: 72%;
+  bottom: 3cqw;
+  height: 30cqw;
   color: var(--court-line);
   pointer-events: none;
-  perspective: 55cqw;
-  perspective-origin: 50% 0%;
-  /* The floor shows only under the desktop shot and left of the phone: a slanted line that went behind a shot and
-     came out on its other side would look broken (the Poggendorff illusion), so no line is seen on both sides of one.
-     Every edge of the mask is a long gradient, so lines and the light's glow fade out and never end in a cut. */
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 42%, #000 66%, #000 82%, transparent 100%),
-    linear-gradient(to right, transparent 0, #000 15%, #000 40%, transparent 58%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 42%, #000 66%, #000 82%, transparent 100%),
-    linear-gradient(to right, transparent 0, #000 15%, #000 40%, transparent 58%);
-  mask-composite: intersect;
+  perspective: 45cqw;
+  perspective-origin: 50% 6%;
 }
 .court-floor {
   position: absolute;
-  left: -112%;
-  right: -112%;
+  left: 14%;
+  right: 14%;
   bottom: 0;
-  aspect-ratio: 1800 / 1300;
+  aspect-ratio: 600 / 1300;
   transform-origin: 50% 100%;
-  transform: rotateX(77deg);
+  transform: rotateX(74deg);
   transform-style: preserve-3d;
 }
 .court-floor svg {
@@ -411,6 +400,33 @@ a {
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+.court-net {
+  position: absolute;
+  left: -3%;
+  right: -3%;
+  top: 50%;
+  height: 3.8%;
+  transform-origin: 50% 0%;
+  transform: rotateX(-90deg);
+  border-top: 3px solid currentColor;
+  background:
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 12px);
+  background-clip: padding-box;
+}
+.court-net span {
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  height: calc(100% + 6px);
+  background: currentColor;
+}
+.court-net span:first-child {
+  left: 0;
+}
+.court-net span:last-child {
+  right: 0;
 }
 .court-run {
   position: absolute;
@@ -421,9 +437,9 @@ a {
   position: absolute;
   left: 0;
   top: 0;
-  width: 26cqw;
-  height: 26cqw;
-  margin: -13cqw 0 0 -13cqw;
+  width: 20cqw;
+  height: 20cqw;
+  margin: -10cqw 0 0 -10cqw;
   border-radius: 50%;
   background: radial-gradient(
     circle,
@@ -437,19 +453,19 @@ a {
 }
 @keyframes court-run {
   0% {
-    transform: translate(34.44%, 1.54%);
+    transform: translate(3.33%, 1.54%);
   }
   15.4% {
-    transform: translate(65.56%, 1.54%);
+    transform: translate(96.67%, 1.54%);
   }
   50% {
-    transform: translate(65.56%, 98.46%);
+    transform: translate(96.67%, 98.46%);
   }
   65.4% {
-    transform: translate(34.44%, 98.46%);
+    transform: translate(3.33%, 98.46%);
   }
   100% {
-    transform: translate(34.44%, 1.54%);
+    transform: translate(3.33%, 1.54%);
   }
 }
 .shot {
@@ -473,7 +489,7 @@ a {
   position: absolute;
   z-index: 2;
   right: 0;
-  bottom: 0;
+  bottom: 22cqw;
   width: 34%;
   max-width: 300px;
 }
