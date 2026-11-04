@@ -63,6 +63,17 @@
     if (copyStatus) copyStatus.textContent = done ? strings.copied : strings.copyFailed
   })
 
+  document.querySelectorAll('.more-toggle').forEach((button) => {
+    const list = document.getElementById(button.getAttribute('aria-controls') ?? '')
+    const label = button.querySelector('span')
+    button.addEventListener('click', () => {
+      const open = button.getAttribute('aria-expanded') !== 'true'
+      button.setAttribute('aria-expanded', String(open))
+      list?.classList.toggle('is-open', open)
+      if (label) label.textContent = button.getAttribute(open ? 'data-less' : 'data-more') ?? ''
+    })
+  })
+
   document.querySelectorAll('[data-switch]').forEach((group) => {
     const options = [...group.querySelectorAll('[data-option]')]
     const views = [...group.querySelectorAll('[data-view]')]
@@ -76,7 +87,6 @@
           view.classList.toggle('is-on', on)
           if (on) view.removeAttribute('aria-hidden')
           else view.setAttribute('aria-hidden', 'true')
-          if (on) view.loading = 'eager'
         })
         if (caption) caption.textContent = option.getAttribute('data-caption') ?? ''
       })

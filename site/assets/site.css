@@ -30,7 +30,7 @@
   --accent: #0f7c6e;
   --on-accent: #ffffff;
   --accent-tint: #eef7f5;
-  --court-line: rgba(15, 124, 110, 0.16);
+  --court-line: rgba(15, 124, 110, 0.3);
   --shot-edge: rgba(20, 32, 43, 0.1);
   --shadow-raised: 0 18px 40px -18px rgba(20, 32, 43, 0.45);
   --ink: #14202b;
@@ -56,7 +56,7 @@
     --accent: #35b3a1;
     --on-accent: #06201c;
     --accent-tint: #13302d;
-    --court-line: rgba(53, 179, 161, 0.18);
+    --court-line: rgba(53, 179, 161, 0.32);
     --shot-edge: rgba(255, 255, 255, 0.1);
     --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
     --ink: #17202a;
@@ -75,7 +75,7 @@
   --accent: #35b3a1;
   --on-accent: #06201c;
   --accent-tint: #13302d;
-  --court-line: rgba(53, 179, 161, 0.18);
+  --court-line: rgba(53, 179, 161, 0.32);
   --shot-edge: rgba(255, 255, 255, 0.1);
   --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
   --ink: #17202a;
@@ -329,14 +329,15 @@ a {
 .stage {
   position: relative;
   margin-top: 44px;
-  padding-bottom: 12%;
+  padding-top: 9%;
+  padding-bottom: 7%;
 }
 .court {
   position: absolute;
   z-index: 0;
-  left: -6%;
-  right: -6%;
-  top: 8%;
+  left: -2%;
+  right: -2%;
+  top: 0;
   color: var(--court-line);
   pointer-events: none;
 }
@@ -347,7 +348,7 @@ a {
 }
 .court-light {
   fill: var(--accent);
-  opacity: 0.55;
+  opacity: 0.85;
 }
 .shot {
   margin: 0;
@@ -360,7 +361,9 @@ a {
 .shot-desktop {
   position: relative;
   z-index: 1;
-  width: 88%;
+  width: 72%;
+  margin-left: auto;
+  margin-right: 3%;
   border-radius: 14px;
 }
 .shot-phone {
@@ -369,9 +372,9 @@ a {
 .stage .shot-phone {
   position: absolute;
   z-index: 2;
-  right: 0;
+  left: 5%;
   bottom: 0;
-  width: 34%;
+  width: 27%;
   max-width: 300px;
 }
 
@@ -401,8 +404,12 @@ a {
 }
 .split {
   display: grid;
-  gap: 36px;
+  justify-items: start;
+  gap: 8px;
   margin-top: 40px;
+}
+.split .facts {
+  justify-self: stretch;
 }
 
 .facts {
@@ -429,6 +436,71 @@ a {
   color: var(--muted);
   font-size: 0.975rem;
   line-height: 1.5;
+}
+.facts .more {
+  margin-top: 6px;
+  max-width: 52ch;
+}
+.js .facts .more {
+  display: none;
+}
+.js .facts.is-open .more {
+  display: block;
+  animation: more-in var(--state) var(--ease);
+}
+@keyframes more-in {
+  from {
+    opacity: 0;
+  }
+}
+.more-toggle {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: -12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: background-color var(--state) var(--ease);
+}
+.js .more-toggle {
+  display: inline-flex;
+}
+.more-toggle:hover {
+  background: var(--accent-tint);
+}
+.more-toggle svg {
+  transition: transform var(--state) var(--ease);
+}
+.more-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* A screenshot comes in a light and a dark take; the page shows the one of its theme */
+
+.only-dark {
+  display: none;
+}
+:root[data-theme='dark'] .only-light {
+  display: none;
+}
+:root[data-theme='dark'] .only-dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .only-light {
+    display: none;
+  }
+  :root:not([data-theme='light']) .only-dark {
+    display: block;
+  }
 }
 
 /* Phone strip: scrolls sideways inside itself on narrow screens */
@@ -467,7 +539,8 @@ figcaption {
 .viewer-frame {
   position: relative;
   margin-top: 18px;
-  aspect-ratio: 1280 / 942;
+  aspect-ratio: 16 / 9;
+  max-width: 100%;
 }
 .viewer-frame .shot {
   position: absolute;
@@ -774,6 +847,9 @@ figcaption {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .js .facts.is-open .more {
+    animation: none;
+  }
   .viewer-frame .shot {
     transition-duration: 150ms;
   }

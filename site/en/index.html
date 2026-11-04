@@ -12,6 +12,7 @@
     <link rel="alternate" hreflang="cs" href="../index.html" />
     <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
     <script>
+      document.documentElement.classList.add('js')
       try {
         var t = localStorage.getItem('bts-site-theme')
         if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t
@@ -71,7 +72,7 @@
 
           <div class="stage">
             <div class="court" aria-hidden="true">
-              <svg viewBox="0 0 1200 600" fill="none" stroke="currentColor" stroke-width="2">
+              <svg viewBox="0 0 1200 600" fill="none" stroke="currentColor" stroke-width="2.5">
                 <defs>
                   <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
                     <feGaussianBlur stdDeviation="5" />
@@ -81,23 +82,38 @@
                 <path d="M40 100H1160M40 500H1160M340 100V500M860 100V500M340 300H860" />
                 <path d="M600 22V578" stroke-width="4" />
                 <g class="court-light">
-                  <circle r="9" filter="url(#glow)" />
-                  <circle r="3" />
+                  <circle r="12" filter="url(#glow)" />
+                  <circle r="3.5" />
                   <animateMotion dur="26s" repeatCount="indefinite" path="M40 40H1160V560H40Z" />
                 </g>
               </svg>
             </div>
             <img
-              class="shot shot-desktop"
+              class="only-light shot shot-desktop"
               src="../img/en/home.webp"
               width="1440"
               height="900"
               fetchpriority="high"
               alt="The public page of the demo centre Sportcentrum Sever on a desktop: tennis and badminton with today's free times, opening hours, address and phone."
             />
+<img loading="lazy"
+              class="only-dark shot shot-desktop"
+              src="../img/en/home-dark.webp"
+              width="1440"
+              height="900"
+             
+              alt="The public page of the demo centre Sportcentrum Sever on a desktop: tennis and badminton with today's free times, opening hours, address and phone."
+            />
             <img
-              class="shot shot-phone"
+              class="only-light shot shot-phone"
               src="../img/en/pick-calendar.webp"
+              width="600"
+              height="1298"
+              alt="Booking badminton on a phone: a calendar of four courts, one court picked from 13:00 to 14:00, and a summary with the price and a Continue button."
+            />
+<img loading="lazy"
+              class="only-dark shot shot-phone"
+              src="../img/en/pick-calendar-dark.webp"
               width="600"
               height="1298"
               alt="Booking badminton on a phone: a calendar of four courts, one court picked from 13:00 to 14:00, and a summary with the price and a Continue button."
@@ -113,48 +129,62 @@
             <p>They find a free court, pay and have it confirmed without calling reception.</p>
           </div>
           <div class="split">
-            <ul class="facts">
+            <ul class="facts" id="players-facts">
               <li>
                 <strong>One court or several at once</strong>
-                <span>From the court calendar, or just by the time they want to play. The system then assigns a free court.</span>
+                <span>From the calendar, or just by time.</span>
+                <span class="more">When picking by time, the system assigns a free court.</span>
               </li>
               <li>
                 <strong>Card, Google Pay, Apple Pay or credit</strong>
-                <span>Through the centre's payment gateway, straight into the centre's account. Passes, vouchers and MultiSport cards pay too.</span>
+                <span>Straight into the centre's account.</span>
+                <span class="more">Through the centre's payment gateway. Passes, vouchers and MultiSport cards pay too.</span>
               </li>
               <li>
                 <strong>Passes and gift vouchers</strong>
-                <span>Bought online and used straight away when booking.</span>
+                <span>Bought online.</span>
+                <span class="more">Used straight away when booking.</span>
               </li>
               <li>
                 <strong>Cancelling under the centre's rules</strong>
-                <span>A booking can be cancelled online. Any cancellation fee is shown before confirming.</span>
+                <span>Online, without a phone call.</span>
+                <span class="more">Any cancellation fee is shown before confirming.</span>
               </li>
               <li>
                 <strong>A QR code for check-in</strong>
-                <span>With every booking, in the account and in the confirmation e-mail. One tap adds it to a calendar.</span>
+                <span>In the account and the confirmation e-mail.</span>
+                <span class="more">One tap adds the booking to a calendar.</span>
               </li>
               <li>
                 <strong>Watching for a free slot</strong>
-                <span>When a day is full, they can watch the evening or the whole day and get an e-mail when something frees up.</span>
+                <span>An e-mail when a place frees up.</span>
+                <span class="more">When a day is full, they can watch the evening or the whole day.</span>
               </li>
             </ul>
+            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="players-facts" data-more="More detail" data-less="Less detail">
+              <span>More detail</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
           </div>
           <div class="strip" role="list" aria-label="Phone screens">
             <figure role="listitem">
-              <img class="shot shot-phone" src="../img/en/pick-times.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Picking by time: at 13:00 three free courts, one badminton court picked, later times with fewer courts." />
-              <figcaption>Picking by time, the system shows the free courts.</figcaption>
+              <img class="only-light shot shot-phone" src="../img/en/pick-times.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Picking by time: badminton on Thursday, the game length, a court map with surfaces and the summary of the picked court with a Continue button." />
+<img class="only-dark shot shot-phone" src="../img/en/pick-times-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Picking by time: badminton on Thursday, the game length, a court map with surfaces and the summary of the picked court with a Continue button." />
+              <figcaption>Picking by time, with a court map.</figcaption>
             </figure>
             <figure role="listitem">
-              <img class="shot shot-phone" src="../img/en/checkout.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Summary and payment: the court held for 15 minutes, Google Pay or card through the payment gateway, a discount code field and a Pay €14 button." />
+              <img class="only-light shot shot-phone" src="../img/en/checkout.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Summary and payment: the court held for 15 minutes, Google Pay or card through the payment gateway, a discount code field and a Pay €14 button." />
+<img class="only-dark shot shot-phone" src="../img/en/checkout-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Summary and payment: the court held for 15 minutes, Google Pay or card through the payment gateway, a discount code field and a Pay €14 button." />
               <figcaption>Paying with Google Pay or a card.</figcaption>
             </figure>
             <figure role="listitem">
-              <img class="shot shot-phone" src="../img/en/booking-qr.webp" width="600" height="1298" loading="lazy" decoding="async" alt="A tennis booking with its QR code for reception, paid €30, and the Add to calendar and Cancel booking buttons." />
+              <img class="only-light shot shot-phone" src="../img/en/booking-qr.webp" width="600" height="1298" loading="lazy" decoding="async" alt="A tennis booking with its QR code for reception, paid €30, and the Add to calendar and Cancel booking buttons." />
+<img class="only-dark shot shot-phone" src="../img/en/booking-qr-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="A tennis booking with its QR code for reception, paid €30, and the Add to calendar and Cancel booking buttons." />
               <figcaption>A booking with its QR code for reception.</figcaption>
             </figure>
             <figure role="listitem">
-              <img class="shot shot-phone" src="../img/en/credit.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Credit at the centre: the balance, top-up amounts in euros and payment with Google Pay." />
+              <img class="only-light shot shot-phone" src="../img/en/credit.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Credit at the centre: the balance, top-up amounts in euros and payment with Google Pay." />
+<img class="only-dark shot shot-phone" src="../img/en/credit-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Credit at the centre: the balance, top-up amounts in euros and payment with Google Pay." />
               <figcaption>Credit, topped up with Google Pay.</figcaption>
             </figure>
           </div>
@@ -175,40 +205,54 @@
               <button class="look-option" type="button" data-option="payments" aria-pressed="false" data-caption="The day's payments by method and by staff member.">Payments of the day</button>
             </div>
             <div class="viewer-frame">
-              <img class="shot is-on" data-view="calendar" src="../img/en/calendar.webp" width="1280" height="942" loading="lazy" decoding="async" alt="The reception day calendar: four tennis courts side by side from 8:00 to 21:00, past bookings faded, unpaid ones marked with a euro sign." />
-              <img class="shot" data-view="card" aria-hidden="true" src="../img/en/card.webp" width="1280" height="942" loading="lazy" decoding="async" alt="A customer card with contact details, credit, upcoming bookings, payments with invoices and the Check-in, Take payment, New booking, Top up credit and Sell a product buttons." />
-              <img class="shot" data-view="checkin" aria-hidden="true" src="../img/en/checkin.webp" width="1280" height="942" loading="lazy" decoding="async" alt="Check-in: a QR code read by the camera, today's arrivals, and a booking unpaid €24 with Take and Check in buttons." />
-              <img class="shot" data-view="payments" aria-hidden="true" src="../img/en/payments.webp" width="1280" height="942" loading="lazy" decoding="async" alt="Payments of the day: a list with time, customer, item, method and staff, and totals by method, by staff member and for cash." />
+              <img class="only-light shot is-on" data-view="calendar" src="../img/en/calendar.webp" width="1440" height="810" loading="lazy" decoding="async" alt="The reception day calendar: four tennis courts side by side from 8:00 to 21:00, past bookings faded, unpaid ones marked with a euro sign." />
+<img class="only-dark shot is-on" data-view="calendar" src="../img/en/calendar-dark.webp" width="1440" height="810" loading="lazy" decoding="async" alt="The reception day calendar: four tennis courts side by side from 8:00 to 21:00, past bookings faded, unpaid ones marked with a euro sign." />
+              <img class="only-light shot" data-view="card" aria-hidden="true" src="../img/en/card.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A customer card with contact details, credit, upcoming bookings, payments with invoices and the Check-in, Take payment, New booking, Top up credit and Sell a product buttons." />
+<img class="only-dark shot" data-view="card" aria-hidden="true" src="../img/en/card-dark.webp" width="1440" height="810" loading="lazy" decoding="async" alt="A customer card with contact details, credit, upcoming bookings, payments with invoices and the Check-in, Take payment, New booking, Top up credit and Sell a product buttons." />
+              <img class="only-light shot" data-view="checkin" aria-hidden="true" src="../img/en/checkin.webp" width="1440" height="810" loading="lazy" decoding="async" alt="Check-in: a QR code read by the camera and a booking unpaid €30 with Take and Check in buttons." />
+<img class="only-dark shot" data-view="checkin" aria-hidden="true" src="../img/en/checkin-dark.webp" width="1440" height="810" loading="lazy" decoding="async" alt="Check-in: a QR code read by the camera and a booking unpaid €30 with Take and Check in buttons." />
+              <img class="only-light shot" data-view="payments" aria-hidden="true" src="../img/en/payments.webp" width="1440" height="810" loading="lazy" decoding="async" alt="Payments of the day: a list with time, customer, item, method and staff, and totals by method, by staff member and for cash." />
+<img class="only-dark shot" data-view="payments" aria-hidden="true" src="../img/en/payments-dark.webp" width="1440" height="810" loading="lazy" decoding="async" alt="Payments of the day: a list with time, customer, item, method and staff, and totals by method, by staff member and for cash." />
             </div>
             <p class="viewer-caption" aria-live="polite" data-caption-target>The day calendar. Colour only where reception has to act: unpaid, cards to check, no-shows.</p>
           </div>
           <div class="split">
-            <ul class="facts">
+            <ul class="facts" id="reception-facts">
               <li>
                 <strong>The whole day on one screen</strong>
-                <span>Every court side by side. Hovering a booking shows the phone number, groups, what is paid and notes.</span>
+                <span>Every court side by side.</span>
+                <span class="more">Hovering a booking shows the phone number, groups, what is paid and notes.</span>
               </li>
               <li>
                 <strong>The customer card</strong>
-                <span>Found by name, phone, e-mail or QR code. Credit, passes, student status, bookings and anything owed in one place.</span>
+                <span>Found by name, phone or QR code.</span>
+                <span class="more">Credit, passes, student status, bookings and anything owed in one place.</span>
               </li>
               <li>
                 <strong>Taking payments at the desk</strong>
-                <span>Cash and the card terminal, topping up credit, selling a pass or a voucher.</span>
+                <span>Cash and the card terminal.</span>
+                <span class="more">Topping up credit, selling a pass or a voucher.</span>
               </li>
               <li>
                 <strong>Check-in by QR code</strong>
-                <span>With a tablet's or phone's camera, right in the browser. It shows at once whether it is paid or what to check.</span>
+                <span>With a tablet's or phone's camera.</span>
+                <span class="more">Right in the browser. It shows at once whether it is paid or what to check.</span>
               </li>
               <li>
                 <strong>Passes and entries</strong>
-                <span>A scanned code takes one entry off a pass or records a visit on a membership.</span>
+                <span>One scan takes one entry off a pass.</span>
+                <span class="more">Or records a visit on a membership.</span>
               </li>
               <li>
                 <strong>The day's payments</strong>
-                <span>By method and by staff member, to reconcile the cash drawer, with a CSV export.</span>
+                <span>To reconcile the cash drawer.</span>
+                <span class="more">By payment method and by staff member, with a CSV export.</span>
               </li>
             </ul>
+            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="reception-facts" data-more="More detail" data-less="Less detail">
+              <span>More detail</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
           </div>
         </div>
       </section>
@@ -220,44 +264,57 @@
             <p>Set prices, rules and money once. The system keeps to them.</p>
           </div>
           <div class="split">
-            <ul class="facts">
+            <ul class="facts" id="management-facts">
               <li>
                 <strong>Your look and your domain</strong>
-                <span>The centre's logo, colours and font. The pages can run on the centre's own domain.</span>
+                <span>The centre's logo, colours and font.</span>
+                <span class="more">The pages can run on the centre's own domain.</span>
               </li>
               <li>
                 <strong>Price lists with seasons and bands</strong>
-                <span>Any time bands, weekends and public holidays, customer groups with student and member prices, surcharges such as floodlights.</span>
+                <span>Weekends, holidays, customer groups.</span>
+                <span class="more">Any time bands, student and member prices, surcharges such as floodlights.</span>
               </li>
               <li>
                 <strong>MultiSport and students</strong>
-                <span>Set how much play one card covers for each sport. Reception checks a student card once, and the status lasts until the card expires.</span>
+                <span>Card coverage set per sport.</span>
+                <span class="more">Reception checks a student card once, and the status lasts until the card expires.</span>
               </li>
               <li>
                 <strong>Credit and deposits</strong>
-                <span>Top-ups online and at the desk. Anyone who keeps cancelling late or not turning up books only with a deposit in credit.</span>
+                <span>Top-ups online and at the desk.</span>
+                <span class="more">Anyone who keeps cancelling late or not turning up books only with a deposit in credit.</span>
               </li>
               <li>
                 <strong>Cancellation fees and refunds</strong>
-                <span>Fees by how late a booking is cancelled. Refunds to credit or to the card, each one recorded with who, when and why.</span>
+                <span>By how late a booking is cancelled.</span>
+                <span class="more">Refunds to credit or to the card, each one recorded with who, when and why.</span>
               </li>
               <li>
                 <strong>Receipts and invoices</strong>
-                <span>A receipt for every payment, company invoices with a VAT ID, the centre's own number series.</span>
+                <span>The centre's own number series.</span>
+                <span class="more">A receipt for every payment, company invoices with a VAT ID.</span>
               </li>
               <li>
                 <strong>GDPR handled</strong>
-                <span>A data copy and account deletion in the customer's own account, inactive customers anonymised, every staff view of personal data logged.</span>
+                <span>Data copy and deletion in the customer's account.</span>
+                <span class="more">Inactive customers anonymised, every staff view of personal data logged.</span>
               </li>
               <li>
                 <strong>Data from your current system</strong>
-                <span>Customers, credit, passes, memberships and bookings. The import runs as a dry run first and shows what fits and what does not.</span>
+                <span>Customers, credit, passes and bookings.</span>
+                <span class="more">Memberships too. The import runs as a dry run first and shows what fits and what does not.</span>
               </li>
               <li>
                 <strong>Modules for how you run</strong>
-                <span>A centre without bookings, such as a climbing gym, has just entries, passes and memberships. What is switched off appears nowhere.</span>
+                <span>Also for centres without bookings.</span>
+                <span class="more">A climbing gym can have just entries, passes and memberships. What is switched off appears nowhere.</span>
               </li>
             </ul>
+            <button class="more-toggle" type="button" aria-expanded="false" aria-controls="management-facts" data-more="More detail" data-less="Less detail">
+              <span>More detail</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
           </div>
 
           <div class="looks" data-switch>
@@ -279,9 +336,12 @@
               <p class="looks-note">The demo centre is made up.</p>
             </div>
             <div class="look-view">
-              <img class="shot shot-phone is-on" data-view="a" src="../img/en/look-a.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The home page of Sportcentrum Sever on a phone in yellow with the Outfit font: tennis and badminton with today's free times." />
-              <img class="shot shot-phone" data-view="b" aria-hidden="true" src="../img/en/look-b.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The same home page in blue with the Fraunces serif font." />
-              <img class="shot shot-phone" data-view="c" aria-hidden="true" src="../img/en/look-c.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The same home page in brick red with the Sora font." />
+              <img class="only-light shot shot-phone is-on" data-view="a" src="../img/en/look-a.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The home page of Sportcentrum Sever on a phone in yellow with the Outfit font: tennis and badminton with today's free times." />
+<img class="only-dark shot shot-phone is-on" data-view="a" src="../img/en/look-a-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The home page of Sportcentrum Sever on a phone in yellow with the Outfit font: tennis and badminton with today's free times." />
+              <img class="only-light shot shot-phone" data-view="b" aria-hidden="true" src="../img/en/look-b.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The same home page in blue with the Fraunces serif font." />
+<img class="only-dark shot shot-phone" data-view="b" aria-hidden="true" src="../img/en/look-b-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The same home page in blue with the Fraunces serif font." />
+              <img class="only-light shot shot-phone" data-view="c" aria-hidden="true" src="../img/en/look-c.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The same home page in brick red with the Sora font." />
+<img class="only-dark shot shot-phone" data-view="c" aria-hidden="true" src="../img/en/look-c-dark.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The same home page in brick red with the Sora font." />
             </div>
           </div>
         </div>
