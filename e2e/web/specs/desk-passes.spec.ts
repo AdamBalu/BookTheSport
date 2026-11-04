@@ -71,6 +71,21 @@ type Holdings = {
 const holdingsOf = (client: CentreClient, customerId: string) =>
   client.json<Holdings>('GET', `/reception/customers/${customerId}/holdings`, 200)
 
+// A tender tile of the payment dialog, clicked where the user clicks it (its label) until it reads checked. The
+// customer's passes load on their own and push the tiles down: a forced click on the hidden input could land beside it
+// while that happened, and the tile stayed as it was.
+const pickTile = async (pay: Locator, name: string) => {
+  const box = pay.getByRole('checkbox', { name })
+  await expect(async () => {
+    if (!(await box.isChecked()))
+      await pay.locator('label', { has: pay.page().getByRole('checkbox', { name }) }).click()
+    await expect(box).toBeChecked({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
+}
+// "600 Kč", "1 000 Kč": a whole-koruna figure as the dialog writes it, any space between the groups.
+const kc = (minor: number) =>
+  `${new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 }).format(minor / 100).replace(/\s/g, '\\s')}\\sKč`
+
 const section = (page: Page) => page.getByRole('region', { name: 'Permanentky a členství' })
 const sale = (page: Page) => page.getByRole('dialog', { name: 'Prodat produkt' })
 const payment = (page: Page) => page.getByRole('dialog', { name: 'Přijmout platbu' })
@@ -243,7 +258,10 @@ test('a voucher sold on the terminal prints its PDF; the seeded code pays at the
   await page.goto(centreUrl('jih', `/calendar?date=${quiet.date}&activity=${SEED.squash}&booking=${court.id}`))
   await bookingPanel(page).getByRole('button', { name: 'Přijmout platbu' }).click()
   const pay = payment(page)
-  await pay.getByRole('checkbox', { name: 'Poukaz' }).check({ force: true })
+  // What the seeded voucher holds now: other tests of the stack spend it and put money back on it.
+  const seeded = (await holdingsOf(client, PEOPLE.jana)).vouchers.find(({ last4 }) => last4 === '1000')
+  expect(seeded?.remainingMinor ?? 0, 'the seeded voucher still holds money').toBeGreaterThan(0)
+  await pickTile(pay, 'Poukaz')
   await expect(pay.getByRole('textbox', { name: 'Kód poukazu' })).toBeVisible()
   await expect(pay.getByRole('button', { name: 'Přijmout', exact: true })).toBeDisabled()
   await shoot(page, 'pay-voucher-field', DESKTOP)
@@ -256,7 +274,7 @@ test('a voucher sold on the terminal prints its PDF; the seeded code pays at the
   await pay.getByRole('textbox', { name: 'Kód poukazu' }).fill(VOUCHER_CODE)
   await pay.getByRole('button', { name: 'Ověřit' }).click()
   await expect(pay.getByText('Poukaz ••••1000')).toBeVisible()
-  await expect(pay.getByText(/zbývá 600\sKč/)).toBeVisible()
+  await expect(pay.getByText(new RegExp(`zbývá ${kc(seeded?.remainingMinor ?? 0)}`))).toBeVisible()
   await shoot(page, 'pay-voucher-checked', DESKTOP)
   const take = pay.getByRole('button', { name: /^Přijmout \d/ })
   await expect(take).toBeEnabled()
@@ -488,7 +506,7 @@ test('on a phone: the dialogs over the panel (evidence only)', async ({ page, re
   const pay = payment(page)
   await expect(pay.getByRole('button', { name: /Mix 8 · Kurt 4/ })).toBeVisible()
   await shoot(page, 'phone-pay-tile', PHONE)
-  await pay.getByRole('checkbox', { name: 'Poukaz' }).check({ force: true })
+  await pickTile(pay, 'Poukaz')
   await pay.getByRole('textbox', { name: 'Kód poukazu' }).fill(VOUCHER_CODE)
   await pay.getByRole('button', { name: 'Ověřit' }).click()
   await expect(pay.getByText(/Poukaz ••••1000/)).toBeVisible()
