@@ -449,11 +449,26 @@ describe('Desk credit (CRD-1, CRD-2, credit design §2.3, §2.4)', () => {
     })
 
     it('the preview takes credit and rounds nothing', async () => {
+      // A sale previews before its due part exists: the product's id stands in for one.
+      const product = await onJih((tx) =>
+        tx.product.create({
+          data: {
+            centreId: JIH,
+            updatedBy: 'seed',
+            kind: 'gift_voucher',
+            name: 'Poukaz náhledu s kreditem',
+            priceMinor: 40_050,
+            vatRateBp: 0,
+            voucherValueMinor: 40_050,
+          },
+          select: { id: true },
+        }),
+      )
       const res = await request(app.getHttpServer())
         .post(`${PAYMENTS}/preview`)
         .set(getAuthHeader('test-reception'))
         .send({
-          items: [{ duePartId: randomUUID(), bookingId: null, amountMinor: 40_050 }],
+          items: [{ duePartId: product.id, bookingId: null, amountMinor: 40_050 }],
           tenders: [credit(10_050), cash(30_000)],
         })
         .expect(200)

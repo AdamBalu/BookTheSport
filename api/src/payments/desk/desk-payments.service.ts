@@ -197,6 +197,8 @@ export class DeskPaymentsService {
    */
   async preview(body: DeskPaymentPreviewReqDto): Promise<DeskPaymentPreviewDto> {
     const tx = this.txHost.tx
+    // The tenders first (a module that is off, the sums), as the recording refuses them before it reads a due part.
+    const tenders = this.roundedTenders(body)
     const ids = [...new Set(body.items.map((item) => item.duePartId))]
     const parts = await tx.orderDuePart.findMany({
       where: { id: { in: ids }, deletedAt: null },
@@ -216,7 +218,7 @@ export class DeskPaymentsService {
     }
     return {
       totalMinor: sumOf(body.items),
-      tenders: this.roundedTenders(body).map(({ deskTender, dueMinor, amountMinor, roundingMinor, tenderedMinor }) => ({
+      tenders: tenders.map(({ deskTender, dueMinor, amountMinor, roundingMinor, tenderedMinor }) => ({
         tender: deskTender,
         dueMinor,
         amountMinor,
