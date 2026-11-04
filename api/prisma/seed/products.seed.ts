@@ -99,7 +99,7 @@ const unique = <T>(values: readonly T[]): T[] => [...new Set(values)]
  * one is written back by its own seed, a person's is cancelled, since nothing stands behind it any more. Products stay, so
  * a person's own product keeps its row and loses only its sales.
  */
-async function clearHoldings(tx: Tx, centreId: string): Promise<void> {
+export async function clearHoldings(tx: Tx, centreId: string): Promise<void> {
   const accounts = await tx.ledgerAccount.findMany({
     where: { centreId, kind: { in: [LedgerAccountKind.pass, LedgerAccountKind.gift_voucher] } },
     select: { id: true },
@@ -218,7 +218,7 @@ export const passValues = (
   soldAtDesk: true,
 })
 
-const voucherValues = (name: string, priceMinor: number): ProductValues => ({
+export const voucherValues = (name: string, priceMinor: number): ProductValues => ({
   kind: ProductKind.gift_voucher,
   status: ProductStatus.active,
   name,

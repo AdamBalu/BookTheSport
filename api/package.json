@@ -32,6 +32,7 @@
     "import-purge": "ts-node -P tsconfig.test.json -r dotenv/config src/cron/import-purge.ts",
     "fake:comgate": "ts-node -P tsconfig.test.json -r dotenv/config test/mocks/fake-comgate/server.ts",
     "import": "ts-node -P tsconfig.test.json -r dotenv/config src/import/cli/import.ts",
+    "seed:demo": "ts-node -P tsconfig.test.json -r dotenv/config prisma/seed/demo/index.ts",
     "seed:volume": "ts-node -P tsconfig.test.json -r dotenv/config prisma/seed/volume.ts",
     "openapi:dump": "cross-env DOTENV_CONFIG_PATH=./test/config/.env.test ts-node -P tsconfig.test.json -r dotenv/config scripts/openapi-dump.ts"
   },

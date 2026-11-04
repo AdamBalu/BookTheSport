@@ -181,6 +181,19 @@ export interface ProfileSeed {
   signUpConsents: boolean
 }
 
+/** test-customer signed up at a centre of its own (stena, the demo centres), as "Jana Nováková". */
+export const testCustomerAt = (id: string, centreId: string): ProfileSeed => ({
+  id,
+  centreId,
+  username: 'test-customer',
+  emailNormalized: TEST_IDENTITIES['test-customer'].email,
+  phoneE164: '+420604700101',
+  phoneRaw: '+420 604 700 101',
+  language: Language.cs,
+  person: { firstName: 'Jana', lastName: 'Nováková' },
+  signUpConsents: true,
+})
+
 /** A signed-up jih customer whose self person carries the account name. */
 function bookingCustomer(id: string, username: TestUsername, phoneE164: string): ProfileSeed {
   return {

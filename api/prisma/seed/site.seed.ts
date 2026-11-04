@@ -33,7 +33,7 @@ interface SeededImage {
   asset: string
 }
 
-interface SiteDetails {
+export interface SiteDetails {
   tagline: string | null
   description: string | null
   addressStreet: string | null
@@ -49,7 +49,7 @@ interface SiteDetails {
   privacyText: string | null
 }
 
-interface SiteSeed {
+export interface SiteSeed {
   centreId: string
   fontPairKey: string
   logo: SeededImage | null
@@ -57,7 +57,7 @@ interface SiteSeed {
   details: SiteDetails
 }
 
-const NO_DETAILS: SiteDetails = {
+export const NO_DETAILS: SiteDetails = {
   tagline: null,
   description: null,
   addressStreet: null,
@@ -209,7 +209,7 @@ interface MapPoint {
   longitude: number
 }
 
-interface SeedDeps {
+export interface SeedDeps {
   pipeline: ImagePipeline
   store: FilesystemDocumentStore
 }
@@ -251,69 +251,80 @@ const inCentre = <T>(client: ExtendedPrismaClient, centreId: string, fn: (tx: Ow
     return fn(tx)
   })
 
+/** The pipeline and the store an upload goes through, as the api's config names them. */
+export const siteSeedDeps = (): SeedDeps => ({
+  pipeline: new ImagePipeline(),
+  store: new FilesystemDocumentStore(process.env.DOCUMENT_STORE_DIR ?? DEFAULT_DOCUMENT_STORE_DIR),
+})
+
 /**
- * Idempotent centre look and public details (design §8 Seed). Runs as the schema owner after seedCentres; tenant rows
+ * One centre's look and public details (design §8 Seed). Runs as the schema owner after its centre exists; tenant rows
  * are written with `app.centre_id` set (FORCE row level security, ADR-0010). Photos not in the seed are unlinked. The
  * map image follows the details save's rule (A3): a stored map of the seeded point is kept, so a re-seed never wipes it;
  * a missing or moved map is rendered with `mapRenderer` (the api's MapTilesService) outside the transaction, and is null
  * without a renderer or when the render fails. A replaced map's row and file are deleted.
  */
+export async function seedCentreSite(
+  client: ExtendedPrismaClient,
+  site: SiteSeed,
+  deps: SeedDeps,
+  mapRenderer: SeedMapRenderer | null,
+): Promise<void> {
+  const { centreId } = site
+  // Encoded before the transaction opens; the files are rewritten with the same bytes on every run.
+  const logo = site.logo ? await storeImage(centreId, 'centre_logo', site.logo, deps) : null
+  const photos: DocumentRow[] = []
+  for (const photo of site.photos) photos.push(await storeImage(centreId, 'centre_photo', photo, deps))
+  const point = mapPointOf(site.details)
+  const current = await inCentre(client, centreId, (tx) =>
+    tx.centreSite.findUniqueOrThrow({
+      where: { centreId },
+      select: { latitude: true, longitude: true, mapDocumentId: true },
+    }),
+  )
+  const keptMapId = point !== null && samePoint(point, current) ? current.mapDocumentId : null
+  const map = point !== null && keptMapId === null ? await renderMap(centreId, point, mapRenderer, deps) : null
+  const mapDocumentId = map?.id ?? keptMapId
+  const removedFile = await inCentre(client, centreId, async (tx) => {
+    // Documents are immutable for bts_app; the seed runs as the owner and rewrites its own rows with the same values.
+    for (const { id, ...row } of [...(logo ? [logo] : []), ...photos]) {
+      await tx.document.upsert({ where: { id }, create: { id, ...row }, update: row })
+    }
+    if (map) await tx.document.create({ data: map })
+    await tx.centreSite.update({
+      where: { centreId },
+      data: {
+        ...site.details,
+        fontPairKey: site.fontPairKey,
+        logoDocumentId: logo?.id ?? null,
+        mapDocumentId,
+        termsVersion: 1,
+        termsUpdatedAt: site.details.termsText ? TERMS_UPDATED_AT : null,
+        updatedBy: null,
+      },
+    })
+    const photoIds = photos.map((photo) => photo.id)
+    await tx.centrePhoto.deleteMany({ where: { centreId, documentId: { notIn: photoIds } } })
+    for (const [sortOrder, documentId] of photoIds.entries()) {
+      await tx.centrePhoto.upsert({
+        where: { centreId_documentId: { centreId, documentId } },
+        create: { centreId, documentId, sortOrder },
+        update: { sortOrder, updatedBy: null },
+      })
+    }
+    if (current.mapDocumentId === null || current.mapDocumentId === mapDocumentId) return null
+    const replaced = await tx.document.delete({ where: { id: current.mapDocumentId }, select: { storageKey: true } })
+    return replaced.storageKey
+  })
+  // After the commit, as the details save removes a replaced map's file.
+  if (removedFile) await deps.store.delete(removedFile)
+}
+
+/** Idempotent centre look and public details of the dev seed's centres (design §8 Seed), after seedCentres. */
 export async function seedSite(
   client: ExtendedPrismaClient,
   mapRenderer: SeedMapRenderer | null = null,
 ): Promise<void> {
-  const deps: SeedDeps = {
-    pipeline: new ImagePipeline(),
-    store: new FilesystemDocumentStore(process.env.DOCUMENT_STORE_DIR ?? DEFAULT_DOCUMENT_STORE_DIR),
-  }
-  for (const site of SITES) {
-    const { centreId } = site
-    // Encoded before the transaction opens; the files are rewritten with the same bytes on every run.
-    const logo = site.logo ? await storeImage(centreId, 'centre_logo', site.logo, deps) : null
-    const photos: DocumentRow[] = []
-    for (const photo of site.photos) photos.push(await storeImage(centreId, 'centre_photo', photo, deps))
-    const point = mapPointOf(site.details)
-    const current = await inCentre(client, centreId, (tx) =>
-      tx.centreSite.findUniqueOrThrow({
-        where: { centreId },
-        select: { latitude: true, longitude: true, mapDocumentId: true },
-      }),
-    )
-    const keptMapId = point !== null && samePoint(point, current) ? current.mapDocumentId : null
-    const map = point !== null && keptMapId === null ? await renderMap(centreId, point, mapRenderer, deps) : null
-    const mapDocumentId = map?.id ?? keptMapId
-    const removedFile = await inCentre(client, centreId, async (tx) => {
-      // Documents are immutable for bts_app; the seed runs as the owner and rewrites its own rows with the same values.
-      for (const { id, ...row } of [...(logo ? [logo] : []), ...photos]) {
-        await tx.document.upsert({ where: { id }, create: { id, ...row }, update: row })
-      }
-      if (map) await tx.document.create({ data: map })
-      await tx.centreSite.update({
-        where: { centreId },
-        data: {
-          ...site.details,
-          fontPairKey: site.fontPairKey,
-          logoDocumentId: logo?.id ?? null,
-          mapDocumentId,
-          termsVersion: 1,
-          termsUpdatedAt: site.details.termsText ? TERMS_UPDATED_AT : null,
-          updatedBy: null,
-        },
-      })
-      const photoIds = photos.map((photo) => photo.id)
-      await tx.centrePhoto.deleteMany({ where: { centreId, documentId: { notIn: photoIds } } })
-      for (const [sortOrder, documentId] of photoIds.entries()) {
-        await tx.centrePhoto.upsert({
-          where: { centreId_documentId: { centreId, documentId } },
-          create: { centreId, documentId, sortOrder },
-          update: { sortOrder, updatedBy: null },
-        })
-      }
-      if (current.mapDocumentId === null || current.mapDocumentId === mapDocumentId) return null
-      const replaced = await tx.document.delete({ where: { id: current.mapDocumentId }, select: { storageKey: true } })
-      return replaced.storageKey
-    })
-    // After the commit, as the details save removes a replaced map's file.
-    if (removedFile) await deps.store.delete(removedFile)
-  }
+  const deps = siteSeedDeps()
+  for (const site of SITES) await seedCentreSite(client, site, deps, mapRenderer)
 }

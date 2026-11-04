@@ -44,7 +44,7 @@ export const PRICING_IDS = {
 const G = PRICING_IDS.groups
 const ACT = CATALOGUE_IDS.activities
 /** The default group's column in a row's prices. */
-const DEFAULT = 'default'
+export const DEFAULT = 'default'
 const WEEKDAYS = [1, 2, 3, 4, 5]
 const WEEKEND = [6, 7]
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]
@@ -61,7 +61,7 @@ interface GroupSeed {
   validUntilDate: LocalDate | null
 }
 
-interface RowSeed {
+export interface RowSeed {
   weekdays: number[]
   publicHoliday: boolean
   startMinute: number
@@ -70,7 +70,7 @@ interface RowSeed {
   prices: Record<string, number>
 }
 
-interface PriceListSeed {
+export interface PriceListSeed {
   id: string
   activityId: string
   name: string
@@ -330,7 +330,7 @@ const WINTER_CLAY: PriceListSeed = list(
 )
 
 /** The centre's default group, created through `defaultGroupRow` when it is missing (a centre seeded after the backfill). */
-async function seedDefaultGroup(tx: Tx, centreId: string, language: Language): Promise<string> {
+export async function seedDefaultGroup(tx: Tx, centreId: string, language: Language): Promise<string> {
   const found = await tx.customerGroup.findFirst({
     where: { centreId, joinRule: GroupJoinRule.automatic },
     select: { id: true },
@@ -391,7 +391,12 @@ async function archiveOverlapping(tx: Tx, centreId: string, seed: PriceListSeed)
  * and group, surcharges by their list and name (both have serial ids). Only rows, cells and surcharges the seed no
  * longer has are deleted, and a row an order line references is kept as it is.
  */
-async function seedPriceList(tx: Tx, centreId: string, defaultGroupId: string, seed: PriceListSeed): Promise<void> {
+export async function seedPriceList(
+  tx: Tx,
+  centreId: string,
+  defaultGroupId: string,
+  seed: PriceListSeed,
+): Promise<void> {
   const { rows, surcharges, ...header } = seed
   if (rows.length > MAX_ROWS_PER_LIST)
     throw new Error(`Seeded list ${seed.id} has more than ${String(MAX_ROWS_PER_LIST)} rows.`)

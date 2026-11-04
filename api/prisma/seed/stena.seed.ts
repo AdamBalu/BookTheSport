@@ -7,7 +7,6 @@ import {
   GroupJoinRule,
   GroupMembershipSource,
   GroupValidityKind,
-  Language,
   LedgerTransactionKind,
   PassUseKind,
   RefundTarget,
@@ -21,7 +20,14 @@ import { deskDrawEntries } from '../../src/sales/ledger/product-postings'
 import { activity, CatalogueSeed, seedCentreCatalogue } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
-import { ACTIVE_STAFF_DATES, ProfileSeed, seedProfile, TEST_IDENTITIES, TestUsername } from './identities.seed'
+import {
+  ACTIVE_STAFF_DATES,
+  ProfileSeed,
+  seedProfile,
+  TEST_IDENTITIES,
+  testCustomerAt,
+  TestUsername,
+} from './identities.seed'
 import {
   closeMails,
   CompanySeed,
@@ -146,17 +152,7 @@ const STAFF: readonly { username: TestUsername; role: StaffRole }[] = [
   { username: 'test-centre-admin', role: StaffRole.centre_admin },
 ]
 
-const CUSTOMER: ProfileSeed = {
-  id: I.profiles.customer,
-  centreId: CENTRE,
-  username: 'test-customer',
-  emailNormalized: TEST_IDENTITIES['test-customer'].email,
-  phoneE164: '+420604700101',
-  phoneRaw: '+420 604 700 101',
-  language: Language.cs,
-  person: { firstName: 'Jana', lastName: 'Nováková' },
-  signUpConsents: true,
-}
+const CUSTOMER: ProfileSeed = testCustomerAt(I.profiles.customer, CENTRE)
 
 const DESK_PROFILES: readonly DeskProfile[] = [
   desk(I.profiles.hana, 'Hana Nová', '+420604700102'),
@@ -177,7 +173,8 @@ const HANA_PASS_ENDS_IN_DAYS = 5
 const FILIP_PASS_ENDED_DAYS_AGO = 10
 const CUSTOMER_VISITS_DAYS_AGO: readonly number[] = [21, 14, 7]
 
-async function seedStaff(tx: Tx): Promise<Context['reception']> {
+/** test-reception and test-centre-admin as active staff of the centre; answers the reception. */
+export async function seedStaff(tx: Tx, centreId: string = CENTRE): Promise<Context['reception']> {
   const members = new Map<TestUsername, { staffId: string; accountId: string }>()
   for (const { username, role } of STAFF) {
     const { id: accountId } = await tx.userAccount.findUniqueOrThrow({
@@ -186,8 +183,8 @@ async function seedStaff(tx: Tx): Promise<Context['reception']> {
     })
     const data = { role, canRefund: false, canExport: false, deactivatedAt: null, ...ACTIVE_STAFF_DATES }
     const { id: staffId } = await tx.staffMember.upsert({
-      where: { centreId_userAccountId: { centreId: CENTRE, userAccountId: accountId } },
-      create: { centreId: CENTRE, userAccountId: accountId, ...data },
+      where: { centreId_userAccountId: { centreId, userAccountId: accountId } },
+      create: { centreId, userAccountId: accountId, ...data },
       update: data,
       select: { id: true },
     })
@@ -265,7 +262,7 @@ async function seedProducts(tx: Tx): Promise<void> {
 }
 
 /** A visit with no booking, as the desk's draw posts it: the use, with its value out of the pass. Answers the use's uid. */
-async function drawVisit(ctx: Context, passId: string, clientRequestId: string, at: Date): Promise<string> {
+export async function drawVisit(ctx: Context, passId: string, clientRequestId: string, at: Date): Promise<string> {
   const { tx, uses, ledger, reception, centreId } = ctx
   const pass = await uses.lock(tx, passId)
   const [allowance] = pass.allowances
@@ -328,12 +325,12 @@ async function seedTestCustomer(ctx: Context): Promise<void> {
 }
 
 /** Earlier today, however early the seed runs: an entry never falls on yesterday or after the seed's `now`. */
-const earlierToday = (ctx: Context, minutes: number): Date => {
+export const earlierToday = (ctx: Context, minutes: number): Date => {
   const dayStart = instantAt(ctx.today, 0, ctx.timezone).getTime()
   return new Date(Math.max(dayStart, ctx.now.getTime() - minutes * 60_000))
 }
 
-const writeEntry = async (
+export const writeEntry = async (
   ctx: Context,
   profileId: string,
   source: { activityId?: string; passUseId?: string; membershipId?: string },
