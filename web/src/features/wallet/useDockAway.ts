@@ -4,9 +4,9 @@ import { mockupTokens } from 'src/app/tokens'
 
 const { dockAwayDelta } = mockupTokens.wallet
 
-// The phone's dock steps away while the customer reads down the entries and comes back on the way up, or at the very
-// end, where it has its own place. Only past the amounts, so it never leaves anyone choosing one. The scroll is the
-// effect's external sync; it reads once a frame and sets state only on a turn.
+// The phone's dock steps away while the customer reads down the entries and comes back on the way up; reaching the end
+// leaves it away, so it doesn't flash back mid-read (owner, 2026-11-04). Only past the amounts, so it never leaves
+// anyone choosing one. The scroll is the effect's external sync; it reads once a frame and sets state only on a turn.
 export const useDockAway = (amounts: RefObject<HTMLElement | null>, enabled: boolean) => {
   const [away, setAway] = useState(false)
   useEffect(() => {
@@ -21,7 +21,7 @@ export const useDockAway = (amounts: RefObject<HTMLElement | null>, enabled: boo
       const down = at > last
       last = at
       const past = (amounts.current?.getBoundingClientRect().bottom ?? 0) < 0
-      setAway(down && past && at < end - dockAwayDelta)
+      setAway(down && past)
     }
     const onScroll = () => {
       frame ||= requestAnimationFrame(read)
