@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BookTheSport: rezervace pro sportovní centra</title>
+    <meta
+      name="description"
+      content="Online rezervace kurtů, platby, permanentky, kredit a check-in na recepci v jednom systému a ve vzhledu vašeho centra."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="alternate" hreflang="en" href="en/index.html" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <script>
+      try {
+        var t = localStorage.getItem('bts-site-theme')
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="assets/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#obsah">Přeskočit na obsah</a>
+
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="#obsah" aria-label="BookTheSport, na začátek stránky">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="12" viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="1" y="1" width="18" height="10" rx="1" />
+              <path d="M10 0v12M5 3.5v5M15 3.5v5M5 6h10" />
+            </svg>
+          </span>
+          BookTheSport
+        </a>
+        <nav class="nav" aria-label="Hlavní">
+          <a href="#hraci">Rezervace</a>
+          <a href="#recepce">Recepce</a>
+          <a href="#vedeni">Vedení centra</a>
+        </nav>
+        <a class="lang" href="en/index.html" hreflang="en" lang="en" aria-label="English version">EN</a>
+        <button class="icon-button" type="button" data-theme-toggle aria-label="Přepnout na tmavý vzhled">
+          <svg class="theme-light-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+          </svg>
+          <svg class="theme-dark-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        </button>
+        <a class="button button-primary button-small top-cta" href="#ukazka">Domluvit ukázku</a>
+      </div>
+    </header>
+
+    <main id="obsah">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap">
+          <div class="hero-text">
+            <h1 id="hero-title">Rezervace, platby, permanentky a&nbsp;check-in v&nbsp;jednom systému.</h1>
+            <div class="hero-side">
+            <p class="lead">
+              Ve vzhledu vašeho centra, na telefonu i&nbsp;na počítači. Kurt si lidé zarezervují a&nbsp;zaplatí sami, recepci
+              zůstane jen to, co systém udělat nemůže.
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#ukazka">Domluvit ukázku</a>
+              <a class="button button-quiet" href="#hraci">Co systém umí</a>
+            </div>
+            </div>
+          </div>
+
+          <div class="stage">
+            <div class="court" aria-hidden="true">
+              <svg viewBox="0 0 1200 600" fill="none" stroke="currentColor" stroke-width="2">
+                <defs>
+                  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="5" />
+                  </filter>
+                </defs>
+                <rect x="40" y="40" width="1120" height="520" rx="2" />
+                <path d="M40 100H1160M40 500H1160M340 100V500M860 100V500M340 300H860" />
+                <path d="M600 22V578" stroke-width="4" />
+                <g class="court-light">
+                  <circle r="9" filter="url(#glow)" />
+                  <circle r="3" />
+                  <animateMotion dur="26s" repeatCount="indefinite" path="M40 40H1160V560H40Z" />
+                </g>
+              </svg>
+            </div>
+            <img
+              class="shot shot-desktop"
+              src="img/cs/home.webp"
+              width="1440"
+              height="900"
+              fetchpriority="high"
+              alt="Veřejná stránka ukázkového Sportcentra Jih na počítači: nabídka sportů s počtem volných časů na dnešek, otevírací doba, adresa a kontakt."
+            />
+            <img
+              class="shot shot-phone"
+              src="img/cs/pick-calendar.webp"
+              width="600"
+              height="1298"
+              alt="Rezervace squashe na telefonu: kalendář šesti kurtů, vybraný kurt 2 od 14 do 15 hodin a dole souhrn s cenou a tlačítkem Pokračovat."
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="hraci" aria-labelledby="hraci-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="hraci-title">Pro ty, kdo u&nbsp;vás hrají</h2>
+            <p>Volný kurt najdou, zaplatí a&nbsp;mají potvrzený, bez telefonování na recepci.</p>
+          </div>
+          <div class="split">
+            <ul class="facts">
+              <li>
+                <strong>Jeden kurt i&nbsp;několik najednou</strong>
+                <span>Podle kalendáře kurtů, nebo jen podle času, kdy se chce hrát. Volný kurt pak přidělí systém.</span>
+              </li>
+              <li>
+                <strong>Karta, Google Pay, Apple Pay nebo kredit</strong>
+                <span>Přes platební bránu centra, peníze jdou přímo na jeho účet. Platit jde i&nbsp;permanentkou, poukazem nebo kartou MultiSport.</span>
+              </li>
+              <li>
+                <strong>Permanentky a&nbsp;dárkové poukazy</strong>
+                <span>Koupí se online a&nbsp;při rezervaci se z&nbsp;nich rovnou čerpá.</span>
+              </li>
+              <li>
+                <strong>Zrušení podle pravidel centra</strong>
+                <span>Rezervaci jde zrušit online. Případný storno poplatek je vidět předem.</span>
+              </li>
+              <li>
+                <strong>QR kód pro check-in</strong>
+                <span>U každé rezervace v&nbsp;účtu i&nbsp;v&nbsp;potvrzovacím e-mailu. Termín se jedním klepnutím přidá do kalendáře.</span>
+              </li>
+              <li>
+                <strong>Hlídání uvolněného času</strong>
+                <span>Když je plno, dá se hlídat večer nebo celý den. Při uvolnění přijde e-mail.</span>
+              </li>
+            </ul>
+          </div>
+          <div class="strip" role="list" aria-label="Snímky z telefonu">
+            <figure role="listitem">
+              <img class="shot shot-phone" src="img/cs/pick-times.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Výběr podle času: u 14:00 šest volných kurtů, vybraný kurt 2, pozdější časy plno." />
+              <figcaption>Výběr podle času, systém ukáže volné kurty.</figcaption>
+            </figure>
+            <figure role="listitem">
+              <img class="shot shot-phone" src="img/cs/checkout.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Shrnutí a platba squashe: doplňky jako zapůjčení rakety, platba permanentkou, kreditem nebo kartou MultiSport, pole pro slevový kód a tlačítko Zaplatit kreditem." />
+              <figcaption>Doplňky a&nbsp;platba permanentkou, kreditem nebo kartou MultiSport.</figcaption>
+            </figure>
+            <figure role="listitem">
+              <img class="shot shot-phone" src="img/cs/booking-qr.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Detail rezervace badmintonu s QR kódem pro recepci, stavem platby Zaplaceno a tlačítky Přidat do kalendáře a Zrušit rezervaci." />
+              <figcaption>Rezervace s&nbsp;QR kódem pro recepci.</figcaption>
+            </figure>
+            <figure role="listitem">
+              <img class="shot shot-phone" src="img/cs/credit.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Kredit v centru: zůstatek 1 240 Kč, volba částky k dobití a platba přes Google Pay." />
+              <figcaption>Kredit a&nbsp;dobití přes Google Pay.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="recepce" aria-labelledby="recepce-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="recepce-title">Pro recepci</h2>
+            <p>Na recepci zůstane hotovost, ověření karet a&nbsp;výjimky. Online rezervace a&nbsp;platby se jí netýkají.</p>
+          </div>
+          <div class="viewer" data-switch>
+            <div class="look-picker viewer-tabs" role="group" aria-label="Obrazovky recepce">
+              <button class="look-option" type="button" data-option="calendar" aria-pressed="true" data-caption="Denní kalendář. Barva jen tam, kde má recepce jednat: nezaplaceno, karty k&nbsp;ověření, nedostavení.">Kalendář</button>
+              <button class="look-option" type="button" data-option="card" aria-pressed="false" data-caption="Karta zákazníka: kontakty, studentský status, kredit, rezervace, permanentky a&nbsp;všechny akce recepce.">Karta zákazníka</button>
+              <button class="look-option" type="button" data-option="checkin" aria-pressed="false" data-caption="Check-in kamerou tabletu, tady v&nbsp;centru bez rezervací: vstup na členství.">Check-in</button>
+              <button class="look-option" type="button" data-option="payments" aria-pressed="false" data-caption="Platby dne podle způsobu platby a&nbsp;podle personálu.">Platby dne</button>
+            </div>
+            <div class="viewer-frame">
+              <img class="shot is-on" data-view="calendar" src="img/cs/calendar.webp" width="1280" height="942" loading="lazy" decoding="async" alt="Denní kalendář recepce: šest squashových kurtů vedle sebe od 7 do 22 hodin, odehrané rezervace vybledlé, nezaplacené zvýrazněné značkou Kč." />
+              <img class="shot" data-view="card" aria-hidden="true" src="img/cs/card.webp" width="1280" height="942" loading="lazy" decoding="async" alt="Karta zákazníka s kontakty, studentským statusem, kreditem, nadcházejícími rezervacemi, permanentkou a tlačítky Check-in, Přijmout platbu, Nová rezervace, Dobít kredit a Prodat produkt." />
+              <img class="shot" data-view="checkin" aria-hidden="true" src="img/cs/checkin.webp" width="1280" height="942" loading="lazy" decoding="async" alt="Check-in v ukázkové lezecké stěně: načtený QR kód, zákaznice s měsíčním členstvím a tlačítko Zapsat vstup." />
+              <img class="shot" data-view="payments" aria-hidden="true" src="img/cs/payments.webp" width="1280" height="942" loading="lazy" decoding="async" alt="Platby dne: seznam plateb s časem, zákazníkem, položkou, způsobem a personálem, vpravo součty podle způsobu platby a hotovost." />
+            </div>
+            <p class="viewer-caption" aria-live="polite" data-caption-target>Denní kalendář. Barva jen tam, kde má recepce jednat: nezaplaceno, karty k&nbsp;ověření, nedostavení.</p>
+          </div>
+          <div class="split">
+            <ul class="facts">
+              <li>
+                <strong>Celý den na jedné obrazovce</strong>
+                <span>Všechny kurty vedle sebe. Po najetí myší je vidět telefon, skupiny, co je zaplaceno a&nbsp;poznámky.</span>
+              </li>
+              <li>
+                <strong>Karta zákazníka</strong>
+                <span>Vyhledání podle jména, telefonu, e-mailu nebo QR kódu. Kredit, permanentky, studentský status, rezervace a&nbsp;dluhy na jednom místě.</span>
+              </li>
+              <li>
+                <strong>Platby na recepci</strong>
+                <span>Hotovost a&nbsp;platební terminál, dobití kreditu, prodej permanentky nebo poukazu.</span>
+              </li>
+              <li>
+                <strong>Check-in přes QR kód</strong>
+                <span>Kamerou tabletu nebo telefonu přímo v&nbsp;prohlížeči. Hned je vidět, jestli je zaplaceno nebo co ověřit.</span>
+              </li>
+              <li>
+                <strong>Permanentky a&nbsp;vstupy</strong>
+                <span>Po načtení kódu se odečte vstup z&nbsp;permanentky nebo zapíše návštěva na členství.</span>
+              </li>
+              <li>
+                <strong>Platby dne</strong>
+                <span>Přehled podle způsobu platby a&nbsp;podle personálu pro kontrolu pokladny, s&nbsp;exportem do CSV.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="vedeni" aria-labelledby="vedeni-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="vedeni-title">Pro vedení centra</h2>
+            <p>Ceny, pravidla a&nbsp;peníze nastavíte jednou. Systém je pak drží sám.</p>
+          </div>
+          <div class="split">
+            <ul class="facts">
+              <li>
+                <strong>Váš vzhled a&nbsp;vaše doména</strong>
+                <span>Logo, barvy a&nbsp;písmo centra. Stránky můžou běžet na doméně centra.</span>
+              </li>
+              <li>
+                <strong>Ceníky se sezónami a&nbsp;pásmy</strong>
+                <span>Libovolná časová pásma, víkendy a&nbsp;svátky, skupiny zákazníků se studentskými a&nbsp;členskými cenami, příplatky třeba za osvětlení.</span>
+              </li>
+              <li>
+                <strong>MultiSport a&nbsp;studenti</strong>
+                <span>U každého sportu nastavíte, kolik hry pokryje jedna karta. Studentský status recepce ověří jednou, platí do konce platnosti karty.</span>
+              </li>
+              <li>
+                <strong>Kredit a&nbsp;zálohy</strong>
+                <span>Dobití online i&nbsp;na recepci. Kdo opakovaně ruší pozdě nebo nepřijde, rezervuje jen se zálohou na kreditu.</span>
+              </li>
+              <li>
+                <strong>Storno poplatky a&nbsp;vratky</strong>
+                <span>Poplatky podle toho, jak dlouho předem se ruší. Vrácení na kredit nebo na kartu, u&nbsp;každé vratky je vidět kdo, kdy a&nbsp;proč.</span>
+              </li>
+              <li>
+                <strong>Účtenky a&nbsp;faktury</strong>
+                <span>Účtenka ke každé platbě, faktura na firmu s&nbsp;IČO a&nbsp;DIČ, vlastní číselné řady.</span>
+              </li>
+              <li>
+                <strong>GDPR vyřešené</strong>
+                <span>Kopie dat a&nbsp;smazání účtu přímo v&nbsp;účtu zákazníka, anonymizace neaktivních zákazníků, záznam každého nahlédnutí do osobních údajů.</span>
+              </li>
+              <li>
+                <strong>Data z&nbsp;dosavadního systému</strong>
+                <span>Zákazníci, kredit, permanentky, členství i&nbsp;rezervace. Import se nejdřív spustí nanečisto a&nbsp;ukáže, co sedí a&nbsp;co ne.</span>
+              </li>
+              <li>
+                <strong>Moduly podle provozu</strong>
+                <span>Centrum bez rezervací, třeba lezecká stěna, má jen vstupy, permanentky a&nbsp;členství. Co je vypnuté, se nikde neukazuje.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="looks" data-switch>
+            <div>
+              <h3>Každé centrum ve svém vzhledu</h3>
+              <p>Jeden systém, tři ukázková centra. Barva, písmo a&nbsp;logo jsou jejich vlastní, čitelnost hlídá systém.</p>
+              <div class="look-picker" role="group" aria-label="Ukázková centra">
+                <button class="look-option" type="button" data-option="a" aria-pressed="true" data-caption="Sportcentrum Jih: písmo Manrope">
+                  <span class="swatch" style="background: #0f7c6e" aria-hidden="true"></span>Sportcentrum Jih
+                </button>
+                <button class="look-option" type="button" data-option="b" aria-pressed="false" data-caption="Boulder Stěna: bez rezervací, písmo Sora">
+                  <span class="swatch" style="background: #b4532a" aria-hidden="true"></span>Boulder Stěna
+                </button>
+                <button class="look-option" type="button" data-option="c" aria-pressed="false" data-caption="Bowling Východ: písmo Fraunces">
+                  <span class="swatch" style="background: #1f5f8b" aria-hidden="true"></span>Bowling Východ
+                </button>
+              </div>
+              <p class="looks-note" aria-live="polite" data-caption-target>Sportcentrum Jih: písmo Manrope</p>
+              <p class="looks-note">Ukázková centra jsou smyšlená.</p>
+            </div>
+            <div class="look-view">
+              <img class="shot shot-phone is-on" data-view="a" src="img/cs/look-a.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Úvodní stránka Sportcentra Jih na telefonu, zelenomodrá barva: squash, badminton, padel, tenis, beach volejbal a nohejbal s volnými časy na dnešek." />
+              <img class="shot shot-phone" data-view="b" aria-hidden="true" src="img/cs/look-b.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Úvodní stránka Boulder Stěny na telefonu, cihlová barva a písmo Sora: vstupy, permanentky a měsíční členství, otevírací doba a adresa." />
+              <img class="shot shot-phone" data-view="c" aria-hidden="true" src="img/cs/look-c.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Úvodní stránka Bowlingu Východ na telefonu, modrá barva a patkové písmo Fraunces: bowling a minigolf s volnými časy." />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="cz-title">
+        <div class="wrap">
+          <h2 id="cz-title">Postavené pro česká centra</h2>
+          <ul class="band-list">
+            <li>Čeština a&nbsp;angličtina<span>Rozhraní i&nbsp;e-maily, každý si přepne sám.</span></li>
+            <li>Koruny i&nbsp;eura<span>Měna podle centra, ceny s&nbsp;DPH.</span></li>
+            <li>České doklady<span>Účtenky a&nbsp;faktury s&nbsp;IČO, DIČ a&nbsp;sazbou DPH.</span></li>
+            <li>MultiSport<span>Karty jako platba při rezervaci, ověření na recepci, měsíční přehled.</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="plan-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="plan-title">Připravujeme</h2>
+            <p>Zatím není součástí systému. Jde o&nbsp;plán dalšího vývoje.</p>
+          </div>
+          <ul class="planned">
+            <li>
+              <span class="tag">Plánujeme</span>
+              <strong>Příměstské tábory a&nbsp;dětské kroužky</strong>
+              <span>Přihlášky dětí, platba zálohy a&nbsp;doplatku, docházka po dnech.</span>
+            </li>
+            <li>
+              <span class="tag">Plánujeme</span>
+              <strong>Aplikace v&nbsp;App Store a&nbsp;Google Play</strong>
+              <span>Mobilní aplikace ve vzhledu centra.</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="contact" id="ukazka" aria-labelledby="ukazka-title">
+        <div class="wrap">
+          <h2 id="ukazka-title">Domluvit ukázku</h2>
+          <p>Projdeme systém na ukázkovém centru: rezervaci a&nbsp;platbu na telefonu, recepci i&nbsp;nastavení. Napište, kdy se vám to hodí.</p>
+          <div class="mail">
+            <span class="mail-address">kontakt@bookthesport.cz</span>
+            <button class="button button-quiet button-small" type="button" data-copy="kontakt@bookthesport.cz">Zkopírovat adresu</button>
+          </div>
+          <p class="copy-status" role="status" data-copy-status></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <span>BookTheSport, Brno</span>
+        <a href="en/index.html" hreflang="en" lang="en">English</a>
+      </div>
+    </footer>
+
+    <script type="application/json" id="site-strings">
+      {
+        "toDark": "Přepnout na tmavý vzhled",
+        "toLight": "Přepnout na světlý vzhled",
+        "copied": "Adresa je zkopírovaná.",
+        "copyFailed": "Kopírování se nepovedlo, adresu označte a zkopírujte ručně."
+      }
+    </script>
+    <script src="assets/site.js" defer></script>
+  </body>
+</html>
