@@ -438,6 +438,13 @@ describe('PaymentReturnView for a top-up', () => {
     expect(wallet).not.toHaveBeenCalled()
   })
 
+  it('offers no way back to the booking while the top-up is still pending', async () => {
+    window.sessionStorage.setItem('bts-booking-return', JSON.stringify({ path: '/book/a1', at: Date.now() }))
+    renderTopUp([topUp({ redirectUrl: GATEWAY_URL })])
+    expect(await screen.findByRole('heading', { name: WAITING })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Back to booking' })).not.toBeInTheDocument()
+  })
+
   it('says done with the balance from the server, what was added and charged, and no document', async () => {
     renderTopUp([done()])
     expect(await screen.findByRole('heading', { name: 'Your credit is topped up' })).toBeInTheDocument()
@@ -466,6 +473,8 @@ describe('PaymentReturnView for a top-up', () => {
   it.each([
     ['over an hour old', { path: '/book/a1', at: Date.now() - 3_700_000 }],
     ['not a path of this app', { path: '//evil.test/x', at: Date.now() }],
+    ['a backslash path', { path: String.raw`/\evil.test`, at: Date.now() }],
+    ['a path with a control character', { path: `/book/a1${String.fromCharCode(9)}/evil`, at: Date.now() }],
   ])('leads to the wallet alone when the booking left is %s', async (_, stored) => {
     window.sessionStorage.setItem('bts-booking-return', JSON.stringify(stored))
     renderTopUp([done()])

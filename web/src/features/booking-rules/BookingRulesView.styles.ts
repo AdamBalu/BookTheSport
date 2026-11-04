@@ -111,6 +111,8 @@ export const RuleControls = styled('div')(({ theme }) => ({
   gap: theme.spacing(layout.gap),
   flex: '1 1 320px',
   maxWidth: px(mockupTokens.bookingRules.moreControlsWidth),
+  // On a phone the mode label gets the whole row, so "Před první rezervací" reads in full.
+  [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }))
 
 // "Další pravidla": the disclosure and the one caption naming the rules there that are on.
