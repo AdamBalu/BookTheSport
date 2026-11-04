@@ -146,6 +146,7 @@ describe('BookingRulesController', () => {
     courtLimit: body.courtLimit,
     checkIn: DEFAULT_CHECK_IN,
     reminderLeadHours: 24,
+    topUpRule: { mode: 'off', amountMinor: 0, available: true },
   })
 
   beforeAll(async () => {

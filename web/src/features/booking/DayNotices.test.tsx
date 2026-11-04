@@ -18,7 +18,15 @@ vi.mock('src/utils/leavePage', () => ({ leavePage: vi.fn() }))
 
 const API = 'http://localhost/api'
 const LIVE = 'd0000000-0000-4000-8000-0000000000aa'
-const DEBT = { reason: 'debt', owedMinor: 15000, strikes: null, depositMinor: null } as const
+const DEBT = {
+  reason: 'debt',
+  owedMinor: 15000,
+  strikes: null,
+  depositMinor: null,
+  topUpMode: null,
+  requiredMinor: null,
+  missingMinor: null,
+} as const
 
 const refusal = (code: ErrorCode, details?: string[]) =>
   HttpResponse.json({ statusCode: 409, code, message: 'x', details }, { status: 409 })
@@ -101,7 +109,15 @@ describe('the debt notice', () => {
   })
 
   describe('the limit', () => {
-    const LIMIT = { reason: 'limit', owedMinor: null, strikes: 2, depositMinor: 100000 } as const
+    const LIMIT = {
+      reason: 'limit',
+      owedMinor: null,
+      strikes: 2,
+      depositMinor: 100000,
+      topUpMode: null,
+      requiredMinor: null,
+      missingMinor: null,
+    } as const
 
     it('says what to hold, and leads to the top-up', async () => {
       server.use(fullWalletHandler(() => walletOf({ availableMinor: 0, balanceMinor: 0, depositMinor: 100000 })))
@@ -117,6 +133,73 @@ describe('the debt notice', () => {
       renderWithProviders(<BlockedCard blocked={LIMIT} />)
 
       expect(await screen.findByText(/2 late cancellations/)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Top up credit' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('the top-up rule (plan §1)', () => {
+    const NONE = { owedMinor: null, strikes: null, depositMinor: null } as const
+    const FIRST = {
+      reason: 'top_up',
+      ...NONE,
+      topUpMode: 'first_booking',
+      requiredMinor: 60000,
+      missingMinor: 45000,
+    } as const
+    const EVERY = {
+      reason: 'top_up',
+      ...NONE,
+      topUpMode: 'every_booking',
+      requiredMinor: 50000,
+      missingMinor: 20000,
+    } as const
+
+    beforeEach(() => {
+      window.sessionStorage.clear()
+    })
+
+    it('says what the first booking needs and what is missing, and leads to the top-up, remembering this view', async () => {
+      server.use(fullWalletHandler(() => walletOf({ availableMinor: 15000, balanceMinor: 15000 })))
+      renderWithProviders(
+        <Routes>
+          <Route path="/credit" element={<p>Wallet</p>} />
+          <Route path="*" element={<BlockedCard blocked={FIRST} />} />
+        </Routes>,
+        { route: '/book/a1?date=2026-11-12' },
+      )
+
+      const link = await screen.findByRole('link', { name: 'Top up credit' })
+      expect(link).toHaveAttribute('href', '/credit')
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /^Before your first online booking, top up at least CZK\s600 of credit\. CZK\s450 to go\.Top up credit$/,
+      )
+      await userEvent.setup().click(link)
+      expect(await screen.findByText('Wallet')).toBeInTheDocument()
+      expect(JSON.parse(window.sessionStorage.getItem('bts-booking-return') ?? '{}')).toMatchObject({
+        path: '/book/a1?date=2026-11-12',
+      })
+    })
+
+    it('says what every booking needs', async () => {
+      server.use(fullWalletHandler(() => walletOf({})))
+      renderWithProviders(<BlockedCard blocked={EVERY} />)
+
+      expect(await screen.findByRole('link', { name: 'Top up credit' })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /^Online booking needs at least CZK\s500 of credit\. CZK\s200 to go\.Top up credit$/,
+      )
+    })
+
+    it('sends to the front desk where top-ups do not run online, and promises no top-up where there is none', async () => {
+      server.use(fullWalletHandler(() => walletOf({ topUp: { presetsMinor: [50000], custom: null, online: false } })))
+      const { unmount } = renderWithProviders(<BlockedCard blocked={FIRST} />)
+      expect(await screen.findByText(/You can top up at the front desk\.$/)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Top up credit' })).not.toBeInTheDocument()
+      unmount()
+
+      server.use(fullWalletHandler(() => walletOf({ topUp: { presetsMinor: [], custom: null, online: true } })))
+      renderWithProviders(<BlockedCard blocked={FIRST} />)
+      expect(await screen.findByText(/For now, book at the front desk\.$/)).toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Top up credit' })).not.toBeInTheDocument()
     })
   })

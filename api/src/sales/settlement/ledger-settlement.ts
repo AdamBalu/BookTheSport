@@ -7,6 +7,7 @@ import {
   creditAvailable,
   creditBalance,
   creditBalancesOf,
+  creditToppedUp,
   feeBalanceByBooking,
   outstandingByBooking,
   owedByBooking,
@@ -139,6 +140,10 @@ export class LedgerSettlement implements Settlement {
 
   creditAvailable(tx: TenantTx, profileId: string, now: Date): Promise<number> {
     return creditAvailable(tx, profileId, now)
+  }
+
+  creditToppedUp(tx: TenantTx, profileId: string): Promise<number> {
+    return creditToppedUp(tx, profileId)
   }
 
   creditBalancesOf(tx: TenantTx, profileIds: readonly string[]): Promise<Map<string, number>> {

@@ -3,10 +3,13 @@ import {
   CentreStatus,
   Country,
   Currency,
+  FeeKind,
   GroupJoinRule,
   GroupValidityKind,
   Language,
+  Prisma,
   RefundTarget,
+  TimeUnit,
 } from '../../../generated/prisma'
 import { defaultBookingRows } from '../../../src/booking/rules/default-booking-rules'
 import { ExtendedPrismaClient } from '../../../src/prisma/prisma.client'
@@ -45,6 +48,30 @@ interface DemoCompany {
   vatPayer: boolean
 }
 
+/** A percent fee tier: less than `hours` before the start costs `percent` of the booking. */
+interface DemoTier {
+  hours: number
+  percent: number
+}
+
+/** What the centre's admin set on the booking rules and credit screens, as its own site states it. */
+interface DemoRules {
+  settings: Pick<
+    Prisma.CentreSettingsUncheckedUpdateInput,
+    | 'lateCancelLimitCount'
+    | 'lateCancelPeriodDays'
+    | 'lateCancelDepositMinor'
+    | 'topUpRuleMode'
+    | 'topUpRuleMinor'
+    | 'creditTopUpPresetsMinor'
+    | 'creditCustomAmountAllowed'
+    | 'creditCustomMinMinor'
+    | 'creditCustomMaxMinor'
+  >
+  /** Written once, on a policy with no fee tiers yet: a version is never edited after bookings hang off it. */
+  tiers?: { fees: DemoTier[]; noShowPercent: number }
+}
+
 export interface DemoCentre {
   id: string
   slug: string
@@ -70,6 +97,7 @@ export interface DemoCentre {
   /** Sales and entries, as the desk writes them. */
   holdings?: (ctx: Context) => Promise<void>
   bookings?: DemoBookingPlan
+  rules?: DemoRules
 }
 
 /** The centre row: a Czech centre in Prague time, active, with the modules that fit what it runs. */
@@ -98,6 +126,44 @@ async function seedCentreDefaults(tx: Tx, centreId: string, timezone: string): P
   await tx.numberSeries.createMany({
     data: defaultNumberSeriesRows(centreId, localYearOf(new Date(), timezone)),
     skipDuplicates: true,
+  })
+}
+
+const BP_PER_PERCENT = 100
+
+/**
+ * The demo's booking rules and credit amounts, written as the admin's save writes them. `topUpRuleSince` moves only when
+ * the rule turns to `first_booking`, so a rerun keeps the customers it counted as existing.
+ */
+async function seedRules(tx: Tx, centreId: string, rules: DemoRules, now: Date): Promise<void> {
+  const { topUpRuleMode, topUpRuleSince } = await tx.centreSettings.findUniqueOrThrow({
+    where: { centreId },
+    select: { topUpRuleMode: true, topUpRuleSince: true },
+  })
+  const firstBooking = rules.settings.topUpRuleMode === 'first_booking' && topUpRuleMode !== 'first_booking'
+  await tx.centreSettings.update({
+    where: { centreId },
+    data: { ...rules.settings, topUpRuleSince: firstBooking ? now : topUpRuleSince },
+  })
+  if (!rules.tiers) return
+  const policy = await tx.cancellationPolicy.findFirstOrThrow({
+    where: { centreId, archivedAt: null },
+    select: { id: true, tiers: { where: { noShow: false }, select: { id: true } } },
+  })
+  if (policy.tiers.length > 0) return
+  await tx.cancellationTier.createMany({
+    data: rules.tiers.fees.map(({ hours, percent }) => ({
+      centreId,
+      policyId: policy.id,
+      beforeStart: hours,
+      beforeStartUnit: TimeUnit.hours,
+      feeKind: FeeKind.percent,
+      feeValue: percent * BP_PER_PERCENT,
+    })),
+  })
+  await tx.cancellationTier.updateMany({
+    where: { policyId: policy.id, noShow: true },
+    data: { feeKind: FeeKind.percent, feeValue: rules.tiers.noShowPercent * BP_PER_PERCENT },
   })
 }
 
@@ -199,6 +265,7 @@ export async function seedDemoCentre(
         where: { centreId, archivedAt: null },
         data: { refundTarget: demo.refundTarget },
       })
+      if (demo.rules) await seedRules(tx, centreId, demo.rules, now)
       await seedCompany(tx, demo)
       await seedTestGateway(tx, centreId, { id: demo.gatewayAccountId, ...STENA_MERCHANT }, now)
       await demo.products?.(tx)

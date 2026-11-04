@@ -277,6 +277,7 @@ describe('CustomerBookingsReader', () => {
           limited: false,
           liftedAt: null,
         },
+        topUpRule: null,
       })
     })
   })

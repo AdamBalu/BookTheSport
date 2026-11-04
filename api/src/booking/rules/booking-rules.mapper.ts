@@ -10,11 +10,12 @@ import {
   Prisma,
   RefundTarget,
   TimeUnit,
+  TopUpRuleMode,
 } from '../../../generated/prisma'
 import { CurrencyEnum } from '../../centre/centre-context.enum'
 import { KioskDto } from '../kiosk/kiosk.dto'
 import { BookingRulesDto, NoShowFeeDto, SaveBookingRulesDto, SaveTierDto, TierDto } from './booking-rules.dto'
-import { CheckInModeEnum, FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
+import { CheckInModeEnum, FeeKindEnum, RefundTargetEnum, TimeUnitEnum, TopUpRuleModeEnum } from './booking-rules.enum'
 
 /** The `CentreSettings` columns the rules form edits (customer-booking design §2.5). */
 export type BookingSettingsFields = Pick<
@@ -27,6 +28,9 @@ export type BookingSettingsFields = Pick<
   | 'checkInMode'
   | 'selfCheckInEnabled'
   | 'reminderLeadHours'
+  | 'topUpRuleMode'
+  | 'topUpRuleMinor'
+  | 'topUpRuleSince'
 >
 
 export type PolicyWithTiers = CancellationPolicy & { tiers: CancellationTier[] }
@@ -114,6 +118,18 @@ const CHECK_IN_MODES_OF_DTO: Record<CheckInModeEnum, CheckInMode> = {
   [CheckInModeEnum.EVERYONE]: CheckInMode.everyone,
 }
 
+export const TOP_UP_RULE_MODES: Record<TopUpRuleMode, TopUpRuleModeEnum> = {
+  [TopUpRuleMode.off]: TopUpRuleModeEnum.OFF,
+  [TopUpRuleMode.first_booking]: TopUpRuleModeEnum.FIRST_BOOKING,
+  [TopUpRuleMode.every_booking]: TopUpRuleModeEnum.EVERY_BOOKING,
+}
+
+const TOP_UP_RULE_MODES_OF_DTO: Record<TopUpRuleModeEnum, TopUpRuleMode> = {
+  [TopUpRuleModeEnum.OFF]: TopUpRuleMode.off,
+  [TopUpRuleModeEnum.FIRST_BOOKING]: TopUpRuleMode.first_booking,
+  [TopUpRuleModeEnum.EVERY_BOOKING]: TopUpRuleMode.every_booking,
+}
+
 /** The targets a policy may take before online payments exist (design §2.4). */
 const SELECTABLE_REFUND_TARGETS = [RefundTargetEnum.CREDIT]
 
@@ -150,6 +166,11 @@ export class BookingRulesMapper {
         count: settings.lateCancelLimitCount,
         periodDays: settings.lateCancelPeriodDays,
         depositMinor: settings.lateCancelDepositMinor,
+      },
+      topUpRule: {
+        mode: TOP_UP_RULE_MODES[settings.topUpRuleMode],
+        amountMinor: settings.topUpRuleMinor,
+        available: extra.creditOn,
       },
       courtLimit: {
         centre: settings.maxCourtsAtOnce,
@@ -206,15 +227,17 @@ export class BookingRulesMapper {
   }
 
   /**
-   * The saved form's settings; an absent `courtLimit`, `checkIn` or `reminderLeadHours` keeps the current values of its
-   * fields, and so does `checkIn` with the module off.
+   * The saved form's settings; an absent `courtLimit`, `checkIn`, `reminderLeadHours` or `topUpRule` keeps the current
+   * values of its fields, and so does `checkIn` with the module off. `topUpRuleSince` moves to `now` when the mode turns
+   * to `first_booking`, and stays otherwise.
    */
   createBookingSettingsFromDto(
     dto: SaveBookingRulesDto,
-    extra: BookingSettingsFields,
-    checkInOn: boolean,
+    extra: BookingSettingsFields & { checkInOn: boolean; now: Date },
   ): BookingSettingsFields {
-    const checkIn = checkInOn ? dto.checkIn : undefined
+    const checkIn = extra.checkInOn ? dto.checkIn : undefined
+    const topUpRuleMode = dto.topUpRule ? TOP_UP_RULE_MODES_OF_DTO[dto.topUpRule.mode] : extra.topUpRuleMode
+    const firstBookingFrom = topUpRuleMode === TopUpRuleMode.first_booking && extra.topUpRuleMode !== topUpRuleMode
     return {
       holdMinutes: dto.holdMinutes,
       lateCancelLimitCount: dto.lateCancel.count,
@@ -224,6 +247,9 @@ export class BookingRulesMapper {
       checkInMode: checkIn ? CHECK_IN_MODES_OF_DTO[checkIn.mode] : extra.checkInMode,
       selfCheckInEnabled: checkIn?.selfCheckIn ?? extra.selfCheckInEnabled,
       reminderLeadHours: dto.reminderLeadHours ?? extra.reminderLeadHours,
+      topUpRuleMode,
+      topUpRuleMinor: dto.topUpRule?.amountMinor ?? extra.topUpRuleMinor,
+      topUpRuleSince: firstBookingFrom ? extra.now : extra.topUpRuleSince,
     }
   }
 

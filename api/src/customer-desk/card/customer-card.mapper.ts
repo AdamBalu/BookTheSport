@@ -14,6 +14,7 @@ import type {
   CustomerCardBookings,
   CustomerDebtKind,
   CustomerPaymentState,
+  CustomerTopUpRule,
 } from '../../booking/customer-summary/customer-bookings.reader'
 import { todayIn, toLocalDate } from '../../catalogue/availability/local-time'
 import { LanguageEnum } from '../../centre/centre-context.enum'
@@ -31,8 +32,14 @@ import {
   DeskGroupJoinRuleEnum,
   DeskGroupValidityKindEnum,
   DeskPaymentStateEnum,
+  DeskTopUpRuleModeEnum,
   GroupMembershipSourceEnum,
 } from './customer-card.enum'
+
+const TOP_UP_RULE_MODES: Record<CustomerTopUpRule['mode'], DeskTopUpRuleModeEnum> = {
+  first_booking: DeskTopUpRuleModeEnum.FIRST_BOOKING,
+  every_booking: DeskTopUpRuleModeEnum.EVERY_BOOKING,
+}
 
 /** A staff member's shown name (ADR-0023): only once they activated their account. */
 const STAFF_NAME_SELECT = {
@@ -239,6 +246,8 @@ export class CustomerCardMapper {
         })),
       },
       limit: summary.limit,
+      topUpRule:
+        summary.topUpRule === null ? null : { ...summary.topUpRule, mode: TOP_UP_RULE_MODES[summary.topUpRule.mode] },
       bookings: {
         upcoming: this.mapArrayCustomerBookingToDto(summary.upcoming),
         historyCount: summary.historyCount,

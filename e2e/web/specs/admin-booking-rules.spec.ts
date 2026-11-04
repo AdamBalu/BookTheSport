@@ -55,6 +55,9 @@ test('one field saves on its own with the check, and the court-limit card saves 
   try {
     // No whole-form save: autosave per field.
     await expect(page.getByRole('button', { name: 'Uložit změny' })).toHaveCount(0)
+    // The hold time and the court limit are seldom changed: they wait in "Další pravidla" (plan §3).
+    const more = page.getByRole('button', { name: 'Další pravidla' })
+    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
 
     const hold = page.getByRole('textbox', { name: 'Doba držení' })
     await expect(hold).toHaveValue(`${String(before.holdMinutes)} min`)

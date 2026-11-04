@@ -110,6 +110,7 @@ export const evaCard = (role: StaffRole = 'reception', fields: Partial<CustomerC
     limited: true,
     liftedAt: null,
   },
+  topUpRule: null,
   bookings: {
     upcoming: [
       {

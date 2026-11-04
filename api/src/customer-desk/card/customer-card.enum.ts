@@ -58,3 +58,9 @@ export enum CustomerBookingScopeEnum {
   UPCOMING = 'upcoming',
   PAST = 'past',
 }
+
+/** The top-up rule's mode as the desk shows it (centre booking rules plan §1); the same values as `TopUpRuleMode`. */
+export enum DeskTopUpRuleModeEnum {
+  FIRST_BOOKING = 'first_booking',
+  EVERY_BOOKING = 'every_booking',
+}

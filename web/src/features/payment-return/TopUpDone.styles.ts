@@ -1,6 +1,7 @@
 import { keyframes, styled } from '@mui/material/styles'
 
 import { enterAnimation, fadeEnter, motion, ms } from 'src/app/motion'
+import { layout } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { BalanceCard } from 'src/components/credit/BalanceCard.styles'
 import { noForward } from 'src/utils/noForward'
@@ -65,7 +66,9 @@ export const ChargedLine = styled(
 export const ActionEnter = styled(
   'div',
   noForward('play'),
-)<{ play: boolean }>(({ play }) => ({
+)<{ play: boolean }>(({ theme, play }) => ({
   display: 'grid',
+  // The way back to a booking and the wallet, when both are offered (plan §1).
+  gap: theme.spacing(layout.gap),
   ...(play && enterAnimation(motion.surfaceRise, moment.card[0], moment.card[1])),
 }))

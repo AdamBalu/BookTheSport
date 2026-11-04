@@ -765,6 +765,21 @@ describe('Centre modules in the platform console', () => {
         const centre = await scratch()
         await expectRefused(centre, 'credit', ['refund_to_credit'])
       })
+
+      it('refuses over the top-up rule asking for credit before booking, with no count (plan §1)', async () => {
+        const centre = await scratch()
+        await policyToOriginal(centre)
+        await on(centre, (tx) =>
+          tx.centreSettings.update({
+            where: { centreId: centre.id },
+            data: { topUpRuleMode: 'every_booking', topUpRuleMinor: 50_000 },
+          }),
+        )
+        await expectRefused(centre, 'credit', ['top_up_rule'])
+        await on(centre, (tx) =>
+          tx.centreSettings.update({ where: { centreId: centre.id }, data: { topUpRuleMode: 'off' } }),
+        )
+      })
     })
 
     describe('what can still come back into a module', () => {

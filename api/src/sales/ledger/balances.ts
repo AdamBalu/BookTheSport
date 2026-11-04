@@ -276,6 +276,21 @@ export async function creditBalance(tx: TenantTx, profileId: string): Promise<nu
   return negate(minorOf(row?.sum ?? null))
 }
 
+/**
+ * What the customer has topped up in total (centre booking rules plan §1): every `credit_top_up` posting on their own
+ * credit, net of its reversals (a voided test top-up takes itself back). Bonus, refunds and opening balances are not
+ * top-ups.
+ */
+export async function creditToppedUp(tx: TenantTx, profileId: string): Promise<number> {
+  const [row] = await tx.$queryRaw<{ sum: bigint | null }[]>`
+    SELECT SUM(e.amount_minor)::bigint AS sum
+    FROM ledger_entry e
+      JOIN ledger_account a ON a.centre_id = e.centre_id AND a.id = e.account_id AND a.kind = 'customer_credit'
+      ${WITH_TRANSACTION}
+    WHERE ${OF_THE_CENTRE} AND a.customer_profile_id = ${profileId}::uuid AND t.kind = 'credit_top_up'`
+  return Math.max(0, negate(minorOf(row?.sum ?? null)))
+}
+
 /** The entries of customers' own credit accounts, for the balance reads. */
 const CREDIT_ENTRIES = Prisma.sql`ledger_entry e
   JOIN ledger_account a ON a.centre_id = e.centre_id AND a.id = e.account_id AND a.kind = 'customer_credit'`

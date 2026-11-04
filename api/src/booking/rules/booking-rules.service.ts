@@ -12,7 +12,7 @@ import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
 import { KiosksService } from '../kiosk/kiosks.service'
 import { BookingRulesDto, PERCENT_MAX, SaveBookingRulesDto } from './booking-rules.dto'
-import { CheckInModeEnum } from './booking-rules.enum'
+import { CheckInModeEnum, TopUpRuleModeEnum } from './booking-rules.enum'
 import {
   BookingRulesMapper,
   BookingSettingsFields,
@@ -20,6 +20,7 @@ import {
   PolicyWithTiers,
   thresholdMinutes,
   TierValues,
+  TOP_UP_RULE_MODES,
 } from './booking-rules.mapper'
 
 /** The settings columns the rules form edits, each audited by name when it changes (ADR-0028). */
@@ -32,6 +33,8 @@ const SETTINGS_FIELDS = [
   'checkInMode',
   'selfCheckInEnabled',
   'reminderLeadHours',
+  'topUpRuleMode',
+  'topUpRuleMinor',
 ] as const satisfies readonly (keyof BookingSettingsFields)[]
 
 /** The pay-later flag of the live items, by sort order (archived ones keep theirs for a restore). */
@@ -156,7 +159,8 @@ export class BookingRulesService {
    * The whole form. Validated before anything is written: the tiers (400), the court limits (400), the refund target
    * (409), the pay-later ids and the court-limit groups (404 unknown or foreign, 409 archived or the default group),
    * the mode `off` against benefit cards (409, benefit-cards design §2.6). With Kredit off, credit is no target (409);
-   * with Check-in off, `checkIn` is ignored, so the stored mode comes back when the module does (centre modules §7.3).
+   * with Check-in off, `checkIn` is ignored, so the stored mode comes back when the module does (centre modules §7.3);
+   * with Kredit off, the top-up rule can only be turned off or kept (409, plan §1).
    * Then the changed settings, the changed pay-later flags, the changed group court limits and, when the tiers, the
    * no-show fee or the target changed, a superseding policy version.
    */
@@ -183,6 +187,7 @@ export class BookingRulesService {
         'Refunds to the original payment method are available once online payments are enabled.',
       )
     }
+    if (dto.topUpRule && !modules.credit) await this.assertTopUpRuleKept(dto.topUpRule)
     await this.assertPayLaterIds(dto.payLater.activityIds, dto.payLater.groupIds)
     const courtLimitGroups = dto.courtLimit?.groups ?? null
     if (courtLimitGroups)
@@ -223,6 +228,24 @@ export class BookingRulesService {
       select: { id: true },
     })
     return use !== null
+  }
+
+  /**
+   * Plan §1: the rule asks for credit, so with Kredit off it can't be turned on or changed (409); turning it off, or
+   * sending it as stored (a whole-form save of another field), is fine.
+   */
+  private async assertTopUpRuleKept(rule: NonNullable<SaveBookingRulesDto['topUpRule']>): Promise<void> {
+    if (rule.mode === TopUpRuleModeEnum.OFF) return
+    const stored = await this.txHost.tx.centreSettings.findUniqueOrThrow({
+      where: { centreId: this.scope.centreId() },
+      select: { topUpRuleMode: true, topUpRuleMinor: true },
+    })
+    if (TOP_UP_RULE_MODES[stored.topUpRuleMode] === rule.mode && stored.topUpRuleMinor === rule.amountMinor) return
+    throw new AppException(
+      HttpStatus.CONFLICT,
+      ErrorCodeEnum.TOP_UP_RULE_NEEDS_CREDIT,
+      'Asking for a top-up before booking needs credit, which is not available at this centre.',
+    )
   }
 
   private currentPolicy(): Promise<PolicyWithTiers> {
@@ -288,7 +311,11 @@ export class BookingRulesService {
   private async saveSettings(dto: SaveBookingRulesDto): Promise<void> {
     const centreId = this.scope.centreId()
     const settings = await this.txHost.tx.centreSettings.findUniqueOrThrow({ where: { centreId } })
-    const fields = this.mapper.createBookingSettingsFromDto(dto, settings, this.centres.modules().checkIn)
+    const fields = this.mapper.createBookingSettingsFromDto(dto, {
+      ...settings,
+      checkInOn: this.centres.modules().checkIn,
+      now: new Date(),
+    })
     const changed = SETTINGS_FIELDS.filter((field) => settings[field] !== fields[field])
     if (changed.length === 0) return
     await this.txHost.tx.centreSettings.update({

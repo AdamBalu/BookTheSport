@@ -120,6 +120,8 @@ export interface Settlement {
   creditBalance(tx: TenantTx, profileId: string): Promise<number>
   /** The balance less what live gateway payments reserve (credit design §2.2): what the BKG-7 deposit and a spend read. */
   creditAvailable(tx: TenantTx, profileId: string, now: Date): Promise<number>
+  /** What the customer has topped up in total, net of reversals: the top-up rule's `first_booking` reads it (plan §1). */
+  creditToppedUp(tx: TenantTx, profileId: string): Promise<number>
   /** `creditBalance` for many profiles in one read (list rows, panels); every id is a key. */
   creditBalancesOf(tx: TenantTx, profileIds: readonly string[]): Promise<Map<string, number>>
   /**

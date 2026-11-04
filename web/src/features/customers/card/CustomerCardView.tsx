@@ -36,6 +36,7 @@ import { HoldingsSection } from './HoldingsSection'
 import { LimitCard } from './LimitCard'
 import { NotesList } from './NotesList'
 import { PaymentsSection } from './PaymentsSection'
+import { TopUpRuleCard } from './TopUpRuleCard'
 import { TrustedPayLater } from './TrustedPayLater'
 import { UpcomingBookings } from './UpcomingBookings'
 import { type MergedState, useMergedToast } from './useMergedToast'
@@ -136,6 +137,7 @@ const CustomerCard = ({ query }: { query: UseQueryResult<CustomerCardGetQueryRes
           {reservations && (
             <>
               <LimitCard card={card} />
+              <TopUpRuleCard card={card} />
               <TrustedPayLater trusted={card.trustedPayLater} />
             </>
           )}

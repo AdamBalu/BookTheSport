@@ -8,6 +8,7 @@ import { SETTLEMENT, Settlement, TenantTx } from '../../sales/settlement/settlem
 import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { effectiveStatus, isEnded, payableMinorOf } from '../bookings/booking-status'
 import { lateCancelRule, limitApplies, strikesByProfile, strikesOf, strikesSince } from '../bookings/strikes'
+import { topUpRuleOf, topUpStandingOf } from '../bookings/top-up-rule'
 import {
   CustomerBookingRow,
   CustomerBookingScope,
@@ -16,6 +17,7 @@ import {
   CustomerDebtItem,
   CustomerLimit,
   CustomerPaymentState,
+  CustomerTopUpRule,
 } from './customer-bookings.types'
 
 export type {
@@ -27,6 +29,7 @@ export type {
   CustomerDebtKind,
   CustomerLimit,
   CustomerPaymentState,
+  CustomerTopUpRule,
 } from './customer-bookings.types'
 
 /** The card shows today's and the next upcoming bookings, at most this many (customers design §2.3). */
@@ -141,6 +144,7 @@ export class CustomerBookingsReader {
         items: await this.debtItems(tx, profileId, centre.timezone, now),
       },
       limit: await this.limit(tx, profileId, centre, now),
+      topUpRule: await this.topUpRule(tx, profileId, centre, now),
     }
   }
 
@@ -375,6 +379,24 @@ export class CustomerBookingsReader {
         t.noShow === noShow && t.feeKind === FeeKind.percent && roundHalfUp(base * t.feeValue, BP) === line.amountMinor,
     )
     return tier?.feeValue ?? null
+  }
+
+  /** Plan §1: the desk books anyway; the card says whether the rule would ask this customer online. */
+  private async topUpRule(
+    tx: TenantTx,
+    profileId: string,
+    centre: ResolvedCentre,
+    now: Date,
+  ): Promise<CustomerTopUpRule | null> {
+    const rule = await topUpRuleOf(tx, centre.id, centre.modules)
+    if (rule === null) return null
+    const standing = await topUpStandingOf(tx, this.settlement, rule, profileId, now)
+    return {
+      mode: rule.mode,
+      requiredMinor: rule.amountMinor,
+      currentMinor: standing?.currentMinor ?? null,
+      missingMinor: standing?.missingMinor ?? 0,
+    }
   }
 
   private async limit(tx: TenantTx, profileId: string, centre: ResolvedCentre, now: Date): Promise<CustomerLimit> {

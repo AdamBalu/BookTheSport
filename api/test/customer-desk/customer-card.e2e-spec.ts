@@ -299,6 +299,7 @@ describe('CustomerCardController', () => {
       limited: true,
       liftedAt: null,
     },
+    topUpRule: null,
     noteCount: NOTES + 1,
   }
   const expectedCard = (role: StaffRoleEnum) => {

@@ -7,13 +7,16 @@ const KINDS = new Set<string>(Object.values(ModuleLiveKind))
 
 const isKind = (kind: string): kind is ModuleLiveKind => KINDS.has(kind)
 
+// A setting, not a count of things: the policy refunding to credit, the top-up rule asking for credit (plan §1).
+const UNCOUNTED = new Set<ModuleLiveKind>([ModuleLiveKind.refund_to_credit, ModuleLiveKind.top_up_rule])
+
 // A MODULE_LIVE refusal's details: `kind:count`, or `kind` alone where no count applies. What this build doesn't know
 // is dropped, so a newer api can't break the sentence.
 export const parseLiveDetails = (details: string[]): ModuleLiveItemDto[] =>
   details.flatMap((detail): ModuleLiveItemDto[] => {
     const [kind = '', count] = detail.split(':')
     if (!isKind(kind)) return []
-    if (kind === ModuleLiveKind.refund_to_credit) return [{ kind, count: null }]
+    if (UNCOUNTED.has(kind)) return [{ kind, count: null }]
     const parsed = Number(count)
     return count !== undefined && Number.isInteger(parsed) ? [{ kind, count: parsed }] : []
   })

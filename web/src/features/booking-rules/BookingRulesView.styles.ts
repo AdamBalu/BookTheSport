@@ -92,3 +92,30 @@ export const EmptyKiosks = styled('p')(({ theme }) => ({
   backgroundColor: theme.vars.palette.background.default,
   color: theme.vars.palette.text.secondary,
 }))
+
+// A rule of "Další pravidla" on one line (plan §3): its label and caption, then its controls; on a phone the controls
+// wrap under the label as a whole.
+export const RuleLine = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.spacing(layout.gap),
+  '& > :first-of-type': { flex: '1 1 240px', minWidth: 0 },
+}))
+
+export const RuleControls = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: `minmax(0, 1fr) ${px(mockupTokens.bookingRules.wideValueColumn)}`,
+  alignItems: 'center',
+  gap: theme.spacing(layout.gap),
+  flex: '1 1 320px',
+  maxWidth: px(mockupTokens.bookingRules.moreControlsWidth),
+}))
+
+// "Další pravidla": the disclosure and the one caption naming the rules there that are on.
+export const MoreHead = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(2),
+}))

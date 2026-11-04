@@ -20,7 +20,7 @@ import { CurrencyEnum } from '../../centre/centre-context.enum'
 import { NotRequired } from '../../common/validation/not-required.decorator'
 import { COURT_LIMIT_MAX, COURT_LIMIT_MIN } from '../bookings/court-limit'
 import { KioskDto } from '../kiosk/kiosk.dto'
-import { CheckInModeEnum, FeeKindEnum, RefundTargetEnum, TimeUnitEnum } from './booking-rules.enum'
+import { CheckInModeEnum, FeeKindEnum, RefundTargetEnum, TimeUnitEnum, TopUpRuleModeEnum } from './booking-rules.enum'
 import {
   HOLD_MINUTES_MAX,
   HOLD_MINUTES_MIN,
@@ -68,6 +68,18 @@ const DepositWhenRuleOn = () =>
         !lateCancelDepositMissing((args?.object as SaveLateCancelDto | undefined)?.count, value),
       defaultMessage: () =>
         '$property must be greater than 0 while the rule is on: set a deposit, or set count to 0 to turn the rule off.',
+    },
+  })
+
+/** Plan §1: a rule that is on needs an amount above 0, or it would never ask for anything. */
+const AmountWhenTopUpRuleOn = () =>
+  ValidateBy({
+    name: 'amountWhenTopUpRuleOn',
+    validator: {
+      validate: (value: unknown, args) =>
+        (args?.object as SaveTopUpRuleDto | undefined)?.mode === TopUpRuleModeEnum.OFF ||
+        (typeof value === 'number' && value > 0),
+      defaultMessage: () => '$property must be greater than 0 while the rule is on.',
     },
   })
 
@@ -154,6 +166,24 @@ export class LateCancelDto {
   depositMinor: number
 }
 
+/**
+ * Top-up before booking online (centre booking rules plan §1): `first_booking` asks a customer with no booking yet for
+ * `amountMinor` topped up in total, once; `every_booking` asks for `amountMinor` of available credit for every online
+ * booking. Desk bookings are never refused.
+ */
+export class TopUpRuleDto {
+  /** The stored mode; with Kredit off it is kept and asks for nothing (`available` false). */
+  @ApiProperty({ enum: TopUpRuleModeEnum, enumName: 'TopUpRuleMode' })
+  mode: TopUpRuleModeEnum
+
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: MONEY_MAX })
+  amountMinor: number
+
+  /** Kredit is on: the rule can be turned on and applies. */
+  @ApiProperty()
+  available: boolean
+}
+
 /** A customer group whose members may hold more courts at once than the centre default. */
 export class CourtLimitGroupDto {
   @ApiProperty({ format: 'uuid' })
@@ -208,6 +238,9 @@ export class BookingRulesDto {
 
   @ApiProperty({ type: LateCancelDto })
   lateCancel: LateCancelDto
+
+  @ApiProperty({ type: TopUpRuleDto })
+  topUpRule: TopUpRuleDto
 
   @ApiProperty({ type: CourtLimitDto })
   courtLimit: CourtLimitDto
@@ -311,6 +344,18 @@ export class SaveLateCancelDto {
   depositMinor: number
 }
 
+export class SaveTopUpRuleDto {
+  @ApiProperty({ enum: TopUpRuleModeEnum, enumName: 'TopUpRuleMode' })
+  @IsEnum(TopUpRuleModeEnum)
+  mode: TopUpRuleModeEnum
+
+  /** Above 0 while the mode is on; with `off` it is kept. */
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: MONEY_MAX })
+  @Money()
+  @AmountWhenTopUpRuleOn()
+  amountMinor: number
+}
+
 export class SaveCourtLimitGroupDto {
   /** A live customer group other than the default one (404, 409 CUSTOMER_GROUP_ARCHIVED, 409 DEFAULT_GROUP_LOCKED). */
   @ApiProperty({ format: 'uuid' })
@@ -379,6 +424,17 @@ export class SaveBookingRulesDto {
   @ValidateNested()
   @Type(() => SaveLateCancelDto)
   lateCancel: SaveLateCancelDto
+
+  /**
+   * Plan §1. Optional: absent leaves the rule unchanged. A change while Kredit is off is 409 TOP_UP_RULE_NEEDS_CREDIT,
+   * unless it turns the rule off.
+   */
+  @ApiProperty({ type: SaveTopUpRuleDto, required: false })
+  @NotRequired()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => SaveTopUpRuleDto)
+  topUpRule?: SaveTopUpRuleDto
 
   /**
    * Design §18.2. Optional: absent leaves the centre's court limit and every group override unchanged (a rules form

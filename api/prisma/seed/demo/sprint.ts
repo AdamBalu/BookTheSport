@@ -5,6 +5,7 @@ import {
   GroupValidityKind,
   RefundTarget,
   SportPreset,
+  TopUpRuleMode,
 } from '../../../generated/prisma'
 import { activity } from '../catalogue.seed'
 import { desk } from '../customers.seed'
@@ -251,5 +252,19 @@ export const SPRINT: DemoCentre = {
     })),
     profileIds: DESK.map((p) => p.id),
     customerProfileId: CUSTOMER,
+    // A new customer here, so the top-up rule asks before the first booking.
+    ownBooking: false,
+  },
+  // "Nový klient: Minimální výše vloženého kreditu pro vytvoření rezervace musí být alespoň 600 Kč" (site, read
+  // 2026-11-04): once, before the first booking. The top-up amounts are the demo's own: the site names none.
+  rules: {
+    settings: {
+      topUpRuleMode: TopUpRuleMode.first_booking,
+      topUpRuleMinor: 60_000,
+      creditTopUpPresetsMinor: [60_000, 100_000, 200_000],
+      creditCustomAmountAllowed: true,
+      creditCustomMinMinor: 10_000,
+      creditCustomMaxMinor: 2_000_000,
+    },
   },
 }

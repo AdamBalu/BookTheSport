@@ -528,11 +528,27 @@ describe('BookingAvailabilityController', () => {
     it('shows the debt block (BKG-13) and the repeat late-canceller block (BKG-7)', async () => {
       expect((await day({ date: TUE }, 'test-customer-debt')).me).toEqual({
         watch: null,
-        blocked: { reason: 'debt', owedMinor: 15_000, strikes: null, depositMinor: null },
+        blocked: {
+          reason: 'debt',
+          owedMinor: 15_000,
+          strikes: null,
+          depositMinor: null,
+          topUpMode: null,
+          requiredMinor: null,
+          missingMinor: null,
+        },
       })
       expect((await day({ date: TUE }, 'test-customer-limited')).me).toEqual({
         watch: null,
-        blocked: { reason: 'limit', owedMinor: null, strikes: 2, depositMinor: 100_000 },
+        blocked: {
+          reason: 'limit',
+          owedMinor: null,
+          strikes: 2,
+          depositMinor: 100_000,
+          topUpMode: null,
+          requiredMinor: null,
+          missingMinor: null,
+        },
       })
       expect((await day({ date: TUE }, 'test-customer-watch')).me).toEqual({ watch: null, blocked: null })
     })
@@ -552,7 +568,18 @@ describe('BookingAvailabilityController', () => {
           }),
         )
       const me = async () => (await day({ date: TUE }, 'test-customer-limited')).me
-      const limited = { watch: null, blocked: { reason: 'limit', owedMinor: null, strikes: 2, depositMinor: 100_000 } }
+      const limited = {
+        watch: null,
+        blocked: {
+          reason: 'limit',
+          owedMinor: null,
+          strikes: 2,
+          depositMinor: 100_000,
+          topUpMode: null,
+          requiredMinor: null,
+          missingMinor: null,
+        },
+      }
       await opening(100_000)
       expect(await me()).toEqual({ watch: null, blocked: null })
       const account = await onJih((tx) =>
@@ -610,7 +637,15 @@ describe('BookingAvailabilityController', () => {
       try {
         const staffBlock = {
           watch: null,
-          blocked: { reason: 'staff_block', owedMinor: null, strikes: null, depositMinor: null },
+          blocked: {
+            reason: 'staff_block',
+            owedMinor: null,
+            strikes: null,
+            depositMinor: null,
+            topUpMode: null,
+            requiredMinor: null,
+            missingMinor: null,
+          },
         }
         expect((await day({ date: TUE }, 'test-customer-blocked')).me).toEqual(staffBlock)
         // Blocked and in debt: the staff block is checked first.

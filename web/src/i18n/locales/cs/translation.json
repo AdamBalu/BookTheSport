@@ -559,7 +559,9 @@
     "MODULE_CORE_REQUIRED": "Rezervace, nebo Permanentky a členství musí zůstat zapnuté.",
     "TEST_MONEY_VOID_FAILED": "Obnovení se zastavilo: testovací peníze se nepodařilo vzít zpět.",
     "HOLD_LIMIT_REACHED": "Víc kurtů najednou mít rozpracovaných nejde. Dokončete nebo zrušte předchozí výběr.",
-    "BOOKING_BLOCKED": "Online rezervace a nákupy jsou pro vás teď pozastavené. Obraťte se prosím na recepci."
+    "BOOKING_BLOCKED": "Online rezervace a nákupy jsou pro vás teď pozastavené. Obraťte se prosím na recepci.",
+    "BOOKING_BLOCKED_TOP_UP": "Centrum před rezervací online chce kredit. Dobijte ho, nebo rezervujte na recepci.",
+    "TOP_UP_RULE_NEEDS_CREDIT": "Toto pravidlo potřebuje modul Kredit."
   },
   "components": {
     "select": {
@@ -1396,7 +1398,8 @@
           "unconfirmed_cards_one": "{{count}} nepotvrzená benefitní karta",
           "unconfirmed_cards_few": "{{count}} nepotvrzené benefitní karty",
           "unconfirmed_cards_many": "{{count}} nepotvrzené benefitní karty",
-          "unconfirmed_cards_other": "{{count}} nepotvrzených benefitních karet"
+          "unconfirmed_cards_other": "{{count}} nepotvrzených benefitních karet",
+          "top_up_rule": "centrum chce kredit před rezervací"
         }
       }
     },
@@ -2325,6 +2328,26 @@
       "amount": "Zadejte částku, například 150.",
       "count": "Zadejte celé číslo od 0 do 20.",
       "period": "Zadejte 1 až 365 dní."
+    },
+    "more": {
+      "toggle": "Další pravidla",
+      "on": "Zapnuto: {{rules}}"
+    },
+    "topUp": {
+      "label": "Kredit před rezervací online",
+      "caption": {
+        "off": "Rezervace online kredit nepotřebuje.",
+        "first_booking": "Kdo ještě nerezervoval, musí před první rezervací online dobít kredit aspoň za tuto částku. Stačí jednou. Na recepci rezervujete vždy.",
+        "every_booking": "Každá rezervace online potřebuje na kreditu aspoň tuto částku. Na recepci rezervujete vždy."
+      },
+      "modeLabel": "Kdy",
+      "mode": {
+        "off": "Vypnuto",
+        "first_booking": "Před první rezervací",
+        "every_booking": "Před každou rezervací"
+      },
+      "cellLabel": "Částka",
+      "amountRequired": "Zapnuté pravidlo potřebuje částku vyšší než nula."
     }
   },
   "checkout": {
@@ -2792,7 +2815,11 @@
       "limit_few": "Máte {{count}} pozdní storna. Teď rezervujte na recepci.",
       "limit_other": "Máte {{count}} pozdních storen. Teď rezervujte na recepci.",
       "other": "Online rezervace teď nejsou možné. Rezervujte prosím na recepci.",
-      "topUp": "Dobít kredit"
+      "topUp": "Dobít kredit",
+      "topUpFirst": "Před první rezervací online je potřeba dobít kredit aspoň za {{required}}. Chybí {{missing}}.",
+      "topUpEvery": "Rezervace online potřebuje na kreditu aspoň {{required}}. Chybí {{missing}}.",
+      "topUpAtDesk": "Kredit dobijete na recepci.",
+      "bookAtDesk": "Teď rezervujte na recepci."
     }
   },
   "customers": {
@@ -3117,6 +3144,15 @@
       "revoked": "Odebráno ze skupiny {{name}}.",
       "blockedSales": "Online nákupy jsou zablokované.",
       "unblockedSales": "Online nákupy jsou zase povolené."
+    },
+    "topUpRule": {
+      "title": "Kredit před rezervací online",
+      "first_booking": "Před první rezervací online dobít aspoň {{required}} · dobito {{current}}",
+      "every_booking": "Na kreditu aspoň {{required}} · k dispozici {{current}}",
+      "hadBooking": "Už má za sebou rezervaci, pravidlo se nepoužije.",
+      "missing": "Online chybí {{amount}}",
+      "met": "Online bez omezení",
+      "deskNote": "Na recepci rezervaci vytvoříte vždy."
     }
   },
   "customersList": {
@@ -4573,7 +4609,8 @@
       "doneStatus": "Kredit je dobitý. Nový zůstatek {{balance}}.",
       "item": "Dobití kreditu",
       "notPosted": "Kredit jsme nedobili. Můžete to zkusit znovu.",
-      "back": "Zpět na kredit"
+      "back": "Zpět na kredit",
+      "backToBooking": "Zpět k rezervaci"
     },
     "online": "Platba online",
     "myPayments": "Moje platby",

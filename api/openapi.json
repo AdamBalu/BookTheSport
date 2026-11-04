@@ -16467,6 +16467,7 @@
           "PAYMENT_METHOD_UNAVAILABLE",
           "BOOKING_BLOCKED_DEBT",
           "BOOKING_BLOCKED_LIMIT",
+          "BOOKING_BLOCKED_TOP_UP",
           "TERMS_CONSENT_REQUIRED",
           "CANCELLATION_NOT_ALLOWED",
           "FEE_CHANGED",
@@ -16476,6 +16477,7 @@
           "REFUND_TEST_MONEY",
           "REFUND_NOT_RESOLVABLE",
           "REFUND_TARGET_UNAVAILABLE",
+          "TOP_UP_RULE_NEEDS_CREDIT",
           "INVALID_CANCELLATION_TIERS",
           "INVALID_COURT_LIMIT",
           "WATCH_NOT_NEEDED",
@@ -17334,7 +17336,16 @@
         "enum": [
           "debt",
           "limit",
-          "staff_block"
+          "staff_block",
+          "top_up"
+        ]
+      },
+      "TopUpRuleMode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "first_booking",
+          "every_booking"
         ]
       },
       "BookingBlockDto": {
@@ -17358,13 +17369,32 @@
           "depositMinor": {
             "type": "integer",
             "nullable": true
+          },
+          "topUpMode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopUpRuleMode"
+              }
+            ]
+          },
+          "requiredMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "missingMinor": {
+            "type": "integer",
+            "nullable": true
           }
         },
         "required": [
           "reason",
           "owedMinor",
           "strikes",
-          "depositMinor"
+          "depositMinor",
+          "topUpMode",
+          "requiredMinor",
+          "missingMinor"
         ]
       },
       "DayMeDto": {
@@ -19547,6 +19577,31 @@
           "depositMinor"
         ]
       },
+      "TopUpRuleDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopUpRuleMode"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "amountMinor",
+          "available"
+        ]
+      },
       "CourtLimitGroupDto": {
         "type": "object",
         "properties": {
@@ -19675,6 +19730,9 @@
           "lateCancel": {
             "$ref": "#/components/schemas/LateCancelDto"
           },
+          "topUpRule": {
+            "$ref": "#/components/schemas/TopUpRuleDto"
+          },
           "courtLimit": {
             "$ref": "#/components/schemas/CourtLimitDto"
           },
@@ -19693,6 +19751,7 @@
           "payLater",
           "cancellation",
           "lateCancel",
+          "topUpRule",
           "courtLimit",
           "checkIn",
           "reminderLeadHours"
@@ -19833,6 +19892,27 @@
           "depositMinor"
         ]
       },
+      "SaveTopUpRuleDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopUpRuleMode"
+              }
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "mode",
+          "amountMinor"
+        ]
+      },
       "SaveCourtLimitGroupDto": {
         "type": "object",
         "properties": {
@@ -19907,6 +19987,9 @@
           },
           "lateCancel": {
             "$ref": "#/components/schemas/SaveLateCancelDto"
+          },
+          "topUpRule": {
+            "$ref": "#/components/schemas/SaveTopUpRuleDto"
           },
           "courtLimit": {
             "$ref": "#/components/schemas/SaveCourtLimitDto"
@@ -31793,6 +31876,41 @@
           "liftedAt"
         ]
       },
+      "DeskTopUpRuleMode": {
+        "type": "string",
+        "enum": [
+          "first_booking",
+          "every_booking"
+        ]
+      },
+      "CustomerTopUpRuleDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeskTopUpRuleMode"
+              }
+            ]
+          },
+          "requiredMinor": {
+            "type": "integer"
+          },
+          "currentMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "missingMinor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "requiredMinor",
+          "currentMinor",
+          "missingMinor"
+        ]
+      },
       "CustomerBookingPaymentDto": {
         "type": "object",
         "properties": {
@@ -32063,6 +32181,15 @@
           "limit": {
             "$ref": "#/components/schemas/CustomerLimitDto"
           },
+          "topUpRule": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerTopUpRuleDto"
+              }
+            ]
+          },
           "bookings": {
             "$ref": "#/components/schemas/CustomerCardBookingsDto"
           },
@@ -32103,6 +32230,7 @@
           "grantableGroups",
           "debt",
           "limit",
+          "topUpRule",
           "bookings",
           "duplicates",
           "notes",
@@ -33280,6 +33408,7 @@
           "live_vouchers",
           "credit_balances",
           "refund_to_credit",
+          "top_up_rule",
           "live_payments",
           "live_refunds",
           "unconfirmed_cards"

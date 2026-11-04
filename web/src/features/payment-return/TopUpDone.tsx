@@ -10,7 +10,7 @@ import { useSuccessMoment } from 'src/components/success-moment/useSuccessMoment
 import { HiddenText } from 'src/components/visuallyHidden'
 import { MINOR_PER_MAJOR } from 'src/utils/money'
 
-import { BackToWallet } from './BackToWallet'
+import { TopUpDoneActions } from './BackToWallet'
 import { ReturnLayout } from './ReturnLayout'
 import { ActionEnter, ChargedLine, HeroCard, HeroFigure, HeroPlus } from './TopUpDone.styles'
 
@@ -67,7 +67,7 @@ export const TopUpDone = ({ payment }: { payment: MyPaymentDto }) => {
       title={t('paymentReturn.topUp.done')}
       actions={
         <ActionEnter play={play}>
-          <BackToWallet />
+          <TopUpDoneActions />
         </ActionEnter>
       }
     >

@@ -561,6 +561,31 @@ describe('Booking constraints (customer-booking)', () => {
       })
     })
 
+    it('centre_settings_top_up_rule: 0-10 000 000, above 0 while on, first_booking with its start (plan §1)', async () => {
+      const rule = (data: Prisma.CentreSettingsUpdateInput) => (tx: OwnerTx) =>
+        tx.centreSettings.update({ where: { centreId: JIH }, data })
+      const check = 'centre_settings_top_up_rule'
+      await expectRejected(rule({ topUpRuleMinor: -1 }), check)
+      await expectRejected(rule({ topUpRuleMinor: 10_000_001 }), check)
+      await expectRejected(rule({ topUpRuleMode: 'every_booking', topUpRuleMinor: 0 }), check)
+      await expectRejected(
+        rule({ topUpRuleMode: 'first_booking', topUpRuleMinor: 60_000, topUpRuleSince: null }),
+        check,
+      )
+      const stored = await inJih((tx) =>
+        tx.centreSettings.findUniqueOrThrow({
+          where: { centreId: JIH },
+          select: { topUpRuleMode: true, topUpRuleMinor: true, topUpRuleSince: true },
+        }),
+      )
+      expect(stored).toEqual({ topUpRuleMode: 'off', topUpRuleMinor: 0, topUpRuleSince: null })
+      await inJih(async (tx) => {
+        await rule({ topUpRuleMode: 'every_booking', topUpRuleMinor: 10_000_000 })(tx)
+        await rule({ topUpRuleMode: 'first_booking', topUpRuleMinor: 1, topUpRuleSince: new Date() })(tx)
+        await rule({ topUpRuleMode: 'off', topUpRuleMinor: 0, topUpRuleSince: null })(tx)
+      })
+    })
+
     it('notification_outbox_outcome: each status has exactly its own fields, attempts never negative', async () => {
       const outcome = 'notification_outbox_outcome'
       let n = 0

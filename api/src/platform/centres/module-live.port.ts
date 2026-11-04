@@ -25,6 +25,7 @@ export enum ModuleLiveKindEnum {
   LIVE_VOUCHERS = 'live_vouchers',
   CREDIT_BALANCES = 'credit_balances',
   REFUND_TO_CREDIT = 'refund_to_credit',
+  TOP_UP_RULE = 'top_up_rule',
   LIVE_PAYMENTS = 'live_payments',
   LIVE_REFUNDS = 'live_refunds',
   UNCONFIRMED_CARDS = 'unconfirmed_cards',

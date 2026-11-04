@@ -12,6 +12,7 @@ import { linesFromQuote } from '../../sales/orders/orders.service'
 import { CheckoutOptions } from '../bookings/checkout.service'
 import type { CheckoutTenders, CheckoutVoucher } from '../bookings/checkout-tenders.service'
 import { BookingBlock, BookingBlockReasonEnum } from '../bookings/eligibility.service'
+import { TOP_UP_RULE_MODES } from '../rules/booking-rules.mapper'
 import { NearestStart } from './alternatives'
 import {
   AlternativesDto,
@@ -426,7 +427,14 @@ export class BookingAvailabilityMapper {
 
   /** The block's own figures; the staff block has none (its reason is staff-internal, CUS-7). */
   private mapBookingBlockToDto(blocked: BookingBlock): BookingBlockDto {
-    const none = { owedMinor: null, strikes: null, depositMinor: null }
+    const none = {
+      owedMinor: null,
+      strikes: null,
+      depositMinor: null,
+      topUpMode: null,
+      requiredMinor: null,
+      missingMinor: null,
+    }
     switch (blocked.reason) {
       case BookingBlockReasonEnum.STAFF_BLOCK:
         return { reason: blocked.reason, ...none }
@@ -434,6 +442,16 @@ export class BookingAvailabilityMapper {
         return { reason: blocked.reason, ...none, owedMinor: blocked.owedMinor }
       case BookingBlockReasonEnum.LIMIT:
         return { reason: blocked.reason, ...none, strikes: blocked.strikes, depositMinor: blocked.depositMinor }
+      case BookingBlockReasonEnum.TOP_UP: {
+        const { rule, missingMinor } = blocked.standing
+        return {
+          reason: blocked.reason,
+          ...none,
+          topUpMode: TOP_UP_RULE_MODES[rule.mode],
+          requiredMinor: rule.amountMinor,
+          missingMinor,
+        }
+      }
     }
   }
 

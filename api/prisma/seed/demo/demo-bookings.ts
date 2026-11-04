@@ -21,6 +21,8 @@ export interface DemoBookingPlan {
   profileIds: string[]
   /** test-customer's own booking tomorrow evening, on the first court. */
   customerProfileId: string
+  /** False: test-customer has no booking here yet, so a rule for new customers asks them (sprint). */
+  ownBooking?: false
 }
 
 const BOOKING_KIND = 9
@@ -45,6 +47,9 @@ function demand(weekday: number, hour: number): number {
 const spread = (day: number, court: number, slot: number): number =>
   (day * 7 + court * 13 + slot * 5 + court * slot) % 10
 
+/** `n mod size` that stays at or above 0 for a negative `n` (`%` keeps the sign). */
+const wrap = (n: number, size: number): number => ((n % size) + size) % size
+
 const bookingNumber = (dayIndex: number, court: number, slot: number): number =>
   dayIndex * MAX_COURTS * MAX_SLOTS + court * MAX_SLOTS + slot
 
@@ -67,6 +72,7 @@ async function plannedSeeds(
   const [first] = plan.courts
   const seeds: BookingSeed[] = []
   const customerBooking = async (): Promise<BookingSeed | null> => {
+    if (plan.ownBooking === false) return null
     const open = await openRange(tx, tomorrow, centreId)
     if (!first || !open || open.to < CUSTOMER_FROM + first.minutes) return null
     return {
@@ -99,7 +105,8 @@ async function plannedSeeds(
           id: plan.id(BOOKING_KIND, 1 + bookingNumber(day - FIRST_DAY, court, slot)),
           activityId,
           resourceId,
-          profileId: plan.profileIds[(day * 3 + court + slot) % plan.profileIds.length] ?? plan.customerProfileId,
+          // Days before today are negative: the index wraps, so a past booking never falls to test-customer.
+          profileId: plan.profileIds[wrap(day * 3 + court + slot, plan.profileIds.length)] ?? plan.customerProfileId,
           date,
           from,
           to: from + minutes,

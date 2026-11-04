@@ -231,4 +231,27 @@ export const VICTORIA: DemoCentre = {
     profileIds: DESK.map((p) => p.id),
     customerProfileId: CUSTOMER,
   },
+  // /padel, "REZERVAČNÍ SYSTÉM" (read 2026-11-04): two bookings not cancelled at least 24 h ahead, then a booking only
+  // with a 1 500 Kč deposit; the deposit is valid a year from the last visit, so the strikes count over 365 days. Its
+  // "STORNOVÁNÍ REZERVACÍ": 25 % under 24 h, 50 % under 12 h, 75 % under 6 h, 100 % not cancelled. A cancellation with a
+  // fee is the strike (BKG-7). The top-up amounts are the demo's own: 350 Kč is the site's minimum deposit online.
+  rules: {
+    settings: {
+      lateCancelLimitCount: 2,
+      lateCancelPeriodDays: 365,
+      lateCancelDepositMinor: 150_000,
+      creditTopUpPresetsMinor: [35_000, 100_000, 150_000],
+      creditCustomAmountAllowed: true,
+      creditCustomMinMinor: 10_000,
+      creditCustomMaxMinor: 2_000_000,
+    },
+    tiers: {
+      fees: [
+        { hours: 24, percent: 25 },
+        { hours: 12, percent: 50 },
+        { hours: 6, percent: 75 },
+      ],
+      noShowPercent: 100,
+    },
+  },
 }

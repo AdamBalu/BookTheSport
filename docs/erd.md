@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-03 — data-migration (CustomerProfile.importedLastVisitAt, Choice 131)
+Last updated: 2026-11-04 — centre-booking-rules (CentreSettings top-up rule, TopUpRuleMode, Choice 132)
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -108,6 +108,9 @@ erDiagram
     int creditCustomMaxMinor "nullable"
     int creditExpiryMonths "nullable = never; 3-120"
     timestamptz creditExpiryChangedAt "nullable; a warning sent before it proves nothing"
+    TopUpRuleMode topUpRuleMode "default off; needs Kredit"
+    int topUpRuleMinor "0-10 000 000; above 0 while on"
+    timestamptz topUpRuleSince "nullable; when first_booking was last turned on"
     bool creditPayoutAllowed
     int anonymiseAfterMonths "default 36; 12–120"
   }
@@ -997,7 +1000,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 | CentreRestore | `platform_centre_restore` | **Platform-level.** One restore of a snapshot into a suspended or absent centre, with its automatic pre-restore snapshot. | XC-6, PLT-3, NFR-10 |
 | CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
-| CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit, courts at once); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12, customer-booking §18.2 |
+| CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit, courts at once, the top-up rule before booking online); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12, customer-booking §18.2, centre booking rules plan §1 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, address, country, VAT payer). The country drives retention. | ADM-4, PAY-4 |
 | SupportGrant | `centre_support_grant` | A platform admin's request for access to one centre's customer data, approved by the centre admin for at most 72 h, declinable and revocable; states are derived from the timestamps. | XC-20 |
 | UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted 24 h after its Keycloak user is gone; a deactivated staff membership keeps it as a nameless anchor (Choice 83). Profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
@@ -1095,6 +1098,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `GroupMembershipSource`: `manual`, `desk_verified`, `customer_claimed`, `membership`, `imported`
 - `DiscountKind`: `percent`, `amount`
 - `CheckInMode`: `when_needed`, `off`, `everyone`
+- `TopUpRuleMode`: `off`, `first_booking`, `every_booking`
 - `RefundTarget`: `credit`, `original_method`
 - `TimeUnit`: `minutes`, `hours`, `days`
 - `FeeKind`: `percent`, `fixed`
@@ -1265,6 +1269,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 129. **The entry token is per customer, not per pass.** Alternative: one per pass. Why: reception picks what to take, and a membership has nothing to draw.
 130. **An entry references `PassUse.uid`, not `PassUse.id`.** Alternative: a foreign key on the bigint `id`, as the centre modules design first drew it. Why: a restore re-keys sequence keys, so nothing may reference one (snapshot invariant 2, as `OrderLine.uid`).
 131. **The source's last visit is stored apart, as `CustomerProfile.importedLastVisitAt`.** Alternative: read the staff list's last visit from `lastActivityAt`. Why: a sign-in overwrites `lastActivityAt` and is no visit, so the imported visit would vanish or a sign-in would show as one; the list shows the later of this and the bookings' last visit, and Choice 57 stands for everything after the import.
+132. **The top-up rule before booking online is two columns and a start on `CentreSettings`, read from the ledger.** Alternative: a flag on `CustomerProfile` set when the rule is first met. Why: what a customer has topped up is already the sum of their `credit_top_up` postings, and whether they had a booking is already in `Booking`; `topUpRuleSince` alone tells an existing customer (a booking before it) from a new one, so nothing is written on a top-up or a booking.
 
 ## Notes for implementation
 

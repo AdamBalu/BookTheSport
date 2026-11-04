@@ -11,7 +11,7 @@ import type { Codec } from './bookingRules.format'
 import type { SavedRules } from './bookingRules.saved'
 import type { RulesForm } from './useRulesForm'
 
-type CellName = 'holdMinutes' | 'reminderLeadHours' | 'noShowFee' | 'count' | 'periodDays' | 'deposit'
+type CellName = 'holdMinutes' | 'reminderLeadHours' | 'noShowFee' | 'count' | 'periodDays' | 'deposit' | 'topUpAmount'
 
 type AutosaveCellProps = {
   form: RulesForm

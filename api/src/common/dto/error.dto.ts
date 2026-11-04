@@ -119,6 +119,8 @@ export enum ErrorCodeEnum {
   BOOKING_BLOCKED_DEBT = 'BOOKING_BLOCKED_DEBT',
   // details = [strikes, depositMinor].
   BOOKING_BLOCKED_LIMIT = 'BOOKING_BLOCKED_LIMIT',
+  // details = [mode, requiredMinor, missingMinor] (centre booking rules plan §1).
+  BOOKING_BLOCKED_TOP_UP = 'BOOKING_BLOCKED_TOP_UP',
   TERMS_CONSENT_REQUIRED = 'TERMS_CONSENT_REQUIRED',
   CANCELLATION_NOT_ALLOWED = 'CANCELLATION_NOT_ALLOWED',
   // details = [feeMinor], the current fee.
@@ -131,6 +133,7 @@ export enum ErrorCodeEnum {
   REFUND_TEST_MONEY = 'REFUND_TEST_MONEY',
   REFUND_NOT_RESOLVABLE = 'REFUND_NOT_RESOLVABLE',
   REFUND_TARGET_UNAVAILABLE = 'REFUND_TARGET_UNAVAILABLE',
+  TOP_UP_RULE_NEEDS_CREDIT = 'TOP_UP_RULE_NEEDS_CREDIT',
   INVALID_CANCELLATION_TIERS = 'INVALID_CANCELLATION_TIERS',
   // details = the 0-based positions of `courtLimit.groups` whose limit is not above the centre's (design §18.3).
   INVALID_COURT_LIMIT = 'INVALID_COURT_LIMIT',

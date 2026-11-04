@@ -27,6 +27,7 @@ import { NotRequired } from '../../common/validation/not-required.decorator'
 import { COURT_LIMIT_MAX } from '../bookings/court-limit'
 import { BookingBlockReasonEnum } from '../bookings/eligibility.service'
 import { PayLaterReasonEnum } from '../bookings/pay-later'
+import { TopUpRuleModeEnum } from '../rules/booking-rules.enum'
 import {
   BookingLineKindEnum,
   BookingSurfaceEnum,
@@ -285,6 +286,16 @@ export class BookingBlockDto {
 
   @ApiProperty({ type: 'integer', nullable: true })
   depositMinor: number | null
+
+  /** `top_up` (plan §1): which way the centre asks, what it asks for and what is still missing. */
+  @ApiProperty({ enum: TopUpRuleModeEnum, enumName: 'TopUpRuleMode', nullable: true })
+  topUpMode: TopUpRuleModeEnum | null
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  requiredMinor: number | null
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  missingMinor: number | null
 }
 
 export class DayMeDto {

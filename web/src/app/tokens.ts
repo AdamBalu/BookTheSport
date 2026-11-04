@@ -480,6 +480,8 @@ export const mockupTokens = {
     valueColumn: 96,
     wideValueColumn: 120,
     actionColumn: 44,
+    // "Další pravidla": a dropdown and its amount cell on one line (plan §3, a deviation with no frame).
+    moreControlsWidth: 400,
     dialogWidth: 520,
     courtDialogWidth: 560,
   },

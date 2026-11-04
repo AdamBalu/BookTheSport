@@ -23,3 +23,10 @@ export enum CheckInModeEnum {
   OFF = 'off',
   EVERYONE = 'everyone',
 }
+
+/** Top-up before booking online (centre booking rules plan §1); mirrors the Prisma enum `TopUpRuleMode`. */
+export enum TopUpRuleModeEnum {
+  OFF = 'off',
+  FIRST_BOOKING = 'first_booking',
+  EVERY_BOOKING = 'every_booking',
+}

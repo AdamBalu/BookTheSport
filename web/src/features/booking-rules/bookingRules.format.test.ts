@@ -98,6 +98,7 @@ describe('the rules round trip', () => {
       courtLimit: { centre: 4, groups: [] },
       checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [], offBlockedByBenefit: false },
       reminderLeadHours: 24,
+      topUpRule: { mode: 'off', amountMinor: 0, available: true },
     }
     const values = toRulesValues(rules, codecs)
     expect(values.tiers.map((row) => [row.beforeStart, row.fee])).toEqual([

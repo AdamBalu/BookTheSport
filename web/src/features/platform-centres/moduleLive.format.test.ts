@@ -8,6 +8,7 @@ const t = () => getI18n().t
 
 describe('moduleLive.format', () => {
   it('reads kind:count, and a kind alone where no count applies', () => {
+    expect(parseLiveDetails(['top_up_rule'])).toEqual([{ kind: 'top_up_rule', count: null }])
     expect(parseLiveDetails(['upcoming_bookings:3', 'refund_to_credit'])).toEqual([
       { kind: 'upcoming_bookings', count: 3 },
       { kind: 'refund_to_credit', count: null },
@@ -25,10 +26,11 @@ describe('moduleLive.format', () => {
     await getI18n().changeLanguage(language)
     for (const kind of Object.values(ModuleLiveKind)) {
       for (const count of [1, 2, 5]) {
-        const text = liveItemsText([{ kind, count: kind === 'refund_to_credit' ? null : count }], t())
+        const uncounted = kind === 'refund_to_credit' || kind === 'top_up_rule'
+        const text = liveItemsText([{ kind, count: uncounted ? null : count }], t())
         expect(text).not.toContain('platform.centres')
         expect(text).not.toContain('{{')
-        if (kind !== 'refund_to_credit') expect(text).toContain(String(count))
+        if (!uncounted) expect(text).toContain(String(count))
       }
     }
   })

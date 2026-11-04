@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
-import { OrderLineKind, RefundTarget, Tender } from '../../../generated/prisma'
+import { OrderLineKind, RefundTarget, Tender, TopUpRuleMode } from '../../../generated/prisma'
 import { localPartsOf, toLocalDate } from '../../catalogue/availability/local-time'
 import {
   countedItem,
@@ -21,8 +21,9 @@ interface CancellableBooking {
 }
 
 /**
- * Kredit: accounts holding a balance, whatever can still refund to one, and a top-up still on the gateway's page, which
- * `PaymentConfirmer` delivers whatever the set says (§5). A booking keeps its policy version, and credit money goes back to
+ * Kredit: accounts holding a balance, whatever can still refund to one, the top-up rule asking for credit before booking
+ * (plan §1, a setting like the refund target), and a top-up still on the gateway's page, which `PaymentConfirmer`
+ * delivers whatever the set says (§5). A booking keeps its policy version, and credit money goes back to
  * credit whatever a policy says, so the current policy alone can't answer.
  */
 @Injectable()
@@ -51,8 +52,14 @@ export class CreditModuleLive implements ModuleLiveSource {
     return [
       ...countedItem(ModuleLiveKindEnum.CREDIT_BALANCES, row.accounts),
       ...((await this.refundsToCredit(tx, now)) ? [{ kind: ModuleLiveKindEnum.REFUND_TO_CREDIT, count: null }] : []),
+      ...((await this.topUpRuleOn(tx)) ? [{ kind: ModuleLiveKindEnum.TOP_UP_RULE, count: null }] : []),
       ...countedItem(ModuleLiveKindEnum.LIVE_PAYMENTS, topUps),
     ]
+  }
+
+  private async topUpRuleOn(tx: TenantTx): Promise<boolean> {
+    const { topUpRuleMode } = await tx.centreSettings.findFirstOrThrow({ select: { topUpRuleMode: true } })
+    return topUpRuleMode !== TopUpRuleMode.off
   }
 
   private async refundsToCredit(tx: TenantTx, now: Date): Promise<boolean> {

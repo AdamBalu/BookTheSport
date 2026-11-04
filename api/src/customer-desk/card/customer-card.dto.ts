@@ -11,6 +11,7 @@ import {
   DeskGroupJoinRuleEnum,
   DeskGroupValidityKindEnum,
   DeskPaymentStateEnum,
+  DeskTopUpRuleModeEnum,
   GroupMembershipSourceEnum,
 } from './customer-card.enum'
 
@@ -153,6 +154,24 @@ export class CustomerDebtDto {
 
   @ApiProperty({ type: [DebtItemDto] })
   items: DebtItemDto[]
+}
+
+/**
+ * Plan §1: the centre's top-up rule against this customer. The desk books anyway; `missingMinor` above 0 means the rule
+ * stops them online. `currentMinor` is null when the rule doesn't ask them (they have had a booking).
+ */
+export class CustomerTopUpRuleDto {
+  @ApiProperty({ enum: DeskTopUpRuleModeEnum, enumName: 'DeskTopUpRuleMode' })
+  mode: DeskTopUpRuleModeEnum
+
+  @ApiProperty({ type: 'integer' })
+  requiredMinor: number
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  currentMinor: number | null
+
+  @ApiProperty({ type: 'integer' })
+  missingMinor: number
 }
 
 /** BKG-7: the centre's rule, the customer's strikes in its window and whether they are limited online now. */
@@ -359,6 +378,10 @@ export class CustomerCardDto {
 
   @ApiProperty({ type: CustomerLimitDto })
   limit: CustomerLimitDto
+
+  /** Null while the rule is off or Kredit is. */
+  @ApiProperty({ type: CustomerTopUpRuleDto, nullable: true })
+  topUpRule: CustomerTopUpRuleDto | null
 
   @ApiProperty({ type: CustomerCardBookingsDto })
   bookings: CustomerCardBookingsDto

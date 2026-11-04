@@ -33,6 +33,7 @@ export const jihRules = (
   courtLimit: { centre: 2, groups: courtGroups },
   checkIn: { mode: 'when_needed', selfCheckIn: false, kiosks: [], offBlockedByBenefit: false },
   reminderLeadHours: 24,
+  topUpRule: { mode: 'off', amountMinor: 0, available: true },
 })
 
 type Failure = { status: number; code: ErrorCode; details?: string[] }
@@ -73,6 +74,8 @@ export const rulesStore = (seed: BookingRulesDto) => {
         lateCancel: body.lateCancel,
         courtLimit: body.courtLimit ?? rules.courtLimit,
         checkIn: { ...rules.checkIn, ...body.checkIn },
+        reminderLeadHours: body.reminderLeadHours ?? rules.reminderLeadHours,
+        topUpRule: body.topUpRule ? { ...rules.topUpRule, ...body.topUpRule } : rules.topUpRule,
       }
       return HttpResponse.json(state.rules)
     }),

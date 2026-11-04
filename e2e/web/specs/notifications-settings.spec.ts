@@ -29,19 +29,21 @@ const openRules = async (page: Page) => {
   await page.goto(centreUrl('jih', '/admin/booking-rules'))
   await signInStaff(page, ADMIN)
   await expect(page.getByRole('heading', { name: 'Pravidla rezervací' })).toBeVisible()
+  // The lead is one of the seldom changed rules (plan §3); the part stays open on this device once opened.
+  const more = page.getByRole('button', { name: 'Další pravidla' })
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
 }
 
 const leadCell = (page: Page) => page.getByRole('textbox', { name: LEAD_LABEL })
 
-test('G-N1: the card under the hold card, autosaved, kept after a reload, refused out of range', async ({
+test('G-N1: the line under the hold time in "Další pravidla", autosaved, kept after a reload, refused out of range', async ({
   page,
   request,
 }) => {
   const admin = await adminClient(request)
   await openRules(page)
   try {
-    // Composition: the card's title, the row, the cell at rest, the caption; no save button anywhere.
-    await expect(page.getByText('Připomenutí', { exact: true })).toBeVisible()
+    // Composition: the row, the cell at rest, the caption; no save button anywhere.
     await expect(page.getByText('Připomenout před začátkem', { exact: true })).toBeVisible()
     await expect(leadCell(page)).toHaveValue('24 h')
     await expect(page.getByText('0 = bez připomínky. Připomínky si každý může vypnout v profilu.')).toBeVisible()

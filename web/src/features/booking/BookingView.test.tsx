@@ -335,7 +335,18 @@ describe('BookingView', () => {
       ...bookingHandlers({
         day: (date) =>
           dayOf(date, {
-            me: { watch: null, blocked: { reason: 'debt', owedMinor: 15000, strikes: null, depositMinor: null } },
+            me: {
+              watch: null,
+              blocked: {
+                reason: 'debt',
+                owedMinor: 15000,
+                strikes: null,
+                depositMinor: null,
+                topUpMode: null,
+                requiredMinor: null,
+                missingMinor: null,
+              },
+            },
           }),
       }),
     )
@@ -350,7 +361,18 @@ describe('BookingView', () => {
       ...bookingHandlers({
         day: (date) =>
           dayOf(date, {
-            me: { watch: null, blocked: { reason: 'staff_block', owedMinor: null, strikes: null, depositMinor: null } },
+            me: {
+              watch: null,
+              blocked: {
+                reason: 'staff_block',
+                owedMinor: null,
+                strikes: null,
+                depositMinor: null,
+                topUpMode: null,
+                requiredMinor: null,
+                missingMinor: null,
+              },
+            },
           }),
       }),
     )

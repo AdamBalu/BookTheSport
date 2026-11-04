@@ -2,10 +2,11 @@ import { thresholdMinutes } from './bookingRules.format'
 
 import type { BookingRulesDto, SaveBookingRulesDto, SaveTierDto } from 'src/api/model'
 
-// The rules as the api last saved them, as the body of the next save (the court limit, check-in and reminder always sent,
-// though the api takes their absence as unchanged); `tierKeys[i]` is the form row of `tiers[i]`.
+// The rules as the api last saved them, as the body of the next save (the court limit, check-in, reminder and top-up rule
+// always sent, though the api takes their absence as unchanged); `tierKeys[i]` is the form row of `tiers[i]`.
 export type SavedRules = {
-  body: SaveBookingRulesDto & Required<Pick<SaveBookingRulesDto, 'courtLimit' | 'checkIn' | 'reminderLeadHours'>>
+  body: SaveBookingRulesDto &
+    Required<Pick<SaveBookingRulesDto, 'courtLimit' | 'checkIn' | 'reminderLeadHours' | 'topUpRule'>>
   tierKeys: string[]
 }
 
@@ -28,6 +29,7 @@ export const toSavedRules = (rules: BookingRulesDto): SavedRules => ({
       groups: rules.courtLimit.groups.map(({ groupId, limit }) => ({ groupId, limit })),
     },
     checkIn: { mode: rules.checkIn.mode, selfCheckIn: rules.checkIn.selfCheckIn },
+    topUpRule: { mode: rules.topUpRule.mode, amountMinor: rules.topUpRule.amountMinor },
   },
   tierKeys: rules.cancellation.tiers.map((_, index) => tierKey(index)),
 })

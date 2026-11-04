@@ -11,6 +11,7 @@ import {
   bookingRulesSaveBodyLateCancelPeriodDaysMax,
   bookingRulesSaveBodyReminderLeadHoursMax,
   bookingRulesSaveBodyReminderLeadHoursMin,
+  bookingRulesSaveBodyTopUpRuleAmountMinorMax,
 } from 'src/api/zod/booking-rules/booking-rules.zod'
 
 import { PERCENT_MAX, type RuleCodecs, thresholdMinutes } from './bookingRules.format'
@@ -20,6 +21,7 @@ import type { BookingRulesDto, FeeKind } from 'src/api/model'
 const CANCELLATION = BookingRulesSaveBody.shape.cancellation.shape
 const TIER = CANCELLATION.tiers.element.shape
 const CHECK_IN = BookingRulesSaveBody.shape.checkIn.unwrap().shape
+const TOP_UP_RULE = BookingRulesSaveBody.shape.topUpRule.unwrap().shape
 
 const inRange = (value: number | null, min: number, max: number) => value !== null && value >= min && value <= max
 
@@ -64,6 +66,8 @@ export const bookingRulesSchema = (codecs: RuleCodecs) =>
       deposit: z.string(),
       checkInMode: CHECK_IN.mode,
       selfCheckIn: CHECK_IN.selfCheckIn,
+      topUpMode: TOP_UP_RULE.mode,
+      topUpAmount: z.string(),
     })
     .superRefine((form, context) => {
       const problem = (path: (string | number)[], message: string | null) => {
@@ -118,6 +122,16 @@ export const bookingRulesSchema = (codecs: RuleCodecs) =>
             ? 'bookingRules.lateCancel.depositRequired'
             : null,
       )
+      const topUp = codecs.money.parse(form.topUpAmount)
+      problem(
+        ['topUpAmount'],
+        !inRange(topUp, 0, bookingRulesSaveBodyTopUpRuleAmountMinorMax)
+          ? 'bookingRules.validation.amount'
+          : // The api's rule: a top-up rule that is on asks for an amount above 0.
+            form.topUpMode !== 'off' && topUp === 0
+            ? 'bookingRules.topUp.amountRequired'
+            : null,
+      )
     })
 export type BookingRulesValues = z.infer<ReturnType<typeof bookingRulesSchema>>
 
@@ -142,6 +156,8 @@ export const toRulesValues = (rules: BookingRulesDto, codecs: RuleCodecs): Booki
   deposit: codecs.money.format(rules.lateCancel.depositMinor),
   checkInMode: rules.checkIn.mode,
   selfCheckIn: rules.checkIn.selfCheckIn,
+  topUpMode: rules.topUpRule.mode,
+  topUpAmount: codecs.money.format(rules.topUpRule.amountMinor),
 })
 
 // The tiers by threshold, longest first (the mockup's order); while a row is still being typed nothing moves.

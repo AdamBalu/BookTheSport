@@ -450,6 +450,29 @@ describe('PaymentReturnView for a top-up', () => {
     expect(screen.getByRole('link', { name: 'Back to credit' })).toHaveAttribute('href', WALLET_ROUTE)
   })
 
+  it('leads back to the booking the customer left to top up, the wallet one tap away (plan §1)', async () => {
+    window.sessionStorage.setItem(
+      'bts-booking-return',
+      JSON.stringify({ path: '/book/a1?date=2026-11-12', at: Date.now() }),
+    )
+    renderTopUp([done()])
+    const back = await screen.findByRole('link', { name: 'Back to booking' })
+    expect(back).toHaveAttribute('href', '/book/a1?date=2026-11-12')
+    expect(screen.getByRole('button', { name: 'Back to credit' })).toBeInTheDocument()
+    await userEvent.setup().click(back)
+    expect(window.sessionStorage.getItem('bts-booking-return')).toBeNull()
+  })
+
+  it.each([
+    ['over an hour old', { path: '/book/a1', at: Date.now() - 3_700_000 }],
+    ['not a path of this app', { path: '//evil.test/x', at: Date.now() }],
+  ])('leads to the wallet alone when the booking left is %s', async (_, stored) => {
+    window.sessionStorage.setItem('bts-booking-return', JSON.stringify(stored))
+    renderTopUp([done()])
+    expect(await screen.findByRole('link', { name: 'Back to credit' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Back to booking' })).not.toBeInTheDocument()
+  })
+
   it('counts up from the balance before, while the way back already works', async () => {
     renderTopUp([done()])
     expect(await screen.findByText(/^CZK\s1,240$/)).toBeInTheDocument()

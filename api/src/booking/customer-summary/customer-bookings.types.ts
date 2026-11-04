@@ -1,5 +1,6 @@
 import type { LocalDate } from '../../catalogue/availability/local-time'
 import type { BookingStatusValue } from '../bookings/booking-status'
+import type { TopUpRule } from '../bookings/top-up-rule'
 
 /** What the settlement says of a booking's own price (court time, surcharges, add-ons). */
 export type CustomerPaymentState = 'paid' | 'partly_paid' | 'unpaid'
@@ -59,6 +60,18 @@ export interface CustomerLimit {
   liftedAt: Date | null
 }
 
+/**
+ * The top-up rule against this customer (centre booking rules plan §1), or null while it is off (or Kredit is). `met`:
+ * it lets them book online; a customer who has had a booking is never asked under `first_booking`.
+ */
+export interface CustomerTopUpRule {
+  mode: TopUpRule['mode']
+  requiredMinor: number
+  /** `first_booking`: topped up in total; `every_booking`: the available credit; null when it doesn't ask them. */
+  currentMinor: number | null
+  missingMinor: number
+}
+
 /** Everything booking-owned the customer card shows (customers design §2.3). */
 export interface CustomerCardBookings {
   /** Taking place and not over yet, by start: today's first; at most `CARD_UPCOMING_MAX`. */
@@ -67,6 +80,7 @@ export interface CustomerCardBookings {
   historyCount: number
   debt: { owedMinor: number; items: CustomerDebtItem[] }
   limit: CustomerLimit
+  topUpRule: CustomerTopUpRule | null
 }
 
 export type CustomerBookingScope = 'upcoming' | 'past'

@@ -221,6 +221,47 @@ describe('CustomerCardView', () => {
     expect(screen.queryByText('Bookings blocked')).not.toBeInTheDocument()
   })
 
+  describe('the top-up rule (plan §1)', () => {
+    const TITLE = 'Credit before booking online'
+
+    it('shows what the first online booking still needs, and that the desk books anyway', async () => {
+      server.use(
+        cardHandler(() =>
+          evaCard('reception', {
+            topUpRule: { mode: 'first_booking', requiredMinor: 60000, currentMinor: 15000, missingMinor: 45000 },
+          }),
+        ),
+      )
+      renderCard()
+      const rule = await screen.findByRole('region', { name: TITLE })
+      expect(
+        within(rule).getByText(/^Top up at least CZK\s600 before the first online booking · topped up CZK\s150$/u),
+      ).toBeInTheDocument()
+      expect(within(rule).getByText(/^CZK\s450 short online$/u)).toBeInTheDocument()
+      expect(within(rule).getByText('The front desk can always book.')).toBeInTheDocument()
+    })
+
+    it('says the rule does not apply to a customer who has booked, and is gone while it is off', async () => {
+      server.use(
+        cardHandler(() =>
+          evaCard('reception', {
+            topUpRule: { mode: 'first_booking', requiredMinor: 60000, currentMinor: null, missingMinor: 0 },
+          }),
+        ),
+      )
+      const { unmount } = renderCard()
+      const rule = await screen.findByRole('region', { name: TITLE })
+      expect(within(rule).getByText('Has booked before, so the rule does not apply.')).toBeInTheDocument()
+      expect(within(rule).getByText('No limit online')).toBeInTheDocument()
+      unmount()
+
+      server.use(cardHandler(() => evaCard('reception', { topUpRule: null })))
+      renderCard()
+      await screen.findByRole('region', { name: 'Late cancellations and no-shows' })
+      expect(screen.queryByRole('region', { name: TITLE })).not.toBeInTheDocument()
+    })
+  })
+
   it('lifts the BKG-7 limit and says when', async () => {
     let card = evaCard()
     let lifts = 0

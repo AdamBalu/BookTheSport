@@ -20,7 +20,15 @@ const PADEL = uuidOf(1, 3)
 
 type User = ReturnType<typeof userEvent.setup>
 
-const renderRules = (store = rulesStore(jihRules([TENIS, BEACH], [clenove.id, vsLiga.id])), role = 'centre_admin') => {
+// "Další pravidla" open, as an admin who opened it once finds it (plan §3); the part itself is tested apart below.
+const MORE_OPEN_KEY = 'bts-booking-rules-more'
+
+const renderRules = (
+  store = rulesStore(jihRules([TENIS, BEACH], [clenove.id, vsLiga.id])),
+  role = 'centre_admin',
+  more: 'open' | 'closed' = 'open',
+) => {
+  window.localStorage.setItem(MORE_OPEN_KEY, more)
   server.use(
     meHandler(() => staffMe(role as 'centre_admin' | 'reception')),
     ...store.handlers,
@@ -387,16 +395,16 @@ describe('BookingRulesView', () => {
     const LEAD = 'Reminder, hours before the start'
     const FIX = 'Fix the value'
 
-    it('shows the lead under the hold card with its caption', async () => {
+    it('shows the lead in "More rules", after the hold time, with its caption', async () => {
       renderRules()
       await page()
 
       expect(cell(LEAD)).toHaveValue('24 h')
-      const reminder = card('Reminder')
-      expect(reminder.getByText('Remind before the start')).toBeInTheDocument()
-      expect(reminder.getByText('0 = no reminder. Anyone can turn reminders off in their profile.')).toBeInTheDocument()
-      const unpaid = screen.getByRole('region', { name: 'Unpaid booking' })
-      expect(unpaid.nextElementSibling).toBe(screen.getByRole('region', { name: 'Reminder' }))
+      const more = card('More rules')
+      expect(more.getByText('Remind before the start')).toBeInTheDocument()
+      expect(more.getByText('0 = no reminder. Anyone can turn reminders off in their profile.')).toBeInTheDocument()
+      const cells = more.getAllByRole('textbox').map((input) => input.getAttribute('aria-label'))
+      expect(cells.slice(0, 2)).toEqual(['Hold time', LEAD])
     })
 
     it.each([
@@ -730,6 +738,89 @@ describe('BookingRulesView', () => {
         expect(card('Check-in').queryByText(`Paired ${PAIRED_A}`)).not.toBeInTheDocument()
       })
       expect(card('Check-in').getByText(`Paired ${PAIRED_B}`)).toBeInTheDocument()
+    })
+  })
+
+  describe('"More rules" (plan §3)', () => {
+    const withTopUp = (topUpRule: BookingRulesDto['topUpRule']) => ({ ...jihRules([], []), topUpRule })
+
+    it('is collapsed at first, names the optional rules that are on, and opens with every rule there', async () => {
+      const { user } = renderRules(
+        rulesStore(withTopUp({ mode: 'first_booking', amountMinor: 60_000, available: true })),
+        'centre_admin',
+        'closed',
+      )
+      await page()
+
+      const toggle = screen.getByRole('button', { name: 'More rules' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByText('On: Credit before booking online, Repeat late cancellations')).toBeInTheDocument()
+      expect(screen.queryByRole('textbox', { name: 'Hold time' })).not.toBeInTheDocument()
+      // The essentials stay up front.
+      expect(screen.getByRole('region', { name: 'Pay later' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Where refunds go after a cancellation' })).toBeInTheDocument()
+
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      for (const name of ['Hold time', 'Reminder, hours before the start', 'Amount', 'Count', 'Period', 'Deposit'])
+        expect(cell(name)).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Several courts at once' })).toBeInTheDocument()
+      expect(window.localStorage.getItem(MORE_OPEN_KEY)).toBe('open')
+    })
+
+    it('says nothing is on while the optional rules are off', async () => {
+      renderRules(
+        rulesStore({
+          ...withTopUp({ mode: 'off', amountMinor: 0, available: true }),
+          lateCancel: { count: 0, periodDays: 90, depositMinor: 0 },
+        }),
+        'centre_admin',
+        'closed',
+      )
+      await page()
+      expect(screen.getByRole('button', { name: 'More rules' })).toBeInTheDocument()
+      expect(screen.queryByText(/^On:/)).not.toBeInTheDocument()
+    })
+
+    it('the top-up rule: a picked mode saves with the starting amount, the amount then saves on its own', async () => {
+      const store = rulesStore(withTopUp({ mode: 'off', amountMinor: 0, available: true }))
+      const { user } = renderRules(store)
+      await page()
+
+      expect(screen.getByText('Online booking needs no credit.')).toBeInTheDocument()
+      expect(cell('Amount')).toBeDisabled()
+      await user.click(screen.getByRole('button', { name: 'When: Off' }))
+      await user.click(screen.getByRole('option', { name: 'Before the first booking' }))
+      await waitFor(() => {
+        expect(store.saved.at(-1)?.topUpRule).toEqual({ mode: 'first_booking', amountMinor: 50_000 })
+      })
+      expect((cell('Amount') as HTMLInputElement).value.replace(/\s/g, ' ')).toBe('CZK 500')
+      expect(cell('Amount')).toBeEnabled()
+      expect(screen.getByText(/Anyone who has not booked yet must top up at least this amount/)).toBeInTheDocument()
+
+      await retype(user, cell('Amount'), '600')
+      await waitFor(() => {
+        expect(store.saved.at(-1)?.topUpRule).toEqual({ mode: 'first_booking', amountMinor: 60_000 })
+      })
+      expect(store.saved.at(-1)).toMatchObject({ holdMinutes: 15, lateCancel: { count: 2 } })
+    })
+
+    it('the top-up rule keeps 0 inline and unsaved while it is on', async () => {
+      const store = rulesStore(withTopUp({ mode: 'every_booking', amountMinor: 30_000, available: true }))
+      const { user } = renderRules(store)
+      await page()
+
+      await retype(user, cell('Amount'), '0')
+      expect(screen.getByText('A rule that is on needs an amount above zero.')).toBeInTheDocument()
+      expect(store.saved).toHaveLength(0)
+    })
+
+    it('has no top-up rule while Kredit is off', async () => {
+      renderRules(rulesStore(withTopUp({ mode: 'off', amountMinor: 0, available: false })))
+      await page()
+
+      expect(cell('Hold time')).toBeInTheDocument()
+      expect(screen.queryByText('Credit before booking online')).not.toBeInTheDocument()
     })
   })
 })

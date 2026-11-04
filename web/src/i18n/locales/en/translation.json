@@ -554,7 +554,9 @@
     "MODULE_CORE_REQUIRED": "Reservations, or Passes and memberships, must stay on.",
     "TEST_MONEY_VOID_FAILED": "The restore stopped: the test money couldn't be taken back.",
     "HOLD_LIMIT_REACHED": "You can't have more courts in progress at once. Finish or cancel your previous selection.",
-    "BOOKING_BLOCKED": "Online booking and purchases are paused for you right now. Please contact the reception."
+    "BOOKING_BLOCKED": "Online booking and purchases are paused for you right now. Please contact the reception.",
+    "BOOKING_BLOCKED_TOP_UP": "This centre asks for credit before booking online. Top it up, or book at the front desk.",
+    "TOP_UP_RULE_NEEDS_CREDIT": "This rule needs the Credit module."
   },
   "components": {
     "select": {
@@ -1343,7 +1345,8 @@
           "live_refunds_one": "{{count}} refund in progress",
           "live_refunds_other": "{{count}} refunds in progress",
           "unconfirmed_cards_one": "{{count}} unconfirmed benefit card",
-          "unconfirmed_cards_other": "{{count}} unconfirmed benefit cards"
+          "unconfirmed_cards_other": "{{count}} unconfirmed benefit cards",
+          "top_up_rule": "the centre asks for credit before booking"
         }
       }
     },
@@ -2254,6 +2257,26 @@
       "amount": "Enter an amount, for example 150.",
       "count": "Enter a whole number from 0 to 20.",
       "period": "Enter 1 to 365 days."
+    },
+    "more": {
+      "toggle": "More rules",
+      "on": "On: {{rules}}"
+    },
+    "topUp": {
+      "label": "Credit before booking online",
+      "caption": {
+        "off": "Online booking needs no credit.",
+        "first_booking": "Anyone who has not booked yet must top up at least this amount before their first online booking. Once is enough. The front desk can always book.",
+        "every_booking": "Every online booking needs at least this amount of credit. The front desk can always book."
+      },
+      "modeLabel": "When",
+      "mode": {
+        "off": "Off",
+        "first_booking": "Before the first booking",
+        "every_booking": "Before every booking"
+      },
+      "cellLabel": "Amount",
+      "amountRequired": "A rule that is on needs an amount above zero."
     }
   },
   "checkout": {
@@ -2689,7 +2712,11 @@
       "limit_one": "You have {{count}} late cancellation. For now, book at the front desk.",
       "limit_other": "You have {{count}} late cancellations. For now, book at the front desk.",
       "other": "Online booking is not possible right now. Please book at the front desk.",
-      "topUp": "Top up credit"
+      "topUp": "Top up credit",
+      "topUpFirst": "Before your first online booking, top up at least {{required}} of credit. {{missing}} to go.",
+      "topUpEvery": "Online booking needs at least {{required}} of credit. {{missing}} to go.",
+      "topUpAtDesk": "You can top up at the front desk.",
+      "bookAtDesk": "For now, book at the front desk."
     }
   },
   "customers": {
@@ -2996,6 +3023,15 @@
       "revoked": "Removed from {{name}}.",
       "blockedSales": "Online purchases are blocked.",
       "unblockedSales": "Online purchases are allowed again."
+    },
+    "topUpRule": {
+      "title": "Credit before booking online",
+      "first_booking": "Top up at least {{required}} before the first online booking · topped up {{current}}",
+      "every_booking": "At least {{required}} of credit · available {{current}}",
+      "hadBooking": "Has booked before, so the rule does not apply.",
+      "missing": "{{amount}} short online",
+      "met": "No limit online",
+      "deskNote": "The front desk can always book."
     }
   },
   "customersList": {
@@ -4411,7 +4447,8 @@
       "doneStatus": "Your credit is topped up. New balance {{balance}}.",
       "item": "Credit top-up",
       "notPosted": "We did not top up your credit. You can try again.",
-      "back": "Back to credit"
+      "back": "Back to credit",
+      "backToBooking": "Back to booking"
     },
     "online": "Online payment",
     "myPayments": "My payments",
