@@ -602,9 +602,12 @@ describe('The import tool has no route (data migration design §2.1, §17.3)', (
     try {
       const names = inventory(app).map(({ route }) => route)
       expect(names.length).toBeGreaterThan(0)
-      // A segment starting with "import" is the tool's; "imported" names an imported holding the desk ends (staff, audited).
+      // A segment starting with "import" is the tool's; "imported" names an imported holding the desk ends (staff, audited)
+      // or the imported documents listed beside the native ones (the customer's own, and staff on a customer's card).
       expect(names.filter((route) => /\/import(?!ed(\/|$))|prelive/i.test(route))).toEqual([])
       expect(names.filter((route) => /\/imported(\/|$)/.test(route))).toEqual([
+        'GET /customers/:customerId/billing-documents/imported',
+        'GET /me/billing-documents/imported',
         'GET /reception/vouchers/imported',
         'POST /reception/memberships/:membershipId/void/imported',
         'POST /reception/passes/:passId/void/imported',

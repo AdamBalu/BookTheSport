@@ -52,6 +52,8 @@ const SEARCH_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     'deleted_at',
     'email_normalized',
     'id',
+    // The source's last visit, shown beside the bookings' one in the list and the hits (migration 20261103140200).
+    'imported_last_visit_at',
     'merged_into_id',
     'phone_e164',
   ],
