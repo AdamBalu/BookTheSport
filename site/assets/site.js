@@ -104,7 +104,9 @@
     })
   })
 
-  // The booking story: the step in view (desktop) or swiped to (phone) drives the phone's screen.
+  // The booking story. One rule picks the step: on a wide screen the step whose centre is nearest the middle of the
+  // viewport, on a phone the slide in view. It is recomputed on every scroll frame and the screen always shows that
+  // step, so fast or backward scrolling, jumps and clicks can never leave it showing another.
   document.querySelectorAll('[data-journey]').forEach((journey) => {
     const wide = window.matchMedia('(min-width: 960px)')
     const screen = journey.querySelector('.j-screen')
@@ -142,23 +144,43 @@
       counting = window.requestAnimationFrame(tick)
     }
 
-    const show = (index) => {
-      if (index === active || index < 0 || index >= steps.length) return
-      screen?.style.setProperty('--dx', index > active ? '28px' : '-28px')
-      shots.forEach((shot) => {
-        const step = Number(shot.dataset.step)
-        shot.classList.remove('was-on')
-        if (step === active) {
-          shot.classList.remove('is-on')
-          shot.classList.add('was-on')
-          shot.setAttribute('aria-hidden', 'true')
+    const current = () => {
+      if (!wide.matches) {
+        if (!list) return 0
+        return Math.min(steps.length - 1, Math.max(0, Math.round(list.scrollLeft / Math.max(1, list.clientWidth))))
+      }
+      const middle = window.innerHeight / 2
+      let best = 0
+      let distance = Infinity
+      steps.forEach((step, i) => {
+        const box = step.getBoundingClientRect()
+        const d = Math.abs(box.top + box.height / 2 - middle)
+        if (d < distance) {
+          distance = d
+          best = i
         }
       })
+      return best
+    }
+
+    // Every shot's state follows from (index, previous) alone, so a frame never inherits a half-finished switch.
+    const render = (index) => {
+      if (index === active) return
+      const previous = active
+      active = index
+      screen?.style.setProperty('--dx', index > previous ? '28px' : '-28px')
       shots.forEach((shot) => {
-        if (Number(shot.dataset.step) !== index) return
-        void shot.offsetWidth
-        shot.classList.add('is-on')
-        shot.removeAttribute('aria-hidden')
+        const step = Number(shot.dataset.step)
+        shot.classList.toggle('was-on', step === previous)
+        if (step === index) {
+          shot.classList.remove('is-on')
+          void shot.offsetWidth
+          shot.classList.add('is-on')
+          shot.removeAttribute('aria-hidden')
+        } else {
+          shot.classList.remove('is-on')
+          shot.setAttribute('aria-hidden', 'true')
+        }
       })
       marks.forEach((mark) => mark.classList.toggle('is-on', Number(mark.dataset.step) === index))
       steps.forEach((step, i) => step.classList.toggle('is-on', i === index))
@@ -167,55 +189,48 @@
         else go.removeAttribute('aria-current')
       })
       progress?.style.setProperty('--progress', String((index + 1) / steps.length))
-      active = index
       if (index === steps.length - 1) countUp()
     }
 
+    let frame = 0
+    const update = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        render(current())
+      })
+    }
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    list?.addEventListener('scroll', update, { passive: true })
+    wide.addEventListener('change', update)
     marks.forEach((mark) => mark.classList.toggle('is-on', mark.dataset.step === '0'))
+    update()
 
     const go = (index) => {
       const step = steps[index]
       if (!step) return
-      if (wide.matches) {
-        step.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'center' })
-      } else if (list) {
-        list.scrollTo({ left: index * list.clientWidth, behavior: still.matches ? 'auto' : 'smooth' })
-      }
-      show(index)
+      const behavior = still.matches ? 'auto' : 'smooth'
+      if (wide.matches) step.scrollIntoView({ behavior, block: 'center' })
+      else list?.scrollTo({ left: index * list.clientWidth, behavior })
     }
     goes.forEach((button) => button.addEventListener('click', () => go(Number(button.dataset.go))))
 
-    if ('IntersectionObserver' in window) {
-      const middle = new IntersectionObserver(
-        (entries) => {
-          if (!wide.matches) return
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) show(Number(entry.target.dataset.step))
-          })
-        },
-        { rootMargin: '-45% 0px -45% 0px' },
-      )
-      steps.forEach((step) => middle.observe(step))
-    }
-
-    let settle = 0
-    list?.addEventListener('scroll', () => {
-      if (wide.matches) return
-      window.clearTimeout(settle)
-      settle = window.setTimeout(() => show(Math.round(list.scrollLeft / Math.max(1, list.clientWidth))), 60)
-    })
-
     // A swipe on the phone itself turns the page of the story, as it would in the app.
-    let startX = null
     const phone = journey.querySelector('.j-phone')
+    let startX = null
     phone?.addEventListener('pointerdown', (event) => {
       startX = event.clientX
+      phone.setPointerCapture(event.pointerId)
     })
     phone?.addEventListener('pointerup', (event) => {
       if (startX === null) return
       const dx = event.clientX - startX
       startX = null
-      if (Math.abs(dx) > 40) go(active + (dx < 0 ? 1 : -1))
+      if (Math.abs(dx) > 40) go(Math.min(steps.length - 1, Math.max(0, current() + (dx < 0 ? 1 : -1))))
+    })
+    phone?.addEventListener('pointercancel', () => {
+      startX = null
     })
   })
 

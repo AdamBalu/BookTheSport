@@ -377,19 +377,30 @@ a {
   z-index: 0;
   left: -14%;
   right: -14%;
-  top: -6%;
-  bottom: -2%;
+  top: var(--court-top, 30%);
+  bottom: var(--court-bottom, -8%);
   color: var(--court-line);
   pointer-events: none;
-  perspective: 55cqw;
+  perspective: var(--court-perspective, 55cqw);
   perspective-origin: 50% 0%;
+  /* The floor shows only under the desktop shot and left of the phone: a slanted line that went behind a shot and
+     came out on its other side would look broken (the Poggendorff illusion), so no line is seen on both sides of one.
+     The same mask fades the floor out before the hero's lower edge, so the light's glow never meets a hard cut. */
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent var(--court-fade-from, 52%), #000 var(--court-fade-to, 70%), #000 84%, transparent 100%),
+    linear-gradient(to right, #000 52%, transparent 64%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent var(--court-fade-from, 52%), #000 var(--court-fade-to, 70%), #000 84%, transparent 100%),
+    linear-gradient(to right, #000 52%, transparent 64%);
+  mask-composite: intersect;
 }
 .court-floor {
   position: absolute;
-  left: -4%;
-  right: -4%;
+  left: -112%;
+  right: -112%;
   bottom: 0;
-  aspect-ratio: 600 / 1300;
+  aspect-ratio: 1800 / 1300;
   transform-origin: 50% 100%;
   transform: rotateX(77deg);
   transform-style: preserve-3d;
@@ -403,10 +414,9 @@ a {
 }
 .court-net {
   position: absolute;
-  left: -2%;
-  right: -2%;
   top: 50%;
   height: 3.6%;
+  max-width: none;
   transform-origin: 50% 0%;
   transform: rotateX(-90deg);
   border-top: 2px solid currentColor;
@@ -442,19 +452,19 @@ a {
 }
 @keyframes court-run {
   0% {
-    transform: translate(3.33%, 1.54%);
+    transform: translate(34.44%, 1.54%);
   }
   15.4% {
-    transform: translate(96.67%, 1.54%);
+    transform: translate(65.56%, 1.54%);
   }
   50% {
-    transform: translate(96.67%, 98.46%);
+    transform: translate(65.56%, 98.46%);
   }
   65.4% {
-    transform: translate(3.33%, 98.46%);
+    transform: translate(34.44%, 98.46%);
   }
   100% {
-    transform: translate(3.33%, 1.54%);
+    transform: translate(34.44%, 1.54%);
   }
 }
 .shot {
@@ -747,6 +757,8 @@ figcaption {
   --dx: 28px;
 }
 .j-shot {
+  -webkit-user-drag: none;
+  user-select: none;
   position: absolute;
   inset: 0;
   width: 100%;
