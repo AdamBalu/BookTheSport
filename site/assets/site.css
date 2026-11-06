@@ -388,6 +388,52 @@ a {
   }
 }
 
+/* Simple, fast, secure: the fourth wave under the heading. One strong word each, one true line under it. */
+.promise {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  margin: 0 0 36px;
+  padding: 0;
+  list-style: none;
+}
+.promise li {
+  display: grid;
+  gap: 2px;
+  padding-left: 16px;
+  box-shadow: inset 2px 0 0 var(--accent);
+  animation: rise var(--enter) var(--ease) both;
+}
+.promise li:nth-child(1) {
+  animation-delay: 1380ms;
+}
+.promise li:nth-child(2) {
+  animation-delay: 1425ms;
+}
+.promise li:nth-child(3) {
+  animation-delay: 1470ms;
+}
+.promise strong {
+  font-size: clamp(1.375rem, 1.1rem + 1.1vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--accent);
+}
+.promise span {
+  color: var(--muted);
+  font-size: 0.975rem;
+  line-height: 1.45;
+  max-width: 34ch;
+}
+@media (min-width: 640px) {
+  .promise {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+
 /* The wordmark: "Book" and "Sport" at full weight, a small muted "a" on the baseline between them. */
 .wm {
   white-space: nowrap;
