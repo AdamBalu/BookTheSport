@@ -55,7 +55,7 @@
 </div>
 <div class="bts-page bts-header-${header}">
     <header class="bts-topbar">
-        <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name>${msg("btsBrand")}</span></span>
+        <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name><span class="bts-visually-hidden">${msg("btsBrand")}</span><span class="bts-wordmark" aria-hidden="true">${msg("btsBrandFirst")}<span class="bts-wordmark-quiet">${msg("btsBrandMiddle")}</span>${msg("btsBrandLast")}</span></span></span>
     </header>
     <main class="bts-main">
         <div class="bts-appbar">
@@ -65,7 +65,7 @@
                 </a>
             </#if>
             <#if header = "plain">
-                <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name>${msg("btsBrand")}</span></span>
+                <span class="bts-logo"><i aria-hidden="true" data-bts-centre-logo="sm">${msg("btsBrandInitials")}</i><span data-bts-centre-name><span class="bts-visually-hidden">${msg("btsBrand")}</span><span class="bts-wordmark" aria-hidden="true">${msg("btsBrandFirst")}<span class="bts-wordmark-quiet">${msg("btsBrandMiddle")}</span>${msg("btsBrandLast")}</span></span></span>
             </#if>
         </div>
         <div class="bts-card">

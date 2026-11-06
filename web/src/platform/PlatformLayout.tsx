@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { useAuthActions } from 'src/auth/useAuthActions'
+import { BrandWordmark } from 'src/components/BrandWordmark'
 import { Mark, Name } from 'src/components/CentreLogo.styles'
 import { BuildingIcon, ShieldIcon } from 'src/components/icons/icons'
 import { ShellOutlet } from 'src/components/ShellOutlet'
@@ -24,7 +25,9 @@ export const PlatformLayout = () => {
       <Sidebar>
         <BrandLogo>
           <Mark aria-hidden>{t('platform.brandMark')}</Mark>
-          <Name>{t('platform.brand')}</Name>
+          <Name>
+            <BrandWordmark name={t('platform.brand')} />
+          </Name>
         </BrandLogo>
         <SideNav aria-label={t('platform.nav.label')}>
           <SideNavLink to={PLATFORM_CENTRES_ROUTE}>

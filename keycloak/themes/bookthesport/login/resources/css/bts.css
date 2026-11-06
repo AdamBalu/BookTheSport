@@ -963,6 +963,18 @@ input {
   white-space: nowrap;
 }
 
+/* The product's wordmark: "Book" and "Sport" at the logo's weight, a small quiet "a" between them. */
+.bts-wordmark {
+  white-space: nowrap;
+}
+
+.bts-wordmark-quiet {
+  margin: 0 0.12em 0 0.1em;
+  font-size: 0.62em;
+  font-weight: 500;
+  color: var(--bts-text-muted);
+}
+
 .bts-logo i {
   width: 32px;
   height: 32px;
