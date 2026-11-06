@@ -1,4 +1,4 @@
-# How to test BookTheSport yourself
+# How to test Book a Sport yourself
 
 This guide covers the copy that runs on your machine, which I keep refreshed as features land. It lists only what is built. When something new is ready to try, it gets a section here.
 
@@ -65,7 +65,7 @@ This guide covers the copy that runs on your machine, which I keep refreshed as 
 Deleting is final until `cd api && npm run seed` puts the seeded people back. A seed run cannot bring back a sign-in, so try "Smazat všude" only with an account you register yourself, never with a `test-*` account.
 
 - [ ] **The section:** "Stáhnout moje data", "Odhlásit se", then "Smazat účet v tomto centru" and "Smazat všude" in red, and a caption saying what stays. Nothing mentions paying online or credit.
-- [ ] **The copy:** as `test-customer-erase`, "Stáhnout moje data" shows a loader in the row and saves `bookthesport-data-jih.json`. It holds this centre's data only: search it for "Sever" and find nothing.
+- [ ] **The copy:** as `test-customer-erase`, "Stáhnout moje data" shows a loader in the row and saves `book-a-sport-data-jih.json`. It holds this centre's data only: search it for "Sever" and find nothing.
 - [ ] **Blocked:** "Smazat účet v tomto centru" names the upcoming booking with a "Moje rezervace" link and the fee as "300 Kč", and "Smazat" stays off. "Přihlášení zůstane, protože máte profil i v jiném centru." On a phone this is a bottom sheet.
 - [ ] **Blocked by credit** (`test-customer`, "Smazat účet v tomto centru", without confirming): "Máte kredit 1 240 Kč. Nejdřív ho vyčerpejte, nebo se domluvte s recepcí." and "Smazat" stays off. With payout on (`PATCH /credit-settings`) the sentence ends "nebo si ho nechte vyplatit na recepci."
 - [ ] **Blocked elsewhere:** "Smazat všude" lists both centres; Sportcentrum Sever shows its booking by name, with no link. "Dokud to nevyřešíte, nesmažeme nic."

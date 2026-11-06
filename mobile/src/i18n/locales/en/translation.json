@@ -1,10 +1,10 @@
 {
   "app": {
-    "title": "BookTheSport"
+    "title": "Book a Sport"
   },
   "auth": {
     "login": {
-      "title": "Sign in to BookTheSport",
+      "title": "Sign in to Book a Sport",
       "signIn": "Sign in",
       "failed": "Sign-in failed. Try again."
     },

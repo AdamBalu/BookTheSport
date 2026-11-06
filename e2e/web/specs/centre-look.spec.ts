@@ -33,7 +33,7 @@ const VIEWPORTS = [
 const KEYCLOAK_AUTH = 'http://localhost:8180/realms/bookthesport/protocol/openid-connect/auth'
 
 // The base design (docs/design-language.md §7), what a page without a centre shows.
-const BASE = { accent: '#0F7C6E', canvas: 'rgb(247, 249, 251)', name: 'BookTheSport' }
+const BASE = { accent: '#0F7C6E', canvas: 'rgb(247, 249, 251)', name: 'Book a Sport' }
 
 type Scheme = { accent: string; onAccent: string; accentInk: string }
 type CentreContext = {

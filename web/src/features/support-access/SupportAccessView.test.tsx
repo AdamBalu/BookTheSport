@@ -31,7 +31,7 @@ const element = (node: Element | null | undefined) => {
   return node
 }
 
-const card = async (name: string, suffix = 'BookTheSport support') =>
+const card = async (name: string, suffix = 'Book a Sport support') =>
   element((await screen.findByRole('heading', { name: `${name} · ${suffix}` })).closest('.MuiCard-root'))
 
 describe('SupportAccessView', () => {
@@ -41,14 +41,14 @@ describe('SupportAccessView', () => {
     await act(() => getI18n().changeLanguage('cs'))
     renderView()
 
-    const pending = await card('Jana Svobodová', 'podpora BookTheSport')
+    const pending = await card('Jana Svobodová', 'podpora Book a Sport')
     expect(within(pending).getByText('jana.svobodova@bookthesport.test · žádost dnes 9:40')).toBeInTheDocument()
     expect(within(pending).getByText('Čeká na schválení')).toBeInTheDocument()
     expect(within(pending).getByText(`„${pendingGrant.reason}“`)).toBeInTheDocument()
     expect(within(pending).getByRole('radio', { name: '24 h' })).toHaveAttribute('aria-checked', 'true')
     expect(within(pending).getByText('Bez odpovědi žádost po 24 hodinách propadne.')).toBeInTheDocument()
 
-    const active = await card('Lukáš Horák', 'podpora BookTheSport')
+    const active = await card('Lukáš Horák', 'podpora Book a Sport')
     expect(within(active).getByText('lukas.horak@bookthesport.test · schváleno · Martin S.')).toBeInTheDocument()
     expect(within(active).getByText('Platí do 1. 11. 14:00')).toBeInTheDocument()
     expect(within(active).getByRole('button', { name: 'Zrušit přístup' })).toBeInTheDocument()

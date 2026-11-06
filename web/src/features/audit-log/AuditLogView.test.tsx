@@ -74,7 +74,7 @@ describe('AuditLogView', () => {
     expect((await rowOf('Prominutí poplatku')).getByText('150 Kč')).toBeInTheDocument()
     expect((await rowOf('Změna člena personálu')).getByText('Role: Recepce → Správce centra')).toBeInTheDocument()
 
-    const support = await rowOf('Podpora BookTheSport')
+    const support = await rowOf('Podpora Book a Sport')
     expect(support.getByText('Zobrazení karty zákazníka')).toBeInTheDocument()
     expect(support.getByText('Přístup podpory')).toBeInTheDocument()
 

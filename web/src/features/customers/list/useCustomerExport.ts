@@ -23,7 +23,7 @@ export const useCustomerExport = (groupId: string | null) => {
     setExporting(true)
     try {
       const body = groupId === null ? {} : { groupId }
-      const file = await downloadPostedFile(EXPORT_PATH, body, `bookthesport-customers-${slug}.csv`)
+      const file = await downloadPostedFile(EXPORT_PATH, body, `book-a-sport-customers-${slug}.csv`)
       enqueueSnackbar(t('customers.export.done', { count: csvRowCount(await file.text()) }), { variant: 'success' })
       void queryClient.invalidateQueries({ queryKey: getAuditLogGetAllQueryKey() })
     } catch {

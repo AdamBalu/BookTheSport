@@ -405,7 +405,7 @@
     "CENTRE_SLUG_TAKEN": "Tuto subdoménu už má jiné centrum.",
     "CENTRE_SLUG_RESERVED": "Tuto subdoménu použít nelze, je vyhrazená.",
     "CENTRE_DOMAIN_TAKEN": "Tuto doménu už má jiné centrum.",
-    "CENTRE_DOMAIN_NOT_ALLOWED": "Tuto doménu použít nelze. Zadejte vlastní doménu centra mimo adresy BookTheSport.",
+    "CENTRE_DOMAIN_NOT_ALLOWED": "Tuto doménu použít nelze. Zadejte vlastní doménu centra mimo adresy Book a Sport.",
     "CENTRE_SUSPENDED": "Centrum je pozastavené.",
     "MODULE_OFF": "Tohle v tomto centru není k dispozici.",
     "ENTRY_NOT_UNDOABLE": "Vstup z jiného dne může opravit správce.",
@@ -1265,8 +1265,8 @@
     "captionDesk": "Prodávají se na recepci"
   },
   "platform": {
-    "brand": "BookTheSport",
-    "brandMark": "BT",
+    "brand": "Book a Sport",
+    "brandMark": "BS",
     "role": "Správce platformy",
     "nav": {
       "label": "Navigace platformy",
@@ -3304,7 +3304,7 @@
     "shown_other": "{{shown}} z {{count}} záznamů",
     "actor": {
       "deleted": "Smazaný účet",
-      "platform_admin": "Podpora BookTheSport",
+      "platform_admin": "Podpora Book a Sport",
       "system": "Systém",
       "import": "Import",
       "customer": "Zákazník"
@@ -3682,14 +3682,14 @@
   },
   "supportAccess": {
     "title": "Přístup podpory",
-    "subtitle": "Podpora BookTheSport vidí vaše zákazníky jen s vaším souhlasem a jen pro čtení",
+    "subtitle": "Podpora Book a Sport vidí vaše zákazníky jen s vaším souhlasem a jen pro čtení",
     "pending": {
       "label": "Čeká na vás"
     },
     "active": {
       "label": "Aktivní přístup"
     },
-    "grantee": "{{name}} · podpora BookTheSport",
+    "grantee": "{{name}} · podpora Book a Sport",
     "deletedAccount": "Smazaný účet",
     "requested": "žádost {{when}}",
     "approved": "schváleno",
@@ -3744,7 +3744,7 @@
     }
   },
   "supportSession": {
-    "role": "Podpora BookTheSport",
+    "role": "Podpora Book a Sport",
     "banner": {
       "title": "Přístup podpory",
       "rest": " · jen čtení · do {{until}}"

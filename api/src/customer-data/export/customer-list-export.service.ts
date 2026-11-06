@@ -129,7 +129,7 @@ export class CustomerListExportService {
     })
     return new StreamableFile(Buffer.from(csvFile(cells), 'utf8'), {
       type: CSV_TYPE,
-      disposition: `attachment; filename="bookthesport-customers-${centre.slug}.csv"`,
+      disposition: `attachment; filename="book-a-sport-customers-${centre.slug}.csv"`,
     })
   }
 

@@ -440,7 +440,7 @@ describe('Personal data export', () => {
     it('answers an attachment that is never stored, in the pinned format', async () => {
       const res = await exportOwn().expect(200)
       expect(res.headers['content-type']).toBe('application/json')
-      expect(res.headers['content-disposition']).toBe('attachment; filename="bookthesport-data-jih.json"')
+      expect(res.headers['content-disposition']).toBe('attachment; filename="book-a-sport-data-jih.json"')
       expect(res.headers['cache-control']).toBe('no-store')
       const file = copyOf(res)
       expect(Object.keys(file)).toEqual([
@@ -688,7 +688,7 @@ describe('Personal data export', () => {
   describe('[POST] /customers/:customerId/data-export', () => {
     it('gives the centre admin the same file with no account', async () => {
       const res = await exportAs('test-centre-admin').expect(200)
-      expect(res.headers['content-disposition']).toBe('attachment; filename="bookthesport-data-jih.json"')
+      expect(res.headers['content-disposition']).toBe('attachment; filename="book-a-sport-data-jih.json"')
       expect(res.headers['cache-control']).toBe('no-store')
       const file = copyOf(res)
       expect(file.account).toBeNull()

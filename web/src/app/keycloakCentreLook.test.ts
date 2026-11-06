@@ -19,10 +19,10 @@ const PENDING = 'bts-look-pending'
 
 // The slots of template.ftl that centre-look.js fills.
 const TEMPLATE_BODY = `
-  <span class="bts-logo"><i data-bts-centre-logo="sm">BTS</i><span data-bts-centre-name>BookTheSport</span></span>
+  <span class="bts-logo"><i data-bts-centre-logo="sm">BTS</i><span data-bts-centre-name>Book a Sport</span></span>
   <span class="bts-logo-lg" data-bts-centre-logo="lg">BTS</span>
   <h1 class="bts-title">Přihlášení</h1>
-  <p class="bts-cap" data-bts-centre-name>BookTheSport</p>`
+  <p class="bts-cap" data-bts-centre-name>Book a Sport</p>`
 
 const palette = {
   accent: '#F5D547',
@@ -156,7 +156,7 @@ const expectNoCentreLook = (storedOrigin: string | null = null) => {
 const expectBaseDesign = (errors: string[]) => {
   expect(root().getAttribute('style')).toBeNull()
   expect(root().getAttribute('data-bts-font-pair')).toBeNull()
-  expect(names()).toEqual(['BookTheSport', 'BookTheSport'])
+  expect(names()).toEqual(['Book a Sport', 'Book a Sport'])
   expect(document.querySelector('[data-bts-centre-logo="lg"]')?.textContent).toBe('BTS')
   expect(errors).toEqual([])
 }
@@ -514,7 +514,7 @@ describe('centre-look.js (Keycloak theme)', () => {
       runScript(() => new Promise<Response>(() => undefined))
       vi.advanceTimersByTime(1500)
       expect(isPending()).toBe(false)
-      expect(names()).toEqual(['BookTheSport', 'BookTheSport'])
+      expect(names()).toEqual(['Book a Sport', 'Book a Sport'])
 
       readyState.mockReturnValue('interactive')
       document.dispatchEvent(new Event('DOMContentLoaded'))

@@ -402,7 +402,7 @@
     "CENTRE_SLUG_TAKEN": "Another centre already has this subdomain.",
     "CENTRE_SLUG_RESERVED": "This subdomain is reserved and cannot be used.",
     "CENTRE_DOMAIN_TAKEN": "Another centre already has this domain.",
-    "CENTRE_DOMAIN_NOT_ALLOWED": "This domain cannot be used. Enter the centre's own domain, outside the BookTheSport addresses.",
+    "CENTRE_DOMAIN_NOT_ALLOWED": "This domain cannot be used. Enter the centre's own domain, outside the Book a Sport addresses.",
     "CENTRE_SUSPENDED": "The centre is suspended.",
     "MODULE_OFF": "This isn't available at this centre.",
     "ENTRY_NOT_UNDOABLE": "An entry from another day can be corrected by an admin.",
@@ -1236,8 +1236,8 @@
     "captionDesk": "Sold at reception"
   },
   "platform": {
-    "brand": "BookTheSport",
-    "brandMark": "BT",
+    "brand": "Book a Sport",
+    "brandMark": "BS",
     "role": "Platform administrator",
     "nav": {
       "label": "Platform navigation",
@@ -3173,7 +3173,7 @@
     "shown_other": "{{shown}} of {{count}} records",
     "actor": {
       "deleted": "Deleted account",
-      "platform_admin": "BookTheSport support",
+      "platform_admin": "Book a Sport support",
       "system": "System",
       "import": "Import",
       "customer": "Customer"
@@ -3549,14 +3549,14 @@
   },
   "supportAccess": {
     "title": "Support access",
-    "subtitle": "BookTheSport support sees your customers only with your consent and read-only",
+    "subtitle": "Book a Sport support sees your customers only with your consent and read-only",
     "pending": {
       "label": "Waiting for you"
     },
     "active": {
       "label": "Active access"
     },
-    "grantee": "{{name}} · BookTheSport support",
+    "grantee": "{{name}} · Book a Sport support",
     "deletedAccount": "Deleted account",
     "requested": "requested {{when}}",
     "approved": "approved",
@@ -3611,7 +3611,7 @@
     }
   },
   "supportSession": {
-    "role": "BookTheSport support",
+    "role": "Book a Sport support",
     "banner": {
       "title": "Support access",
       "rest": " · read-only · until {{until}}"

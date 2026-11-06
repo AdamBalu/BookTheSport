@@ -14,7 +14,7 @@ export const useCustomerDataDownload = (customerId: string) => {
   const { slug } = useCentre()
   return async () => {
     try {
-      await downloadPostedFile(`/customers/${customerId}/data-export`, undefined, `bookthesport-data-${slug}.json`)
+      await downloadPostedFile(`/customers/${customerId}/data-export`, undefined, `book-a-sport-data-${slug}.json`)
       enqueueSnackbar(t('customers.export.customerDone'), { variant: 'success' })
       void queryClient.invalidateQueries({ queryKey: getAuditLogGetAllQueryKey() })
     } catch {

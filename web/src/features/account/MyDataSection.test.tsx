@@ -112,7 +112,7 @@ describe('MyDataSection', () => {
     open()
 
     await waitFor(() => {
-      expect(saved).toBe('bookthesport-data-jih.json')
+      expect(saved).toBe('book-a-sport-data-jih.json')
     })
     await waitFor(() => {
       expect(row).toHaveAttribute('aria-busy', 'false')

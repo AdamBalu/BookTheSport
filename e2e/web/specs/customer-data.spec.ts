@@ -88,7 +88,7 @@ test.describe('Moje data', () => {
     await expect(page.getByRole('heading', { name: 'Moje data' })).toBeVisible()
 
     const [download] = await Promise.all([page.waitForEvent('download'), myDataRow(page, 'Stáhnout moje data').click()])
-    expect(download.suggestedFilename()).toBe('bookthesport-data-jih.json')
+    expect(download.suggestedFilename()).toBe('book-a-sport-data-jih.json')
     const body = (await readDownload(download)).toString('utf8')
     const copy = JSON.parse(body) as Record<string, unknown[]> & {
       format: string
@@ -418,7 +418,7 @@ test.describe('Staff exports (XC-16, XC-3)', () => {
     const button = page.getByRole('button', { name: 'Exportovat' })
     await expectMinTarget(button)
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
-    expect(download.suggestedFilename()).toBe('bookthesport-customers-jih.csv')
+    expect(download.suggestedFilename()).toBe('book-a-sport-customers-jih.csv')
     const bytes = await readDownload(download)
     expect(bytes.subarray(0, 3).toString('hex'), 'UTF-8 BOM').toBe('efbbbf')
     const rows = csvRows(bytes.toString('utf8'))

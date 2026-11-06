@@ -1,6 +1,6 @@
 {
   "realm": "bookthesport",
-  "displayName": "BookTheSport (local dev)",
+  "displayName": "Book a Sport (local dev)",
   "loginTheme": "bookthesport",
   "emailTheme": "bookthesport",
   "attributes": {
@@ -59,7 +59,7 @@
     "host": "mailpit",
     "port": "1025",
     "from": "no-reply@bookthesport.test",
-    "fromDisplayName": "BookTheSport"
+    "fromDisplayName": "Book a Sport"
   },
   "browserFlow": "bts browser",
   "directGrantFlow": "bts direct grant",
@@ -95,7 +95,7 @@
     {
       "id": "2acc0c5b-f025-4d5e-8b2f-cb5abb0fd9da",
       "clientId": "bookthesport-web",
-      "name": "BookTheSport web (local dev)",
+      "name": "Book a Sport web (local dev)",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -156,7 +156,7 @@
     },
     {
       "clientId": "bookthesport-mobile",
-      "name": "BookTheSport mobile (local dev)",
+      "name": "Book a Sport mobile (local dev)",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -204,7 +204,7 @@
     },
     {
       "clientId": "bookthesport-api-admin",
-      "name": "BookTheSport api - Keycloak admin (local dev)",
+      "name": "Book a Sport api - Keycloak admin (local dev)",
       "enabled": true,
       "publicClient": false,
       "protocol": "openid-connect",
