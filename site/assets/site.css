@@ -30,7 +30,6 @@
   --accent: #0f7c6e;
   --on-accent: #ffffff;
   --accent-tint: #eef7f5;
-  --court-line: rgba(15, 124, 110, 0.3);
   --shot-edge: rgba(20, 32, 43, 0.1);
   --shadow-raised: 0 18px 40px -18px rgba(20, 32, 43, 0.45);
   --ink: #14202b;
@@ -60,7 +59,6 @@
     --accent: #35b3a1;
     --on-accent: #06201c;
     --accent-tint: #13302d;
-    --court-line: rgba(53, 179, 161, 0.32);
     --shot-edge: rgba(255, 255, 255, 0.1);
     --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
     --ink: #17202a;
@@ -79,7 +77,6 @@
   --accent: #35b3a1;
   --on-accent: #06201c;
   --accent-tint: #13302d;
-  --court-line: rgba(53, 179, 161, 0.32);
   --shot-edge: rgba(255, 255, 255, 0.1);
   --shadow-raised: 0 18px 40px -14px rgba(0, 0, 0, 0.65);
   --ink: #17202a;
@@ -331,9 +328,8 @@ a {
 /* Hero */
 
 .hero {
-  --hero-pad-bottom: 56px;
   position: relative;
-  padding: 28px 0 var(--hero-pad-bottom);
+  padding: 28px 0 56px;
   overflow: hidden;
 }
 .hero-text {
@@ -341,12 +337,12 @@ a {
   z-index: 1;
 }
 
-/* "Book → a → Sport": three waves, each word rising out of its own line while the arrows draw the way on. */
+/* "Book a Sport": three waves, each word rising out of its own line; the "a" is the wordmark's small quiet one. */
 .brandline {
   position: relative;
   z-index: 1;
   margin: 0 0 22px;
-  font-size: clamp(2.25rem, 11.6vw, 8.75rem);
+  font-size: clamp(3rem, 15vw, 9.5rem);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.05em;
@@ -354,8 +350,7 @@ a {
 }
 .bl {
   display: inline-flex;
-  align-items: center;
-  gap: 0.16em;
+  align-items: baseline;
 }
 .bl-word {
   display: inline-block;
@@ -367,14 +362,21 @@ a {
   display: inline-block;
   animation: bl-rise 820ms var(--ease) both;
 }
+.bl-2 {
+  margin: 0 0.1em 0 0.08em;
+  font-size: 0.6em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--muted);
+}
 .bl-1 > span {
   animation-delay: 120ms;
 }
 .bl-2 > span {
-  animation-delay: 620ms;
+  animation-delay: 560ms;
 }
 .bl-3 > span {
-  animation-delay: 1120ms;
+  animation-delay: 1000ms;
 }
 @keyframes bl-rise {
   from {
@@ -385,33 +387,18 @@ a {
     opacity: 1;
   }
 }
-.bl-arrow {
-  width: 0.78em;
-  height: 0.32em;
-  color: var(--accent);
-  overflow: visible;
+
+/* The wordmark: "Book" and "Sport" at full weight, a small muted "a" on the baseline between them. */
+.wm {
+  white-space: nowrap;
 }
-.bl-arrow path {
-  stroke-dasharray: 1;
-  animation: bl-draw 420ms var(--ease) both;
+.wm-a {
+  margin: 0 0.12em 0 0.1em;
+  font-size: 0.62em;
+  font-weight: 600;
+  color: var(--muted);
 }
-.bl-a1 .bl-shaft {
-  animation-delay: 400ms;
-}
-.bl-a1 .bl-head {
-  animation-delay: 560ms;
-}
-.bl-a2 .bl-shaft {
-  animation-delay: 900ms;
-}
-.bl-a2 .bl-head {
-  animation-delay: 1060ms;
-}
-@keyframes bl-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
+
 .hero h1 {
   margin: 0;
   max-width: 18ch;
@@ -436,119 +423,8 @@ a {
 }
 .stage {
   position: relative;
-  margin-top: 16%;
+  margin-top: 44px;
   padding-bottom: 12%;
-}
-/* One wide tennis court passing under the shots, seen from behind its near baseline: the near baseline lies below
-   the shots, the net and the far baseline above them. Its box spans the whole width of the page and reaches the
-   hero's lower edge, and every edge of that box fades the floor out softly, so nothing ends in a cut. Geometry is in
-   units of the stage's width, so it keeps its shape at any size. Transforms only. */
-.stage {
-  container-type: inline-size;
-}
-.court {
-  position: absolute;
-  z-index: 0;
-  left: calc(50% - 50vw);
-  width: 100vw;
-  top: -26cqw;
-  bottom: calc(-1 * var(--hero-pad-bottom));
-  color: var(--court-line);
-  pointer-events: none;
-  perspective: 98cqw;
-  perspective-origin: 50% 16cqw;
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 14%, #000 93%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 14%, #000 93%, transparent 100%);
-  mask-composite: intersect;
-}
-.court-floor {
-  position: absolute;
-  left: calc(50% - 143cqw);
-  width: 286cqw;
-  bottom: 3cqw;
-  aspect-ratio: 600 / 1300;
-  transform-origin: 50% 100%;
-  transform: rotateX(76deg);
-  transform-style: preserve-3d;
-}
-.court-floor svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.court-net {
-  position: absolute;
-  left: -3%;
-  right: -3%;
-  top: 50%;
-  height: 3.8%;
-  transform-origin: 50% 0%;
-  transform: rotateX(-90deg);
-  border-top: 3px solid currentColor;
-  background:
-    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 12px),
-    repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 12px);
-  background-clip: padding-box;
-}
-.court-net span {
-  position: absolute;
-  bottom: 0;
-  width: 3px;
-  height: calc(100% + 6px);
-  background: currentColor;
-}
-.court-net span:first-child {
-  left: 0;
-}
-.court-net span:last-child {
-  right: 0;
-}
-.court-run {
-  position: absolute;
-  inset: 0;
-  animation: court-run 30s linear infinite;
-}
-.court-light {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--glow, 22vw);
-  height: var(--glow, 22vw);
-  margin: calc(var(--glow, 22vw) / -2) 0 0 calc(var(--glow, 22vw) / -2);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    var(--accent) 0 2.4%,
-    color-mix(in srgb, var(--accent) 55%, transparent) 4%,
-    color-mix(in srgb, var(--accent) 16%, transparent) 14%,
-    color-mix(in srgb, var(--accent) 6%, transparent) 34%,
-    transparent 68%
-  );
-  opacity: 0.7;
-}
-@keyframes court-run {
-  0% {
-    transform: translate(3.33%, 1.54%);
-  }
-  15.4% {
-    transform: translate(96.67%, 1.54%);
-  }
-  50% {
-    transform: translate(96.67%, 98.46%);
-  }
-  65.4% {
-    transform: translate(3.33%, 98.46%);
-  }
-  100% {
-    transform: translate(3.33%, 1.54%);
-  }
 }
 .shot {
   margin: 0;
@@ -1387,8 +1263,7 @@ figcaption {
     margin-right: 8px;
   }
   .hero {
-    --hero-pad-bottom: 40px;
-    padding: 56px 0 var(--hero-pad-bottom);
+    padding: 56px 0 40px;
   }
   .hero-text {
     display: grid;
@@ -1403,7 +1278,7 @@ figcaption {
     margin-top: 0;
   }
   .stage {
-    margin-top: 16%;
+    margin-top: 64px;
   }
   .section {
     padding: 112px 0;
@@ -1430,9 +1305,6 @@ figcaption {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-  .court-run {
-    display: none;
   }
   *,
   *::before,
