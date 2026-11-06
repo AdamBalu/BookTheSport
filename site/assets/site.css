@@ -677,10 +677,10 @@ a {
 }
 .reveal {
   opacity: 0;
-  transform: translateY(var(--rise));
+  transform: translateY(24px);
   transition:
-    opacity var(--enter) var(--ease),
-    transform var(--enter) var(--ease);
+    opacity 640ms var(--ease) var(--d, 0ms),
+    transform 640ms var(--ease) var(--d, 0ms);
 }
 .reveal.is-in {
   opacity: 1;

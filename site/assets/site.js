@@ -26,25 +26,39 @@
   const still = window.matchMedia('(prefers-reduced-motion: reduce)')
   let themeTimer = 0
 
-  // Sections settle in as they come into view; without script, or with reduced motion, they are simply there.
+  // Everything below the hero settles in as the reader reaches it, a little at a time; without script, or with
+  // reduced motion, it is simply there. Whole widgets (the story, the viewers) come in as one piece; elsewhere each
+  // heading, paragraph, list item and picture comes in on its own, staggered within what arrives together.
   if ('IntersectionObserver' in window && !still.matches) {
-    const blocks = document.querySelectorAll(
-      '.section-head, .split, .journey, .viewer, .looks, .band h2, .band-list, .planned, .contact .wrap',
-    )
+    const whole = '.journey, .viewer, .looks'
+    const picked = [
+      ...document.querySelectorAll(
+        `main > section:not(.hero) :is(${whole}, h2, h3, p, li, figure, .hero-actions, .contact-box)`,
+      ),
+    ].filter((el) => !el.closest('.more') && !el.parentElement.closest(`${whole}, li, figure, p`))
+    let batch = 0
+    let batchFrame = 0
     const seen = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           // Passed over by a jump (an anchor link): shown at once, so nothing above the reader stays hidden.
           if (!entry.isIntersecting && entry.boundingClientRect.top > 0) return
-          entry.target.classList.add('is-in')
-          seen.unobserve(entry.target)
+          const el = entry.target
+          el.style.setProperty('--d', `${Math.min(batch, 6) * 70}ms`)
+          batch += 1
+          batchFrame ||= requestAnimationFrame(() => {
+            batch = 0
+            batchFrame = 0
+          })
+          el.classList.add('is-in')
+          seen.unobserve(el)
         })
       },
-      { rootMargin: '0px 0px -8% 0px' },
+      { rootMargin: '0px 0px -10% 0px' },
     )
-    blocks.forEach((block) => {
-      block.classList.add('reveal')
-      seen.observe(block)
+    picked.forEach((el) => {
+      el.classList.add('reveal')
+      seen.observe(el)
     })
   }
 
