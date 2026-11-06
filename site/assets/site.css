@@ -332,17 +332,23 @@ a {
   padding: 28px 0 56px;
   overflow: hidden;
 }
-.hero-text {
+/* One reading order: the name, what it is, the line under it, the actions; the product beside them on a desktop. */
+.hero-grid {
+  display: grid;
+  gap: 32px;
+}
+.hero-copy {
   position: relative;
   z-index: 1;
+  min-width: 0;
 }
 
 /* "Book a Sport": three waves, each word rising out of its own line; the "a" is the wordmark's small quiet one. */
 .brandline {
   position: relative;
   z-index: 1;
-  margin: 0 0 22px;
-  font-size: clamp(3rem, 15vw, 9.5rem);
+  margin: 0 0 12px;
+  font-size: clamp(2.75rem, 13vw, 4.75rem);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.05em;
@@ -394,7 +400,7 @@ a {
   z-index: 1;
   display: grid;
   gap: 14px;
-  margin: 0 0 36px;
+  margin: 40px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -415,7 +421,7 @@ a {
   animation-delay: 1470ms;
 }
 .promise strong {
-  font-size: clamp(1.375rem, 1.1rem + 1.1vw, 2rem);
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -425,12 +431,12 @@ a {
   color: var(--muted);
   font-size: 0.975rem;
   line-height: 1.45;
-  max-width: 34ch;
 }
 @media (min-width: 640px) {
   .promise {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 28px;
+    margin-top: 48px;
   }
 }
 
@@ -447,29 +453,29 @@ a {
 
 .hero h1 {
   margin: 0;
-  max-width: 18ch;
-  font-size: clamp(1.75rem, 1.1rem + 2.4vw, 3.125rem);
-  font-weight: 800;
-  line-height: 1.03;
-  letter-spacing: -0.035em;
+  max-width: none;
+  font-size: clamp(1.25rem, 1rem + 0.8vw, 1.625rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .lead {
-  margin: 20px 0 0;
+  margin: 14px 0 0;
   max-width: 44ch;
   color: var(--muted);
-  font-size: clamp(1.0625rem, 0.98rem + 0.4vw, 1.25rem);
+  font-size: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
   line-height: 1.5;
 }
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 28px;
+  margin-top: 22px;
 }
 .stage {
   position: relative;
-  margin-top: 44px;
+  min-width: 0;
   padding-bottom: 12%;
 }
 .shot {
@@ -650,15 +656,18 @@ a {
 
 /* Motion: the app's values (docs/design-language.md 5.1). Entrances rise 8 px and settle; nothing waits on them. */
 
-.js .hero-text > *,
+.js .hero-copy > :not(.brandline),
 .js .stage {
   animation: rise var(--enter) var(--ease) both;
 }
-.js .hero-side {
-  animation-delay: 90ms;
-}
 .js .stage {
-  animation-delay: 180ms;
+  animation-delay: 200ms;
+}
+.js .hero-copy > h1 {
+  animation-delay: 300ms;
+}
+.js .hero-copy > .hero-actions {
+  animation-delay: 390ms;
 }
 @keyframes rise {
   from {
@@ -1311,20 +1320,8 @@ figcaption {
   .hero {
     padding: 56px 0 40px;
   }
-  .hero-text {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-    gap: 48px;
-    align-items: end;
-  }
-  .hero h1 {
-    max-width: none;
-  }
-  .lead {
-    margin-top: 0;
-  }
-  .stage {
-    margin-top: 64px;
+  .hero-grid {
+    gap: 40px;
   }
   .section {
     padding: 112px 0;
