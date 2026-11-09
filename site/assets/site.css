@@ -782,7 +782,9 @@ a {
     grid-auto-columns: 82%;
     gap: 16px;
     margin-inline: calc(var(--gutter) * -1);
-    padding: 0 var(--gutter) 12px;
+    /* Room above and below, so the scroller does not shave off the tiles' outline */
+    margin-top: -6px;
+    padding: 6px var(--gutter) 12px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
@@ -924,13 +926,24 @@ figcaption {
   gap: 20px;
   margin-top: 40px;
 }
+/* On a phone the step's text comes first and the phone is sized so text, phone and dots fit on one screen together:
+   whoever scrolls to the phone also sees what it is showing. */
+@media (max-width: 959.98px) {
+  .j-rail {
+    order: -1;
+  }
+  .journey {
+    gap: 12px;
+  }
+}
 .j-stage {
   display: grid;
   justify-items: center;
   gap: 14px;
 }
 .j-phone {
-  width: min(240px, 64vw);
+  /* 0.462 = the screenshots' 600 / 1298; 300px leaves room for the header, the step text and the dots */
+  width: min(240px, 64vw, calc((100svh - 300px) * 0.462 + 18px));
   padding: 9px;
   border-radius: 44px;
   background: var(--device);
