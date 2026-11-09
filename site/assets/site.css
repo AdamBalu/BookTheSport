@@ -1457,3 +1457,18 @@ figcaption {
     cursor: text;
   }
 }
+
+/* A short streak of air behind the ball cursor, pointing back the way it came; longer the faster it moves */
+.cursor-air {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: 0;
+  height: 5px;
+  border-radius: 3px;
+  pointer-events: none;
+  transform-origin: 0 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent));
+  will-change: transform, width, opacity;
+}
