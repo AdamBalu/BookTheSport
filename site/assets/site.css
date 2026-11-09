@@ -184,7 +184,6 @@ a {
 }
 .brand-mark {
   /* B and S as the two halves of a court, T as the net between them */
-  --brand-net: var(--text);
   width: 32px;
   height: 32px;
   flex: none;
