@@ -84,7 +84,7 @@ describe('customer data on the customer list', () => {
 
       expect(await screen.findByText('Export finished: 612 customers.')).toBeInTheDocument()
       expect(bodies).toEqual([{ groupId: studenti.id }])
-      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('book-a-sport-customers-jih.csv')
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('bookthesport-customers-jih.csv')
     })
 
     it('shows the failure toast', async () => {

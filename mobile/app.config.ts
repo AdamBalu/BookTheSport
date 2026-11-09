@@ -15,7 +15,7 @@ const EAS_PROJECT_ID = nonEmpty(process.env.EAS_PROJECT_ID) ?? 'ec3ff5b9-7009-46
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Book a Sport',
+  name: 'BookTheSport',
   owner: 'blaubalu', // Expo account that owns the EAS project
   slug: 'bookthesport',
   scheme: 'bookthesport', // deep-link scheme — required by the OIDC redirect

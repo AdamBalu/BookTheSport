@@ -46,7 +46,7 @@ describe('DeskShell', () => {
     ).toEqual(['Customers'])
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
     expect(screen.getByText('Lukáš H.')).toBeInTheDocument()
-    expect(screen.getByText('Book a Sport support')).toBeInTheDocument()
+    expect(screen.getByText('BookTheSport support')).toBeInTheDocument()
     expect(screen.getByText('Customers page')).toBeInTheDocument()
   })
 

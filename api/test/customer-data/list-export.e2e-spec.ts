@@ -142,7 +142,7 @@ describe('CustomerExportController', () => {
     it('answers one group as a CSV for Excel in Czech, today only, a formula neutralised', async () => {
       const res = await call({ groupId: GROUP }).expect(200)
       expect(res.headers['content-type']).toBe('text/csv; charset=utf-8')
-      expect(res.headers['content-disposition']).toBe('attachment; filename="book-a-sport-customers-jih.csv"')
+      expect(res.headers['content-disposition']).toBe('attachment; filename="bookthesport-customers-jih.csv"')
       expect(res.headers['cache-control']).toBe('no-store')
       expect(res.text).toBe(
         [

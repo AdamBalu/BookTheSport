@@ -171,7 +171,7 @@ test.describe('no centre at the address (XC-4, screen-centre-not-found)', () => 
       await expect(title).toBeVisible()
       await expect(page.getByText('Na této adrese žádné sportovní centrum není.', { exact: false })).toBeVisible()
       // Base design, no centre branding, no navigation.
-      await expect(page).toHaveTitle('Book a Sport')
+      await expect(page).toHaveTitle('BookTheSport')
       await expect(page.getByRole('banner')).toHaveCount(0)
       await expect(page.getByRole('navigation')).toHaveCount(0)
       expect(await cssVar(page, '--mui-palette-primary-main')).toBe('#0F7C6E')

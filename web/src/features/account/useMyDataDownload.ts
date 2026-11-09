@@ -18,7 +18,7 @@ export const useMyDataDownload = () => {
     if (downloading) return
     setDownloading(true)
     try {
-      await downloadPostedFile(EXPORT_PATH, undefined, `book-a-sport-data-${slug}.json`)
+      await downloadPostedFile(EXPORT_PATH, undefined, `bookthesport-data-${slug}.json`)
     } catch {
       enqueueSnackbar(t('account.data.downloadFailed'), { variant: 'error' })
     } finally {

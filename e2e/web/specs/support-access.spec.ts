@@ -118,7 +118,7 @@ test('request, approve, read-only reads with the log, revoke, the ended state (X
   await openCentre.click()
   await expect(platform.getByText(/Přístup podpory · jen čtení · do /)).toBeVisible()
   await expect(platform.getByRole('heading', { level: 1, name: 'Zákazníci' })).toBeVisible()
-  await expect(platform.getByText('Podpora Book a Sport')).toBeVisible()
+  await expect(platform.getByText('Podpora BookTheSport')).toBeVisible()
   await expect(platform.getByRole('region', { name: 'Možné duplicity' })).toHaveCount(0)
   await expect(platform.getByText('Každé zobrazení zákazníka zaznamenáváme.')).toBeVisible()
   await expect(platform.getByRole('navigation', { name: 'Recepce' }).getByRole('link')).toHaveCount(1)

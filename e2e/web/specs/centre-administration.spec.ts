@@ -275,7 +275,7 @@ test.describe('the audit log on seeded rows (ADM-5, XC-26, XC-16)', () => {
         .filter({ hasText: `${EVA} · rezervace` })
         .first(),
     ).toBeVisible()
-    const support = logRows(page).filter({ hasText: 'Podpora Book a Sport' }).first()
+    const support = logRows(page).filter({ hasText: 'Podpora BookTheSport' }).first()
     await expect(support).toContainText('Zobrazení karty zákazníka')
     await expect(support).toContainText('Přístup podpory')
 
@@ -849,7 +849,7 @@ test.describe('the authenticator reset (design §2.4, G-A2)', () => {
       await chip(page, 'Nastavení').click()
       // Earlier runs left their own such rows, so the row of this person is proven above by its id.
       await expect(
-        logRows(page).filter({ hasText: 'Podpora Book a Sport' }).filter({ hasText: 'Obnova dvoufázového' }).first(),
+        logRows(page).filter({ hasText: 'Podpora BookTheSport' }).filter({ hasText: 'Obnova dvoufázového' }).first(),
       ).toBeVisible()
 
       // The platform route is the platform's: a centre admin gets the unknown route, on either host.

@@ -109,7 +109,7 @@ describe('anonymising and downloading from the card', () => {
 
       expect(await screen.findByText("The customer's data is downloaded.")).toBeInTheDocument()
       expect(calls).toHaveLength(1)
-      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('book-a-sport-data-jih.json')
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('bookthesport-data-jih.json')
     })
   })
 

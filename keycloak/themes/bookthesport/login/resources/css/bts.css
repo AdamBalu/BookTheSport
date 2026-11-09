@@ -1,4 +1,4 @@
-/* Book a Sport login theme (screen-sign-in) in the centre's look. Colours, type, radii, heights and motion come from
+/* BookTheSport login theme (screen-sign-in) in the centre's look. Colours, type, radii, heights and motion come from
    tokens.css (generated from web/src/app/tokens.ts); js/centre-look.js overrides only its --bts-brand-* inputs and the
    font pair. The accent is a fill (with on-accent); every accent-coloured mark or text uses accent-ink (ADR-0024 R2).
    The px literals below are the mockup's layout-only geometry. */

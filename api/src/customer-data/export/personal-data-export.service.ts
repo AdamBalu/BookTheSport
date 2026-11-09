@@ -183,7 +183,7 @@ export class PersonalDataExportService {
     }
     return new StreamableFile(Buffer.from(JSON.stringify(body), 'utf8'), {
       type: JSON_TYPE,
-      disposition: `attachment; filename="book-a-sport-data-${read.centre.slug}.json"`,
+      disposition: `attachment; filename="bookthesport-data-${read.centre.slug}.json"`,
     })
   }
 
