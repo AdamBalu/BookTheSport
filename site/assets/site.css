@@ -709,10 +709,10 @@ a {
   animation-delay: 200ms;
 }
 /* The line under the name starts only once Book, THE and Sport have finished rising (Sport: 1000ms delay + 820ms) */
-.js .hero-copy > h1 {
+.js .hero-copy > h1:not(.brandline) {
   animation-delay: 1820ms;
 }
-.js .hero-copy > .hero-actions {
+.js .hero-copy > .hero-actions:not(.brandline) {
   animation-delay: 1970ms;
 }
 @keyframes rise {
