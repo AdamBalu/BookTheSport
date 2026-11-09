@@ -307,15 +307,45 @@
   })
 })()
 
-// Header: large at the very top of the page, compact once the visitor scrolls. Two thresholds so it never flickers.
+// The hero line (logo + Book THE Sport) glides up and shrinks into the header brand while the visitor scrolls,
+// then stays docked there. It is measured once per layout; each scroll frame only sets one transform.
 ;(() => {
-  const top = document.querySelector('.top')
-  if (!top) return
-  const sync = () => {
-    const y = window.scrollY
-    if (y > 48) top.classList.remove('at-top')
-    else if (y < 8) top.classList.add('at-top')
+  const line = document.querySelector('.brandline')
+  const logo = line?.querySelector('.bl-logo')
+  const header = document.querySelector('.top')
+  const slot = header?.querySelector('.brand-mark')
+  if (!line || !logo || !header || !slot) return
+  let m = null
+  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
+  const measure = () => {
+    line.style.transform = ''
+    const r = line.getBoundingClientRect()
+    // Layout box, not the painted one: the logo may still be mid entrance animation
+    const l = { left: r.left + logo.offsetLeft, top: r.top + logo.offsetTop, height: logo.offsetHeight }
+    const s = slot.getBoundingClientRect()
+    const h = header.getBoundingClientRect()
+    const stuckTop = parseFloat(getComputedStyle(header).top) || 0
+    const k = s.height / l.height
+    const x0 = r.left
+    const y0 = r.top + window.scrollY
+    const x1 = s.left - (l.left - r.left) * k
+    const y1 = stuckTop + h.height / 2 - (l.top - r.top + l.height / 2) * k
+    m = { k, x0, y0, x1, y1, span: Math.max(y0 - y1, 200) }
+    frame()
   }
-  sync()
-  window.addEventListener('scroll', sync, { passive: true })
+  const frame = () => {
+    if (!m) return
+    const y = window.scrollY
+    const p = ease(Math.min(1, Math.max(0, y / m.span)))
+    // Moves with the page (so nothing below slides over it) until it reaches the header, then waits there
+    const top = Math.max(m.y0 - y, m.y1)
+    const dx = (m.x1 - m.x0) * p
+    const dy = top - (m.y0 - y)
+    const k = 1 + (m.k - 1) * p
+    line.style.transform = p === 0 ? '' : `translate(${dx}px, ${dy}px) scale(${k})`
+  }
+  measure()
+  document.fonts?.ready.then(measure)
+  window.addEventListener('resize', measure)
+  window.addEventListener('scroll', frame, { passive: true })
 })()
