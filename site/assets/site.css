@@ -573,130 +573,67 @@ a {
   font-size: 1.125rem;
   max-width: 56ch;
 }
-.split {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  margin-top: 40px;
-}
-.split .facts {
-  justify-self: stretch;
-}
+/* Facts: each one a cropped piece of the real app, its title and one line. A phone scrolls them sideways. */
 
 .facts {
-  margin: 0;
+  margin: 40px 0 0;
   padding: 0;
   list-style: none;
   display: grid;
-  column-gap: 40px;
+  gap: 32px 28px;
 }
 .facts li {
-  padding: 16px 0 18px;
-  border-top: 1px solid var(--border);
+  min-width: 0;
 }
-.facts strong {
+.fact-shot {
+  margin: 0 0 14px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--shot-edge);
+}
+.fact-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.facts strong,
+.fact-plain strong {
   display: block;
   font-size: 1.0625rem;
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: -0.005em;
 }
-.facts span {
+.facts span,
+.fact-plain span {
   display: block;
   margin-top: 4px;
   color: var(--muted);
   font-size: 0.975rem;
   line-height: 1.5;
 }
-.facts .more {
-  display: grid;
-  grid-template-rows: 1fr;
-  margin: 0;
-  color: var(--muted);
+.fact-plain {
+  margin: 32px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
-.facts .more > span {
-  margin: 0;
-  padding-top: 6px;
-  transition: padding-top var(--enter) var(--ease);
-  min-height: 0;
-  max-width: 52ch;
-  overflow: hidden;
-}
-.js .facts .more {
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--enter) var(--ease);
-}
-.js .facts .more > span {
-  padding-top: 0;
-  opacity: 0;
-  transform: translateY(var(--rise));
-  transition:
-    padding-top var(--enter) var(--ease),
-    opacity var(--state) var(--ease),
-    transform var(--enter) var(--ease);
-}
-.js .facts.is-open .more {
-  grid-template-rows: 1fr;
-}
-.js .facts.is-open .more > span {
-  padding-top: 6px;
-  opacity: 1;
-  transform: none;
-  transition:
-    padding-top var(--enter) var(--ease),
-    opacity var(--enter) var(--ease) 60ms,
-    transform var(--enter) var(--ease) 60ms;
-}
-.more-toggle {
-  display: none;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  margin: 0 0 8px -12px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 700;
-  font-size: 0.9375rem;
-  cursor: var(--cursor-hand, pointer);
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color var(--state) var(--ease),
-    transform var(--press) var(--ease);
-}
-.js .more-toggle {
-  display: inline-flex;
-}
-.more-toggle:hover {
-  background: var(--accent-tint);
-}
-.more-toggle:active {
-  transform: scale(0.985);
-}
-.more-labels {
-  display: grid;
-}
-.more-labels > span {
-  grid-area: 1 / 1;
-  transition: opacity var(--state) var(--ease);
-}
-.more-toggle .label-less,
-.more-toggle[aria-expanded='true'] .label-more {
-  opacity: 0;
-  visibility: hidden;
-}
-.more-toggle[aria-expanded='true'] .label-less {
-  opacity: 1;
-  visibility: visible;
-}
-.more-toggle svg {
-  transition: transform var(--enter) var(--ease);
-}
-.more-toggle[aria-expanded='true'] svg {
-  transform: rotate(180deg);
+@media (max-width: 639.98px) {
+  .facts {
+    grid-auto-flow: column;
+    grid-auto-columns: 82%;
+    gap: 16px;
+    margin-inline: calc(var(--gutter) * -1);
+    padding: 0 var(--gutter) 12px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: thin;
+  }
+  .facts li {
+    scroll-snap-align: start;
+  }
 }
 
 /* Motion: the app's values (docs/design-language.md 5.1). Entrances rise 8 px and settle; nothing waits on them. */
@@ -1398,6 +1335,9 @@ figcaption {
     grid-template-columns: repeat(2, 1fr);
     column-gap: 40px;
   }
+  .facts {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .top-row .top-cta {
     display: inline-flex;
   }
@@ -1421,7 +1361,7 @@ figcaption {
     padding: 112px 0;
   }
   .facts {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
   .looks {
     grid-template-columns: 1.2fr 1fr;
@@ -1454,8 +1394,7 @@ figcaption {
   .icon-button:active,
   .nav a:active,
   .lang:active,
-  .look-option:active,
-  .more-toggle:active {
+  .look-option:active {
     transform: none;
   }
 }

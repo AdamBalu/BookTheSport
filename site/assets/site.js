@@ -35,7 +35,7 @@
       ...document.querySelectorAll(
         `main > section:not(.hero) :is(${whole}, h2, h3, p, li, figure, .hero-actions, .contact-box)`,
       ),
-    ].filter((el) => !el.closest('.more') && !el.parentElement.closest(`${whole}, li, figure, p`))
+    ].filter((el) => !el.parentElement.closest(`${whole}, li, figure, p`))
     let batch = 0
     let batchFrame = 0
     const seen = new IntersectionObserver(
@@ -119,17 +119,6 @@
       field.remove()
     }
     if (copyStatus) copyStatus.textContent = done ? strings.copied : strings.copyFailed
-  })
-
-  document.querySelectorAll('.more-toggle').forEach((button) => {
-    const list = document.getElementById(button.getAttribute('aria-controls') ?? '')
-    button.addEventListener('click', () => {
-      const open = button.getAttribute('aria-expanded') !== 'true'
-      button.setAttribute('aria-expanded', String(open))
-      list?.classList.toggle('is-open', open)
-      button.querySelector('.label-more')?.setAttribute('aria-hidden', String(open))
-      button.querySelector('.label-less')?.setAttribute('aria-hidden', String(!open))
-    })
   })
 
   // The booking story. One rule picks the step: on a wide screen the step whose centre is nearest the middle of the
