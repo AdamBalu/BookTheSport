@@ -33,7 +33,7 @@
     const whole = '.journey, .viewer, .looks'
     const picked = [
       ...document.querySelectorAll(
-        `main > section:not(.hero) :is(${whole}, h2, h3, p, li, figure, .hero-actions, .contact-box)`,
+        `main > section:not(.hero) :is(${whole}, h2, h3, p, li, figure, .contact-box)`,
       ),
     ].filter((el) => !el.parentElement.closest(`${whole}, li, figure, p`))
     let batch = 0
@@ -276,23 +276,45 @@
     })
   })
 
+  // Switchers (reception screens, centre looks) step through their options on their own while on screen. Once the
+  // visitor picks one, autoplay rests for 15 s so it never takes the picture away from under them.
+  const autoplay = !matchMedia('(prefers-reduced-motion: reduce)').matches
   document.querySelectorAll('[data-switch]').forEach((group) => {
     const options = [...group.querySelectorAll('[data-option]')]
     const views = [...group.querySelectorAll('[data-view]')]
     const caption = group.querySelector('[data-caption-target]')
+    const select = (option, byUser) => {
+      const key = option.getAttribute('data-option')
+      options.forEach((o) => o.setAttribute('aria-pressed', String(o === option)))
+      views.forEach((view) => {
+        const on = view.getAttribute('data-view') === key
+        view.classList.toggle('is-on', on)
+        if (on) view.removeAttribute('aria-hidden')
+        else view.setAttribute('aria-hidden', 'true')
+      })
+      if (caption) {
+        // Screen readers hear the caption only when the visitor chose the view, not on every automatic step
+        caption.setAttribute('aria-live', byUser ? 'polite' : 'off')
+        caption.textContent = option.getAttribute('data-caption') ?? ''
+      }
+    }
+    let restUntil = 0
     options.forEach((option) => {
       option.addEventListener('click', () => {
-        const key = option.getAttribute('data-option')
-        options.forEach((o) => o.setAttribute('aria-pressed', String(o === option)))
-        views.forEach((view) => {
-          const on = view.getAttribute('data-view') === key
-          view.classList.toggle('is-on', on)
-          if (on) view.removeAttribute('aria-hidden')
-          else view.setAttribute('aria-hidden', 'true')
-        })
-        if (caption) caption.textContent = option.getAttribute('data-caption') ?? ''
+        restUntil = Date.now() + 15000
+        select(option, true)
       })
     })
+    if (!autoplay || options.length < 2) return
+    let visible = false
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+    }, { threshold: 0.35 }).observe(group)
+    setInterval(() => {
+      if (!visible || document.hidden || Date.now() < restUntil) return
+      const now = options.findIndex((o) => o.getAttribute('aria-pressed') === 'true')
+      select(options[(now + 1) % options.length], false)
+    }, 4500)
   })
 })()
 
@@ -325,7 +347,12 @@
     const y0 = r.top + window.scrollY
     const x1 = s.left - (l.left - r.left) * k
     const y1 = stuckTop + h.height / 2 - (l.top - r.top + l.height / 2) * k
-    m = { k, x0, y0, x1, y1, span: Math.max(y0 - y1, 200) }
+    // "THE": its slot shrinks from the word's width to its height while the word turns upright
+    const the = line.querySelector('.bl-the')
+    const fs = parseFloat(getComputedStyle(the).fontSize)
+    const wide = the.offsetWidth + 0.6 * fs
+    const tall = the.offsetHeight + 0.2 * fs
+    m = { k, x0, y0, x1, y1, span: Math.max(y0 - y1, 200), wide, tall }
     Object.assign(ghost.style, { left: `${x0}px`, top: `${y1}px` })
     frame()
   }
@@ -334,6 +361,12 @@
     const y = window.scrollY
     const p = ease(Math.min(1, Math.max(0, y / m.span)))
     const t = `translate(${(m.x1 - m.x0) * p}px, 0) scale(${1 + (m.k - 1) * p})`
+    for (const copy of [line, ghost]) {
+      const slot = copy.querySelector('.bl-2')
+      slot.style.margin = '0'
+      slot.style.width = `${m.wide + (m.tall - m.wide) * p}px`
+      copy.querySelector('.bl-the').style.transform = p === 0 ? '' : `rotate(${90 * p}deg)`
+    }
     // Until it reaches the header the line simply scrolls with the page; from there the fixed copy takes over
     const docked = y >= m.y0 - m.y1
     line.style.visibility = docked ? 'hidden' : ''

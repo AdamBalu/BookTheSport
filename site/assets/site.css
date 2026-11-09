@@ -337,6 +337,7 @@ a {
 /* One reading order: the name, what it is, the line under it, the actions; the product beside them on a desktop. */
 .hero-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
 }
 .hero-copy {
@@ -377,24 +378,41 @@ a {
   animation: bl-rise 820ms var(--ease) both;
 }
 .bl-2 {
+  /* "THE" reads normally in the hero; while the name glides into the header it turns upright, squeezed between
+     Book and Sport (site.js narrows this slot and rotates the word). Centred on the capitals. */
   align-self: center;
-  margin: 0 0.013em 0 0.187em;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  overflow: visible;
+  margin: 0 0.3em;
+  padding: 0;
   font-size: 0.34em;
   font-weight: 800;
   letter-spacing: 0.14em;
   line-height: 1;
   text-transform: uppercase;
   color: var(--accent);
-  writing-mode: vertical-rl;
-  /* Centred on the capitals of Book and Sport, not on the line box with its descender */
   position: relative;
   top: 0.21em;
+}
+.bl-the {
+  display: inline-block;
+  white-space: nowrap;
+  /* letter-spacing leaves a trailing gap after the last letter; pull it back so the word sits centred */
+  margin-right: -0.14em;
 }
 .bl-1 > span {
   animation-delay: 120ms;
 }
 .bl-2 > span {
-  animation-delay: 560ms;
+  animation: the-in 700ms var(--ease) 560ms both;
+}
+@keyframes the-in {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
 }
 .bl-3 > span {
   animation-delay: 1000ms;
@@ -441,9 +459,10 @@ a {
 }
 .promise li {
   display: grid;
-  gap: 2px;
-  padding-left: 16px;
-  box-shadow: inset 2px 0 0 var(--accent);
+  grid-template-columns: auto 1fr;
+  column-gap: 14px;
+  row-gap: 2px;
+  align-items: center;
   animation: rise var(--enter) var(--ease) both;
 }
 .promise li:nth-child(1) {
@@ -460,6 +479,17 @@ a {
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.025em;
+  color: var(--accent);
+}
+.promise-icon {
+  grid-row: span 2;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-tint);
   color: var(--accent);
 }
 .promise span {
@@ -512,15 +542,13 @@ a {
   font-size: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
   line-height: 1.5;
 }
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 22px;
-}
 .stage {
+  /* Wider than the text column wherever the screen allows, up to about the screenshots' own resolution */
   position: relative;
   min-width: 0;
+  --stage-w: min(calc(100vw - 2 * var(--gutter)), 1640px);
+  width: var(--stage-w);
+  margin-left: calc((100% - var(--stage-w)) / 2);
   padding-bottom: 12%;
 }
 .shot {
@@ -546,7 +574,7 @@ a {
   right: 0;
   bottom: 0;
   width: 34%;
-  max-width: 300px;
+  max-width: 380px;
 }
 
 /* Sections */
@@ -669,9 +697,6 @@ a {
     opacity: 1;
     transform: none;
   }
-}
-.js .hero-copy > .hero-actions:not(.brandline) {
-  animation-delay: 2900ms;
 }
 @keyframes rise {
   from {
