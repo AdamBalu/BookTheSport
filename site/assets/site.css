@@ -679,10 +679,15 @@ a {
   /* Wider than the text column wherever the screen allows, up to about the screenshots' own resolution */
   position: relative;
   min-width: 0;
-  /* Room under the desktop screenshot for the phone, which hangs off its bottom right. On medium widths the phone is
-     taller than the screenshot plus that room and would poke up into the text above, so the room grows just enough:
-     phone height (its width × 1298/600) minus the screenshot's (0.55 of the stage). Wide screens keep 12%. */
-  padding-bottom: max(12%, calc(min(34%, 380px) * 2.1633 - 55%));
+  padding-bottom: 12%;
+}
+/* From tablet width up, the phone (its width × 1298/600 tall) can outgrow the screenshot (0.55 of the stage) plus that
+   12% and reach into the subtitle. There the room grows so the phone sticks up at most 16 px, as it does on a phone.
+   Phones and wide screens keep plain 12%. */
+@media (min-width: 640px) {
+  .stage {
+    padding-bottom: max(12%, calc(min(34%, 380px) * 2.1633 - 55% - 16px));
+  }
 }
 .shot {
   margin: 0;
