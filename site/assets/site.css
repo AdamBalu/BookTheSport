@@ -708,11 +708,12 @@ a {
 .js .stage {
   animation-delay: 200ms;
 }
+/* The line under the name waits until the logo and all three words have landed */
 .js .hero-copy > h1 {
-  animation-delay: 300ms;
+  animation-delay: 1450ms;
 }
 .js .hero-copy > .hero-actions {
-  animation-delay: 390ms;
+  animation-delay: 1600ms;
 }
 @keyframes rise {
   from {
