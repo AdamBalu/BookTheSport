@@ -95,32 +95,6 @@
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', labelTheme)
   labelTheme()
 
-  const copyButton = document.querySelector('[data-copy]')
-  const copyStatus = document.querySelector('[data-copy-status]')
-  copyButton?.addEventListener('click', async () => {
-    const text = copyButton.getAttribute('data-copy') ?? ''
-    let done = false
-    try {
-      await navigator.clipboard.writeText(text)
-      done = true
-    } catch {
-      const field = document.createElement('textarea')
-      field.value = text
-      field.setAttribute('readonly', '')
-      field.style.position = 'fixed'
-      field.style.opacity = '0'
-      document.body.append(field)
-      field.select()
-      try {
-        done = document.execCommand('copy')
-      } catch {
-        done = false
-      }
-      field.remove()
-    }
-    if (copyStatus) copyStatus.textContent = done ? strings.copied : strings.copyFailed
-  })
-
   // The booking story. One rule picks the step: on a wide screen the step whose centre is nearest the middle of the
   // viewport, on a phone the slide in view. It is recomputed on every scroll frame and the screen always shows that
   // step, so fast or backward scrolling, jumps and clicks can never leave it showing another.
