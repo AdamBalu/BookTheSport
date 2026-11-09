@@ -388,7 +388,7 @@
     // Starts just behind the ball's edge and reaches back along the path
     air.style.width = `${len}px`
     air.style.opacity = String(Math.min(1, len / 20))
-    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad) translate(${-len - 6}px, -4px)`
+    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad) translate(${-len - 8}px, -7px)`
     if (len > 0.5 || speed > 0.1) raf = requestAnimationFrame(draw)
     else air.style.width = '0px'
   }
