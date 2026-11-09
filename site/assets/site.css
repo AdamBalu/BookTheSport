@@ -378,6 +378,9 @@ a {
   text-transform: uppercase;
   color: var(--accent);
   writing-mode: vertical-rl;
+  /* Centred on the capitals of Book and Sport, not on the line box with its descender */
+  position: relative;
+  top: 0.21em;
 }
 .bl-1 > span {
   animation-delay: 120ms;
@@ -461,6 +464,8 @@ a {
   text-transform: uppercase;
   color: var(--accent);
   writing-mode: vertical-rl;
+  position: relative;
+  top: 0.07em;
 }
 
 .hero h1 {
