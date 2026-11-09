@@ -12,12 +12,28 @@ import { createPrismaClient } from '../../../src/prisma/prisma.client'
 import { PrismaModule } from '../../../src/prisma/prisma.module'
 import { centreWebHosts } from '../../../src/utils/web-origin.utils'
 import { siteSeedDeps } from '../site.seed'
+import { BLTC } from './bltc'
+import { BOBY } from './boby'
+import { CLUBCLASSIC } from './clubclassic'
 import { DemoCentre, seedDemoCentre } from './demo-centre'
 import { HANGAR } from './hangar'
+import { LISEN } from './lisen'
+import { PADELPOWERS } from './padelpowers'
 import { SPRINT } from './sprint'
+import { TENISPARADISE } from './tenisparadise'
 import { VICTORIA } from './victoria'
 
-const DEMO_CENTRES: readonly DemoCentre[] = [VICTORIA, SPRINT, HANGAR]
+const DEMO_CENTRES: readonly DemoCentre[] = [
+  VICTORIA,
+  SPRINT,
+  HANGAR,
+  BLTC,
+  BOBY,
+  TENISPARADISE,
+  PADELPOWERS,
+  LISEN,
+  CLUBCLASSIC,
+]
 
 /** Allowlist, as the dev seed's: an unset, mistyped or production ENV never writes a demo centre. */
 const DEMO_ENVS: readonly string[] = ['development', 'test', 'local']
@@ -43,7 +59,7 @@ async function registerWebHosts(app: INestApplicationContext): Promise<void> {
 }
 
 /**
- * `npm run seed:demo`: three sales-demo centres built from their own public websites (victoria, sprint, hangar), after
+ * `npm run seed:demo`: sales-demo centres built from their own public websites, after
  * `npm run seed` and apart from it, so no test or template counts them. Idempotent; runs as the schema owner
  * (MIGRATION_DATABASE_URL), with the api's env for the map renderer and Keycloak.
  */
