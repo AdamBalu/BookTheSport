@@ -710,19 +710,31 @@ a {
 }
 /* The line under the name starts only once Book, THE and Sport have finished rising (Sport: 1000ms delay + 820ms) */
 .js .hero-copy > h1:not(.brandline) {
-  /* Revealed left to right, like being written out */
-  animation: wipe-in 900ms var(--ease) 1820ms both;
+  /* A calm afterthought to the heading: after a short pause it surfaces left to right through a soft, feathered edge */
+  -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+  -webkit-mask-size: 260% 100%;
+  mask-size: 260% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: soft-in 2200ms cubic-bezier(0.45, 0.05, 0.35, 1) 2050ms both;
 }
-@keyframes wipe-in {
+@keyframes soft-in {
   from {
-    clip-path: inset(0 100% 0 0);
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+    opacity: 0.6;
+    transform: translateY(4px);
   }
   to {
-    clip-path: inset(0 0 0 0);
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    opacity: 1;
+    transform: none;
   }
 }
 .js .hero-copy > .hero-actions:not(.brandline) {
-  animation-delay: 1970ms;
+  animation-delay: 2900ms;
 }
 @keyframes rise {
   from {
