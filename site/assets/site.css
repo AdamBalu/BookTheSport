@@ -1606,3 +1606,55 @@ figcaption {
 .cursor-air stop {
   stop-color: var(--accent);
 }
+
+/* Phones: tighter rhythm and one size smaller type, so a screen holds a whole thought instead of a heading and air */
+@media (max-width: 639.98px) {
+  .hero {
+    padding-bottom: 28px;
+  }
+  .promise {
+    margin-top: 28px;
+  }
+  .promise strong {
+    font-size: 1.125rem;
+  }
+  .section {
+    padding: 52px 0;
+  }
+  .band {
+    padding: 48px 0;
+  }
+  .contact {
+    padding: 52px 0 60px;
+  }
+  .section-head h2,
+  .band h2,
+  .contact h2 {
+    font-size: 1.625rem;
+  }
+  .section-head p,
+  .lead {
+    font-size: 1rem;
+  }
+  .band-list li {
+    font-size: 1rem;
+  }
+  .journey {
+    margin-top: 28px;
+  }
+  /* The reception tabs stay on one line and scroll sideways rather than wrap */
+  .viewer-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(var(--gutter) * -1);
+    padding: 2px var(--gutter);
+  }
+  .viewer-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .viewer-tabs .look-option {
+    flex: none;
+  }
+}
