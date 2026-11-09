@@ -315,6 +315,12 @@
   const header = document.querySelector('.top')
   const slot = header?.querySelector('.brand-mark')
   if (!line || !logo || !header || !slot) return
+  // Once the line reaches the header it is handed to a fixed copy, so the browser holds it still while
+  // scrolling; moving the original from a scroll handler always trails the page by a frame and wobbles.
+  const ghost = line.cloneNode(true)
+  ghost.setAttribute('aria-hidden', 'true')
+  Object.assign(ghost.style, { position: 'fixed', margin: '0', pointerEvents: 'none', visibility: 'hidden' })
+  document.body.append(ghost)
   let m = null
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
   const measure = () => {
@@ -331,18 +337,20 @@
     const x1 = s.left - (l.left - r.left) * k
     const y1 = stuckTop + h.height / 2 - (l.top - r.top + l.height / 2) * k
     m = { k, x0, y0, x1, y1, span: Math.max(y0 - y1, 200) }
+    Object.assign(ghost.style, { left: `${x0}px`, top: `${y1}px` })
     frame()
   }
   const frame = () => {
     if (!m) return
     const y = window.scrollY
     const p = ease(Math.min(1, Math.max(0, y / m.span)))
-    // Moves with the page (so nothing below slides over it) until it reaches the header, then waits there
-    const top = Math.max(m.y0 - y, m.y1)
-    const dx = (m.x1 - m.x0) * p
-    const dy = top - (m.y0 - y)
-    const k = 1 + (m.k - 1) * p
-    line.style.transform = p === 0 ? '' : `translate(${dx}px, ${dy}px) scale(${k})`
+    const t = `translate(${(m.x1 - m.x0) * p}px, 0) scale(${1 + (m.k - 1) * p})`
+    // Until it reaches the header the line simply scrolls with the page; from there the fixed copy takes over
+    const docked = y >= m.y0 - m.y1
+    line.style.visibility = docked ? 'hidden' : ''
+    ghost.style.visibility = docked ? '' : 'hidden'
+    if (docked) ghost.style.transform = t
+    else line.style.transform = p === 0 ? '' : t
   }
   measure()
   document.fonts?.ready.then(measure)
