@@ -1613,7 +1613,10 @@ figcaption {
     padding-bottom: 28px;
   }
   .promise {
-    margin-top: 28px;
+    /* The three sit as one block in the middle of the screen instead of hugging the left edge */
+    width: max-content;
+    max-width: 100%;
+    margin: 28px auto 0;
   }
   .promise strong {
     font-size: 1.125rem;
