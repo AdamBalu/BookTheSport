@@ -679,12 +679,31 @@ a {
   opacity: 0;
   transform: translateY(24px);
   transition:
-    opacity 640ms var(--ease) var(--d, 0ms),
-    transform 640ms var(--ease) var(--d, 0ms);
+    opacity 720ms var(--ease) var(--d, 0ms),
+    transform 720ms var(--ease) var(--d, 0ms),
+    filter 720ms var(--ease) var(--d, 0ms);
+}
+.reveal[data-rv='left'] {
+  transform: translateX(-28px);
+}
+.reveal[data-rv='right'] {
+  transform: translateX(28px);
+}
+.reveal[data-rv='grow'] {
+  transform: scale(0.94);
+}
+.reveal[data-rv='focus'] {
+  transform: translateY(12px);
+  filter: blur(6px);
 }
 .reveal.is-in {
   opacity: 1;
   transform: none;
+  filter: none;
+}
+/* Sideways entrances never widen the page on a phone */
+main {
+  overflow-x: clip;
 }
 
 /* Theme switch: colours ease across for one moment, then transitions go back to normal */

@@ -54,9 +54,23 @@
           seen.unobserve(el)
         })
       },
-      { rootMargin: '0px 0px -10% 0px' },
+      // Late enough that the reader sees it happen: the part is well inside the screen when it starts.
+      { rootMargin: '0px 0px -22% 0px', threshold: 0.12 },
     )
+    // Each section moves in its own way: players from the left, reception grows into place, management from the
+    // right, the rest rises or comes into focus.
+    const styleOf = (el) => {
+      const section = el.closest('main > section')
+      if (!section) return 'rise'
+      if (section.id === 'hraci' || section.id === 'players') return 'left'
+      if (section.id === 'recepce' || section.id === 'reception') return 'grow'
+      if (section.id === 'vedeni' || section.id === 'management') return 'right'
+      if (section.classList.contains('contact')) return 'grow'
+      if (section.classList.contains('band')) return 'rise'
+      return 'focus'
+    }
     picked.forEach((el) => {
+      el.dataset.rv = styleOf(el)
       el.classList.add('reveal')
       seen.observe(el)
     })
