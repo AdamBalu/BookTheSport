@@ -782,8 +782,8 @@ a {
     grid-auto-columns: 82%;
     gap: 16px;
     margin-inline: calc(var(--gutter) * -1);
-    /* Room above and below, so the scroller does not shave off the tiles' outline */
-    margin-top: -6px;
+    /* Clear space from the text above; the padding keeps the scroller from shaving off the tiles' outline */
+    margin-top: 28px;
     padding: 6px var(--gutter) 12px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
