@@ -343,7 +343,7 @@ a {
   min-width: 0;
 }
 
-/* "Book a Sport": three waves, each word rising out of its own line; the "a" is the wordmark's small quiet one. */
+/* "Book THE Sport": three waves, each word rising out of its own line; "THE" stands upright between them in the accent. */
 .brandline {
   position: relative;
   z-index: 1;
@@ -369,11 +369,17 @@ a {
   animation: bl-rise 820ms var(--ease) both;
 }
 .bl-2 {
-  margin: 0 0.1em 0 0.08em;
-  font-size: 0.6em;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--muted);
+  align-self: center;
+  margin: 0 0.08em 0 0.06em;
+  padding-bottom: 0.04em;
+  font-size: 0.34em;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--accent);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
 .bl-1 > span {
   animation-delay: 120ms;
@@ -440,7 +446,7 @@ a {
   }
 }
 
-/* The wordmark: "Book" and "Sport" at full weight, a small muted "a" on the baseline between them. */
+/* The wordmark: "Book" and "Sport" at full weight, a small muted "the" on the baseline between them. */
 .wm {
   white-space: nowrap;
 }
