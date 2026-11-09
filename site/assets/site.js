@@ -362,10 +362,24 @@
 ;(() => {
   if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const air = document.createElement('div')
-  air.className = 'cursor-air'
+  const air = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  air.setAttribute('class', 'cursor-air')
   air.setAttribute('aria-hidden', 'true')
+  air.innerHTML =
+    '<defs><linearGradient id="air-fade" gradientUnits="userSpaceOnUse" x1="-100" x2="0" y1="0" y2="0">' +
+    '<stop offset="0" stop-opacity=".12"/><stop offset="1" stop-opacity="1"/></linearGradient></defs>' +
+    '<g stroke="url(#air-fade)"><path/><path/><path/></g>'
   document.body.append(air)
+  const fade = air.querySelector('linearGradient')
+  const paths = air.querySelectorAll('path')
+  // In the ball's own frame (moving towards +x). Each line starts under the ball, so the ball covers its front end,
+  // and runs back; the outer two start off-centre and spread a little further out the longer they get.
+  const lines = [
+    { y: -5, spread: -0.1, share: 0.62 },
+    { y: 0, spread: 0, share: 1 },
+    { y: 5, spread: 0.1, share: 0.48 },
+  ]
+  const f = (n) => n.toFixed(1)
   let x = 0
   let y = 0
   let px = 0
@@ -386,11 +400,15 @@
     len += (Math.min(96, speed > 0.6 ? 14 + speed * 5 : 0) - len) * 0.35
     const angle = Math.atan2(vy, vx)
     // Starts just behind the ball's edge and reaches back along the path
-    air.style.width = `${len}px`
+    lines.forEach((l, i) => {
+      const tail = len * l.share
+      paths[i].setAttribute('d', `M-2 ${f(l.y)}L${f(-2 - tail)} ${f(l.y + l.spread * tail)}`)
+    })
+    fade.setAttribute('x1', f(-2 - len))
     air.style.opacity = String(Math.min(1, len / 12))
-    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad) translate(${-len - 8}px, -7.5px)`
+    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad)`
     if (len > 0.5 || speed > 0.1) raf = requestAnimationFrame(draw)
-    else air.style.width = '0px'
+    else air.style.opacity = '0'
   }
   addEventListener(
     'pointermove',
@@ -410,6 +428,6 @@
   document.documentElement.addEventListener('mouseleave', () => {
     seen = false
     vx = vy = len = 0
-    air.style.width = '0px'
+    air.style.opacity = '0'
   })
 })()

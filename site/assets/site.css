@@ -1458,22 +1458,22 @@ figcaption {
   }
 }
 
-/* A short streak of air behind the ball cursor, pointing back the way it came; longer the faster it moves */
+/* Air behind the ball cursor: three speed lines streaming back from under the ball the way it came, the outer two
+   fanning out a little; longer the faster it moves */
 .cursor-air {
-  --air: var(--accent);
-  --air-tail: color-mix(in srgb, var(--accent) 12%, transparent);
   position: fixed;
   top: 0;
   left: 0;
   z-index: 50;
-  width: 0;
-  height: 15px;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
   pointer-events: none;
-  transform-origin: 0 0;
-  /* Three thin speed lines of different lengths, each fading out away from the ball */
-  background:
-    linear-gradient(90deg, var(--air-tail), var(--air)) right 1px / 62% 3px no-repeat,
-    linear-gradient(90deg, var(--air-tail), var(--air)) right 6px / 100% 3px no-repeat,
-    linear-gradient(90deg, var(--air-tail), var(--air)) right 11px / 48% 3px no-repeat;
-  will-change: transform, width, opacity;
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  will-change: transform, opacity;
+}
+.cursor-air stop {
+  stop-color: var(--accent);
 }
