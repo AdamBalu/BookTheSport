@@ -360,27 +360,28 @@ a {
 .promise {
   grid-area: promise;
 }
-@media (min-width: 1000px) {
-  /* The promises float over the product as cards with a green glow, so they read as notes about it, not as part of
-     the app. They sit only on its quiet parts: the empty middle of the top bar, the footer band and the corner below
-     it, never on the sport list, the opening hours, the address or the phone. Positions are in shares of the stage
-     width (the desktop screenshot is 0.55 of it tall), so they keep hitting the same spots at every size. */
+@media (min-width: 1600px) {
+  /* The promises are a column of cards with a green glow, starting level with the name and running down over the top
+     of the product, so they read as notes about it, not as part of the app. The column ends just left of the phone,
+     so the phone's booking and the sport list stay clear. Only where the screen leaves room beside the name. */
   .hero-grid {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'copy' 'stage';
   }
   .hero-grid .promise {
-    grid-area: stage;
-    position: relative;
+    position: absolute;
+    top: 0;
+    right: calc(min(34%, 380px) + 24px);
     z-index: 3;
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    width: 340px;
     margin: 0;
-    pointer-events: none;
   }
   .hero-grid .promise li {
-    position: absolute;
-    max-width: 280px;
-    padding: 14px 20px 14px 14px;
+    padding: 12px 18px 12px 12px;
     border-radius: 16px;
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     backdrop-filter: blur(8px);
@@ -389,18 +390,6 @@ a {
       0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
       0 0 28px -4px color-mix(in srgb, var(--accent) 45%, transparent),
       0 18px 40px -18px rgb(0 0 0 / 0.45);
-  }
-  .hero-grid .promise li:nth-child(1) {
-    top: calc(var(--stage-w) * 0.008);
-    left: 43%;
-  }
-  .hero-grid .promise li:nth-child(2) {
-    top: calc(var(--stage-w) * 0.545);
-    left: -2.5%;
-  }
-  .hero-grid .promise li:nth-child(3) {
-    top: calc(var(--stage-w) * 0.5);
-    left: 44.5%;
   }
 }
 
