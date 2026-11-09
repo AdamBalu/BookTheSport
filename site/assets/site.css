@@ -164,6 +164,10 @@ a {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
+/* The header lines up with the hero and its screenshots, which run wider than the text sections below */
+.top > .wrap {
+  max-width: calc(1640px + 2 * var(--gutter));
+}
 .top-row {
   display: flex;
   align-items: center;
@@ -335,10 +339,38 @@ a {
   overflow-x: clip;
 }
 /* One reading order: the name, what it is, the line under it, the actions; the product beside them on a desktop. */
+/* The hero spans the screenshots' width: the name on the left, the three promises on its right on a wide screen,
+   the product underneath. On narrower screens the promises follow the product. */
 .hero-grid {
+  --stage-w: min(calc(100vw - 2 * var(--gutter)), 1640px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'copy' 'stage' 'promise';
   gap: 32px;
+  width: var(--stage-w);
+  margin-left: calc((100% - var(--stage-w)) / 2);
+}
+.hero-copy {
+  grid-area: copy;
+}
+.stage {
+  grid-area: stage;
+}
+.promise {
+  grid-area: promise;
+}
+@media (min-width: 1100px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'copy promise' 'stage stage';
+    column-gap: 48px;
+  }
+  .hero-grid .promise {
+    grid-template-columns: minmax(0, 1fr);
+    align-self: end;
+    gap: 16px;
+    margin: 0;
+  }
 }
 .hero-copy {
   position: relative;
@@ -466,13 +498,13 @@ a {
   animation: rise var(--enter) var(--ease) both;
 }
 .promise li:nth-child(1) {
-  animation-delay: 1380ms;
+  animation-delay: 2500ms;
 }
 .promise li:nth-child(2) {
-  animation-delay: 1425ms;
+  animation-delay: 2650ms;
 }
 .promise li:nth-child(3) {
-  animation-delay: 1470ms;
+  animation-delay: 2800ms;
 }
 .promise strong {
   font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
@@ -546,9 +578,6 @@ a {
   /* Wider than the text column wherever the screen allows, up to about the screenshots' own resolution */
   position: relative;
   min-width: 0;
-  --stage-w: min(calc(100vw - 2 * var(--gutter)), 1640px);
-  width: var(--stage-w);
-  margin-left: calc((100% - var(--stage-w)) / 2);
   padding-bottom: 12%;
 }
 .shot {
