@@ -370,8 +370,7 @@ a {
 }
 .bl-2 {
   align-self: center;
-  margin: 0 0.08em 0 0.06em;
-  padding-bottom: 0.04em;
+  margin: 0 0.013em 0 0.187em;
   font-size: 0.34em;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -379,7 +378,6 @@ a {
   text-transform: uppercase;
   color: var(--accent);
   writing-mode: vertical-rl;
-  transform: rotate(180deg);
 }
 .bl-1 > span {
   animation-delay: 120ms;
@@ -446,15 +444,23 @@ a {
   }
 }
 
-/* The wordmark: "Book" and "Sport" at full weight, a small muted "the" on the baseline between them. */
+/* The wordmark: "Book" and "Sport" at full weight with an upright accent "THE" between them. */
 .wm {
+  display: inline-flex;
+  align-items: baseline;
   white-space: nowrap;
 }
+/* The same upright "THE" as in the hero heading, read top to bottom, in the accent */
 .wm-a {
-  margin: 0 0.12em 0 0.1em;
-  font-size: 0.62em;
-  font-weight: 600;
-  color: var(--muted);
+  align-self: center;
+  margin: 0 0.085em 0 0.26em;
+  font-size: 0.4em;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--accent);
+  writing-mode: vertical-rl;
 }
 
 .hero h1 {
