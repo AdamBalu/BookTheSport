@@ -339,10 +339,12 @@ a {
   overflow-x: clip;
 }
 /* One reading order: the name, what it is, the line under it, the actions; the product beside them on a desktop. */
-/* The hero spans the screenshots' width: the name on the left, the three promises on its right on a wide screen,
-   the product underneath. On narrower screens the promises follow the product. */
+/* The hero spans the screenshots' width. On a wide screen the three promises sit in a row between the name and the
+   product, each with a thin line down to the part of the screenshot it is about (drawn by site.js); on narrower
+   screens they follow the product as a plain list. */
 .hero-grid {
   --stage-w: min(calc(100vw - 2 * var(--gutter)), 1640px);
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'copy' 'stage' 'promise';
@@ -359,22 +361,63 @@ a {
 .promise {
   grid-area: promise;
 }
-@media (min-width: 1100px) {
+.promise-lines {
+  display: none;
+}
+@media (min-width: 1000px) {
   .hero-grid {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'copy promise' 'stage stage';
-    column-gap: 48px;
+    grid-template-areas: 'copy' 'promise' 'stage';
   }
   .hero-grid .promise {
-    grid-template-columns: minmax(0, 1fr);
-    align-self: end;
-    gap: 16px;
-    margin: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 8px 0 56px;
+  }
+  .promise-lines {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .promise-lines path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: line-draw 900ms var(--ease) var(--line-delay, 0ms) forwards;
+  }
+  .promise-lines .dot {
+    fill: var(--accent);
+    stroke: none;
+    opacity: 0;
+    animation: dot-in 400ms var(--ease) calc(var(--line-delay, 0ms) + 800ms) forwards;
+  }
+  .promise-lines .ring {
+    fill: var(--accent);
+    stroke: none;
+    opacity: 0;
+    animation: ring-in 400ms var(--ease) calc(var(--line-delay, 0ms) + 800ms) forwards;
   }
 }
-.hero-copy {
-  position: relative;
-  min-width: 0;
+@keyframes line-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes dot-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ring-in {
+  to {
+    opacity: 0.22;
+  }
 }
 
 /* "Book THE Sport": three waves, each word rising out of its own line; "THE" stands upright between them in the accent. */
