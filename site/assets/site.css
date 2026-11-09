@@ -339,12 +339,11 @@ a {
   overflow-x: clip;
 }
 /* One reading order: the name, what it is, the line under it, the actions; the product beside them on a desktop. */
-/* The hero spans the screenshots' width. On a wide screen the three promises sit in a row between the name and the
-   product, each with a thin line down to the part of the screenshot it is about (drawn by site.js); on narrower
-   screens they follow the product as a plain list. */
+/* The hero spans the screenshots' width. On a wide screen the three promises are scattered around the product, one
+   beside the name and two under the screenshot, each at its own offset; on narrower screens they follow the product
+   as a plain list. */
 .hero-grid {
   --stage-w: min(calc(100vw - 2 * var(--gutter)), 1640px);
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'copy' 'stage' 'promise';
@@ -361,62 +360,32 @@ a {
 .promise {
   grid-area: promise;
 }
-.promise-lines {
-  display: none;
-}
 @media (min-width: 1000px) {
   .hero-grid {
-    grid-template-areas: 'copy' 'promise' 'stage';
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'copy copy p1' 'stage stage stage' 'p2 p3 p3';
   }
   .hero-grid .promise {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin: 8px 0 56px;
+    display: contents;
   }
-  .promise-lines {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.5;
-    stroke-linecap: round;
+  .hero-grid .promise li {
+    max-width: 340px;
   }
-  .promise-lines path {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    animation: line-draw 900ms var(--ease) var(--line-delay, 0ms) forwards;
+  .hero-grid .promise li:nth-child(1) {
+    grid-area: p1;
+    justify-self: end;
+    align-self: end;
+    margin: 0 4% 4px 0;
   }
-  .promise-lines .dot {
-    fill: var(--accent);
-    stroke: none;
-    opacity: 0;
-    animation: dot-in 400ms var(--ease) calc(var(--line-delay, 0ms) + 800ms) forwards;
+  .hero-grid .promise li:nth-child(2) {
+    grid-area: p2;
+    justify-self: start;
+    margin: 4px 0 0 13%;
   }
-  .promise-lines .ring {
-    fill: var(--accent);
-    stroke: none;
-    opacity: 0;
-    animation: ring-in 400ms var(--ease) calc(var(--line-delay, 0ms) + 800ms) forwards;
-  }
-}
-@keyframes line-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes dot-in {
-  to {
-    opacity: 1;
-  }
-}
-@keyframes ring-in {
-  to {
-    opacity: 0.22;
+  .hero-grid .promise li:nth-child(3) {
+    grid-area: p3;
+    justify-self: start;
+    margin: 44px 0 0 18%;
   }
 }
 
