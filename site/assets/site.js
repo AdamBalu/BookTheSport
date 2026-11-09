@@ -306,3 +306,16 @@
     })
   })
 })()
+
+// Header: large at the very top of the page, compact once the visitor scrolls. Two thresholds so it never flickers.
+;(() => {
+  const top = document.querySelector('.top')
+  if (!top) return
+  const sync = () => {
+    const y = window.scrollY
+    if (y > 48) top.classList.remove('at-top')
+    else if (y < 8) top.classList.add('at-top')
+  }
+  sync()
+  window.addEventListener('scroll', sync, { passive: true })
+})()
