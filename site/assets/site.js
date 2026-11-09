@@ -454,18 +454,14 @@
   })
 })()
 
-// Hero promise cards (wide layout): each drifts slowly on its own, and can be tugged a little for fun. The pull is
-// rubber-banded and the card springs back when released. Uses the `translate` property, so the entrance animation's
-// transform is left alone. Off with reduced motion.
+// Hero promise cards (wide layout): each can be tugged a little for fun. The pull is rubber-banded and the card
+// springs back when released. Uses the `translate` property, so the entrance animation's transform is left alone.
+// Off with reduced motion.
 ;(() => {
   const cards = [...document.querySelectorAll('.hero-grid .promise li')]
   const column = matchMedia('(min-width: 1600px)')
   if (!cards.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const state = cards.map((card, i) => ({ card, phase: i * 2.1, x: 0, y: 0, vx: 0, vy: 0, grab: null }))
-  let visible = true
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
-  }).observe(cards[0].parentElement)
+  const state = cards.map((card) => ({ card, x: 0, y: 0, vx: 0, vy: 0, grab: null }))
   const band = (d) => Math.sign(d) * 70 * (1 - Math.exp(-Math.abs(d) / 110))
   state.forEach((s) => {
     s.card.addEventListener('pointerdown', (e) => {
@@ -487,28 +483,32 @@
     s.card.addEventListener('pointerup', drop)
     s.card.addEventListener('pointercancel', drop)
   })
-  let last = performance.now()
+  // The frame loop only runs while a card is held or still springing back
+  let last = 0
+  let running = false
   const tick = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
-    if (visible && column.matches) {
-      const t = now / 1000
-      for (const s of state) {
-        if (!s.grab) {
-          // A soft spring back to rest
-          s.vx += (-90 * s.x - 9 * s.vx) * dt
-          s.vy += (-90 * s.y - 9 * s.vy) * dt
-          s.x += s.vx * dt
-          s.y += s.vy * dt
-        }
-        const fx = Math.sin(t * 0.45 + s.phase) * 2.5
-        const fy = Math.sin(t * 0.7 + s.phase * 1.3) * 4
-        s.card.style.translate = `${(s.x + fx).toFixed(2)}px ${(s.y + fy).toFixed(2)}px`
+    let moving = false
+    for (const s of state) {
+      if (!s.grab) {
+        s.vx += (-90 * s.x - 9 * s.vx) * dt
+        s.vy += (-90 * s.y - 9 * s.vy) * dt
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        if (Math.abs(s.x) + Math.abs(s.y) + Math.abs(s.vx) + Math.abs(s.vy) < 0.05) s.x = s.y = s.vx = s.vy = 0
       }
-    } else if (!column.matches) {
-      for (const s of state) s.card.style.translate = ''
+      if (s.grab || s.x || s.y) moving = true
+      s.card.style.translate = s.x || s.y ? `${s.x.toFixed(2)}px ${s.y.toFixed(2)}px` : ''
     }
+    running = moving
+    if (moving) requestAnimationFrame(tick)
+  }
+  const start = () => {
+    if (running) return
+    running = true
+    last = performance.now()
     requestAnimationFrame(tick)
   }
-  requestAnimationFrame(tick)
+  state.forEach((s) => s.card.addEventListener('pointerdown', start))
 })()
