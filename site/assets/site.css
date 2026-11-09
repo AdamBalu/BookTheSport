@@ -512,19 +512,19 @@ a {
   align-items: center;
   animation: rise var(--enter) var(--ease) both;
 }
-/* The promises come in one by one, slowly, once the line under the name has fully surfaced (2050 + 2200 ms) */
+/* The promises come in one by one, slowly, as the line under the name finishes surfacing, each well after the one before */
 .promise li {
   animation-duration: 1500ms;
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 .promise li:nth-child(1) {
-  animation-delay: 4100ms;
+  animation-delay: 3300ms;
 }
 .promise li:nth-child(2) {
-  animation-delay: 4450ms;
+  animation-delay: 4000ms;
 }
 .promise li:nth-child(3) {
-  animation-delay: 4800ms;
+  animation-delay: 4700ms;
 }
 .promise strong {
   font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
