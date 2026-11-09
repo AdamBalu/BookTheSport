@@ -382,6 +382,10 @@ a {
     margin: 0;
   }
   .hero-grid .promise li {
+    /* site.js floats each card gently and lets it be tugged a little; it springs back when let go */
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
     align-content: center;
     padding: 12px 18px 12px 12px;
     border-radius: 16px;
@@ -1560,7 +1564,8 @@ figcaption {
   a,
   button,
   summary,
-  label {
+  label,
+  .hero-grid .promise li {
     cursor: var(--cursor-hand);
   }
   input,
