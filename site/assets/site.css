@@ -710,7 +710,16 @@ a {
 }
 /* The line under the name starts only once Book, THE and Sport have finished rising (Sport: 1000ms delay + 820ms) */
 .js .hero-copy > h1:not(.brandline) {
-  animation-delay: 1820ms;
+  /* Revealed left to right, like being written out */
+  animation: wipe-in 900ms var(--ease) 1820ms both;
+}
+@keyframes wipe-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
 }
 .js .hero-copy > .hero-actions:not(.brandline) {
   animation-delay: 1970ms;
