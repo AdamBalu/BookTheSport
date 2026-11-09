@@ -361,9 +361,9 @@ a {
   grid-area: promise;
 }
 @media (min-width: 1600px) {
-  /* The promises are a column of cards with a green glow, starting level with the name and running down over the top
-     of the product, so they read as notes about it, not as part of the app. The column ends just left of the phone,
-     so the phone's booking and the sport list stay clear. Only where the screen leaves room beside the name. */
+  /* The promises are a column of cards on the right, starting level with the name and running down over the top
+     corner of the product; they end above the phone, so its booking and the sport list stay clear. Only where the
+     screen leaves room beside the name. */
   .hero-grid {
     position: relative;
     grid-template-columns: minmax(0, 1fr);
@@ -372,7 +372,7 @@ a {
   .hero-grid .promise {
     position: absolute;
     top: 0;
-    right: calc(min(34%, 380px) + 24px);
+    right: 3%;
     z-index: 3;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -383,13 +383,10 @@ a {
   .hero-grid .promise li {
     padding: 12px 18px 12px 12px;
     border-radius: 16px;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: var(--surface);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
-      0 0 28px -4px color-mix(in srgb, var(--accent) 45%, transparent),
-      0 18px 40px -18px rgb(0 0 0 / 0.45);
+      0 0 0 1px var(--shot-edge),
+      0 18px 40px -16px rgb(0 0 0 / 0.4);
   }
 }
 
