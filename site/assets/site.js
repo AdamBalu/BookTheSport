@@ -192,6 +192,16 @@
     }
 
     // Every shot's state follows from (index, previous) alone, so a frame never inherits a half-finished switch.
+    // The filled part ends exactly at the active step's number, however tall the steps are.
+    let filled = 0
+    const fillTo = (index) => {
+      filled = index
+      const all = [...journey.querySelectorAll('.j-num')]
+      if (!progress || all.length < 2) return
+      const centre = (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2
+      const span = centre(all[all.length - 1]) - centre(all[0])
+      progress.style.setProperty('--progress', String(span > 0 ? (centre(all[index]) - centre(all[0])) / span : 0))
+    }
     const render = (index) => {
       if (index === active) return
       const previous = active
@@ -216,7 +226,7 @@
         if (Number(go.dataset.go) === index) go.setAttribute('aria-current', 'step')
         else go.removeAttribute('aria-current')
       })
-      progress?.style.setProperty('--progress', String((index + 1) / steps.length))
+      fillTo(index)
       if (index === steps.length - 1) countUp()
     }
 
@@ -229,6 +239,21 @@
       })
     }
     window.addEventListener('scroll', update, { passive: true })
+    // The line runs from the first number's centre to the last one's, through the middle of every number.
+    const nums = [...journey.querySelectorAll('.j-num')]
+    const placeLine = () => {
+      if (!progress || nums.length < 2) return
+      const rail = progress.parentElement.getBoundingClientRect()
+      const first = nums[0].getBoundingClientRect()
+      const last = nums[nums.length - 1].getBoundingClientRect()
+      progress.style.top = `${first.top + first.height / 2 - rail.top}px`
+      progress.style.height = `${last.top + last.height / 2 - (first.top + first.height / 2)}px`
+      progress.style.left = `${first.left + first.width / 2 - rail.left - 1}px`
+      fillTo(filled)
+    }
+    placeLine()
+    window.addEventListener('load', placeLine)
+    window.addEventListener('resize', placeLine)
     window.addEventListener('resize', update)
     list?.addEventListener('scroll', update, { passive: true })
     wide.addEventListener('change', update)

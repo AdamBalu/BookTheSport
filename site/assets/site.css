@@ -954,6 +954,9 @@ figcaption {
   font-weight: 700;
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
+  position: relative;
+  z-index: 1;
+  background: var(--canvas);
   transition:
     background-color var(--state) var(--ease),
     color var(--state) var(--ease),
@@ -1012,8 +1015,8 @@ figcaption {
     display: block;
     position: absolute;
     left: 0;
-    top: 30vh;
-    bottom: 30vh;
+    top: 0;
+    height: 0;
     width: 2px;
     border-radius: 1px;
     background: var(--border);
@@ -1024,7 +1027,7 @@ figcaption {
     height: 100%;
     background: var(--accent);
     transform-origin: 50% 0;
-    transform: scaleY(var(--progress, 0.25));
+    transform: scaleY(var(--progress, 0));
     transition: transform var(--enter) var(--ease);
   }
   .j-steps {
@@ -1051,9 +1054,14 @@ figcaption {
       background-color var(--state) var(--ease),
       opacity var(--state) var(--ease);
   }
+  .j-step-button {
+    position: relative;
+    z-index: 1;
+  }
+  /* A hovered card covers the line behind it; only its own number sits on the line */
   .j-step-button:hover {
-    background: var(--accent-tint);
-    opacity: 0.8;
+    background: linear-gradient(var(--accent-tint), var(--accent-tint)), var(--canvas);
+    opacity: 1;
   }
   .j-step.is-on .j-step-button {
     opacity: 1;
