@@ -368,42 +368,48 @@
   document.body.append(air)
   let x = 0
   let y = 0
+  let px = 0
+  let py = 0
   let vx = 0
   let vy = 0
   let len = 0
   let raf = 0
   let seen = false
+  // Speed is measured per frame, not per mouse event: browsers send many tiny events, each only a pixel or two
   const draw = () => {
     raf = 0
+    vx = vx * 0.6 + (x - px) * 0.4
+    vy = vy * 0.6 + (y - py) * 0.4
+    px = x
+    py = y
     const speed = Math.hypot(vx, vy)
-    len += (Math.min(56, speed * 2.2) - len) * 0.35
-    vx *= 0.8
-    vy *= 0.8
+    len += (Math.min(90, speed * 3.5) - len) * 0.3
     const angle = Math.atan2(vy, vx)
     // Starts just behind the ball's edge and reaches back along the path
     air.style.width = `${len}px`
-    air.style.opacity = String(Math.min(1, len / 24))
-    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad) translate(${-len - 7}px, -2.5px)`
-    if (len > 0.5) raf = requestAnimationFrame(draw)
+    air.style.opacity = String(Math.min(1, len / 20))
+    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad) translate(${-len - 6}px, -4px)`
+    if (len > 0.5 || speed > 0.1) raf = requestAnimationFrame(draw)
     else air.style.width = '0px'
   }
   addEventListener(
     'pointermove',
     (e) => {
       if (e.pointerType !== 'mouse') return
-      if (seen) {
-        vx = vx * 0.5 + (e.clientX - x) * 0.5
-        vy = vy * 0.5 + (e.clientY - y) * 0.5
-      }
-      seen = true
       x = e.clientX
       y = e.clientY
+      if (!seen) {
+        px = x
+        py = y
+        seen = true
+      }
       if (!raf) raf = requestAnimationFrame(draw)
     },
     { passive: true },
   )
   document.documentElement.addEventListener('mouseleave', () => {
     seen = false
-    vx = vy = 0
+    vx = vy = len = 0
+    air.style.width = '0px'
   })
 })()

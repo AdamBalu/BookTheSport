@@ -1465,10 +1465,10 @@ figcaption {
   left: 0;
   z-index: 50;
   width: 0;
-  height: 5px;
-  border-radius: 3px;
+  height: 8px;
+  border-radius: 4px;
   pointer-events: none;
   transform-origin: 0 0;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent));
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 85%, transparent));
   will-change: transform, width, opacity;
 }
