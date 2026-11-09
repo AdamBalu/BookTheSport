@@ -544,6 +544,83 @@ a {
   background: var(--accent-tint);
   color: var(--accent);
 }
+/* Once each card has landed, its icon acts out its word: the finger taps twice, the bolt strikes, the shield
+   ticks itself. One time only; reduced motion leaves them still. */
+.promise-icon svg,
+.promise-icon path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.promise li:nth-child(1) .promise-icon svg {
+  animation: icon-tap 520ms cubic-bezier(0.3, 0, 0.3, 1) 4400ms 2;
+}
+.promise li:nth-child(1) .promise-icon path:last-child {
+  animation: icon-tap-rays 520ms ease 4400ms 2;
+}
+.promise li:nth-child(2) .promise-icon svg {
+  animation: icon-zap 700ms ease 5100ms;
+}
+.promise li:nth-child(2) .promise-icon path {
+  fill: currentColor;
+  fill-opacity: 0;
+  animation: icon-zap-fill 900ms ease 5100ms;
+}
+.promise li:nth-child(3) .promise-icon svg {
+  animation: icon-guard 800ms cubic-bezier(0.3, 0, 0.3, 1) 5800ms;
+}
+.promise li:nth-child(3) .promise-icon path:last-child {
+  stroke-dasharray: 12;
+  animation: icon-tick 600ms ease-out 5950ms backwards;
+}
+@keyframes icon-tap {
+  35% {
+    transform: translate(1px, 2px) scale(0.86);
+  }
+  70% {
+    transform: none;
+  }
+}
+@keyframes icon-tap-rays {
+  30% {
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+}
+@keyframes icon-zap {
+  15% {
+    transform: rotate(-9deg) scale(1.08);
+  }
+  35% {
+    transform: rotate(7deg) scale(1.12);
+  }
+  55% {
+    transform: rotate(-3deg) scale(1.04);
+  }
+  80% {
+    transform: none;
+  }
+}
+@keyframes icon-zap-fill {
+  20%,
+  55% {
+    fill-opacity: 1;
+  }
+}
+@keyframes icon-guard {
+  40% {
+    transform: scale(1.14);
+  }
+  75% {
+    transform: none;
+  }
+}
+@keyframes icon-tick {
+  from {
+    stroke-dashoffset: 12;
+  }
+}
 .promise span {
   color: var(--muted);
   font-size: 0.975rem;
