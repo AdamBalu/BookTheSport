@@ -383,12 +383,12 @@
     px = x
     py = y
     const speed = Math.hypot(vx, vy)
-    len += (Math.min(90, speed * 3.5) - len) * 0.3
+    len += (Math.min(96, speed > 0.6 ? 14 + speed * 5 : 0) - len) * 0.35
     const angle = Math.atan2(vy, vx)
     // Starts just behind the ball's edge and reaches back along the path
     air.style.width = `${len}px`
-    air.style.opacity = String(Math.min(1, len / 20))
-    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad) translate(${-len - 8}px, -7px)`
+    air.style.opacity = String(Math.min(1, len / 12))
+    air.style.transform = `translate(${x}px, ${y}px) rotate(${angle}rad) translate(${-len - 8}px, -7.5px)`
     if (len > 0.5 || speed > 0.1) raf = requestAnimationFrame(draw)
     else air.style.width = '0px'
   }

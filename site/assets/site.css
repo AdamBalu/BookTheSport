@@ -1460,19 +1460,20 @@ figcaption {
 
 /* A short streak of air behind the ball cursor, pointing back the way it came; longer the faster it moves */
 .cursor-air {
-  --air: color-mix(in srgb, var(--accent) 80%, transparent);
+  --air: var(--accent);
+  --air-tail: color-mix(in srgb, var(--accent) 12%, transparent);
   position: fixed;
   top: 0;
   left: 0;
   z-index: 50;
   width: 0;
-  height: 14px;
+  height: 15px;
   pointer-events: none;
   transform-origin: 0 0;
   /* Three thin speed lines of different lengths, each fading out away from the ball */
   background:
-    linear-gradient(90deg, transparent, var(--air)) right 1px / 62% 2px no-repeat,
-    linear-gradient(90deg, transparent, var(--air)) right 6px / 100% 2px no-repeat,
-    linear-gradient(90deg, transparent, var(--air)) right 11px / 48% 2px no-repeat;
+    linear-gradient(90deg, var(--air-tail), var(--air)) right 1px / 62% 3px no-repeat,
+    linear-gradient(90deg, var(--air-tail), var(--air)) right 6px / 100% 3px no-repeat,
+    linear-gradient(90deg, var(--air-tail), var(--air)) right 11px / 48% 3px no-repeat;
   will-change: transform, width, opacity;
 }
