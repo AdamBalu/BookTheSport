@@ -507,6 +507,26 @@ describe('BookingView', () => {
     expect(await screen.findByText('18:00–18:30 · Kurt 2')).toBeInTheDocument()
   })
 
+  it('asks no price for a block at a length the activity does not offer, and shows no total', async () => {
+    const prices: unknown[] = []
+    server.use(
+      ...bookingHandlers({ day: (date) => dayOf(date, { free: { 2: [1080, 1110, 1140, 1170, 1200] } }) }),
+      priceHandler(prices),
+    )
+    renderPicker()
+    await userEvent.click(await screen.findByRole('button', { name: /^Free 18:00, Kurt 2$/ }))
+    const dock = await screen.findByRole('region', { name: 'Your booking' })
+    await waitFor(() => {
+      expect(prices).toHaveLength(1)
+    })
+    await userEvent.click(screen.getByRole('button', { name: /^Free 20:00, Kurt 2$/ }))
+    expect(await within(dock).findByText(/^Choose 30/)).toBeInTheDocument()
+    expect(within(dock).getByText(/18:00–20:30/)).toBeInTheDocument()
+    expect(within(dock).queryByText(space('CZK 200'))).not.toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(prices).toHaveLength(1)
+  })
+
   it('keeps each court at its own time and holds them as items (one block per court)', async () => {
     const prices: unknown[] = []
     const holds: unknown[] = []

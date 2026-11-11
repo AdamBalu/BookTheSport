@@ -21,12 +21,11 @@ export const useSummaryContent = (
   const { t } = useTranslation()
   const money = useMoney()
   const { price, state, proceed, pending, refusal } = useSelectionCheckout(picked, onCleared)
-  const total =
-    state === 'unpriced' ? (
-      t('booking.summary.unpriced')
-    ) : price ? (
-      <NumberGlide value={price.totalMinor} format={money} step={MINOR_PER_MAJOR} />
-    ) : null
+  const total = issue ? null : state === 'unpriced' ? (
+    t('booking.summary.unpriced')
+  ) : price ? (
+    <NumberGlide value={price.totalMinor} format={money} step={MINOR_PER_MAJOR} />
+  ) : null
   const hint = issue
     ? issue.kind === 'tooShort'
       ? t('booking.summary.tooShort', { minutes: issue.minutes })

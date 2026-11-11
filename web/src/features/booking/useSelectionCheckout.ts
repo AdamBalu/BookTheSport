@@ -16,8 +16,7 @@ import { apiErrorCode, apiErrorDetails, errorMessageKey } from 'src/utils/apiErr
 import { mustPrepay } from 'src/utils/mustPrepay'
 
 import { holdBody, useHoldSelection, useSelectionPrice } from './booking.queries'
-
-import type { PickedSelection } from './pickedSelection'
+import { lengthIssue, type PickedSelection } from './pickedSelection'
 
 const RESTORED = 'restored=1'
 
@@ -45,10 +44,15 @@ export const useSelectionCheckout = (picked: PickedSelection | null, onCleared: 
   const { enqueueSnackbar } = useSnackbar()
   const hold = useHoldSelection()
   const [refusal, setRefusal] = useState<{ key: string; message: string } | null>(null)
-  const request = picked && {
-    activityId: picked.activity.id,
-    items: picked.blocks.map(({ id, startsAt, minutes }) => ({ resourceId: id, startsAt, minutes })),
-  }
+  // A block at a length the activity does not offer is not priced: the dock asks for an offered length instead, and
+  // the api refuses a block past 480 minutes outright (owner 2026-11-11: a 10-hour block flooded it with 400s).
+  const request =
+    picked && lengthIssue(picked.activity.offeredMinutes, picked.blocks) === null
+      ? {
+          activityId: picked.activity.id,
+          items: picked.blocks.map(({ id, startsAt, minutes }) => ({ resourceId: id, startsAt, minutes })),
+        }
+      : null
   const { query, matches } = useSelectionPrice(request)
   const price = query.data?.priced ? query.data : undefined
   const requestKey = JSON.stringify(request)
