@@ -15,7 +15,7 @@ const fadeRight: CSSObject = {
   maskImage: `linear-gradient(to right, ${calendar.fadeOpaque} calc(100% - ${px(calendar.fade)}), transparent)`,
 }
 
-// Mockup .tline-wrap: the box the calendar scrolls across in. With more courts than fit at 44 px the vertical grid
+// Mockup .tline-wrap: the box the calendar scrolls across in. With more courts than fit at 80 px the vertical grid
 // scrolls sideways on its own while the page keeps scrolling the day (owner 2026-11-11: a box scrolling the day too
 // trapped a phone's swipe inside it), its right edge fading while more courts lie that way (C5).
 export const Scroll = styled('div', { shouldForwardProp: (prop) => prop !== 'boxed' && prop !== 'more' })<{
@@ -29,16 +29,16 @@ export const Scroll = styled('div', { shouldForwardProp: (prop) => prop !== 'box
 }))
 
 // A court's name over its column (phones and tablets): up to two lines, broken at its spaces and, for a word wider
-// than a narrow column, inside the word; the court's icons shrink to fit 44 px.
+// than a narrow column, inside the word; the court's icons shrink to fit a narrow column.
 const courtName = (theme: Theme): CSSObject => ({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  justifyContent: 'center',
+  // Names sit on the row's floor: the switch above and the day below stand a section away (owner 2026-11-11).
+  justifyContent: 'flex-end',
   textAlign: 'center',
   minWidth: 0,
-  minHeight: tokens.space.minTarget,
-  padding: theme.spacing(calendar.namePadding / 2, 1, calendar.labelGap / 2),
+  padding: theme.spacing(0, 1, calendar.nameGap / 2),
   gap: theme.spacing(2),
   ...theme.typography.subtitle1,
   lineHeight: calendar.nameLineHeight,
@@ -83,7 +83,7 @@ export const StuckNames = styled('div', { shouldForwardProp: (prop) => prop !== 
     },
     '& > div': { display: 'flex', alignItems: 'stretch', willChange: 'transform' },
     '& > div > span:first-of-type': { flex: `0 0 ${px(calendar.timeColumn)}` },
-    '& .lab': { ...courtName(theme), flex: `0 0 ${px(calendar.courtMin)}` },
+    '& .lab': { ...courtName(theme), flex: '0 0 auto' },
   }),
 )
 

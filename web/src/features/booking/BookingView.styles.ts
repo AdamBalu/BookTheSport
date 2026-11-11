@@ -62,6 +62,8 @@ export const ModeRow = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.spacing(layout.gap),
   minWidth: 0,
+  // On its own line under the days, a section apart like the blocks around it (owner 2026-11-11: one rhythm).
+  [theme.breakpoints.down('md')]: { marginTop: theme.spacing(layout.section - layout.gap) },
   [theme.breakpoints.up('md')]: { flex: '0 0 auto' },
 }))
 

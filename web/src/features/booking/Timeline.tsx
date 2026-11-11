@@ -68,7 +68,11 @@ export const Timeline = ({
     first ? { resourceId: first.resourceId, minute: first.start } : null,
     vertical,
   )
-  const boxed = vertical && width > 0 && calendar.timeColumn + courts * calendar.courtMin > width
+  const room = width - calendar.timeColumn
+  const boxed = vertical && width > 0 && courts * calendar.courtFit > room
+  // Courts past what fits scroll sideways; the columns share the room so the next court always shows a part of itself.
+  const shown = Math.max(1, Math.floor(room / calendar.courtMin - calendar.courtPeek))
+  const column = boxed ? px(room / (shown + calendar.courtPeek)) : null
   const rowHeight = px(wide ? calendar.rowHeightWide : calendar.rowHeight)
 
   // Grid areas: `court` is the court's place, `at` the first step, `length` how many steps it covers.
@@ -90,7 +94,7 @@ export const Timeline = ({
 
   const template: CSSProperties = vertical
     ? {
-        gridTemplateColumns: `${px(calendar.timeColumn)} repeat(${String(courts)}, minmax(${px(calendar.courtMin)}, ${px(calendar.courtMax)}))`,
+        gridTemplateColumns: `${px(calendar.timeColumn)} repeat(${String(courts)}, ${column ?? `minmax(${px(calendar.courtFit)}, ${px(calendar.courtMax)})`})`,
         gridTemplateRows: `auto ${px(calendar.spacerRow)} repeat(${String(steps)}, ${rowHeight})`,
       }
     : {
@@ -256,7 +260,7 @@ export const Timeline = ({
       <StuckNames more={more} aria-hidden>
         <div ref={names}>
           <span />
-          {resources.map((resource, court) => label(resource, court))}
+          {resources.map((resource, court) => label(resource, court, { width: column ?? undefined }))}
         </div>
       </StuckNames>
       {scroll}
