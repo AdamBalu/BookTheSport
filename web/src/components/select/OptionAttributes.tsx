@@ -34,7 +34,15 @@ type OptionAttributesProps = { items: readonly { key: string; icon: ReactNode; l
 export const OptionAttributes = ({ items }: OptionAttributesProps) => (
   <Attributes>
     {items.map(({ key, icon, label }) => (
-      <Tooltip key={key} title={label} placement="top" disableInteractive>
+      // A tap shows what the icon means on a phone, where a long press is not found (owner 2026-11-11).
+      <Tooltip
+        key={key}
+        title={label}
+        placement="top"
+        disableInteractive
+        enterTouchDelay={0}
+        leaveTouchDelay={space.attributeTipMs}
+      >
         <Attribute role="img" aria-label={label}>
           {icon}
         </Attribute>

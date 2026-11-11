@@ -56,6 +56,9 @@ const courtName = (theme: Theme): CSSObject => ({
   '& > span + span': { marginLeft: 0, flexWrap: 'wrap', justifyContent: 'center' },
   [`@container (max-width: ${px(calendar.courtNameWrap - 1)})`]: {
     '& > span:first-of-type': { fontSize: tokens.type.caption.size },
+  },
+  // Surface, indoor and floodlights stay one row down to the narrowest column that fits.
+  [`@container (max-width: ${px(calendar.attributesRow - 1)})`]: {
     '& [role="img"]': { width: calendar.narrowAttributeBox, height: calendar.narrowAttributeBox },
     '& [role="img"] svg': { fontSize: calendar.narrowAttributeIcon },
   },
@@ -297,7 +300,7 @@ const horizontal = (theme: Theme, wide: boolean): CSSObject => ({
 })
 
 // Phones and tablets (mockup .tline.vt): time runs down, courts are columns; the names stick to the top, the hours to
-// the left; under 56 px a name takes the caption size.
+// the left; in a column under 80 px a name takes the caption size.
 const vertical = (theme: Theme): CSSObject => ({
   paddingBottom: calendar.spacerRow,
   // Its sticky layers order among themselves only: they scroll under the tab bar and the dock.
@@ -317,8 +320,8 @@ const vertical = (theme: Theme): CSSObject => ({
     '&::after': {
       right: 0,
       top: '50%',
+      // Starts on the label's middle, as the cell's hour line starts on its row's top: the two meet on one pixel.
       width: calendar.tick,
-      marginTop: -space.hairline / 2,
       borderTopWidth: space.hairline,
     },
     '&.end': { alignSelf: 'end', transform: 'translateY(50%)' },
