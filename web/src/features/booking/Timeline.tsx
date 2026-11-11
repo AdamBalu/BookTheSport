@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react'
+import { type CSSProperties, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { px } from 'src/app/theme'
@@ -10,7 +10,7 @@ import { useCourtAttributes } from 'src/components/select/useCourtAttributes'
 import { useElementSize } from 'src/components/useElementSize'
 import { formatMinute } from 'src/utils/localTime'
 
-import { Grid, labelColumn, Scroll } from './Timeline.styles'
+import { Grid, labelColumn, Scroll, StuckNames } from './Timeline.styles'
 import { useTimelineDrag } from './useTimelineDrag'
 import { cellKey, useTimelineFocus } from './useTimelineFocus'
 
@@ -57,6 +57,7 @@ export const Timeline = ({
   const attributesOf = useCourtAttributes()
   const { width, ref } = useElementSize()
   const [more, setMore] = useState(true)
+  const names = useRef<HTMLDivElement>(null)
   const { slotMinutes, span, resources } = day
   const steps = (span.endMinute - from) / slotMinutes
   const courts = resources.length
@@ -97,7 +98,14 @@ export const Timeline = ({
         gridTemplateRows: `${px(calendar.headerRow)} repeat(${String(courts)}, ${rowHeight})`,
       }
 
-  return (
+  const label = (resource: (typeof resources)[number], court: number, style?: CSSProperties) => (
+    <span key={`${resource.id}-label`} className={`lab ${step(court)}`} style={style}>
+      <span>{resource.name}</span>
+      {attributes && <OptionAttributes items={attributesOf(resource)} />}
+    </span>
+  )
+
+  const scroll = (
     <Scroll
       ref={ref}
       boxed={boxed}
@@ -105,6 +113,7 @@ export const Timeline = ({
       onScroll={(event) => {
         const box = event.currentTarget
         setMore(box.scrollWidth - box.clientWidth - box.scrollLeft > 1)
+        if (names.current) names.current.style.transform = `translateX(${px(-box.scrollLeft)})`
       }}
     >
       <Grid
@@ -139,14 +148,7 @@ export const Timeline = ({
           )
         })}
         {resources.flatMap((resource, court) => [
-          <span
-            key={`${resource.id}-label`}
-            className={`lab ${step(court)}`}
-            style={vertical ? { gridColumn: court + 2 } : { gridRow: court + 2 }}
-          >
-            <span>{resource.name}</span>
-            {attributes && <OptionAttributes items={attributesOf(resource)} />}
-          </span>,
+          ...(boxed ? [] : [label(resource, court, vertical ? { gridColumn: court + 2 } : { gridRow: court + 2 })]),
           ...resource.runs.flatMap((run) => {
             const start = Math.max(run.startMinute, from)
             if (start >= run.endMinute) return []
@@ -245,5 +247,21 @@ export const Timeline = ({
         )}
       </Grid>
     </Scroll>
+  )
+
+  // Sideways-scrolling courts keep their names in a row of their own, stuck to the top of the page while it scrolls
+  // the day (the grid's own sticky row would only stick inside the sideways box).
+  return boxed ? (
+    <div>
+      <StuckNames more={more} aria-hidden>
+        <div ref={names}>
+          <span />
+          {resources.map((resource, court) => label(resource, court))}
+        </div>
+      </StuckNames>
+      {scroll}
+    </div>
+  ) : (
+    scroll
   )
 }

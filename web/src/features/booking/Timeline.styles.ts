@@ -11,19 +11,81 @@ const { booking, calendar, space } = mockupTokens
 const inner = booking.runRadius - space.ring
 const outer = booking.runRadius
 
-// Mockup .tline-wrap: the box the calendar scrolls in. With more courts than fit at 44 px the vertical grid becomes its
-// own scroll box between the app bar and the dock, its right edge fading while more courts lie that way (C5).
+const fadeRight: CSSObject = {
+  maskImage: `linear-gradient(to right, ${calendar.fadeOpaque} calc(100% - ${px(calendar.fade)}), transparent)`,
+}
+
+// Mockup .tline-wrap: the box the calendar scrolls across in. With more courts than fit at 44 px the vertical grid
+// scrolls sideways on its own while the page keeps scrolling the day (owner 2026-11-11: a box scrolling the day too
+// trapped a phone's swipe inside it), its right edge fading while more courts lie that way (C5).
 export const Scroll = styled('div', { shouldForwardProp: (prop) => prop !== 'boxed' && prop !== 'more' })<{
   boxed: boolean
   more: boolean
 }>(({ boxed, more }) => ({
   position: 'relative',
   minWidth: 0,
-  ...(boxed && { overflow: 'auto', overscrollBehavior: 'contain', maxHeight: calendar.scrollMaxHeight }),
-  ...(more && {
-    maskImage: `linear-gradient(to right, ${calendar.fadeOpaque} calc(100% - ${px(calendar.fade)}), transparent)`,
-  }),
+  ...(boxed && { overflowX: 'auto', overflowY: 'hidden', overscrollBehaviorX: 'contain' }),
+  ...(more && fadeRight),
 }))
+
+// A court's name over its column (phones and tablets): up to two lines, broken at its spaces and, for a word wider
+// than a narrow column, inside the word; the court's icons shrink to fit 44 px.
+const courtName = (theme: Theme): CSSObject => ({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  textAlign: 'center',
+  minWidth: 0,
+  minHeight: tokens.space.minTarget,
+  padding: theme.spacing(calendar.namePadding / 2, 1, calendar.labelGap / 2),
+  gap: theme.spacing(2),
+  ...theme.typography.subtitle1,
+  lineHeight: calendar.nameLineHeight,
+  backgroundColor: theme.vars.palette.background.default,
+  containerType: 'inline-size',
+  '& > span:first-of-type': {
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: calendar.nameLines,
+    overflow: 'hidden',
+    maxWidth: '100%',
+    overflowWrap: 'anywhere',
+    hyphens: 'auto',
+  },
+  '& > span + span': { marginLeft: 0, flexWrap: 'wrap', justifyContent: 'center' },
+  [`@container (max-width: ${px(calendar.courtNameWrap - 1)})`]: {
+    '& > span:first-of-type': { fontSize: tokens.type.caption.size },
+    '& [role="img"]': { width: calendar.narrowAttributeBox, height: calendar.narrowAttributeBox },
+    '& [role="img"] svg': { fontSize: calendar.narrowAttributeIcon },
+  },
+})
+
+// The names of a sideways-scrolling calendar: their own row, stuck to the top of the page, moved across with the grid.
+export const StuckNames = styled('div', { shouldForwardProp: (prop) => prop !== 'more' })<{ more: boolean }>(
+  ({ theme, more }) => ({
+    position: 'sticky',
+    top: 0,
+    zIndex: booking.dockLayer,
+    overflow: 'hidden',
+    backgroundColor: theme.vars.palette.background.default,
+    ...(more && fadeRight),
+    // The hours' corner stays put over the names sliding under it, as the hours column does over the grid.
+    '&::before': {
+      content: '""',
+      position: 'absolute',
+      zIndex: 1,
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: calendar.timeColumn,
+      backgroundColor: theme.vars.palette.background.default,
+    },
+    '& > div': { display: 'flex', alignItems: 'stretch', willChange: 'transform' },
+    '& > div > span:first-of-type': { flex: `0 0 ${px(calendar.timeColumn)}` },
+    '& .lab': { ...courtName(theme), flex: `0 0 ${px(calendar.courtMin)}` },
+  }),
+)
 
 type GridProps = { vertical: boolean; wide: boolean; settled: boolean }
 
@@ -235,7 +297,7 @@ const horizontal = (theme: Theme, wide: boolean): CSSObject => ({
 })
 
 // Phones and tablets (mockup .tline.vt): time runs down, courts are columns; the names stick to the top, the hours to
-// the left; a name breaks at its spaces once its column is under 56 px.
+// the left; under 56 px a name takes the caption size.
 const vertical = (theme: Theme): CSSObject => ({
   paddingBottom: calendar.spacerRow,
   // Its sticky layers order among themselves only: they scroll under the tab bar and the dock.
@@ -261,24 +323,7 @@ const vertical = (theme: Theme): CSSObject => ({
     },
     '&.end': { alignSelf: 'end', transform: 'translateY(50%)' },
   },
-  '& .lab': {
-    gridRow: 1,
-    position: 'sticky',
-    top: 0,
-    zIndex: booking.labelLayer + 1,
-    flexDirection: 'column',
-    justifyContent: 'center',
-    textAlign: 'center',
-    minHeight: tokens.space.minTarget,
-    padding: theme.spacing(calendar.namePadding / 2, 1, calendar.labelGap / 2),
-    gap: theme.spacing(2),
-    overflowWrap: 'break-word',
-    backgroundColor: theme.vars.palette.background.default,
-    containerType: 'inline-size',
-    [`@container (max-width: ${px(calendar.courtNameWrap - 1)})`]: {
-      '& > span:first-of-type': { width: 'min-content' },
-    },
-  },
+  '& .lab': { ...courtName(theme), gridRow: 1, position: 'sticky', top: 0, zIndex: booking.labelLayer + 1 },
   '& .run': { margin: theme.spacing(booking.runInset / 2, 1.5) },
   '& .hl::before': {
     top: 0,
