@@ -180,11 +180,11 @@ module.exports = {
     {
       name: 'module-live-sources-only',
       comment:
-        'centre modules design §15: the platform console reaches the domains for what is live only through the one binding, module-live.module.ts. platform-centres.service.ts keeps the defaults a new centre is born with.',
+        'centre modules design §15: the platform console reaches the domains for what is live only through the one binding, module-live.module.ts. centre-factory.ts keeps the defaults a new centre is born with (trial design §1.2).',
       severity: 'error',
       from: {
         path: '^src/platform/centres/',
-        pathNot: '^src/platform/centres/(module-live\\.module|platform-centres\\.service)\\.ts$',
+        pathNot: '^src/platform/centres/(module-live\\.module|centre-factory)\\.ts$',
       },
       to: { path: '^src/(booking|products|payments|sales|benefit-cards)/' },
     },

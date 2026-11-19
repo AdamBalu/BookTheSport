@@ -9,6 +9,7 @@ import { StaffModule } from '../../staff/staff.module'
 import { TenancyModule } from '../../tenancy/tenancy.module'
 import { PlatformDbModule } from '../db/platform-db.module'
 import { PlatformActor } from '../platform-actor.service'
+import { CentreFactory } from './centre-factory'
 import { CentreModulesMapper } from './centre-modules.mapper'
 import { CentreModulesService } from './centre-modules.service'
 import { ModuleLiveModule } from './module-live.module'
@@ -30,7 +31,14 @@ import { PlatformCentresService } from './platform-centres.service'
     TenancyModule,
   ],
   controllers: [PlatformCentresController],
-  providers: [CentreModulesMapper, CentreModulesService, PlatformActor, PlatformCentreMapper, PlatformCentresService],
+  providers: [
+    CentreFactory,
+    CentreModulesMapper,
+    CentreModulesService,
+    PlatformActor,
+    PlatformCentreMapper,
+    PlatformCentresService,
+  ],
   exports: [PlatformCentresService],
 })
 export class PlatformCentresModule {}

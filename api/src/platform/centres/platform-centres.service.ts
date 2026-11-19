@@ -4,17 +4,13 @@ import { CentreStatus, Prisma, StaffRole } from '../../../generated/prisma'
 import { AuditService } from '../../audit/audit.service'
 import { ActorContextStore } from '../../auth/authorization/actor-context.store'
 import { StaffRoleEnum } from '../../auth/authorization/staff-role.enum'
-import { defaultBookingRows } from '../../booking/rules/default-booking-rules'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../../common/exceptions/unique-violation'
 import { AppConfigService } from '../../config/app-config.service'
 import { normalizeEmail } from '../../identity/user-account.service'
 import { CustomLogger } from '../../logging/logger.service'
-import { defaultGroupRow } from '../../pricing/customer-groups/default-group'
-import { defaultNumberSeriesRows, localYearOf } from '../../sales/billing/default-number-series'
 import { InvitationSender, StaffInvitation, StaffService } from '../../staff/staff.service'
-import { MODULE_COLUMNS_SELECT } from '../../tenancy/centre-modules'
 import { CentreResolver } from '../../tenancy/centre-resolver.service'
 import { centreWebHosts, webOriginOf } from '../../utils/web-origin.utils'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
@@ -25,6 +21,7 @@ import {
   assertNoRunningRestore,
   importInProgress,
 } from '../snapshots/data-job.runner'
+import { CentreFactory } from './centre-factory'
 import {
   AdminInvitationDto,
   CreateCentreDto,
@@ -33,36 +30,10 @@ import {
   PlatformCentreSummaryDto,
 } from './platform-centre.dto'
 import { CentreAdminStatusEnum } from './platform-centre.enum'
-import { PlatformCentre, PlatformCentreMapper } from './platform-centre.mapper'
+import { CENTRE_SELECT, PlatformCentre, PlatformCentreMapper } from './platform-centre.mapper'
 import { reservedSlugsFor } from './reserved-slugs'
 
-const CENTRE_SELECT = {
-  id: true,
-  name: true,
-  slug: true,
-  customDomain: true,
-  status: true,
-  suspendedAt: true,
-  currency: true,
-  defaultLanguage: true,
-  timezone: true,
-  createdAt: true,
-  ...MODULE_COLUMNS_SELECT,
-} as const satisfies Prisma.CentreSelect
-
 const ORDER_BY: Prisma.CentreOrderByWithRelationInput[] = [{ name: 'asc' }, { id: 'asc' }]
-
-/** The audited columns of a centre (configuration only). */
-const auditedCentre = (centre: PlatformCentre): Record<string, unknown> => ({
-  name: centre.name,
-  slug: centre.slug,
-  customDomain: centre.customDomain,
-  status: centre.status,
-  suspendedAt: centre.suspendedAt,
-  currency: centre.currency,
-  defaultLanguage: centre.defaultLanguage,
-  timezone: centre.timezone,
-})
 
 const centreHasAdmin = () =>
   new AppException(
@@ -86,6 +57,7 @@ const domainNotAllowed = () =>
 export class PlatformCentresService {
   constructor(
     private readonly platformDb: PlatformDb,
+    private readonly centres: CentreFactory,
     private readonly actor: PlatformActor,
     private readonly actors: ActorContextStore,
     private readonly staff: StaffService,
@@ -127,8 +99,9 @@ export class PlatformCentresService {
   }
 
   /**
-   * Design §7, three steps without a request transaction: (1) the centre, its site, its default customer group (pricing
-   * design §3), its default booking rules (customer-booking design §3), its default number series (payments design §2.10) and the audit entry; (2) its hosts as Keycloak redirect URIs; (3) the first admin's invitation. A
+   * Design §7, three steps without a request transaction: (1) the centre with everything a centre is born with
+   * (`CentreFactory`: its site, default customer group, default booking rules, default number series and the audit
+   * entry); (2) its hosts as Keycloak redirect URIs; (3) the first admin's invitation. A
    * failure of 2 or 3 is logged and still answers 201, with `adminStatus: 'none'`: the console offers the invitation
    * again (Review Focus 4).
    */
@@ -138,31 +111,9 @@ export class PlatformCentresService {
     const actorId = await this.actor.accountId()
     let centre: PlatformCentre
     try {
-      centre = await this.platformDb.run(async (tx) => {
-        const created = await tx.centre.create({
-          data: this.mapper.createCentreFromDto(dto, { updatedBy: actorId }),
-          select: CENTRE_SELECT,
-        })
-        // Pricing invariant (pricing design §3): every centre has its default group, created with it.
-        await tx.customerGroup.create({
-          data: { ...defaultGroupRow(created.id, created.defaultLanguage), updatedBy: actorId },
-        })
-        // Booking invariant (customer-booking design §3): its settings and one current cancellation policy.
-        const booking = defaultBookingRows(created.id, actorId)
-        await tx.centreSettings.create({ data: booking.settings })
-        await tx.cancellationPolicy.create({ data: booking.policy })
-        await tx.benefitProvider.create({ data: booking.benefitProvider })
-        // Payments invariant (payments design §2.10): the three series a document is numbered from.
-        await tx.numberSeries.createMany({
-          data: defaultNumberSeriesRows(created.id, localYearOf(new Date(), created.timezone), actorId),
-        })
-        await this.audit.recordPlatform(
-          tx,
-          { entityType: 'Centre', entityId: created.id, oldValues: null, newValues: auditedCentre(created) },
-          actorId,
-        )
-        return created
-      })
+      centre = await this.platformDb.run((tx) =>
+        this.centres.create(tx, this.mapper.createCentreFromDto(dto, { updatedBy: actorId }), actorId),
+      )
     } catch (err: unknown) {
       const taken = this.takenError(err)
       if (taken) throw taken

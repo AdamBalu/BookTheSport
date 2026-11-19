@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { Centre, CentreStatus, Currency, Language, Prisma } from '../../../generated/prisma'
 import { CentreStatusEnum, CurrencyEnum, LanguageEnum } from '../../centre/centre-context.enum'
 import { BASE_DESIGN } from '../../site/look/base-design'
-import { CentreModuleColumns, moduleSetOf, modulesOffOf } from '../../tenancy/centre-modules'
+import { CentreModuleColumns, MODULE_COLUMNS_SELECT, moduleSetOf, modulesOffOf } from '../../tenancy/centre-modules'
 import { CreateCentreDto, PlatformCentreDto } from './platform-centre.dto'
 import { CentreAdminStatusEnum } from './platform-centre.enum'
 
@@ -22,6 +22,21 @@ export type PlatformCentre = Pick<
   | 'createdAt'
 > &
   CentreModuleColumns
+
+/** The select that reads a `PlatformCentre`. */
+export const CENTRE_SELECT = {
+  id: true,
+  name: true,
+  slug: true,
+  customDomain: true,
+  status: true,
+  suspendedAt: true,
+  currency: true,
+  defaultLanguage: true,
+  timezone: true,
+  createdAt: true,
+  ...MODULE_COLUMNS_SELECT,
+} as const satisfies Prisma.CentreSelect
 
 export interface PlatformCentreExtra {
   /** `CentreAdminStatusEnum` by centre id; a centre missing from the map has no admin. */

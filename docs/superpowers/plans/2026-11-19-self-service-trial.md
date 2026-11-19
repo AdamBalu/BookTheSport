@@ -32,3 +32,9 @@ Online payments on the PC already go through the local fake gateway, so the tria
 - **ERD:** the trial-account relation is drawn `Centre |o--o{ UserAccount` (the FK is nullable), not `||--o{` as the design's sketch reads. Design choice 133 added.
 - **Tests:** `test/platform/trial-schema.e2e-spec.ts` (CHECK, definer function, guard branch, gateway trigger), also in the real-PostgreSQL list (`jest-e2e-pg.json`); the tenancy invariants list `platform_trial_signup` among the tables bts_app may not read.
 - **FE contract:** `PaymentProvider` in `openapi.json` gains `trial_simulator` (web regenerates; no web code switches on it).
+
+### A2 — CentreFactory (api-dev, 2026-11-19)
+
+- `CentreFactory.create(tx, data, actorId, trial?)` runs inside the caller's `PlatformDb.run`, so the console's create keeps its one transaction and its slug/domain conflict mapping. `trial` is `{ kind: 'trial', trialExpiresAt }`; for a trial the audit entry's new values also carry `kind` and `trialExpiresAt`. Standard centres audit exactly as before.
+- `CENTRE_SELECT` moved next to the `PlatformCentre` type in `platform-centre.mapper.ts` (the select that reads it); the dependency-cruiser rule `module-live-sources-only` now lets `centre-factory.ts`, instead of `platform-centres.service.ts`, import the domains' defaults (same exception, moved with the code).
+- **Open for A5:** the audit entry goes through `AuditService.recordPlatform`, which requires a platform-admin actor. The trial job has none, so A5 must give the factory a system-actor audit path (for example an `actorKind` argument through `recordAs`-like writing with `centreId: null`), not fake a platform admin.
