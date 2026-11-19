@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 
-import { Centre, CentreStatus, Currency, Language } from '../../generated/prisma'
+import { Centre, CentreKind, CentreStatus, Currency, Language } from '../../generated/prisma'
 import { SiteLook, SiteLookMapper } from '../site/look/site-look.mapper'
 import { CentreModuleSet } from '../tenancy/centre-modules'
 import { CentreContextDto, CentreOffersDto } from './centre-context.dto'
@@ -46,6 +46,7 @@ export class CentreContextMapper {
       look: centre.site ? this.looks.mapCentreLookToDto(centre.site) : null,
       offers,
       modules: { ...modules },
+      trial: centre.kind === CentreKind.trial && centre.trialExpiresAt ? { expiresAt: centre.trialExpiresAt } : null,
     }
   }
 

@@ -1511,6 +1511,8 @@ enum NotificationOutcome {
   rejected
   retries_exhausted
   no_source
+  /// PLT-5 (trial design §6 S4): the row belongs to a `kind = trial` centre, which sends no e-mail at all.
+  suppressed
 
   @@map("notification_outcome")
 }

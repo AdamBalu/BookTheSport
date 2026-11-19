@@ -1,11 +1,14 @@
-import { Injectable } from '@nestjs/common'
+import { HttpStatus, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 import { createHash, randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
 
-import { DocumentKind, DocumentSensitivity } from '../../generated/prisma'
+import { CentreKind, DocumentKind, DocumentSensitivity } from '../../generated/prisma'
+import { ErrorCodeEnum } from '../common/dto/error.dto'
+import { AppException } from '../common/exceptions/app.exception'
 import { describeError } from '../common/exceptions/error-description'
+import { AppConfigService } from '../config/app-config.service'
 import { browserFileUrl } from '../files/config'
 import { CustomLogger } from '../logging/logger.service'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
@@ -63,6 +66,7 @@ export class DocumentService {
     private readonly store: DocumentStore,
     private readonly logger: CustomLogger,
     private readonly centres: CentreContextStore,
+    private readonly config: AppConfigService,
   ) {}
 
   /**
@@ -88,6 +92,7 @@ export class DocumentService {
     await this.store.put(row.storageKey, processed.bytes)
     try {
       await this.tenantDb.run(input.centreId, async (tx) => {
+        await this.assertTrialRoom(tx, row.byteSize)
         await tx.document.create({ data: row })
         await link?.(tx, image)
       })
@@ -154,6 +159,22 @@ export class DocumentService {
   /** After the commit that deleted their rows (design §3): best effort, each failure logged. */
   async removeFiles(storageKeys: readonly string[]): Promise<void> {
     for (const storageKey of storageKeys) await this.removeFile(storageKey)
+  }
+
+  /**
+   * Trial design §6 S1: an upload to a self-service trial must fit its `TRIAL_DOCUMENT_QUOTA_MB` with every document the
+   * centre already holds. Only uploads in a request count against it; generated receipts are never refused. Two uploads
+   * at the same moment can each pass, so the quota can be overshot by one upload's size, which is all it has to bound.
+   */
+  private async assertTrialRoom(tx: TenantTx, byteSize: number): Promise<void> {
+    if (this.centres.get()?.kind !== CentreKind.trial) return
+    const held = await tx.document.aggregate({ where: { deletedAt: null }, _sum: { byteSize: true } })
+    if ((held._sum.byteSize ?? 0) + byteSize <= this.config.trialLimits.documentQuotaBytes) return
+    throw new AppException(
+      HttpStatus.PAYLOAD_TOO_LARGE,
+      ErrorCodeEnum.TRIAL_STORAGE_FULL,
+      'The trial centre has no room for more files.',
+    )
   }
 
   /**

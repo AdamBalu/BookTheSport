@@ -570,6 +570,40 @@ describe('NotificationsSendTask', () => {
     })
   })
 
+  describe('a trial centre (trial design §6 S4)', () => {
+    const setTrial = (trialExpiresAt: Date | null) =>
+      db.centre.update({ where: { id: SEVER }, data: { kind: trialExpiresAt ? 'trial' : 'standard', trialExpiresAt } })
+
+    afterEach(async () => {
+      await setTrial(null)
+    })
+
+    it('ends every due row skipped as suppressed and sends nothing, while the other centres still send', async () => {
+      const [first, second] = await queueRows(db, SEVER, [severDue(), severDue({ sendAfter: ago(2 * MINUTE) })])
+      const [jihRow] = await queueRows(db, JIH, [due()])
+      await setTrial(later(14 * 24 * HOUR))
+      const logs = spyLogs()
+
+      await task.run(NOW)
+
+      for (const id of [first, second]) {
+        expect(await rowState(db, SEVER, id)).toEqual({
+          status: 'skipped',
+          attempts: 1,
+          sendAfter: expect.any(Date) as Date,
+          sentAt: null,
+          outcome: 'suppressed',
+          claimedAt: NOW,
+        })
+      }
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(sender.attempts.map(({ to }) => to)).toEqual([CUSTOMER_EMAIL])
+      expect(sender.sent.map(centreOf)).toEqual(['Sportcentrum Jih'])
+      expect(await jihState(jihRow)).toMatchObject({ status: 'sent' })
+      expect(logs()).toEqual([expect.objectContaining({ code: 'NOTIFICATIONS_SENT', sent: 1, skipped: 2 })])
+    })
+  })
+
   describe('tenancy (§6, §11.1)', () => {
     it("A's context cannot claim B's rows: RLS is the filter", async () => {
       const [jihRow] = await queueRows(db, JIH, [due()])

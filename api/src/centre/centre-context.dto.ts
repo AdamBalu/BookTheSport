@@ -61,6 +61,13 @@ export class CentreModulesDto {
   checkIn: boolean
 }
 
+/** PLT-5: what the web shows of a self-service trial (trial design §3.3): the banner's days left. */
+export class CentreTrialDto {
+  /** From then on the trial answers as suspended; it is deleted a few days later. */
+  @ApiProperty()
+  expiresAt: Date
+}
+
 export class CentreContextDto {
   @ApiProperty()
   id: string
@@ -103,4 +110,8 @@ export class CentreContextDto {
 
   @ApiProperty({ type: CentreModulesDto })
   modules: CentreModulesDto
+
+  /** Set for a self-service trial centre (PLT-5); `null` for every real centre. */
+  @ApiProperty({ type: CentreTrialDto, nullable: true })
+  trial: CentreTrialDto | null
 }

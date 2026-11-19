@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-19 — self-service-trial (Centre.kind and trialExpiresAt, UserAccount.trialCentreId, TrialSignup, CentreKind, TrialStatus, PaymentProvider.trial_simulator, Choice 133)
+Last updated: 2026-11-19 — self-service-trial (Centre.kind and trialExpiresAt, UserAccount.trialCentreId, TrialSignup, CentreKind, TrialStatus, PaymentProvider.trial_simulator, NotificationOutcome.suppressed, Choice 133)
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -1101,7 +1101,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `DataAccessKind`: `card_view`, `hover_view`, `export`, `document_download`, `support_view`, `booking_view`, `entry_view`
 - `NotificationKind`: `booking_confirmed`, `booking_reminder`, `booking_cancelled`, `booking_moved`, `booking_expired`, `resource_closure`, `watch_slot_free`, `payment_receipt`, `refund_issued`, `credit_expiry_warning`, `student_status_expiry`, `membership_expiry`
 - `OutboxStatus`: `pending`, `sending`, `sent`, `skipped`, `failed`
-- `NotificationOutcome`: `no_address`, `stale`, `too_late`, `rejected`, `retries_exhausted`, `no_source`
+- `NotificationOutcome`: `no_address`, `stale`, `too_late`, `rejected`, `retries_exhausted`, `no_source`, `suppressed`
 - `BookingPickMode`: `calendar`, `time_slots`
 - `PaymentMethod`: `gateway`, `credit`, `pass`, `voucher`, `benefit_card`
 - `CourtSurface`: `clay`, `carpet`, `concrete`, `hard`, `artificial_grass`, `wood`, `sand`, `other`

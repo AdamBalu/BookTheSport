@@ -96,6 +96,7 @@ const JIH = {
   look: JIH_LOOK,
   offers: NO_OFFERS,
   modules: ALL_MODULES_ON,
+  trial: null,
 }
 
 const SEVER = {
@@ -111,6 +112,7 @@ const SEVER = {
   look: SEVER_LOOK,
   offers: NO_OFFERS,
   modules: ALL_MODULES_ON,
+  trial: null,
 }
 
 const SKRIPT = {
@@ -126,6 +128,7 @@ const SKRIPT = {
   look: SKRIPT_LOOK,
   offers: NO_OFFERS,
   modules: ALL_MODULES_ON,
+  trial: null,
 }
 
 const CENTRE_NOT_FOUND = { statusCode: 404, code: 'CENTRE_NOT_FOUND', message: 'No centre is served at this address.' }
@@ -284,7 +287,49 @@ describe('CentreContextController', () => {
         look: null,
         offers: NO_OFFERS,
         modules: ALL_MODULES_ON,
+        trial: null,
       })
+    })
+
+    it('answers a trial with its expiry and marks every trial response noindex (trial design §3.3, §6 S5)', async () => {
+      const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60_000)
+      const trial = await db.centre.create({
+        data: {
+          slug: 'trial-ctx7qa',
+          name: 'Zkouška',
+          currency: 'CZK',
+          defaultLanguage: 'cs',
+          kind: 'trial',
+          trialExpiresAt: expiresAt,
+        },
+      })
+
+      const res = await api().get(centreUrl('trial-ctx7qa', CONTEXT_PATH))
+
+      expect(res.status).toBe(200)
+      expect(res.headers['x-robots-tag']).toBe('noindex')
+      expect(res.body).toEqual({
+        id: trial.id,
+        slug: 'trial-ctx7qa',
+        name: 'Zkouška',
+        status: 'active',
+        suspended: false,
+        prelive: false,
+        currency: 'CZK',
+        defaultLanguage: 'cs',
+        timezone: 'Europe/Prague',
+        look: null,
+        offers: NO_OFFERS,
+        modules: ALL_MODULES_ON,
+        trial: { expiresAt: expiresAt.toISOString() },
+      })
+      const script = await api().get(centreUrl('trial-ctx7qa', SCRIPT_PATH))
+      expect(script.headers['x-robots-tag']).toBe('noindex')
+    })
+
+    it('marks no real centre noindex', async () => {
+      const res = await api().get(centreUrl('jih', CONTEXT_PATH))
+      expect(res.headers['x-robots-tag']).toBeUndefined()
     })
   })
 
@@ -302,7 +347,7 @@ describe('CentreContextController', () => {
         `${SCRIPT_PREFIX}{"id":"${CENTRE_IDS.skript}","slug":"skript",` +
           '"name":"Sportcentrum \\u003cscript\\u003ealert(1)\\u003c/script\\u003e","status":"active",' +
           '"suspended":false,"prelive":false,"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
-          `"look":${JSON.stringify(SKRIPT_LOOK)},"offers":${JSON.stringify(NO_OFFERS)},"modules":${JSON.stringify(ALL_MODULES_ON)}};`,
+          `"look":${JSON.stringify(SKRIPT_LOOK)},"offers":${JSON.stringify(NO_OFFERS)},"modules":${JSON.stringify(ALL_MODULES_ON)},"trial":null};`,
       )
       expect(res.text).not.toContain('</script')
       expect(JSON.parse(res.text.slice(SCRIPT_PREFIX.length, -1))).toEqual(SKRIPT)

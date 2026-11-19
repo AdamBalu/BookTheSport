@@ -213,6 +213,8 @@ describe('A centre module set', () => {
           timezone: 'Europe/Prague',
           currency: 'CZK',
           status: 'active',
+          kind: 'standard',
+          trialExpiresAt: null,
           webHost: `jih.${TEST_BASE_DOMAIN}`,
           modules: { ...ALL_MODULES_ON, credit: false },
         })

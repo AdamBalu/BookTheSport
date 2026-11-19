@@ -16746,7 +16746,8 @@
           "TRIAL_LIMIT_CLIENT",
           "TRIAL_CAPACITY_REACHED",
           "TRIAL_RESTRICTED",
-          "TRIAL_ACCOUNT_ELSEWHERE"
+          "TRIAL_ACCOUNT_ELSEWHERE",
+          "TRIAL_STORAGE_FULL"
         ]
       },
       "ErrorDto": {
@@ -28605,6 +28606,18 @@
           "checkIn"
         ]
       },
+      "CentreTrialDto": {
+        "type": "object",
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expiresAt"
+        ]
+      },
       "CentreContextDto": {
         "type": "object",
         "properties": {
@@ -28661,6 +28674,15 @@
           },
           "modules": {
             "$ref": "#/components/schemas/CentreModulesDto"
+          },
+          "trial": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CentreTrialDto"
+              }
+            ]
           }
         },
         "required": [
@@ -28675,7 +28697,8 @@
           "timezone",
           "look",
           "offers",
-          "modules"
+          "modules",
+          "trial"
         ]
       },
       "CreditSettingsDto": {
