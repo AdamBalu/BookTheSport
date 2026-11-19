@@ -138,7 +138,7 @@ export class AuditService {
   }
 
   /**
-   * A platform change no person made (trial design §1.3: the anonymous trial's provisioning job): no centre, no actor
+   * A platform change no person made (trial design §1.3 provisioning job, §4.3 lifecycle task): no centre, no actor
    * account, actor kind `system`, in the platform step's own transaction. Never a stand-in for a platform admin.
    */
   async recordSystem(tx: AuditTx, change: AuditChange): Promise<void> {

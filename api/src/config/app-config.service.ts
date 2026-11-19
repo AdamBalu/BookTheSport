@@ -142,6 +142,8 @@ export interface TurnstileConfigData {
 /** Self-service trial centres (PLT-5) after they exist: their limits and lifecycle. */
 export interface TrialLimitsConfigData {
   documentQuotaBytes: number
+  /** Days a suspended (expired) trial is kept before the lifecycle task purges it; 0 purges on the next run. */
+  purgeGraceDays: number
 }
 
 export interface LogConfigData {
@@ -263,7 +265,10 @@ export class AppConfigService {
   }
 
   get trialLimits(): TrialLimitsConfigData {
-    return { documentQuotaBytes: this.configService.getOrThrow<number>('TRIAL_DOCUMENT_QUOTA_MB') * 1024 * 1024 }
+    return {
+      documentQuotaBytes: this.configService.getOrThrow<number>('TRIAL_DOCUMENT_QUOTA_MB') * 1024 * 1024,
+      purgeGraceDays: this.configService.getOrThrow<number>('TRIAL_PURGE_GRACE_DAYS'),
+    }
   }
 
   get dataJobLimits(): DataJobLimitsConfigData {

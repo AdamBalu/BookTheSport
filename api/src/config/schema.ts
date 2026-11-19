@@ -234,6 +234,8 @@ export const ConfigSchema = Joi.object({
   SNAPSHOT_RETENTION_DAYS: Joi.number().integer().positive().default(30),
   // Trial design §6 S1: the bytes one self-service trial centre may store as documents (its uploads and receipts).
   TRIAL_DOCUMENT_QUOTA_MB: Joi.number().integer().positive().default(20),
+  // Trial design §4.2: days a suspended (expired) trial is kept before its purge, so a late "keep it" can still convert it.
+  TRIAL_PURGE_GRACE_DAYS: Joi.number().integer().min(0).default(3),
   // A data job's long step (one export, one restore's pass 2). Raise them for a centre of millions of rows. The statement
   // timeout goes into SET LOCAL, so only a duration is accepted.
   DATA_JOB_STEP_TIMEOUT_MS: Joi.number().integer().positive().default(DEFAULT_DATA_JOB_STEP_TIMEOUT_MS),
