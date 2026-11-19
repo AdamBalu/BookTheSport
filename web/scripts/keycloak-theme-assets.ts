@@ -15,6 +15,8 @@ export const TOKENS_CSS = join(THEME_RESOURCES, 'css', 'tokens.css')
 
 const FONT_SUBSETS = ['latin-ext', 'latin'] as const
 const UNITLESS_SPACE = /(Opacity|Cap)$/
+/** A duration kept beside the sizes it belongs to, such as `attributeTipMs`. */
+const MS_SPACE_SUFFIX = 'Ms'
 const UNITLESS_MOTION = new Set(['ease', 'pressScale'])
 const PX_MOTION = new Set(['rise'])
 
@@ -85,7 +87,7 @@ const space = () =>
   declarations(
     Object.entries({ ...tokens.space, ...mockupTokens.space }).map(([name, value]) => [
       kebab(name),
-      UNITLESS_SPACE.test(name) ? value : px(value),
+      UNITLESS_SPACE.test(name) ? value : name.endsWith(MS_SPACE_SUFFIX) ? `${value.toString()}ms` : px(value),
     ]),
   )
 
