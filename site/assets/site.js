@@ -675,7 +675,7 @@
     input.focus()
   }
 
-  // Turnstile renders invisibly up front and runs only on submit; each token is used once, so it is reset before each run
+  // Turnstile renders invisibly once the visitor nears the form and runs only on submit; each token is used once, so it is reset before each run
   let turnstile = null
   const loadTurnstile = () => {
     turnstile ??= new Promise((resolve, reject) => {
@@ -892,9 +892,29 @@
       cta.hidden = false
     }
     // One trial per visitor: whoever has one is sent back to it, never offered a second
-    if (!before) form.hidden = false
-    prepareWidget().catch(() => {
-      /* loaded again on submit, which then reports the failed check */
-    })
+    if (before) return
+    form.hidden = false
+    // Cloudflare's check is heavy script: it loads once the visitor heads for the form (the button, the field, or the
+    // section coming near), never with the page, so the page itself stays light
+    const warm = () => {
+      prepareWidget().catch(() => {
+        /* loaded again on submit, which then reports the failed check */
+      })
+    }
+    cta?.addEventListener('pointerenter', warm, { once: true })
+    cta?.addEventListener('click', warm, { once: true })
+    input.addEventListener('focus', warm, { once: true })
+    if ('IntersectionObserver' in window) {
+      const near = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            near.disconnect()
+            warm()
+          }
+        },
+        { rootMargin: '400px 0px' },
+      )
+      near.observe(section)
+    }
   })
 })()
