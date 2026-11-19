@@ -231,7 +231,8 @@ export class PlatformCentresService {
       }
       const suspendedAt = status === CentreStatus.suspended ? new Date() : null
       const { count } = await tx.centre.updateMany({
-        where: { id: centreId, status: { not: status } },
+        // `deletedAt` again under the lock: a trial the purge marked after the read above is never changed (trial §4.3).
+        where: { id: centreId, status: { not: status }, deletedAt: null },
         data: { status, suspendedAt, updatedBy: actorId },
       })
       if (count === 1) {

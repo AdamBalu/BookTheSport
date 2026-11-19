@@ -211,15 +211,20 @@ describe('TrialLifecycleTask', () => {
   describe('purge (§4.3)', () => {
     it('deletes every row of a trial past its grace, its accounts, hosts, files, centre and signup', async () => {
       // sever, fully seeded, becomes a trial that expired four days ago (grace 3) and was suspended then.
+      // Past `centre_kind_guard` (a real centre never becomes a trial), as the owner and for this one update only.
       const expiredAt = daysFromNow(-GRACE_DAYS - 1)
-      await db.centre.update({
-        where: { id: SEVER },
-        data: {
-          kind: CentreKind.trial,
-          trialExpiresAt: expiredAt,
-          status: CentreStatus.suspended,
-          suspendedAt: expiredAt,
-        },
+      await db.$transaction(async (tx) => {
+        await tx.$executeRaw`ALTER TABLE centre DISABLE TRIGGER centre_kind_guard`
+        await tx.centre.update({
+          where: { id: SEVER },
+          data: {
+            kind: CentreKind.trial,
+            trialExpiresAt: expiredAt,
+            status: CentreStatus.suspended,
+            suspendedAt: expiredAt,
+          },
+        })
+        await tx.$executeRaw`ALTER TABLE centre ENABLE TRIGGER centre_kind_guard`
       })
       const { subject, accountId } = await trialAccount(SEVER, 'sever')
       const { id: signupId } = await signup(SEVER, subject, TrialStatus.ready)
@@ -329,6 +334,44 @@ describe('TrialLifecycleTask', () => {
       const left = await db.trialSignup.findMany({ where: { id: { in: [failed.id, orphan.id, noUser.id] } } })
       expect(left).toEqual([])
       expect([live.subject, orphanSubject].map((id) => keycloakAdminFake.users.has(id))).toEqual([false, false])
+    })
+
+    it('deletes the account of a failed signup that never recorded its subject, found by its trial username', async () => {
+      const token = randomUUID().slice(0, 6)
+      const left = keycloakAdminFake.addUser({ email: `${token}@trial.bookthesport.test`, emailVerified: true })
+      const stranger = keycloakAdminFake.addUser({ email: `x${token}@trial.bookthesport.test`, emailVerified: true })
+      const { id } = await db.trialSignup.create({
+        data: {
+          status: TrialStatus.failed,
+          clientHash: new Uint8Array(32),
+          statusTokenHash: new Uint8Array(32),
+          centreName: 'Zkušební centrum',
+          language: 'cs',
+          slugToken: token,
+        },
+        select: { id: true },
+      })
+
+      await task.run()
+
+      expect(await db.trialSignup.findUnique({ where: { id } })).toBeNull()
+      expect(keycloakAdminFake.users.has(left.id)).toBe(false)
+      expect(keycloakAdminFake.users.has(stranger.id)).toBe(true)
+    })
+
+    it('marks the trial as being purged before its accounts go, so it can no longer be reactivated (review LOW 3)', async () => {
+      const t = await trial(daysFromNow(-GRACE_DAYS - 1), true)
+      const seen: (Date | null | undefined)[] = []
+      keycloakAdminFake.beforeCall = async (operation) => {
+        if (operation !== 'POST /users/:id/logout') return
+        const centre = await db.centre.findUnique({ where: { id: t.id }, select: { deletedAt: true } })
+        seen.push(centre?.deletedAt)
+      }
+
+      await task.run()
+
+      expect(seen).toEqual([expect.any(Date)])
+      expect(await statusOf(t.id)).toBeNull()
     })
 
     it('a Keycloak failure fails that trial and the run, deletes nothing, and the next run finishes it', async () => {

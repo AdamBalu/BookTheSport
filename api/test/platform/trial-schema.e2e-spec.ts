@@ -125,6 +125,23 @@ describe('Trial schema', () => {
     ).rejects.toThrow(/centre_trial_expiry/)
   })
 
+  it('never turns a standard centre into a trial, as any role, and still converts a trial (centre_kind_guard)', async () => {
+    const toTrial = { kind: CentreKind.trial, trialExpiresAt: daysFromNow(14) }
+    await expect(db.centre.update({ where: { id: JIH }, data: toTrial })).rejects.toThrow(/centre_kind_guard/)
+    await expect(asPlatform(true, (tx) => tx.centre.update({ where: { id: SEVER }, data: toTrial }))).rejects.toThrow(
+      /centre_kind_guard/,
+    )
+    expect(await db.centre.findMany({ where: { id: { in: [JIH, SEVER] } }, select: { kind: true } })).toEqual([
+      { kind: CentreKind.standard },
+      { kind: CentreKind.standard },
+    ])
+    const trialId = await trialCentre(14, false)
+    await db.centre.update({ where: { id: trialId }, data: { kind: CentreKind.standard, trialExpiresAt: null } })
+    expect(await db.centre.findUniqueOrThrow({ where: { id: trialId }, select: { kind: true } })).toEqual({
+      kind: CentreKind.standard,
+    })
+  })
+
   describe('app_trial_purge_append_only', () => {
     it('is a definer function with a pinned search path, executable by bts_platform only', async () => {
       const [fn] = await db.$queryRaw<{ definer: boolean; config: string[]; app: boolean; platform: boolean }[]>`

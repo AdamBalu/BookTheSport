@@ -150,18 +150,27 @@ export class TrialLifecycleTask {
 
   /**
    * Design §4.3, steps 1–5, for one centre. Raises for a centre that is not a deletable trial (S10), before anything is
-   * touched. Every step before the transaction may repeat; the transaction re-checks the guard under its own lock.
+   * touched. The first step checks the guard under its lock and marks the centre as being purged (`deletedAt`), so no
+   * host resolves it and no platform admin can reactivate it any more (`setStatus` reads and writes only an unmarked
+   * centre): its Keycloak accounts are deleted only after that. Every step before the transaction may repeat; the
+   * transaction re-checks the guard under its own lock.
    */
   async purge(centreId: string): Promise<void> {
     const grace = this.config.trialLimits.purgeGraceDays
-    const trial = await this.platformDb.run((tx) => this.lockDeletable(tx, centreId, grace))
-    if (!trial) throw notDeletable()
-    const subjects = await this.platformDb.run(async (tx) => [
-      ...new Set([
+    const marked = await this.platformDb.run(async (tx) => {
+      const locked = await this.lockDeletable(tx, centreId, grace)
+      if (!locked) return null
+      await tx.centre.updateMany({ where: { id: centreId, deletedAt: null }, data: { deletedAt: new Date() } })
+      const subjects = new Set([
         ...(await this.trialSubjects(tx, centreId)),
-        ...(trial.signupSubject === null ? [] : [trial.signupSubject]),
-      ]),
-    ])
+        ...(locked.signupSubject === null ? [] : [locked.signupSubject]),
+      ])
+      return { trial: locked, subjects: [...subjects] }
+    })
+    if (!marked) throw notDeletable()
+    const { trial, subjects } = marked
+    // After the commit, as for an expiry: a host lookup must not keep serving a centre being purged.
+    this.resolver.invalidateCentre(trial)
     for (const subject of subjects) await this.staff.deleteTrialAccount(subject)
     const baseDomains = this.config.tenancy.centreBaseDomains.map((domain) => domain.toLowerCase())
     const hosts = centreWebHosts(trial, baseDomains)
@@ -196,16 +205,21 @@ export class TrialLifecycleTask {
     this.logger.log({ message: 'Trial purged', code: 'TRIAL_PURGED', centreId })
   }
 
-  /** A signup that failed before its centre existed: only its Keycloak user, if one was made, and the row. */
+  /**
+   * A signup that failed before its centre existed: only its Keycloak user, if one was made, and the row. With no subject
+   * recorded (Keycloak answered too late, or the subject could not be saved), the user is looked up by its username,
+   * `<slug token>@TRIAL_ACCOUNT_EMAIL_DOMAIN`: while this row holds the token, no other signup can hold that username.
+   */
   private async purgeSignup(signupId: string): Promise<void> {
     const signup = await this.platformDb.run((tx) =>
       tx.trialSignup.findFirst({
         where: { id: signupId, status: TrialStatus.failed, centreId: null },
-        select: { keycloakSubject: true },
+        select: { keycloakSubject: true, slugToken: true },
       }),
     )
     if (!signup) return
     if (signup.keycloakSubject !== null) await this.staff.deleteTrialAccount(signup.keycloakSubject)
+    else await this.staff.deleteTrialAccountByEmail(`${signup.slugToken}@${this.config.trials.accountEmailDomain}`)
     await this.platformDb.run((tx) =>
       tx.trialSignup.deleteMany({ where: { id: signupId, status: TrialStatus.failed, centreId: null } }),
     )
