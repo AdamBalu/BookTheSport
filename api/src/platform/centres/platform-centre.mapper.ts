@@ -75,7 +75,8 @@ const CENTRE_STATUSES: Record<CentreStatusEnum, CentreStatus> = {
  * The base design (design §7: a new centre starts with it). The base defines no secondary colour, so a new centre's
  * secondary is the base's own strong accent until its admin picks one (site look, ADM-1).
  */
-const BASE_LOOK = { accentColor: BASE_DESIGN.light.accent, secondaryColor: BASE_DESIGN.light.accentStrong }
+/** The base design's colours: what a new centre's site starts with (PLT-1, and every trial). */
+export const BASE_LOOK = { accentColor: BASE_DESIGN.light.accent, secondaryColor: BASE_DESIGN.light.accentStrong }
 
 @Injectable()
 export class PlatformCentreMapper {

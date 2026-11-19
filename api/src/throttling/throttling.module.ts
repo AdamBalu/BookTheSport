@@ -9,14 +9,15 @@ import {
   RATE_LIMIT_OPTIONS,
   RATE_LIMIT_WINDOW_MS,
   RateLimitOptionsModule,
+  TRIAL_LIMITER,
 } from './rate-limit.options'
 
 const NO_CENTRE = 'none'
 
 /**
  * ADR-0012 (XC-5): two limiters, keyed across every route — `client` per centre and client IP, `centre` per centre in
- * total (skipped when no centre resolved) — plus `platform` per client IP across the platform routes, which count
- * against it alone (`CentreThrottlerGuard`). In-memory storage while the api runs as one replica. `CentreGuard` uses
+ * total (skipped when no centre resolved) — plus `platform` per client IP across the platform routes and `trial` per
+ * client IP on `POST /trials` (trial design §2.5), each counting its own routes alone (`CentreThrottlerGuard`). In-memory storage while the api runs as one replica. `CentreGuard` uses
  * the same storage for its per-IP `miss` limiter.
  */
 @Module({
@@ -45,6 +46,12 @@ const NO_CENTRE = 'none'
             name: PLATFORM_LIMITER,
             ttl: RATE_LIMIT_WINDOW_MS,
             limit: limits.platformPerMinute,
+            getTracker: (req: { ip?: string }) => req.ip ?? '',
+          },
+          {
+            name: TRIAL_LIMITER,
+            ttl: RATE_LIMIT_WINDOW_MS,
+            limit: limits.trialPerMinute,
             getTracker: (req: { ip?: string }) => req.ip ?? '',
           },
         ],

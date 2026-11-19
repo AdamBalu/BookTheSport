@@ -267,6 +267,13 @@ export enum ErrorCodeEnum {
   MODULE_CORE_REQUIRED = 'MODULE_CORE_REQUIRED',
   // centre modules design §6.3: details = `day_over` or `undone`.
   ENTRY_NOT_UNDOABLE = 'ENTRY_NOT_UNDOABLE',
+  // trial design §2.2, §2.5: the anonymous trial signup.
+  TRIAL_SIGNUP_CLOSED = 'TRIAL_SIGNUP_CLOSED',
+  TRIAL_CHALLENGE_FAILED = 'TRIAL_CHALLENGE_FAILED',
+  // 503: the challenge could not be verified, so the signup fails closed.
+  TRIAL_CHALLENGE_UNAVAILABLE = 'TRIAL_CHALLENGE_UNAVAILABLE',
+  TRIAL_LIMIT_CLIENT = 'TRIAL_LIMIT_CLIENT',
+  TRIAL_CAPACITY_REACHED = 'TRIAL_CAPACITY_REACHED',
 }
 
 export class ErrorDto {

@@ -17,6 +17,7 @@ import {
   KeycloakUser,
   KeycloakUserRepresentation,
   NewKeycloakUser,
+  NewTrialKeycloakUser,
   StaffRoleOutcomeEnum,
 } from './keycloak-admin.dto'
 import { KeycloakAdminMapper } from './keycloak-admin.mapper'
@@ -88,9 +89,29 @@ export class KeycloakAdminService {
       { accept: [CONFLICT] },
     )
     if (res.status === CONFLICT) return null
+    return this.createdUserId('createUser', res)
+  }
+
+  /**
+   * Trial design §3.1: an enabled, verified account with a permanent password, no required action and no realm role
+   * (`KeycloakAdminMapper.createTrialKeycloakUserRepresentation`). The new user's id; null when the e-mail is taken
+   * (409). The password travels in the request body only, which is never logged.
+   */
+  async createTrialUser(user: NewTrialKeycloakUser): Promise<string | null> {
+    const res = await this.call<unknown>(
+      'createTrialUser',
+      { method: 'post', url: '/users', data: this.mapper.createTrialKeycloakUserRepresentation(user) },
+      { accept: [CONFLICT] },
+    )
+    if (res.status === CONFLICT) return null
+    return this.createdUserId('createTrialUser', res)
+  }
+
+  /** The id of a user `POST /users` created, read from the `Location` header. */
+  private createdUserId(operation: string, res: AxiosResponse<unknown>): string {
     const location: unknown = res.headers.location
     const id = typeof location === 'string' ? location.split('/').pop() : undefined
-    if (!id) throw this.unavailable('createUser', 'no Location header')
+    if (!id) throw this.unavailable(operation, 'no Location header')
     return id
   }
 

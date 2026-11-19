@@ -138,6 +138,14 @@ export class AuditService {
   }
 
   /**
+   * A platform change no person made (trial design §1.3: the anonymous trial's provisioning job): no centre, no actor
+   * account, actor kind `system`, in the platform step's own transaction. Never a stand-in for a platform admin.
+   */
+  async recordSystem(tx: AuditTx, change: AuditChange): Promise<void> {
+    await this.write(tx, change, { centreId: null, actorAccountId: null, actorKind: ActorKind.system })
+  }
+
+  /**
    * An entry of one centre with no staff actor of that centre: the platform's first admin invitation (design §2.3), so
    * the centre sees who created its admin. In the caller's tenant transaction.
    */

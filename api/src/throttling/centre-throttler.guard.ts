@@ -4,21 +4,25 @@ import { Response } from 'express'
 
 import { getRouteAccess } from '../auth/route-access'
 import { getCentreScope } from '../tenancy/centre-scope.decorator'
-import { PLATFORM_LIMITER } from './rate-limit.options'
+import { PLATFORM_LIMITER, TRIAL_LIMITER } from './rate-limit.options'
+import { getRateLimiterOf } from './rate-limiter.decorator'
+
+/** The limiters a route only ever counts against when it names one (`ownLimiter`). */
+const OWN_LIMITERS: readonly string[] = [PLATFORM_LIMITER, TRIAL_LIMITER]
 
 /** ADR-0012: the limiters of `ThrottlingModule`, applied after `CentreGuard` and before authentication. */
 @Injectable()
 export class CentreThrottlerGuard extends ThrottlerGuard {
-  // Other `@CentreScope('none')` routes (health) are never rate limited; platform routes are, per client IP.
+  // Other `@CentreScope('none')` routes (health) are never rate limited; platform and trial routes are, per client IP.
   protected override shouldSkip(context: ExecutionContext): Promise<boolean> {
-    return Promise.resolve(getCentreScope(this.reflector, context) === 'none' && !this.isPlatformRoute(context))
+    return Promise.resolve(getCentreScope(this.reflector, context) === 'none' && !this.ownLimiter(context))
   }
 
-  // A platform route counts against the platform limiter only, any other route against every limiter but that one.
+  // A route with a limiter of its own counts against that one only, any other route against every limiter but those.
   protected override handleRequest(requestProps: ThrottlerRequest): Promise<boolean> {
-    if ((requestProps.throttler.name === PLATFORM_LIMITER) !== this.isPlatformRoute(requestProps.context)) {
-      return Promise.resolve(true)
-    }
+    const own = this.ownLimiter(requestProps.context)
+    const name = requestProps.throttler.name ?? ''
+    if (own ? name !== own : OWN_LIMITERS.includes(name)) return Promise.resolve(true)
     return super.handleRequest(requestProps)
   }
 
@@ -34,8 +38,13 @@ export class CentreThrottlerGuard extends ThrottlerGuard {
     return super.throwThrottlingException(context, throttlerLimitDetail)
   }
 
-  /** ADR-0030: `Access.platformAdmin()` marks exactly the platform routes (the route inventory spec enforces it). */
-  private isPlatformRoute(context: ExecutionContext): boolean {
-    return getRouteAccess(this.reflector, [context.getHandler(), context.getClass()])?.kind === 'platformAdmin'
+  /**
+   * ADR-0030: `Access.platformAdmin()` marks exactly the platform routes (the route inventory spec enforces it), which
+   * count against the platform limiter; a `@RateLimiter(...)` route names its own (trial design §2.5).
+   */
+  private ownLimiter(context: ExecutionContext): string | undefined {
+    const targets = [context.getHandler(), context.getClass()]
+    if (getRouteAccess(this.reflector, targets)?.kind === 'platformAdmin') return PLATFORM_LIMITER
+    return getRateLimiterOf(this.reflector, targets)
   }
 }

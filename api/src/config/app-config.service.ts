@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { ConfigService as NestConfigService } from '@nestjs/config'
 
 import { paymentKeyEntries } from '../utils/key-list.utils'
+import { TURNSTILE_TESTING_SECRETS } from './schema'
 
 type JwtStrategyType = 'PUBLIC_KEY' | 'JWKS'
 
@@ -23,6 +24,8 @@ export interface RateLimitConfigData {
   centrePerMinute: number
   missPerMinute: number
   platformPerMinute: number
+  /** `POST /trials` (trial design §2.5). */
+  trialPerMinute: number
 }
 
 export interface OAuthConfigData {
@@ -112,6 +115,30 @@ export interface MailConfigData {
   requireTls: boolean
 }
 
+export interface TrialsConfigData {
+  /** The kill switch (trial design §2.5): off answers 503 TRIAL_SIGNUP_CLOSED. */
+  signupEnabled: boolean
+  /** Origins answered with CORS on `/trials` (exact match, lower case). */
+  signupOrigins: string[]
+  /** Hosts a Turnstile answer may name. */
+  siteHosts: string[]
+  /** HMAC-SHA256 key of `TrialSignup.clientHash`, 32 bytes. */
+  clientHashKey: Buffer
+  accountEmailDomain: string
+  lifetimeDays: number
+  provisionConcurrency: number
+  maxPerClientDay: number
+  maxPerHour: number
+  maxActive: number
+}
+
+export interface TurnstileConfigData {
+  secretKey: string
+  verifyUrl: string
+  /** One of Cloudflare's published testing secrets (dev only): its answers name no real hostname or action. */
+  testingSecret: boolean
+}
+
 export interface LogConfigData {
   sentryDSN: string
   bodyEnabled: boolean
@@ -153,6 +180,7 @@ export class AppConfigService {
       centrePerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_CENTRE_PER_MINUTE'),
       missPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_MISS_PER_MINUTE'),
       platformPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_PLATFORM_PER_MINUTE'),
+      trialPerMinute: this.configService.getOrThrow<number>('RATE_LIMIT_TRIAL_PER_MINUTE'),
     }
   }
 
@@ -290,6 +318,35 @@ export class AppConfigService {
       password: this.configService.get<string>('SMTP_PASSWORD'),
       from: this.configService.getOrThrow<string>('MAIL_FROM_ADDRESS'),
       requireTls: !secure && ['stage', 'production'].includes(this.configService.getOrThrow<string>('ENV')),
+    }
+  }
+
+  get trials(): TrialsConfigData {
+    const list = (key: string) =>
+      this.configService
+        .getOrThrow<string>(key)
+        .split(',')
+        .filter((entry) => entry !== '')
+    return {
+      signupEnabled: this.configService.getOrThrow<boolean>('TRIAL_SIGNUP_ENABLED'),
+      signupOrigins: list('TRIAL_SIGNUP_ORIGINS'),
+      siteHosts: list('TRIAL_SIGNUP_SITE_HOSTS'),
+      clientHashKey: Buffer.from(this.configService.getOrThrow<string>('TRIAL_CLIENT_HASH_KEY'), 'base64'),
+      accountEmailDomain: this.configService.getOrThrow<string>('TRIAL_ACCOUNT_EMAIL_DOMAIN'),
+      lifetimeDays: this.configService.getOrThrow<number>('TRIAL_LIFETIME_DAYS'),
+      provisionConcurrency: this.configService.getOrThrow<number>('TRIAL_PROVISION_CONCURRENCY'),
+      maxPerClientDay: this.configService.getOrThrow<number>('TRIAL_MAX_PER_CLIENT_DAY'),
+      maxPerHour: this.configService.getOrThrow<number>('TRIAL_MAX_PER_HOUR'),
+      maxActive: this.configService.getOrThrow<number>('TRIAL_MAX_ACTIVE'),
+    }
+  }
+
+  get turnstile(): TurnstileConfigData {
+    const secretKey = this.configService.getOrThrow<string>('TURNSTILE_SECRET_KEY')
+    return {
+      secretKey,
+      verifyUrl: this.configService.getOrThrow<string>('TURNSTILE_VERIFY_URL'),
+      testingSecret: TURNSTILE_TESTING_SECRETS.includes(secretKey),
     }
   }
 

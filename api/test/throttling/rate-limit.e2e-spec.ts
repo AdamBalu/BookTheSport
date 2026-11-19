@@ -28,11 +28,23 @@ describe('CentreThrottlerGuard', () => {
   describe.each([
     [
       'client (centre + IP)',
-      { clientPerMinute: LIMIT, centrePerMinute: UNLIMITED, missPerMinute: UNLIMITED, platformPerMinute: UNLIMITED },
+      {
+        clientPerMinute: LIMIT,
+        centrePerMinute: UNLIMITED,
+        missPerMinute: UNLIMITED,
+        platformPerMinute: UNLIMITED,
+        trialPerMinute: UNLIMITED,
+      },
     ],
     [
       'centre',
-      { clientPerMinute: UNLIMITED, centrePerMinute: LIMIT, missPerMinute: UNLIMITED, platformPerMinute: UNLIMITED },
+      {
+        clientPerMinute: UNLIMITED,
+        centrePerMinute: LIMIT,
+        missPerMinute: UNLIMITED,
+        platformPerMinute: UNLIMITED,
+        trialPerMinute: UNLIMITED,
+      },
     ],
   ])('the %s limiter', (_name, rateLimits) => {
     let app: INestApplication
@@ -74,6 +86,7 @@ describe('CentreThrottlerGuard', () => {
           centrePerMinute: UNLIMITED,
           missPerMinute: LIMIT,
           platformPerMinute: UNLIMITED,
+          trialPerMinute: UNLIMITED,
         },
       })
       db = await seedTestCentres(app)
@@ -117,7 +130,13 @@ describe('CentreThrottlerGuard', () => {
 
     beforeAll(async () => {
       app = await createTestApp({
-        rateLimits: { clientPerMinute: LIMIT, centrePerMinute: LIMIT, missPerMinute: LIMIT, platformPerMinute: LIMIT },
+        rateLimits: {
+          clientPerMinute: LIMIT,
+          centrePerMinute: LIMIT,
+          missPerMinute: LIMIT,
+          platformPerMinute: LIMIT,
+          trialPerMinute: LIMIT,
+        },
       })
       await seedTestCentres(app)
     })

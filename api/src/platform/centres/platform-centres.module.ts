@@ -39,6 +39,6 @@ import { PlatformCentresService } from './platform-centres.service'
     PlatformCentreMapper,
     PlatformCentresService,
   ],
-  exports: [PlatformCentresService],
+  exports: [CentreFactory, PlatformCentresService],
 })
 export class PlatformCentresModule {}

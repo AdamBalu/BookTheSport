@@ -7,12 +7,13 @@ import { LoggingModule } from '../../logging/logging.module'
 import { KeycloakAdminMapper } from './keycloak-admin.mapper'
 import { KeycloakAdminService } from './keycloak-admin.service'
 import { KeycloakAdminAuthService } from './keycloak-admin-auth.service'
+import { KeycloakTrialAccounts } from './keycloak-trial-accounts'
 import { KeycloakUserEraser } from './keycloak-user.eraser'
 import { KeycloakUserReader } from './keycloak-user.reader'
 
 /**
- * Only the staff module may import it, the identity mirror for `KeycloakUserReader`, and customer data for
- * `KeycloakUserEraser` (dependency-cruiser).
+ * Only the staff module may import it, the identity mirror for `KeycloakUserReader`, customer data for
+ * `KeycloakUserEraser`, and the trials module for `KeycloakTrialAccounts` (dependency-cruiser).
  */
 @Module({
   imports: [
@@ -36,7 +37,8 @@ import { KeycloakUserReader } from './keycloak-user.reader'
     KeycloakAdminMapper,
     KeycloakUserReader,
     KeycloakUserEraser,
+    KeycloakTrialAccounts,
   ],
-  exports: [KeycloakAdminService, KeycloakUserReader, KeycloakUserEraser],
+  exports: [KeycloakAdminService, KeycloakUserReader, KeycloakUserEraser, KeycloakTrialAccounts],
 })
 export class KeycloakAdminModule {}

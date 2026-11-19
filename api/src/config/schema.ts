@@ -74,6 +74,27 @@ export const DEV_VOUCHER_CODE_PEPPER = 'REVWLU9OTFktVk9VQ0hFUi1QRVBQRVItTk9UU0VD
 /** test/config/.env.test's throwaway pepper (base64 of `test-only-voucher-pepper-throwaw`): never in stage or production. */
 const TEST_VOUCHER_CODE_PEPPER = 'dGVzdC1vbmx5LXZvdWNoZXItcGVwcGVyLXRocm93YXc='
 
+/** .example.env's placeholder key (base64 of `DEV-ONLY-TRIAL-CLIENT-KEY-NOTSEC`): never in stage or production. */
+const DEV_TRIAL_CLIENT_HASH_KEY = 'REVWLU9OTFktVFJJQUwtQ0xJRU5ULUtFWS1OT1RTRUM='
+/** test/config/.env.test's throwaway key (base64 of `test-only-trial-client-throwaway`): never in stage or production. */
+const TEST_TRIAL_CLIENT_HASH_KEY = 'dGVzdC1vbmx5LXRyaWFsLWNsaWVudC10aHJvd2F3YXk='
+/** The only Turnstile verifier stage and production talk to (trial design §2.5). */
+const OFFICIAL_TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+/**
+ * Cloudflare's published testing secrets (always pass, always fail, token already spent): dev only. Their answers name
+ * `example.com` and no action, so the verifier skips the hostname and action checks for them (`TurnstileService`).
+ */
+export const TURNSTILE_TESTING_SECRETS: readonly string[] = [
+  '1x0000000000000000000000000000000AA',
+  '2x0000000000000000000000000000000AA',
+  '3x0000000000000000000000000000000AA',
+]
+/** A comma list of web origins (scheme://host[:port], no path); `https` only when deployed. */
+const ORIGIN = String.raw`https?://[a-z0-9.-]+(:[0-9]{1,5})?`
+const ORIGIN_LIST = new RegExp(`^${ORIGIN}(,${ORIGIN})*$`)
+const HTTPS_ORIGIN = String.raw`https://[a-z0-9.-]+(:[0-9]{1,5})?`
+const HTTPS_ORIGIN_LIST = new RegExp(`^${HTTPS_ORIGIN}(,${HTTPS_ORIGIN})*$`)
+
 /** `keyRef:base64`, comma separated, each key 32 bytes, each keyRef once. */
 const isPaymentKeyList = (list: string): boolean => {
   const entries = paymentKeyEntries(list)
@@ -131,6 +152,8 @@ export const ConfigSchema = Joi.object({
   RATE_LIMIT_MISS_PER_MINUTE: Joi.number().integer().positive().default(60),
   // Platform routes (no centre), per client IP.
   RATE_LIMIT_PLATFORM_PER_MINUTE: Joi.number().integer().positive().default(120),
+  // Trial design §2.5: `POST /trials` alone, per client IP.
+  RATE_LIMIT_TRIAL_PER_MINUTE: Joi.number().integer().positive().default(5),
 
   JWT_STRATEGY: Joi.string().valid('JWKS', 'PUBLIC_KEY').default('JWKS'),
   ISSUER: Joi.alternatives().conditional('JWT_STRATEGY', {
@@ -299,4 +322,48 @@ export const ConfigSchema = Joi.object({
       then: Joi.required().invalid(DEV_VOUCHER_CODE_PEPPER, TEST_VOUCHER_CODE_PEPPER),
       otherwise: Joi.optional().default(DEV_VOUCHER_CODE_PEPPER),
     }),
+
+  // Trial design §2, §10 (PLT-5): the anonymous self-service trial. Off unless switched on (the kill switch).
+  TRIAL_SIGNUP_ENABLED: Joi.boolean().default(false),
+  // The site origins `/trials` answers with CORS; https only when deployed. Empty = none.
+  TRIAL_SIGNUP_ORIGINS: Joi.string()
+    .lowercase()
+    .allow('')
+    .pattern(ORIGIN_LIST, 'origin list')
+    .default('')
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.string().allow('').pattern(HTTPS_ORIGIN_LIST, 'https origin list'),
+    }),
+  // The site's hosts a Turnstile answer must name (its `hostname`).
+  TRIAL_SIGNUP_SITE_HOSTS: requiredWhenDeployed(Joi.string().lowercase().pattern(DOMAIN_NAME_LIST), 'localhost'),
+  // HMAC key of the per-client cap (base64 of 32 bytes), from the secret store: the client IP itself is never stored.
+  TRIAL_CLIENT_HASH_KEY: Joi.string()
+    .pattern(BASE64_KEY_32_BYTES, 'base64 of 32 bytes')
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.required().invalid(DEV_TRIAL_CLIENT_HASH_KEY, TEST_TRIAL_CLIENT_HASH_KEY),
+      otherwise: Joi.optional().default(DEV_TRIAL_CLIENT_HASH_KEY),
+    }),
+  // The trial accounts' e-mail domain (username = `<token>@<it>`); ops publishes a null MX for it (RFC 7505).
+  TRIAL_ACCOUNT_EMAIL_DOMAIN: Joi.string().lowercase().pattern(SINGLE_DOMAIN_NAME).default('trial.bookthesport.com'),
+  TRIAL_LIFETIME_DAYS: Joi.number().integer().positive().default(14),
+  // Provisioning jobs per api replica at once: the queue orders the rest.
+  TRIAL_PROVISION_CONCURRENCY: Joi.number().integer().min(1).max(16).default(2),
+  TRIAL_MAX_PER_CLIENT_DAY: Joi.number().integer().positive().default(3),
+  TRIAL_MAX_PER_HOUR: Joi.number().integer().positive().default(60),
+  TRIAL_MAX_ACTIVE: Joi.number().integer().positive().default(300),
+  // Cloudflare Turnstile (trial design §2.5): the widget's secret, from the secret store. The testing secrets stay in dev.
+  TURNSTILE_SECRET_KEY: Joi.string()
+    .trim()
+    .min(1)
+    .when('ENV', {
+      is: Joi.valid('stage', 'production'),
+      then: Joi.required().invalid(...TURNSTILE_TESTING_SECRETS),
+      otherwise: Joi.optional().default(TURNSTILE_TESTING_SECRETS[0]),
+    }),
+  TURNSTILE_VERIFY_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default(OFFICIAL_TURNSTILE_VERIFY_URL)
+    .when('ENV', { is: Joi.valid('stage', 'production'), then: Joi.valid(OFFICIAL_TURNSTILE_VERIFY_URL) }),
 })

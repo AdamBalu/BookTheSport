@@ -31,7 +31,7 @@ import {
 } from './platform-centre.dto'
 import { CentreAdminStatusEnum } from './platform-centre.enum'
 import { CENTRE_SELECT, PlatformCentre, PlatformCentreMapper } from './platform-centre.mapper'
-import { reservedSlugsFor } from './reserved-slugs'
+import { isTrialSlug, reservedSlugsFor } from './reserved-slugs'
 
 const ORDER_BY: Prisma.CentreOrderByWithRelationInput[] = [{ name: 'asc' }, { id: 'asc' }]
 
@@ -112,7 +112,10 @@ export class PlatformCentresService {
     let centre: PlatformCentre
     try {
       centre = await this.platformDb.run((tx) =>
-        this.centres.create(tx, this.mapper.createCentreFromDto(dto, { updatedBy: actorId }), actorId),
+        this.centres.create(tx, this.mapper.createCentreFromDto(dto, { updatedBy: actorId }), {
+          kind: 'platformAdmin',
+          accountId: actorId,
+        }),
       )
     } catch (err: unknown) {
       const taken = this.takenError(err)
@@ -326,7 +329,7 @@ export class PlatformCentresService {
   }
 
   private checkSlug(slug: string): void {
-    if (reservedSlugsFor(this.config.platformHost).has(slug)) {
+    if (reservedSlugsFor(this.config.platformHost).has(slug) || isTrialSlug(slug)) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
         ErrorCodeEnum.CENTRE_SLUG_RESERVED,

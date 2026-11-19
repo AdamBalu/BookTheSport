@@ -26,7 +26,7 @@ const DOMAIN_FORMAT = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{
 const TIME_ZONES = Intl.supportedValuesOf('timeZone')
 
 /** A single-line text: NFC, line breaks and tabs folded into one space, trimmed (like the site details, XC-19). */
-const SingleLine = () =>
+export const SingleLine = () =>
   Transform(({ value }: { value: unknown }) =>
     typeof value === 'string'
       ? value

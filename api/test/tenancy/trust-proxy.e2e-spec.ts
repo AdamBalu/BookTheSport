@@ -27,6 +27,7 @@ describe('TRUST_PROXY=1 (one trusted ingress hop)', () => {
         centrePerMinute: UNLIMITED,
         missPerMinute: UNLIMITED,
         platformPerMinute: UNLIMITED,
+        trialPerMinute: UNLIMITED,
       },
     })
     await seedTestCentres(app)

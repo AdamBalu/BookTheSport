@@ -14,6 +14,12 @@ export interface TrialCentreTerms {
   trialExpiresAt: Date
 }
 
+/**
+ * Who creates the centre: the calling platform admin (PLT-1, their `UserAccount` id), or the system itself (the trial
+ * provisioning job, which has no person behind it: its rows carry no `updatedBy` and its audit entry actor kind `system`).
+ */
+export type CentreCreator = { kind: 'platformAdmin'; accountId: string } | { kind: 'system' }
+
 /** The audited columns of a centre (configuration only). */
 const auditedCentre = (centre: PlatformCentre): Record<string, unknown> => ({
   name: centre.name,
@@ -39,9 +45,10 @@ export class CentreFactory {
   async create(
     tx: PlatformTx,
     data: Prisma.CentreCreateInput,
-    actorId: string,
+    creator: CentreCreator,
     trial?: TrialCentreTerms,
   ): Promise<PlatformCentre> {
+    const actorId = creator.kind === 'platformAdmin' ? creator.accountId : null
     const created = await tx.centre.create({ data: { ...data, ...trial }, select: CENTRE_SELECT })
     // Pricing invariant (pricing design §3): every centre has its default group, created with it.
     await tx.customerGroup.create({
@@ -56,16 +63,14 @@ export class CentreFactory {
     await tx.numberSeries.createMany({
       data: defaultNumberSeriesRows(created.id, localYearOf(new Date(), created.timezone), actorId),
     })
-    await this.audit.recordPlatform(
-      tx,
-      {
-        entityType: 'Centre',
-        entityId: created.id,
-        oldValues: null,
-        newValues: { ...auditedCentre(created), ...trial },
-      },
-      actorId,
-    )
+    const change = {
+      entityType: 'Centre' as const,
+      entityId: created.id,
+      oldValues: null,
+      newValues: { ...auditedCentre(created), ...trial },
+    }
+    if (creator.kind === 'platformAdmin') await this.audit.recordPlatform(tx, change, creator.accountId)
+    else await this.audit.recordSystem(tx, change)
     return created
   }
 }

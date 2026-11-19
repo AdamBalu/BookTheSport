@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common'
 
 import {
   KeycloakClientRepresentation,
+  KeycloakTrialUserRepresentation,
   KeycloakUser,
   KeycloakUserRepresentation,
   NewKeycloakUser,
+  NewTrialKeycloakUser,
 } from './keycloak-admin.dto'
 
 /** Keycloak answers '' or omits a name it does not have. */
@@ -39,6 +41,22 @@ export class KeycloakAdminMapper {
       ...(user.firstName === null ? {} : { firstName: user.firstName }),
       ...(user.lastName === null ? {} : { lastName: user.lastName }),
       enabled: true,
+    }
+  }
+
+  /**
+   * Trial design §3.1: enabled and verified (so `verifyEmail` asks nothing), a non-temporary password, no required
+   * action and no realm role: without `staff`, Keycloak never asks this account for a second factor.
+   */
+  createTrialKeycloakUserRepresentation(user: NewTrialKeycloakUser): KeycloakTrialUserRepresentation {
+    return {
+      username: user.email,
+      email: user.email,
+      emailVerified: true,
+      enabled: true,
+      requiredActions: [],
+      attributes: { locale: [user.locale] },
+      credentials: [{ type: 'password', value: user.password, temporary: false }],
     }
   }
 

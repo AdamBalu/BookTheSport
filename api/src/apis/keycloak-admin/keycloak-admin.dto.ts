@@ -41,6 +41,27 @@ export interface NewKeycloakUser {
 }
 
 /**
+ * Trial design §3.1: a self-service trial's account. Its e-mail is the username (under `TRIAL_ACCOUNT_EMAIL_DOMAIN`,
+ * which receives nothing), its password is shown once to the visitor, `locale` is the site page's language.
+ */
+export interface NewTrialKeycloakUser {
+  email: string
+  password: string
+  locale: string
+}
+
+/** What `POST /users` is sent for a trial account: verified, a permanent password, no required action, no realm role. */
+export interface KeycloakTrialUserRepresentation {
+  username: string
+  email: string
+  emailVerified: true
+  enabled: true
+  requiredActions: []
+  attributes: { locale: string[] }
+  credentials: { type: 'password'; value: string; temporary: false }[]
+}
+
+/**
  * Keycloak's `ClientRepresentation`: the api reads and writes the redirect URIs only, and sends every other field
  * back as it read it (a `PUT` replaces the client).
  */
