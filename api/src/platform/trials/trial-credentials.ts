@@ -59,7 +59,7 @@ const ipv6Groups = (address: string): string[] => {
  * The client a cap counts (trial design §2.5): the IPv4 address (also when IPv4-mapped), or the /64 of an IPv6 one.
  * Anything else (no address behind a misconfigured proxy) is itself, so it still counts against one shared key.
  */
-export const clientKeyOf = (ip: string): string => {
+const clientKeyOf = (ip: string): string => {
   const mapped = IPV4_MAPPED.exec(ip)
   if (mapped?.[1]) return mapped[1]
   const address = ip.split('%')[0] ?? ''

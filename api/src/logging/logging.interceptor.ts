@@ -18,6 +18,8 @@ const SENSITIVE_HEADERS = new Set([
   'set-cookie',
   'x-backend-secret',
   'x-kiosk-token',
+  // Trial design §2.3: the status poll's secret.
+  'x-trial-token',
   'x-api-key',
   'api-key',
   'x-forwarded-for',

@@ -392,7 +392,12 @@ describe('TrialsController', () => {
       await poll(mine.trialId, theirs.statusToken).expect(404, notFound)
       await poll(randomUUID(), mine.statusToken).expect(404, notFound)
       await poll('not-a-uuid', mine.statusToken).expect(404, notFound)
+      // S7: the token header is logged redacted, like every other secret header.
+      const log = jest.spyOn(app.get(CustomLogger), 'log')
       await poll(mine.trialId, mine.statusToken).expect(200)
+      const begun = log.mock.calls.map(([record]) => record as LogRecord).find((r) => r.code === 'REQUEST_START')
+      expect(begun?.headers).toMatchObject({ [TRIAL_TOKEN_HEADER]: '[REDACTED]' })
+      expect(JSON.stringify(log.mock.calls)).not.toContain(mine.statusToken)
       await api().get(`${TRIALS}/${mine.trialId}`).set(TRIAL_TOKEN_HEADER, mine.statusToken).expect(404)
     }, 60_000)
   })
