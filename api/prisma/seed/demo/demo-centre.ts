@@ -26,11 +26,14 @@ import { seedCentreSite, SeedDeps, SeedMapRenderer, SiteSeed } from '../site.see
 import { seedStaff } from '../stena.seed'
 import { DemoBookingPlan, seedDemoBookings } from './demo-bookings'
 
-/** `de70000<centre>-0000-4000-8000-0000000<kind><nnnn>`: a demo centre's fixed ids, apart from every dev seed's. */
+/**
+ * `de7000<centre, two digits>-0000-4000-8000-0000000<kind><nnnn>`: a demo centre's fixed ids, apart from every dev seed's.
+ * Centres 1–9 keep the ids they had when the number was one digit (`de70000<n>`).
+ */
 export const demoId =
   (centre: number) =>
   (kind: number, n: number): string =>
-    `de70000${String(centre)}-0000-4000-8000-0000000${String(kind)}${String(n).padStart(4, '0')}`
+    `de7000${String(centre).padStart(2, '0')}-0000-4000-8000-0000000${String(kind)}${String(n).padStart(4, '0')}`
 
 interface DemoGroup {
   id: string

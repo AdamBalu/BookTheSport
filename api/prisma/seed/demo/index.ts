@@ -18,6 +18,7 @@ import { CLUBCLASSIC } from './clubclassic'
 import { DemoCentre, seedDemoCentre } from './demo-centre'
 import { HANGAR } from './hangar'
 import { LISEN } from './lisen'
+import { ORLAK } from './orlak'
 import { PADELPOWERS } from './padelpowers'
 import { SPRINT } from './sprint'
 import { TENISPARADISE } from './tenisparadise'
@@ -33,6 +34,7 @@ const DEMO_CENTRES: readonly DemoCentre[] = [
   PADELPOWERS,
   LISEN,
   CLUBCLASSIC,
+  ORLAK,
 ]
 
 /** Allowlist, as the dev seed's: an unset, mistyped or production ENV never writes a demo centre. */
