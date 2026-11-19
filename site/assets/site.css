@@ -1634,10 +1634,6 @@ figcaption {
 .link-button:hover {
   text-decoration-color: var(--accent);
 }
-.trial-return .trial-new {
-  margin-left: auto;
-  font-weight: 500;
-}
 
 /* The racket rally loader, as in the app (design language 5.5): a ball rallying between two rackets, only transforms
    animate. One crossing is 540 ms; the curves are exact, as there. */

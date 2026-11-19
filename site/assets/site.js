@@ -523,7 +523,6 @@
   const back = pick('[data-trial-return]')
   const backOpen = pick('[data-trial-return-open]')
   const backToggle = pick('[data-trial-return-toggle]')
-  const backNew = pick('[data-trial-new]')
   const saveForm = pick('[data-trial-save]')
   const widgetBox = pick('[data-trial-turnstile]')
   const mail = document.querySelector('.mail-address')
@@ -860,14 +859,6 @@
     backToggle.setAttribute('aria-expanded', String(on))
     ready.hidden = !on
   })
-  backNew.addEventListener('click', () => {
-    backNew.hidden = true
-    backToggle.setAttribute('aria-expanded', 'false')
-    ready.hidden = true
-    form.hidden = false
-    input.focus()
-  })
-
   cta?.addEventListener('click', () => {
     // A keyboard and mouse visitor can type straight away; a phone keeps its keyboard down until the field is tapped
     if (!form.hidden && matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true })
@@ -900,8 +891,8 @@
       cta.style.setProperty('--try-delay', `${Math.max(0, 2300 - performance.now())}ms`)
       cta.hidden = false
     }
-    if (before) backNew.hidden = false
-    else form.hidden = false
+    // One trial per visitor: whoever has one is sent back to it, never offered a second
+    if (!before) form.hidden = false
     prepareWidget().catch(() => {
       /* loaded again on submit, which then reports the failed check */
     })
