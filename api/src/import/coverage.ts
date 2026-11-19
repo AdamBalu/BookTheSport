@@ -152,4 +152,8 @@ export const IMPORT_COVERAGE: readonly ImportCoverageRow[] = [
     'History of a code; the code loads with its remaining uses reduced by what was used.',
   ),
   excluded('product_code_attempt', 'Pruned brute-force counter.'),
+  excluded(
+    'platform_trial_signup',
+    "The platform's record of a self-service trial; an imported centre is never a trial.",
+  ),
 ]
