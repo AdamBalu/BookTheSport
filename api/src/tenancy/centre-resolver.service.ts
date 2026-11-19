@@ -82,7 +82,16 @@ export class CentreResolver {
     const generation = this.generations.get(key) ?? 0
     const row = await this.txHost.tx.centre.findFirst({
       where: { ...lookup, deletedAt: null },
-      select: { id: true, slug: true, timezone: true, currency: true, status: true, ...MODULE_COLUMNS_SELECT },
+      select: {
+        id: true,
+        slug: true,
+        timezone: true,
+        currency: true,
+        status: true,
+        kind: true,
+        trialExpiresAt: true,
+        ...MODULE_COLUMNS_SELECT,
+      },
     })
     const centre: CentreRow | null = row && {
       id: row.id,
@@ -90,6 +99,8 @@ export class CentreResolver {
       timezone: row.timezone,
       currency: row.currency,
       status: row.status,
+      kind: row.kind,
+      trialExpiresAt: row.trialExpiresAt,
       modules: moduleSetOf(row),
     }
     if ((this.generations.get(key) ?? 0) !== generation) return centre

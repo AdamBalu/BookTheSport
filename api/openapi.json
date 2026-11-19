@@ -15554,6 +15554,176 @@
         ]
       }
     },
+    "/trials/config": {
+      "get": {
+        "operationId": "Trials_getConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialSignupConfigDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "trials"
+        ]
+      }
+    },
+    "/trials": {
+      "post": {
+        "operationId": "Trials_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrialDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialCreatedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "trials"
+        ]
+      }
+    },
+    "/trials/{trialId}": {
+      "get": {
+        "operationId": "Trials_get",
+        "parameters": [
+          {
+            "name": "trialId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-trial-token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialStatusDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "trials"
+        ]
+      }
+    },
     "/site": {
       "get": {
         "operationId": "Site_get",
@@ -16569,7 +16739,14 @@
           "MODULE_LIVE",
           "MODULE_NEEDS",
           "MODULE_CORE_REQUIRED",
-          "ENTRY_NOT_UNDOABLE"
+          "ENTRY_NOT_UNDOABLE",
+          "TRIAL_SIGNUP_CLOSED",
+          "TRIAL_CHALLENGE_FAILED",
+          "TRIAL_CHALLENGE_UNAVAILABLE",
+          "TRIAL_LIMIT_CLIENT",
+          "TRIAL_CAPACITY_REACHED",
+          "TRIAL_RESTRICTED",
+          "TRIAL_ACCOUNT_ELSEWHERE"
         ]
       },
       "ErrorDto": {
@@ -33853,6 +34030,121 @@
           "failureCode",
           "createdAt",
           "finishedAt"
+        ]
+      },
+      "TrialSignupConfigDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "CreateTrialDto": {
+        "type": "object",
+        "properties": {
+          "centreName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "language": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              }
+            ]
+          },
+          "turnstileToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "centreName",
+          "language",
+          "turnstileToken"
+        ]
+      },
+      "TrialStatus": {
+        "type": "string",
+        "enum": [
+          "provisioning",
+          "ready",
+          "failed"
+        ]
+      },
+      "TrialCreatedDto": {
+        "type": "object",
+        "properties": {
+          "trialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "statusToken": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrialStatus"
+              }
+            ]
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trialId",
+          "statusToken",
+          "status",
+          "username",
+          "password",
+          "url",
+          "expiresAt"
+        ]
+      },
+      "TrialStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TrialStatus"
+              }
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "url",
+          "expiresAt"
         ]
       },
       "ColourSuggestionDto": {

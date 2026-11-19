@@ -564,6 +564,8 @@ describe('FilesController', () => {
         timezone: 'Europe/Prague',
         currency: 'CZK',
         status: 'active',
+        kind: 'standard',
+        trialExpiresAt: null,
         webHost: 'jih.bookthesport.test',
         modules: ALL_MODULES_ON,
       }

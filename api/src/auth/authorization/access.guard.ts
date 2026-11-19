@@ -6,6 +6,7 @@ import { CentreStatus } from '../../../generated/prisma'
 import { ErrorCodeEnum } from '../../common/dto/error.dto'
 import { AppException } from '../../common/exceptions/app.exception'
 import { AppConfigService } from '../../config/app-config.service'
+import { TrialAccessPort } from '../../platform/trials/trial-access.port'
 import { CentreContextStore } from '../../tenancy/centre-context.store'
 import { getCentreScopeOf } from '../../tenancy/centre-scope.decorator'
 import { TenantDb } from '../../tenancy/tenant-db.service'
@@ -34,9 +35,10 @@ const centreNotOpen = () =>
 /**
  * The fourth global guard (ADR-0016 draft), after the centre, the rate limit and the token: deny by default, staff
  * authorised per request from `StaffMember`. A caller who is not active staff at this centre gets the same 404 as a
- * route that does not exist (XC-3); active staff without 2FA get 403 TWO_FACTOR_REQUIRED (XC-15). On a route declared
- * `Access.staff(min, { support: true })`, a platform admin with no membership here and an active support grant at this
- * centre passes too (XC-20), after the same 2FA check; without a grant it is the same 404. An `Access.kiosk()` route takes
+ * route that does not exist (XC-3); active staff without 2FA get 403 TWO_FACTOR_REQUIRED (XC-15), except the admin of a
+ * live self-service trial (trial design §3.2). On a route declared `Access.staff(min, { support: true })`, a platform
+ * admin with no membership here and an active support grant at this centre passes too (XC-20), after the same 2FA
+ * check; without a grant it is the same 404. An `Access.kiosk()` route takes
  * a paired tablet's device token and nothing else (check-in design §2.7). A `prelive` centre answers 503 CENTRE_SUSPENDED
  * to anyone but its own staff and a two-factor platform admin with a live grant (data migration plan P18); only a request
  * with no token on a signed-in route still reaches its 401 first, in `JwtAuthGuard`.
@@ -53,6 +55,7 @@ export class AccessGuard implements CanActivate {
     private readonly kiosks: KioskContextStore,
     private readonly actors: ActorContextStore,
     private readonly config: AppConfigService,
+    private readonly trials: TrialAccessPort,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -87,14 +90,20 @@ export class AccessGuard implements CanActivate {
     const twoFactor = user.amr.includes(OTP_METHOD)
     const platformAdmin = user.roles.includes(PLATFORM_ADMIN_ROLE)
     // Guards run before the tenant transaction opens, so this never nests (TenantDb.run refuses to).
-    const { staff, grant } = centre
+    const { staff, grant, trial } = centre
       ? await this.tenantDb.run(centre.id, async (tx) => {
+          const now = new Date()
           const member = await this.staffReader.findActive(tx, user.id)
           // XC-20: only a platform admin who is not staff here can read under a grant; staff stay on the staff path.
-          const active = !member && platformAdmin ? await this.supportReader.findActive(tx, user.id, new Date()) : null
-          return { staff: member, grant: active }
+          const active = !member && platformAdmin ? await this.supportReader.findActive(tx, user.id, now) : null
+          // Trial design §3.2: asked only of staff without OTP, and answered with no query at a real centre.
+          const exempt =
+            member !== null &&
+            !twoFactor &&
+            (await this.trials.isExemptTrialAdmin(tx, centre, user.id, user.roles, now))
+          return { staff: member, grant: active, trial: exempt }
         })
-      : { staff: null, grant: null }
+      : { staff: null, grant: null, trial: false }
     if (centre?.status === CentreStatus.prelive && !staff && !(twoFactor && grant)) throw centreNotOpen()
     this.actors.set({
       subject: user.id,
@@ -104,13 +113,15 @@ export class AccessGuard implements CanActivate {
       platformAdmin: twoFactor && platformAdmin,
       staff,
       support: twoFactor ? grant : null,
+      ...(trial ? { trial: true as const } : {}),
     })
     if (requirement.kind !== 'staff') return true
     if (!staff && requirement.support && grant) {
       this.checkTwoFactor(twoFactor)
       return true
     }
-    this.checkStaff(req, staff, twoFactor, requirement.minRole)
+    // A trial admin passes the 2FA check as if signed in with it; `twoFactor` above stays what the token says.
+    this.checkStaff(req, staff, twoFactor || trial, requirement.minRole)
     return true
   }
 
@@ -169,7 +180,10 @@ export class AccessGuard implements CanActivate {
     }
   }
 
-  /** XC-15 for staff, ADR-0017 for a support reader: the staff realm role always signs in with two factors. */
+  /**
+   * XC-15 for staff, ADR-0017 for a support reader: the staff realm role always signs in with two factors. The one
+   * exception is the admin of a live self-service trial (trial design §3.2), never a support reader.
+   */
   private checkTwoFactor(twoFactor: boolean): void {
     if (!twoFactor) {
       throw new AppException(

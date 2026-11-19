@@ -11,8 +11,9 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { AppConfigService } from '../../config/app-config.service'
 import { BROWSER_API_PREFIX } from '../../files/config'
 import { CustomLogger } from '../../logging/logger.service'
+import { TrialAccessPort } from '../../platform/trials/trial-access.port'
 import { ExtendedPrismaClient } from '../../prisma/prisma.client'
-import { CentreContextStore } from '../../tenancy/centre-context.store'
+import { CentreContextStore, ResolvedCentre } from '../../tenancy/centre-context.store'
 import { ConfigScope } from '../../tenancy/config-scope'
 import { TenantDb } from '../../tenancy/tenant-db.service'
 import { webOriginOf } from '../../utils/web-origin.utils'
@@ -75,6 +76,7 @@ export class PaymentGatewayService {
     private readonly logger: CustomLogger,
     private readonly actors: ActorContextStore,
     private readonly testMoney: TestMoneyWalk,
+    private readonly trials: TrialAccessPort,
     @Inject(PAYMENT_GATEWAYS) private readonly gateways: PaymentGateways,
   ) {}
 
@@ -108,6 +110,8 @@ export class PaymentGatewayService {
    * on it from then on, so the way back answers 409 and only a repeat of live is still an answer.
    */
   async patchMode(dto: PatchPaymentGatewayModeDto): Promise<PaymentGatewayDto> {
+    // Trial design §1.4 S6: a trial never takes real money, whatever PAYMENTS_LIVE_ALLOWED says.
+    if (!dto.testMode) this.trials.assertNotTrial(this.centre())
     if (!dto.testMode && !this.config.payments.liveAllowed) {
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -150,6 +154,7 @@ export class PaymentGatewayService {
    * already live has nothing to take back.
    */
   async previewLive(): Promise<PaymentGatewayModePreviewDto> {
+    this.trials.assertNotTrial(this.centre())
     let taken: TestMoneyTaken | null
     try {
       await this.tenantDb.run(
@@ -290,13 +295,18 @@ export class PaymentGatewayService {
   }
 
   private toDto(account: GatewayAccountFields | null): PaymentGatewayDto {
-    const centre = this.centres.get()
-    if (!centre) throw new Error('A configuration route needs a resolved centre (CentreScope required).')
+    const centre = this.centre()
     const origin = webOriginOf(this.config.publicWeb, centre.webHost)
     return this.mapper.mapGatewayToDto(account, {
       notifyUrl: `${origin}${BROWSER_API_PREFIX}/${COMGATE_NOTIFY_PATH}`,
       serverIps: this.config.payments.egressIps,
       liveAllowed: this.config.payments.liveAllowed,
     })
+  }
+
+  private centre(): ResolvedCentre {
+    const centre = this.centres.get()
+    if (!centre) throw new Error('A configuration route needs a resolved centre (CentreScope required).')
+    return centre
   }
 }

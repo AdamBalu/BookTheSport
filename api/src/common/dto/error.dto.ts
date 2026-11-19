@@ -274,6 +274,9 @@ export enum ErrorCodeEnum {
   TRIAL_CHALLENGE_UNAVAILABLE = 'TRIAL_CHALLENGE_UNAVAILABLE',
   TRIAL_LIMIT_CLIENT = 'TRIAL_LIMIT_CLIENT',
   TRIAL_CAPACITY_REACHED = 'TRIAL_CAPACITY_REACHED',
+  // self-service trial (design §3.2, §1.4): what a trial centre cannot do, and a trial account outside its trial.
+  TRIAL_RESTRICTED = 'TRIAL_RESTRICTED',
+  TRIAL_ACCOUNT_ELSEWHERE = 'TRIAL_ACCOUNT_ELSEWHERE',
 }
 
 export class ErrorDto {

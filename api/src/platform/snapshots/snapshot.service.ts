@@ -12,6 +12,7 @@ import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
 import { PlatformActor } from '../platform-actor.service'
+import { TrialAccessPort } from '../trials/trial-access.port'
 import {
   ARCHIVE_FORMAT_VERSION,
   ArchiveInvalidError,
@@ -86,6 +87,7 @@ export class SnapshotService {
     private readonly store: SnapshotStore,
     private readonly documentBytes: DocumentBytes,
     private readonly config: AppConfigService,
+    private readonly trials: TrialAccessPort,
     private readonly logger: CustomLogger,
   ) {}
 
@@ -285,6 +287,8 @@ export class SnapshotService {
     kind: SnapshotKind,
     accountId: string,
   ): Promise<CentreSnapshot> {
+    // Trial design §4.3: a trial has no snapshots, of any kind, so none ever blocks its purge.
+    await this.trials.assertNotTrialCentre(tx, centreId)
     try {
       return await tx.centreSnapshot.create({ data: { centreId, kind, requestedByAccountId: accountId } })
     } catch (err: unknown) {

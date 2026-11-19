@@ -13,6 +13,7 @@ import { AppException } from '../common/exceptions/app.exception'
 import { uniqueViolationFields } from '../common/exceptions/unique-violation'
 import { AccountStep, isAccountConflict, normalizeEmail, UserAccountService } from '../identity/user-account.service'
 import { CustomLogger } from '../logging/logger.service'
+import { TrialAccessPort } from '../platform/trials/trial-access.port'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
@@ -83,6 +84,7 @@ export class MeService {
     private readonly consents: ConsentService,
     private readonly mapper: MeMapper,
     private readonly profileLock: CustomerProfileLock,
+    private readonly trials: TrialAccessPort,
     private readonly logger: CustomLogger,
   ) {}
 
@@ -107,10 +109,13 @@ export class MeService {
     const actor = this.actors.get()
     const accountId = await this.accounts.sync(this.txHost.tx, user)
     const account = await this.txHost.tx.userAccount.findUniqueOrThrow({ where: { id: accountId } })
+    // Trial design §3.2 S3: a trial account's first `me` anywhere but its trial goes no further.
+    this.trials.assertMayActAt(account.trialCentreId, this.centre().id)
     const profile = await this.findOwnProfile(accountId)
     if (profile) await this.syncProfileEmail(profile, user, accountId)
     if (profile) await this.recordActivity(profile)
-    if (actor.staff && actor.twoFactor)
+    // A trial admin signs in with a password only (trial design §3.2), and counts as activated all the same.
+    if (actor.staff && (actor.twoFactor || actor.trial))
       await this.recordStaffSignIn(actor.staff.staffMemberId, user.authTime, accountId)
     const claimableProfile = !profile && (await this.findClaimable(user)) !== null
     const current = profile ? await this.findOwnProfile(accountId) : null
@@ -132,8 +137,10 @@ export class MeService {
       )
     }
     const accountId = await this.accounts.sync(this.txHost.tx, user)
-    if (await this.findOwnProfile(accountId)) throw profileExists()
     const centre = this.centre()
+    // Trial design §3.2 S3: neither a claim nor a new profile for a trial account outside its trial.
+    this.trials.assertMayActAt(await this.trials.trialCentreOf(this.txHost.tx, user.id), centre.id)
+    if (await this.findOwnProfile(accountId)) throw profileExists()
     const phone =
       body.phone === null
         ? null
@@ -380,7 +387,10 @@ export class MeService {
     })
   }
 
-  /** "Aktivní" = signed in here with 2FA (ERD Choice 23); password grants carry no `auth_time`, so none is recorded. */
+  /**
+   * "Aktivní" = signed in here with 2FA (ERD Choice 23), or as a trial's admin (trial design §3.2); password grants carry
+   * no `auth_time`, so none is recorded.
+   */
   private async recordStaffSignIn(staffMemberId: string, authTime: Date | null, accountId: string): Promise<void> {
     const member = await this.txHost.tx.staffMember.findUniqueOrThrow({
       where: { id: staffMemberId },

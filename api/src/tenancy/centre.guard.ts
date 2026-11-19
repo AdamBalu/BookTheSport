@@ -3,14 +3,14 @@ import { Reflector } from '@nestjs/core'
 import { InjectThrottlerStorage, ThrottlerException, ThrottlerStorage } from '@nestjs/throttler'
 import { Request, Response } from 'express'
 
-import { CentreStatus } from '../../generated/prisma'
+import { CentreKind, CentreStatus } from '../../generated/prisma'
 import { getRouteAccess } from '../auth/route-access'
 import { ErrorCodeEnum } from '../common/dto/error.dto'
 import { AppException } from '../common/exceptions/app.exception'
 import { RateLimitConfigData } from '../config/app-config.service'
 import { RATE_LIMIT_OPTIONS, RATE_LIMIT_WINDOW_MS } from '../throttling/rate-limit.options'
 import { isAvailableWhenSuspended } from './available-when-suspended.decorator'
-import { CentreContextStore } from './centre-context.store'
+import { CentreContextStore, ResolvedCentre } from './centre-context.store'
 import { CentreResolver } from './centre-resolver.service'
 import { getCentreScope } from './centre-scope.decorator'
 
@@ -18,6 +18,15 @@ const MISS_LIMITER = 'miss'
 const RATE_LIMITED_MESSAGE = 'Too many requests.'
 /** ADR-0014: a 5xx body is generic; `code` alone tells the web to show the suspended view. */
 const SUSPENDED_MESSAGE = 'Service unavailable.'
+
+/**
+ * Trial design §4.2: a trial past its expiry answers as suspended at once, not only once the lifecycle task has suspended
+ * it (that task runs hourly, and the resolver caches the status for 60 s).
+ */
+const effectiveStatus = (centre: ResolvedCentre, now: Date): CentreStatus =>
+  centre.kind === CentreKind.trial && (centre.trialExpiresAt === null || centre.trialExpiresAt <= now)
+    ? CentreStatus.suspended
+    : centre.status
 
 /**
  * First global guard: an unknown centre answers 404 before any 401 (design §b). A client that keeps probing unknown
@@ -51,7 +60,7 @@ export class CentreGuard implements CanActivate {
       this.rejectIfBlocked(ip, res)
     })
     if (centre) {
-      if (this.isClosed(centre.status, context)) {
+      if (this.isClosed(effectiveStatus(centre, new Date()), context)) {
         throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodeEnum.CENTRE_SUSPENDED, SUSPENDED_MESSAGE)
       }
       this.store.set(centre)
