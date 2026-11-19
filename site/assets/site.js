@@ -33,7 +33,7 @@
     const whole = '.journey, .viewer, .looks'
     const picked = [
       ...document.querySelectorAll(
-        `main > section:not(.hero) :is(${whole}, h2, h3, p, li, figure, .contact-box)`,
+        `main > section:not(.hero, .trial) :is(${whole}, h2, h3, p, li, figure, .contact-box)`,
       ),
     ].filter((el) => !el.parentElement.closest(`${whole}, li, figure, p`))
     let batch = 0
@@ -485,4 +485,425 @@
     requestAnimationFrame(tick)
   }
   state.forEach((s) => s.card.addEventListener('pointerdown', start))
+})()
+
+// Free trial. The hero button and the section show only once the api says trials are open, so there is never a dead
+// button; a visitor who already made one keeps a way back to it until it expires. One name in, a Turnstile check, the
+// login details out at once, and "open" turns on when the centre is ready.
+;(() => {
+  const section = document.querySelector('[data-trial]')
+  const form = section?.querySelector('[data-trial-form]')
+  if (!section || !form) return
+  const strings = JSON.parse(document.getElementById('site-strings')?.textContent ?? '{}')
+  const lang = document.documentElement.lang === 'en' ? 'en' : 'cs'
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+  const params = new URLSearchParams(location.search)
+  // A local check may point the page at a stub api; anywhere else the page talks only to its own attribute's api
+  const base = ((local && params.get('trialApi')) || section.dataset.trialApi || 'https://platform.bookthesport.com/api')
+    .replace(/\/+$/, '')
+  // ?turnstile=test uses Cloudflare's always-pass test key, for checks where the real widget does not run
+  const siteKey = params.get('turnstile') === 'test' ? '1x00000000000000000000AA' : '0x4AAAAAAGIwGkq00oywKE4k'
+  const SAVED = 'bts-site-trial'
+  const POLL_EVERY = 1500
+  const POLL_FOR = 60000
+  const NAME_MIN = 2
+  const NAME_MAX = 80
+
+  const pick = (selector) => section.querySelector(selector)
+  const cta = document.querySelector('[data-trial-cta]')
+  const input = form.elements.namedItem('centreName')
+  const honeypot = form.elements.namedItem('website')
+  const submit = pick('[data-trial-submit]')
+  const formError = pick('[data-trial-error]')
+  const preparing = pick('[data-trial-preparing]')
+  const readyError = pick('[data-trial-ready-error]')
+  const ready = pick('[data-trial-ready]')
+  const open = pick('[data-trial-open]')
+  const live = pick('[data-trial-live]')
+  const back = pick('[data-trial-return]')
+  const backOpen = pick('[data-trial-return-open]')
+  const backToggle = pick('[data-trial-return-toggle]')
+  const backNew = pick('[data-trial-new]')
+  const saveForm = pick('[data-trial-save]')
+  const widgetBox = pick('[data-trial-turnstile]')
+  const mail = document.querySelector('.mail-address')
+
+  // The app's racket rally loader (web/src/components/motion/Loader.tsx), drawn the same way; sizes from its tokens
+  const LOADER = {
+    page: { width: 120, height: 60, head: 3, handle: 3.8, string: 0.9, ball: 4.4, fine: true },
+    button: { width: 52, height: 26, head: 3.4, handle: 4.2, string: 1.9, ball: 6, fine: false },
+  }
+  let clips = 0
+  const rally = (size) => {
+    const s = LOADER[size]
+    clips += 1
+    const clip = `rally-clip-${clips}`
+    const across = s.fine ? [14, 18, 22, 26, 30] : [17.5, 26.5]
+    const along = s.fine ? [9, 13, 17, 21] : [11.5, 18.5]
+    const racket =
+      `<g clip-path="url(#${clip})" stroke="currentColor" stroke-width="${s.string}" opacity="${s.fine ? 0.5 : 0.8}">` +
+      along.map((x) => `<line x1="${x}" x2="${x}" y1="9" y2="35"/>`).join('') +
+      across.map((y) => `<line x1="5.5" x2="24.5" y1="${y}" y2="${y}"/>`).join('') +
+      `</g><ellipse cx="15" cy="22" rx="9.5" ry="13" fill="none" stroke="currentColor" stroke-width="${s.head}"/>` +
+      `<path d="M15 35 V41 M15 41 L13 57" fill="none" stroke="currentColor" stroke-width="${s.handle}" stroke-linecap="round"/>`
+    return (
+      `<svg class="rally" viewBox="0 0 120 60" width="${s.width}" height="${s.height}" aria-hidden="true" focusable="false">` +
+      `<defs><clipPath id="${clip}"><ellipse cx="15" cy="22" rx="9.5" ry="13"/></clipPath></defs>` +
+      `<g class="rk">${racket}</g>` +
+      `<g transform="translate(120 0) scale(-1 1)"><g class="rk rk-b">${racket}</g></g>` +
+      `<g transform="translate(0 22)"><g class="ball-x"><g class="ball-y">` +
+      `<ellipse class="ball" rx="${s.ball}" ry="${s.ball}"/></g></g></g></svg>`
+    )
+  }
+  pick('[data-trial-loader]').innerHTML = rally('page')
+
+  const saved = {
+    read: () => {
+      try {
+        const value = JSON.parse(localStorage.getItem(SAVED) ?? 'null')
+        if (value?.url && value.username && value.password && Date.parse(value.expiresAt) > Date.now()) return value
+        localStorage.removeItem(SAVED)
+      } catch {
+        /* nothing saved, or storage is off */
+      }
+      return null
+    },
+    write: (value) => {
+      try {
+        localStorage.setItem(SAVED, JSON.stringify(value))
+      } catch {
+        /* private mode: the details stay on screen for this visit only */
+      }
+    },
+    clear: () => {
+      try {
+        localStorage.removeItem(SAVED)
+      } catch {
+        /* storage is off */
+      }
+    },
+  }
+
+  // Only a web address is ever put behind "open", never a script URL a broken response could carry
+  const safeUrl = (value) => {
+    try {
+      const url = new URL(value)
+      return url.protocol === 'https:' || (local && url.protocol === 'http:') ? url.href : null
+    } catch {
+      return null
+    }
+  }
+  const day = (iso) => {
+    const d = new Date(iso)
+    return lang === 'cs'
+      ? `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`
+      : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  }
+
+  const say = (el, text) => {
+    el.replaceChildren()
+    String(text).split('{mail}').forEach((part, i) => {
+      if (i > 0 && mail) {
+        const a = document.createElement('a')
+        a.href = mail.getAttribute('href')
+        a.textContent = mail.textContent
+        el.append(a)
+      }
+      el.append(part)
+    })
+    el.hidden = false
+  }
+  const quiet = (el) => {
+    el.hidden = true
+    el.replaceChildren()
+  }
+
+  let current = null
+  const show = (trial, isReady) => {
+    current = trial
+    // A narrow screen breaks the username before its domain, not mid-word
+    const at = trial.username.indexOf('@')
+    pick('[data-trial-username]').replaceChildren(
+      ...(at > 0 ? [trial.username.slice(0, at), document.createElement('wbr'), trial.username.slice(at)] : [trial.username]),
+    )
+    pick('[data-trial-password]').textContent = trial.password
+    pick('[data-trial-expires]').textContent = day(trial.expiresAt)
+    const href = `${trial.url}#trial-login=${encodeURIComponent(trial.username)}`
+    backOpen.href = href
+    if (isReady) {
+      open.href = href
+      open.removeAttribute('aria-disabled')
+    } else {
+      open.removeAttribute('href')
+      open.setAttribute('aria-disabled', 'true')
+    }
+  }
+
+  // The browser offers to keep the login: through the Credential Management API where there is one, else through a
+  // hidden login form sent into a hidden frame, which never moves the page
+  const offerToSave = async ({ username, password }) => {
+    try {
+      if ('PasswordCredential' in window && navigator.credentials?.store) {
+        await navigator.credentials.store(new window.PasswordCredential({ id: username, password, name: username }))
+        return
+      }
+    } catch {
+      /* fall through to the form */
+    }
+    saveForm.elements.namedItem('username').value = username
+    saveForm.elements.namedItem('password').value = password
+    saveForm.submit()
+  }
+
+  let busy = false
+  const setBusy = (on) => {
+    busy = on
+    input.readOnly = on
+    if (on) {
+      submit.setAttribute('aria-busy', 'true')
+      submit.insertAdjacentHTML('beforeend', rally('button'))
+    } else {
+      submit.removeAttribute('aria-busy')
+      submit.querySelector('.rally')?.remove()
+    }
+  }
+  const backToForm = (message) => {
+    setBusy(false)
+    preparing.hidden = true
+    ready.hidden = true
+    form.hidden = false
+    if (message) say(formError, message)
+    input.focus()
+  }
+
+  // Turnstile renders invisibly up front and runs only on submit; each token is used once, so it is reset before each run
+  let turnstile = null
+  const loadTurnstile = () => {
+    turnstile ??= new Promise((resolve, reject) => {
+      window.btsTrialTurnstile = () => resolve(window.turnstile)
+      const script = document.createElement('script')
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=btsTrialTurnstile'
+      script.async = true
+      script.onerror = () => {
+        turnstile = null
+        script.remove()
+        reject(new Error('turnstile'))
+      }
+      document.head.append(script)
+    })
+    return turnstile
+  }
+  let widget = null
+  let waiting = null
+  const prepareWidget = async () => {
+    const ts = await loadTurnstile()
+    widget ??= ts.render(widgetBox, {
+      sitekey: siteKey,
+      action: 'trial',
+      execution: 'execute',
+      appearance: 'interaction-only',
+      language: lang,
+      callback: (token) => waiting?.resolve(token),
+      'error-callback': () => {
+        waiting?.reject(new Error('challenge'))
+        return true
+      },
+      'timeout-callback': () => waiting?.reject(new Error('challenge')),
+    })
+    return ts
+  }
+  const challenge = async () => {
+    const ts = await prepareWidget()
+    return new Promise((resolve, reject) => {
+      waiting = {
+        resolve: (token) => {
+          waiting = null
+          resolve(token)
+        },
+        reject: (error) => {
+          waiting = null
+          reject(error)
+        },
+      }
+      ts.reset(widget)
+      ts.execute(widget)
+    })
+  }
+
+  const errorFor = (status, code) => {
+    if (code === 'TRIAL_CHALLENGE_FAILED') return strings.trialChallenge
+    if (code === 'TRIAL_LIMIT_CLIENT') return strings.trialLimitClient
+    if (code === 'TRIAL_CAPACITY_REACHED' || code === 'TRIAL_SIGNUP_CLOSED') return strings.trialClosed
+    if (status === 400) return strings.trialName
+    if (status === 429) return strings.trialRateLimited
+    return strings.trialUnavailable
+  }
+
+  const poll = (trialId, statusToken) => {
+    const until = Date.now() + POLL_FOR
+    const step = async () => {
+      let status = null
+      try {
+        const res = await fetch(`${base}/trials/${encodeURIComponent(trialId)}`, {
+          headers: { 'x-trial-token': statusToken },
+          cache: 'no-store',
+        })
+        if (res.ok) status = (await res.json())?.status ?? null
+      } catch {
+        /* a dropped poll is simply tried again */
+      }
+      if (status === 'ready') {
+        preparing.hidden = true
+        show(current, true)
+        live.textContent = strings.trialReady
+        return
+      }
+      if (status === 'failed') {
+        saved.clear()
+        current = null
+        backToForm(strings.trialFailed)
+        return
+      }
+      if (Date.now() >= until) {
+        // Still not reported ready: the details stay, "open" turns on, and the visitor tries again shortly
+        preparing.hidden = true
+        show(current, true)
+        say(readyError, strings.trialSlow)
+        return
+      }
+      window.setTimeout(step, POLL_EVERY)
+    }
+    window.setTimeout(step, POLL_EVERY)
+  }
+
+  input.addEventListener('input', () => {
+    if (input.getAttribute('aria-invalid') !== 'true') return
+    input.removeAttribute('aria-invalid')
+    quiet(formError)
+  })
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    if (busy) return
+    const centreName = input.value.trim().normalize('NFC')
+    quiet(formError)
+    if (centreName.length < NAME_MIN || centreName.length > NAME_MAX) {
+      input.setAttribute('aria-invalid', 'true')
+      say(formError, strings.trialName)
+      input.focus()
+      return
+    }
+    input.removeAttribute('aria-invalid')
+    setBusy(true)
+    let turnstileToken
+    try {
+      turnstileToken = await challenge()
+    } catch {
+      backToForm(strings.trialChallenge)
+      return
+    }
+    form.hidden = true
+    back.hidden = true
+    ready.hidden = true
+    quiet(readyError)
+    preparing.hidden = false
+    let res
+    try {
+      res = await fetch(`${base}/trials`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ centreName, language: lang, turnstileToken, website: honeypot.value }),
+      })
+    } catch {
+      backToForm(strings.trialNetwork)
+      return
+    }
+    const body = await res.json().catch(() => null)
+    const url = safeUrl(body?.url)
+    if (res.status !== 202 || !url || !body.username || !body.password || !body.trialId) {
+      backToForm(res.status === 202 ? strings.trialUnavailable : errorFor(res.status, body?.code))
+      return
+    }
+    setBusy(false)
+    const trial = { url, username: body.username, password: body.password, expiresAt: body.expiresAt }
+    saved.write(trial)
+    show(trial, body.status === 'ready')
+    ready.hidden = false
+    offerToSave(trial)
+    if (body.status === 'ready') preparing.hidden = true
+    else poll(body.trialId, body.statusToken)
+  })
+
+  section.querySelectorAll('[data-trial-copy]').forEach((button) => {
+    const label = button.textContent
+    let timer = 0
+    button.addEventListener('click', async () => {
+      const field = button.dataset.trialCopy
+      let copied = false
+      try {
+        await navigator.clipboard.writeText(current?.[field] ?? '')
+        copied = true
+      } catch {
+        window.getSelection()?.selectAllChildren(pick(`[data-trial-${field}]`))
+      }
+      button.textContent = copied ? strings.trialCopied : label
+      live.textContent = copied ? strings.trialCopied : strings.trialCopyFailed
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        button.textContent = label
+      }, 2000)
+    })
+  })
+
+  backToggle.addEventListener('click', () => {
+    const on = backToggle.getAttribute('aria-expanded') !== 'true'
+    backToggle.setAttribute('aria-expanded', String(on))
+    ready.hidden = !on
+  })
+  backNew.addEventListener('click', () => {
+    backNew.hidden = true
+    backToggle.setAttribute('aria-expanded', 'false')
+    ready.hidden = true
+    form.hidden = false
+    input.focus()
+  })
+
+  cta?.addEventListener('click', () => {
+    // A keyboard and mouse visitor can type straight away; a phone keeps its keyboard down until the field is tapped
+    if (!form.hidden && matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true })
+  })
+
+  const before = saved.read()
+  if (before) {
+    show(before, true)
+    back.hidden = false
+    section.hidden = false
+  }
+
+  const config = async () => {
+    const abort = new AbortController()
+    const timer = window.setTimeout(() => abort.abort(), 8000)
+    try {
+      const res = await fetch(`${base}/trials/config`, { signal: abort.signal, cache: 'no-store' })
+      return res.ok && (await res.json())?.enabled === true
+    } catch {
+      return false
+    } finally {
+      window.clearTimeout(timer)
+    }
+  }
+  config().then((enabled) => {
+    if (!enabled) return
+    section.hidden = false
+    if (cta) {
+      // It lands after the line under the name has surfaced, however quickly the api answered
+      cta.style.setProperty('--try-delay', `${Math.max(0, 2300 - performance.now())}ms`)
+      cta.hidden = false
+    }
+    if (before) backNew.hidden = false
+    else form.hidden = false
+    prepareWidget().catch(() => {
+      /* loaded again on submit, which then reports the failed check */
+    })
+  })
 })()

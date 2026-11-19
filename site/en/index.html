@@ -111,6 +111,7 @@
                 <span class="bl" aria-hidden="true"><span class="bl-word bl-1"><span>Book</span></span><span class="bl-word bl-2"><span><span class="bl-the">the</span></span></span><span class="bl-word bl-3"><span>Sport</span></span></span>
               </p>
               <h1 id="hero-title">Booking, payments, passes and check&#8209;in in one system.</h1>
+              <a class="button button-primary button-big hero-try" href="#try" data-trial-cta hidden>Try it free</a>
             </div>
 
           <ul class="promise" aria-label="Simple, fast, secure booking">
@@ -478,6 +479,67 @@
         </div>
       </section>
 
+      <section class="section trial" id="try" aria-labelledby="try-title" data-trial data-trial-api="https://platform.bookthesport.com/api" hidden>
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="try-title">A free trial centre</h2>
+            <p>Just your centre’s name. In a moment you have your own centre with sample sports, courts, price lists and bookings, and you try reception, the settings and booking as a customer in it. No e-mail, no payment.</p>
+          </div>
+          <div class="trial-body">
+            <p class="trial-return" data-trial-return hidden>
+              <span>Your trial centre:</span>
+              <a data-trial-return-open target="_blank" rel="noopener">Open</a>
+              <span aria-hidden="true">·</span>
+              <button class="link-button" type="button" aria-expanded="false" aria-controls="trial-ready" data-trial-return-toggle>login details</button>
+              <button class="link-button trial-new" type="button" data-trial-new hidden>create a new one</button>
+            </p>
+            <form class="trial-form" data-trial-form novalidate hidden>
+              <label for="trial-name">Your centre’s name</label>
+              <div class="trial-row">
+                <input class="trial-input" id="trial-name" name="centreName" type="text" required minlength="2" maxlength="80" autocomplete="organization" aria-describedby="trial-error trial-note" />
+                <button class="button button-primary" type="submit" data-trial-submit><span class="button-label">Create my trial centre</span></button>
+              </div>
+              <div class="trial-hp" aria-hidden="true">
+                <label for="trial-website">Website</label>
+                <input id="trial-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+              </div>
+              <div class="trial-turnstile" data-trial-turnstile></div>
+              <p class="trial-error" id="trial-error" data-trial-error role="alert" hidden></p>
+              <p class="trial-note" id="trial-note">14 days, then the centre and its data are deleted.</p>
+            </form>
+            <p class="trial-preparing" data-trial-preparing role="status" hidden><span data-trial-loader></span><span>Preparing your centre…</span></p>
+            <p class="trial-error" data-trial-ready-error role="alert" hidden></p>
+            <div class="trial-ready" id="trial-ready" data-trial-ready hidden>
+              <dl class="trial-creds">
+                <div class="trial-cred">
+                  <dt>Username</dt>
+                  <dd>
+                    <span class="trial-value" data-trial-username></span>
+                    <button class="button button-quiet button-small" type="button" data-trial-copy="username" aria-label="Copy the username">Copy</button>
+                  </dd>
+                </div>
+                <div class="trial-cred">
+                  <dt>Password</dt>
+                  <dd>
+                    <span class="trial-value" data-trial-password></span>
+                    <button class="button button-quiet button-small" type="button" data-trial-copy="password" aria-label="Copy the password">Copy</button>
+                  </dd>
+                </div>
+              </dl>
+              <p class="visually-hidden" data-trial-live aria-live="polite"></p>
+              <p class="trial-warn">Save the password — we cannot send it to you, we do not have your e-mail.</p>
+              <a class="button button-primary button-big" data-trial-open target="_blank" rel="noopener" aria-disabled="true">Open my centre</a>
+              <p class="trial-expiry">Open until <strong data-trial-expires></strong>. 14 days, then the centre and its data are deleted.</p>
+            </div>
+            <form class="visually-hidden" data-trial-save action="about:blank" method="post" target="trial-save-frame" aria-hidden="true">
+              <input name="username" type="text" autocomplete="username" tabindex="-1" />
+              <input name="password" type="password" autocomplete="new-password" tabindex="-1" />
+            </form>
+            <iframe class="visually-hidden" name="trial-save-frame" title="" tabindex="-1" aria-hidden="true"></iframe>
+          </div>
+        </div>
+      </section>
+
       <section class="contact" id="demo" aria-labelledby="demo-title">
         <div class="wrap">
           <h2 id="demo-title">Book a demo</h2>
@@ -499,7 +561,19 @@
     <script type="application/json" id="site-strings">
       {
         "toDark": "Switch to dark mode",
-        "toLight": "Switch to light mode"
+        "toLight": "Switch to light mode",
+        "trialCopied": "Copied",
+        "trialCopyFailed": "Select it and copy by hand",
+        "trialName": "The name must be 2 to 80 characters long.",
+        "trialChallenge": "The check did not pass, please try again.",
+        "trialLimitClient": "You cannot create another trial centre from this connection today.",
+        "trialClosed": "A new trial centre cannot be created right now. Write to us at {mail}.",
+        "trialRateLimited": "Too many attempts in a row. Please try again in a minute.",
+        "trialUnavailable": "That does not work right now, please try again in a moment.",
+        "trialNetwork": "Could not reach the server. Check your connection and try again.",
+        "trialFailed": "The centre could not be prepared. Please try again.",
+        "trialSlow": "Preparing takes longer than usual. Try opening the centre in a minute.",
+        "trialReady": "Your centre is ready."
       }
     </script>
     <script src="../assets/site.js" defer></script>
