@@ -33,6 +33,7 @@ import {
   readCatalog,
   TenantTable,
 } from './catalog'
+import { deleteCentreRows } from './centre-rows'
 import { DataJobFailure, DataJobRunner, dataJobRunning, lockCentreData, scrubbedError } from './data-job.runner'
 import {
   accessOf,
@@ -62,9 +63,6 @@ const TOMBSTONE_TABLE = 'import_tombstone'
 const GATEWAY_TABLE = 'payment_gateway_account'
 const SUPPORT_GRANT_TABLE = 'centre_support_grant'
 const STAFF_TABLE = 'identity_staff_member'
-
-/** Columns a CHECK pairs with a self-reference, cleared with it before the delete: `customer_profile_merge`. */
-const PAIRED_WITH_SELF_REFERENCE: Readonly<Record<string, readonly string[]>> = { customer_profile: ['merged_at'] }
 
 /** Rows per `jsonb_populate_recordset` statement: one bound JSON parameter each, far below any protocol limit. */
 const INSERT_CHUNK = 1_000
@@ -476,23 +474,7 @@ export class RestoreService {
     const removedWatches = existed ? await removedWatchesOf(tx, centreId) : []
     const leftBehind = existed ? await leftBehindSince(tx, centreId, takenAt) : null
 
-    if (existed) {
-      for (const table of [...catalog.tables].reverse()) {
-        if (table.appendOnly) continue
-        for (const fk of table.selfReferences) {
-          const nulled = [
-            ...fk.columns.filter((c) => c !== 'centre_id'),
-            ...(PAIRED_WITH_SELF_REFERENCE[table.name] ?? []),
-          ]
-          await tx.$executeRawUnsafe(
-            `UPDATE ${ident(table.name)} SET ${nulled.map((c) => `${ident(c)} = NULL`).join(', ')}
-             WHERE centre_id = $1::uuid`,
-            centreId,
-          )
-        }
-        await tx.$executeRawUnsafe(`DELETE FROM ${ident(table.name)} WHERE centre_id = $1::uuid`, centreId)
-      }
-    }
+    if (existed) await deleteCentreRows(tx, catalog, centreId)
     await this.writeCentre(tx, catalog, verified.centre, existed, accountId)
 
     await this.insertArchivedRows(tx, manifest, catalog, accountMap, existed)

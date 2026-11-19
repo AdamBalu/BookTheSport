@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common'
 
+import { AuditModule } from '../../audit/audit.module'
 import { AppConfigModule } from '../../config/app-config.module'
 import { CustomerDataModule } from '../../customer-data/customer-data.module'
+import { DocumentsModule } from '../../documents/documents.module'
 import { LoggingModule } from '../../logging/logging.module'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
@@ -10,6 +12,7 @@ import { TenancyModule } from '../../tenancy/tenancy.module'
 import { PlatformDbModule } from '../db/platform-db.module'
 import { AccountErasureFinishTask } from './account-erasure-finish.task'
 import { StaffRoleReconcileTask } from './staff-role-reconcile.task'
+import { TrialLifecycleTask } from './trial-lifecycle.task'
 import { WebHostsEnsureTask } from './web-hosts-ensure.task'
 
 /**
@@ -27,7 +30,9 @@ import { WebHostsEnsureTask } from './web-hosts-ensure.task'
     PlatformDbModule,
     StaffModule,
     CustomerDataModule,
+    AuditModule,
+    DocumentsModule,
   ],
-  providers: [AccountErasureFinishTask, StaffRoleReconcileTask, WebHostsEnsureTask],
+  providers: [AccountErasureFinishTask, StaffRoleReconcileTask, TrialLifecycleTask, WebHostsEnsureTask],
 })
 export class PlatformCronModule {}

@@ -154,6 +154,22 @@ export class StaffService {
     return this.keycloak.ensureWebRedirectHosts(hosts)
   }
 
+  /** Trial design §4.3, S12: a purged trial's hosts leave the web client's redirect URIs again. */
+  unregisterCentreWebHosts(hosts: string[]): Promise<void> {
+    return this.keycloak.removeWebRedirectHosts(hosts)
+  }
+
+  /** Trial design §4.2: an expired trial's account is signed out everywhere. A user already gone is done. */
+  signOutTrialAccount(keycloakSubject: string): Promise<void> {
+    return this.keycloak.logoutUserIfPresent(keycloakSubject)
+  }
+
+  /** Trial design §4.3: a purged trial's account is signed out and deleted in Keycloak. A user already gone is done. */
+  async deleteTrialAccount(keycloakSubject: string): Promise<void> {
+    await this.keycloak.logoutUserIfPresent(keycloakSubject)
+    await this.keycloak.deleteUser(keycloakSubject)
+  }
+
   /**
    * ADR-0035 draft: the platform's staff-role reconciler grants or revokes `staff` on a Keycloak user (a platform admin
    * is never revoked). Here for the same reason as `registerCentreWebHosts`; which accounts qualify is decided by the

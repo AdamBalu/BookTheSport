@@ -166,15 +166,19 @@ export class KeycloakAdminService {
   }
 
   /** Done also when Keycloak itself has no such user, so a retry is safe. Any other 404 or failure answers 503. */
-  async deleteUser(userId: string): Promise<void> {
-    const response = await this.call<unknown>(
-      'deleteUser',
-      { method: 'delete', url: `/users/${encodeURIComponent(userId)}` },
-      { accept: [NOT_FOUND] },
-    )
-    if (response.status === NOT_FOUND && !isUserNotFoundBody(response.data)) {
-      throw this.unavailable('deleteUser', 'status 404 without the user-not-found body')
-    }
+  deleteUser(userId: string): Promise<void> {
+    return this.callForUser('deleteUser', { method: 'delete', url: `/users/${encodeURIComponent(userId)}` })
+  }
+
+  /**
+   * `logoutUser` for a user that may already be gone (the trial purge, design §4.3): Keycloak's own "no such user" is
+   * done, so a retry after a deletion is safe. Any other 404 or failure answers 503.
+   */
+  logoutUserIfPresent(userId: string): Promise<void> {
+    return this.callForUser('logoutUserIfPresent', {
+      method: 'post',
+      url: `/users/${encodeURIComponent(userId)}/logout`,
+    })
   }
 
   /**
@@ -275,16 +279,41 @@ export class KeycloakAdminService {
    * one is gone, at most three writes, then 503.
    */
   ensureWebRedirectHosts(hosts: string[]): Promise<void> {
+    return this.writeWebClient('ensureWebRedirectHosts', hosts, (client, uris) =>
+      this.mapper.mergeWebClientRedirectUris(client, uris),
+    )
+  }
+
+  /**
+   * Trial design §4.3, S12: the sibling of `ensureWebRedirectHosts` for a purged trial, so the web client's lists do not
+   * grow forever. Removes `<origin>/*` of every host from the redirect and post-logout redirect URIs, under the same
+   * mutex, session lock and confirming re-read; a host already gone is done, so a retry is always safe.
+   */
+  removeWebRedirectHosts(hosts: string[]): Promise<void> {
+    return this.writeWebClient('removeWebRedirectHosts', hosts, (client, uris) =>
+      this.mapper.withoutWebClientRedirectUris(client, uris),
+    )
+  }
+
+  /** The web client's read-merge-write: `change` answers the client to write, or null when it already holds. */
+  private writeWebClient(
+    operation: string,
+    hosts: string[],
+    change: (client: KeycloakClientRepresentation, uris: string[]) => KeycloakClientRepresentation | null,
+  ): Promise<void> {
     const uris = hosts.map((host) => `${webOriginOf(this.config.publicWeb, host)}/*`)
     const write = this.webClientWrite.then(() =>
-      this.sessionLock.run(WEB_CLIENT_LOCK, () => this.addWebClientRedirectUris(uris)),
+      this.sessionLock.run(WEB_CLIENT_LOCK, () => this.changeWebClient(operation, uris, change)),
     )
     this.webClientWrite = write.catch(() => undefined)
     return write
   }
 
-  private async addWebClientRedirectUris(uris: string[]): Promise<void> {
-    const operation = 'ensureWebRedirectHosts'
+  private async changeWebClient(
+    operation: string,
+    uris: string[],
+    change: (client: KeycloakClientRepresentation, uris: string[]) => KeycloakClientRepresentation | null,
+  ): Promise<void> {
     const { webClientId } = this.config.keycloakAdmin
     const { data: clients } = await this.call<KeycloakClientRepresentation[]>(operation, {
       method: 'get',
@@ -296,7 +325,7 @@ export class KeycloakAdminService {
     const url = `/clients/${encodeURIComponent(listed.id)}`
     for (let writes = 0; ; writes++) {
       const { data: client } = await this.call<KeycloakClientRepresentation>(operation, { method: 'get', url })
-      const merged = this.mapper.mergeWebClientRedirectUris(client, uris)
+      const merged = change(client, uris)
       if (!merged) return
       if (writes === MAX_WEB_CLIENT_WRITES) throw this.unavailable(operation, 'redirect URIs lost to concurrent writes')
       await this.call<unknown>(operation, { method: 'put', url, data: merged })
@@ -334,6 +363,14 @@ export class KeycloakAdminService {
         }
         throw this.unavailable(operation, status === undefined ? 'no response' : `status ${String(status)}`)
       }
+    }
+  }
+
+  /** A call on one user where Keycloak's own "no such user" counts as done. Any other 404 answers 503. */
+  private async callForUser(operation: string, request: AxiosRequestConfig): Promise<void> {
+    const response = await this.call<unknown>(operation, request, { accept: [NOT_FOUND] })
+    if (response.status === NOT_FOUND && !isUserNotFoundBody(response.data)) {
+      throw this.unavailable(operation, 'status 404 without the user-not-found body')
     }
   }
 

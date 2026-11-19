@@ -66,4 +66,29 @@ export class KeycloakAdminMapper {
           : { ...attributes, [POST_LOGOUT_REDIRECT_URIS]: [...logoutUris, ...missingLogouts].join(URI_SEPARATOR) },
     }
   }
+
+  /**
+   * Trial design §4.3: the client without `uris` in its redirect and post-logout redirect URIs, or null when none is
+   * there. A post-logout list of `+` (same as the redirects) stays as it is.
+   */
+  withoutWebClientRedirectUris(
+    client: KeycloakClientRepresentation,
+    uris: string[],
+  ): KeycloakClientRepresentation | null {
+    const redirectUris = client.redirectUris ?? []
+    const attributes = client.attributes ?? {}
+    const logoutValue = attributes[POST_LOGOUT_REDIRECT_URIS] ?? ''
+    const logoutUris = logoutValue === '' || logoutValue === SAME_AS_REDIRECTS ? [] : logoutValue.split(URI_SEPARATOR)
+    const keptRedirects = redirectUris.filter((uri) => !uris.includes(uri))
+    const keptLogouts = logoutUris.filter((uri) => !uris.includes(uri))
+    if (keptRedirects.length === redirectUris.length && keptLogouts.length === logoutUris.length) return null
+    return {
+      ...client,
+      redirectUris: keptRedirects,
+      attributes:
+        keptLogouts.length === logoutUris.length
+          ? attributes
+          : { ...attributes, [POST_LOGOUT_REDIRECT_URIS]: keptLogouts.join(URI_SEPARATOR) },
+    }
+  }
 }
