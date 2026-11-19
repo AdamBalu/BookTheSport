@@ -571,23 +571,47 @@ describe('NotificationsSendTask', () => {
   })
 
   describe('a trial centre (trial design §6 S4)', () => {
-    const setTrial = (trialExpiresAt: Date | null) =>
-      db.centre.update({ where: { id: SEVER }, data: { kind: trialExpiresAt ? 'trial' : 'standard', trialExpiresAt } })
+    // Its own trial centre: a standard centre never becomes one (centre_kind_guard).
+    let trialId: string
+    let trialProfile: string
+
+    beforeAll(async () => {
+      ;({ id: trialId } = await db.centre.create({
+        data: {
+          slug: 'trial-notify',
+          name: 'Zkušební centrum',
+          currency: 'CZK',
+          defaultLanguage: 'cs',
+          kind: 'trial',
+          trialExpiresAt: later(14 * 24 * HOUR),
+        },
+        select: { id: true },
+      }))
+      ;({ id: trialProfile } = await inCentre(db, trialId, (tx) =>
+        tx.customerProfile.create({ data: { centreId: trialId, language: 'cs' }, select: { id: true } }),
+      ))
+    })
 
     afterEach(async () => {
-      await setTrial(null)
+      await clearOutbox(db, trialId)
+    })
+
+    // Gone again, so the other tests count the centres they always did.
+    afterAll(async () => {
+      await inCentre(db, trialId, (tx) => tx.customerProfile.delete({ where: { id: trialProfile } }))
+      await db.centre.delete({ where: { id: trialId } })
     })
 
     it('ends every due row skipped as suppressed and sends nothing, while the other centres still send', async () => {
-      const [first, second] = await queueRows(db, SEVER, [severDue(), severDue({ sendAfter: ago(2 * MINUTE) })])
+      const trialDue = (fields: Partial<QueuedRow> = {}) => due({ recipientProfileId: trialProfile, ...fields })
+      const [first, second] = await queueRows(db, trialId, [trialDue(), trialDue({ sendAfter: ago(2 * MINUTE) })])
       const [jihRow] = await queueRows(db, JIH, [due()])
-      await setTrial(later(14 * 24 * HOUR))
       const logs = spyLogs()
 
       await task.run(NOW)
 
       for (const id of [first, second]) {
-        expect(await rowState(db, SEVER, id)).toEqual({
+        expect(await rowState(db, trialId, id)).toEqual({
           status: 'skipped',
           attempts: 1,
           sendAfter: expect.any(Date) as Date,
