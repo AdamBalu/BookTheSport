@@ -14,11 +14,13 @@ import {
   Prisma,
 } from '../../generated/prisma'
 import { addDays, fromLocalDate, instantAt, LocalDate, todayIn } from '../../src/catalogue/availability/local-time'
+import { desk, DeskProfile, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
+import { postSeededLedger } from '../../src/platform/trials/sample/sample-ledger'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { restoreErasedProfile, staffMemberHere, TEST_IDENTITIES, TestUsername } from './identities.seed'
-import { clearSeededLedger, postSeededLedger, writeDownCancelledLeftover } from './ledger.seed'
+import { staffMemberHere, TEST_IDENTITIES, TestUsername } from './identities.seed'
+import { clearSeededLedger, writeDownCancelledLeftover } from './ledger.seed'
 import { CUSTOMER_IDS, PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 
@@ -29,26 +31,6 @@ const P = PEOPLE_IDS
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
-
-export interface DeskProfile {
-  id: string
-  firstName: string
-  lastName: string
-  phoneE164: string | null
-  email: string | null
-  language: Language
-}
-
-export const desk = (
-  id: string,
-  name: string,
-  phoneE164: string | null,
-  email: string | null = null,
-  language: Language = Language.cs,
-): DeskProfile => {
-  const [firstName = '', lastName = ''] = name.split(' ')
-  return { id, firstName, lastName, phoneE164, email, language }
-}
 
 /**
  * The desk profiles of design §10.1 (no account): 12 of the Novák family, beside test-customer "Jana Nováková" and the
@@ -250,28 +232,6 @@ interface Context {
   staff: Record<'reception' | 'admin', { staffId: string; accountId: string }>
   /** Profile id → the account (null for a desk profile) and the self person. */
   profiles: Map<string, { accountId: string | null; personId: string }>
-}
-
-const formatPhone = (e164: string): string =>
-  [e164.slice(0, 4), e164.slice(4, 7), e164.slice(7, 10), e164.slice(10)].join(' ')
-
-/** Contact and self person; merge and block state are reset afterwards for every seeded profile at once. */
-export async function seedDeskProfile(tx: Tx, centreId: string, profile: DeskProfile): Promise<void> {
-  const contact = {
-    emailNormalized: profile.email,
-    phoneE164: profile.phoneE164,
-    phoneRaw: profile.phoneE164 === null ? null : formatPhone(profile.phoneE164),
-    language: profile.language,
-  }
-  await restoreErasedProfile(tx, profile.id)
-  await tx.customerProfile.upsert({
-    where: { id: profile.id },
-    create: { id: profile.id, centreId, ...contact },
-    update: { ...contact, userAccountId: null, deletedAt: null },
-  })
-  const name = { firstName: profile.firstName, lastName: profile.lastName }
-  const self = await tx.person.updateMany({ where: { customerProfileId: profile.id, relation: 'self' }, data: name })
-  if (self.count === 0) await tx.person.create({ data: { centreId, customerProfileId: profile.id, ...name } })
 }
 
 /**

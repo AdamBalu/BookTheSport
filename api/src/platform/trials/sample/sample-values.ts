@@ -1,8 +1,8 @@
-import { BillingDocumentKind } from '../../../generated/prisma'
-import { LocalDate } from '../../../src/catalogue/availability/local-time'
-import { CatalogueSeed } from '../catalogue.seed'
-import { SeriesPlan } from '../payments.seed'
-import { DEFAULT, RowSeed } from '../pricing.seed'
+import { BillingDocumentKind } from '../../../../generated/prisma'
+import { LocalDate } from '../../../catalogue/availability/local-time'
+import { SeriesPlan } from './sample-billing'
+import { CatalogueSeed } from './sample-catalogue'
+import { DEFAULT, RowSeed } from './sample-pricing'
 
 /** Minutes of the local day. */
 const H = (hour: number): number => hour * 60
@@ -80,7 +80,7 @@ export const series = (prefix: string): SeriesPlan => ({
   [BillingDocumentKind.credit_note]: { pattern: `${prefix}D{YYYY}-{NNNN}`, first: 1 },
 })
 
-/** Made-up desk customers of a demo centre: names only, phones from the seed's own +420 604 7xx range. */
+/** Made-up desk customers of a demo or trial centre: names only, phones from the seed's own +420 604 7xx range. */
 export const DEMO_PEOPLE: readonly string[] = [
   'Petr Horák',
   'Lucie Marková',

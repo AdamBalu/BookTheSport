@@ -13,13 +13,22 @@ import { SnapshotsModule } from './snapshots/snapshots.module'
 import { SupportRequestsController } from './support/support-requests.controller'
 import { SupportRequestsMapper } from './support/support-requests.mapper'
 import { SupportRequestsService } from './support/support-requests.service'
+import { TrialsModule } from './trials/trials.module'
 
 /**
  * The platform console's api (ADR-0030/0031 drafts): `@CentreScope('none')` + `Access.platformAdmin()` routes on
  * `PLATFORM_HOST`, on the `bts_platform` client. A leaf: outside `src/platform/` only `AppModule` imports it.
  */
 @Module({
-  imports: [AppConfigModule, AuditModule, IdentityModule, PlatformDbModule, PlatformCentresModule, SnapshotsModule],
+  imports: [
+    AppConfigModule,
+    AuditModule,
+    IdentityModule,
+    PlatformDbModule,
+    PlatformCentresModule,
+    SnapshotsModule,
+    TrialsModule,
+  ],
   controllers: [PlatformMeController, SupportRequestsController],
   providers: [PlatformActor, PlatformMeMapper, PlatformMeService, SupportRequestsMapper, SupportRequestsService],
 })

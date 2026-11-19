@@ -1,27 +1,28 @@
-import { Currency } from '../../../generated/prisma'
-import { addDays, instantAt, LocalDate, todayIn, weekdayOf } from '../../../src/catalogue/availability/local-time'
+import { addDays, instantAt, LocalDate, todayIn, weekdayOf } from '../../../catalogue/availability/local-time'
 import {
+  Actors,
+  BookingLookups,
   BookingRows,
-  bookingRows,
   BookingSeed,
-  loadActors,
   openRange,
-  priceLines,
+  profileActors,
+  sampleBookingRows,
+  samplePriceLines,
   Story,
-  writeBookings,
-} from '../booking.seed'
-import { Tx } from '../customers.seed'
+} from './sample-bookings'
+import { IdFactory } from './sample-ids'
+import { SampleTx as Tx } from './sample-tx'
 
 /** The courts the week fills, each with its activity, and who books. */
-export interface DemoBookingPlan {
+export interface SampleBookingPlan {
   /** `id(kind, n)` of the centre: bookings take kind 9. */
-  id: (kind: number, n: number) => string
+  id: IdFactory
   courts: { activityId: string; resourceId: string; minutes: number }[]
   /** Desk customers, picked in turn. */
   profileIds: string[]
-  /** test-customer's own booking tomorrow evening, on the first court. */
+  /** The signed-in customer's own booking tomorrow evening, on the first court (test-customer's, a trial owner's). */
   customerProfileId: string
-  /** False: test-customer has no booking here yet, so a rule for new customers asks them (sprint). */
+  /** False: that customer has no booking here yet, so a rule for new customers asks them (sprint). */
   ownBooking?: false
 }
 
@@ -31,6 +32,8 @@ const FIRST_DAY = -3
 const LAST_DAY = 4
 const MAX_COURTS = 30
 const MAX_SLOTS = 30
+/** The hold an online booking had; the plan writes no late cancellation, so it reads no tier. */
+const HOLD_MINUTES = 15
 const H = (hour: number): number => hour * 60
 const CUSTOMER_FROM = H(18)
 
@@ -63,8 +66,8 @@ function storyAt(startsAt: Date, endsAt: Date, now: Date, pick: number): Story {
 async function plannedSeeds(
   tx: Tx,
   centreId: string,
-  plan: DemoBookingPlan,
-  lookups: { now: Date; timezone: string },
+  plan: SampleBookingPlan,
+  lookups: Pick<BookingLookups, 'now' | 'timezone'>,
 ): Promise<BookingSeed[]> {
   const { now, timezone } = lookups
   const today = todayIn(timezone, now)
@@ -120,7 +123,7 @@ async function plannedSeeds(
 }
 
 /** Every id the plan can write, so a rerun on another day removes what it no longer books. */
-function ownedIds(plan: DemoBookingPlan): string[] {
+export function plannedIds(plan: SampleBookingPlan): string[] {
   const days = LAST_DAY - FIRST_DAY + 1
   return [
     plan.id(BOOKING_KIND, 0),
@@ -128,32 +131,35 @@ function ownedIds(plan: DemoBookingPlan): string[] {
   ]
 }
 
-/** The order of a demo booking: its id with its own prefix, one order per booking. */
-const orderIdOf = (bookingId: string): string => `0de7${bookingId.slice(4)}`
+/** The order of a planned booking: its id with its own prefix, one order per booking. */
+export const plannedOrderIdOf = (bookingId: string): string => `0de7${bookingId.slice(4)}`
 
 /**
  * About a week of bookings around the centre-local today, so the calendar looks lived in: played and paid before now,
- * checked in while on, paid ahead or to pay at the desk after. Priced by the centre's own lists through the engine, and
- * written as the dev seed writes jih's bookings, under the centre's current cancellation policy.
+ * checked in while on, paid ahead or to pay at the desk after. Priced by the centre's own lists through the engine, under
+ * the centre's current cancellation policy, booked at the desk by `reception`. The caller writes them: the seed over its
+ * last run, a trial on its fresh centre.
  */
-export async function seedDemoBookings(
+export async function plannedBookings(
   tx: Tx,
   centreId: string,
-  plan: DemoBookingPlan,
-  lookups: { now: Date; timezone: string; currency: Currency },
-): Promise<void> {
-  if (plan.courts.length > MAX_COURTS) throw new Error(`A demo plan books at most ${String(MAX_COURTS)} courts.`)
+  plan: SampleBookingPlan,
+  lookups: BookingLookups,
+  reception: Actors['reception'],
+): Promise<BookingRows[]> {
+  if (plan.courts.length > MAX_COURTS) throw new Error(`A sample plan books at most ${String(MAX_COURTS)} courts.`)
   const seeds = await plannedSeeds(tx, centreId, plan, lookups)
-  const { id: cancellationPolicyId } = await tx.cancellationPolicy.findFirstOrThrow({
+  const { id: policyId } = await tx.cancellationPolicy.findFirstOrThrow({
     where: { centreId, archivedAt: null },
     select: { id: true },
   })
-  const actors = await loadActors(tx, seeds)
+  const actors: Actors = { reception, profiles: await profileActors(tx, seeds) }
+  const rules = { policyId, holdMinutes: HOLD_MINUTES, tiers: [] }
   const all: BookingRows[] = []
   for (const seed of seeds) {
     const startsAt = instantAt(seed.date, seed.from, lookups.timezone)
-    const rows = bookingRows(centreId, lookups, actors, seed, await priceLines(tx, lookups, seed, startsAt), orderIdOf)
-    all.push({ ...rows, booking: { ...rows.booking, cancellationPolicyId } })
+    const priced = await samplePriceLines(tx, lookups, seed, startsAt)
+    all.push(sampleBookingRows(centreId, lookups, actors, seed, priced, rules, plannedOrderIdOf))
   }
-  await writeBookings(tx, centreId, all, ownedIds(plan), orderIdOf, lookups.now)
+  return all
 }

@@ -4,7 +4,6 @@ import {
   BookingPickMode,
   BookingStatus,
   Currency,
-  DiscountKind,
   DuePartPurpose,
   GroupJoinRule,
   LedgerAccountKind,
@@ -13,40 +12,44 @@ import {
   OrderLineKind,
   OrderStatus,
   PassUseKind,
-  Prisma,
-  ProductKind,
   ProductStatus,
   SportPreset,
   Tender,
 } from '../../generated/prisma'
-import {
-  addDays,
-  fromLocalDate,
-  instantAt,
-  LocalDate,
-  subtractMonths,
-  todayIn,
-} from '../../src/catalogue/availability/local-time'
+import { addDays, instantAt, LocalDate, subtractMonths, todayIn } from '../../src/catalogue/availability/local-time'
 import { DEV_VOUCHER_CODE_PEPPER } from '../../src/config/schema'
-import { GroupMembershipsService } from '../../src/pricing/customer-groups/group-memberships.service'
+import { closeMails } from '../../src/platform/trials/sample/sample-billing'
+import { BookingRows, BookingSeed } from '../../src/platform/trials/sample/sample-bookings'
+import { desk, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
+import {
+  hourly,
+  ItemSeed,
+  membershipValues,
+  passValues,
+  voucherValues,
+  writeDiscountCode,
+  writeProduct,
+} from '../../src/platform/trials/sample/sample-products'
+import {
+  Context,
+  daysAgo,
+  passOfLine,
+  receiptOf,
+  saleContext,
+  sell,
+} from '../../src/platform/trials/sample/sample-sales'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { periodEnd } from '../../src/products/memberships/membership-dates'
-import { PassUsesService } from '../../src/products/passes/pass-uses.service'
-import { ProductSalesService } from '../../src/products/sales/product-sales.service'
 import { voucherCodeHash, voucherCodeLast4 } from '../../src/products/vouchers/voucher-code'
-import { VoucherSpendService } from '../../src/products/vouchers/voucher-spend'
-import { LedgerService } from '../../src/sales/ledger/ledger.service'
 import { passSettlementEntries } from '../../src/sales/ledger/product-postings'
-import { OrdersService } from '../../src/sales/orders/orders.service'
 import { AllocatedPart } from '../../src/sales/payments/allocation'
-import { PaymentPostingService } from '../../src/sales/payments/payment-posting.service'
-import { BookingRows, bookingRows, BookingSeed, courtLookup, loadActors, writeBookings } from './booking.seed'
+import { bookingRows, courtLookup, loadActors, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import { clearSeededLedger } from './ledger.seed'
 import { markOtherReminders } from './notifications.seed'
-import { closeMails, fixedPrice, issuingFor, JIH_SERIES, SeriesPlan, SilentMail } from './payments.seed'
+import { fixedPrice, JIH_SERIES } from './payments.seed'
 import { PEOPLE_IDS, PRODUCT_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 import { resetDeskProfiles } from './reception.seed'
@@ -58,7 +61,6 @@ const H = (hour: number): number => hour * 60
 /** The pepper the api reads (`VOUCHER_CODE_PEPPER`, its dev default when unset), so the seeded code passes the gate. */
 const seedVoucherPepper = (): Buffer =>
   Buffer.from(process.env.VOUCHER_CODE_PEPPER ?? DEV_VOUCHER_CODE_PEPPER, 'base64')
-const VAT_RATE_BP = 2100
 const SEVER_VAT_RATE_BP = 2300
 /** 20 % and 10 %, in basis points. */
 const JARO_BP = 2000
@@ -189,95 +191,7 @@ export async function clearProductHoldings(client: ExtendedPrismaClient): Promis
     await inCentre(client, centreId, (tx) => clearHoldings(tx, centreId), 120_000)
 }
 
-type ProductValues = Omit<Prisma.ProductUncheckedCreateInput, 'id' | 'centreId' | 'items'>
-
-const NOT_A_MEMBERSHIP = {
-  periodMonths: null,
-  grantsGroupId: null,
-  horizonDays: null,
-  freeTimeActivityId: null,
-  freeMinutesPerPeriod: null,
-} as const
-
-export const passValues = (
-  name: string,
-  priceMinor: number,
-  validityMonths: number | null,
-  extra: { soldOnline?: boolean; vatRateBp?: number } = {},
-): ProductValues => ({
-  kind: ProductKind.pass,
-  status: ProductStatus.active,
-  name,
-  priceMinor,
-  vatRateBp: extra.vatRateBp ?? VAT_RATE_BP,
-  validityMonths,
-  validUntilDate: null,
-  ...NOT_A_MEMBERSHIP,
-  voucherValueMinor: null,
-  soldOnline: extra.soldOnline ?? true,
-  soldAtDesk: true,
-})
-
-export const voucherValues = (name: string, priceMinor: number): ProductValues => ({
-  kind: ProductKind.gift_voucher,
-  status: ProductStatus.active,
-  name,
-  priceMinor,
-  vatRateBp: 0,
-  validityMonths: 12,
-  validUntilDate: null,
-  ...NOT_A_MEMBERSHIP,
-  voucherValueMinor: priceMinor,
-  soldOnline: true,
-  soldAtDesk: true,
-})
-
-export const membershipValues = (
-  name: string,
-  priceMinor: number,
-  periodMonths: number,
-  extra: { horizonDays: number; freeTimeActivityId: string; freeMinutesPerPeriod: number } | null,
-  grantsGroupId = PRICING_IDS.groups.clenove,
-): ProductValues => ({
-  kind: ProductKind.membership,
-  status: ProductStatus.active,
-  name,
-  priceMinor,
-  vatRateBp: VAT_RATE_BP,
-  validityMonths: null,
-  validUntilDate: null,
-  periodMonths,
-  grantsGroupId,
-  horizonDays: extra?.horizonDays ?? null,
-  freeTimeActivityId: extra?.freeTimeActivityId ?? null,
-  freeMinutesPerPeriod: extra?.freeMinutesPerPeriod ?? null,
-  voucherValueMinor: null,
-  soldOnline: true,
-  soldAtDesk: true,
-})
-
-interface ItemSeed {
-  activityId: string
-  uses: number
-  minutesPerUse: number
-}
-
-export const hourly = (activityId: string, uses: number): ItemSeed => ({ activityId, uses, minutesPerUse: 60 })
-
 const MIX_8_ITEMS: readonly ItemSeed[] = [hourly(ACT.squash, 5), hourly(I.sauna, 1), hourly(ACT.tenis, 2)]
-
-/** A person's change to a seeded product goes back on a reseed; the items are written again, nothing names them. */
-export async function writeProduct(
-  tx: Tx,
-  centreId: string,
-  id: string,
-  values: ProductValues,
-  items: readonly ItemSeed[] = [],
-): Promise<void> {
-  await tx.product.upsert({ where: { id }, create: { id, centreId, ...values }, update: values })
-  await tx.productPassItem.deleteMany({ where: { centreId, productId: id } })
-  await tx.productPassItem.createMany({ data: items.map((item) => ({ centreId, productId: id, ...item })) })
-}
 
 /** "Sauna": a service with no courts, so it is left out of every picker and drawn from a pass at the desk. */
 async function seedSauna(tx: Tx, centreId: string): Promise<void> {
@@ -316,13 +230,24 @@ async function seedJihCatalogue(tx: Tx, centreId: string): Promise<void> {
     tx,
     centreId,
     I.membershipYear,
-    membershipValues('Členství roční', 480_000, 12, {
-      horizonDays: 21,
-      freeTimeActivityId: ACT.squash,
-      freeMinutesPerPeriod: 120,
-    }),
+    membershipValues(
+      'Členství roční',
+      480_000,
+      12,
+      {
+        horizonDays: 21,
+        freeTimeActivityId: ACT.squash,
+        freeMinutesPerPeriod: 120,
+      },
+      PRICING_IDS.groups.clenove,
+    ),
   )
-  await writeProduct(tx, centreId, I.membershipMonth, membershipValues('Členství měsíční', 24_900, 1, null))
+  await writeProduct(
+    tx,
+    centreId,
+    I.membershipMonth,
+    membershipValues('Členství měsíční', 24_900, 1, null, PRICING_IDS.groups.clenove),
+  )
   await writeProduct(tx, centreId, I.voucher500, voucherValues('Poukaz 500 Kč', 50_000))
   await writeProduct(tx, centreId, I.voucher1000, voucherValues('Poukaz 1 000 Kč', 100_000))
   await writeProduct(tx, centreId, I.voucher2000, voucherValues('Poukaz 2 000 Kč', 200_000))
@@ -335,43 +260,6 @@ function lastMarch(today: LocalDate): { year: number; from: LocalDate; to: Local
   return { year, from: `${String(year)}-03-01`, to: `${String(year)}-03-31` }
 }
 
-/** One code per rule, as the admin's route writes them; dates and archive kept in step. A person's change goes back. */
-async function writeCode(
-  tx: Tx,
-  centreId: string,
-  code: {
-    id: string
-    ruleId: string
-    code: string
-    activityId: string
-    percentBp: number
-    from: LocalDate | null
-    to: LocalDate | null
-    maxUses: number | null
-  },
-): Promise<void> {
-  const dates = {
-    validFrom: code.from === null ? null : fromLocalDate(code.from),
-    validTo: code.to === null ? null : fromLocalDate(code.to),
-    archivedAt: null,
-  }
-  const rule = { activityId: code.activityId, kind: DiscountKind.percent, value: code.percentBp, ...dates }
-  await tx.discountRule.upsert({
-    where: { id: code.ruleId },
-    create: { id: code.ruleId, centreId, ...rule },
-    update: rule,
-  })
-  const values = {
-    discountRuleId: code.ruleId,
-    code: code.code,
-    maxUses: code.maxUses,
-    maxUsesPerCustomer: null,
-    version: 0,
-    ...dates,
-  }
-  await tx.discountCode.upsert({ where: { id: code.id }, create: { id: code.id, centreId, ...values }, update: values })
-}
-
 /** `JARO20-…`: 20 % off Badminton, valid in March, 49 of 50 used. `LETO-…`: live now, 10 % on Squash, no limit. */
 async function seedCodes(
   tx: Tx,
@@ -379,7 +267,7 @@ async function seedCodes(
   { today, timezone, currency }: { today: LocalDate; timezone: string; currency: Currency },
 ): Promise<void> {
   const march = lastMarch(today)
-  await writeCode(tx, centreId, {
+  await writeDiscountCode(tx, centreId, {
     id: I.jaroCode,
     ruleId: I.jaroRule,
     code: SEEDED_CODES.jaro,
@@ -389,7 +277,7 @@ async function seedCodes(
     to: march.to,
     maxUses: JARO_MAX_USES,
   })
-  await writeCode(tx, centreId, {
+  await writeDiscountCode(tx, centreId, {
     id: I.letoCode,
     ruleId: I.letoRule,
     code: SEEDED_CODES.leto,
@@ -473,74 +361,6 @@ function productBookings(today: LocalDate, court: (activityId: string, name: str
       desk: true,
     },
   ]
-}
-
-export interface Context {
-  tx: Tx
-  centreId: string
-  today: LocalDate
-  timezone: string
-  now: Date
-  reception: { staffId: string; accountId: string }
-  sales: ProductSalesService
-  posting: PaymentPostingService
-  ledger: LedgerService
-  uses: PassUsesService
-  spends: VoucherSpendService
-  issuing: Awaited<ReturnType<typeof issuingFor>>
-  mails: SilentMail[]
-}
-
-export const daysAgo = (ctx: Context, days: number): Date => instantAt(addDays(ctx.today, -days), H(10), ctx.timezone)
-
-async function receiptOf(ctx: Context, payment: { id: string; customerProfileId: string }): Promise<void> {
-  ctx.mails.push({
-    document: await ctx.issuing.billing.issueReceipt(ctx.tx, { id: payment.id }),
-    kind: NotificationKind.payment_receipt,
-    recipientProfileId: payment.customerProfileId,
-  })
-}
-
-/** A desk sale in the past, as `DeskProductSalesService` writes it: the order, the holding, the money, its receipt. */
-export async function sell(
-  ctx: Context,
-  productId: string,
-  profileId: string,
-  how: { at: Date; tender: typeof Tender.cash | typeof Tender.card_terminal },
-): Promise<string> {
-  const { tx, reception, sales } = ctx
-  const { at, tender } = how
-  const actor = { kind: ActorKind.staff, staffId: reception.staffId }
-  const product = await tx.product.findUniqueOrThrow({ where: { id: productId } })
-  const sold = await sales.createOrder(tx, {
-    profileId,
-    product,
-    staffId: reception.staffId,
-    updatedBy: reception.accountId,
-    now: at,
-  })
-  await sales.fulfil(tx, { orderId: sold.orderId, lineId: sold.lineId, actor, now: at })
-  const { amountMinor } = sold
-  const payment = await ctx.posting.recordPaid(tx, {
-    tender,
-    profileId,
-    parts: [{ orderId: sold.orderId, orderDuePartId: sold.duePartId, bookingId: null, amountMinor }],
-    amountMinor,
-    roundingMinor: 0,
-    tenderedMinor: tender === Tender.cash ? amountMinor : null,
-    actor,
-    updatedBy: reception.accountId,
-    clientRequestId: null,
-    testMode: false,
-    paidAt: at,
-  })
-  await receiptOf(ctx, payment)
-  return sold.lineId
-}
-
-export const passOfLine = async (ctx: Context, lineId: string): Promise<string> => {
-  const { id } = await ctx.tx.pass.findFirstOrThrow({ where: { orderLineId: lineId }, select: { id: true } })
-  return id
 }
 
 const chargePartOf = async (ctx: Context, bookingId: string, amountMinor: number): Promise<AllocatedPart> => {
@@ -705,35 +525,6 @@ async function seedEva(ctx: Context): Promise<void> {
     actorKind: ActorKind.staff,
     actorAccountId: ctx.reception.accountId,
   })
-}
-
-/** What a seeded sale goes through: the services a desk sale runs, numbering in the seed's own order. */
-export async function saleContext(
-  tx: Tx,
-  centreId: string,
-  { now, reception, series }: { now: Date; reception: Context['reception']; series: SeriesPlan },
-): Promise<Context> {
-  const { timezone } = await tx.centre.findUniqueOrThrow({ where: { id: centreId }, select: { timezone: true } })
-  const ledger = new LedgerService()
-  const posting = new PaymentPostingService(ledger)
-  // A sale's grant only takes the shared configuration lock from its scope, and a seed has no one to race.
-  const scope = { lockSharedOn: () => Promise.resolve() }
-  const groups = new GroupMembershipsService(scope as never, null as never, null as never, null as never)
-  return {
-    tx,
-    centreId,
-    today: todayIn(timezone, now),
-    timezone,
-    now,
-    reception,
-    sales: new ProductSalesService(new OrdersService(), ledger, groups),
-    posting,
-    ledger,
-    uses: new PassUsesService(ledger),
-    spends: new VoucherSpendService(ledger, posting),
-    issuing: await issuingFor(tx, centreId, series),
-    mails: [],
-  }
 }
 
 async function seedJihProducts(tx: Tx, centreId: string, now: Date): Promise<void> {

@@ -1,21 +1,11 @@
-import { randomBytes } from 'node:crypto'
-
 import {
   ActorKind,
   BookingEventKind,
   BookingOrigin,
-  BookingSource,
   BookingStatus,
-  Currency,
-  DuePartPurpose,
   FeeKind,
-  GroupJoinRule,
   NotificationKind,
-  OpeningExceptionKind,
-  OrderLineKind,
   OrderStatus,
-  PriceListStatus,
-  Prisma,
   RefundTarget,
   TimeUnit,
   WatchPart,
@@ -28,19 +18,29 @@ import {
   LocalDate,
   localPartsOf,
   todayIn,
-  toLocalDate,
   weekdayOf,
 } from '../../src/catalogue/availability/local-time'
 import { outboxRow } from '../../src/notifications/outbox'
-import { roundHalfUp } from '../../src/pricing/engine/money'
-import { quote } from '../../src/pricing/engine/pricing.engine'
-import type { PricingConfig, PricingList, QuoteMembership } from '../../src/pricing/engine/pricing.types'
+import {
+  Actors,
+  BookingLookups,
+  BookingRows,
+  BookingSeed,
+  FINAL_STATUS,
+  insertBookings,
+  isHoliday,
+  openRange,
+  profileActors,
+  sampleBookingRows,
+  samplePriceLines,
+  StoryRules,
+} from '../../src/platform/trials/sample/sample-bookings'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import { linesFromQuote, OrderLineDraft } from '../../src/sales/orders/order-lines'
+import { OrderLineDraft } from '../../src/sales/orders/order-lines'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { staffMemberHere, TestUsername } from './identities.seed'
-import { clearSeededLedger, postSeededLedger, SeededPaymentFacts, writeDownCancelledLeftover } from './ledger.seed'
+import { clearSeededLedger, writeDownCancelledLeftover } from './ledger.seed'
 import { PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 
@@ -94,21 +94,12 @@ const ALL_SEEDED_IDS: readonly string[] = [
 const ACT = CATALOGUE_IDS.activities
 const G = PRICING_IDS.groups
 const P = PEOPLE_IDS
-const MINUTE_MS = 60_000
-const HOUR_MS = 60 * MINUTE_MS
-const DAY_MS = 24 * HOUR_MS
 /** Minutes of the local day. */
 const H = (hour: number, minute = 0): number => hour * 60 + minute
 /** A desk filler is at most two hours, like an activity's longest online length. */
 const FILLER_CHUNK_MINUTES = 120
-/** How long before the start the late cancellations happened (inside the < 6 h tier) and the free one (outside all). */
-const LATE_CANCEL_BEFORE_MS = 5 * HOUR_MS
-const FREE_CANCEL_BEFORE_MS = 30 * HOUR_MS
 /** Badminton has no seeded price list (pricing design §8); the design gives its seeded bookings 320 Kč an hour. */
 const UNLISTED_HOURLY_MINOR = 32_000
-const UNLISTED_VAT_RATE_BP = 2100
-/** A held booking was confirmed two minutes after it was created. */
-const CONFIRMED_AFTER_MS = 2 * MINUTE_MS
 
 /** jih's booking rules (design §10): hold 15 min, 2 late cancellations in 90 days unless 1 000 Kč deposit. */
 const JIH_SETTINGS = {
@@ -140,78 +131,40 @@ const BOOKING_PROFILES: readonly string[] = [
   P.jihWatch,
   P.martinKratky,
 ]
-
-/**
- * What happened to a seeded booking, from its creation to its final status:
- * - `stale_hold`: held, its hold ran out a minute ago and the sweep has not run;
- * - `live_hold`: held a minute ago, the hold runs for 14 more minutes (an online checkout in progress);
- * - `timed_out`: held, expired by the sweep;
- * - `unpaid` / `paid`: confirmed with pay later / paid (only the seed reaches `confirmed_paid` before Payments);
- * - `played_*`: confirmed, then completed;
- * - `checked_in`: paid at the desk, then checked in five minutes before the start;
- * - `cancelled_free`: confirmed unpaid, cancelled 30 h before (no tier, no fee, no strike);
- * - `cancelled_late_paid`: paid, cancelled 5 h before: the < 6 h fee, taken from the payment, and a strike;
- * - `no_show_*`: confirmed, no-show: the 100 % fee (from the payment, or due at the end) and a strike.
- */
-export type Story =
-  | 'stale_hold'
-  | 'live_hold'
-  | 'timed_out'
-  | 'unpaid'
-  | 'paid'
-  | 'played_paid'
-  | 'played_unpaid'
-  | 'checked_in'
-  | 'cancelled_free'
-  | 'cancelled_late_paid'
-  | 'no_show_paid'
-  | 'no_show_unpaid'
-
-const FINAL_STATUS: Readonly<Record<Story, BookingStatus>> = {
-  stale_hold: BookingStatus.held,
-  live_hold: BookingStatus.held,
-  timed_out: BookingStatus.expired,
-  unpaid: BookingStatus.confirmed_unpaid,
-  paid: BookingStatus.confirmed_paid,
-  played_paid: BookingStatus.completed,
-  played_unpaid: BookingStatus.completed,
-  checked_in: BookingStatus.checked_in,
-  cancelled_free: BookingStatus.cancelled,
-  cancelled_late_paid: BookingStatus.cancelled,
-  no_show_paid: BookingStatus.no_show,
-  no_show_unpaid: BookingStatus.no_show,
-}
-const PAID_STORIES: readonly Story[] = ['paid', 'played_paid', 'checked_in', 'cancelled_late_paid', 'no_show_paid']
-const HOLD_STORIES: readonly Story[] = ['stale_hold', 'live_hold', 'timed_out']
-/** A live hold was created a minute before the run. */
-const LIVE_HOLD_AGE_MS = MINUTE_MS
-/** A checked-in booking was checked in five minutes before its start. */
-const CHECKED_IN_BEFORE_MS = 5 * MINUTE_MS
 const INACTIVE: readonly BookingStatus[] = [BookingStatus.cancelled, BookingStatus.expired]
 
-export interface BookingSeed {
-  id: string
-  activityId: string
-  resourceId: string
-  profileId: string
-  date: LocalDate
-  from: number
-  to: number
-  story: Story
-  /** A desk booking by test-reception (created confirmed, no hold). */
-  desk: boolean
-  /** The default group's price whatever the profile's groups: the BKG-6 "list price" booking. */
-  regularPrice?: boolean
-  /** The hourly court time when the seeded lists price nothing for it (Badminton: `UNLISTED_HOURLY_MINOR`). */
-  unlistedHourlyMinor?: number
-}
+/** jih's rules as its stories read them: the seeded policy, the 15-minute hold and its tiers. */
+const JIH_STORY_RULES: StoryRules = { policyId: JIH_POLICY_ID, holdMinutes: JIH_SETTINGS.holdMinutes, tiers: JIH_TIERS }
 
-interface Lookups {
-  now: Date
-  timezone: string
-  currency: PricingConfig['currency']
+interface Lookups extends BookingLookups {
   courts: (activityId: string, name: string) => string
 }
+
+/** A dev-seed booking's rows under jih's rules. */
+export const bookingRows = (
+  centreId: string,
+  lookups: BookingLookups,
+  actors: Actors,
+  seed: BookingSeed,
+  priced: OrderLineDraft[],
+  orderIdOfBooking: (bookingId: string) => string = orderIdOf,
+): BookingRows => sampleBookingRows(centreId, lookups, actors, seed, priced, JIH_STORY_RULES, orderIdOfBooking)
+
+/** A dev-seed booking's price lines; Badminton, which no seeded list prices, at `UNLISTED_HOURLY_MINOR`. */
+export const priceLines = (
+  tx: Tx,
+  lookups: BookingLookups,
+  seed: BookingSeed,
+  startsAt: Date,
+): Promise<OrderLineDraft[]> =>
+  samplePriceLines(
+    tx,
+    lookups,
+    seed.unlistedHourlyMinor === undefined && seed.activityId === ACT.badminton
+      ? { ...seed, unlistedHourlyMinor: UNLISTED_HOURLY_MINOR }
+      : seed,
+    startsAt,
+  )
 
 /** A local date + minute range on one court: the unit fillers are cut from. */
 interface Window {
@@ -238,55 +191,6 @@ function subtract(range: { from: number; to: number }, holes: readonly { from: n
     )
   }
   return parts.sort((a, b) => a.from - b.from)
-}
-
-/**
- * The centre-wide hours of a local date: a public holiday's own hours (null: closed), else the schedule in force. The
- * centre is required: the dev seed's owner is a superuser, which row level security does not filter, and every centre's
- * schedule starts on the same day, so without it physical row order picks whose hours these are.
- */
-export async function openRange(
-  tx: Tx,
-  date: LocalDate,
-  centreId: string,
-): Promise<{ from: number; to: number } | null> {
-  const day = fromLocalDate(date)
-  const holiday = await tx.openingException.findFirst({
-    where: {
-      centreId,
-      resourceId: null,
-      kind: OpeningExceptionKind.public_holiday,
-      dateFrom: { lte: day },
-      dateTo: { gte: day },
-    },
-    select: { opensMinute: true, closesMinute: true },
-  })
-  if (holiday) {
-    return holiday.opensMinute === null || holiday.closesMinute === null
-      ? null
-      : { from: holiday.opensMinute, to: holiday.closesMinute }
-  }
-  const schedule = await tx.openingSchedule.findFirst({
-    where: { centreId, resourceId: null, validFrom: { lte: day } },
-    orderBy: { validFrom: 'desc' },
-    select: { hours: { where: { weekday: weekdayOf(date) }, select: { opensMinute: true, closesMinute: true } } },
-  })
-  const [hours] = schedule?.hours ?? []
-  return hours ? { from: hours.opensMinute, to: hours.closesMinute } : null
-}
-
-async function isHoliday(tx: Tx, date: LocalDate, centreId: string): Promise<boolean> {
-  const day = fromLocalDate(date)
-  const count = await tx.openingException.count({
-    where: {
-      centreId,
-      resourceId: null,
-      kind: OpeningExceptionKind.public_holiday,
-      dateFrom: { lte: day },
-      dateTo: { gte: day },
-    },
-  })
-  return count > 0
 }
 
 /** The latest of `dates` that is a weekday and not a public holiday (the debt booking's 7–15 weekday price). */
@@ -560,347 +464,6 @@ async function fillerBookings(
   return fillers
 }
 
-/** The engine's input for one booking, read as `PricingConfigLoader` reads it (pricing design §5), for one date. */
-async function pricingConfig(
-  tx: Tx,
-  lookups: Pick<Lookups, 'timezone' | 'currency'>,
-  seed: BookingSeed,
-): Promise<{ config: PricingConfig; memberships: QuoteMembership[] }> {
-  const day = fromLocalDate(seed.date)
-  const activity = await tx.activity.findUniqueOrThrow({
-    where: { id: seed.activityId },
-    select: { slotMinutes: true, centreId: true },
-  })
-  const resource = await tx.resource.findUniqueOrThrow({
-    where: { id: seed.resourceId },
-    select: { id: true, surface: true, indoor: true, floodlights: true },
-  })
-  const lists = await tx.priceList.findMany({
-    where: {
-      activityId: seed.activityId,
-      status: PriceListStatus.published,
-      validFrom: { lte: day },
-      OR: [{ validTo: null }, { validTo: { gte: day } }],
-    },
-    select: {
-      id: true,
-      validFrom: true,
-      validTo: true,
-      unit: true,
-      vatRateBp: true,
-      surfaceFilter: true,
-      indoorFilter: true,
-      rows: {
-        select: {
-          id: true,
-          weekdays: true,
-          publicHoliday: true,
-          startMinute: true,
-          endMinute: true,
-          cells: { select: { groupId: true, amountMinor: true } },
-        },
-        orderBy: [{ startMinute: 'asc' }, { id: 'asc' }],
-      },
-      surcharges: {
-        select: {
-          id: true,
-          name: true,
-          amountMinor: true,
-          unit: true,
-          weekdays: true,
-          publicHoliday: true,
-          fromMinute: true,
-          toMinute: true,
-          appliesIndoor: true,
-          appliesFloodlit: true,
-          appliesSurface: true,
-        },
-        orderBy: { id: 'asc' },
-      },
-    },
-    orderBy: { id: 'asc' },
-  })
-  const priceLists: PricingList[] = lists.map(({ validFrom, validTo, rows, ...list }) => ({
-    ...list,
-    validFrom: toLocalDate(validFrom),
-    validTo: validTo === null ? null : toLocalDate(validTo),
-    rows: rows.map(({ cells, ...row }) => ({
-      ...row,
-      cells: new Map(cells.map((cell) => [cell.groupId, cell.amountMinor])),
-    })),
-  }))
-  const groups = await tx.customerGroup.findMany({
-    where: { centreId: activity.centreId },
-    select: { id: true, sortOrder: true, joinRule: true },
-    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-  })
-  const memberships = seed.regularPrice
-    ? []
-    : await tx.customerGroupMembership.findMany({
-        where: {
-          customerProfileId: seed.profileId,
-          validFrom: { lte: day },
-          OR: [{ validUntil: null }, { validUntil: { gte: day } }],
-        },
-        select: { groupId: true, validFrom: true, validUntil: true, revokedAt: true },
-        orderBy: [{ groupId: 'asc' }, { validFrom: 'asc' }],
-      })
-  return {
-    config: {
-      timezone: lookups.timezone,
-      currency: lookups.currency,
-      activity: { id: seed.activityId, slotMinutes: activity.slotMinutes },
-      resource,
-      publicHolidays: new Set((await isHoliday(tx, seed.date, activity.centreId)) ? [seed.date] : []),
-      priceLists,
-      groups: groups.map((g) => ({
-        id: g.id,
-        sortOrder: g.sortOrder,
-        isDefault: g.joinRule === GroupJoinRule.automatic,
-      })),
-      addOns: [],
-      discounts: [],
-    },
-    memberships: memberships.map((m) => ({
-      groupId: m.groupId,
-      validFrom: toLocalDate(m.validFrom),
-      validUntil: m.validUntil === null ? null : toLocalDate(m.validUntil),
-      revokedAt: m.revokedAt,
-    })),
-  }
-}
-
-/**
- * The booking's price lines as the engine quotes them from the seeded lists (the customer's lowest group price, or the
- * default group's for `regularPrice`), written as `linesFromQuote` writes them, `priceRowId` included: the pricing
- * seed keeps its rows by fixed ids. An unlisted activity (Badminton) gets one court-time line at
- * `UNLISTED_HOURLY_MINOR`.
- */
-export async function priceLines(
-  tx: Tx,
-  lookups: Pick<Lookups, 'timezone' | 'currency' | 'now'>,
-  seed: BookingSeed,
-  startsAt: Date,
-): Promise<OrderLineDraft[]> {
-  const { config, memberships } = await pricingConfig(tx, lookups, seed)
-  const minutes = seed.to - seed.from
-  const outcome = quote(
-    config,
-    { startsAt, minutes, addOns: [], customer: { memberships }, bookingKind: 'single' },
-    lookups.now,
-  )
-  if (outcome.ok) return linesFromQuote(outcome.quote, seed.id)
-  const hourlyMinor = seed.unlistedHourlyMinor ?? (seed.activityId === ACT.badminton ? UNLISTED_HOURLY_MINOR : null)
-  if (hourlyMinor === null)
-    throw new Error(`Seeded booking ${seed.id} has no price (${outcome.reason} on ${outcome.date}).`)
-  return [
-    {
-      kind: OrderLineKind.court_time,
-      bookingId: seed.id,
-      addOnId: null,
-      priceListId: null,
-      priceRowId: null,
-      customerGroupId: null,
-      label: null,
-      quantity: minutes,
-      unitPriceMinor: hourlyMinor,
-      amountMinor: roundHalfUp(hourlyMinor * minutes, 60),
-      vatRateBp: UNLISTED_VAT_RATE_BP,
-    },
-  ]
-}
-
-/** The fee of the tier a cancellation `beforeMs` before the start falls in: the smallest threshold above it. */
-function tierBp(beforeMs: number): number {
-  const tiers = JIH_TIERS.filter((tier) => tier.hours * HOUR_MS > beforeMs)
-  return tiers.at(-1)?.bp ?? 0
-}
-
-export interface BookingRows {
-  /** The fields later steps read are narrowed from the create input's optional and `Skip` unions. */
-  booking: Omit<Prisma.BookingUncheckedCreateInput, 'qrToken'> & {
-    id: string
-    resourceId: string
-    bookerProfileId: string
-    status: BookingStatus
-    startsAt: Date
-    endsAt: Date
-  }
-  order: Prisma.OrderUncheckedCreateInput & { currency: Currency }
-  lines: Prisma.OrderLineCreateManyInput[]
-  parts: Prisma.OrderDuePartCreateManyInput[]
-  payment?: SeededPaymentFacts
-  events: Prisma.BookingEventCreateManyInput[]
-  participant: Prisma.BookingParticipantCreateManyInput
-}
-
-export interface Actors {
-  reception: { staffId: string; accountId: string }
-  profiles: Map<string, { accountId: string | null; personId: string }>
-}
-
-/** Every row of one seeded booking, from its story (design §2.1–2.3: statuses, events, lines and due parts), in its order. */
-export function bookingRows(
-  centreId: string,
-  lookups: Pick<Lookups, 'timezone' | 'currency' | 'now'>,
-  actors: Actors,
-  seed: BookingSeed,
-  priced: OrderLineDraft[],
-  orderIdOfBooking: (bookingId: string) => string = orderIdOf,
-): BookingRows {
-  const { now, timezone } = lookups
-  const startsAt = instantAt(seed.date, seed.from, timezone)
-  const endsAt = instantAt(seed.date, seed.to, timezone)
-  const profile = actors.profiles.get(seed.profileId)
-  if (!profile) throw new Error(`Seeded profile ${seed.profileId} is missing; run the identities seed first.`)
-  const { story } = seed
-  const createdAt =
-    story === 'stale_hold'
-      ? new Date(now.getTime() - (JIH_SETTINGS.holdMinutes + 1) * MINUTE_MS)
-      : story === 'live_hold'
-        ? new Date(now.getTime() - LIVE_HOLD_AGE_MS)
-        : startsAt > now
-          ? new Date(now.getTime() - DAY_MS)
-          : new Date(startsAt.getTime() - 3 * DAY_MS)
-  const holdEndsAt = seed.desk ? null : new Date(createdAt.getTime() + JIH_SETTINGS.holdMinutes * MINUTE_MS)
-  const paid = PAID_STORIES.includes(story)
-  const payLater = !paid && !HOLD_STORIES.includes(story)
-  const status = FINAL_STATUS[story]
-  const orderId = orderIdOfBooking(seed.id)
-
-  const customer = { actorKind: ActorKind.customer, actorAccountId: profile.accountId }
-  const staff = { actorKind: ActorKind.staff, actorAccountId: actors.reception.accountId }
-  const system = { actorKind: ActorKind.system, actorAccountId: null }
-  const event = (
-    at: Date,
-    kind: BookingEventKind,
-    fromStatus: BookingStatus | null,
-    toStatus: BookingStatus,
-    actor: { actorKind: ActorKind; actorAccountId: string | null },
-    extra: { limitStrike?: boolean; details?: Prisma.InputJsonObject } = {},
-  ): Prisma.BookingEventCreateManyInput => ({
-    centreId,
-    bookingId: seed.id,
-    kind,
-    fromStatus,
-    toStatus,
-    ...actor,
-    limitStrike: extra.limitStrike ?? false,
-    details: extra.details ?? Prisma.DbNull,
-    createdAt: at,
-  })
-
-  const base = priced.reduce((sum, line) => sum + line.amountMinor, 0)
-  const vatRateBp = priced[0]?.vatRateBp ?? UNLISTED_VAT_RATE_BP
-  const confirmed = paid ? BookingStatus.confirmed_paid : BookingStatus.confirmed_unpaid
-  const events: Prisma.BookingEventCreateManyInput[] = seed.desk
-    ? [event(createdAt, BookingEventKind.created, null, confirmed, staff)]
-    : [event(createdAt, BookingEventKind.created, null, BookingStatus.held, customer)]
-  if (story === 'timed_out' && holdEndsAt) {
-    events.push(event(holdEndsAt, BookingEventKind.status_changed, BookingStatus.held, BookingStatus.expired, system))
-  } else if (!seed.desk && story !== 'stale_hold' && story !== 'live_hold') {
-    const at = new Date(createdAt.getTime() + CONFIRMED_AFTER_MS)
-    events.push(event(at, BookingEventKind.status_changed, BookingStatus.held, confirmed, customer))
-  }
-
-  let fee: { kind: OrderLineKind; amountMinor: number; due: boolean } | null = null
-  if (story === 'played_paid' || story === 'played_unpaid') {
-    events.push(event(endsAt, BookingEventKind.status_changed, confirmed, BookingStatus.completed, staff))
-  } else if (story === 'checked_in') {
-    const at = new Date(startsAt.getTime() - CHECKED_IN_BEFORE_MS)
-    events.push(event(at, BookingEventKind.status_changed, confirmed, BookingStatus.checked_in, staff))
-  } else if (story === 'cancelled_free') {
-    const at = new Date(startsAt.getTime() - FREE_CANCEL_BEFORE_MS)
-    events.push(event(at, BookingEventKind.status_changed, confirmed, BookingStatus.cancelled, customer))
-  } else if (story === 'cancelled_late_paid') {
-    const at = new Date(startsAt.getTime() - LATE_CANCEL_BEFORE_MS)
-    const amountMinor = roundHalfUp(base * tierBp(LATE_CANCEL_BEFORE_MS), 10_000)
-    fee = { kind: OrderLineKind.cancellation_fee, amountMinor, due: false }
-    events.push(
-      event(at, BookingEventKind.status_changed, confirmed, BookingStatus.cancelled, customer, {
-        limitStrike: true,
-        details: { feeMinor: amountMinor },
-      }),
-    )
-  } else if (story === 'no_show_paid' || story === 'no_show_unpaid') {
-    const amountMinor = roundHalfUp(base * NO_SHOW_BP, 10_000)
-    fee = { kind: OrderLineKind.no_show_fee, amountMinor, due: story === 'no_show_unpaid' }
-    events.push(
-      event(endsAt, BookingEventKind.status_changed, confirmed, BookingStatus.no_show, staff, {
-        limitStrike: true,
-        details: { feeMinor: amountMinor },
-      }),
-    )
-  }
-
-  const lines: Prisma.OrderLineCreateManyInput[] = priced.map((line) => ({ ...line, centreId, orderId }))
-  if (fee) {
-    lines.push({
-      centreId,
-      orderId,
-      bookingId: seed.id,
-      kind: fee.kind,
-      quantity: 1,
-      unitPriceMinor: fee.amountMinor,
-      amountMinor: fee.amountMinor,
-      vatRateBp,
-    })
-  }
-  // The charge is due when the hold runs out (a hold, a paid booking) or at the end of play (pay later, ERD Choice 5).
-  const parts: Prisma.OrderDuePartCreateManyInput[] = [
-    {
-      centreId,
-      orderId,
-      seq: 1,
-      purpose: DuePartPurpose.charge,
-      amountMinor: base,
-      dueAt: holdEndsAt && !payLater ? holdEndsAt : endsAt,
-    },
-  ]
-  if (fee?.due) {
-    parts.push({ centreId, orderId, seq: 2, purpose: DuePartPurpose.fee, amountMinor: fee.amountMinor, dueAt: endsAt })
-  }
-  const orderCancelled = status === BookingStatus.expired || story === 'cancelled_free'
-
-  return {
-    booking: {
-      id: seed.id,
-      centreId,
-      resourceId: seed.resourceId,
-      activityId: seed.activityId,
-      orderId,
-      bookerProfileId: seed.profileId,
-      cancellationPolicyId: JIH_POLICY_ID,
-      createdByStaffId: seed.desk ? actors.reception.staffId : null,
-      status,
-      source: seed.desk ? BookingSource.desk : BookingSource.online,
-      origin: BookingOrigin.native,
-      startsAt,
-      endsAt,
-      holdExpiresAt: HOLD_STORIES.includes(story) ? holdEndsAt : null,
-      payLater,
-      pricingTrace: Prisma.DbNull,
-      version: 0,
-      createdAt,
-      deletedAt: null,
-    },
-    order: {
-      id: orderId,
-      centreId,
-      customerProfileId: seed.profileId,
-      createdByStaffId: seed.desk ? actors.reception.staffId : null,
-      status: orderCancelled ? OrderStatus.cancelled : OrderStatus.open,
-      currency: lookups.currency,
-      createdAt,
-      deletedAt: null,
-    },
-    lines,
-    parts,
-    events,
-    participant: { centreId, bookingId: seed.id, personId: profile.personId },
-  }
-}
-
 /**
  * Every seeded centre has its booking settings, a current cancellation policy and the disabled MultiSport provider
  * (`defaultBookingRows`) when missing.
@@ -1056,20 +619,10 @@ export async function loadActors(
   seeds: readonly BookingSeed[],
   receptionist: TestUsername = 'test-reception',
 ): Promise<Actors> {
-  const profiles = await tx.customerProfile.findMany({
-    where: { id: { in: [...new Set(seeds.map((s) => s.profileId))] } },
-    select: { id: true, userAccountId: true, people: { where: { relation: 'self' }, select: { id: true } } },
-  })
   const reception = await staffMemberHere(tx, receptionist)
   return {
     reception: { staffId: reception.id, accountId: reception.userAccountId },
-    profiles: new Map(
-      profiles.map((p) => {
-        const [self] = p.people
-        if (!self) throw new Error(`Seeded profile ${p.id} has no self person.`)
-        return [p.id, { accountId: p.userAccountId, personId: self.id }]
-      }),
-    ),
+    profiles: await profileActors(tx, seeds),
   }
 }
 
@@ -1112,22 +665,7 @@ export async function writeBookings(
   await tx.booking.deleteMany({ where: { id: { in: unused } } })
   await tx.order.deleteMany({ where: { id: { in: unused.map(orderIdOf) } } })
 
-  for (const rows of all) {
-    const { id: orderId, ...order } = rows.order
-    await tx.order.upsert({ where: { id: orderId }, create: rows.order, update: order })
-    const { id: bookingId, ...booking } = rows.booking
-    await tx.booking.upsert({
-      where: { id: bookingId },
-      // 32 random bytes, base64url (design §2.1); kept on later runs.
-      create: { ...rows.booking, qrToken: randomBytes(32).toString('base64url') },
-      update: booking,
-    })
-  }
-  await tx.orderLine.createMany({ data: all.flatMap((rows) => rows.lines) })
-  await tx.orderDuePart.createMany({ data: all.flatMap((rows) => rows.parts) })
-  await tx.bookingParticipant.createMany({ data: all.map((rows) => rows.participant) })
-  await tx.bookingEvent.createMany({ data: all.flatMap((rows) => rows.events) })
-  await postSeededLedger(tx, centreId, all)
+  await insertBookings(tx, centreId, all)
 }
 
 async function seedJihBookings(

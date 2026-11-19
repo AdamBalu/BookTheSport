@@ -7,23 +7,21 @@ import {
   todayIn,
   weekdayOf,
 } from '../../src/catalogue/availability/local-time'
+import { BookingRows, BookingSeed, openRange, Story } from '../../src/platform/trials/sample/sample-bookings'
+import { desk, DeskProfile, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import {
-  BookingRows,
   bookingRows,
-  BookingSeed,
   cancelOverlapping,
   courtLookup,
   loadActors,
-  openRange,
   priceLines,
   Span,
-  Story,
   writeBookings,
 } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import { PEOPLE_IDS, RECEPTION_IDS } from './people.ids'
 
 const R = RECEPTION_IDS

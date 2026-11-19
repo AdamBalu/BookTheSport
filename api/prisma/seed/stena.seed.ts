@@ -15,11 +15,21 @@ import {
   Tender,
 } from '../../generated/prisma'
 import { addDays, fromLocalDate, instantAt } from '../../src/catalogue/availability/local-time'
+import {
+  closeMails,
+  CompanySeed,
+  seedCompanyAndSeries,
+  seedTestGateway,
+  SeriesPlan,
+} from '../../src/platform/trials/sample/sample-billing'
+import { activity, CatalogueSeed, seedCentreCatalogue } from '../../src/platform/trials/sample/sample-catalogue'
+import { desk, DeskProfile, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
+import { hourly, membershipValues, passValues, writeProduct } from '../../src/platform/trials/sample/sample-products'
+import { Context, daysAgo, passOfLine, saleContext, sell } from '../../src/platform/trials/sample/sample-sales'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { deskDrawEntries } from '../../src/sales/ledger/product-postings'
-import { activity, CatalogueSeed, seedCentreCatalogue } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import {
   ACTIVE_STAFF_DATES,
   ProfileSeed,
@@ -28,26 +38,8 @@ import {
   testCustomerAt,
   TestUsername,
 } from './identities.seed'
-import {
-  closeMails,
-  CompanySeed,
-  seedCompanyAndSeries,
-  seedTestGateway,
-  SeriesPlan,
-  STENA_MERCHANT,
-} from './payments.seed'
-import {
-  Context,
-  daysAgo,
-  hourly,
-  membershipValues,
-  passOfLine,
-  passValues,
-  saleContext,
-  saleDayEndingOn,
-  sell,
-  writeProduct,
-} from './products.seed'
+import { seedSeal, STENA_MERCHANT } from './payments.seed'
+import { saleDayEndingOn } from './products.seed'
 import { resetDeskProfiles } from './reception.seed'
 
 const CENTRE = CENTRE_IDS.stena
@@ -411,7 +403,7 @@ export async function seedStena(client: ExtendedPrismaClient): Promise<void> {
         data: { refundTarget: RefundTarget.original_method },
       })
       await seedCompanyAndSeries(tx, CENTRE, COMPANY, SERIES)
-      await seedTestGateway(tx, CENTRE, { id: I.gatewayAccount, ...STENA_MERCHANT }, now)
+      await seedTestGateway(tx, CENTRE, { id: I.gatewayAccount, ...STENA_MERCHANT }, now, seedSeal)
       const ctx = await saleContext(tx, CENTRE, { now, reception, series: SERIES })
       await seedHoldings(ctx)
       await ctx.issuing.numbers.settle(tx, now, timezone)

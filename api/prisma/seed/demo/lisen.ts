@@ -6,12 +6,9 @@ import {
   RefundTarget,
   SportPreset,
 } from '../../../generated/prisma'
-import { activity } from '../catalogue.seed'
-import { desk } from '../customers.seed'
-import { testCustomerAt } from '../identities.seed'
-import { PriceListSeed } from '../pricing.seed'
-import { NO_DETAILS } from '../site.seed'
-import { DemoCentre, demoId } from './demo-centre'
+import { activity } from '../../../src/platform/trials/sample/sample-catalogue'
+import { desk } from '../../../src/platform/trials/sample/sample-customers'
+import { PriceListSeed } from '../../../src/platform/trials/sample/sample-pricing'
 import {
   czechHolidays,
   DEMO_PEOPLE,
@@ -22,7 +19,10 @@ import {
   week,
   WEEKDAYS,
   WEEKEND,
-} from './demo-values'
+} from '../../../src/platform/trials/sample/sample-values'
+import { testCustomerAt } from '../identities.seed'
+import { NO_DETAILS } from '../site.seed'
+import { DemoCentre, demoId } from './demo-centre'
 
 /**
  * Badminton Líšeň, Úlehlova 3050/16 (areál Zetoru), Brno-Líšeň: https://www.badmintonlisen.cz/ (home, /cenik,
