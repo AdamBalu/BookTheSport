@@ -158,14 +158,15 @@ describe('BookingRulesView', () => {
     expect(store.saved[1]).toMatchObject({ holdMinutes: 25, lateCancel: { count: 3 } })
   })
 
-  it('saves a pay-later list when its dialog applies, with the count on the trigger', async () => {
+  it('saves a pay-later list when its dialog applies, with the chosen names in the field', async () => {
     const { user, store } = renderRules()
     await user.click(await screen.findByRole('button', { name: 'Edit pay later by sport' }))
 
     const dialog = within(screen.getByRole('dialog', { name: 'Pay later · by sport' }))
-    expect(dialog.getByRole('button', { name: 'Sports: 2 selected' })).toBeInTheDocument()
-    await user.click(dialog.getByRole('button', { name: 'Remove Tenis' }))
-    await user.click(dialog.getByRole('button', { name: 'Sports: 1 selected' }))
+    const field = dialog.getByRole('button', { name: /^Sports: / })
+    expect(field).toHaveTextContent(/Tenis, Beach/)
+    await user.click(field)
+    await user.click(screen.getByRole('option', { name: 'Tenis' }))
     await user.click(screen.getByRole('option', { name: 'Padel' }))
     await user.keyboard('{Escape}')
     expect(store.saved).toHaveLength(0)
