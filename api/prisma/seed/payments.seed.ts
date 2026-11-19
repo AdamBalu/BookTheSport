@@ -1,6 +1,5 @@
 import {
   ActorKind,
-  BillingDocument,
   BillingDocumentKind,
   BookingEventKind,
   BookingStatus,
@@ -8,11 +7,7 @@ import {
   DuePartPurpose,
   LedgerTransactionKind,
   NotificationKind,
-  NotificationOutcome,
-  NumberSeries,
   OrderLineKind,
-  OutboxStatus,
-  PaymentProvider,
   PaymentStatus,
   RefundReason,
   RefundStatus,
@@ -22,22 +17,30 @@ import {
 import { lateCancelRule, strikesOf, strikesSince } from '../../src/booking/bookings/strikes'
 import { addDays, LocalDate, todayIn } from '../../src/catalogue/availability/local-time'
 import { AppConfigService } from '../../src/config/app-config.service'
-import { outboxRow } from '../../src/notifications/outbox'
 import { GatewaySecretCipher } from '../../src/payments/gateway-account/gateway-secret.cipher'
+import {
+  closeMails,
+  CompanySeed,
+  issuingFor,
+  SealSecret,
+  seedCompanyAndSeries,
+  SeededNumbers,
+  seedTestGateway,
+  SeriesPlan,
+  SilentMail,
+} from '../../src/platform/trials/sample/sample-billing'
+import { BookingRows, BookingSeed } from '../../src/platform/trials/sample/sample-bookings'
+import { SeededPaymentFacts } from '../../src/platform/trials/sample/sample-ledger'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { BillingService } from '../../src/sales/billing/billing.service'
-import { localYearOf } from '../../src/sales/billing/default-number-series'
-import { formatNumber } from '../../src/sales/billing/number-pattern'
-import { NumberSeriesService } from '../../src/sales/billing/number-series.service'
 import { owedRows } from '../../src/sales/ledger/balances'
 import { adjustmentEntries, EntryDraft, LedgerActor, postLedger, refundEntries } from '../../src/sales/ledger/posting'
 import { OrderLineDraft } from '../../src/sales/orders/order-lines'
 import { seedDefaultNumberSeries } from './billing.seed'
-import { BookingRows, bookingRows, BookingSeed, courtLookup, loadActors, writeBookings } from './booking.seed'
+import { bookingRows, courtLookup, loadActors, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { inCentre, Tx } from './customers.seed'
-import { SeededPaymentFacts } from './ledger.seed'
 import { CUSTOMER_DATA_IDS, PEOPLE_IDS } from './people.ids'
 
 /** `fa500000-…`: fixed ids of this seed's bookings; each booking's order is the id with the prefix `fa5e`. */
@@ -75,7 +78,16 @@ export const STENA_MERCHANT = { merchantId: 'fake-merchant-2', secret: 'fake-sec
 const SEEDED_KEY_REF = 'dev-placeholder'
 const SEEDED_KEY = 'REVWLU9OTFktUEFZTUVOVC1LRVktTk9ULVNFQ1JFVCE='
 
-export type SeriesPlan = Readonly<Record<BillingDocumentKind, { pattern: string; first: number }>>
+/** A seeded merchant secret, sealed with the dev keyring entry. */
+export const seedSeal: SealSecret = (owner, secret) => {
+  const config = {
+    payments: {
+      secretKeys: new Map([[SEEDED_KEY_REF, Buffer.from(SEEDED_KEY, 'base64')]]),
+      secretKeyId: SEEDED_KEY_REF,
+    },
+  } as unknown as AppConfigService
+  return new GatewaySecretCipher(config).encrypt(owner, secret)
+}
 
 export const JIH_SERIES: SeriesPlan = {
   [BillingDocumentKind.receipt]: { pattern: 'JIH-{YYYY}-{NNNNNN}', first: 123 },
@@ -86,15 +98,6 @@ const SEVER_SERIES: SeriesPlan = {
   [BillingDocumentKind.receipt]: { pattern: 'SEV-{YYYY}-{NNNNNN}', first: 1 },
   [BillingDocumentKind.invoice]: { pattern: 'SF{YYYY}-{NNNN}', first: 1 },
   [BillingDocumentKind.credit_note]: { pattern: 'SO{YYYY}-{NNNN}', first: 1 },
-}
-
-export interface CompanySeed {
-  legalName: string
-  ico: string
-  dic: string
-  addressLines: string[]
-  country: Country
-  vatPayer: boolean
 }
 
 const JIH_COMPANY: CompanySeed = {
@@ -128,123 +131,6 @@ const H = (hour: number): number => hour * 60
 const VAT_RATE_BP = 2100
 /** Before customer-data's anonymisation, three years back. */
 const ANONYMISED_FEE_DAYS_AGO = -1_200
-
-export interface SilentMail {
-  document: BillingDocument
-  kind: NotificationKind
-  recipientProfileId: string
-}
-
-/**
- * Hands `BillingService` the numbers in the seed's own order. A seeded document keeps its number from run to run, because
- * `clearSeededLedger` freed it; `nextNumber` only goes up, so `next` never moves the series, and `settle` does once, at the
- * end. A number a person's document holds is skipped.
- */
-class SeededNumbers {
-  private readonly cursor = new Map<BillingDocumentKind, number>()
-  private readonly highest = new Map<BillingDocumentKind, number>()
-
-  constructor(
-    private readonly series: readonly NumberSeries[],
-    private readonly plan: SeriesPlan,
-    private readonly taken: Set<string>,
-  ) {
-    for (const kind of Object.values(BillingDocumentKind)) this.cursor.set(kind, plan[kind].first)
-  }
-
-  startAt(kind: BillingDocumentKind, n: number): void {
-    this.cursor.set(kind, n)
-  }
-
-  next(
-    _tx: unknown,
-    kind: BillingDocumentKind,
-    issuedAt: Date,
-    timezone: string,
-  ): Promise<{ seriesId: string; number: string }> {
-    const row = this.series.find((series) => series.kind === kind)
-    if (!row) throw new Error(`The centre has no ${kind} number series.`)
-    const year = localYearOf(issuedAt, timezone)
-    let n = this.cursor.get(kind) ?? this.plan[kind].first
-    while (this.taken.has(formatNumber(row.pattern, year, n))) n += 1
-    const number = formatNumber(row.pattern, year, n)
-    this.taken.add(number)
-    this.cursor.set(kind, n + 1)
-    this.highest.set(kind, Math.max(this.highest.get(kind) ?? 0, n))
-    return Promise.resolve({ seriesId: row.id, number })
-  }
-
-  /** Where each series continues: past every number issued here, and never below where a person left it this year. */
-  async settle(tx: Tx, now: Date, timezone: string): Promise<void> {
-    const year = localYearOf(now, timezone)
-    for (const row of this.series) {
-      const reached = Math.max(this.plan[row.kind].first, (this.highest.get(row.kind) ?? 0) + 1)
-      await tx.numberSeries.update({
-        where: { id: row.id },
-        data: year > row.year ? { year, nextNumber: reached } : { nextNumber: Math.max(row.nextNumber, reached) },
-      })
-    }
-  }
-}
-
-/** The company, and the centre's own patterns over the default series. */
-export async function seedCompanyAndSeries(
-  tx: Tx,
-  centreId: string,
-  company: CompanySeed,
-  plan: SeriesPlan,
-): Promise<void> {
-  await tx.centreCompany.upsert({ where: { centreId }, create: { centreId, ...company }, update: company })
-  for (const kind of Object.values(BillingDocumentKind)) {
-    const data = { pattern: plan[kind].pattern }
-    await tx.numberSeries.update({ where: { centreId_kind: { centreId, kind } }, data })
-  }
-}
-
-/** After every seed's clear: what is still numbered then is a person's, and every other number is free again. */
-export async function issuingFor(
-  tx: Tx,
-  centreId: string,
-  plan: SeriesPlan,
-): Promise<{ numbers: SeededNumbers; billing: BillingService }> {
-  const series = await tx.numberSeries.findMany({ where: { centreId } })
-  const kept = await tx.billingDocument.findMany({ where: { centreId }, select: { number: true } })
-  const numbers = new SeededNumbers(series, plan, new Set(kept.map((document) => document.number)))
-  // Only a staff invoice writes an audit entry, and the seed's is the customer's.
-  return { numbers, billing: new BillingService(numbers as unknown as NumberSeriesService, null as never) }
-}
-
-/** A centre on a simulator's merchant, in test mode. A person's connected account is archived. */
-export async function seedTestGateway(
-  tx: Tx,
-  centreId: string,
-  { id, merchantId, secret }: { id: string; merchantId: string; secret: string },
-  now: Date,
-): Promise<string> {
-  await tx.paymentGatewayAccount.updateMany({
-    where: { centreId, archivedAt: null, id: { not: id } },
-    data: { archivedAt: now },
-  })
-  const provider = PaymentProvider.comgate
-  const config = {
-    payments: {
-      secretKeys: new Map([[SEEDED_KEY_REF, Buffer.from(SEEDED_KEY, 'base64')]]),
-      secretKeyId: SEEDED_KEY_REF,
-    },
-  } as unknown as AppConfigService
-  const { ciphertext, keyRef } = new GatewaySecretCipher(config).encrypt({ centreId, provider, merchantId }, secret)
-  const values = {
-    provider,
-    merchantId,
-    secretCiphertext: ciphertext,
-    keyRef,
-    testMode: true,
-    wentLiveAt: null,
-    archivedAt: null,
-  }
-  await tx.paymentGatewayAccount.upsert({ where: { id }, create: { id, centreId, ...values }, update: values })
-  return id
-}
 
 /** A fixed price, so §9's figures hold whichever day this falls on and whatever list a person published. */
 export const fixedPrice = (id: string, amountMinor: number, minutes: number): OrderLineDraft[] => [
@@ -454,26 +340,6 @@ async function seedRefund(
   return id
 }
 
-/** Every document this seed issued stays silent: a seeded payment's mail is long gone, and a reseed must not send it. */
-export async function closeMails(tx: Tx, centreId: string, now: Date, mails: readonly SilentMail[]): Promise<void> {
-  await tx.notificationOutbox.createMany({
-    data: mails.map(({ document, kind, recipientProfileId }) => ({
-      ...outboxRow({
-        centreId,
-        recipientProfileId,
-        language: document.language,
-        kind,
-        dedupeIds: [document.id],
-        payload: { billingDocumentId: document.id },
-        sendAfter: now,
-      }),
-      status: OutboxStatus.skipped,
-      outcome: NotificationOutcome.stale,
-    })),
-    skipDuplicates: true,
-  })
-}
-
 /** A receipt for every paid payment that has none, oldest first, numbered up to where `firstReceipt` starts. */
 async function issueHistoryReceipts(
   tx: Tx,
@@ -516,7 +382,7 @@ async function seedJihMoney(tx: Tx, centreId: string, now: Date): Promise<void> 
     today: todayIn(timezone, now),
     reception,
     refundStaff,
-    gatewayAccountId: await seedTestGateway(tx, centreId, { id: I.gatewayAccount, ...JIH_MERCHANT }, now),
+    gatewayAccountId: await seedTestGateway(tx, centreId, { id: I.gatewayAccount, ...JIH_MERCHANT }, now, seedSeal),
   }
   const seeds = moneySeeds(ctx, await courtLookup(tx))
   const actors = await loadActors(tx, seeds)

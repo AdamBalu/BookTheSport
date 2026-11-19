@@ -7,17 +7,9 @@ import {
 } from '../../generated/prisma'
 import { addDays, instantAt, LocalDate, todayIn } from '../../src/catalogue/availability/local-time'
 import { outboxRow } from '../../src/notifications/outbox'
+import { BookingRows, BookingSeed } from '../../src/platform/trials/sample/sample-bookings'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import {
-  BookingRows,
-  bookingRows,
-  BookingSeed,
-  courtLookup,
-  loadActors,
-  priceLines,
-  staleHoldOrderId,
-  writeBookings,
-} from './booking.seed'
+import { bookingRows, courtLookup, loadActors, priceLines, staleHoldOrderId, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
 import { inCentre, Tx } from './customers.seed'

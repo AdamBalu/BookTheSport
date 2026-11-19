@@ -208,6 +208,14 @@ module.exports = {
       to: { path: '^src/platform/snapshots/store/' },
     },
     {
+      name: 'trial-sample-writer-only-from-provisioning-and-seed',
+      comment:
+        'self-service trial design §7: the sample writer and the seed composition moved into it are reached from the trials module (provisioning) and from prisma/seed/ only; no other source file writes sample rows.',
+      severity: 'error',
+      from: { path: '^src/(?!platform/trials/)' },
+      to: { path: '^src/platform/trials/sample/' },
+    },
+    {
       name: 'catalogue-resolver-pure',
       comment:
         'resources-opening-hours design §7 (ADR-0039 draft): the availability resolver is a pure function: no Prisma, no generated client, no Nest. Its service loads the inputs.',
@@ -254,9 +262,9 @@ module.exports = {
     {
       name: 'pricing-public-surface',
       comment:
-        'pricing design §6: outside src/pricing/ only the module, the quote service, the engine types and money helpers, the curated VAT rates (payments design §2.10), the validity rule, the default group and the membership grants (customers design §2.4) are reachable (AppModule imports the module).',
+        'pricing design §6: outside src/pricing/ only the module, the quote service, the engine types and money helpers, the curated VAT rates (payments design §2.10), the validity rule, the default group and the membership grants (customers design §2.4) are reachable (AppModule imports the module). Self-service trial design §1.2: the sample writer in src/platform/trials/sample/, moved from the demo seed, quotes its seeded bookings through the engine as the seed did.',
       severity: 'error',
-      from: { path: '^src/(?!pricing/|app\\.module\\.ts$)' },
+      from: { path: '^src/(?!pricing/|app\\.module\\.ts$|platform/trials/sample/)' },
       to: {
         path: '^src/pricing/(?!(pricing\\.module|quotes/pricing-quote\\.service|engine/(pricing\\.types|money)|vat-rates|customer-groups/(group-validity|default-group|group-memberships\\.service)|price-lists/price-list\\.rules)\\.ts$)',
       },
@@ -430,9 +438,9 @@ module.exports = {
     {
       name: 'sales-public-surface',
       comment:
-        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the pure product postings, the number series and its defaults, the billing service, the refunds, the credit service, rules and anchor, its cron module and task, its mail source, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3), but the merge module lists the ledger merge step (ledger-merge-step-binding).',
+        'customer-booking design §8 (ADR draft B), payments design §8, plan P6: outside src/sales/ only the module, OrdersService, the settlement port and its module, LedgerService, the pure cash rounding, the pure product postings, the number series and its defaults, the billing service, the refunds, the credit service, rules and anchor, its cron module and task, its mail source, the payment posting and its allocation are reachable, from every file outside the module: no importer is exempt (stricter than the design, T1 review M3), but the merge module lists the ledger merge step (ledger-merge-step-binding). Self-service trial design §1.2: the sample writer in src/platform/trials/sample/, moved from the demo seed, builds its seeded order lines and postings as the seed did.',
       severity: 'error',
-      from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
+      from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$|platform/trials/sample/)' },
       to: {
         path: '^src/sales/(?!(sales\\.module|orders/orders\\.service|settlement/settlement\\.(port|module)|ledger/(ledger\\.service|cash-rounding|product-postings|opening-postings)|billing/(billing\\.service|number-series\\.service|default-number-series|number-pattern|retention)|refunds/refunds\\.service|payments/(payment-posting\\.service|allocation)|credit/(credit\\.service|credit-spend\\.service|credit-top-ups\\.service|credit-rules|credit-anchor|credit-module-live|cron/(credit-cron\\.module|credit-expiry\\.task)|notifications/credit-mail\\.source))\\.ts$)',
       },
@@ -456,9 +464,9 @@ module.exports = {
     {
       name: 'ledger-private',
       comment:
-        'payments design §8, plan P6: outside src/sales/ the ledger is its service, the pure cash rounding and the pure product postings (passes design §11); balances and the posting stay inside.',
+        'payments design §8, plan P6: outside src/sales/ the ledger is its service, the pure cash rounding and the pure product postings (passes design §11); balances and the posting stay inside. Self-service trial design §1.2: the sample writer in src/platform/trials/sample/, moved from the demo seed, posts its seeded stories through the posting builders as the seed did.',
       severity: 'error',
-      from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$)' },
+      from: { path: '^src/(?!sales/|customer-desk/merge/profile-merge\\.module\\.ts$|platform/trials/sample/)' },
       to: { path: '^src/sales/ledger/(?!(ledger\\.service|cash-rounding|product-postings|opening-postings)\\.ts$)' },
     },
     {
@@ -529,9 +537,9 @@ module.exports = {
     {
       name: 'products-public-surface',
       comment:
-        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate, its route decorator and the pure discount and voucher helpers are reachable. The module and task of the worker are reachable for its entry file, the merge and data steps for their binding modules, and the mail source for the send worker.',
+        'passes design §11: outside src/products/ only the module, the tender, sale and holding services, the code gate, its route decorator and the pure discount and voucher helpers are reachable. The module and task of the worker are reachable for its entry file, the merge and data steps for their binding modules, and the mail source for the send worker. Self-service trial design §1.2: the sample writer in src/platform/trials/sample/, moved from the demo seed, sells its seeded passes over the pass uses as the seed did.',
       severity: 'error',
-      from: { path: '^src/(?!products/)' },
+      from: { path: '^src/(?!products/|platform/trials/sample/)' },
       to: {
         path: '^src/products/(?!(products\\.module|tenders/products-tenders\\.service|sales/product-sales\\.service|holdings/holdings\\.(service|dto|enum)|holdings/holding-voids\\.service|codes/code-gate\\.service|codes/code-route|discounts/discount-inputs|vouchers/voucher-issuer\\.service|vouchers/voucher-code|vouchers/voucher-spend|cron/products-cron\\.module|cron/products-work\\.task|merge/products-profile-merge|data/products-personal-data|mail/membership-mail\\.source|modules/products-module-live)\\.ts$)',
       },
@@ -560,9 +568,10 @@ module.exports = {
     },
     {
       name: 'gateway-cipher-private',
-      comment: 'payments design §8: a merchant secret is sealed and opened only inside gateway-account.',
+      comment:
+        'payments design §8: a merchant secret is sealed and opened only inside gateway-account. Self-service trial design §1.4: the trial sample writer seals its test merchant until the trial_simulator provider (plan A8) needs no secret.',
       severity: 'error',
-      from: { path: '^src/(?!payments/gateway-account/)' },
+      from: { path: '^src/(?!payments/gateway-account/|platform/trials/sample/trial-sample-writer\\.ts$)' },
       to: { path: '^src/payments/gateway-account/gateway-secret\\.cipher\\.ts$' },
     },
     {

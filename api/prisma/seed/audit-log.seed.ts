@@ -1,19 +1,12 @@
 import { ActorKind, BookingEventKind, BookingStatus, DataAccessKind, Prisma, StaffRole } from '../../generated/prisma'
 import { addDays, instantAt, todayIn } from '../../src/catalogue/availability/local-time'
+import { Actors, BookingRows, BookingSeed } from '../../src/platform/trials/sample/sample-bookings'
+import { desk, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import {
-  Actors,
-  BookingRows,
-  bookingRows,
-  BookingSeed,
-  courtLookup,
-  loadActors,
-  priceLines,
-  writeBookings,
-} from './booking.seed'
+import { bookingRows, courtLookup, loadActors, priceLines, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import { TEST_IDENTITIES, TestUsername } from './identities.seed'
 import { AUDIT_LOG_IDS, CUSTOMER_IDS, PEOPLE_IDS, RECEPTION_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'

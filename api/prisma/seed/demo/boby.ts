@@ -7,24 +7,26 @@ import {
   SportPreset,
   Tender,
 } from '../../../generated/prisma'
-import { activity } from '../catalogue.seed'
-import { desk, Tx } from '../customers.seed'
-import { testCustomerAt } from '../identities.seed'
-import { PriceListSeed, RowSeed } from '../pricing.seed'
+import { activity } from '../../../src/platform/trials/sample/sample-catalogue'
+import { desk } from '../../../src/platform/trials/sample/sample-customers'
+import { PriceListSeed, RowSeed } from '../../../src/platform/trials/sample/sample-pricing'
+import { hourly, membershipValues, passValues, writeProduct } from '../../../src/platform/trials/sample/sample-products'
+import { Context, daysAgo, passOfLine, sell } from '../../../src/platform/trials/sample/sample-sales'
 import {
-  Context,
-  daysAgo,
-  hourly,
-  membershipValues,
-  passOfLine,
-  passValues,
-  sell,
-  writeProduct,
-} from '../products.seed'
+  czechHolidays,
+  czk,
+  DEMO_PEOPLE,
+  priceRow,
+  series,
+  SPORT_VAT_BP,
+  week,
+  WEEKEND,
+} from '../../../src/platform/trials/sample/sample-values'
+import { Tx } from '../customers.seed'
+import { testCustomerAt } from '../identities.seed'
 import { NO_DETAILS } from '../site.seed'
 import { drawVisit, earlierToday, writeEntry } from '../stena.seed'
 import { DemoCentre, demoId } from './demo-centre'
-import { czechHolidays, czk, DEMO_PEOPLE, priceRow, series, SPORT_VAT_BP, week, WEEKEND } from './demo-values'
 
 /**
  * Fitness & Squash Boby (the squash centre at the Bobycentrum), Sportovní 559/2A, Brno-Královo Pole:

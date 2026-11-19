@@ -1,4 +1,5 @@
 import { ConsentKind, ConsentSource, Language, StaffRole } from '../../generated/prisma'
+import { restoreErasedProfile } from '../../src/platform/trials/sample/sample-customers'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CENTRE_IDS } from './centres.seed'
 import { PEOPLE_IDS } from './people.ids'
@@ -312,19 +313,6 @@ const inCentre = <T>(client: ExtendedPrismaClient, centreId: string, fn: (tx: Tx
     await tx.$executeRaw`SELECT set_config('app.centre_id', ${centreId}, true)`
     return fn(tx)
   })
-
-/**
- * A rerun un-erases a seeded person (customer-data-gdpr design §9): the row becomes live again, and each seed writes its
- * contacts, name and rows back. It runs before the seed's own write, which the `customer_profile_anonymised` CHECK would
- * refuse on a row still anonymised. The `anon-…` number gets a new one from the sequence. Raw SQL, so it sets `updated_at`.
- */
-export async function restoreErasedProfile(tx: Tx, profileId: string): Promise<void> {
-  await tx.$executeRaw`
-    UPDATE customer_profile
-    SET anonymised_at = NULL, deleted_at = NULL, reminder_emails = true,
-        customer_number = nextval('customer_number_seq')::text, updated_at = now() AT TIME ZONE 'UTC'
-    WHERE id = ${profileId}::uuid AND anonymised_at IS NOT NULL`
-}
 
 export async function seedProfile(
   tx: Tx,

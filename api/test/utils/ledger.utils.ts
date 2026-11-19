@@ -1,5 +1,6 @@
 import { Prisma } from '../../generated/prisma'
-import { clearSeededLedger, postSeededLedger } from '../../prisma/seed/ledger.seed'
+import { clearSeededLedger } from '../../prisma/seed/ledger.seed'
+import { postSeededLedger } from '../../src/platform/trials/sample/sample-ledger'
 import { adjustmentEntries, postLedger } from '../../src/sales/ledger/posting'
 import { OwnerTx } from './centre.utils'
 

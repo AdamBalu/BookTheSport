@@ -21,21 +21,13 @@ import {
 } from '../../src/catalogue/availability/local-time'
 import { ANONYMISED_NAME, anonymisedCustomerNumber } from '../../src/customer-data/config'
 import { outboxRow } from '../../src/notifications/outbox'
+import { Actors, BookingRows, BookingSeed, openRange } from '../../src/platform/trials/sample/sample-bookings'
+import { desk, DeskProfile, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import {
-  Actors,
-  BookingRows,
-  bookingRows,
-  BookingSeed,
-  courtLookup,
-  loadActors,
-  openRange,
-  priceLines,
-  writeBookings,
-} from './booking.seed'
+import { bookingRows, courtLookup, loadActors, priceLines, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import { postSeededBenefitUse } from './ledger.seed'
 import { CUSTOMER_DATA_IDS, PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'

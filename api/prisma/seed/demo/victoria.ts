@@ -6,13 +6,10 @@ import {
   RefundTarget,
   SportPreset,
 } from '../../../generated/prisma'
-import { activity } from '../catalogue.seed'
-import { desk, Tx } from '../customers.seed'
-import { testCustomerAt } from '../identities.seed'
-import { PriceListSeed } from '../pricing.seed'
-import { voucherValues, writeProduct } from '../products.seed'
-import { NO_DETAILS } from '../site.seed'
-import { DemoCentre, demoId } from './demo-centre'
+import { activity } from '../../../src/platform/trials/sample/sample-catalogue'
+import { desk } from '../../../src/platform/trials/sample/sample-customers'
+import { PriceListSeed } from '../../../src/platform/trials/sample/sample-pricing'
+import { voucherValues, writeProduct } from '../../../src/platform/trials/sample/sample-products'
 import {
   czechHolidays,
   DEMO_PEOPLE,
@@ -23,7 +20,11 @@ import {
   week,
   WEEKDAYS,
   WEEKEND,
-} from './demo-values'
+} from '../../../src/platform/trials/sample/sample-values'
+import { Tx } from '../customers.seed'
+import { testCustomerAt } from '../identities.seed'
+import { NO_DETAILS } from '../site.seed'
+import { DemoCentre, demoId } from './demo-centre'
 
 /**
  * Centrum Viktoria, Vodařská 2, Brno-Komárov: https://www.centrumviktoria.cz/ (home, /badminton/, /squash/, /padel/,

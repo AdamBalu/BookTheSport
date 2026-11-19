@@ -7,12 +7,9 @@ import {
   SportPreset,
   TopUpRuleMode,
 } from '../../../generated/prisma'
-import { activity } from '../catalogue.seed'
-import { desk } from '../customers.seed'
-import { testCustomerAt } from '../identities.seed'
-import { PriceListSeed, RowSeed } from '../pricing.seed'
-import { NO_DETAILS } from '../site.seed'
-import { DemoCentre, demoId } from './demo-centre'
+import { activity } from '../../../src/platform/trials/sample/sample-catalogue'
+import { desk } from '../../../src/platform/trials/sample/sample-customers'
+import { PriceListSeed, RowSeed } from '../../../src/platform/trials/sample/sample-pricing'
 import {
   czechHolidays,
   DEMO_PEOPLE,
@@ -24,7 +21,10 @@ import {
   week,
   WEEKDAYS,
   WEEKEND,
-} from './demo-values'
+} from '../../../src/platform/trials/sample/sample-values'
+import { testCustomerAt } from '../identities.seed'
+import { NO_DETAILS } from '../site.seed'
+import { DemoCentre, demoId } from './demo-centre'
 
 /**
  * Tenisová a badmintonová hala Sprint, Sportovní, Brno-Královo Pole: https://www.sprinttenis.cz/ (one page with the

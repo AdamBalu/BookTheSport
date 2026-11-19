@@ -1,19 +1,23 @@
 import {
-  ChargeUnit,
   CourtSurface,
   GroupJoinRule,
   GroupMembershipSource,
   GroupValidityKind,
   Language,
   PriceListStatus,
-  PriceUnit,
 } from '../../generated/prisma'
 import { fromLocalDate, LocalDate } from '../../src/catalogue/availability/local-time'
-import { defaultGroupRow } from '../../src/pricing/customer-groups/default-group'
+import { restoreErasedProfile } from '../../src/platform/trials/sample/sample-customers'
+import {
+  DEFAULT,
+  PriceListSeed,
+  RowSeed,
+  seedDefaultGroup,
+  seedPriceList,
+} from '../../src/platform/trials/sample/sample-pricing'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { restoreErasedProfile } from './identities.seed'
 import { PEOPLE_IDS } from './people.ids'
 
 type Tx = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0]
@@ -43,8 +47,6 @@ export const PRICING_IDS = {
 
 const G = PRICING_IDS.groups
 const ACT = CATALOGUE_IDS.activities
-/** The default group's column in a row's prices. */
-export const DEFAULT = 'default'
 const WEEKDAYS = [1, 2, 3, 4, 5]
 const WEEKEND = [6, 7]
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]
@@ -59,37 +61,6 @@ interface GroupSeed {
   joinRule: GroupJoinRule
   validityKind: GroupValidityKind
   validUntilDate: LocalDate | null
-}
-
-export interface RowSeed {
-  weekdays: number[]
-  publicHoliday: boolean
-  startMinute: number
-  endMinute: number
-  /** Group id (or `DEFAULT`) → amount in minor units; a missing group pays the default price. */
-  prices: Record<string, number>
-}
-
-export interface PriceListSeed {
-  id: string
-  activityId: string
-  name: string
-  validFrom: LocalDate
-  validTo: LocalDate | null
-  vatRateBp: number
-  surfaceFilter: CourtSurface | null
-  indoorFilter: boolean | null
-  rows: RowSeed[]
-  surcharges: {
-    name: string
-    amountMinor: number
-    weekdays: number[]
-    fromMinute: number
-    toMinute: number
-    appliesIndoor: boolean | null
-    appliesFloodlit: boolean | null
-    appliesSurface: CourtSurface | null
-  }[]
 }
 
 interface MembershipSeed {
@@ -329,17 +300,6 @@ const WINTER_CLAY: PriceListSeed = list(
   [[EVERY_DAY, [7, 21], 400]],
 )
 
-/** The centre's default group, created through `defaultGroupRow` when it is missing (a centre seeded after the backfill). */
-export async function seedDefaultGroup(tx: Tx, centreId: string, language: Language): Promise<string> {
-  const found = await tx.customerGroup.findFirst({
-    where: { centreId, joinRule: GroupJoinRule.automatic },
-    select: { id: true },
-  })
-  if (found) return found.id
-  const created = await tx.customerGroup.create({ data: defaultGroupRow(centreId, language), select: { id: true } })
-  return created.id
-}
-
 /** Eva Svobodová: a desk profile without an account (design §8), with her self person. */
 async function seedDeskProfile(tx: Tx): Promise<void> {
   const profileId = PEOPLE_IDS.evaSvobodova
@@ -356,101 +316,9 @@ async function seedDeskProfile(tx: Tx): Promise<void> {
     await tx.person.create({ data: { centreId: CENTRE_IDS.jih, customerProfileId: profileId, ...name } })
 }
 
-/** Rows a list can seed: a row's id carries its list's number times ten plus its index. */
-const MAX_ROWS_PER_LIST = 9
-
 /** `9c1c0000-0000-4000-8000-00000003<list nn * 10 + index + 1>`: the fixed id of a seeded list's row. */
-function rowId(priceListId: string, index: number): string {
+export function rowId(priceListId: string, index: number): string {
   return id(3, Number(priceListId.slice(-4)) * 10 + index + 1)
-}
-
-/**
- * What a person published over a seeded list (a replacement ends or archives it, and the seed brings it back) is archived,
- * never deleted: the same activity, filter and dates would refuse the seeded list by `pricing_price_list_no_overlap`.
- */
-async function archiveOverlapping(tx: Tx, centreId: string, seed: PriceListSeed): Promise<void> {
-  const validFrom = fromLocalDate(seed.validFrom)
-  await tx.priceList.updateMany({
-    where: {
-      centreId,
-      id: { not: seed.id },
-      activityId: seed.activityId,
-      status: PriceListStatus.published,
-      surfaceFilter: seed.surfaceFilter,
-      indoorFilter: seed.indoorFilter,
-      OR: [{ validTo: null }, { validTo: { gte: validFrom } }],
-      ...(seed.validTo === null ? {} : { validFrom: { lte: fromLocalDate(seed.validTo) } }),
-    },
-    data: { status: PriceListStatus.archived },
-  })
-}
-
-/**
- * Upserts a published list by fixed id and keeps its rows by fixed ids (`rowId`), so order lines can reference a seeded
- * row (`sales_order_line.price_row_id` restricts deletes) and a re-run still succeeds. Cells are upserted by their row
- * and group, surcharges by their list and name (both have serial ids). Only rows, cells and surcharges the seed no
- * longer has are deleted, and a row an order line references is kept as it is.
- */
-export async function seedPriceList(
-  tx: Tx,
-  centreId: string,
-  defaultGroupId: string,
-  seed: PriceListSeed,
-): Promise<void> {
-  const { rows, surcharges, ...header } = seed
-  if (rows.length > MAX_ROWS_PER_LIST)
-    throw new Error(`Seeded list ${seed.id} has more than ${String(MAX_ROWS_PER_LIST)} rows.`)
-  const values = {
-    ...header,
-    validFrom: fromLocalDate(seed.validFrom),
-    validTo: seed.validTo === null ? null : fromLocalDate(seed.validTo),
-    status: PriceListStatus.published,
-    unit: PriceUnit.per_hour,
-    supersedesId: null,
-  }
-  await archiveOverlapping(tx, centreId, seed)
-  await tx.priceList.upsert({ where: { id: seed.id }, create: { centreId, ...values }, update: values })
-  const seededRows = rows.map((r, index) => ({ ...r, id: rowId(seed.id, index) }))
-  const rowIds = seededRows.map((r) => r.id)
-  const stale = await tx.priceRow.findMany({
-    where: { centreId, priceListId: seed.id, id: { notIn: rowIds }, orderLines: { none: {} } },
-    select: { id: true },
-  })
-  const staleIds = stale.map((r) => r.id)
-  await tx.priceCell.deleteMany({ where: { centreId, priceRowId: { in: staleIds } } })
-  await tx.priceRow.deleteMany({ where: { centreId, id: { in: staleIds } } })
-  for (const { id: priceRowId, prices, ...band } of seededRows) {
-    await tx.priceRow.upsert({
-      where: { id: priceRowId },
-      create: { id: priceRowId, centreId, priceListId: seed.id, ...band },
-      update: band,
-    })
-    const cells = Object.entries(prices).map(([groupKey, amountMinor]) => ({
-      groupId: groupKey === DEFAULT ? defaultGroupId : groupKey,
-      amountMinor,
-    }))
-    await tx.priceCell.deleteMany({ where: { centreId, priceRowId, groupId: { notIn: cells.map((c) => c.groupId) } } })
-    for (const { groupId, amountMinor } of cells) {
-      await tx.priceCell.upsert({
-        where: { centreId_priceRowId_groupId: { centreId, priceRowId, groupId } },
-        create: { centreId, priceRowId, groupId, amountMinor },
-        update: { amountMinor },
-      })
-    }
-  }
-  await tx.surcharge.deleteMany({
-    where: { centreId, priceListId: seed.id, name: { notIn: surcharges.map((s) => s.name) } },
-  })
-  for (const surcharge of surcharges) {
-    const data = { unit: ChargeUnit.per_hour, publicHoliday: false, ...surcharge }
-    const found = await tx.surcharge.findFirst({
-      where: { centreId, priceListId: seed.id, name: surcharge.name },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    })
-    if (found) await tx.surcharge.update({ where: { id: found.id }, data })
-    else await tx.surcharge.create({ data: { centreId, priceListId: seed.id, ...data } })
-  }
 }
 
 async function seedCentrePricing(tx: Tx, seed: PricingSeed, defaultGroupId: string): Promise<void> {
@@ -494,7 +362,7 @@ async function seedCentrePricing(tx: Tx, seed: PricingSeed, defaultGroupId: stri
     if (found) await tx.customerGroupMembership.update({ where: { id: found.id }, data: values })
     else await tx.customerGroupMembership.create({ data: { centreId, ...m, ...values } })
   }
-  for (const priceList of seed.priceLists) await seedPriceList(tx, centreId, defaultGroupId, priceList)
+  for (const priceList of seed.priceLists) await seedPriceList(tx, centreId, defaultGroupId, priceList, rowId)
 }
 
 /**
@@ -549,8 +417,8 @@ export async function seedCoveredSportsPricing(client: ExtendedPrismaClient): Pr
         },
         data: { status: PriceListStatus.archived },
       })
-      await seedPriceList(tx, centreId, defaultGroupId, priceList)
+      await seedPriceList(tx, centreId, defaultGroupId, priceList, rowId)
     }
-    await seedPriceList(tx, centreId, defaultGroupId, WINTER_CLAY)
+    await seedPriceList(tx, centreId, defaultGroupId, WINTER_CLAY, rowId)
   })
 }

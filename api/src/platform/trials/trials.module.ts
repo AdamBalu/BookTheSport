@@ -6,6 +6,7 @@ import { AuditModule } from '../../audit/audit.module'
 import { AppConfigModule } from '../../config/app-config.module'
 import { IdentityModule } from '../../identity/identity.module'
 import { LoggingModule } from '../../logging/logging.module'
+import { GatewayCredentialsModule } from '../../payments/gateway-account/gateway-credentials.module'
 import { TenancyModule } from '../../tenancy/tenancy.module'
 import { PlatformCentresModule } from '../centres/platform-centres.module'
 import { PlatformDbModule } from '../db/platform-db.module'
@@ -21,12 +22,13 @@ import { TrialsService } from './trials.service'
 
 /**
  * Trial design §2 (PLT-5): the public trial signup on `PLATFORM_HOST`, and the background provisioning of trial
- * centres. Inside the platform module, which is the only one that imports it.
+ * centres with their sample. Inside the platform module, which is the only one that imports it.
  */
 @Module({
   imports: [
     AppConfigModule,
     AuditModule,
+    GatewayCredentialsModule,
     IdentityModule,
     KeycloakAdminModule,
     LoggingModule,

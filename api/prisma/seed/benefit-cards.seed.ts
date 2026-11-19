@@ -9,22 +9,13 @@ import {
   todayIn,
   weekdayOf,
 } from '../../src/catalogue/availability/local-time'
+import { Actors, BookingRows, BookingSeed, openRange, Story } from '../../src/platform/trials/sample/sample-bookings'
+import { desk, DeskProfile, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import {
-  Actors,
-  BookingRows,
-  bookingRows,
-  BookingSeed,
-  courtLookup,
-  loadActors,
-  openRange,
-  priceLines,
-  Story,
-  writeBookings,
-} from './booking.seed'
+import { bookingRows, courtLookup, loadActors, priceLines, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import { postSeededBenefitUse } from './ledger.seed'
 import { BENEFIT_IDS } from './people.ids'
 import { resetDeskProfiles } from './reception.seed'

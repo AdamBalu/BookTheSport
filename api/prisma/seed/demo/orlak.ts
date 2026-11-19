@@ -6,13 +6,22 @@ import {
   RefundTarget,
   SportPreset,
 } from '../../../generated/prisma'
-import { activity } from '../catalogue.seed'
-import { desk } from '../customers.seed'
+import { activity } from '../../../src/platform/trials/sample/sample-catalogue'
+import { desk } from '../../../src/platform/trials/sample/sample-customers'
+import { PriceListSeed, RowSeed } from '../../../src/platform/trials/sample/sample-pricing'
+import {
+  czechHolidays,
+  DEMO_PEOPLE,
+  EVERY_DAY,
+  holidayRow,
+  priceRow,
+  series,
+  SPORT_VAT_BP,
+  week,
+} from '../../../src/platform/trials/sample/sample-values'
 import { testCustomerAt } from '../identities.seed'
-import { PriceListSeed, RowSeed } from '../pricing.seed'
 import { NO_DETAILS } from '../site.seed'
 import { DemoCentre, demoId } from './demo-centre'
-import { czechHolidays, DEMO_PEOPLE, EVERY_DAY, holidayRow, priceRow, series, SPORT_VAT_BP, week } from './demo-values'
 
 /**
  * Orel jednota Brno-Řečkovice ("Orlák"), Medlánecká 2176/24c, Brno-Řečkovice: https://www.orelreckovice.cz/ (home,

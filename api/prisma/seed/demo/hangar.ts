@@ -6,23 +6,16 @@ import {
   SportPreset,
   Tender,
 } from '../../../generated/prisma'
-import { activity } from '../catalogue.seed'
-import { desk, Tx } from '../customers.seed'
+import { activity } from '../../../src/platform/trials/sample/sample-catalogue'
+import { desk } from '../../../src/platform/trials/sample/sample-customers'
+import { hourly, membershipValues, passValues, writeProduct } from '../../../src/platform/trials/sample/sample-products'
+import { Context, daysAgo, passOfLine, sell } from '../../../src/platform/trials/sample/sample-sales'
+import { czk, DEMO_PEOPLE, series, SPORT_VAT_BP, week } from '../../../src/platform/trials/sample/sample-values'
+import { Tx } from '../customers.seed'
 import { testCustomerAt } from '../identities.seed'
-import {
-  Context,
-  daysAgo,
-  hourly,
-  membershipValues,
-  passOfLine,
-  passValues,
-  sell,
-  writeProduct,
-} from '../products.seed'
 import { NO_DETAILS } from '../site.seed'
 import { drawVisit, earlierToday, writeEntry } from '../stena.seed'
 import { DemoCentre, demoId } from './demo-centre'
-import { czk, DEMO_PEOPLE, series, SPORT_VAT_BP, week } from './demo-values'
 
 /**
  * HANGAR climbing playground by Adam Ondra, Pražákova 1027/53, Brno: https://hangarbrno.cz/ (home, /hangar/, /cenik/,

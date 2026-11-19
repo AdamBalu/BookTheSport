@@ -9,21 +9,13 @@ import {
   localPartsOf,
   todayIn,
 } from '../../src/catalogue/availability/local-time'
+import { Actors, BookingRows, BookingSeed, openRange } from '../../src/platform/trials/sample/sample-bookings'
+import { desk, DeskProfile, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
-import {
-  Actors,
-  BookingRows,
-  bookingRows,
-  BookingSeed,
-  courtLookup,
-  loadActors,
-  openRange,
-  priceLines,
-  writeBookings,
-} from './booking.seed'
+import { bookingRows, courtLookup, loadActors, priceLines, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import { CHECK_IN_IDS, PEOPLE_IDS } from './people.ids'
 import { PRICING_IDS } from './pricing.seed'
 import { MORNING_BOOKING_IDS, resetDeskProfiles, TENIS_UNLISTED_HOURLY_MINOR } from './reception.seed'

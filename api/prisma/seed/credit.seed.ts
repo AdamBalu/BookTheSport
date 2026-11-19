@@ -19,6 +19,10 @@ import {
 } from '../../generated/prisma'
 import { addDays, instantAt, LocalDate, subtractMonths, todayIn } from '../../src/catalogue/availability/local-time'
 import { outboxRow } from '../../src/notifications/outbox'
+import { closeMails, issuingFor, SilentMail } from '../../src/platform/trials/sample/sample-billing'
+import { BookingRows, BookingSeed } from '../../src/platform/trials/sample/sample-bookings'
+import { desk, DeskProfile, seedDeskProfile } from '../../src/platform/trials/sample/sample-customers'
+import { deskTopUp, receiptOf, topUpOrder } from '../../src/platform/trials/sample/sample-sales'
 import { ExtendedPrismaClient } from '../../src/prisma/prisma.client'
 import { CreditService } from '../../src/sales/credit/credit.service'
 import { expiresOn } from '../../src/sales/credit/credit-rules'
@@ -37,13 +41,13 @@ import { OrderLineDraft } from '../../src/sales/orders/order-lines'
 import { AllocatedPart } from '../../src/sales/payments/allocation'
 import { PaymentPostingService } from '../../src/sales/payments/payment-posting.service'
 import { RefundWriter } from '../../src/sales/refunds/refund-writer.service'
-import { BookingRows, bookingRows, BookingSeed, courtLookup, loadActors, writeBookings } from './booking.seed'
+import { bookingRows, courtLookup, loadActors, writeBookings } from './booking.seed'
 import { CATALOGUE_IDS } from './catalogue.seed'
 import { CENTRE_IDS } from './centres.seed'
-import { desk, DeskProfile, inCentre, seedDeskProfile, Tx } from './customers.seed'
+import { inCentre, Tx } from './customers.seed'
 import { clearSeededLedger } from './ledger.seed'
 import { markOtherReminders } from './notifications.seed'
-import { closeMails, fixedPrice, issuingFor, JIH_SERIES, PAYMENT_SEED_IDS, SilentMail } from './payments.seed'
+import { fixedPrice, JIH_SERIES, PAYMENT_SEED_IDS } from './payments.seed'
 import { CHECK_IN_IDS, CREDIT_IDS, PEOPLE_IDS } from './people.ids'
 import { resetDeskProfiles } from './reception.seed'
 
@@ -309,14 +313,6 @@ const feeLines = (centreId: string, { id, feeMinor }: CreditBooking): BookingRow
 const daysAgo = (ctx: Context, days: number, hour = 10): Date =>
   instantAt(addDays(ctx.today, -days), H(hour), ctx.timezone)
 
-async function receiptOf(ctx: Context, payment: { id: string; customerProfileId: string }): Promise<void> {
-  ctx.mails.push({
-    document: await ctx.issuing.billing.issueReceipt(ctx.tx, { id: payment.id }),
-    kind: NotificationKind.payment_receipt,
-    recipientProfileId: payment.customerProfileId,
-  })
-}
-
 /**
  * A gateway payment that went through, on jih's pinned account with an id of its own. The account is born on the row
  * (`payment_gateway_tender`), so it goes through `settle` as `applyPaid` does, not `recordPaid`.
@@ -357,48 +353,6 @@ async function gatewayPaid(
   await tx.paymentPart.createMany({ data: parts.map((part) => ({ centreId, paymentId: payment.id, ...part })) })
   await ctx.posting.settle(tx, payment, parts, { kind: ActorKind.customer, staffId: null }, at)
   return payment
-}
-
-/** A real top-up order with no booking and its `credit_top_up`, as the desk and the gateway both leave one. */
-async function topUpOrder(
-  ctx: Context,
-  profileId: string,
-  amountMinor: number,
-  at: Date,
-  staff: Context['reception'] | null,
-): Promise<AllocatedPart> {
-  const actor: LedgerActor = staff
-    ? { kind: ActorKind.staff, staffId: staff.staffId }
-    : { kind: ActorKind.customer, staffId: null }
-  const order = await ctx.topUps.create(ctx.tx, {
-    profileId,
-    amountMinor,
-    createdByStaffId: staff?.staffId ?? null,
-    updatedBy: staff?.accountId ?? null,
-    now: at,
-  })
-  await ctx.topUps.charge(ctx.tx, { ...order, profileId, amountMinor }, actor, at)
-  return { orderId: order.orderId, orderDuePartId: order.duePartId, bookingId: null, amountMinor }
-}
-
-/** Cash at the desk, with its receipt. Never in test mode (§10: the seed plants no test money). */
-async function deskTopUp(ctx: Context, profileId: string, amountMinor: number, at: Date): Promise<void> {
-  const { reception } = ctx
-  const part = await topUpOrder(ctx, profileId, amountMinor, at, reception)
-  const payment = await ctx.posting.recordPaid(ctx.tx, {
-    tender: Tender.cash,
-    profileId,
-    parts: [part],
-    amountMinor,
-    roundingMinor: 0,
-    tenderedMinor: amountMinor,
-    actor: { kind: ActorKind.staff, staffId: reception.staffId },
-    updatedBy: reception.accountId,
-    clientRequestId: null,
-    testMode: false,
-    paidAt: at,
-  })
-  await receiptOf(ctx, payment)
 }
 
 /** Online, with its receipt. Not test money either, though jih's account is in test mode: going live voids none of it. */
