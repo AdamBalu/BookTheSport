@@ -1,9 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 
 import { START_ROUTE } from 'src/app/routes'
+import { trialCentre } from 'src/test/fixtures/centre-context'
 import { renderWithProviders } from 'src/test/render'
 
-import { takeTrialLogin } from './trialLogin'
+import { scrubTrialLogin, takeTrialLogin } from './trialLogin'
 import { TrialLoginGate } from './TrialLoginGate'
 
 const TRIAL_USERNAME = 'k7m2qx@trial.bookthesport.com'
@@ -37,13 +38,34 @@ describe('takeTrialLogin', () => {
   })
 })
 
+describe('scrubTrialLogin', () => {
+  it('filters the username out of a breadcrumb, leaving everything else as it was', () => {
+    const fragment = `#trial-login=${encodeURIComponent(TRIAL_USERNAME)}`
+
+    expect(
+      scrubTrialLogin({
+        category: 'navigation',
+        message: `went to /${fragment}`,
+        data: { from: `/${fragment}`, to: '/staff', status: 200 },
+      }),
+    ).toEqual({
+      category: 'navigation',
+      message: 'went to /#trial-login=[Filtered]',
+      data: { from: '/#trial-login=[Filtered]', to: '/staff', status: 200 },
+    })
+    expect(scrubTrialLogin({ category: 'ui.click' })).toEqual({ category: 'ui.click' })
+  })
+})
+
 describe('TrialLoginGate', () => {
+  const trial = trialCentre()
+
   it('goes to the sign-in page with the username filled in, and comes back to the staff start', async () => {
     const { auth } = renderWithProviders(
       <TrialLoginGate username={TRIAL_USERNAME}>
         <p>The app</p>
       </TrialLoginGate>,
-      { signedIn: false },
+      { signedIn: false, centre: trial },
     )
 
     await waitFor(() => {
@@ -60,6 +82,7 @@ describe('TrialLoginGate', () => {
       <TrialLoginGate username={TRIAL_USERNAME}>
         <p>The app</p>
       </TrialLoginGate>,
+      { centre: trial },
     )
 
     await waitFor(() => {
@@ -74,6 +97,7 @@ describe('TrialLoginGate', () => {
       <TrialLoginGate username="TEST-customer@example.com">
         <p>The app</p>
       </TrialLoginGate>,
+      { centre: trial },
     )
 
     expect(screen.getByText('The app')).toBeInTheDocument()
@@ -83,6 +107,18 @@ describe('TrialLoginGate', () => {
   it('opens the app without a trial username', () => {
     const { auth } = renderWithProviders(
       <TrialLoginGate username={null}>
+        <p>The app</p>
+      </TrialLoginGate>,
+      { signedIn: false, centre: trial },
+    )
+
+    expect(screen.getByText('The app')).toBeInTheDocument()
+    expect(auth.signinRedirect).not.toHaveBeenCalled()
+  })
+
+  it('ignores a trial username on a real centre: opens the app and starts no sign-in', () => {
+    const { auth } = renderWithProviders(
+      <TrialLoginGate username={TRIAL_USERNAME}>
         <p>The app</p>
       </TrialLoginGate>,
       { signedIn: false },
@@ -97,7 +133,7 @@ describe('TrialLoginGate', () => {
       <TrialLoginGate username={TRIAL_USERNAME}>
         <p>The app</p>
       </TrialLoginGate>,
-      { signedIn: false, redirectFails: true },
+      { signedIn: false, redirectFails: true, centre: trial },
     )
 
     expect(await screen.findByText('The app')).toBeInTheDocument()

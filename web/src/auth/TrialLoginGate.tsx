@@ -4,6 +4,7 @@ import { useAuth } from 'react-oidc-context'
 import { useSnackbar } from 'notistack'
 
 import { START_ROUTE } from 'src/app/routes'
+import { useCentre } from 'src/centre/useCentre'
 import { PageLoader } from 'src/components/PageLoader'
 
 import { useAuthActions } from './useAuthActions'
@@ -15,9 +16,11 @@ const sameAccount = (username: string, profile: { preferred_username?: string; e
 
 // A visitor arriving from the trial site goes straight to the sign-in page with the trial's username filled in, and lands
 // on the staff start page. Already signed in as that account, the app simply opens. The app waits meanwhile, so no
-// other guard starts a sign-in of its own.
-export const TrialLoginGate = ({ username, children }: TrialLoginGateProps) => {
+// other guard starts a sign-in of its own. Only a trial centre acts on it: on a real centre the fragment (already taken
+// off the address) is ignored, so a crafted link never starts a sign-in there.
+export const TrialLoginGate = ({ username: fragmentUsername, children }: TrialLoginGateProps) => {
   const { t } = useTranslation()
+  const username = useCentre().trial === null ? null : fragmentUsername
   const auth = useAuth()
   const { signInAs } = useAuthActions()
   const { enqueueSnackbar } = useSnackbar()

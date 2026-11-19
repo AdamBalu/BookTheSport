@@ -5,7 +5,7 @@ import * as Sentry from '@sentry/react'
 import { DEFAULT_FONT_PAIR } from 'src/app/fontPairs'
 import { ShellProviders } from 'src/app/providers'
 import { createAppTheme } from 'src/app/theme'
-import { takeTrialLogin } from 'src/auth/trialLogin'
+import { scrubTrialLogin, takeTrialLogin } from 'src/auth/trialLogin'
 import { boot } from 'src/centre/boot'
 import { BootFallbackView } from 'src/centre/BootFallbackView'
 import { waitForFonts } from 'src/centre/waitForFonts'
@@ -19,12 +19,16 @@ import type { i18n as I18n } from 'i18next'
 
 import 'src/app/fonts'
 
+// Before Sentry starts, so neither its page-load trace nor a breadcrumb ever sees the trial username.
+const trialLogin = takeTrialLogin()
+
 if (env.SENTRY_DSN) {
   Sentry.init({
     dsn: env.SENTRY_DSN,
     environment: env.SENTRY_ENVIRONMENT,
     integrations: [Sentry.browserTracingIntegration()],
     tracesSampleRate: 0.1,
+    beforeBreadcrumb: scrubTrialLogin,
   })
 }
 
@@ -60,8 +64,6 @@ if (window.location.hostname === env.PLATFORM_HOST) {
     renderLoadFailure(error, theme, i18n)
   }
 } else {
-  // Before the router is loaded, so it never sees the username.
-  const trialLogin = takeTrialLogin()
   const { context, language, i18n, theme, fontPair } = boot()
   document.documentElement.lang = language
   if (context.kind === 'ok' || context.kind === 'suspended') document.title = context.centre.name
