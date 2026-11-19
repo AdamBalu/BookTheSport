@@ -21,6 +21,11 @@ export interface ActorContext {
    * Null for everyone else; a staff member who is also a platform admin is staff.
    */
   support: SupportAccess | null
+  /**
+   * Trial design §3.2: the admin of a live self-service trial, let onto its staff routes without OTP (`twoFactor` stays
+   * false). Set only when true, so audit can tell a trial admin from staff.
+   */
+  trial?: true
 }
 
 interface ActorClsStore extends ClsStore {

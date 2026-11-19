@@ -58,12 +58,15 @@ module.exports = {
     {
       name: 'core-not-to-domain',
       comment:
-        'platform-foundation design: the cross-cutting core (tenancy, throttling, prisma, auth, config, logging, common, utils) never depends on a domain module; domain modules depend on the core.',
+        'platform-foundation design: the cross-cutting core (tenancy, throttling, prisma, auth, config, logging, common, utils) never depends on a domain module; domain modules depend on the core. Trial design §3.2, §7: AccessGuard asks the trial access port, which imports only the core.',
       severity: 'error',
       from: { path: '^src/(tenancy|throttling|prisma|auth|config|logging|common|utils)/' },
       to: {
         path: '^src/',
-        pathNot: '^src/(tenancy|throttling|prisma|auth|config|logging|common|utils|health|api|apis)/',
+        pathNot: [
+          '^src/(tenancy|throttling|prisma|auth|config|logging|common|utils|health|api|apis)/',
+          '^src/platform/trials/trial-access\\.port\\.ts$',
+        ],
       },
     },
     {
@@ -172,10 +175,21 @@ module.exports = {
     {
       name: 'platform-module-leaf',
       comment:
-        'platform-administration design §3: the platform module is a leaf; outside src/platform/ only AppModule, cron jobs and the import tool (data migration plan P14, through import-platform-surface) import it.',
+        'platform-administration design §3: the platform module is a leaf; outside src/platform/ only AppModule, cron jobs and the import tool (data migration plan P14, through import-platform-surface) import it. The two ports are the exceptions: what is live (centre modules design §5) and the trial access (trial design §7).',
       severity: 'error',
       from: { path: '^src/(?!platform/|app\\.module\\.ts$|cron/|import/)' },
-      to: { path: '^src/platform/', pathNot: '^src/platform/centres/module-live\\.port\\.ts$' },
+      to: {
+        path: '^src/platform/',
+        pathNot: ['^src/platform/centres/module-live\\.port\\.ts$', '^src/platform/trials/trial-access\\.port\\.ts$'],
+      },
+    },
+    {
+      name: 'trials-public-surface',
+      comment:
+        'trial design §7: outside src/platform/trials/ only the module and the access port are reachable; the port answers what AccessGuard, StaffService, the reconcile and the restrictions ask ("is this an exempt trial admin", "is this a trial centre").',
+      severity: 'error',
+      from: { path: '^src/(?!platform/trials/)' },
+      to: { path: '^src/platform/trials/(?!trials\\.module\\.ts$|trial-access\\.port\\.ts$)' },
     },
     {
       name: 'module-live-sources-only',
@@ -658,13 +672,13 @@ module.exports = {
     {
       name: 'import-platform-surface',
       comment:
-        'data migration plan P6, P14: of the platform module the tool reaches only its client, the snapshot core and what is live per module (centre modules design §12), never the routes, the boot sweep or the console services.',
+        'data migration plan P6, P14: of the platform module the tool reaches only its client, the snapshot core, what is live per module (centre modules design §12) and the trial access port (trial design §7: no import into a trial, no golive), never the routes, the boot sweep or the console services.',
       severity: 'error',
       from: { path: '^src/import/' },
       to: {
         path: '^src/platform/',
         pathNot:
-          '^src/platform/(db/|centres/module-live\\.(module|port|reader)\\.ts$|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|catalog|data-job\\.runner|store/filesystem\\.driver)\\.ts$)',
+          '^src/platform/(db/|centres/module-live\\.(module|port|reader)\\.ts$|trials/trial-access\\.port\\.ts$|snapshots/(snapshot-core\\.module|snapshot\\.service|restore\\.service|archive|catalog|data-job\\.runner|store/filesystem\\.driver)\\.ts$)',
       },
     },
     {

@@ -6,6 +6,7 @@ import { DocumentsModule } from '../../documents/documents.module'
 import { LoggingModule } from '../../logging/logging.module'
 import { ModuleLiveModule } from '../../platform/centres/module-live.module'
 import { SnapshotCoreModule } from '../../platform/snapshots/snapshot-core.module'
+import { TrialAccessPort } from '../../platform/trials/trial-access.port'
 import { clsRootModule } from '../../prisma/cls-root'
 import { PrismaModule } from '../../prisma/prisma.module'
 import { ImportAudit } from '../audit/import-audit'
@@ -58,6 +59,7 @@ import { ImportCliTask } from './import-cli.task'
     GoliveService,
     PreliveService,
     ImportCliTask,
+    TrialAccessPort,
   ],
 })
 export class ImportCliModule {}

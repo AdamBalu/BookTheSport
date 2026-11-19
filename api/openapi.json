@@ -16569,7 +16569,9 @@
           "MODULE_LIVE",
           "MODULE_NEEDS",
           "MODULE_CORE_REQUIRED",
-          "ENTRY_NOT_UNDOABLE"
+          "ENTRY_NOT_UNDOABLE",
+          "TRIAL_RESTRICTED",
+          "TRIAL_ACCOUNT_ELSEWHERE"
         ]
       },
       "ErrorDto": {

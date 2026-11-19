@@ -6,6 +6,7 @@ import { defaultBookingRows } from '../../booking/rules/default-booking-rules'
 import { defaultGroupRow } from '../../pricing/customer-groups/default-group'
 import { defaultNumberSeriesRows, localYearOf } from '../../sales/billing/default-number-series'
 import { PlatformTx } from '../db/platform-db.service'
+import { TrialAccessPort } from '../trials/trial-access.port'
 import { CENTRE_SELECT, PlatformCentre } from './platform-centre.mapper'
 
 /** A self-service trial centre (PLT-5, trial design §1.2): anonymous, deleted after `trialExpiresAt`. */
@@ -34,7 +35,10 @@ const auditedCentre = (centre: PlatformCentre): Record<string, unknown> => ({
  */
 @Injectable()
 export class CentreFactory {
-  constructor(private readonly audit: AuditService) {}
+  constructor(
+    private readonly audit: AuditService,
+    private readonly trials: TrialAccessPort,
+  ) {}
 
   async create(
     tx: PlatformTx,
@@ -42,6 +46,8 @@ export class CentreFactory {
     actorId: string,
     trial?: TrialCentreTerms,
   ): Promise<PlatformCentre> {
+    // Trial design §6 S5: a trial lives on its random `trial-…` host only, never on a domain of the visitor's choosing.
+    if (trial && typeof data.customDomain === 'string') this.trials.assertNotTrial(trial)
     const created = await tx.centre.create({ data: { ...data, ...trial }, select: CENTRE_SELECT })
     // Pricing invariant (pricing design §3): every centre has its default group, created with it.
     await tx.customerGroup.create({

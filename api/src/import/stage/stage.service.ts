@@ -4,6 +4,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { CentreStatus, ImportSystem, Prisma } from '../../../generated/prisma'
+import { TrialAccessPort } from '../../platform/trials/trial-access.port'
 import { ImportAudit } from '../audit/import-audit'
 import { readInstant } from '../check/instants'
 import { ImportDb } from '../db/import-db.service'
@@ -78,16 +79,19 @@ export class StageService {
     private readonly audit: ImportAudit,
     private readonly files: ImportFileStore,
     private readonly writer: StagingWriter,
+    private readonly trials: TrialAccessPort,
   ) {}
 
   async run(input: StageInput): Promise<StageResult> {
     const centre = await this.db.platform((tx) =>
       tx.centre.findFirst({
         where: { slug: input.centreSlug, deletedAt: null },
-        select: { id: true, slug: true, timezone: true },
+        select: { id: true, slug: true, timezone: true, kind: true },
       }),
     )
     if (!centre) throw new ImportRefusal('CENTRE_NOT_FOUND', 'No centre has this slug.')
+    // Trial design §6 S1: a trial takes no import, so nothing of a real centre's people ever lands in one.
+    if (this.trials.isTrial(centre)) throw new ImportRefusal('TRIAL_RESTRICTED', 'A trial centre takes no import.')
     const grant = await this.db.step(centre.id, (tx) => this.grants.assertLive(tx, centre.id, input.grantId))
     await this.assertNotOpen(centre.id)
     const folder = await this.checkFolder(input.dir, centre.timezone)

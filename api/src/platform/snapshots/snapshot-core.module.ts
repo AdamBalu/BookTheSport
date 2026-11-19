@@ -10,6 +10,7 @@ import { TestMoneyWalkModule } from '../../payments/gateway-account/test-money-w
 import { TenancyModule } from '../../tenancy/tenancy.module'
 import { PlatformDbModule } from '../db/platform-db.module'
 import { PlatformActor } from '../platform-actor.service'
+import { TrialAccessPort } from '../trials/trial-access.port'
 import { DataJobRunner } from './data-job.runner'
 import { RestoreService } from './restore.service'
 import { SNAPSHOT_STORE_PROVIDER, SnapshotService } from './snapshot.service'
@@ -31,7 +32,15 @@ import { SnapshotsMapper } from './snapshots.mapper'
     TenancyModule,
     TestMoneyWalkModule,
   ],
-  providers: [DataJobRunner, PlatformActor, RestoreService, SNAPSHOT_STORE_PROVIDER, SnapshotService, SnapshotsMapper],
+  providers: [
+    DataJobRunner,
+    PlatformActor,
+    RestoreService,
+    SNAPSHOT_STORE_PROVIDER,
+    SnapshotService,
+    SnapshotsMapper,
+    TrialAccessPort,
+  ],
   exports: [DataJobRunner, PlatformActor, RestoreService, SnapshotService],
 })
 export class SnapshotCoreModule {}

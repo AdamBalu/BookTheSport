@@ -267,6 +267,9 @@ export enum ErrorCodeEnum {
   MODULE_CORE_REQUIRED = 'MODULE_CORE_REQUIRED',
   // centre modules design §6.3: details = `day_over` or `undone`.
   ENTRY_NOT_UNDOABLE = 'ENTRY_NOT_UNDOABLE',
+  // self-service trial (design §3.2, §1.4): what a trial centre cannot do, and a trial account outside its trial.
+  TRIAL_RESTRICTED = 'TRIAL_RESTRICTED',
+  TRIAL_ACCOUNT_ELSEWHERE = 'TRIAL_ACCOUNT_ELSEWHERE',
 }
 
 export class ErrorDto {

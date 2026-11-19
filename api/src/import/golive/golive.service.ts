@@ -13,6 +13,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { ModuleLiveItem } from '../../platform/centres/module-live.port'
 import { ModuleLiveReader } from '../../platform/centres/module-live.reader'
 import { assertErasuresReapplied, assertNoRunningRestore } from '../../platform/snapshots/data-job.runner'
+import { TrialAccessPort } from '../../platform/trials/trial-access.port'
 import { CentreModuleEnum, MODULE_COLUMNS_SELECT, moduleSetOf, modulesOffOf } from '../../tenancy/centre-modules'
 import { ImportAudit } from '../audit/import-audit'
 import { ImportDb, TenantTx } from '../db/import-db.service'
@@ -51,13 +52,16 @@ export class GoliveService {
     private readonly db: ImportDb,
     private readonly audit: ImportAudit,
     private readonly moduleLive: ModuleLiveReader,
+    private readonly trials: TrialAccessPort,
   ) {}
 
   async run(input: GoliveInput): Promise<GoliveResult> {
     const centre = await this.db.platform((tx) =>
-      tx.centre.findUnique({ where: { slug: input.centreSlug }, select: { id: true, timezone: true } }),
+      tx.centre.findUnique({ where: { slug: input.centreSlug }, select: { id: true, timezone: true, kind: true } }),
     )
     if (!centre) throw new ImportRefusal('CENTRE_NOT_FOUND', 'No centre has this slug.')
+    // Trial design §1.4 S6: a trial never goes live (ADR-0126: there is no way back).
+    if (this.trials.isTrial(centre)) throw new ImportRefusal('TRIAL_RESTRICTED', 'A trial centre cannot go live.')
     // Its own tenant step, which can't sit inside the platform step below. All eight, so a switch in between is still seen.
     const live = await this.moduleLive.everyModuleLiveOf(centre.id)
     try {

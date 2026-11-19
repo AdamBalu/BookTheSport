@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { ClsService, ClsStore } from 'nestjs-cls'
 
-import { CentreStatus, Currency } from '../../generated/prisma'
+import { CentreKind, CentreStatus, Currency } from '../../generated/prisma'
 import { CentreModuleSet } from './centre-modules'
 
 /** The centre a request was resolved to (XC-4). Platform data only: no personal data, safe to log. */
@@ -15,6 +15,10 @@ export interface ResolvedCentre {
    * one answers the same, except to its own staff and a platform admin with a live grant (data migration plan P18).
    */
   status: CentreStatus
+  /** `trial` for a self-service trial (PLT-5, trial design §3.2): anonymous, confined, deleted after its expiry. */
+  kind: CentreKind
+  /** Set exactly for a trial (CHECK `centre_trial_expiry`): from then on it answers as suspended. */
+  trialExpiresAt: Date | null
   /**
    * The centre's public web host as this request resolved it, built from validated parts only: `<slug>.<matched base
    * domain>` or the centre's own custom domain (never the raw Host / X-Forwarded-Host, no port). In the dev/test path

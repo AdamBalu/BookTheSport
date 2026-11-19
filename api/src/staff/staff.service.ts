@@ -18,6 +18,7 @@ import { AppException } from '../common/exceptions/app.exception'
 import { AppConfigService } from '../config/app-config.service'
 import { normalizeEmail, UserAccountService } from '../identity/user-account.service'
 import { CustomLogger } from '../logging/logger.service'
+import { TrialAccessPort } from '../platform/trials/trial-access.port'
 import { ExtendedPrismaClient } from '../prisma/prisma.client'
 import { CentreContextStore, ResolvedCentre } from '../tenancy/centre-context.store'
 import { TenantDb } from '../tenancy/tenant-db.service'
@@ -127,6 +128,7 @@ export class StaffService {
     private readonly userAccounts: UserAccountService,
     private readonly mapper: StaffMapper,
     private readonly config: AppConfigService,
+    private readonly trials: TrialAccessPort,
     private readonly logger: CustomLogger,
   ) {}
 
@@ -184,13 +186,17 @@ export class StaffService {
   async invite(centreId: string, input: InviteStaffInput): Promise<StaffMemberDto> {
     const email = normalizeEmail(input.staff.email)
     // Fast path on the mirrored e-mail; the authoritative check is by subject in step 3.
-    const active = await this.tenantDb.run(centreId, (tx) =>
-      tx.staffMember.count({ where: { deactivatedAt: null, deletedAt: null, userAccount: { email } } }),
-    )
+    const active = await this.tenantDb.run(centreId, async (tx) => {
+      // Trial design §3.2: an anonymous trial invites no one (no spam relay through our mail, no staff role).
+      await this.trials.assertNotTrialCentre(tx, centreId)
+      return tx.staffMember.count({ where: { deactivatedAt: null, deletedAt: null, userAccount: { email } } })
+    })
     if (active > 0) throw staffExists()
 
     const { user, isNew } = await this.findOrCreateUser(email, input.staff)
     if (!user.enabled) throw accountDisabled()
+    // Before the role: a trial account never holds `staff`, so Keycloak never asks it for OTP (trial design §3.2).
+    await this.tenantDb.run(centreId, (tx) => this.trials.assertNotTrialAccount(tx, user.id))
     // Untrusted credentials go before the role: an unverified account never holds `staff` with a password or OTP
     // someone else may have set.
     const credentials = isNew ? new Set<string>() : await this.trustedCredentials(user)
@@ -322,6 +328,8 @@ export class StaffService {
   ): Promise<void> {
     const now = new Date()
     const claimed = await this.tenantDb.run(centreId, async (tx) => {
+      // A resend grants `staff` and a reset mails Keycloak's setup: neither for a trial's account (trial design §3.2).
+      await this.trials.assertNotTrialCentre(tx, centreId)
       const member = await tx.staffMember.findUniqueOrThrow({
         where: { centreId_id: { centreId, id: staffMemberId }, deactivatedAt: null, deletedAt: null },
         include: WITH_ACCOUNT,
