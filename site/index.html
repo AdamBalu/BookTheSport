@@ -111,6 +111,7 @@
                 <span class="bl" aria-hidden="true"><span class="bl-word bl-1"><span>Book</span></span><span class="bl-word bl-2"><span><span class="bl-the">the</span></span></span><span class="bl-word bl-3"><span>Sport</span></span></span>
               </p>
               <h1 id="hero-title">Rezervace, platby, permanentky a&nbsp;check&#8209;in v&nbsp;jednom systému.</h1>
+              <a class="button button-primary button-big hero-try" href="#vyzkouset" data-trial-cta hidden>Vyzkoušet zdarma</a>
             </div>
 
           <ul class="promise" aria-label="Rezervace jednoduše, rychle a bezpečně">
@@ -478,6 +479,67 @@
         </div>
       </section>
 
+      <section class="section trial" id="vyzkouset" aria-labelledby="vyzkouset-title" data-trial data-trial-api="https://platform.bookthesport.com/api" hidden>
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="vyzkouset-title">Zkušební centrum zdarma</h2>
+            <p>Stačí název centra. Za chvíli máte vlastní centrum s&nbsp;ukázkovými sporty, kurty, ceníky a&nbsp;rezervacemi a&nbsp;vyzkoušíte si v&nbsp;něm recepci, nastavení i&nbsp;rezervaci jako zákazník. Nechceme e-mail ani platbu.</p>
+          </div>
+          <div class="trial-body">
+            <p class="trial-return" data-trial-return hidden>
+              <span>Vaše zkušební centrum:</span>
+              <a data-trial-return-open target="_blank" rel="noopener">Otevřít</a>
+              <span aria-hidden="true">·</span>
+              <button class="link-button" type="button" aria-expanded="false" aria-controls="trial-ready" data-trial-return-toggle>přihlašovací údaje</button>
+              <button class="link-button trial-new" type="button" data-trial-new hidden>vytvořit nové</button>
+            </p>
+            <form class="trial-form" data-trial-form novalidate hidden>
+              <label for="trial-name">Název vašeho centra</label>
+              <div class="trial-row">
+                <input class="trial-input" id="trial-name" name="centreName" type="text" required minlength="2" maxlength="80" autocomplete="organization" aria-describedby="trial-error trial-note" />
+                <button class="button button-primary" type="submit" data-trial-submit><span class="button-label">Vytvořit zkušební centrum</span></button>
+              </div>
+              <div class="trial-hp" aria-hidden="true">
+                <label for="trial-website">Web</label>
+                <input id="trial-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+              </div>
+              <div class="trial-turnstile" data-trial-turnstile></div>
+              <p class="trial-error" id="trial-error" data-trial-error role="alert" hidden></p>
+              <p class="trial-note" id="trial-note">14 dní, pak se centrum i&nbsp;data smažou.</p>
+            </form>
+            <p class="trial-preparing" data-trial-preparing role="status" hidden><span data-trial-loader></span><span>Připravujeme vaše centrum…</span></p>
+            <p class="trial-error" data-trial-ready-error role="alert" hidden></p>
+            <div class="trial-ready" id="trial-ready" data-trial-ready hidden>
+              <dl class="trial-creds">
+                <div class="trial-cred">
+                  <dt>Uživatelské jméno</dt>
+                  <dd>
+                    <span class="trial-value" data-trial-username></span>
+                    <button class="button button-quiet button-small" type="button" data-trial-copy="username" aria-label="Kopírovat uživatelské jméno">Kopírovat</button>
+                  </dd>
+                </div>
+                <div class="trial-cred">
+                  <dt>Heslo</dt>
+                  <dd>
+                    <span class="trial-value" data-trial-password></span>
+                    <button class="button button-quiet button-small" type="button" data-trial-copy="password" aria-label="Kopírovat heslo">Kopírovat</button>
+                  </dd>
+                </div>
+              </dl>
+              <p class="visually-hidden" data-trial-live aria-live="polite"></p>
+              <p class="trial-warn">Uložte si heslo — poslat vám ho nemůžeme, nemáme váš e-mail.</p>
+              <a class="button button-primary button-big" data-trial-open target="_blank" rel="noopener" aria-disabled="true">Otevřít moje centrum</a>
+              <p class="trial-expiry">Platí do <strong data-trial-expires></strong>. 14 dní, pak se centrum i&nbsp;data smažou.</p>
+            </div>
+            <form class="visually-hidden" data-trial-save action="about:blank" method="post" target="trial-save-frame" aria-hidden="true">
+              <input name="username" type="text" autocomplete="username" tabindex="-1" />
+              <input name="password" type="password" autocomplete="new-password" tabindex="-1" />
+            </form>
+            <iframe class="visually-hidden" name="trial-save-frame" title="" tabindex="-1" aria-hidden="true"></iframe>
+          </div>
+        </div>
+      </section>
+
       <section class="contact" id="ukazka" aria-labelledby="ukazka-title">
         <div class="wrap">
           <h2 id="ukazka-title">Domluvit ukázku</h2>
@@ -499,7 +561,19 @@
     <script type="application/json" id="site-strings">
       {
         "toDark": "Přepnout na tmavý vzhled",
-        "toLight": "Přepnout na světlý vzhled"
+        "toLight": "Přepnout na světlý vzhled",
+        "trialCopied": "Zkopírováno",
+        "trialCopyFailed": "Označte a zkopírujte ručně",
+        "trialName": "Název musí mít 2 až 80 znaků.",
+        "trialChallenge": "Ověření se nepovedlo, zkuste to znovu.",
+        "trialLimitClient": "Z tohoto připojení dnes už další zkušební centrum nevytvoříte.",
+        "trialClosed": "Nové zkušební centrum teď vytvořit nejde. Napište nám na {mail}.",
+        "trialRateLimited": "Příliš mnoho pokusů za sebou. Zkuste to za minutu.",
+        "trialUnavailable": "Teď to nejde, zkuste to prosím za chvíli.",
+        "trialNetwork": "Nepodařilo se spojit se serverem. Zkontrolujte připojení a zkuste to znovu.",
+        "trialFailed": "Centrum se nepodařilo připravit. Zkuste to znovu.",
+        "trialSlow": "Příprava trvá déle než obvykle. Zkuste centrum otevřít za minutu.",
+        "trialReady": "Centrum je připravené."
       }
     </script>
     <script src="assets/site.js" defer></script>
