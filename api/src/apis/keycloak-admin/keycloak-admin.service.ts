@@ -93,7 +93,7 @@ export class KeycloakAdminService {
   }
 
   /**
-   * Trial design §3.1: an enabled, verified account with a permanent password, no required action and no realm role
+   * Trial design §3.1: a disabled, verified account with a permanent password, no required action and no realm role
    * (`KeycloakAdminMapper.createTrialKeycloakUserRepresentation`). The new user's id; null when the e-mail is taken
    * (409). The password travels in the request body only, which is never logged.
    */
@@ -105,6 +105,21 @@ export class KeycloakAdminService {
     )
     if (res.status === CONFLICT) return null
     return this.createdUserId('createTrialUser', res)
+  }
+
+  /**
+   * Trial design §1.3 step 7: lets a disabled user sign in. The representation is sent back as read with `enabled` set,
+   * so the realm's user profile (names, locale) keeps every attribute; a `PUT` replaces the user.
+   */
+  async enableUser(userId: string): Promise<void> {
+    const url = `/users/${encodeURIComponent(userId)}`
+    const { data } = await this.call<Record<string, unknown>>(
+      'enableUser',
+      { method: 'get', url },
+      { notFoundMessage: USER_NOT_FOUND },
+    )
+    if (data.enabled === true) return
+    await this.call<unknown>('enableUser', { method: 'put', url, data: { ...data, enabled: true } })
   }
 
   /** The id of a user `POST /users` created, read from the `Location` header. */

@@ -110,7 +110,7 @@ export class MeService {
     const accountId = await this.accounts.sync(this.txHost.tx, user)
     const account = await this.txHost.tx.userAccount.findUniqueOrThrow({ where: { id: accountId } })
     // Trial design §3.2 S3: a trial account's first `me` anywhere but its trial goes no further.
-    this.trials.assertMayActAt(account.trialCentreId, this.centre().id)
+    this.trials.assertMayActAt(account.trialCentreId, user, this.centre().id)
     const profile = await this.findOwnProfile(accountId)
     if (profile) await this.syncProfileEmail(profile, user, accountId)
     if (profile) await this.recordActivity(profile)
@@ -139,7 +139,7 @@ export class MeService {
     const accountId = await this.accounts.sync(this.txHost.tx, user)
     const centre = this.centre()
     // Trial design §3.2 S3: neither a claim nor a new profile for a trial account outside its trial.
-    this.trials.assertMayActAt(await this.trials.trialCentreOf(this.txHost.tx, user.id), centre.id)
+    this.trials.assertMayActAt(await this.trials.trialCentreOf(this.txHost.tx, user.id), user, centre.id)
     if (await this.findOwnProfile(accountId)) throw profileExists()
     const phone =
       body.phone === null

@@ -17,6 +17,7 @@ import { IMPORT_STATUS_SETTLE_MS } from '../../../src/import/revert/revert.servi
 import { StageService } from '../../../src/import/stage/stage.service'
 import { GATEWAY_MODE_PATH, GATEWAY_MODE_PREVIEW_PATH, PAYMENT_GATEWAY_PATH } from '../../../src/payments/config'
 import { CentreFactory } from '../../../src/platform/centres/centre-factory'
+import { CENTRES_PATH, REACTIVATE_PATH } from '../../../src/platform/centres/config'
 import { PlatformCentre, PlatformCentreMapper } from '../../../src/platform/centres/platform-centre.mapper'
 import { PLATFORM_TAG } from '../../../src/platform/config'
 import { PlatformCronModule } from '../../../src/platform/cron/platform-cron.module'
@@ -301,6 +302,34 @@ describe('Trial access', () => {
       expect(profiles).toBe(0)
     })
 
+    it('refuses a trial account not yet confined to its trial everywhere, mirrored or not (review HIGH 1)', async () => {
+      // What the 202's credentials were before provisioning step 4: a trial username, no `trialCentreId` yet.
+      const own = await trial()
+      const mirrored = { subject: randomUUID(), email: `pre${String(counter)}@trial.bookthesport.test` }
+      const { id: accountId } = await db.userAccount.create({
+        data: { keycloakSubject: mirrored.subject, email: mirrored.email },
+        select: { id: true },
+      })
+      const unmirrored = { subject: randomUUID(), email: `PRE${String(counter)}x@Trial.BookTheSport.test` }
+      const tokenOf = (identity: { subject: string; email: string }) =>
+        getAuthHeader('test-customer', { ...identity, twoFactor: false })
+
+      for (const slug of ['jih', own.slug]) {
+        for (const identity of [mirrored, unmirrored]) {
+          const me = await api().get(centreUrl(slug, ME)).set(tokenOf(identity))
+          expect({ status: me.status, body: me.body }).toEqual({ status: 403, body: TRIAL_ACCOUNT_ELSEWHERE })
+          const signUp = await api().post(centreUrl(slug, MY_PROFILE)).set(tokenOf(identity)).send(PROFILE_BODY)
+          expect({ status: signUp.status, body: signUp.body }).toEqual({ status: 403, body: TRIAL_ACCOUNT_ELSEWHERE })
+        }
+      }
+      // Nothing was written for them at the real centre: no profile, no account mirror for the unmirrored one.
+      const profiles = await inCentre(db, CENTRE_IDS.jih, (tx) =>
+        tx.customerProfile.count({ where: { centreId: CENTRE_IDS.jih, userAccountId: accountId } }),
+      )
+      expect(profiles).toBe(0)
+      expect(await db.userAccount.count({ where: { keycloakSubject: unmirrored.subject } })).toBe(0)
+    })
+
     it('refuses the trial account at another trial as a customer', async () => {
       const [own, other] = [await trial(), await trial()]
       const res = await api().get(centreUrl(other.slug, ME)).set(trialToken(own))
@@ -411,6 +440,21 @@ describe('Trial access', () => {
         .set({ Host: platformHost, ...platformAdminToken() })
       expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: TRIAL_RESTRICTED })
       expect(await db.centreSnapshot.count({ where: { centreId: t.id } })).toBe(0)
+    })
+
+    it('answers 404 to reactivating a trial the purge has marked, and leaves it suspended (review LOW 3)', async () => {
+      const t = await trial(-4)
+      await db.centre.update({
+        where: { id: t.id },
+        data: { status: CentreStatus.suspended, suspendedAt: daysFromNow(-4), deletedAt: new Date() },
+      })
+      const res = await api()
+        .post(`/${PLATFORM_TAG}/${CENTRES_PATH}/${t.id}/${REACTIVATE_PATH}`)
+        .set({ Host: platformHost, ...platformAdminToken() })
+      expect(res.status).toBe(404)
+      expect(await db.centre.findUniqueOrThrow({ where: { id: t.id }, select: { status: true } })).toEqual({
+        status: CentreStatus.suspended,
+      })
     })
 
     it('answers 413 TRIAL_STORAGE_FULL to an upload past TRIAL_DOCUMENT_QUOTA_MB, and takes one that fits', async () => {

@@ -53,12 +53,15 @@ export interface NewTrialKeycloakUser {
   lastName: string
 }
 
-/** What `POST /users` is sent for a trial account: verified, a permanent password, no required action, no realm role. */
+/**
+ * What `POST /users` is sent for a trial account: verified, a permanent password, no required action, no realm role,
+ * and disabled until its trial is ready (`KeycloakAdminService.enableUser`).
+ */
 export interface KeycloakTrialUserRepresentation {
   username: string
   email: string
   emailVerified: true
-  enabled: true
+  enabled: false
   requiredActions: []
   firstName: string
   lastName: string

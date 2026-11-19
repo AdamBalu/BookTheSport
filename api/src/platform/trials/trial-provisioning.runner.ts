@@ -18,7 +18,10 @@ import { TrialSampleWriter } from './sample/trial-sample-writer'
 import { TrialFailureEnum } from './trials.enum'
 import { TrialsMapper } from './trials.mapper'
 
-/** Trial design §1.3: a signup still provisioning after this long belongs to a process that died. */
+/**
+ * Trial design §1.3: a signup still provisioning this long after its last write (the insert, the Keycloak subject, the
+ * claim) belongs to a process that died. Counted from `updatedAt`, so a signup claimed late is not failed mid-job.
+ */
 const PROVISIONING_DEADLINE_MS = 5 * 60_000
 
 /** The centre admin a trial's visitor is (trial design §3): refunds and exports on, like a console-made first admin. */
@@ -35,7 +38,8 @@ interface Claim {
  * once per replica. A job claims the oldest signup that has its Keycloak account and no centre yet (`FOR UPDATE SKIP
  * LOCKED`, so replicas never take the same one) in the same step that creates its centre, so a claimed row is one
  * whose centre exists. Then, each its own step and never nested: the account mirror, the centre-admin membership, the
- * sample, the web hosts, `ready`. A failure marks the signup `failed` with its code; the purge removes what exists.
+ * sample, the web hosts, the Keycloak account enabled (until then it cannot sign in anywhere), `ready`. A failure marks
+ * the signup `failed` with its code; the purge removes what exists.
  * Every job runs in its own CLS context, never the request's. Logs carry ids and codes only.
  */
 @Injectable()
@@ -85,13 +89,13 @@ export class TrialProvisioningRunner implements BeforeApplicationShutdown {
     while (this.workers.size > 0) await Promise.allSettled([...this.workers])
   }
 
-  /** The boot sweep (trial design §1.3): provisioning rows past the deadline are failed, so no cap counts them. */
+  /** The boot sweep (trial design §1.3): provisioning rows idle past the deadline are failed, so no cap counts them. */
   async sweep(now: Date = new Date()): Promise<number> {
     const { count } = await this.platformDb.run((tx) =>
       tx.trialSignup.updateMany({
         where: {
           status: TrialStatus.provisioning,
-          createdAt: { lt: new Date(now.getTime() - PROVISIONING_DEADLINE_MS) },
+          updatedAt: { lt: new Date(now.getTime() - PROVISIONING_DEADLINE_MS) },
         },
         data: { status: TrialStatus.failed, failureCode: TrialFailureEnum.INTERRUPTED },
       }),
@@ -192,10 +196,16 @@ export class TrialProvisioningRunner implements BeforeApplicationShutdown {
     // Step 6: the trial's hosts as the web client's redirect URIs, so the sign-in can return there.
     const baseDomains = this.config.tenancy.centreBaseDomains.map((domain) => domain.toLowerCase())
     await this.keycloak.registerWebHosts(centreWebHosts(centre, baseDomains))
-    // Step 7.
-    await this.platformDb.run((tx) =>
-      tx.trialSignup.update({ where: { id: signup.id }, data: { status: TrialStatus.ready, readyAt: new Date() } }),
+    // Step 7: only now can the account sign in, confined (`trialCentreId`) and a member of its trial; then `ready`, and
+    // only from `provisioning`: a signup the boot sweep failed meanwhile stays failed, and the purge takes it.
+    await this.keycloak.enable(keycloakSubject)
+    const { count } = await this.platformDb.run((tx) =>
+      tx.trialSignup.updateMany({
+        where: { id: signup.id, status: TrialStatus.provisioning },
+        data: { status: TrialStatus.ready, readyAt: new Date() },
+      }),
     )
+    if (count === 0) throw new Error('The trial signup was no longer provisioning.')
   }
 
   /** True once the signup is marked failed. Never throws: one that cannot even be marked is left to the boot sweep. */

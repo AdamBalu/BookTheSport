@@ -142,6 +142,8 @@ class KeycloakAdminFake {
   revokedRoles: string[] = []
   /** Every `POST /users` body as sent (a trial account's representation, its credentials included). */
   createdUsers: Record<string, unknown>[] = []
+  /** Every `PUT /users/{id}` body as sent. */
+  updatedUsers: Record<string, unknown>[] = []
 
   constructor() {
     this.reset()
@@ -170,6 +172,7 @@ class KeycloakAdminFake {
     this.lostClientWrites = 0
     this.revokedRoles = []
     this.createdUsers = []
+    this.updatedUsers = []
     for (const [username, { subject, email }] of Object.entries(TEST_IDENTITIES) as [
       TestUsername,
       { subject: string; email: string },
@@ -335,6 +338,25 @@ export const keycloakAdminHandlers = [
   http.get(
     `${ADMIN}/users/:id`,
     admin('GET /users/:id', (_request, id) => userOr404(id, (user) => HttpResponse.json(representation(user)))),
+  ),
+
+  http.put(
+    `${ADMIN}/users/:id`,
+    admin('PUT /users/:id', (request, id) =>
+      userOr404(id, async (user) => {
+        const body = (await request.json()) as Record<string, unknown>
+        keycloakAdminFake.updatedUsers.push(body)
+        // Keycloak replaces the user: a PUT that drops the names the realm's profile requires is refused.
+        if (typeof body.firstName !== 'string' || typeof body.lastName !== 'string' || body.email !== user.email) {
+          return HttpResponse.json(
+            { errorMessage: 'error-user-attribute-required' },
+            { status: HttpStatus.BAD_REQUEST },
+          )
+        }
+        if (typeof body.enabled === 'boolean') user.enabled = body.enabled
+        return new HttpResponse(null, { status: HttpStatus.NO_CONTENT })
+      }),
+    ),
   ),
 
   http.delete(

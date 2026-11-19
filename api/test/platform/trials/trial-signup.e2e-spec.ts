@@ -8,6 +8,7 @@ import { AppConfigService } from '../../../src/config/app-config.service'
 import { ConfigSchema } from '../../../src/config/schema'
 import { HEALTH_PATH } from '../../../src/health/health.controller'
 import { CustomLogger, LogRecord } from '../../../src/logging/logger.service'
+import { PlatformDb } from '../../../src/platform/db/platform-db.service'
 import { TRIAL_CONFIG_PATH, TRIAL_TOKEN_HEADER, TRIALS_TAG } from '../../../src/platform/trials/config'
 import { TrialProvisioningRunner } from '../../../src/platform/trials/trial-provisioning.runner'
 import { ExtendedPrismaClient } from '../../../src/prisma/prisma.client'
@@ -86,7 +87,7 @@ describe('TrialsController', () => {
     return res.body as Created
   }
   const provisioned = () => app.get(TrialProvisioningRunner).idle()
-  const otherClients = (count: number, data: { status: TrialStatus; createdAt: Date }) =>
+  const otherClients = (count: number, data: { status: TrialStatus; createdAt: Date; updatedAt?: Date }) =>
     db.trialSignup.createMany({
       data: Array.from({ length: count }, (_, i) => ({
         clientHash: randomBytes(32),
@@ -132,7 +133,7 @@ describe('TrialsController', () => {
           username: created.username,
           email: created.username,
           emailVerified: true,
-          enabled: true,
+          enabled: false,
           requiredActions: [],
           firstName: 'Správce',
           lastName: 'centra',
@@ -205,6 +206,16 @@ describe('TrialsController', () => {
       ])
       // The sample writer ran (its own spec covers the content): the trial has bookings.
       expect(await db.booking.count({ where: { centreId: centre.id } })).toBeGreaterThan(0)
+      // Step 7: only now may the account sign in; the user is sent back whole, its locale kept.
+      expect(keycloakAdminFake.users.get(signup.keycloakSubject ?? '')?.enabled).toBe(true)
+      expect(keycloakAdminFake.updatedUsers).toEqual([
+        expect.objectContaining({
+          id: signup.keycloakSubject,
+          email: created.username,
+          enabled: true,
+          attributes: { locale: ['cs'] },
+        }),
+      ])
       // Step 6: the web client may return to the trial's host after sign-in.
       const web = Object.values(keycloakAdminFake.clients).find((client) => client.clientId === 'test-web')
       expect(web?.redirectUris).toContain(`http://trial-${token}.${TEST_BASE_DOMAIN}/*`)
@@ -229,6 +240,97 @@ describe('TrialsController', () => {
         { name: 'Sportcentrum Druhé', accounts: [{ email: second.username }] },
       ])
     }, 90_000)
+
+    it('keeps the account disabled until it is confined to its trial and a member there (review HIGH 1)', async () => {
+      let release = (): void => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let reached = (): void => undefined
+      const atEnable = new Promise<void>((resolve) => {
+        reached = resolve
+      })
+      const seen: unknown[] = []
+      keycloakAdminFake.beforeCall = async (operation, userId) => {
+        if (operation !== 'GET /users/:id' || userId === undefined) return
+        const account = await db.userAccount.findUnique({ where: { keycloakSubject: userId } })
+        const signup = await db.trialSignup.findFirstOrThrow({ where: { keycloakSubject: userId } })
+        seen.push({
+          enabled: keycloakAdminFake.users.get(userId)?.enabled,
+          confined: account !== null && account.trialCentreId !== null && account.trialCentreId === signup.centreId,
+          members: await db.staffMember.count({ where: { userAccountId: account?.id ?? randomUUID() } }),
+          status: signup.status,
+        })
+        reached()
+        await gate
+      }
+
+      const created = await started()
+      const { keycloakSubject } = await db.trialSignup.findUniqueOrThrow({ where: { id: created.trialId } })
+      const subject = keycloakSubject ?? ''
+      // Right after the 202 the credentials sign in nowhere: Keycloak refuses a disabled user's password.
+      expect(keycloakAdminFake.users.get(subject)?.enabled).toBe(false)
+      await atEnable
+      expect(seen).toEqual([{ enabled: false, confined: true, members: 1, status: TrialStatus.provisioning }])
+      await poll(created.trialId, created.statusToken).expect(200, {
+        status: 'provisioning',
+        url: created.url,
+        expiresAt: created.expiresAt,
+      })
+      expect(keycloakAdminFake.users.get(subject)?.enabled).toBe(false)
+
+      release()
+      await provisioned()
+      expect(keycloakAdminFake.users.get(subject)?.enabled).toBe(true)
+      await poll(created.trialId, created.statusToken).expect(200, {
+        status: 'ready',
+        url: created.url,
+        expiresAt: created.expiresAt,
+      })
+    }, 60_000)
+
+    it('creates exactly TRIAL_MAX_PER_CLIENT_DAY trials from a burst of one client (review MEDIUM 3)', async () => {
+      const answers = await Promise.all(Array.from({ length: 6 }, () => start()))
+      expect(answers.map((res) => res.status).sort()).toEqual([202, 202, 202, 429, 429, 429])
+      for (const res of answers.filter((answer) => answer.status === 429))
+        expect((res.body as { code: string }).code).toBe('TRIAL_LIMIT_CLIENT')
+      expect(await db.trialSignup.count()).toBe(3)
+      expect(keycloakAdminFake.createdUsers).toHaveLength(3)
+      await provisioned()
+    }, 90_000)
+
+    it('creates exactly one trial from two at once with one active place left (review MEDIUM 3)', async () => {
+      await otherClients(299, { status: TrialStatus.ready, createdAt: new Date(Date.now() - 2 * 3_600_000) })
+      const answers = await Promise.all([start(), start()])
+      expect(answers.map((res) => res.status).sort()).toEqual([202, 429])
+      expect(answers.find((res) => res.status === 429)?.body).toEqual({
+        statusCode: 429,
+        code: 'TRIAL_CAPACITY_REACHED',
+        message: 'No more trials can start at the moment.',
+      })
+      expect(await db.trialSignup.count()).toBe(300)
+      await provisioned()
+    }, 60_000)
+
+    it('deletes the account again and fails the signup when its subject cannot be saved (review MEDIUM 2)', async () => {
+      const platformDb = app.get(PlatformDb)
+      const run = platformDb.run.bind(platformDb)
+      let calls = 0
+      jest.spyOn(platformDb, 'run').mockImplementation((...args: Parameters<typeof run>) => {
+        calls += 1
+        // The first step reserves the row; the second records the subject, and fails here.
+        if (calls === 2) return Promise.reject(new Error('connection lost'))
+        return run(...args)
+      })
+
+      await start().expect(503, { statusCode: 503, code: 'IDENTITY_UNAVAILABLE', message: 'Service unavailable.' })
+
+      expect(keycloakAdminFake.createdUsers).toHaveLength(1)
+      expect(keycloakAdminFake.findByEmail(String(keycloakAdminFake.createdUsers[0]?.email))).toBeUndefined()
+      expect(
+        await db.trialSignup.findMany({ select: { status: true, failureCode: true, keycloakSubject: true } }),
+      ).toEqual([{ status: TrialStatus.failed, failureCode: 'PROVISIONING_FAILED', keycloakSubject: null }])
+    })
 
     it('refuses an empty body, an unknown field and a bad name with 400, and creates nothing', async () => {
       const empty = await start({}).expect(400)
@@ -364,11 +466,29 @@ describe('TrialsController', () => {
       })
     }, 60_000)
 
-    it('the boot sweep fails provisioning rows older than five minutes and leaves younger ones', async () => {
+    it('stays failed when the boot sweep failed it during the last step, never ready (review MEDIUM 1)', async () => {
+      keycloakAdminFake.beforeCall = async (operation) => {
+        if (operation !== 'PUT /users/:id') return
+        await db.trialSignup.updateMany({ data: { status: TrialStatus.failed, failureCode: 'INTERRUPTED' } })
+      }
+      const created = await started()
+      await provisioned()
+      expect(
+        await db.trialSignup.findUniqueOrThrow({
+          where: { id: created.trialId },
+          select: { status: true, failureCode: true, readyAt: true },
+        }),
+      ).toEqual({ status: TrialStatus.failed, failureCode: 'INTERRUPTED', readyAt: null })
+    }, 60_000)
+
+    it('the boot sweep fails provisioning rows idle for five minutes, counted from the last write', async () => {
       const id = (await started()).trialId
       await provisioned()
-      await otherClients(1, { status: TrialStatus.provisioning, createdAt: new Date(Date.now() - 6 * 60_000) })
-      await otherClients(1, { status: TrialStatus.provisioning, createdAt: new Date(Date.now() - 60_000) })
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+      await otherClients(1, { status: TrialStatus.provisioning, createdAt: minutesAgo(7), updatedAt: minutesAgo(6) })
+      await otherClients(1, { status: TrialStatus.provisioning, createdAt: minutesAgo(1), updatedAt: minutesAgo(1) })
+      // Claimed late: started long ago, but its job wrote a minute ago.
+      await otherClients(1, { status: TrialStatus.provisioning, createdAt: minutesAgo(10), updatedAt: minutesAgo(1) })
       expect(await app.get(TrialProvisioningRunner).sweep()).toBe(1)
       const rows = await db.trialSignup.findMany({
         where: { id: { not: id } },
@@ -376,6 +496,7 @@ describe('TrialsController', () => {
         orderBy: { createdAt: 'asc' },
       })
       expect(rows).toEqual([
+        { status: TrialStatus.provisioning, failureCode: null },
         { status: TrialStatus.failed, failureCode: 'INTERRUPTED' },
         { status: TrialStatus.provisioning, failureCode: null },
       ])

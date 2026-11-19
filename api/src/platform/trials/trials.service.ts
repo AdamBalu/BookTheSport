@@ -11,6 +11,7 @@ import { AppException } from '../../common/exceptions/app.exception'
 import { AppConfigService } from '../../config/app-config.service'
 import { CustomLogger } from '../../logging/logger.service'
 import { PlatformDb, PlatformTx } from '../db/platform-db.service'
+import { scrubbedError } from '../snapshots/data-job.runner'
 import { TRIAL_CHALLENGE_ACTION } from './config'
 import {
   clientHashOf,
@@ -22,6 +23,7 @@ import {
 } from './trial-credentials'
 import { TrialProvisioningRunner } from './trial-provisioning.runner'
 import { CreateTrialDto, TrialCreatedDto, TrialSignupConfigDto, TrialStatusDto } from './trials.dto'
+import { TrialFailureEnum } from './trials.enum'
 import { TrialExtra, TrialSecrets, TrialsMapper } from './trials.mapper'
 
 /** Trial design §2.5: the caps' check and the signup's insert are one step under this lock, so they never overshoot. */
@@ -63,7 +65,8 @@ export class TrialsService {
 
   /**
    * Trial design §1.3 steps 1–2: the kill switch, the honeypot, the challenge, then the caps and the row in one step,
-   * then the account in Keycloak. 202 with the credentials; the runner prepares the centre meanwhile.
+   * then the account in Keycloak, disabled until the runner has prepared the centre and confined the account to it (S3).
+   * 202 with the credentials, which open nothing until the poll answers `ready`.
    */
   async create(dto: CreateTrialDto, ip: string): Promise<TrialCreatedDto> {
     const trials = this.config.trials
@@ -104,9 +107,7 @@ export class TrialsService {
       if (err instanceof AppException) throw err
       throw unavailable(ErrorCodeEnum.IDENTITY_UNAVAILABLE)
     }
-    await this.platformDb.run((tx) =>
-      tx.trialSignup.update({ where: { id: signup.id }, data: { keycloakSubject: subject } }),
-    )
+    await this.recordSubject(signup.id, subject)
     this.logger.log({ message: 'Trial signup created', code: 'TRIAL_CREATED', trialId: signup.id })
     this.runner.kick()
     return this.mapper.mapTrialCreatedToDto(signup, { statusToken, username, password }, this.extra())
@@ -183,6 +184,36 @@ export class TrialsService {
       if (taken === 0) return slugToken
     }
     throw new Error('No free trial slug token was drawn.')
+  }
+
+  /**
+   * The new account on its signup. When that cannot be saved, the account is deleted again (best effort: no signup row
+   * would lead the purge to it by subject) and the signup is marked failed, else the boot sweep fails it; the purge of a
+   * failed signup also finds a left account by its username, which the slug token derives.
+   */
+  private async recordSubject(trialId: string, subject: string): Promise<void> {
+    try {
+      await this.platformDb.run((tx) =>
+        tx.trialSignup.update({ where: { id: trialId }, data: { keycloakSubject: subject } }),
+      )
+    } catch (err: unknown) {
+      this.logger.errorWithCapture(
+        { message: 'Trial account not recorded', code: 'TRIAL_FAILED', trialId },
+        scrubbedError(err),
+      )
+      await this.keycloak.deleteCreated(subject).catch(() => {
+        this.logger.warn({ message: 'A trial account may be left', code: 'TRIAL_ACCOUNT_LEFT', trialId })
+      })
+      await this.platformDb
+        .run((tx) =>
+          tx.trialSignup.updateMany({
+            where: { id: trialId, status: TrialStatus.provisioning },
+            data: { status: TrialStatus.failed, failureCode: TrialFailureEnum.PROVISIONING_FAILED },
+          }),
+        )
+        .catch(() => undefined)
+      throw unavailable(ErrorCodeEnum.IDENTITY_UNAVAILABLE)
+    }
   }
 
   /** The honeypot's answer: shaped like a real one, opening nothing. */

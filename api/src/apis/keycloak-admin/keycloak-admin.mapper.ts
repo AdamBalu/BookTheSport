@@ -45,15 +45,16 @@ export class KeycloakAdminMapper {
   }
 
   /**
-   * Trial design §3.1: enabled and verified (so `verifyEmail` asks nothing), a non-temporary password, no required
-   * action and no realm role: without `staff`, Keycloak never asks this account for a second factor.
+   * Trial design §3.1: verified (so `verifyEmail` asks nothing), a non-temporary password, no required action and no
+   * realm role: without `staff`, Keycloak never asks this account for a second factor. Disabled: it cannot sign in
+   * anywhere until provisioning has confined it to its trial and enables it (§1.3 step 7).
    */
   createTrialKeycloakUserRepresentation(user: NewTrialKeycloakUser): KeycloakTrialUserRepresentation {
     return {
       username: user.email,
       email: user.email,
       emailVerified: true,
-      enabled: true,
+      enabled: false,
       requiredActions: [],
       firstName: user.firstName,
       lastName: user.lastName,

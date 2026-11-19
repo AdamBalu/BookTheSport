@@ -171,6 +171,16 @@ export class StaffService {
   }
 
   /**
+   * Trial design §4.3: a failed signup's account whose subject was never recorded, found by its trial username. None
+   * found is done. A platform admin is never deleted, whatever its e-mail.
+   */
+  async deleteTrialAccountByEmail(email: string): Promise<void> {
+    const user = await this.keycloak.findUserByEmail(email.toLowerCase())
+    if (!user || (await this.keycloak.findPlatformAdmin(user.id)) !== false) return
+    await this.deleteTrialAccount(user.id)
+  }
+
+  /**
    * ADR-0035 draft: the platform's staff-role reconciler grants or revokes `staff` on a Keycloak user (a platform admin
    * is never revoked). Here for the same reason as `registerCentreWebHosts`; which accounts qualify is decided by the
    * caller.
@@ -212,7 +222,7 @@ export class StaffService {
     const { user, isNew } = await this.findOrCreateUser(email, input.staff)
     if (!user.enabled) throw accountDisabled()
     // Before the role: a trial account never holds `staff`, so Keycloak never asks it for OTP (trial design §3.2).
-    await this.tenantDb.run(centreId, (tx) => this.trials.assertNotTrialAccount(tx, user.id))
+    await this.tenantDb.run(centreId, (tx) => this.trials.assertNotTrialAccount(tx, user.id, user.email))
     // Untrusted credentials go before the role: an unverified account never holds `staff` with a password or OTP
     // someone else may have set.
     const credentials = isNew ? new Set<string>() : await this.trustedCredentials(user)
