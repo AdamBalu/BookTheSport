@@ -9,7 +9,7 @@ import { ConfirmLabel } from 'src/components/ConfirmLabel'
 import { formatMonth } from 'src/components/date/dateFormat'
 import { dayjs } from 'src/components/date/dayjs'
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon, CalendarIcon, DownloadIcon } from 'src/components/icons/icons'
+import { AlertIcon, BenefitCardIcon, CalendarIcon, DownloadIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PaperButton } from 'src/components/PaperButton'
 import { AppSelect } from 'src/components/select/AppSelect'
@@ -118,6 +118,7 @@ export const BenefitReport = ({ providers }: BenefitReportProps) => {
         {data && isEmpty && (
           <Card>
             <EmptyBlock>
+              <BenefitCardIcon />
               <Typography variant="subtitle1">{t('benefitCards.report.empty')}</Typography>
             </EmptyBlock>
           </Card>

@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Typography } from '@mui/material'
 
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { CashIcon } from 'src/components/icons/icons'
 import { ListPager } from 'src/components/ListPager'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 import { distinctPaged } from 'src/utils/paging'
 
-import { Columns, ColumnStack, MutedLine } from './DailyPayments.styles'
+import { Columns, ColumnStack } from './DailyPayments.styles'
 import { DailyCards, DailyTable } from './DailyRows'
 import { DailySkeleton } from './DailySkeleton'
 import { DailySummary } from './DailySummary'
@@ -28,7 +31,15 @@ const DailyDayContent = ({ day }: { day: ReturnType<typeof useDailyDay> }) => {
     ({ kind, id }) => `${kind}|${id}`,
   )
   const first = day.data.pages[0]
-  if (!first || rows.length === 0) return <MutedLine>{t('dailyPayments.empty')}</MutedLine>
+  if (!first || rows.length === 0)
+    return (
+      <EmptyBlock>
+        <CashIcon />
+        <Typography variant="subtitle1" component="p">
+          {t('dailyPayments.empty')}
+        </Typography>
+      </EmptyBlock>
+    )
   return (
     <Columns>
       <ColumnStack>

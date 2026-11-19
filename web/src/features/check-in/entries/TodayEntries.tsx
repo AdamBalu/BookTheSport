@@ -7,7 +7,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { useCentre } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon } from 'src/components/icons/icons'
+import { AlertIcon, TicketIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StateIcon } from 'src/components/StateIcon'
@@ -77,6 +77,7 @@ export const TodayEntries = ({ undoingId, onUndo }: TodayEntriesProps) => {
         {data && entries.length === 0 && (
           <Card>
             <EmptyBlock>
+              <TicketIcon />
               <Typography variant="subtitle1">{t('entries.today.empty')}</Typography>
             </EmptyBlock>
           </Card>

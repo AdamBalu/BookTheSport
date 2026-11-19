@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Skeleton } from '@mui/material'
+import { Skeleton, Typography } from '@mui/material'
 
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { CheckIcon } from 'src/components/icons/icons'
 import { ListPager } from 'src/components/ListPager'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -13,7 +15,7 @@ import { useSheetLayout } from 'src/components/surface/useSheetLayout'
 import { distinctPaged } from 'src/utils/paging'
 
 import { useMoneyRefresh, useOpenItems } from './dailyPayments.queries'
-import { ColumnStack, ItemLines, MutedLine } from './DailyPayments.styles'
+import { ColumnStack, ItemLines } from './DailyPayments.styles'
 import { OpenItemCards, OpenItemTable } from './OpenItemRows'
 import { WriteOffDialog } from './WriteOffDialog'
 
@@ -57,7 +59,16 @@ const OpenItemsContent = ({ open }: { open: ReturnType<typeof useOpenItems> }) =
   const list = sheet ? <OpenItemCards {...actions} /> : <OpenItemTable {...actions} />
   return (
     <ColumnStack>
-      {items.length === 0 ? <MutedLine>{t('dailyPayments.open.empty')}</MutedLine> : list}
+      {items.length === 0 ? (
+        <EmptyBlock>
+          <CheckIcon />
+          <Typography variant="subtitle1" component="p">
+            {t('dailyPayments.open.empty')}
+          </Typography>
+        </EmptyBlock>
+      ) : (
+        list
+      )}
       <ListPager
         shown={items.length}
         total={open.data.pages[0]?.total ?? 0}

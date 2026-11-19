@@ -8,7 +8,7 @@ import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
-import { ChevronLeftIcon } from 'src/components/icons/icons'
+import { CashIcon, ChevronLeftIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { Narrow } from 'src/components/order-confirmation/OrderConfirmation.styles'
@@ -51,6 +51,7 @@ export const MyPaymentsView = () => {
       return (
         <Card>
           <EmptyBlock>
+            <CashIcon />
             <Typography component="p">{t('account.payments.empty')}</Typography>
             {reservations && (
               <OnCardButton size="small" component={Link} to={BOOK_ROUTE}>

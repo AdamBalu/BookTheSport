@@ -9,7 +9,7 @@ import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
 import { CustomerSearchField } from 'src/components/customer-search/CustomerSearchField'
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon } from 'src/components/icons/icons'
+import { AlertIcon, UserIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageHeader } from 'src/components/PageHeader.styles'
 import { PageStack } from 'src/components/PageStack'
@@ -68,6 +68,7 @@ const CustomerCard = ({ query }: { query: UseQueryResult<CustomerCardGetQueryRes
       return (
         <Card>
           <EmptyBlock>
+            <UserIcon />
             <Typography variant="subtitle1">{t('customerCard.notFound')}</Typography>
             <CardLinkButton component={Link} to={CUSTOMERS_ROUTE} size="small">
               {t('customerCard.toList')}

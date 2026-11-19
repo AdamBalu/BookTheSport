@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Card, Typography } from '@mui/material'
 
 import { Button } from 'src/components/Button'
-import { PlusIcon } from 'src/components/icons/icons'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { NoteIcon, PlusIcon } from 'src/components/icons/icons'
 
 import { isReadOnlyCard } from './customerCard.readOnly'
 import { Block, BlockHead } from './CustomerCardView.styles'
@@ -47,9 +48,12 @@ export const NotesList = ({ card }: { card: CustomerCardDto }) => {
       )}
       {card.notes.length === 0 && !composing && (
         <Card>
-          <Typography variant="caption" component="p">
-            {t(card.anonymisedAt === null ? 'customerCard.notes.none' : 'customerCard.notes.noneAnonymised')}
-          </Typography>
+          <EmptyBlock dense>
+            <NoteIcon />
+            <Typography variant="caption" component="p">
+              {t(card.anonymisedAt === null ? 'customerCard.notes.none' : 'customerCard.notes.noneAnonymised')}
+            </Typography>
+          </EmptyBlock>
         </Card>
       )}
       {card.notes.map((note) => (

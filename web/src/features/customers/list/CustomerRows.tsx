@@ -6,7 +6,7 @@ import { Card, Skeleton, Typography } from '@mui/material'
 import { Button } from 'src/components/Button'
 import { Pager, ResultStack } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon, PlusIcon, SearchIcon } from 'src/components/icons/icons'
+import { AlertIcon, GroupIcon, PlusIcon, SearchIcon, UsersIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberedPager } from 'src/components/NumberedPager'
 import { OnCardButton } from 'src/components/PaperButton'
@@ -103,7 +103,7 @@ const CustomerRowsContent = ({
     return (
       <Card>
         <EmptyBlock>
-          <SearchIcon />
+          {query ? <SearchIcon /> : group ? <GroupIcon /> : <UsersIcon />}
           <Typography variant="subtitle1">{line}</Typography>
           {group && (
             <OnCardButton size="small" onClick={onClearGroup}>

@@ -143,11 +143,3 @@ export const ExistsNote = styled('div')(({ theme }) => ({
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
 }))
-
-// Mockup: "Není co přijmout." in the middle of the dialog.
-export const EmptyLine = styled('p')(({ theme }) => ({
-  margin: 0,
-  padding: theme.spacing(6, 0),
-  textAlign: 'center',
-  color: theme.vars.palette.text.secondary,
-}))

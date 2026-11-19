@@ -10,7 +10,7 @@ import { useCentre } from 'src/centre/useCentre'
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { HiddenInput } from 'src/components/form/SelectableCard.styles'
-import { PlusIcon } from 'src/components/icons/icons'
+import { PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { ListColumn, RowText, SelectRow } from 'src/components/SplitList.styles'
@@ -92,6 +92,7 @@ const DiscountCodesContent = ({ codes }: { codes: UseQueryResult<DiscountCodesGe
       ) : (
         <Card>
           <EmptyBlock>
+            <TagIcon />
             <Typography variant="subtitle1">{t('products.codes.empty')}</Typography>
             {newButton}
           </EmptyBlock>

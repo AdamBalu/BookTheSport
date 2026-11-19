@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles'
 import { layout, px } from 'src/app/theme'
 import { mockupTokens, tokens } from 'src/app/tokens'
 import { CaptionError } from 'src/components/CaptionError'
+import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ListRow } from 'src/components/ListSurface.styles'
 import { StatusBadge } from 'src/components/StatusBadge'
 
@@ -83,14 +84,10 @@ export const KioskDate = styled('p')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
 }))
 
-// Mockup .card.flat with a caption: no tablet paired yet.
-export const EmptyKiosks = styled('p')(({ theme }) => ({
-  ...theme.typography.caption,
-  margin: 0,
-  padding: theme.spacing(layout.card),
+// Mockup .card.flat: no tablet paired yet.
+export const EmptyKiosks = styled(EmptyBlock)(({ theme }) => ({
   borderRadius: tokens.space.radius,
   backgroundColor: theme.vars.palette.background.default,
-  color: theme.vars.palette.text.secondary,
 }))
 
 // A rule of "Další pravidla" on one line (plan §3): its label and caption, then its controls; on a phone the controls

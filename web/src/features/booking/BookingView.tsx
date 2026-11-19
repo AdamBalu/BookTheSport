@@ -8,7 +8,7 @@ import { usePublicSiteGet } from 'src/api/endpoints/site/site'
 import { CentreLogo } from 'src/components/CentreLogo'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
-import { PhoneIcon } from 'src/components/icons/icons'
+import { CalendarIcon, PhoneIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NotFoundView } from 'src/components/NotFoundView'
 import { PaperButton } from 'src/components/PaperButton'
@@ -52,6 +52,7 @@ export const BookingView = () => {
         <Typography variant="h1">{t('booking.title')}</Typography>
         <PanelCard>
           <EmptyBlock>
+            <CalendarIcon />
             <Typography variant="subtitle1">{t('booking.empty')}</Typography>
             {phone && (
               <PaperButton startIcon={<PhoneIcon />} href={telHref(phone)}>

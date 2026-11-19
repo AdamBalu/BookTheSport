@@ -4,7 +4,9 @@ import { Skeleton, Typography } from '@mui/material'
 
 import { useMe } from 'src/auth/useMe'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ForbiddenView } from 'src/components/ForbiddenView'
+import { CheckIcon, RefundIcon } from 'src/components/icons/icons'
 import { ListPager } from 'src/components/ListPager'
 import { ListRow, ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -14,8 +16,10 @@ import { mayRefund } from 'src/components/payment/mayRefund'
 
 import { type RefundRowActions, RefundRows } from './RefundRows'
 import { useRefundRows } from './refunds.queries'
-import { Block, MutedLine } from './Refunds.styles'
+import { Block } from './Refunds.styles'
 import { ResolveRefundDialog, type ResolveRequest } from './ResolveRefundDialog'
+
+import type { ReactNode } from 'react'
 
 const BlockSkeleton = () => (
   <ListSurface aria-busy="true">
@@ -31,7 +35,7 @@ type SectionProps = RefundRowActions & {
   query: ReturnType<typeof useRefundRows>
   title: string
   caption?: string
-  empty: string | null
+  empty: { line: string; icon: ReactNode } | null
 }
 
 const RefundSection = ({ query, title, caption, empty, ...actions }: SectionProps) => {
@@ -40,7 +44,15 @@ const RefundSection = ({ query, title, caption, empty, ...actions }: SectionProp
   const body = () => {
     if (query.isError && !query.data) return <WarnNote>{t('refunds.loadFailed')}</WarnNote>
     if (!query.data) return null
-    if (rows.length === 0) return empty === null ? null : <MutedLine>{empty}</MutedLine>
+    if (rows.length === 0)
+      return empty === null ? null : (
+        <EmptyBlock>
+          {empty.icon}
+          <Typography variant="subtitle1" component="p">
+            {empty.line}
+          </Typography>
+        </EmptyBlock>
+      )
     return (
       <>
         <RefundRows label={title} rows={rows} {...actions} />
@@ -92,8 +104,8 @@ export const RefundsView = () => {
       if (paymentId !== null) setReissuing({ paymentId, amountMinor })
     },
   }
-  const noneToCheck = check.data?.pages[0]?.total === 0 ? t('refunds.check.empty') : null
-  const noneAtAll = noneToCheck !== null ? t('refunds.other.empty') : null
+  const noneToCheck = check.data?.pages[0]?.total === 0 ? { line: t('refunds.check.empty'), icon: <CheckIcon /> } : null
+  const noneAtAll = noneToCheck !== null ? { line: t('refunds.other.empty'), icon: <RefundIcon /> } : null
   return (
     <PageStack>
       <Typography variant="h1">{t('refunds.title')}</Typography>

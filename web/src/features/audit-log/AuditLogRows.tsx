@@ -5,7 +5,7 @@ import { Card, Typography } from '@mui/material'
 
 import { Pager, ResultStack } from 'src/components/DataTable.styles'
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon, SearchIcon } from 'src/components/icons/icons'
+import { AlertIcon, HistoryIcon, SearchIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { NumberedPager } from 'src/components/NumberedPager'
 import { OnCardButton } from 'src/components/PaperButton'
@@ -78,7 +78,7 @@ const AuditLogRowsContent = ({
     return (
       <Card>
         <EmptyBlock>
-          <SearchIcon />
+          {filtered ? <SearchIcon /> : <HistoryIcon />}
           <Typography variant="subtitle1">{t(filtered ? 'auditLog.empty.filtered' : 'auditLog.empty.none')}</Typography>
           {filtered && (
             <OnCardButton size="small" onClick={onClearFilters}>

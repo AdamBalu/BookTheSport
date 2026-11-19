@@ -55,8 +55,3 @@ export const AmountText = styled(Typography)({
 }) as typeof Typography
 
 export const MutedName = styled('span')(({ theme }) => ({ color: theme.vars.palette.text.secondary }))
-
-export const MutedLine = styled('p')(({ theme }) => ({
-  margin: 0,
-  color: theme.vars.palette.text.secondary,
-}))

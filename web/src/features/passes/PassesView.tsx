@@ -7,6 +7,8 @@ import { useMyHoldingsGetMine } from 'src/api/endpoints/holdings/holdings'
 import { useMyProductOrdersGetDeskShop, useMyProductOrdersGetShop } from 'src/api/endpoints/payments/payments'
 import { WALLET_ROUTE } from 'src/app/routes'
 import { useCentreModules } from 'src/centre/useCentre'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { TicketIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { PageStack } from 'src/components/PageStack'
@@ -46,9 +48,12 @@ const PassesContent = ({ holdings, shop, atDesk, debtMinor }: PassesContentProps
         <EntryCodeCard />
         {owes && shop.length > 0 && <DebtNote debtMinor={debtMinor} />}
         {held === 0 && (
-          <Typography component="p" color="textSecondary">
-            {t('passes.empty')}
-          </Typography>
+          <EmptyBlock>
+            <TicketIcon />
+            <Typography variant="subtitle1" component="p">
+              {t('passes.empty')}
+            </Typography>
+          </EmptyBlock>
         )}
         {passes.length + memberships.length > 0 && (
           <Group>

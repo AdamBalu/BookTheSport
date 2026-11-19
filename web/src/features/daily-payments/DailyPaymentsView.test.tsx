@@ -156,7 +156,8 @@ describe('DailyPaymentsView (G-P5)', () => {
 
   it('an empty day is one line, with the export off and no lists', async () => {
     open({}, ...dailyHandlers({ day: () => dailyDay([]) }))
-    expect(await screen.findByText('No payments on this day.')).toBeInTheDocument()
+    const line = await screen.findByText('No payments on this day.')
+    expect(line.parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled()
     expect(screen.queryByRole('heading', { name: 'By payment method' })).not.toBeInTheDocument()
   })

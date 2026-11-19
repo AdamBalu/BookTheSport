@@ -248,7 +248,7 @@ Strokes and radii are in the 120 × 60 viewBox; the owner's ratio is 52 × 26 on
 - **Icons:** outline style, 1.5 px stroke, rounded joins, 20 px in text and 24 px standalone, in `text` or `text-muted`.
 - **One icon, one meaning** (owner, 2026-11-03): an icon names one thing across the app, and a thing has its own drawing rather than a generic stand-in. The set's own marks: booking rules a clipboard with a clock (`RulesIcon`), a refund a banknote with a back arrow (`RefundIcon`), the customer's bookings a calendar with a check (`BookingsIcon`; a plain calendar books), a customer group two people in a frame (`GroupIcon`; two people alone are customers, one a person or staff, three the group-class sport), a membership a rosette (`MembershipIcon`; a ticket is a pass, a gift a voucher), merging duplicates two lines joining into an arrow (`MergeIcon`), a centre's modules two switches (`ModulesIcon`), a note a folded sheet (`NoteIcon`), settings a cog (`SettingsIcon`; the sun is outdoor and the light theme), credit a wallet with a clasp (`WalletIcon`), a benefit card a card with a heart (`BenefitCardIcon`; a plain card pays). The dev showcase sheet draws them all.
 - **Sport icons:** each preset has its own drawing and a custom sport the generic pennant (`SportIcon`). They name a sport wherever one is chosen or listed: home tiles, sport dropdowns, the sports list. A court keeps the court icon, as that names a court.
-- **Empty states:** one short line and one action; no illustrations required.
+- **Empty states:** a muted icon fitting the subject, one short line, and one action where there is one (owner 2026-11-19); no cards, no illustrations beyond the icon.
 
 ## 7. Machine-readable tokens
 

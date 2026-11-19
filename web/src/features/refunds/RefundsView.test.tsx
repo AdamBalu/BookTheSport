@@ -192,10 +192,12 @@ describe('RefundsView (G-P4)', () => {
     expect(await dialog.findByLabelText('Amount')).toHaveValue('185')
   })
 
-  it('says so when nothing waits and nothing has been refunded', async () => {
+  it('says so when nothing waits and nothing has been refunded, each line under a decorative icon', async () => {
     open(() => [])
-    expect(await screen.findByText('Nothing is waiting to be checked.')).toBeInTheDocument()
-    expect(await screen.findByText('No refunds yet.')).toBeInTheDocument()
+    for (const line of ['Nothing is waiting to be checked.', 'No refunds yet.']) {
+      const text = await screen.findByText(line)
+      expect(text.parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    }
   })
 
   it('is closed without the permission, and open with it', async () => {

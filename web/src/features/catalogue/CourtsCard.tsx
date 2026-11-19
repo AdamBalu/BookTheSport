@@ -4,7 +4,8 @@ import { Typography } from '@mui/material'
 import { useResourcesGetAll } from 'src/api/endpoints/catalogue/catalogue'
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { Button } from 'src/components/Button'
-import { BuildingIcon, ChevronRightIcon, PlusIcon, SunIcon } from 'src/components/icons/icons'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { BuildingIcon, ChevronRightIcon, CourtIcon, PlusIcon, SunIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { SectionCard } from 'src/components/SectionCard'
 import { RowText } from 'src/components/SplitList.styles'
@@ -91,7 +92,12 @@ export const CourtsCard = ({ activity, activities, resources, onOpen }: CourtsCa
       }
     >
       {courts.length === 0 ? (
-        <EmptyNote>{t('catalogue.courts.empty')}</EmptyNote>
+        <EmptyBlock>
+          <CourtIcon />
+          <Typography variant="caption" component="p">
+            {t('catalogue.courts.empty')}
+          </Typography>
+        </EmptyBlock>
       ) : (
         <ListSurface>{courts.map(row)}</ListSurface>
       )}

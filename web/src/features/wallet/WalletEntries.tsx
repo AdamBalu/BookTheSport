@@ -8,6 +8,7 @@ import { Button } from 'src/components/Button'
 import { entryLabel } from 'src/components/credit/creditEntryLabel'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
+import { WalletIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { MyDocumentLink } from 'src/components/payment/MyDocumentLink'
@@ -100,7 +101,10 @@ export const WalletEntries = ({ debts }: { debts: MyBookingSummaryDto[] }) => {
     if (entries.length === 0 && debts.length === 0)
       return (
         <EmptyCard>
-          <EmptyBlock>{t('wallet.empty')}</EmptyBlock>
+          <EmptyBlock>
+            <WalletIcon />
+            {t('wallet.empty')}
+          </EmptyBlock>
         </EmptyCard>
       )
     return (

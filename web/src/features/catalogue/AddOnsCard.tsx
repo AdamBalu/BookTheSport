@@ -6,6 +6,7 @@ import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { ArchivedTail } from 'src/components/ArchivedTail'
 import { Button } from 'src/components/Button'
+import { EmptyBlock } from 'src/components/EmptyBlock'
 import { PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
@@ -65,7 +66,12 @@ export const AddOnsCard = ({ activity, onOpen }: AddOnsCardProps) => {
         {addOns.isError && <EmptyNote role="alert">{t('catalogue.loadError')}</EmptyNote>}
         {addOns.isSuccess &&
           (active.length === 0 ? (
-            <EmptyNote>{t('catalogue.addOns.empty')}</EmptyNote>
+            <EmptyBlock>
+              <TagIcon />
+              <Typography variant="caption" component="p">
+                {t('catalogue.addOns.empty')}
+              </Typography>
+            </EmptyBlock>
           ) : (
             <ListSurface>
               {active.map((addOn) => (

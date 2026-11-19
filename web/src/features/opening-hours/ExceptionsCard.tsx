@@ -4,6 +4,7 @@ import { Typography } from '@mui/material'
 
 import { useOpeningExceptionsGetAll } from 'src/api/endpoints/opening-hours/opening-hours'
 import { Button } from 'src/components/Button'
+import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, CalendarIcon, PlusIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
@@ -84,9 +85,12 @@ export const ExceptionsCard = ({ courts, today }: { courts: Courts; today: strin
         />
       )}
       {exceptions.isSuccess && exceptions.data.data.length === 0 && (
-        <Typography variant="caption" component="p">
-          {t('openingHours.exception.empty')}
-        </Typography>
+        <EmptyBlock dense>
+          <CalendarIcon />
+          <Typography variant="caption" component="p">
+            {t('openingHours.exception.empty')}
+          </Typography>
+        </EmptyBlock>
       )}
       {exceptions.isSuccess && exceptions.data.data.length > 0 && (
         <ListSurface>

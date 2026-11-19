@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Card, Typography } from '@mui/material'
 
-import { HistoryIcon } from 'src/components/icons/icons'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { BookingsIcon, HistoryIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 
 import { BookingHistoryDialog } from './BookingHistoryDialog'
@@ -29,9 +30,12 @@ export const UpcomingBookings = ({ card }: { card: CustomerCardDto }) => {
         </ListSurface>
       ) : (
         <Card>
-          <Typography variant="caption" component="p">
-            {t('customerCard.bookings.none')}
-          </Typography>
+          <EmptyBlock dense>
+            <BookingsIcon />
+            <Typography variant="caption" component="p">
+              {t('customerCard.bookings.none')}
+            </Typography>
+          </EmptyBlock>
         </Card>
       )}
       <StartTextButton

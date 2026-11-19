@@ -5,6 +5,7 @@ import { Typography } from '@mui/material'
 import { useResourceClosuresGetAll } from 'src/api/endpoints/resource-closures/resource-closures'
 import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { Button } from 'src/components/Button'
+import { EmptyBlock } from 'src/components/EmptyBlock'
 import { AlertIcon, BuildingIcon, CourtIcon, LockIcon } from 'src/components/icons/icons'
 import { ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
@@ -75,9 +76,12 @@ export const ClosuresCard = ({ courts, today }: { courts: Courts; today: string 
         />
       )}
       {closures.isSuccess && closures.data.data.length === 0 && (
-        <Typography variant="caption" component="p">
-          {t('openingHours.closure.empty')}
-        </Typography>
+        <EmptyBlock dense>
+          <LockIcon />
+          <Typography variant="caption" component="p">
+            {t('openingHours.closure.empty')}
+          </Typography>
+        </EmptyBlock>
       )}
       {closures.isSuccess && closures.data.data.length > 0 && (
         <ListSurface>

@@ -7,7 +7,8 @@ import { SecondaryButton } from 'src/components/AppDialog.styles'
 import { Button } from 'src/components/Button'
 import { entryLabel } from 'src/components/credit/creditEntryLabel'
 import { PayoutDialog } from 'src/components/credit/PayoutDialog'
-import { CloseIcon } from 'src/components/icons/icons'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { CloseIcon, WalletIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { DocumentDownload } from 'src/components/payment/DocumentDownload'
 import { mayRefund } from 'src/components/payment/mayRefund'
@@ -70,7 +71,14 @@ export const CreditDrawer = ({ card, credit, open, onClose }: CreditDrawerProps)
           </Typography>
           <LoadSwap loading={entries.isPending} skeleton={<EntriesSkeleton />}>
             {entries.isError && <Typography variant="caption">{t('wallet.entriesError')}</Typography>}
-            {entries.isSuccess && rows.length === 0 && <Typography variant="caption">{t('wallet.empty')}</Typography>}
+            {entries.isSuccess && rows.length === 0 && (
+              <EmptyBlock dense>
+                <WalletIcon />
+                <Typography variant="caption" component="p">
+                  {t('wallet.empty')}
+                </Typography>
+              </EmptyBlock>
+            )}
             {rows.length > 0 && (
               <EntryLines>
                 {rows.map((entry) => (

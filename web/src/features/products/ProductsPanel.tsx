@@ -4,7 +4,7 @@ import { Card, Typography } from '@mui/material'
 
 import { type ProductsGetAllQueryResult, useProductsGetAll } from 'src/api/endpoints/products/products'
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { PlusIcon } from 'src/components/icons/icons'
+import { GiftIcon, MembershipIcon, PlusIcon, TicketIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { ListColumn } from 'src/components/SplitList.styles'
 
@@ -21,12 +21,19 @@ import { useSelectedItem } from './useSelectedItem'
 import { VoucherEditor } from './VoucherEditor'
 
 import type { UseQueryResult } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import type { ProductDto, ProductKind } from 'src/api/model'
 
 const EDITORS: Record<ProductKind, (props: { product: ProductDto; onArchived: () => void }) => React.JSX.Element> = {
   pass: PassEditor,
   membership: MembershipEditor,
   gift_voucher: VoucherEditor,
+}
+
+const KIND_ICON: Record<ProductKind, ReactNode> = {
+  pass: <TicketIcon />,
+  membership: <MembershipIcon />,
+  gift_voucher: <GiftIcon />,
 }
 
 // One tab of "Produkty": the kind's products beside the selected one's editor (G-V1, G-V2, G-V4); the archived ones
@@ -80,6 +87,7 @@ const ProductsPanelContent = ({
       ) : (
         <Card>
           <EmptyBlock>
+            {KIND_ICON[kind]}
             <Typography variant="subtitle1">{t(`products.${key}.empty`)}</Typography>
             {newButton}
           </EmptyBlock>

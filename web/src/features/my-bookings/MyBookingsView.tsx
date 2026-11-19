@@ -6,6 +6,7 @@ import { BOOK_ROUTE } from 'src/app/routes'
 import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
 import { ErrorView } from 'src/components/ErrorView'
+import { BookingsIcon } from 'src/components/icons/icons'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { useOnlinePayment } from 'src/components/payment/useOnlinePayment'
 import { SegmentedControl } from 'src/components/SegmentedControl'
@@ -41,6 +42,7 @@ export const MyBookingsView = () => {
       return (
         <Card>
           <EmptyBlock>
+            <BookingsIcon />
             <Typography variant="subtitle1" component="p">
               {t(`myBookings.empty.${scope}`)}
             </Typography>

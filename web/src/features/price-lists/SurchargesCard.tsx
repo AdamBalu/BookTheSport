@@ -4,7 +4,8 @@ import { Typography } from '@mui/material'
 
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
-import { BulbIcon, ChevronRightIcon, PlusIcon } from 'src/components/icons/icons'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { BulbIcon, ChevronRightIcon, PlusIcon, TagIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { StackCard } from 'src/components/StackCard'
 
@@ -52,9 +53,12 @@ export const SurchargesCard = ({ control, readOnly, onEdit }: SurchargesCardProp
         )}
       </CardTitleRow>
       {surcharges.length === 0 ? (
-        <Typography variant="caption" component="p">
-          {t('priceLists.surcharges.empty')}
-        </Typography>
+        <EmptyBlock dense>
+          <TagIcon />
+          <Typography variant="caption" component="p">
+            {t('priceLists.surcharges.empty')}
+          </Typography>
+        </EmptyBlock>
       ) : (
         <ListSurface>
           {surcharges.map((surcharge) =>

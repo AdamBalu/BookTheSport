@@ -25,7 +25,12 @@ export const KioskList = ({ kiosks }: { kiosks: readonly KioskDto[] }) => {
     <KioskStack>
       <Typography variant="subtitle1">{t('bookingRules.checkIn.kiosks.title')}</Typography>
       {kiosks.length === 0 ? (
-        <EmptyKiosks>{t('bookingRules.checkIn.kiosks.empty')}</EmptyKiosks>
+        <EmptyKiosks dense>
+          <ScanIcon />
+          <Typography variant="caption" component="p">
+            {t('bookingRules.checkIn.kiosks.empty')}
+          </Typography>
+        </EmptyKiosks>
       ) : (
         <ListSurface>
           {kiosks.map((kiosk) => {

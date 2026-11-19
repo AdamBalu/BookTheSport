@@ -6,7 +6,7 @@ import { px } from 'src/app/theme'
 import { mockupTokens } from 'src/app/tokens'
 import { Button } from 'src/components/Button'
 import { EmptyBlock } from 'src/components/EmptyBlock'
-import { AlertIcon, CheckIcon, ChevronRightIcon } from 'src/components/icons/icons'
+import { AlertIcon, BookingsIcon, CheckIcon, ChevronRightIcon, ClockIcon } from 'src/components/icons/icons'
 import { ListRow, ListRowButton, ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { StaggerGroup } from 'src/components/motion/StaggerGroup'
@@ -76,6 +76,7 @@ const ArrivalsContent = ({ arrivals, pickedName, openBookingId, onOpen }: Arriva
     return (
       <Card>
         <EmptyBlock>
+          {pickedName ? <BookingsIcon /> : <ClockIcon />}
           <Typography variant="subtitle1">
             {pickedName ? t('checkIn.arrivals.noBooking', { name: pickedName }) : t('checkIn.arrivals.empty')}
           </Typography>

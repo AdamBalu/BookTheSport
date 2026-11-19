@@ -6,9 +6,11 @@ import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
 import { MoneyLine, Tight } from 'src/components/booking-fees/FeeDialogParts.styles'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { TagIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
-import { EmptyLine, Section } from 'src/components/payment/TakePayment.styles'
+import { Section } from 'src/components/payment/TakePayment.styles'
 import { TakePaymentSaved } from 'src/components/payment/TakePaymentSaved'
 import { useOpenKey } from 'src/components/useOpenKey'
 
@@ -99,7 +101,13 @@ const Body = ({ open, customerId, customerName, creditMinor, onClose, onSold }: 
         </LateSkeleton>
       )
     if (sale.shop.isError) return <WarnNote>{t('productSale.loadFailed')}</WarnNote>
-    if (nothing) return <EmptyLine>{t('productSale.nothing')}</EmptyLine>
+    if (nothing)
+      return (
+        <EmptyBlock dense>
+          <TagIcon />
+          <Typography component="p">{t('productSale.nothing')}</Typography>
+        </EmptyBlock>
+      )
     return <ProductSaleForm sale={sale} creditMinor={creditMinor} />
   }
   return (

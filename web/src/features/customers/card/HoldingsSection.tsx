@@ -4,6 +4,8 @@ import { Card, Skeleton, Typography } from '@mui/material'
 import { useReceptionHoldingsGetOfCustomer } from 'src/api/endpoints/holdings/holdings'
 import { mockupTokens } from 'src/app/tokens'
 import { ArchivedTail } from 'src/components/ArchivedTail'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { TicketIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 
@@ -53,9 +55,12 @@ const HoldingsContent = ({ card, holdings }: { card: CustomerCardDto; holdings: 
           </ListSurface>
         ) : (
           <Card>
-            <Typography variant="caption" component="p">
-              {t('holdings.none')}
-            </Typography>
+            <EmptyBlock dense>
+              <TicketIcon />
+              <Typography variant="caption" component="p">
+                {t('holdings.none')}
+              </Typography>
+            </EmptyBlock>
           </Card>
         )}
         <ArchivedTail count={ended.length} label={t('holdings.ended', { count: ended.length })}>

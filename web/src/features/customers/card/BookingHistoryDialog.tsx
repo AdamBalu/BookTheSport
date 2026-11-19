@@ -6,7 +6,8 @@ import { useCustomerBookingsGetAll } from 'src/api/endpoints/customer-desk/custo
 import { mockupTokens } from 'src/app/tokens'
 import { Frame, Header } from 'src/components/AppDialog.styles'
 import { Button } from 'src/components/Button'
-import { CloseIcon } from 'src/components/icons/icons'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { BookingsIcon, CloseIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { SegmentedControl } from 'src/components/SegmentedControl'
@@ -88,9 +89,12 @@ export const BookingHistoryDialog = ({ card, open, onClose }: BookingHistoryDial
             </Typography>
           )}
           {history.isSuccess && rows.length === 0 && (
-            <Typography variant="caption" component="p">
-              {t(`customerCard.history.empty.${scope}`)}
-            </Typography>
+            <EmptyBlock dense>
+              <BookingsIcon />
+              <Typography variant="caption" component="p">
+                {t(`customerCard.history.empty.${scope}`)}
+              </Typography>
+            </EmptyBlock>
           )}
           {rows.length > 0 && (
             <ListSurface>

@@ -3,8 +3,9 @@ import { Card, Typography } from '@mui/material'
 
 import { useCentreModules } from 'src/centre/useCentre'
 import { Button } from 'src/components/Button'
+import { EmptyBlock } from 'src/components/EmptyBlock'
 import { VerifyDocumentDialog } from 'src/components/group-membership/VerifyDocumentDialog'
-import { PlusIcon } from 'src/components/icons/icons'
+import { GroupIcon, PlusIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 
 import { isDocumentGroup } from './customerCard.groups'
@@ -62,9 +63,12 @@ export const GroupsList = ({ card }: { card: CustomerCardDto }) => {
         </ListSurface>
       ) : (
         <Card>
-          <Typography variant="caption" component="p">
-            {t(card.anonymisedAt === null ? 'customerCard.groups.none' : 'customerCard.groups.noneAnonymised')}
-          </Typography>
+          <EmptyBlock dense>
+            <GroupIcon />
+            <Typography variant="caption" component="p">
+              {t(card.anonymisedAt === null ? 'customerCard.groups.none' : 'customerCard.groups.noneAnonymised')}
+            </Typography>
+          </EmptyBlock>
         </Card>
       )}
       {canGrant && (

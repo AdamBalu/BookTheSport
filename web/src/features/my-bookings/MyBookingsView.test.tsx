@@ -94,7 +94,8 @@ describe('MyBookingsView', () => {
   it('says when there is nothing upcoming, with the way to book, and nothing past (G19)', async () => {
     const { user } = renderList({ upcoming: [], past: [] })
 
-    expect(await screen.findByText('You have no upcoming booking.')).toBeInTheDocument()
+    const line = await screen.findByText('You have no upcoming booking.')
+    expect(line.parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByRole('link', { name: 'Book' })).toHaveAttribute('href', '/book')
 
     await user.click(screen.getByRole('radio', { name: 'Past' }))

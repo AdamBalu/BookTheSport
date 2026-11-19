@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { getCustomerPaymentsGetAllQueryKey } from 'src/api/endpoints/payments/payments'
 import { mockupTokens } from 'src/app/tokens'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { CashIcon } from 'src/components/icons/icons'
 import { ListSurface } from 'src/components/ListSurface.styles'
 import { LoadSwap } from 'src/components/motion/LoadSwap'
 import { DeskInvoiceDialog } from 'src/components/payment/DeskInvoiceDialog'
@@ -41,12 +43,23 @@ export const PaymentsSection = ({ card, readOnly = false }: PaymentsSectionProps
   const body = () => {
     if (pages.isPending || importedPages.isPending) return null
     const failed = pages.isError || importedPages.isError
-    if (failed || (payments.length === 0 && more.documents.length === 0))
+    if (failed)
       return (
         <Card>
           <Typography variant="caption" component="p">
-            {t(failed ? 'customerCard.payments.loadError' : 'customerCard.payments.none')}
+            {t('customerCard.payments.loadError')}
           </Typography>
+        </Card>
+      )
+    if (payments.length === 0 && more.documents.length === 0)
+      return (
+        <Card>
+          <EmptyBlock dense>
+            <CashIcon />
+            <Typography variant="caption" component="p">
+              {t('customerCard.payments.none')}
+            </Typography>
+          </EmptyBlock>
         </Card>
       )
     return (

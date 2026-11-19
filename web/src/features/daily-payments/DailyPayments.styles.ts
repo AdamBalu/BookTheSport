@@ -113,11 +113,6 @@ export const SumRow = styled('div')(({ theme }) => ({
   '& > svg': { flexShrink: 0, color: theme.vars.palette.text.primary },
 }))
 
-export const MutedLine = styled('p')(({ theme }) => ({
-  margin: 0,
-  color: theme.vars.palette.text.secondary,
-}))
-
 // Mockup .py-drawer: the raised surface at the right edge, the two actions at its foot.
 export const Lines = styled('div')(({ theme }) => ({
   display: 'flex',

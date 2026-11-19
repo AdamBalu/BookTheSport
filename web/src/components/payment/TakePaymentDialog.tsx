@@ -5,12 +5,13 @@ import { mockupTokens } from 'src/app/tokens'
 import { useMoney } from 'src/centre/useMoney'
 import { AppDialog } from 'src/components/AppDialog'
 import { WarnNote } from 'src/components/booking-fees/FeeDialogParts'
+import { EmptyBlock } from 'src/components/EmptyBlock'
+import { CashIcon, CheckIcon } from 'src/components/icons/icons'
 import { LateSkeleton } from 'src/components/motion/LateSkeleton'
 import { useSkeletonHold } from 'src/components/motion/useSkeletonHold'
 import { useLastNonNull } from 'src/components/useLastNonNull'
 import { useOpenKey } from 'src/components/useOpenKey'
 
-import { EmptyLine } from './TakePayment.styles'
 import { sumDue } from './takePaymentDraft'
 import { TakePaymentForm, TakePaymentSkeleton } from './TakePaymentForm'
 import { CoveredBookings } from './TakePaymentPasses'
@@ -59,10 +60,19 @@ const Body = ({ open, query, overdueMinor = 0, onClose, onPaid }: BodyProps) => 
       return (
         <>
           <CoveredBookings pass={pay.pass} />
-          <EmptyLine>{t('takePayment.pass.allCovered')}</EmptyLine>
+          <EmptyBlock dense>
+            <CheckIcon />
+            <Typography component="p">{t('takePayment.pass.allCovered')}</Typography>
+          </EmptyBlock>
         </>
       )
-    if (empty) return <EmptyLine>{t('takePayment.empty')}</EmptyLine>
+    if (empty)
+      return (
+        <EmptyBlock dense>
+          <CashIcon />
+          <Typography component="p">{t('takePayment.empty')}</Typography>
+        </EmptyBlock>
+      )
     return <TakePaymentForm pay={pay} />
   }
   return (
