@@ -40,7 +40,8 @@
     "preliveBanner": "This centre has not opened yet. Customers cannot get in here and no e-mails go out.",
     "trialRibbon": "BookTheSport trial demo — not a real sports centre",
     "trialDaysLeft_one": "Trial centre · {{count}} day left",
-    "trialDaysLeft_other": "Trial centre · {{count}} days left"
+    "trialDaysLeft_other": "Trial centre · {{count}} days left",
+    "trialViewAsCustomer": "View as a customer"
   },
   "languages": {
     "cs": "Čeština",

@@ -42,7 +42,8 @@
     "trialDaysLeft_one": "Zkušební centrum · zbývá {{count}} den",
     "trialDaysLeft_few": "Zkušební centrum · zbývají {{count}} dny",
     "trialDaysLeft_many": "Zkušební centrum · zbývá {{count}} dne",
-    "trialDaysLeft_other": "Zkušební centrum · zbývá {{count}} dní"
+    "trialDaysLeft_other": "Zkušební centrum · zbývá {{count}} dní",
+    "trialViewAsCustomer": "Zobrazit jako zákazník"
   },
   "languages": {
     "cs": "Čeština",

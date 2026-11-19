@@ -185,7 +185,8 @@ export const CourtChip = styled('button')(({ theme }) => ({
     flex: '0 1 auto',
     minWidth: 0,
     overflowWrap: 'anywhere',
-    '& svg': { position: 'static', fontSize: booking.dayChipIcon },
+    // The check sits in the corner, as on touch: inline it took the name's room and split "Badminton 1" mid-word.
+    '& svg': { fontSize: booking.dayChipIcon },
   },
   '&[aria-pressed="true"], &[aria-pressed="true"]:hover': {
     backgroundColor: theme.vars.palette.primary.main,

@@ -1,6 +1,6 @@
 import { getI18n } from 'react-i18next'
 import { Route, Routes } from 'react-router'
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 
 import { jihCentre, trialCentre } from 'src/test/fixtures/centre-context'
 import { meHandler, staffMe } from 'src/test/mocks/me.mock'
@@ -29,6 +29,13 @@ const renderShell = (centre: CentreContextDto) => {
 describe('TrialBanner', () => {
   beforeEach(() => {
     mockViewport('desktop')
+  })
+
+  it('offers the customer side of the trial in one step', async () => {
+    renderShell(trialCentre())
+
+    const line = await screen.findByRole('status')
+    expect(within(line).getByRole('link', { name: 'View as a customer' })).toHaveAttribute('href', '/')
   })
 
   it('tells the staff of a fresh trial how many days are left, above the page', async () => {
