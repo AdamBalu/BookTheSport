@@ -112,6 +112,11 @@ export interface MailConfigData {
   requireTls: boolean
 }
 
+/** Self-service trial centres (PLT-5) after they exist: their limits and lifecycle. */
+export interface TrialLimitsConfigData {
+  documentQuotaBytes: number
+}
+
 export interface LogConfigData {
   sentryDSN: string
   bodyEnabled: boolean
@@ -227,6 +232,10 @@ export class AppConfigService {
       encryptionKeyId: this.configService.getOrThrow<string>('SNAPSHOT_ENCRYPTION_KEY_ID'),
       retentionDays: this.configService.getOrThrow<number>('SNAPSHOT_RETENTION_DAYS'),
     }
+  }
+
+  get trialLimits(): TrialLimitsConfigData {
+    return { documentQuotaBytes: this.configService.getOrThrow<number>('TRIAL_DOCUMENT_QUOTA_MB') * 1024 * 1024 }
   }
 
   get dataJobLimits(): DataJobLimitsConfigData {

@@ -270,6 +270,8 @@ export enum ErrorCodeEnum {
   // self-service trial (design §3.2, §1.4): what a trial centre cannot do, and a trial account outside its trial.
   TRIAL_RESTRICTED = 'TRIAL_RESTRICTED',
   TRIAL_ACCOUNT_ELSEWHERE = 'TRIAL_ACCOUNT_ELSEWHERE',
+  // trial design §6 S1: an upload would take a trial centre past TRIAL_DOCUMENT_QUOTA_MB (413).
+  TRIAL_STORAGE_FULL = 'TRIAL_STORAGE_FULL',
 }
 
 export class ErrorDto {

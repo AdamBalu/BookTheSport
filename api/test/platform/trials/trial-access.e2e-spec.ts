@@ -1,6 +1,7 @@
 import { INestApplication, INestApplicationContext } from '@nestjs/common'
 import { ClsService } from 'nestjs-cls'
 import { randomUUID } from 'node:crypto'
+import sharp from 'sharp'
 import request from 'supertest'
 
 import { CentreKind, CentreStatus, StaffRole } from '../../../generated/prisma'
@@ -22,6 +23,7 @@ import { PlatformCronModule } from '../../../src/platform/cron/platform-cron.mod
 import { StaffRoleReconcileTask } from '../../../src/platform/cron/staff-role-reconcile.task'
 import { PlatformDb } from '../../../src/platform/db/platform-db.service'
 import { ExtendedPrismaClient } from '../../../src/prisma/prisma.client'
+import { PHOTOS_PATH, SITE_TAG } from '../../../src/site/config'
 import { INVITATION_PATH, STAFF_TAG } from '../../../src/staff/config'
 import { createTestApp, createTestTaskContext } from '../../create-app'
 import { keycloakAdminFake } from '../../mocks/keycloak-admin.mock'
@@ -35,6 +37,9 @@ const ME = `/${ME_TAG}`
 const MY_PROFILE = `/${ME_TAG}/${PROFILE_PATH}`
 const GATEWAY_MODE = `/${PAYMENT_GATEWAY_PATH}/${GATEWAY_MODE_PATH}`
 const GATEWAY_MODE_PREVIEW = `/${PAYMENT_GATEWAY_PATH}/${GATEWAY_MODE_PREVIEW_PATH}`
+const PHOTOS = `/${SITE_TAG}/${PHOTOS_PATH}`
+/** TRIAL_DOCUMENT_QUOTA_MB in test/config/.env.test. */
+const TRIAL_DOCUMENT_QUOTA_BYTES = 20 * 1024 * 1024
 const snapshotsUrl = (centreId: string) => `/${PLATFORM_TAG}/centres/${centreId}/snapshots`
 
 const TRIAL_RESTRICTED = { statusCode: 409, code: 'TRIAL_RESTRICTED', message: 'A trial centre cannot do this.' }
@@ -397,6 +402,40 @@ describe('Trial access', () => {
         .set({ Host: platformHost, ...platformAdminToken() })
       expect({ status: res.status, body: res.body }).toEqual({ status: 409, body: TRIAL_RESTRICTED })
       expect(await db.centreSnapshot.count({ where: { centreId: t.id } })).toBe(0)
+    })
+
+    it('answers 413 TRIAL_STORAGE_FULL to an upload past TRIAL_DOCUMENT_QUOTA_MB, and takes one that fits', async () => {
+      const t = await trial()
+      const photo = await sharp({ create: { width: 1600, height: 1000, channels: 3, background: '#1D4ED8' } })
+        .png()
+        .toBuffer()
+      const upload = () => api().post(centreUrl(t.slug, PHOTOS)).set(trialToken(t)).attach('file', photo, 'photo.png')
+      const fillerId = randomUUID()
+      const filler = await inCentre(db, t.id, (tx) =>
+        tx.document.create({
+          data: {
+            id: fillerId,
+            centreId: t.id,
+            kind: 'centre_photo',
+            sensitivity: 'public',
+            storageKey: `${t.id}/${fillerId}.webp`,
+            contentType: 'image/webp',
+            byteSize: TRIAL_DOCUMENT_QUOTA_BYTES - 100,
+            sha256: 'f'.repeat(64),
+          },
+          select: { id: true },
+        }),
+      )
+
+      const full = await upload()
+      expect({ status: full.status, body: full.body }).toEqual({
+        status: 413,
+        body: { statusCode: 413, code: 'TRIAL_STORAGE_FULL', message: 'The trial centre has no room for more files.' },
+      })
+      expect(await inCentre(db, t.id, (tx) => tx.document.count())).toBe(1)
+
+      await inCentre(db, t.id, (tx) => tx.document.delete({ where: { id: filler.id } }))
+      expect((await upload()).status).toBe(201)
     })
   })
 })

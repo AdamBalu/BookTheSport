@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma'
 
-import { CentreStatus, NotificationOutcome, OutboxStatus } from '../../../generated/prisma'
+import { CentreKind, CentreStatus, NotificationOutcome, OutboxStatus } from '../../../generated/prisma'
 import { AppConfigService } from '../../config/app-config.service'
 import { DocumentBytes } from '../../documents/document-bytes.service'
 import { CustomLogger } from '../../logging/logger.service'
@@ -91,7 +91,7 @@ export class NotificationsSendTask {
     const withinBudget = () => Date.now() - startedAt < RUN_BUDGET_MS
     const centres = await this.txHost.tx.centre.findMany({
       where: { deletedAt: null, status: CentreStatus.active },
-      select: { id: true, ...MODULE_COLUMNS_SELECT },
+      select: { id: true, kind: true, ...MODULE_COLUMNS_SELECT },
       orderBy: { slug: 'asc' },
     })
     const tally: Tally = { sent: 0, skipped: 0, retried: 0, deferred: 0, failed: 0 }
@@ -104,7 +104,10 @@ export class NotificationsSendTask {
         if (unavailable || !withinBudget()) break
         const centreId = queued.id
         try {
-          const turn = await this.turn(centreId, moduleSetOf(queued), now, tally)
+          const turn =
+            queued.kind === CentreKind.trial
+              ? await this.suppressTurn(centreId, now, tally)
+              : await this.turn(centreId, moduleSetOf(queued), now, tally)
           unavailable = turn === 'unavailable'
           if (turn === 'more') stillBusy.push(queued)
         } catch (err: unknown) {
@@ -157,6 +160,21 @@ export class NotificationsSendTask {
         return 'unavailable'
       }
     }
+    return rows.length === BATCH_SIZE ? 'more' : 'done'
+  }
+
+  /**
+   * Trial design §6 S4: a trial centre sends no e-mail at all, so it can never relay mail to the addresses its anonymous
+   * admin types in. Every due row ends `skipped` with `suppressed`, nothing is read and nothing goes to the mail server.
+   */
+  private async suppressTurn(centreId: string, now: Date, tally: Tally): Promise<'done' | 'more'> {
+    const suppressed = { status: OutboxStatus.skipped, outcome: NotificationOutcome.suppressed } as const
+    const rows = await this.tenantDb.run(centreId, async (tx) => {
+      const claimed = await claimBatch(tx, now, BATCH_SIZE)
+      for (const row of claimed) await settle(tx, row.id, suppressed, now)
+      return claimed
+    })
+    for (const row of rows) this.record(centreId, row, suppressed, tally)
     return rows.length === BATCH_SIZE ? 'more' : 'done'
   }
 

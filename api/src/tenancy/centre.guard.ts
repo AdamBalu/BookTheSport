@@ -18,6 +18,8 @@ const MISS_LIMITER = 'miss'
 const RATE_LIMITED_MESSAGE = 'Too many requests.'
 /** ADR-0014: a 5xx body is generic; `code` alone tells the web to show the suspended view. */
 const SUSPENDED_MESSAGE = 'Service unavailable.'
+const ROBOTS_HEADER = 'X-Robots-Tag'
+const TRIAL_ROBOTS = 'noindex'
 
 /**
  * Trial design §4.2: a trial past its expiry answers as suspended at once, not only once the lifecycle task has suspended
@@ -60,6 +62,8 @@ export class CentreGuard implements CanActivate {
       this.rejectIfBlocked(ip, res)
     })
     if (centre) {
+      // Trial design §6 S5: a trial's pages stay out of search engines. The web's static HTML is the proxy's to mark.
+      if (centre.kind === CentreKind.trial) res.setHeader(ROBOTS_HEADER, TRIAL_ROBOTS)
       if (this.isClosed(effectiveStatus(centre, new Date()), context)) {
         throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCodeEnum.CENTRE_SUSPENDED, SUSPENDED_MESSAGE)
       }
