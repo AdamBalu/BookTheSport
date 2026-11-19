@@ -55,6 +55,8 @@ export class KeycloakAdminMapper {
       emailVerified: true,
       enabled: true,
       requiredActions: [],
+      firstName: user.firstName,
+      lastName: user.lastName,
       attributes: { locale: [user.locale] },
       credentials: [{ type: 'password', value: user.password, temporary: false }],
     }

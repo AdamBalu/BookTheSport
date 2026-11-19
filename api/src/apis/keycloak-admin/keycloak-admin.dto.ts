@@ -48,6 +48,9 @@ export interface NewTrialKeycloakUser {
   email: string
   password: string
   locale: string
+  /** The realm's user profile requires both: a user without them is refused at sign-in. */
+  firstName: string
+  lastName: string
 }
 
 /** What `POST /users` is sent for a trial account: verified, a permanent password, no required action, no realm role. */
@@ -57,6 +60,8 @@ export interface KeycloakTrialUserRepresentation {
   emailVerified: true
   enabled: true
   requiredActions: []
+  firstName: string
+  lastName: string
   attributes: { locale: string[] }
   credentials: { type: 'password'; value: string; temporary: false }[]
 }

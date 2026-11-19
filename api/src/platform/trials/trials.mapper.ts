@@ -22,6 +22,15 @@ const STATUSES: Record<TrialStatus, TrialStatusEnum> = {
 
 const LANGUAGES: Record<LanguageEnum, Language> = { [LanguageEnum.CS]: Language.cs, [LanguageEnum.EN]: Language.en }
 
+/**
+ * The trial account's name (the realm requires one, and the visitor gives none): a role, not a person, in the page's
+ * language, as the sample writer names an owner without one.
+ */
+const ADMIN_NAMES: Record<Language, { firstName: string; lastName: string }> = {
+  [Language.cs]: { firstName: 'Správce', lastName: 'centra' },
+  [Language.en]: { firstName: 'Centre', lastName: 'admin' },
+}
+
 /** What a trial's answers are built from besides the signup row. */
 export interface TrialExtra {
   /** The first `CENTRE_BASE_DOMAINS` entry: a trial is served at `trial-<token>.<it>`. */
@@ -54,6 +63,10 @@ export class TrialsMapper {
   /** `TRIAL_LIFETIME_DAYS` after the signup: the answer and the centre's `trialExpiresAt` name the same instant. */
   trialExpiresAt(createdAt: Date, lifetimeDays: number): Date {
     return new Date(createdAt.getTime() + lifetimeDays * DAY_MS)
+  }
+
+  trialAdminNameOf(language: Language): { firstName: string; lastName: string } {
+    return ADMIN_NAMES[language]
   }
 
   mapLanguageFromDto(language: LanguageEnum): Language {

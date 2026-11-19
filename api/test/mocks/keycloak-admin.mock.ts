@@ -140,6 +140,8 @@ class KeycloakAdminFake {
   lostClientWrites = 0
   /** Every realm-role mapping the api removed, as `<userId>:<role>`. */
   revokedRoles: string[] = []
+  /** Every `POST /users` body as sent (a trial account's representation, its credentials included). */
+  createdUsers: Record<string, unknown>[] = []
 
   constructor() {
     this.reset()
@@ -167,6 +169,7 @@ class KeycloakAdminFake {
     this.failClientUpdate = false
     this.lostClientWrites = 0
     this.revokedRoles = []
+    this.createdUsers = []
     for (const [username, { subject, email }] of Object.entries(TEST_IDENTITIES) as [
       TestUsername,
       { subject: string; email: string },
@@ -312,7 +315,10 @@ export const keycloakAdminHandlers = [
   http.post(
     `${ADMIN}/users`,
     admin('POST /users', async (request) => {
-      const body = (await request.json()) as Partial<FakeUser> & { email: string }
+      const sent = (await request.json()) as Record<string, unknown> & { email: string }
+      keycloakAdminFake.createdUsers.push(sent)
+      // A created password credential is kept by its type, as the fake keeps every credential.
+      const { credentials: sentCredentials, ...body } = sent as typeof sent & { credentials?: { type: string }[] }
       if (keycloakAdminFake.raceCreate) {
         keycloakAdminFake.raceCreate = false
         keycloakAdminFake.addUser({ email: body.email.toLowerCase(), emailVerified: true, firstName: 'Raced' })
@@ -320,7 +326,8 @@ export const keycloakAdminHandlers = [
       if (keycloakAdminFake.findByEmail(body.email)) {
         return HttpResponse.json({ errorMessage: 'User exists with same email' }, { status: HttpStatus.CONFLICT })
       }
-      const user = keycloakAdminFake.addUser({ ...body, email: body.email.toLowerCase(), credentials: [] })
+      const credentials = (sentCredentials ?? []).map((credential) => credential.type)
+      const user = keycloakAdminFake.addUser({ ...body, email: body.email.toLowerCase(), credentials })
       return new HttpResponse(null, { status: HttpStatus.CREATED, headers: { Location: `${ADMIN}/users/${user.id}` } })
     }),
   ),

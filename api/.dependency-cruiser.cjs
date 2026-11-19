@@ -77,10 +77,29 @@ module.exports = {
     {
       name: 'keycloak-admin-only-from-staff',
       comment:
-        'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3). The identity mirror and customer data have their own, narrower rules below.',
+        'accounts-sign-in design §10 (ADR-0017 draft): only the staff module talks to the Keycloak admin API; it holds a platform-admin-equivalent service account (risk R3). The identity mirror, customer data and the trials have their own, narrower rules below.',
       severity: 'error',
-      from: { path: '^src/', pathNot: '^src/(staff|identity|customer-data|apis/keycloak-admin)/' },
+      from: { path: '^src/', pathNot: '^src/(staff|identity|customer-data|platform/trials|apis/keycloak-admin)/' },
       to: { path: '^src/apis/keycloak-admin/' },
+    },
+    {
+      name: 'trials-keycloak-accounts-only',
+      comment:
+        'trial design §3.1: the anonymous trial reaches Keycloak only through KeycloakTrialAccounts (create a role-less account, register web hosts), its DTO types and the module, never the admin service: no code path from an anonymous request can grant a realm role.',
+      severity: 'error',
+      from: { path: '^src/platform/trials/' },
+      to: {
+        path: '^src/apis/keycloak-admin/',
+        pathNot:
+          '^src/apis/keycloak-admin/(keycloak-trial-accounts|keycloak-admin\\.dto|keycloak-admin\\.module)\\.ts$',
+      },
+    },
+    {
+      name: 'turnstile-only-from-trials',
+      comment: 'trial design §7: Cloudflare Turnstile guards the anonymous trial signup and nothing else.',
+      severity: 'error',
+      from: { path: '^src/(?!platform/trials/|apis/turnstile/)' },
+      to: { path: '^src/apis/turnstile/' },
     },
     {
       name: 'customer-data-deletes-keycloak-users-only',

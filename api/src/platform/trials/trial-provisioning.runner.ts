@@ -170,8 +170,7 @@ export class TrialProvisioningRunner implements BeforeApplicationShutdown {
       const id = await this.accounts.syncIdentity(tx, {
         subject: keycloakSubject,
         email: this.mapper.trialUsernameOf(signup.slugToken, this.config.trials.accountEmailDomain),
-        firstName: null,
-        lastName: null,
+        ...this.mapper.trialAdminNameOf(signup.language),
       })
       await tx.userAccount.update({ where: { id }, data: { trialCentreId: centre.id } })
       return id

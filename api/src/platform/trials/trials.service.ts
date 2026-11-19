@@ -87,7 +87,12 @@ export class TrialsService {
     const username = this.mapper.trialUsernameOf(signup.slugToken, trials.accountEmailDomain)
     let subject: string
     try {
-      subject = await this.keycloak.create({ email: username, password, locale: dto.language })
+      subject = await this.keycloak.create({
+        email: username,
+        password,
+        locale: dto.language,
+        ...this.mapper.trialAdminNameOf(this.mapper.mapLanguageFromDto(dto.language)),
+      })
     } catch (err: unknown) {
       await this.platformDb.run((tx) =>
         tx.trialSignup.update({
