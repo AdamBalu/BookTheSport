@@ -125,6 +125,15 @@
     "accounts-sign-in.spec.ts": ["web/src/features/account/**"],
     "customer-nav.spec.ts": ["web/src/app/CustomerLayout*", "web/src/app/AccountLink*", "web/src/app/useCustomerNavItems.tsx"],
     "admin-booking-rules.spec.ts": ["web/src/features/booking-rules/**", "api/src/booking/**"],
+    "top-up-rule.spec.ts": [
+      "web/src/features/booking-rules/**",
+      "web/src/features/booking/**",
+      "web/src/features/wallet/**",
+      "e2e/web/support/css-token.ts",
+      "api/src/booking/**",
+      "api/src/payments/credit/**",
+      "api/prisma/seed/demo/sprint.ts"
+    ],
     "admin-customer-groups.spec.ts": ["web/src/features/customer-groups/**", "api/src/pricing/**"],
     "entry-desk.spec.ts": [
       "web/src/features/check-in/**",
