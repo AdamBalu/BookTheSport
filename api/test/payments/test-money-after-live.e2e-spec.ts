@@ -36,6 +36,8 @@ import { clearCentreLedger } from '../utils/ledger.utils'
 import { bookingSpecApp, bookViaApi, freeTheCourts, JIH, squashAt } from '../utils/my-bookings.utils'
 
 const NOW = '2026-11-10T09:00:00.000Z'
+/** When `beforeAll` connects the account. */
+const CONNECTED_AT = '2026-11-01T09:00:00.000Z'
 const D = '2026-11-12'
 /** After every booking of D, so what was booked for D is past due. */
 const AFTER_D = '2026-11-13T09:00:00.000Z'
@@ -308,7 +310,13 @@ describe('Test money landing after the switch to live', () => {
     f = tenderFixtures(app, db)
     await f.completeCompany()
     comgateFake.reset()
-    await connect(ACCOUNT.merchant, ACCOUNT.secret)
+    // Before every frozen moment below: a rotation made under `NOW` must be the merchant's newest row (plan P12).
+    freezeDate(CONNECTED_AT)
+    try {
+      await connect(ACCOUNT.merchant, ACCOUNT.secret)
+    } finally {
+      jest.useRealTimers()
+    }
     await onJih(freeTheCourts)
     await onJih((tx) =>
       tx.centreSettings.update({ where: { centreId: JIH }, data: { creditTopUpPresetsMinor: [75000] } }),

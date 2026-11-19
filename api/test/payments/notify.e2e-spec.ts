@@ -26,6 +26,8 @@ import { bookingSpecApp, court } from '../utils/my-bookings.utils'
 
 const JIH = CENTRE_IDS.jih
 const NOW = '2026-11-10T09:00:00.000Z'
+/** When `beforeAll` connects the account. */
+const CONNECTED_AT = '2026-11-01T09:00:00.000Z'
 const D = '2026-11-12'
 const [ACCOUNT] = FAKE_COMGATE_ACCOUNTS
 const ROTATED_SECRET = 'fake-secret-rotated-not-real'
@@ -117,11 +119,17 @@ describe('POST /payments/comgate/notify', () => {
       return tx.centreCompany.upsert({ where: { centreId: JIH }, create: { centreId: JIH, ...fields }, update: fields })
     })
     comgateFake.reset()
-    await request(server())
-      .put(centreUrl('jih', `/${PAYMENT_GATEWAY_PATH}`))
-      .set(getAuthHeader('test-centre-admin'))
-      .send({ merchantId: ACCOUNT.merchant, secret: ACCOUNT.secret })
-      .expect(200)
+    // Before every frozen moment below: a rotation made under `NOW` must be the merchant's newest row (plan P12).
+    freezeDate(CONNECTED_AT)
+    try {
+      await request(server())
+        .put(centreUrl('jih', `/${PAYMENT_GATEWAY_PATH}`))
+        .set(getAuthHeader('test-centre-admin'))
+        .send({ merchantId: ACCOUNT.merchant, secret: ACCOUNT.secret })
+        .expect(200)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   beforeEach(() => {

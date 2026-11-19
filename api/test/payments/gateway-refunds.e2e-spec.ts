@@ -42,6 +42,8 @@ import { RefundFixtures, refundFixtures } from './refund-fixtures'
 
 const JIH = CENTRE_IDS.jih
 const NOW = '2026-11-10T09:00:00.000Z'
+/** When `beforeAll` connects the account. */
+const CONNECTED_AT = '2026-11-01T09:00:00.000Z'
 const MINUTE = 60_000
 const [ACCOUNT, OTHER_ACCOUNT] = FAKE_COMGATE_ACCOUNTS
 const ORIGINAL = { target: 'original_method', reason: 'customer_request' }
@@ -195,7 +197,13 @@ describe('Gateway refunds', () => {
       return tx.centreCompany.upsert({ where: { centreId: JIH }, create: { centreId: JIH, ...fields }, update: fields })
     })
     comgateFake.reset()
-    await putAccount(ACCOUNT)
+    // Before every frozen moment below: a rotation made under `NOW` must be the merchant's newest row (plan P12).
+    freezeDate(CONNECTED_AT)
+    try {
+      await putAccount(ACCOUNT)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   beforeEach(() => {
