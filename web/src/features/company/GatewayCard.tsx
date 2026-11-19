@@ -24,7 +24,7 @@ type GatewayCardProps = { gateway: PaymentGatewayDto; companyComplete: boolean }
 // claims a live account unless the account is live.
 export const GatewayCard = ({ gateway, companyComplete }: GatewayCardProps) => {
   const { t, i18n } = useTranslation()
-  const { timezone } = useCentre()
+  const { timezone, trial } = useCentre()
   const [dialog, setDialog] = useState<'credentials' | 'disconnect' | null>(null)
   // The dialogs are mounted for their exit; each opening starts with empty fields.
   const opening = useRef(0)
@@ -88,7 +88,7 @@ export const GatewayCard = ({ gateway, companyComplete }: GatewayCardProps) => {
               </span>
             </ReadRow>
           </div>
-          <GatewayModeRow testMode={account.testMode} liveAllowed={gateway.liveAllowed} />
+          {trial === null && <GatewayModeRow testMode={account.testMode} liveAllowed={gateway.liveAllowed} />}
           <GatewayActions>
             <PaperButton
               size="small"

@@ -37,7 +37,12 @@
     "company": "Firma a platby",
     "dailyPayments": "Platby dne",
     "refunds": "Vrácení",
-    "preliveBanner": "Centrum ještě není spuštěné. Zákazníci sem nemají přístup a neodcházejí žádné e-maily."
+    "preliveBanner": "Centrum ještě není spuštěné. Zákazníci sem nemají přístup a neodcházejí žádné e-maily.",
+    "trialRibbon": "Zkušební ukázka BookTheSport — není to skutečné sportoviště",
+    "trialDaysLeft_one": "Zkušební centrum · zbývá {{count}} den",
+    "trialDaysLeft_few": "Zkušební centrum · zbývají {{count}} dny",
+    "trialDaysLeft_many": "Zkušební centrum · zbývá {{count}} dne",
+    "trialDaysLeft_other": "Zkušební centrum · zbývá {{count}} dní"
   },
   "languages": {
     "cs": "Čeština",
@@ -561,7 +566,9 @@
     "HOLD_LIMIT_REACHED": "Víc kurtů najednou mít rozpracovaných nejde. Dokončete nebo zrušte předchozí výběr.",
     "BOOKING_BLOCKED": "Online rezervace a nákupy jsou pro vás teď pozastavené. Obraťte se prosím na recepci.",
     "BOOKING_BLOCKED_TOP_UP": "Centrum před rezervací online chce kredit. Dobijte ho, nebo rezervujte na recepci.",
-    "TOP_UP_RULE_NEEDS_CREDIT": "Toto pravidlo potřebuje modul Kredit."
+    "TOP_UP_RULE_NEEDS_CREDIT": "Toto pravidlo potřebuje modul Kredit.",
+    "TRIAL_RESTRICTED": "Ve zkušebním centru tohle nejde.",
+    "TRIAL_ACCOUNT_ELSEWHERE": "Tento zkušební účet patří jen do svého zkušebního centra."
   },
   "components": {
     "select": {

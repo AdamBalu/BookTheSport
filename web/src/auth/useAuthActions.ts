@@ -24,6 +24,9 @@ export const useAuthActions = () => {
     signIn: (returnTo = START_ROUTE) => auth.signinRedirect(redirectArgs(returnTo)),
     signUp: (returnTo = START_ROUTE) => auth.signinRedirect({ prompt: 'create', ...redirectArgs(returnTo) }),
     reauthenticate: (returnTo = START_ROUTE) => auth.signinRedirect({ prompt: 'login', ...redirectArgs(returnTo) }),
+    // Always the password form, with the username filled in: a session of another account must not carry on unseen.
+    signInAs: (username: string, returnTo = START_ROUTE) =>
+      auth.signinRedirect({ prompt: 'login', login_hint: username, ...redirectArgs(returnTo) }),
     signOut: async (returnTo = HOME_ROUTE) => {
       queryClient.clear()
       await auth.signoutRedirect({ post_logout_redirect_uri: `${window.location.origin}${returnTo}` })

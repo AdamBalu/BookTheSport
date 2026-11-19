@@ -2,6 +2,7 @@ import { Link, Route, Routes } from 'react-router'
 import { act, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 
+import { trialCentre } from 'src/test/fixtures/centre-context'
 import { customerMe, meHandler, newcomerMe, staffMe } from 'src/test/mocks/me.mock'
 import { renderWithProviders } from 'src/test/render'
 import { server } from 'src/test/server'
@@ -10,8 +11,9 @@ import { RequireProfile } from './RequireProfile'
 import { RequireSignIn } from './RequireSignIn'
 import { RequireStaff } from './RequireStaff'
 import { markSignInStarted } from './signInEntry'
+import { useTwoFactorStore } from './twoFactor.store'
 
-import type { MeDto } from 'src/api/model'
+import type { CentreContextDto, MeDto } from 'src/api/model'
 
 const Secret = () => <p>Inside</p>
 
@@ -204,12 +206,13 @@ describe('RequireProfile', () => {
 })
 
 describe('RequireStaff', () => {
-  const renderWith = (me: MeDto) => {
+  const renderWith = (me: MeDto, centre?: CentreContextDto) => {
     server.use(meHandler(() => me))
     renderWithProviders(
       <RequireStaff minRole="centre_admin">
         <Secret />
       </RequireStaff>,
+      { centre },
     )
   }
 
@@ -232,6 +235,21 @@ describe('RequireStaff', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in with two steps' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument()
     expect(screen.queryByText('Inside')).not.toBeInTheDocument()
+  })
+
+  it('lets the admin of a trial in with a password alone (trial design §3.2)', async () => {
+    renderWith(staffMe('centre_admin', false), trialCentre())
+
+    expect(await screen.findByText('Inside')).toBeInTheDocument()
+  })
+
+  it('still asks the admin of a trial for the second factor once the api does', async () => {
+    useTwoFactorStore.getState().require()
+    renderWith(staffMe('centre_admin', false), trialCentre())
+
+    expect(await screen.findByRole('heading', { name: 'Sign in with two steps' })).toBeInTheDocument()
+    expect(screen.queryByText('Inside')).not.toBeInTheDocument()
+    useTwoFactorStore.getState().reset()
   })
 
   it('answers "not found" to someone who is not staff here (XC-3)', async () => {

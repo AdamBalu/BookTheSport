@@ -22,6 +22,7 @@ import {
   HOME_ROUTE,
   PROFILE_ROUTE,
 } from './routes'
+import { TrialRibbon } from './TrialRibbon'
 import { useCustomerNavItems } from './useCustomerNavItems'
 
 // Customer shell (screen-customer-nav, screen-account-profile): phone bottom tab bar; desktop floating top bar at every
@@ -42,6 +43,7 @@ const CustomerShell = () => {
   const desktopItems = items.filter(({ to }) => to !== PROFILE_ROUTE)
   return (
     <Shell>
+      <TrialRibbon />
       <PlatformAdminLine />
       <TopBar>
         <TopBarLogo />

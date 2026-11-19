@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useBookingRulesGet } from 'src/api/endpoints/booking-rules/booking-rules'
 import { hasStaffRole } from 'src/auth/staffRole'
 import { useMe } from 'src/auth/useMe'
-import { useCentreModules } from 'src/centre/useCentre'
+import { useCentre } from 'src/centre/useCentre'
 import {
   BenefitCardIcon,
   BuildingIcon,
@@ -53,7 +53,8 @@ import type { ComponentType } from 'react'
 import type { CentreModulesDto } from 'src/api/model'
 
 // With passes and vouchers off, credit settings are all that is left under "Produkty", so the link goes straight there.
-const adminLinks = ({ reservations, passes, vouchers, credit, benefitCards }: CentreModulesDto) => [
+// A trial invites no staff (design §3.3).
+const adminLinks = ({ reservations, passes, vouchers, credit, benefitCards }: CentreModulesDto, trial: boolean) => [
   { to: ADMIN_RESOURCES_ROUTE, Icon: CourtIcon, label: reservations ? 'nav.resources' : 'nav.activities' },
   { to: ADMIN_OPENING_HOURS_ROUTE, Icon: ClockIcon, label: 'nav.openingHours' },
   ...(reservations ? [{ to: ADMIN_PRICE_LISTS_ROUTE, Icon: TagIcon, label: 'nav.priceLists' }] : []),
@@ -71,7 +72,7 @@ const adminLinks = ({ reservations, passes, vouchers, credit, benefitCards }: Ce
   ...(benefitCards ? [{ to: ADMIN_BENEFIT_CARDS_ROUTE, Icon: BenefitCardIcon, label: 'nav.benefitCards' }] : []),
   { to: ADMIN_LOOK_ROUTE, Icon: PaletteIcon, label: 'nav.look' },
   { to: ADMIN_COMPANY_ROUTE, Icon: BuildingIcon, label: 'nav.company' },
-  { to: ADMIN_STAFF_ROUTE, Icon: UserIcon, label: 'nav.staff' },
+  ...(trial ? [] : [{ to: ADMIN_STAFF_ROUTE, Icon: UserIcon, label: 'nav.staff' }]),
   { to: ADMIN_SUPPORT_ACCESS_ROUTE, Icon: ShieldIcon, label: 'nav.supportAccess' },
   { to: ADMIN_AUDIT_LOG_ROUTE, Icon: HistoryIcon, label: 'nav.auditLog' },
 ]
@@ -93,7 +94,7 @@ const StaffNavLink = ({ to, Icon, label, rail, onNavigate }: StaffNavLinkProps) 
 export const StaffNav = ({ onNavigate, rail = false }: { onNavigate?: () => void; rail?: boolean }) => {
   const { t } = useTranslation()
   const staff = useMe().data?.staff ?? null
-  const modules = useCentreModules()
+  const { modules, trial } = useCentre()
   const { reservations, checkIn } = modules
   // Gone under "Vypnuto" (G-K11); while the rules load it stays, as most centres have check-in on.
   const checkInOff =
@@ -122,7 +123,7 @@ export const StaffNav = ({ onNavigate, rail = false }: { onNavigate?: () => void
           <NavCaption rail={rail}>
             <NavLabel rail={rail}>{t('nav.settings')}</NavLabel>
           </NavCaption>
-          {adminLinks(modules).map(({ to, Icon, label }) => (
+          {adminLinks(modules, trial !== null).map(({ to, Icon, label }) => (
             <StaffNavLink key={to} to={to} Icon={Icon} label={t(label)} {...shared} />
           ))}
         </SideNav>

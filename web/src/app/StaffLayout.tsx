@@ -16,6 +16,7 @@ import { StaffNav } from './StaffNav'
 import { StaffNavToggle } from './StaffNavToggle'
 import { StaffPhoneBar } from './StaffPhoneBar'
 import { StaffWho } from './StaffWho'
+import { TrialBanner } from './TrialBanner'
 import { useSideLinksScroll } from './useSideLinksScroll'
 import { useStaffRail } from './useStaffRail'
 
@@ -58,6 +59,7 @@ export const StaffLayout = () => {
       )}
       <Main uncapped={calendar}>
         <PreliveBanner />
+        <TrialBanner />
         <ShellOutlet />
       </Main>
     </StaffShell>

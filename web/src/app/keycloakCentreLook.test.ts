@@ -60,6 +60,7 @@ const sever = (): CentreContextDto => ({
   status: 'active',
   suspended: false,
   prelive: false,
+  trial: null,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',

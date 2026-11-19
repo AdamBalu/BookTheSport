@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/react'
 import { DEFAULT_FONT_PAIR } from 'src/app/fontPairs'
 import { ShellProviders } from 'src/app/providers'
 import { createAppTheme } from 'src/app/theme'
+import { takeTrialLogin } from 'src/auth/trialLogin'
 import { boot } from 'src/centre/boot'
 import { BootFallbackView } from 'src/centre/BootFallbackView'
 import { waitForFonts } from 'src/centre/waitForFonts'
@@ -59,6 +60,8 @@ if (window.location.hostname === env.PLATFORM_HOST) {
     renderLoadFailure(error, theme, i18n)
   }
 } else {
+  // Before the router is loaded, so it never sees the username.
+  const trialLogin = takeTrialLogin()
   const { context, language, i18n, theme, fontPair } = boot()
   document.documentElement.lang = language
   if (context.kind === 'ok' || context.kind === 'suspended') document.title = context.centre.name
@@ -67,7 +70,7 @@ if (window.location.hostname === env.PLATFORM_HOST) {
     try {
       // Loaded only here, so the centre router never initialises on the platform host; fetched while the fonts load.
       const [{ App }] = await Promise.all([import('src/app/App'), waitForFonts(fontPair)])
-      render(<App theme={theme} i18n={i18n} centre={context.centre} />)
+      render(<App theme={theme} i18n={i18n} centre={context.centre} trialLogin={trialLogin} />)
     } catch (error) {
       renderLoadFailure(error, theme, i18n)
     }

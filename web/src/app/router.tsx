@@ -49,6 +49,7 @@ import { CustomerLayout } from './CustomerLayout'
 import { DeskShell } from './DeskShell'
 import { HomeRoute } from './HomeRoute'
 import { IndexRedirect } from './IndexRedirect'
+import { NotInTrial } from './NotInTrial'
 import { RequireModule } from './RequireModule'
 import { RequireWallet } from './RequireWallet'
 import { RouteErrorBoundary } from './RouteErrorBoundary'
@@ -429,7 +430,9 @@ export const appRoutes: RouteObject[] = [
             path: ADMIN_STAFF_ROUTE,
             element: (
               <RequireStaff minRole="centre_admin">
-                <StaffView />
+                <NotInTrial>
+                  <StaffView />
+                </NotInTrial>
               </RequireStaff>
             ),
           },

@@ -31,3 +31,9 @@ export const ConsoleLink = styled('a')(({ theme }) => ({
   '&:hover': { textDecoration: 'underline' },
   ...focusRing(theme),
 }))
+
+// A second, lesser part of the line, left out on a phone, where the first already takes the width.
+export const LineAside = styled('span')(({ theme }) => ({
+  display: 'none',
+  [theme.breakpoints.up('md')]: { display: 'inline' },
+}))

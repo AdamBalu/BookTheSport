@@ -9,6 +9,7 @@ export const jihCentre: CentreContextDto = {
   status: 'active',
   suspended: false,
   prelive: false,
+  trial: null,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',
@@ -128,6 +129,17 @@ export const severLook: CentreLookDto = {
 }
 
 export const preliveCentre: CentreContextDto = { ...jihCentre, status: 'prelive', prelive: true }
+
+const HOUR_MS = 60 * 60 * 1000
+
+// A self-service trial (PLT-5) deleted in `hoursLeft` hours from now; a fresh one has 14 days.
+export const trialCentre = (hoursLeft = 14 * 24 - 1): CentreContextDto => ({
+  ...jihCentre,
+  id: 'a1b2c3d4-0000-4000-8000-0000000000f1',
+  slug: 'trial-k7m2qx',
+  name: 'Hala Test',
+  trial: { expiresAt: new Date(Date.now() + hoursLeft * HOUR_MS).toISOString() },
+})
 
 export const severCentre: CentreContextDto = {
   ...jihCentre,

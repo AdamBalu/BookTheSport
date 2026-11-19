@@ -37,7 +37,10 @@
     "company": "Company and payments",
     "dailyPayments": "Payments of the day",
     "refunds": "Refunds",
-    "preliveBanner": "This centre has not opened yet. Customers cannot get in here and no e-mails go out."
+    "preliveBanner": "This centre has not opened yet. Customers cannot get in here and no e-mails go out.",
+    "trialRibbon": "BookTheSport trial demo — not a real sports centre",
+    "trialDaysLeft_one": "Trial centre · {{count}} day left",
+    "trialDaysLeft_other": "Trial centre · {{count}} days left"
   },
   "languages": {
     "cs": "Čeština",
@@ -556,7 +559,9 @@
     "HOLD_LIMIT_REACHED": "You can't have more courts in progress at once. Finish or cancel your previous selection.",
     "BOOKING_BLOCKED": "Online booking and purchases are paused for you right now. Please contact the reception.",
     "BOOKING_BLOCKED_TOP_UP": "This centre asks for credit before booking online. Top it up, or book at the front desk.",
-    "TOP_UP_RULE_NEEDS_CREDIT": "This rule needs the Credit module."
+    "TOP_UP_RULE_NEEDS_CREDIT": "This rule needs the Credit module.",
+    "TRIAL_RESTRICTED": "This isn't possible in a trial centre.",
+    "TRIAL_ACCOUNT_ELSEWHERE": "This trial account belongs to its own trial centre only."
   },
   "components": {
     "select": {
