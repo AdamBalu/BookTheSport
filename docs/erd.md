@@ -1,7 +1,7 @@
 # Data model — BookTheSport
 
 Approved: 2026-10-29 (initial data model, /generate-erd)
-Last updated: 2026-11-04 — centre-booking-rules (CentreSettings top-up rule, TopUpRuleMode, Choice 132)
+Last updated: 2026-11-19 — self-service-trial (Centre.kind and trialExpiresAt, UserAccount.trialCentreId, TrialSignup, CentreKind, TrialStatus, PaymentProvider.trial_simulator, Choice 133)
 
 Entities are the Prisma models of `api/prisma/schema.prisma`. The audit block
 (`createdAt` / `updatedAt` / `deletedAt`, plus `updatedBy` where user-attributed)
@@ -35,6 +35,8 @@ erDiagram
   UserAccount |o--o{ AuditLogEntry : performs
   UserAccount |o--o{ CentreSnapshot : requests
   UserAccount |o--o{ CentreRestore : requests
+  Centre |o--o{ UserAccount : "trial accounts (trialCentreId)"
+  Centre |o--o| TrialSignup : "provisioned by"
   CustomerProfile ||--o{ NotificationOutbox : receives
 
   Centre {
@@ -54,6 +56,8 @@ erDiagram
     bool moduleStudentStatus
     bool moduleBenefitCards
     bool moduleCheckIn
+    CentreKind kind "standard | trial; CHECK trial iff trialExpiresAt"
+    timestamptz trialExpiresAt "nullable; set iff kind = trial"
   }
   CentreSnapshot {
     uuid id PK
@@ -73,6 +77,16 @@ erDiagram
     uuid preRestoreSnapshotId "nullable, no FK"
     RestoreStatus status
     uuid requestedByAccountId FK "nullable, SetNull"
+  }
+  TrialSignup {
+    uuid id PK
+    uuid centreId FK,UK "nullable until provisioned; Cascade"
+    TrialStatus status
+    bytes clientHash "HMAC of the client IP, never the IP"
+    bytes statusTokenHash "sha256 of the status-poll token"
+    Language language
+    string slugToken UK
+    string keycloakSubject UK "nullable"
   }
   CentreSite {
     uuid id PK
@@ -143,6 +157,7 @@ erDiagram
     string lastName "nullable, mirrored"
     timestamptz erasureRequestedAt "nullable; sign-ins refused from here"
     timestamptz erasedAt "nullable; removed 24 h later unless a deactivated membership holds it"
+    uuid trialCentreId FK "nullable; trial-only account, Restrict"
   }
   StaffMember {
     uuid id PK
@@ -995,15 +1010,16 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 
 | Entity | Table | Purpose | Spec refs |
 |---|---|---|---|
-| Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status and suspension date, the eight module flags, currency, language, timezone. It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8, MOD-1 |
+| Centre | `centre` | **Platform-level.** The tenant root: slug (subdomain) and optional custom domain for address resolution, status and suspension date, the eight module flags, currency, language, timezone, and its kind (`standard` or a self-service `trial` with its expiry). It carries no RLS (no personal data). Its rows are created only by the platform admin. | XC-1, XC-4, PLT-1, PLT-2, NFR-8, MOD-1 |
 | CentreSnapshot | `platform_centre_snapshot` | **Platform-level.** One export of a single centre: kind, status, schema fingerprint, size, sha256, per-table counts, expiry. The encrypted archive lives in the snapshot store, never in the document store; bts_app has no access. | XC-6, PLT-3, XC-27 |
 | CentreRestore | `platform_centre_restore` | **Platform-level.** One restore of a snapshot into a suspended or absent centre, with its automatic pre-restore snapshot. | XC-6, PLT-3, NFR-10 |
+| TrialSignup | `platform_trial_signup` | **Platform-level.** One anonymous trial request: provisioning state, per-client cap key, status-poll token hash; deleted with its centre. bts_app has no access. | PLT-5 |
 | CentreSite | `centre_site` | 1:1 with the centre: the look (logo, accent + secondary, font pair key; contrast checked on write, palette derived on read) and public details (tagline, description, address, map point and its static map image, phone, e-mail, terms / rules / privacy texts as plain text, terms version and date). | TEN-2, TEN-3, TEN-6, ADM-3 |
 | CentrePhoto | `centre_photo` | The public photos, in order, pointing to public-sensitivity Documents. | TEN-6 |
 | CentreSettings | `centre_settings` | 1:1 with the centre: the current booking rules (hold time, repeat late-canceller count, period, deposit, courts at once, the top-up rule before booking online); later cards add their columns. Live values, audited, never versioned. | BKG-4, BKG-7, XC-12, customer-booking §18.2, centre booking rules plan §1 |
 | CentreCompany | `centre_company` | 1:1 with the centre: company details for receipts and invoices (name, IČO, DIČ, address, country, VAT payer). The country drives retention. | ADM-4, PAY-4 |
 | SupportGrant | `centre_support_grant` | A platform admin's request for access to one centre's customer data, approved by the centre admin for at most 72 h, declinable and revocable; states are derived from the timestamps. | XC-20 |
-| UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted 24 h after its Keycloak user is gone; a deactivated staff membership keeps it as a nameless anchor (Choice 83). Profiles then SetNull. | AUTH-1, AUTH-4, GDPR-4 |
+| UserAccount | `identity_user_account` | **Platform-level.** The local mapping of one Keycloak identity (sub, e-mail); mirrors the Keycloak name; written only through `app_sync_user_account`. It is shared across centres. Hard-deleted 24 h after its Keycloak user is gone; a deactivated staff membership keeps it as a nameless anchor (Choice 83). Profiles then SetNull. An account a trial signup created carries `trialCentreId` and is deleted with that trial. | AUTH-1, AUTH-4, GDPR-4, PLT-5 |
 | StaffMember | `identity_staff_member` | Staff membership per centre: role plus the Refund and Export grants. This is the api's authorisation source (Choice 2). Invitation, activation (first 2FA sign-in) and last sign-in for the staff screen (Choice 23). Deactivated, never deleted. | AUTH-4, ADM-2, §2.2, XC-15 |
 | CustomerProfile | `customer_profile` | The customer at one centre: normalised contact fields (`emailNormalized`, unique per centre among unmerged profiles; `phoneE164`, indexed, not unique; `phoneRaw` as entered or imported), language, pick-mode preference, trusted pay-later flag, BKG-7 limit lift, the manual staff block (blockedAt, blockReason, blockedByStaffId: no online booking or purchase at this centre, desk service still allowed), and lastActivityAt (for expiry and anonymisation; taken from the source's last visit on import), and importedLastVisitAt (the source's last visit, kept for the staff list's last visit). Consents live in ConsentRecord. Walk-in and imported profiles have no account until claimed (automatically only by sign-up with the same verified e-mail; a phone match is confirmed at the desk). GDPR deletion anonymises the profile in place: an anonymised profile keeps its row and id, with a fixed label as the person's name and every contact and link null. A merge points the duplicate at a live survivor and moves its bookings, orders, memberships and notes; consents, documents and access logs stay on the duplicate. E-mail is unique among unmerged profiles. Search folds names, phone and e-mail through tenant-scoped trigram indexes. | AUTH-1, AUTH-2, AUTH-5, BKG-5, BKG-7, BKG-14, CUS-1, CUS-4, CUS-7, GDPR-1–4, PLT-4 |
 | Person | `customer_person` | A human attendee owned by a profile. It holds the name and the optional date of birth. Version 1 has exactly one `self` person per profile (partial unique). P4 family members are more rows. | XC-25, AUTH-3 (readiness), AUTH-2 |
@@ -1072,11 +1088,13 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 ## Enums
 
 - `CentreStatus`: `active`, `suspended`, `prelive`
+- `CentreKind`: `standard`, `trial`
 - `Currency`: `CZK`, `EUR`
 - `Language`: `cs`, `en`
 - `SnapshotKind`: `manual`, `pre_restore`, `pre_import`
 - `SnapshotStatus`: `running`, `ready`, `failed`, `expired`
 - `RestoreStatus`: `running`, `completed`, `failed`
+- `TrialStatus`: `provisioning`, `ready`, `failed`
 - `StaffRole`: `reception`, `centre_admin`
 - `PersonRelation`: `self`, `child`, `partner`, `other`
 - `ActorKind`: `customer`, `staff`, `platform_admin`, `system`, `import`
@@ -1114,7 +1132,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 - `LedgerAccountKind`: `customer_credit`, `order`, `gift_voucher`, `pass`, `benefit_provider`, `revenue`, `gateway_clearing`, `cash`, `card_terminal`, `credit_breakage`, `write_off`, `cash_rounding`, `migration_equity`
 - `LedgerTransactionKind`: `order_charge`, `payment`, `credit_top_up`, `credit_spend`, `voucher_issue`, `voucher_redeem`, `pass_settlement`, `benefit_settlement`, `refund`, `fee_waiver`, `credit_expiry`, `credit_payout`, `profile_merge`, `opening_balance`, `order_adjustment`, `imported_settlement`
 - `Tender`: `gateway`, `cash`, `card_terminal`, `credit`, `voucher`
-- `PaymentProvider`: `comgate`, `stripe`
+- `PaymentProvider`: `comgate`, `stripe`, `trial_simulator`
 - `PaymentStatus`: `created`, `pending`, `paid`, `cancelled`, `failed`
 - `RefundStatus`: `pending`, `sending`, `accepted`, `needs_check`, `failed`
 - `RefundReason`: `closure`, `customer_request`, `service_problem`, `price_change`, `recording_error`, `other`, `customer_cancelled`, `payment_too_late`, `surplus`, `credit_payout`
@@ -1270,6 +1288,7 @@ Every entity is **tenant-scoped (centre_id + RLS)** unless its Purpose says **pl
 130. **An entry references `PassUse.uid`, not `PassUse.id`.** Alternative: a foreign key on the bigint `id`, as the centre modules design first drew it. Why: a restore re-keys sequence keys, so nothing may reference one (snapshot invariant 2, as `OrderLine.uid`).
 131. **The source's last visit is stored apart, as `CustomerProfile.importedLastVisitAt`.** Alternative: read the staff list's last visit from `lastActivityAt`. Why: a sign-in overwrites `lastActivityAt` and is no visit, so the imported visit would vanish or a sign-in would show as one; the list shows the later of this and the bookings' last visit, and Choice 57 stands for everything after the import.
 132. **The top-up rule before booking online is two columns and a start on `CentreSettings`, read from the ledger.** Alternative: a flag on `CustomerProfile` set when the rule is first met. Why: what a customer has topped up is already the sum of their `credit_top_up` postings, and whether they had a booking is already in `Booking`; `topUpRuleSince` alone tells an existing customer (a booking before it) from a new one, so nothing is written on a top-up or a booking.
+133. **Trial centres are ordinary tenants with `kind = trial`; the only extra state is platform-level (`TrialSignup`, `UserAccount.trialCentreId`).** Alternative: a separate trial schema or database. Why: RLS, the catalog-driven exports and every guard already isolate a centre, so a trial needs no second mechanism; the purge alone may delete append-only history, through `app_trial_purge_append_only`, and only for a trial past expiry and grace (PLT-5, trial design §4.3). No ERD entity is removed.
 
 ## Notes for implementation
 

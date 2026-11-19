@@ -49,8 +49,9 @@ const RLS_VIOLATION = /row-level security policy/
 const PLATFORM_WRITE_ALLOWLIST: string[] = []
 /** Platform-level tables that carry a `centre_id` without being tenant tables (job rows, no RLS; design §8). */
 const PLATFORM_TABLE_PREFIX = 'platform_'
-/** Platform tables bts_app may not even read (design §6, invariant 3): the snapshot and restore job rows. */
-const BTS_APP_DENIED = ['platform_centre_restore', 'platform_centre_snapshot']
+/** Platform tables bts_app may not even read (design §6, invariant 3): the snapshot and restore job rows, and the
+ * anonymous trial signups (trial design §5.1). */
+const BTS_APP_DENIED = ['platform_centre_restore', 'platform_centre_snapshot', 'platform_trial_signup']
 const TABLE_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
 
 /**

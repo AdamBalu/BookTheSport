@@ -39,6 +39,14 @@ enum CentreStatus {
   @@map("centre_status")
 }
 
+/// Self-service trial (PLT-5, trial design §5.1): a `trial` centre is anonymous, sample-filled and purged after expiry.
+enum CentreKind {
+  standard
+  trial
+
+  @@map("centre_kind")
+}
+
 enum Currency {
   CZK
   EUR
@@ -65,6 +73,13 @@ model Centre {
   defaultLanguage         Language                     @map("default_language")
   timezone                String                       @default("Europe/Prague")
   suspendedAt             DateTime?                    @map("suspended_at") @db.Timestamptz(3)
+  /// Self-service trial (PLT-5): `trial` centres are anonymous, sample-filled and purged after expiry.
+  /// Hand-SQL: CHECK centre_trial_expiry ((kind = 'trial') = (trial_expires_at IS NOT NULL)); partial index
+  /// centre_trial_expiry_idx on trial_expires_at WHERE kind = 'trial' (the lifecycle task's scan).
+  kind                    CentreKind                   @default(standard)
+  trialExpiresAt          DateTime?                    @map("trial_expires_at") @db.Timestamptz(3)
+  trialAccounts           UserAccount[]                @relation("TrialAccounts")
+  trialSignup             TrialSignup?
   /// Centre modules design §3: what this centre has. Platform console only; a tier may drive it later.
   moduleReservations      Boolean                      @default(true) @map("module_reservations")
   modulePasses            Boolean                      @default(true) @map("module_passes")
@@ -228,6 +243,42 @@ model CentreRestore {
 
   @@index([centreId, createdAt])
   @@map("platform_centre_restore")
+}
+
+enum TrialStatus {
+  provisioning
+  ready
+  failed
+
+  @@map("trial_status")
+}
+
+/// Platform-level (no RLS; bts_app has no privilege at all, trial design §5.1): one anonymous trial request and its
+/// provisioning state (PLT-5). Hard-deleted with its centre at purge, never soft-deleted. Holds no IP and no password:
+/// clientHash is HMAC-SHA256(TRIAL_CLIENT_HASH_KEY, client IP or IPv6 /64), statusTokenHash is sha256 of the poll token.
+model TrialSignup {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  centreId        String?     @unique @map("centre_id") @db.Uuid
+  status          TrialStatus @default(provisioning)
+  clientHash      Bytes       @map("client_hash")
+  statusTokenHash Bytes       @map("status_token_hash")
+  centreName      String      @map("centre_name")
+  language        Language
+  slugToken       String      @unique @map("slug_token")
+  keycloakSubject String?     @unique @map("keycloak_subject")
+  failureCode     String?     @map("failure_code")
+  readyAt         DateTime?   @map("ready_at") @db.Timestamptz(3)
+  centre          Centre?     @relation(fields: [centreId], references: [id], onDelete: Cascade)
+
+  // audit block — copy verbatim into every model (Prisma has no model inheritance)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  updatedBy String?   @map("updated_by")
+
+  @@index([clientHash, createdAt])
+  @@index([status, createdAt])
+  @@map("platform_trial_signup")
 }
 
 /// Tenant-scoped (ADR-0004): forced RLS via app_enable_tenant_rls, colours CHECK-constrained to #RRGGBB (XC-19).
@@ -442,12 +493,16 @@ model UserAccount {
   dataAccesses       PersonalDataAccess[]
   supportGrants      SupportGrant[]
   importBatches      ImportBatch[]
+  /// Set only for an account created by a trial signup (PLT-5): it may act only in this centre, without OTP.
+  trialCentreId      String?              @map("trial_centre_id") @db.Uuid
+  trialCentre        Centre?              @relation("TrialAccounts", fields: [trialCentreId], references: [id], onDelete: Restrict)
 
   // audit block — copy verbatim into every model (Prisma has no model inheritance)
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
+  @@index([trialCentreId])
   @@map("identity_user_account")
 }
 
@@ -2029,9 +2084,12 @@ enum BillingDocumentKind {
   @@map("billing_document_kind")
 }
 
+/// trial_simulator (PLT-5, trial design §1.4): the in-process test page of a trial centre; hand-SQL trigger
+/// payment_gateway_account_trial_simulator refuses it on any centre that is not kind = trial.
 enum PaymentProvider {
   comgate
   stripe
+  trial_simulator
 
   @@map("payment_provider")
 }

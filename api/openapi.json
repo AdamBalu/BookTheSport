@@ -30638,7 +30638,8 @@
         "type": "string",
         "enum": [
           "comgate",
-          "stripe"
+          "stripe",
+          "trial_simulator"
         ]
       },
       "PaymentGatewayAccountDto": {
