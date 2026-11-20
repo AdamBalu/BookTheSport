@@ -4526,7 +4526,10 @@
     "blocked": "Online platba je pro vás teď pozastavená. Zaplatit můžete na recepci.",
     "unavailable": "Online platba tu teď není k dispozici. Zaplatit můžete na recepci.",
     "wholeOrder": "Zaplatíte celou objednávku.",
-    "wholeOrderWith": "Zaplatíte celou objednávku, tedy i {{courts}}."
+    "wholeOrderWith": "Zaplatíte celou objednávku, tedy i {{courts}}.",
+    "simulate": "Simulovat zaplacení {{price}}",
+    "simulatePlain": "Simulovat zaplacení",
+    "simulateNote": "Testovací platba — nic se nestrhne, kartu nezadáváte."
   },
   "credit": {
     "topUp": {

@@ -10,6 +10,7 @@ export const jihCentre: CentreContextDto = {
   suspended: false,
   prelive: false,
   trial: null,
+  paymentsTestMode: false,
   currency: 'CZK',
   defaultLanguage: 'cs',
   timezone: 'Europe/Prague',

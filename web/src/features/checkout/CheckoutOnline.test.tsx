@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 
 import { BOOK_ROUTE, CHECKOUT_ROUTE, PAYMENT_RETURN_ROUTE } from 'src/app/routes'
 import { sendOnLeave } from 'src/common/http'
+import { jihCentre } from 'src/test/fixtures/centre-context'
 import {
   confirmHandler,
   heldOrder,
@@ -35,7 +36,14 @@ import { formatMoney } from 'src/utils/money'
 import { checkoutPath } from './checkout.selection'
 import { CheckoutView } from './CheckoutView'
 
-import type { BookingPriceDto, BookingPriceRequestDto, HeldOrderDto, PayOrderDto, RemainderMethod } from 'src/api/model'
+import type {
+  BookingPriceDto,
+  BookingPriceRequestDto,
+  CentreContextDto,
+  HeldOrderDto,
+  PayOrderDto,
+  RemainderMethod,
+} from 'src/api/model'
 
 vi.mock('src/utils/leavePage', () => ({ leavePage: vi.fn() }))
 vi.mock('src/common/http', async () => ({
@@ -53,6 +61,7 @@ type Scenario = {
   order?: HeldOrderDto | Response
   answers?: Response[]
   price?: (body: BookingPriceRequestDto) => BookingPriceDto
+  centre?: CentreContextDto
 }
 
 const quoted = (methods: RemainderMethod[]) => quoteWith(methods)({ courts: [{ resourceId: KURT_2_ID, addOns: [] }] })
@@ -68,7 +77,7 @@ const cardsOnlineOrder = () =>
     price: cardsOnlineQuote({ ...selection(), courts: [{ resourceId: KURT_2_ID, addOns: [] }] }),
   })
 
-const renderCheckout = ({ methods = ['gateway', 'pay_later'], order, answers, price }: Scenario = {}) => {
+const renderCheckout = ({ methods = ['gateway', 'pay_later'], order, answers, price, centre }: Scenario = {}) => {
   const pays: PayOrderDto[] = []
   const released: string[] = []
   server.use(
@@ -85,7 +94,7 @@ const renderCheckout = ({ methods = ['gateway', 'pay_later'], order, answers, pr
       <Route path={PAYMENT_RETURN_ROUTE} element={<p>Return page</p>} />
       <Route path={`${BOOK_ROUTE}/:activityId`} element={<p>Picker</p>} />
     </Routes>,
-    { route: checkoutPath(ORDER_ID) },
+    { route: checkoutPath(ORDER_ID), centre },
   )
   return { user, pays, released, unmount: view.unmount }
 }
@@ -117,6 +126,19 @@ describe('CheckoutView, paying online', () => {
     expect(screen.queryByRole('radio', { name: /Google Pay|Apple Pay/ })).not.toBeInTheDocument()
     expect(await payButton()).toBeInTheDocument()
     expect(screen.getByText("You enter your card details on the payment gateway's secure page.")).toBeInTheDocument()
+  })
+
+  it('names the payment simulated where the centre has a test gateway, and still goes to the gateway', async () => {
+    const { user, pays } = renderCheckout({ centre: { ...jihCentre, paymentsTestMode: true } })
+
+    await user.click(await screen.findByRole('button', { name: `Simulate payment ${czk(37000)}` }))
+
+    expect(screen.getByText('Test payment — nothing is charged and no card is needed.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Pay ${czk(37000)}` })).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(leavePage).toHaveBeenCalledWith(GATEWAY_URL)
+    })
+    expect(pays).toHaveLength(1)
   })
 
   it('offers only the desk where the quote has no gateway', async () => {

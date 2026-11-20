@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Typography, useMediaQuery } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 
+import { usePaymentsTestMode } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { initialTopUpChoice, topUpAmount } from 'src/components/credit/topUpChoice'
@@ -66,6 +67,7 @@ const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
   const money = useMoney()
   const theme = useTheme()
   const desktop = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true })
+  const testMode = usePaymentsTestMode()
   const [choice, setChoice] = useState(() => initialTopUpChoice(wallet.topUp))
   const { wallet: device, livePaymentId, clearLivePayment, starting, start } = useWalletTopUp()
   const amount = topUpAmount(choice, wallet.topUp)
@@ -82,10 +84,16 @@ const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
       </TopUpCard>
     )
   const label = () => {
+    if (testMode)
+      return amount === null ? t('payOnline.simulatePlain') : t('payOnline.simulate', { price: money(amount) })
     if (device) return t(`wallet.topUp.via.${device}`)
     return amount === null ? t('wallet.topUp.title') : t('wallet.topUp.action', { amount: money(amount) })
   }
-  const phoneLabel = device ? t(`wallet.method.${device}`) : t('wallet.topUp.title')
+  const phoneLabel = () => {
+    if (testMode) return t('payOnline.simulatePlain')
+    return device ? t(`wallet.method.${device}`) : t('wallet.topUp.title')
+  }
+  const note = testMode ? t('payOnline.simulateNote') : t('wallet.topUp.gatewayNotePage')
   const toField = () => {
     field.current?.scrollIntoView({ block: 'center' })
     field.current?.focus({ preventScroll: true })
@@ -102,7 +110,7 @@ const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
           onSurface={desktop}
           inputRef={field}
         />
-        {!desktop && <PageNote>{t('wallet.topUp.gatewayNotePage')}</PageNote>}
+        {!desktop && <PageNote>{note}</PageNote>}
       </Group>
       <TopUpDock away={away}>
         {!desktop && amount === null ? (
@@ -125,10 +133,10 @@ const OnlineTopUp = ({ wallet }: { wallet: WalletDto }) => {
                   if (amount !== null) start(amount)
                 }}
               >
-                {desktop ? label() : phoneLabel}
+                {desktop ? label() : phoneLabel()}
               </Button>
             </DockAction>
-            {desktop && <DockNote>{t('wallet.topUp.gatewayNote')}</DockNote>}
+            {desktop && <DockNote>{testMode ? t('payOnline.simulateNote') : t('wallet.topUp.gatewayNote')}</DockNote>}
           </>
         )}
       </TopUpDock>

@@ -136,7 +136,7 @@ const MyOrderContent = ({ order }: { order: UseQueryResult<MyOrderDto, unknown> 
                   filled={credit.drawMinor === 0}
                   disabled={credit.spending}
                   orderId={orderId}
-                  label={t('payOnline.actionAmount', { price: copy.money(payer.orderPayableMinor) })}
+                  amountMinor={payer.orderPayableMinor}
                 />
               )}
               <CardPaperButton

@@ -4,6 +4,7 @@ import { Typography } from '@mui/material'
 
 import { useWalletGetWallet } from 'src/api/endpoints/credit/credit'
 import { WALLET_ROUTE } from 'src/app/routes'
+import { usePaymentsTestMode } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { debtDrawMinor } from 'src/components/credit/debtDraw'
@@ -27,6 +28,7 @@ import type { BookingBlockDto, WalletDto } from 'src/api/model'
 const DebtPayNotice = ({ owedMinor, wallet }: { owedMinor: number; wallet: WalletDto }) => {
   const { t } = useTranslation()
   const money = useMoney()
+  const testMode = usePaymentsTestMode()
   const { paying, payDebts } = usePayOnline()
   const { spending, payFromCredit } = usePayDebtsFromCredit()
   const draw = debtDrawMinor(wallet)
@@ -49,7 +51,7 @@ const DebtPayNotice = ({ owedMinor, wallet }: { owedMinor: number; wallet: Walle
       )}
       {wallet.topUp.online && (
         <OnlineButton size="small" loading={paying} disabled={spending} onClick={payDebts}>
-          {t('payOnline.action')}
+          {t(testMode ? 'payOnline.simulatePlain' : 'payOnline.action')}
         </OnlineButton>
       )}
     </NoticeAction>

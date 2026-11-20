@@ -122,7 +122,7 @@ const BookingDetailContent = ({ detail }: { detail: UseQueryResult<MyBookingsGet
                   filled={credit.drawMinor === 0}
                   disabled={credit.spending}
                   orderId={booking.orderId}
-                  label={t('payOnline.actionAmount', { price: copy.money(booking.orderPayableMinor) })}
+                  amountMinor={booking.orderPayableMinor}
                 />
               )}
               {payable && booking.orderPayableMinor !== booking.payment.outstandingMinor && (

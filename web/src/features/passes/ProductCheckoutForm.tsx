@@ -54,7 +54,7 @@ const ANY_CHANNEL: PaymentChannel = 'all'
 export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) => {
   const { t, i18n } = useTranslation()
   const money = useMoney()
-  const { timezone } = useCentre()
+  const { timezone, paymentsTestMode } = useCentre()
   const start = useChosenStart(product)
   const wallet = useWalletGetWallet()
   const order = useProductOrder()
@@ -193,12 +193,12 @@ export const ProductCheckoutForm = ({ product }: { product: MyShopProductDto }) 
           <Button type="submit" fullWidth loading={starting} disabled={blocked || (termsVersion !== null && !accepted)}>
             {whole
               ? t('passes.checkout.payByCredit', { price: money(price) })
-              : t('checkout.pay', { price: money(payMinor) })}
+              : t(paymentsTestMode ? 'payOnline.simulate' : 'checkout.pay', { price: money(payMinor) })}
           </Button>
           {!whole && !blocked && (
             <GatewayNote variant="caption" component="p">
               <LockIcon />
-              {t('checkout.payNote')}
+              {t(paymentsTestMode ? 'payOnline.simulateNote' : 'checkout.payNote')}
             </GatewayNote>
           )}
         </Actions>

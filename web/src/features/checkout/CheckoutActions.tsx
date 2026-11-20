@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Typography } from '@mui/material'
 
+import { usePaymentsTestMode } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { InfoIcon, LockIcon } from 'src/components/icons/icons'
@@ -39,6 +40,7 @@ export const CheckoutActions = ({
 }: CheckoutActionsProps) => {
   const { t } = useTranslation()
   const money = useMoney()
+  const testMode = usePaymentsTestMode()
   const atMaximum = benefit?.cards === benefit?.maxCards
   const price = money(credit ? credit.restMinor : (benefit?.remainderMinor ?? 0))
   const note = () => {
@@ -51,7 +53,9 @@ export const CheckoutActions = ({
   }
   const label = () => {
     if (credit?.whole) return t('checkout.credit.pay', { price: money(credit.drawMinor) })
-    return payMinor === null ? t('checkout.confirm') : t('checkout.pay', { price: money(payMinor) })
+    return payMinor === null
+      ? t('checkout.confirm')
+      : t(testMode ? 'payOnline.simulate' : 'checkout.pay', { price: money(payMinor) })
   }
   const text = note()
   if (newSelection)
@@ -84,7 +88,7 @@ export const CheckoutActions = ({
           ) : (
             <GatewayNote variant="caption" component="p">
               <LockIcon />
-              {t('checkout.payNote')}
+              {t(testMode ? 'payOnline.simulateNote' : 'checkout.payNote')}
             </GatewayNote>
           ))}
       </Actions>

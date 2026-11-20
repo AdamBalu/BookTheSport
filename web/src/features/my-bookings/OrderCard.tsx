@@ -84,7 +84,7 @@ export const OrderCard = ({ order, online }: { order: MyOrderSummaryDto; online:
     return (
       <PayCard>
         <PayCardLink to={path}>{content}</PayCardLink>
-        <PayOrderButton orderId={order.orderId} label={t('payOnline.action')} size="small" onCard />
+        <PayOrderButton orderId={order.orderId} amountMinor={null} size="small" onCard />
       </PayCard>
     )
   return (

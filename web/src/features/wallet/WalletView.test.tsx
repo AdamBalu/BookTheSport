@@ -236,6 +236,22 @@ describe('WalletView', () => {
     expect(screen.getByText("You pay on the payment gateway's secure page.")).toBeInTheDocument()
   })
 
+  it('names the top-up a simulated payment at a test gateway, and still goes to the gateway', async () => {
+    const bodies: unknown[] = []
+    server.use(fullWalletHandler(walletOf()), walletEntriesHandler([entryOf()]), topUpHandler(started, bodies))
+    const user = userEvent.setup()
+    renderWithProviders(<WalletView />, { centre: { ...jihCentre, paymentsTestMode: true } })
+    const button = await screen.findByRole('button', { name: /^Simulate payment CZK\s2,000$/ })
+    expect(button).toHaveTextContent(/^Simulate payment$/)
+    expect(screen.getByText('Test payment — nothing is charged and no card is needed.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Top up CZK/ })).not.toBeInTheDocument()
+    await user.click(button)
+    await waitFor(() => {
+      expect(leavePage).toHaveBeenCalledWith(GATEWAY_URL)
+    })
+    expect(bodies).toEqual([{ amountMinor: 200000, channel: 'all' }])
+  })
+
   it('names the amount where the device has no wallet and sends the typed amount', async () => {
     const bodies: unknown[] = []
     server.use(topUpHandler(started, bodies))

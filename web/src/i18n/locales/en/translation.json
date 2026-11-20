@@ -4368,7 +4368,10 @@
     "blocked": "Online payment is paused for you right now. You can pay at the front desk.",
     "unavailable": "Online payment is not available here right now. You can pay at the front desk.",
     "wholeOrder": "This pays the whole order.",
-    "wholeOrderWith": "This pays the whole order, {{courts}} too."
+    "wholeOrderWith": "This pays the whole order, {{courts}} too.",
+    "simulate": "Simulate payment {{price}}",
+    "simulatePlain": "Simulate payment",
+    "simulateNote": "Test payment — nothing is charged and no card is needed."
   },
   "credit": {
     "topUp": {

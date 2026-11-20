@@ -48,7 +48,7 @@ export const BookingCard = ({ booking, online }: { booking: MyBookingSummaryDto;
     return (
       <PayCard>
         <PayCardLink to={myBookingPath(booking.id)}>{content}</PayCardLink>
-        <PayOrderButton orderId={booking.orderId} label={t('payOnline.action')} size="small" onCard />
+        <PayOrderButton orderId={booking.orderId} amountMinor={null} size="small" onCard />
       </PayCard>
     )
   return (

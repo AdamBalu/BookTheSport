@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Typography } from '@mui/material'
 
-import { useCentreModules } from 'src/centre/useCentre'
+import { useCentreModules, usePaymentsTestMode } from 'src/centre/useCentre'
 import { useMoney } from 'src/centre/useMoney'
 import { Button } from 'src/components/Button'
 import { debtDrawMinor } from 'src/components/credit/debtDraw'
@@ -57,6 +57,7 @@ export const DebtButtons = ({ wallet }: { wallet: WalletDto }) => {
   const { paying, payDebts } = usePayOnline()
   const { debtMinor, topUp } = wallet
   const { credit } = useCentreModules()
+  const testMode = usePaymentsTestMode()
   const draw = credit ? debtDrawMinor(wallet) : 0
   const rest = debtMinor - draw
   if (draw === 0 && !topUp.online) return null
@@ -77,11 +78,13 @@ export const DebtButtons = ({ wallet }: { wallet: WalletDto }) => {
       {topUp.online &&
         (draw > 0 ? (
           <PaperButton fullWidth loading={paying} disabled={spending} onClick={payDebts}>
-            {t('payOnline.actionAmount', { price: money(debtMinor) })}
+            {t(testMode ? 'payOnline.simulate' : 'payOnline.actionAmount', { price: money(debtMinor) })}
           </PaperButton>
         ) : (
           <Button fullWidth loading={paying} onClick={payDebts}>
-            {t('wallet.debt.pay', { amount: money(debtMinor) })}
+            {testMode
+              ? t('payOnline.simulate', { price: money(debtMinor) })
+              : t('wallet.debt.pay', { amount: money(debtMinor) })}
           </Button>
         ))}
       <CentredCaption>
