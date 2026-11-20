@@ -1453,10 +1453,6 @@ figcaption {
 .hero-try {
   margin-top: 24px;
 }
-/* It shows only once the api says trials are open; it still lands after the line under the name */
-.js .hero-copy > .hero-try {
-  animation-delay: var(--try-delay, 0ms);
-}
 .button[aria-disabled='true'] {
   cursor: default;
   opacity: 0.5;

@@ -864,11 +864,14 @@
     if (!form.hidden && matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true })
   })
 
+  // The button and the form are in the page from the first paint: the trial is the site's main offer. Only a closed
+  // signup (or an api out of reach) takes them away again.
   const before = saved.read()
   if (before) {
     show(before, true)
     back.hidden = false
-    section.hidden = false
+    // One trial per visitor: whoever has one is sent back to it, never offered a second
+    form.hidden = true
   }
 
   const config = async () => {
@@ -884,16 +887,14 @@
     }
   }
   config().then((enabled) => {
-    if (!enabled) return
-    section.hidden = false
-    if (cta) {
-      // It lands after the line under the name has surfaced, however quickly the api answered
-      cta.style.setProperty('--try-delay', `${Math.max(0, 2300 - performance.now())}ms`)
-      cta.hidden = false
+    if (!enabled) {
+      // A returning visitor keeps the way back to their centre; nobody gets a form that cannot work
+      if (cta) cta.hidden = true
+      if (before) form.hidden = true
+      else section.hidden = true
+      return
     }
-    // One trial per visitor: whoever has one is sent back to it, never offered a second
     if (before) return
-    form.hidden = false
     // Cloudflare's check is heavy script: it loads once the visitor heads for the form (the button, the field, or the
     // section coming near), never with the page, so the page itself stays light
     const warm = () => {
