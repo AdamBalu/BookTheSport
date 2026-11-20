@@ -107,6 +107,7 @@ describe('Suspended centre (PLT-2, design §5)', () => {
           documentGroup: false,
         },
         modules: ALL_MODULES_ON,
+        paymentsTestMode: false,
         trial: null,
       })
     })

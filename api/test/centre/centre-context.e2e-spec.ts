@@ -96,6 +96,7 @@ const JIH = {
   look: JIH_LOOK,
   offers: NO_OFFERS,
   modules: ALL_MODULES_ON,
+  paymentsTestMode: false,
   trial: null,
 }
 
@@ -112,6 +113,7 @@ const SEVER = {
   look: SEVER_LOOK,
   offers: NO_OFFERS,
   modules: ALL_MODULES_ON,
+  paymentsTestMode: false,
   trial: null,
 }
 
@@ -128,6 +130,7 @@ const SKRIPT = {
   look: SKRIPT_LOOK,
   offers: NO_OFFERS,
   modules: ALL_MODULES_ON,
+  paymentsTestMode: false,
   trial: null,
 }
 
@@ -287,6 +290,7 @@ describe('CentreContextController', () => {
         look: null,
         offers: NO_OFFERS,
         modules: ALL_MODULES_ON,
+        paymentsTestMode: false,
         trial: null,
       })
     })
@@ -321,10 +325,44 @@ describe('CentreContextController', () => {
         look: null,
         offers: NO_OFFERS,
         modules: ALL_MODULES_ON,
+        paymentsTestMode: false,
         trial: { expiresAt: expiresAt.toISOString() },
       })
       const script = await api().get(centreUrl('trial-ctx7qa', SCRIPT_PATH))
       expect(script.headers['x-robots-tag']).toBe('noindex')
+    })
+
+    it('says whether the active gateway account is a test one (no account, live account: false)', async () => {
+      const paymentsTestMode = async () =>
+        ((await api().get(centreUrl('jih', CONTEXT_PATH)).expect(200)).body as { paymentsTestMode: boolean })
+          .paymentsTestMode
+      const connect = (testMode: boolean) =>
+        inCentre(db, CENTRE_IDS.jih, (tx) =>
+          tx.paymentGatewayAccount.create({
+            data: {
+              centreId: CENTRE_IDS.jih,
+              provider: 'comgate',
+              merchantId: 'context-merchant',
+              secretCiphertext: Buffer.from('not-a-secret'),
+              keyRef: 'context-key',
+              testMode,
+              wentLiveAt: testMode ? null : new Date(),
+            },
+          }),
+        )
+      const archive = (id: string) =>
+        inCentre(db, CENTRE_IDS.jih, (tx) =>
+          tx.paymentGatewayAccount.update({ where: { id }, data: { archivedAt: new Date() } }),
+        )
+
+      await expect(paymentsTestMode()).resolves.toBe(false)
+      const test = await connect(true)
+      await expect(paymentsTestMode()).resolves.toBe(true)
+      await archive(test.id)
+      const live = await connect(false)
+      await expect(paymentsTestMode()).resolves.toBe(false)
+      await archive(live.id)
+      await expect(paymentsTestMode()).resolves.toBe(false)
     })
 
     it('marks no real centre noindex', async () => {
@@ -347,7 +385,7 @@ describe('CentreContextController', () => {
         `${SCRIPT_PREFIX}{"id":"${CENTRE_IDS.skript}","slug":"skript",` +
           '"name":"Sportcentrum \\u003cscript\\u003ealert(1)\\u003c/script\\u003e","status":"active",' +
           '"suspended":false,"prelive":false,"currency":"CZK","defaultLanguage":"cs","timezone":"Europe/Prague",' +
-          `"look":${JSON.stringify(SKRIPT_LOOK)},"offers":${JSON.stringify(NO_OFFERS)},"modules":${JSON.stringify(ALL_MODULES_ON)},"trial":null};`,
+          `"look":${JSON.stringify(SKRIPT_LOOK)},"offers":${JSON.stringify(NO_OFFERS)},"modules":${JSON.stringify(ALL_MODULES_ON)},"paymentsTestMode":false,"trial":null};`,
       )
       expect(res.text).not.toContain('</script')
       expect(JSON.parse(res.text.slice(SCRIPT_PREFIX.length, -1))).toEqual(SKRIPT)

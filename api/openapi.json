@@ -28675,6 +28675,9 @@
           "modules": {
             "$ref": "#/components/schemas/CentreModulesDto"
           },
+          "paymentsTestMode": {
+            "type": "boolean"
+          },
           "trial": {
             "nullable": true,
             "type": "object",
@@ -28698,6 +28701,7 @@
           "look",
           "offers",
           "modules",
+          "paymentsTestMode",
           "trial"
         ]
       },

@@ -32,6 +32,7 @@ export class CentreContextMapper {
     centre: Centre & { site: SiteLook | null },
     offers: CentreOffersDto,
     modules: CentreModuleSet,
+    paymentsTestMode: boolean,
   ): CentreContextDto {
     return {
       id: centre.id,
@@ -46,6 +47,7 @@ export class CentreContextMapper {
       look: centre.site ? this.looks.mapCentreLookToDto(centre.site) : null,
       offers,
       modules: { ...modules },
+      paymentsTestMode,
       trial: centre.kind === CentreKind.trial && centre.trialExpiresAt ? { expiresAt: centre.trialExpiresAt } : null,
     }
   }

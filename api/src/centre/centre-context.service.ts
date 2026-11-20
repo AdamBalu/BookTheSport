@@ -37,16 +37,22 @@ export class CentreContextService {
       where: { id },
       include: { site: { include: { logoDocument: { select: IMAGE_DOCUMENT_SELECT } } } },
     })
-    return this.mapper.mapCentreContextToDto(centre, await this.offersOf(centre.timezone, modules), modules)
+    const { offers, paymentsTestMode } = await this.offersOf(centre.timezone, modules)
+    return this.mapper.mapCentreContextToDto(centre, offers, modules, paymentsTestMode)
   }
 
   /**
    * One statement on every page load. A voucher's balance is what its account's entries owe it, so a negative sum.
    * Each flag ANDs its module after the statement, so every reader of `offers` follows (centre modules design §2, 25).
    */
-  private async offersOf(timezone: string, modules: CentreModuleSet): Promise<CentreOffersDto> {
+  private async offersOf(
+    timezone: string,
+    modules: CentreModuleSet,
+  ): Promise<{ offers: CentreOffersDto; paymentsTestMode: boolean }> {
     const today = todayIn(timezone)
-    const [row] = await this.txHost.tx.$queryRaw<(Omit<CentreOffersDto, 'voucherCodes'> & { held: boolean })[]>`
+    const [row] = await this.txHost.tx.$queryRaw<
+      (Omit<CentreOffersDto, 'voucherCodes'> & { held: boolean; paymentsTestMode: boolean })[]
+    >`
       WITH live AS (
         SELECT p.kind FROM product p
         WHERE p.centre_id = app_current_centre_id() AND p.deleted_at IS NULL AND p.status = 'active'
@@ -89,9 +95,13 @@ export class CentreContextService {
           SELECT 1 FROM pricing_customer_group g
           WHERE g.centre_id = app_current_centre_id() AND g.deleted_at IS NULL AND g.archived_at IS NULL
             AND g.join_rule = 'desk_verified' AND g.validity_kind = 'document'
-        ) AS "documentGroup"`
+        ) AS "documentGroup",
+        EXISTS (
+          SELECT 1 FROM payment_gateway_account g
+          WHERE g.centre_id = app_current_centre_id() AND g.deleted_at IS NULL AND g.archived_at IS NULL AND g.test_mode
+        ) AS "paymentsTestMode"`
     if (!row) throw new Error('A row of EXISTS always answers.')
-    return {
+    const offers = {
       passes: modules.passes && row.passes,
       memberships: modules.passes && row.memberships,
       vouchers: modules.vouchers && row.vouchers,
@@ -100,5 +110,6 @@ export class CentreContextService {
       racketSport: modules.reservations && row.racketSport,
       documentGroup: modules.studentStatus && row.documentGroup,
     }
+    return { offers, paymentsTestMode: modules.onlinePayments && row.paymentsTestMode }
   }
 }

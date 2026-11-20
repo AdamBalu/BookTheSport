@@ -111,6 +111,10 @@ export class CentreContextDto {
   @ApiProperty({ type: CentreModulesDto })
   modules: CentreModulesDto
 
+  /** The active gateway account is in test mode: the web labels the pay buttons as a simulated payment. */
+  @ApiProperty()
+  paymentsTestMode: boolean
+
   /** Set for a self-service trial centre (PLT-5); `null` for every real centre. */
   @ApiProperty({ type: CentreTrialDto, nullable: true })
   trial: CentreTrialDto | null
