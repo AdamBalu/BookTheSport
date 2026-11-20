@@ -10,7 +10,7 @@ import { FakeComgateSnapshot, FakeComgateState, FakePayment, FakeRefundOutcome }
  * Never deployed: Joi keeps COMGATE_API_URL official in stage and production.
  *
  * - `/v2.0/…`: the documented REST subset (state.ts).
- * - `GET /pay/:transId`: a generic checkout page (page.ts), "Zaplatit" and "Zrušit platbu". It posts to
+ * - `GET /pay/:transId`: a generic checkout page (page.ts), "Simulovat zaplacení" and "Zrušit platbu". It posts to
  *   `/pay/:transId/paid|cancelled`; a finished payment's page sends the payer back to the shop.
  * - `/__control/…`: the scenarios a real gateway can't be told to play. See `control`.
  *

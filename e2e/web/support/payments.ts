@@ -191,7 +191,7 @@ export const startCardPayment = async (page: Page) => {
 }
 
 export const payOnGateway = async (page: Page) => {
-  await page.getByRole('button', { name: 'Zaplatit' }).click()
+  await page.getByRole('button', { name: 'Simulovat zaplacení' }).click()
   await page.waitForURL(/\/payment\/return\//)
 }
 

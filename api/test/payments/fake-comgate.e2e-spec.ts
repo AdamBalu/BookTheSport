@@ -377,7 +377,7 @@ describe('The fake Comgate', () => {
       const page = await fetch(redirectUrl)
       const html = await page.text()
       expect(page.status).toBe(200)
-      expect(html).toContain('>Zaplatit 400,00 Kč</button>')
+      expect(html).toContain('>Simulovat zaplacení 400,00 Kč</button>')
       expect(html).toContain('>Zrušit platbu</button>')
       expect(html).toContain('TESTOVACÍ PLATBA — žádné skutečné peníze. Toto je ukázková platební brána BookTheSport.')
       expect(html).toContain(`action="/pay/${transactionId}/paid"`)

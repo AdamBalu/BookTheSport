@@ -128,7 +128,7 @@ export const paymentPage = (payment: FakePayment): string => {
       `${field('card-cvc', 'CVC', TEST_CARD.cvc, 'autocomplete="off"')}</div>` +
       `<p class="hint">Testovací údaje jsou vyplněné předem. Nic z nich se nikam neodesílá.</p>` +
       `<form method="post" action="/pay/${payment.transId}/paid"><button class="pay" type="submit">` +
-      `Zaplatit ${amount}</button></form>` +
+      `Simulovat zaplacení ${amount}</button></form>` +
       `<form method="post" action="/pay/${payment.transId}/cancelled"><button class="cancel" type="submit">` +
       `Zrušit platbu</button></form>` +
       `<p class="foot">Ukázková brána pro předvedení BookTheSport. Platba neproběhne u žádné banky.</p>` +
