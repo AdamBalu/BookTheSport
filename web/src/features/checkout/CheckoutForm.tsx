@@ -76,13 +76,24 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
   const methods = payableMethods(price.checkout, creditOn)
   const creditWhole = methods.includes('credit')
   const nothingLeft = methods.includes('none') && price.remainderMinor === 0
-  const method = useCheckoutMethod(creditWhole || nothingLeft ? [] : methods, stored?.method ?? null)
+  // A pass just tapped that covers the whole order counts at once, before the new quote answers: otherwise the old
+  // method stays ticked beside it for that moment.
+  const passTapped = tenders.choice.passId
+  const passCoversAllSoon =
+    passTapped !== null &&
+    price.pass?.passId !== passTapped &&
+    passOffers.some(({ passId, remainderMinor }) => passId === passTapped && remainderMinor === 0)
+  const method = useCheckoutMethod(
+    creditWhole || nothingLeft || passCoversAllSoon ? [] : methods,
+    stored?.method ?? null,
+  )
   const submit = useCheckoutSubmit({ checkout, cards, method, tenders, creditOn, getValues, setValue, onSettle })
   const { termsVersion, changedTotal, goneNotice } = submit
   const restMinor = price.remainderMinor - drawMinor
   const asleep = !cards.chosen && methods.length === 0
   const restRefused = drawMinor > 0 && asleep
-  const passCoversAll = price.pass !== null && nothingLeft
+  const passCoversAll = (price.pass !== null && nothingLeft) || passCoversAllSoon
+  const coveringPassId = passCoversAllSoon ? passTapped : price.pass?.passId
   const heldOnline = payableMethods(order.price.checkout).includes('gateway')
 
   if (left === 0)
@@ -175,7 +186,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
           passes={
             passOffers.length > 0 ? (
               <PassTiles
-                offers={passCoversAll ? passOffers.filter(({ passId }) => passId === price.pass?.passId) : passOffers}
+                offers={passCoversAll ? passOffers.filter(({ passId }) => passId === coveringPassId) : passOffers}
                 chosen={tenders.choice.passId}
                 onToggle={(passId) => {
                   if (tenders.togglePass(passId)) cards.choose(null)
