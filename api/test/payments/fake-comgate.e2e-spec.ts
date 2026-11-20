@@ -1,7 +1,10 @@
 import { HttpService } from '@nestjs/axios'
 import { Test, TestingModule } from '@nestjs/testing'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { createServer, IncomingHttpHeaders, Server } from 'node:http'
 import { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { ComgateGateway } from '../../src/apis/comgate/comgate.gateway'
 import { ComgateModule } from '../../src/apis/comgate/comgate.module'
@@ -131,6 +134,43 @@ describe('The fake Comgate', () => {
       expect(call('DELETE', `payment/transId/${transId}.json`, undefined, other).body?.code).toBe(1400)
       expect(call('POST', 'refund.json', { transId, amount: 100, test: true }, other).body?.code).toBe(1400)
       expect(statusOf(transId)).toBe('PENDING')
+    })
+
+    it('answers an unknown transaction 1400 by default, and as cancelled with the flag', () => {
+      expect(call('GET', 'payment/transId/NOPE.json').body?.code).toBe(1400)
+      expect(call('DELETE', 'payment/transId/NOPE.json').body?.code).toBe(1400)
+
+      fake.unknownAsCancelled = true
+      expect(call('GET', 'payment/transId/NOPE.json')).toMatchObject({
+        status: 200,
+        body: { code: 0, message: 'OK', transId: 'NOPE', status: 'CANCELLED', test: 'true', curr: 'CZK' },
+      })
+      expect(call('DELETE', 'payment/transId/NOPE.json')).toEqual({ status: 200, body: { code: 0, message: 'OK' } })
+      // Known to the simulator but another merchant's: still not found, the flag is about lost state only.
+      const transId = created()
+      const other = basic(OTHER.merchant, OTHER.secret)
+      expect(call('GET', `payment/transId/${transId}.json`, undefined, other).body?.code).toBe(1400)
+      expect(call('DELETE', `payment/transId/${transId}.json`, undefined, other).body?.code).toBe(1400)
+      expect(statusOf(transId)).toBe('PENDING')
+    })
+
+    it('a snapshot restores payments, accounts and scenarios into a fresh state', () => {
+      const paid = created()
+      fake.pay(paid)
+      const pending = created()
+      fake.setAccount('fake-merchant-3', 'fake-secret-3')
+      fake.answerNextRefund('1402')
+
+      const copy = new FakeComgateState('http://page.test', () => clock)
+      copy.restore(JSON.parse(JSON.stringify(fake.snapshot())) as ReturnType<FakeComgateState['snapshot']>)
+
+      expect(copy.snapshot()).toEqual(fake.snapshot())
+      expect(copy.payments.get(paid)?.status).toBe('PAID')
+      expect(copy.payments.get(pending)?.status).toBe('PENDING')
+      const third = basic('fake-merchant-3', 'fake-secret-3')
+      expect(
+        copy.handle({ method: 'GET', path: '/v2.0/method.json', authorization: third, body: undefined }).status,
+      ).toBe(200)
     })
 
     it('moves PENDING to PAID or CANCELLED, and neither is left again by the payer or a cancel', () => {
@@ -337,8 +377,13 @@ describe('The fake Comgate', () => {
       const page = await fetch(redirectUrl)
       const html = await page.text()
       expect(page.status).toBe(200)
-      expect(html).toContain('>Zaplatit</button>')
-      expect(html).toContain('>Zrušit</button>')
+      expect(html).toContain('>Zaplatit 400,00 Kč</button>')
+      expect(html).toContain('>Zrušit platbu</button>')
+      expect(html).toContain('TESTOVACÍ PLATBA — žádné skutečné peníze. Toto je ukázková platební brána BookTheSport.')
+      expect(html).toContain(`action="/pay/${transactionId}/paid"`)
+      expect(html).toContain(`action="/pay/${transactionId}/cancelled"`)
+      // A generic gateway: never a real one's name.
+      expect(html.toLowerCase()).not.toContain('comgate')
 
       const paid = await pressOnPage(transactionId, 'paid')
       expect(paid.status).toBe(303)
@@ -363,7 +408,7 @@ describe('The fake Comgate', () => {
       expect(await gateway.refund(CREDENTIALS, refund)).toBe('refused')
     })
 
-    it('"Zrušit" cancels, pushes and returns; the buttons do nothing on a final payment', async () => {
+    it('"Zrušit" cancels, pushes and returns; on a final payment the buttons only send the payer back', async () => {
       const { transactionId } = await gateway.create(CREDENTIALS, REQUEST)
 
       expect((await pressOnPage(transactionId, 'cancelled')).status).toBe(303)
@@ -371,8 +416,98 @@ describe('The fake Comgate', () => {
 
       expect(JSON.parse(received[0]?.body ?? '')).toMatchObject({ status: 'CANCELLED', transId: transactionId })
       expect((await gateway.status(CREDENTIALS, transactionId)).status).toBe('cancelled')
-      expect((await pressOnPage(transactionId, 'paid')).status).toBe(409)
+      const again = await pressOnPage(transactionId, 'paid')
+      expect(again.status).toBe(303)
+      expect(again.headers.get('location')).toBe(REQUEST.returnUrl)
       expect((await gateway.status(CREDENTIALS, transactionId)).status).toBe('cancelled')
+      expect(received).toHaveLength(1)
+    })
+
+    it("a finished payment's page sends the payer back to the shop, never a dead end", async () => {
+      const paid = await gateway.create(CREDENTIALS, { ...REQUEST, returnUrl: 'http://jih.localhost:5173/paid' })
+      await pressOnPage(paid.transactionId, 'paid')
+      const cancelled = await gateway.create(CREDENTIALS, REQUEST)
+      await pressOnPage(cancelled.transactionId, 'cancelled')
+      await fake.settled()
+
+      for (const [transactionId, location] of [
+        [paid.transactionId, 'http://jih.localhost:5173/paid'],
+        [cancelled.transactionId, REQUEST.returnUrl],
+      ] as const) {
+        const reopened = await fetch(`${origin}/pay/${transactionId}`, { redirect: 'manual' })
+        expect(reopened.status).toBe(303)
+        expect(reopened.headers.get('location')).toBe(location)
+      }
+      expect(received).toHaveLength(2)
+
+      const unknown = await fetch(`${origin}/pay/NOPE`)
+      expect(unknown.status).toBe(404)
+      expect(await unknown.text()).toContain('Platba nenalezena')
+    })
+
+    describe('across a restart', () => {
+      const apiOf = (running: RunningFakeComgate) => {
+        moduleRef.get(HttpService, { strict: false }).axiosRef.defaults.baseURL =
+          `http://127.0.0.1:${String(running.port)}/v2.0`
+      }
+      const start = (options: { stateFile?: string; unknownAsCancelled?: boolean } = {}) =>
+        startFakeComgate({ port: 0, notifyUrl: `${origin}/none`, ...options })
+      let dir: string
+
+      beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'fake-comgate-'))
+      })
+
+      afterEach(() => {
+        moduleRef.get(HttpService, { strict: false }).axiosRef.defaults.baseURL = `${origin}/v2.0`
+        rmSync(dir, { recursive: true, force: true })
+      })
+
+      it('FAKE_COMGATE_STATE_FILE: payments and their outcomes survive a restart', async () => {
+        const stateFile = join(dir, 'state.json')
+        const first = await start({ stateFile })
+        apiOf(first)
+        const pending = await gateway.create(CREDENTIALS, REQUEST)
+        const paid = await gateway.create(CREDENTIALS, REQUEST)
+        await fetch(`http://127.0.0.1:${String(first.port)}/pay/${paid.transactionId}/paid`, {
+          method: 'POST',
+          redirect: 'manual',
+        })
+        await first.close()
+        expect(existsSync(stateFile)).toBe(true)
+
+        const second = await start({ stateFile })
+        apiOf(second)
+        expect((await gateway.status(CREDENTIALS, pending.transactionId)).status).toBe('pending')
+        expect((await gateway.status(CREDENTIALS, paid.transactionId)).status).toBe('paid')
+        expect(await gateway.cancel(CREDENTIALS, pending.transactionId)).toBe('cancelled')
+        await second.close()
+
+        const third = await start({ stateFile })
+        expect(third.state.payments.get(pending.transactionId)?.status).toBe('CANCELLED')
+        await third.close()
+      })
+
+      it('without the file a restart forgets; FAKE_COMGATE_UNKNOWN_AS_CANCELLED ends the orphan', async () => {
+        const { transactionId } = await gateway.create(CREDENTIALS, REQUEST)
+        const plain = await start()
+        const lenient = await start({ unknownAsCancelled: true })
+        try {
+          apiOf(plain)
+          await expect(gateway.status(CREDENTIALS, transactionId)).rejects.toThrow()
+          expect(await gateway.cancel(CREDENTIALS, transactionId)).toBe('not_cancellable')
+
+          apiOf(lenient)
+          expect(await gateway.status(CREDENTIALS, transactionId)).toMatchObject({
+            status: 'cancelled',
+            testMode: true,
+          })
+          expect(await gateway.cancel(CREDENTIALS, transactionId)).toBe('cancelled')
+        } finally {
+          await plain.close()
+          await lenient.close()
+        }
+      })
     })
 
     it('escapes what the shop sent into the page', async () => {

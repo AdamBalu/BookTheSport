@@ -61,6 +61,17 @@ export interface FakePayment {
   refunds: FakeRefund[]
 }
 
+/** Everything the state holds, as JSON: what `FAKE_COMGATE_STATE_FILE` keeps across a restart. */
+export interface FakeComgateSnapshot {
+  version: 1
+  payments: FakePayment[]
+  accounts: [string, string][]
+  publishedIps: string[]
+  nextRefund: FakeRefundOutcome | null
+  nextCreateFails: boolean
+  expiredUnpushed: string[]
+}
+
 const MINUTE_MS = 60_000
 const UNIT_MINUTES: Readonly<Record<string, number>> = { m: 1, h: 60, d: 1_440 }
 const MIN_EXPIRATION_MINUTES = 30
@@ -109,6 +120,11 @@ export class FakeComgateState {
   readonly payments = new Map<string, FakePayment>()
   /** A suite or `POST /__control/published-ips?list=` changes it, as Comgate might. */
   publishedIps = FAKE_PUBLISHED_IPS
+  /**
+   * `FAKE_COMGATE_UNKNOWN_AS_CANCELLED`: status and cancel of a transaction nobody knows answer as for a cancelled one,
+   * so a payment orphaned by a restart without the state file ends. Off by default, as a real gateway answers 1400.
+   */
+  unknownAsCancelled = false
   private readonly accounts = new Map<string, string>()
   private nextRefund: FakeRefundOutcome | null = null
   private nextCreateFails = false
@@ -130,6 +146,30 @@ export class FakeComgateState {
     this.nextCreateFails = false
     this.expiredUnpushed = []
     for (const { merchant, secret } of FAKE_COMGATE_ACCOUNTS) this.accounts.set(merchant, secret)
+  }
+
+  snapshot(): FakeComgateSnapshot {
+    return {
+      version: 1,
+      payments: [...this.payments.values()],
+      accounts: [...this.accounts.entries()],
+      publishedIps: [...this.publishedIps],
+      nextRefund: this.nextRefund,
+      nextCreateFails: this.nextCreateFails,
+      expiredUnpushed: this.expiredUnpushed.map((payment) => payment.transId),
+    }
+  }
+
+  /** Replaces everything with a snapshot; payments keep their ids, statuses and expiry. */
+  restore(snapshot: FakeComgateSnapshot): void {
+    this.reset()
+    for (const payment of snapshot.payments) this.payments.set(payment.transId, { ...payment })
+    this.accounts.clear()
+    for (const [merchant, secret] of snapshot.accounts) this.accounts.set(merchant, secret)
+    this.publishedIps = [...snapshot.publishedIps]
+    this.nextRefund = snapshot.nextRefund
+    this.nextCreateFails = snapshot.nextCreateFails
+    this.expiredUnpushed = snapshot.expiredUnpushed.flatMap((transId) => this.payments.get(transId) ?? [])
   }
 
   /** Adds an account, or rotates its secret: the old one stops working at once, as a merchant's does. */
@@ -328,6 +368,7 @@ export class FakeComgateState {
 
   private status(merchant: string, transId: string): FakeResponse {
     const payment = this.ownPayment(merchant, transId)
+    if (!payment && this.isUnknown(transId)) return this.unknownStatus(transId)
     if (!payment) return badRequest('Payment not found.')
     return answer(200, 0, 'OK', {
       test: String(payment.test),
@@ -353,9 +394,41 @@ export class FakeComgateState {
 
   private cancel(merchant: string, transId: string): FakeResponse {
     const payment = this.ownPayment(merchant, transId)
+    if (!payment && this.isUnknown(transId)) return answer(200, 0, 'OK')
     if (payment?.status !== 'PENDING') return answer(200, 1400, 'Cannot change to CANCELLED.')
     payment.status = 'CANCELLED'
     return answer(200, 0, 'OK')
+  }
+
+  private isUnknown(transId: string): boolean {
+    return this.unknownAsCancelled && !this.payments.has(transId)
+  }
+
+  /**
+   * A cancelled payment's shape. Its figures are gone with the lost state, so they are placeholders, and an api that checks
+   * them against its own (the payment confirmer does) refuses the answer as a mismatch: the cancel above is what ends it.
+   */
+  private unknownStatus(transId: string): FakeResponse {
+    return answer(200, 0, 'OK', {
+      test: 'true',
+      price: '0',
+      curr: 'CZK',
+      label: '',
+      refId: transId,
+      payerId: 'fake-payer',
+      method: 'ALL',
+      account: 'fake-account',
+      email: '',
+      name: 'fake-product',
+      phone: '',
+      transId,
+      status: 'CANCELLED',
+      payerName: '',
+      payerAcc: '',
+      fee: 'unknown',
+      vs: '0000000000',
+      paymentErrorReason: 'EXPIRED',
+    })
   }
 
   private refund(merchant: string, body: unknown): FakeResponse {

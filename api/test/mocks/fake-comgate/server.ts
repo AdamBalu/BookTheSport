@@ -1,19 +1,27 @@
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer, IncomingMessage, request as httpRequest, Server, ServerResponse } from 'node:http'
 import { AddressInfo } from 'node:net'
 
-import { FakeComgateState, FakePayment, FakeRefundOutcome } from './state'
+import { paymentPage, resultPage } from './page'
+import { FakeComgateSnapshot, FakeComgateState, FakePayment, FakeRefundOutcome } from './state'
 
 /**
  * `npm run fake:comgate`: the simulator as a real HTTP server on loopback, for real-runtime evidence and Playwright.
  * Never deployed: Joi keeps COMGATE_API_URL official in stage and production.
  *
  * - `/v2.0/…`: the documented REST subset (state.ts).
- * - `GET /pay/:transId`: a plain payment page, "Zaplatit" and "Zrušit". It posts to `/pay/:transId/paid|cancelled`.
+ * - `GET /pay/:transId`: a generic checkout page (page.ts), "Zaplatit" and "Zrušit platbu". It posts to
+ *   `/pay/:transId/paid|cancelled`; a finished payment's page sends the payer back to the shop.
  * - `/__control/…`: the scenarios a real gateway can't be told to play. See `control`.
+ *
+ * It also serves the public demo's test payments, where it restarts with every deploy. Two env options, both off by
+ * default: `FAKE_COMGATE_STATE_FILE=<path>` keeps the state in a JSON file, written on every change and read at start;
+ * `FAKE_COMGATE_UNKNOWN_AS_CANCELLED=1` answers status and cancel of an unknown transaction as for a cancelled one.
  */
 
 const DEFAULT_PORT = 8091
-const DEFAULT_NOTIFY_URL = 'http://127.0.0.1:8080/api/payments/comgate/notify'
+/** The api itself, no `/api`: that prefix is only Vite's proxy. The centre comes from the `Host` sent with the push. */
+const DEFAULT_NOTIFY_URL = 'http://127.0.0.1:8080/payments/comgate/notify'
 const LOOPBACK = '127.0.0.1'
 const EXPIRY_SWEEP_MS = 5_000
 /** Comgate retries up to 1000 times. Five, two seconds apart, shows the behaviour without flooding a dev api. */
@@ -40,6 +48,9 @@ interface PushAttempt {
 export interface FakeComgateOptions {
   port: number
   notifyUrl: string
+  /** Where the state survives a restart; none keeps it in memory only. */
+  stateFile?: string | null
+  unknownAsCancelled?: boolean
 }
 
 export interface RunningFakeComgate {
@@ -57,8 +68,6 @@ const wait = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms)
   })
-
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${String(char.charCodeAt(0))};`)
 
 const readBody = async (req: IncomingMessage): Promise<string> => {
   const chunks: Buffer[] = []
@@ -85,17 +94,36 @@ const sendJson = (res: ServerResponse, status: number, body: unknown) => {
 }
 
 const sendHtml = (res: ServerResponse, status: number, html: string) => {
-  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' })
-  res.end(
-    `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Fake Comgate</title></head><body>${html}</body></html>`,
-  )
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+  res.end(html)
 }
 
-const paymentPage = (payment: FakePayment) =>
-  `<h1>Fake Comgate</h1><p>${escapeHtml(payment.label)}: ${String(payment.price / 100)} ${escapeHtml(payment.curr)}</p>` +
-  (payment.test ? '<p>Testovací platba</p>' : '') +
-  `<form method="post" action="/pay/${payment.transId}/paid"><button type="submit">Zaplatit</button></form>` +
-  `<form method="post" action="/pay/${payment.transId}/cancelled"><button type="submit">Zrušit</button></form>`
+const redirect = (res: ServerResponse, location: string) => {
+  res.writeHead(303, { Location: location, 'Cache-Control': 'no-store' })
+  res.end()
+}
+
+/** Where a finished payment's page sends the payer: the shop's URL for that outcome, whatever its age. */
+const finishedUrlOf = (payment: FakePayment): string | null => {
+  if (payment.status === 'PAID') return payment.urlPaid
+  return payment.status === 'CANCELLED' ? payment.urlCancelled : null
+}
+
+/** The page of a finished payment with no return URL to send the payer to. */
+const finishedPage = (payment: FakePayment) =>
+  payment.status === 'PAID'
+    ? resultPage('Platba je zaplacená', 'Tuto platbu už nelze znovu zaplatit.', true, payment.urlPaid)
+    : resultPage('Platba je zrušená', 'Tato platba už skončila a nelze ji zaplatit.', false, payment.urlCancelled)
+
+/** Written to a temporary file first, so a crash mid-write never leaves half a state. */
+const persistTo = (file: string, json: string) => {
+  const temporary = `${file}.tmp`
+  writeFileSync(temporary, json, 'utf8')
+  renameSync(temporary, file)
+}
+
+const loadFrom = (file: string): FakeComgateSnapshot | null =>
+  existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as FakeComgateSnapshot) : null
 
 /** Posts to loopback with the centre's `Host`: node can't resolve `jih.localhost` everywhere (design §13.18). */
 const postNotification = (notifyUrl: string, host: string | null, payload: string, form: boolean) =>
@@ -126,7 +154,12 @@ const postNotification = (notifyUrl: string, host: string | null, payload: strin
     req.end(payload)
   })
 
-export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions): Promise<RunningFakeComgate> => {
+export const startFakeComgate = async ({
+  port,
+  notifyUrl,
+  stateFile = null,
+  unknownAsCancelled = false,
+}: FakeComgateOptions): Promise<RunningFakeComgate> => {
   let origin = `http://${LOOPBACK}:${String(port)}`
   const pushes: PushAttempt[] = []
   const inFlight = new Set<Promise<void>>()
@@ -135,6 +168,18 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
   let stopped = false
 
   const state = new FakeComgateState(origin)
+  state.unknownAsCancelled = unknownAsCancelled
+  const saved = stateFile === null ? null : loadFrom(stateFile)
+  if (saved !== null) state.restore(saved)
+  let persisted = JSON.stringify(state.snapshot())
+  /** After every request and sweep, written only when something changed. */
+  const persist = () => {
+    if (stateFile === null) return
+    const json = JSON.stringify(state.snapshot())
+    if (json === persisted) return
+    persistTo(stateFile, json)
+    persisted = json
+  }
 
   const deliverOnce = async (payment: FakePayment, form: boolean) => {
     const fields = state.notificationOf(payment)
@@ -278,26 +323,29 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
     const [, , transId, outcome] = url.pathname.split('/')
     const payment = state.payments.get(transId ?? '')
     if (!payment) {
-      sendHtml(res, 404, '<p>Platba neexistuje.</p>')
+      sendHtml(res, 404, resultPage('Platba nenalezena', 'Tuto platbu brána nezná, nebo už vypršela.', false))
       return
     }
+    // A finished payment opened or pressed again (another tab, back, "continue" on the shop): back to the shop.
+    const finished = () => {
+      const url = finishedUrlOf(payment)
+      if (url === null) sendHtml(res, 409, finishedPage(payment))
+      else redirect(res, url)
+    }
     if (req.method === 'GET') {
-      sendHtml(res, 200, payment.status === 'PENDING' ? paymentPage(payment) : `<p>${payment.status}</p>`)
+      if (payment.status === 'PENDING') sendHtml(res, 200, paymentPage(payment))
+      else finished()
       return
     }
     const settled = outcome === 'paid' ? state.pay(transId ?? '') : state.cancelByPayer(transId ?? '')
     if (!settled) {
-      sendHtml(res, 409, `<p>${payment.status}</p>`)
+      finished()
       return
     }
     pushNext(payment)
     const returnUrl = state.returnUrlOf(payment)
-    if (returnUrl === null) {
-      sendHtml(res, 200, `<p>${payment.status}</p>`)
-      return
-    }
-    res.writeHead(303, { Location: returnUrl })
-    res.end()
+    if (returnUrl === null) sendHtml(res, 200, finishedPage(payment))
+    else redirect(res, returnUrl)
   }
 
   const route = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -326,9 +374,13 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
   }
 
   const server: Server = createServer((req, res) => {
-    route(req, res).catch((err: unknown) => {
-      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) })
-    })
+    route(req, res)
+      .then(persist)
+      .catch((err: unknown) => {
+        const message = err instanceof Error ? err.message : String(err)
+        if (res.headersSent) process.stderr.write(`Fake Comgate: ${message}\n`)
+        else sendJson(res, 500, { error: message })
+      })
   })
   await new Promise<void>((resolve) => server.listen(port, LOOPBACK, resolve))
   const boundPort = (server.address() as AddressInfo).port
@@ -338,6 +390,11 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
 
   const sweep = setInterval(() => {
     for (const payment of state.takeExpired()) pushNext(payment)
+    try {
+      persist()
+    } catch (err: unknown) {
+      process.stderr.write(`Fake Comgate: ${err instanceof Error ? err.message : String(err)}\n`)
+    }
   }, EXPIRY_SWEEP_MS)
   sweep.unref()
 
@@ -365,9 +422,13 @@ export const startFakeComgate = async ({ port, notifyUrl }: FakeComgateOptions):
 if (require.main === module) {
   const port = Number(process.env.FAKE_COMGATE_PORT ?? DEFAULT_PORT)
   const notifyUrl = process.env.FAKE_COMGATE_NOTIFY_URL ?? DEFAULT_NOTIFY_URL
-  startFakeComgate({ port, notifyUrl })
-    .then(({ port: bound }) => {
+  const stateFile = process.env.FAKE_COMGATE_STATE_FILE ?? ''
+  const unknownAsCancelled = process.env.FAKE_COMGATE_UNKNOWN_AS_CANCELLED === '1'
+  startFakeComgate({ port, notifyUrl, stateFile: stateFile === '' ? null : stateFile, unknownAsCancelled })
+    .then(({ port: bound, state }) => {
       process.stdout.write(`Fake Comgate on http://${LOOPBACK}:${String(bound)}/v2.0, pushing to ${notifyUrl}\n`)
+      if (stateFile !== '') process.stdout.write(`State in ${stateFile}: ${String(state.payments.size)} payment(s)\n`)
+      if (unknownAsCancelled) process.stdout.write('An unknown transaction answers as cancelled\n')
     })
     .catch((err: unknown) => {
       process.stderr.write(`Fake Comgate failed: ${err instanceof Error ? err.message : String(err)}\n`)
