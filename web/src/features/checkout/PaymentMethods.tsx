@@ -4,6 +4,7 @@ import { Typography } from '@mui/material'
 
 import { ChoiceGroup, type ChoiceOption } from 'src/components/form/ChoiceGroup'
 import { CashIcon, TagIcon } from 'src/components/icons/icons'
+import { CollapseAway } from 'src/components/motion/CollapseAway'
 import { Section } from 'src/components/payment/Checkout.styles'
 import { useMethodOptions } from 'src/components/payment/useMethodOptions'
 
@@ -81,7 +82,7 @@ export const PaymentMethods = ({
       </Typography>
       {passes}
       {credit}
-      {options.length > 0 && (
+      <CollapseAway shown={options.length > 0}>
         <ChoiceGroup
           name="remainder"
           label={t('checkout.payment')}
@@ -102,7 +103,7 @@ export const PaymentMethods = ({
           }}
           onReselect={cardsChosen && onlineHeld ? onLeaveCards : undefined}
         />
-      )}
+      </CollapseAway>
       {children}
     </Section>
   )

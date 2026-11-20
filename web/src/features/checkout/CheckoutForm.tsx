@@ -240,7 +240,7 @@ export const CheckoutForm = ({ checkout, pickerTo, onSettle, onLeave }: Checkout
         {cards.chosen && method.channels.length > 0 && benefit && benefit.remainderMinor > 0 && (
           <RemainderMethods method={method} amountMinor={restMinor} stacked={creditShown} />
         )}
-        <CodeField tenders={tenders} price={price} voucherAccepted={voucherAccepted} />
+        <CodeField tenders={tenders} price={price} voucherAccepted={voucherAccepted} passCovers={passCoversAll} />
       </MainColumn>
       <SideCard>
         <HoldCountdown left={left} courts={courts} />

@@ -247,8 +247,12 @@ describe('CheckoutView, passes and codes', () => {
       expect(await screen.findByText('Pass · 1 use')).toBeInTheDocument()
       expect(screen.getByText('To pay')).toBeInTheDocument()
       expect(prices.at(-1)).toMatchObject({ passId: PASS_ID })
-      expect(screen.queryByRole('radio', { name: CARD })).not.toBeInTheDocument()
-      expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument()
+      await waitFor(() => {
+        expect(screen.queryByRole('radio', { name: CARD })).not.toBeInTheDocument()
+      })
+      await waitFor(() => {
+        expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument()
+      })
 
       await enabled('Confirm booking')
       await user.click(screen.getByRole('button', { name: 'Confirm booking' }))
@@ -271,9 +275,12 @@ describe('CheckoutView, passes and codes', () => {
       await screen.findByText('Pass · 1 use')
       await user.click(screen.getByRole('checkbox', { name: /Mix 8 pass/ }))
 
-      expect(await screen.findByRole('radio', { name: CARD })).toBeInTheDocument()
-      expect(await screen.findByLabelText(FIELD)).toBeInTheDocument()
-      expect(screen.queryByText('Pass · 1 use')).not.toBeInTheDocument()
+      // Both come back while the pass's quote is still leaving, so wait until the field is the settled one
+      await waitFor(() => {
+        expect(screen.getByRole('radio', { name: CARD })).toBeInTheDocument()
+        expect(screen.getByLabelText(FIELD)).toBeInTheDocument()
+        expect(screen.queryByText('Pass · 1 use')).not.toBeInTheDocument()
+      })
     })
 
     it('two courts, one covered: the court and the rest come from the quote', async () => {
@@ -432,7 +439,9 @@ describe('CheckoutView, passes and codes', () => {
       await apply(user, VOUCHER)
       await screen.findByText(`Voucher ••••1000, uses ${czk(20000)}`)
 
-      expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument()
+      await waitFor(() => {
+        expect(screen.queryByLabelText(FIELD)).not.toBeInTheDocument()
+      })
       await user.click(screen.getByRole('button', { name: 'Remove the voucher' }))
       expect(await screen.findByLabelText(FIELD)).toBeInTheDocument()
       expect(screen.queryByText(/^Voucher ••••/)).not.toBeInTheDocument()
