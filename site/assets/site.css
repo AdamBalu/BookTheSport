@@ -1451,7 +1451,41 @@ figcaption {
   font-size: 1.125rem;
 }
 .hero-try {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   margin-top: 24px;
+  /* The site's main offer: a soft halo in its own colour, and now and then a light sweep across it */
+  box-shadow: 0 10px 32px -8px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.hero-try::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    color-mix(in srgb, #fff 32%, transparent) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%);
+  animation: try-sheen 5s var(--ease) 1.4s infinite;
+  pointer-events: none;
+}
+@keyframes try-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  28%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-try::after {
+    animation: none;
+  }
 }
 .button[aria-disabled='true'] {
   cursor: default;
