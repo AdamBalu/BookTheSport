@@ -379,7 +379,9 @@ a {
   }
   .hero-grid .promise {
     position: absolute;
-    top: 0;
+    /* Lowered by the trial button's height and margin (60 + 24 px), so they still reach over the product's top
+       corner as they did before the button sat under the name */
+    top: 84px;
     right: 3%;
     z-index: 3;
     display: grid;
