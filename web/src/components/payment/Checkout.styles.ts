@@ -112,7 +112,8 @@ export const Section = styled('section')(({ theme }) => ({
   display: 'flex',
   flexDirection: 'column',
   gap: theme.spacing(layout.gap),
-  '& > [role="radiogroup"]': { maxWidth: 'none' },
+  // Also when it sits in a CollapseAway, which folds it away when a pass covers the order
+  '& > [role="radiogroup"], & > .MuiCollapse-root [role="radiogroup"]': { maxWidth: 'none' },
 }))
 
 // The order summary: a card on the phone (mockup .card.stack), plain rows in the desktop order card.
